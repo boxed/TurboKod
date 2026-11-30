@@ -30,8 +30,9 @@ from turbokod.events import (
 from turbokod.geometry import Point, Rect
 from turbokod.merge_view import CHOICE_BOTH, MergeView
 
+from turbokod.canvas import Canvas
 from support import (
-    _SCREEN, _VIEW, _blame, _key, _temp_path, setup_test_env
+    _SCREEN, _VIEW, _blame, _canvas_row, _key, _temp_path, setup_test_env
 )
 
 
@@ -673,6 +674,34 @@ def test_editor_blame_gutter_widens_total_gutter() raises:
     ed.toggle_blame()
     assert_false(ed.blame_visible)
     assert_equal(ed._blame_gutter(), 0)
+
+
+def test_blame_gutter_layout_with_change_bar() raises:
+    """Blame follows the line numbers' separator directly, the change bar
+    sits between blame and the text (where it is without blame), and a
+    long author is cut to its 14 cells so a blank separates it from the
+    bar and the text."""
+    var ed = Editor(String("alpha\nbeta\n"))
+    ed.line_numbers = True
+    ed.git_changes_visible = True
+    var marks = List[Int]()
+    marks.append(GIT_CHANGE_MODIFIED)
+    marks.append(GIT_CHANGE_NONE)
+    ed.set_git_changes(marks^)
+    var bl = List[BlameLine]()
+    bl.append(_blame(String("12345678"), String("Anders Hovmöller")))
+    bl.append(_blame(String("12345678"), String("Anders Hovmöller")))
+    ed.set_blame(bl^)
+    var c = Canvas(60, 4)
+    ed.paint(c, Rect(0, 0, 60, 4), True)
+    assert_equal(
+        _canvas_row(c, 0, 0, 32),
+        String("1 12345678 Anders Hovmöll │alpha"),
+    )
+    assert_equal(
+        _canvas_row(c, 1, 0, 31),
+        String("2 12345678 Anders Hovmöll  beta"),
+    )
 
 
 def test_blame_gutter_click_requests_commit_details() raises:

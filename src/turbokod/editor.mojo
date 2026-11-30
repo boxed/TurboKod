@@ -7280,8 +7280,8 @@ struct Editor(Copyable, Movable):
         # Stacked left gutters: line-number gutter sits at the very
         # left (right-aligned, one trailing space), then the debugger
         # gutter (breakpoint dot and exec arrow, owned by Desktop),
-        # then the git-changes column, then the optional blame gutter
-        # ("<sha> <author>"). Any of them can be zero-width.
+        # then the optional blame gutter ("<sha> <author>"), then the
+        # git-changes column. Any of them can be zero-width.
         var g = self._gutters()
         var dap_gutter = g.dap
         var line_number_gutter = g.line_numbers
@@ -7410,11 +7410,11 @@ struct Editor(Copyable, Movable):
                         and buf_row < len(self.blame_lines):
                     var bl = self.blame_lines[buf_row]
                     var bx = view.a.x + g.blame_x()
-                    # Blame columns: clip to ``[bx, bx + blame_gutter)``
+                    # Blame columns: clip to ``[bx, bx + blame_gutter - 1)``
                     # via a sub-painter so a long author/commit can't
-                    # bleed into the source text column.
+                    # bleed into the trailing separator or the text.
                     var bl_p = painter.sub(
-                        Rect(bx, sy_g, bx + blame_gutter, sy_g + 1),
+                        Rect(bx, sy_g, bx + blame_gutter - 1, sy_g + 1),
                     )
                     _ = bl_p.put_text(
                         canvas, Point(bx, sy_g), bl.commit, ln_attr,
@@ -10467,8 +10467,8 @@ struct Editor(Copyable, Movable):
                         if self.test_rows[k] == row:
                             test_idx = k
                             break
-                # Blame columns ("<sha> <author>", between the change bar
-                # and the test icon): a click opens the read-only
+                # Blame columns ("<sha> <author>", between the line numbers /
+                # debugger column and the change bar): a click opens the read-only
                 # commit-detail popup. Rows with no attribution (past the
                 # end of the blame data, e.g. lines added since it loaded)
                 # fall through to the breakpoint toggle.
@@ -11495,8 +11495,10 @@ def _smart_indent_for_enter(
 @fieldwise_init
 struct _GutterCols(ImplicitlyCopyable, Movable):
     """The editor's left gutter columns, left to right, by width (0 when
-    off): line numbers, the debugger's (breakpoints, exec arrow), the git
-    change bar, blame, the test run icons."""
+    off): line numbers, the debugger's (breakpoints, exec arrow), blame,
+    the git change bar, the test run icons. The change bar comes after
+    blame so it stays next to the text, as it is without blame, and the
+    blame columns follow the line numbers' separator directly."""
     var line_numbers: Int
     var dap: Int
     var git: Int
@@ -11506,14 +11508,14 @@ struct _GutterCols(ImplicitlyCopyable, Movable):
     def dap_x(self) -> Int:
         return self.line_numbers
 
-    def git_x(self) -> Int:
+    def blame_x(self) -> Int:
         return self.dap_x() + self.dap
 
-    def blame_x(self) -> Int:
-        return self.git_x() + self.git
+    def git_x(self) -> Int:
+        return self.blame_x() + self.blame
 
     def test_x(self) -> Int:
-        return self.blame_x() + self.blame
+        return self.git_x() + self.git
 
     def total(self) -> Int:
         return self.test_x() + self.test
