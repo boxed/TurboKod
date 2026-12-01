@@ -7405,6 +7405,7 @@ private enum GitPane {
 }
 private enum GitLine {
     static let fileHdr = 1, info = 2, ctx = 3, add = 4, rem = 5, sep = 7
+    static let reindent = 8   // whitespace-only change: one row for the -/+ pair
 }
 
 /// A table that reports Space / Return / Delete / Esc instead of beeping.
@@ -8292,6 +8293,7 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
         dp.lineStarts = []
         let addBg = NSColor.systemGreen.withAlphaComponent(0.22)
         let remBg = NSColor.systemRed.withAlphaComponent(0.22)
+        let reindentBg = NSColor.systemTeal.withAlphaComponent(0.12)
         func line(_ text: String, _ attrs: [NSAttributedString.Key: Any], _ row: Int?) -> Int {
             dp.lineStarts.append(out.length)
             dp.lineMap.append(row)
@@ -8314,6 +8316,7 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
             case GitLine.add: attrs[.backgroundColor] = addBg; shown = "+ " + text
             case GitLine.rem: attrs[.backgroundColor] = remBg; shown = "- " + text
             case GitLine.ctx: shown = "  " + text
+            case GitLine.reindent: attrs[.backgroundColor] = reindentBg; shown = "~ " + text
             case GitLine.fileHdr:
                 attrs[.font] = NSFont.monospacedSystemFont(ofSize: 12, weight: .bold)
             case GitLine.sep:
@@ -8322,7 +8325,8 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
             default: break
             }
             rowStart.append(line(shown, attrs, r)
-                            + (kind == GitLine.add || kind == GitLine.rem || kind == GitLine.ctx ? 2 : 0))
+                            + (kind == GitLine.add || kind == GitLine.rem || kind == GitLine.ctx
+                               || kind == GitLine.reindent ? 2 : 0))
         }
         // Syntax spans: byte ranges in the stripped row text.
         for sp in p["spans"] as? [[Int]] ?? [] where sp.count == 4 && sp[0] < rows.count {
@@ -16479,6 +16483,7 @@ final class PlatinumGitView: GitViewBase, GitSurface {
         for sp in p["spans"] as? [[Int]] ?? [] where sp.count == 4 { spans[sp[0], default: []].append(sp) }
         let addBg = NSColor(srgbRed: 0.2, green: 0.75, blue: 0.2, alpha: 0.22)
         let remBg = NSColor(srgbRed: 0.9, green: 0.15, blue: 0.15, alpha: 0.22)
+        let reindentBg = NSColor(srgbRed: 0.1, green: 0.6, blue: 0.7, alpha: 0.12)
         func runs(_ text: String, _ r: Int) -> [(String, NSColor)] {
             let u = Array(text.utf8)
             func piece(_ a: Int, _ b: Int) -> String {
@@ -16505,6 +16510,7 @@ final class PlatinumGitView: GitViewBase, GitSurface {
             case GitLine.add: line.bg = addBg; line.lead = ("+", fg)
             case GitLine.rem: line.bg = remBg; line.lead = ("-", fg)
             case GitLine.ctx: line.lead = ("", fg)
+            case GitLine.reindent: line.bg = reindentBg; line.lead = ("~", fg)
             case GitLine.fileHdr: line.runs = [(text, fg)]; line.font = Platinum.system
             case GitLine.sep: line.runs = [("  ⋯", fg.withAlphaComponent(0.4))]
             default: break

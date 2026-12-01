@@ -8,7 +8,12 @@ from turbokod.git_changes import (
     apply_patch_to_index, apply_patch_to_worktree, compute_staged_diff,
     compute_unstaged_diff, parse_unified_diff_files,
 )
-from turbokod.local_changes import build_minimal_patch
+from turbokod.diff import realign_whitespace_changes
+from turbokod.highlight import GrammarRegistry
+from turbokod.local_changes import (
+    RightPanel, _LINE_ADD, _LINE_CTX, _LINE_REINDENT, _populate_diff_panel,
+    build_minimal_patch,
+)
 from turbokod.lsp import capture_command
 from turbokod.string_utils import split_lines_no_trailing, string_list
 from support import _git_capture, _rm_rf, _run_git, _temp_path, setup_test_env
@@ -256,6 +261,100 @@ def test_paths_git_quotes_come_back_as_they_are_on_disk() raises:
     assert_true(write_file(dir + "/café.txt", "b\n"))
     assert_true(write_file(dir + "/a b.txt", "b\n"))
     assert_equal(_paths(compute_unstaged_diff(dir)), "[a b.txt][café.txt]")
+    _rm_rf(dir)
+
+
+# ---- re-indented lines ----------------------------------------------------------
+
+
+comptime _WRAP_OLD = "def f():\n    a = 1\n    b = 2\n\n    c = 3\n    d = 4\n\n    e = 5\n"
+comptime _WRAP_NEW = "def f():\n    with x():\n        a = 1\n        b = 2\n\n        c = 3\n        d = 4\n\n        e = 5\n"
+
+# How git diffs wrapping a block in a ``with``: every line removed and added
+# back, and the blank lines anchored crosswise, so ``c`` and ``d`` are removed
+# above the anchor and added back below it.
+comptime _WRAP_SCATTERED = (
+    "--- a/f\n+++ b/f\n@@ -1,8 +1,9 @@\n def f():\n"
+    "-    a = 1\n-    b = 2\n-\n-    c = 3\n-    d = 4\n"
+    "+    with x():\n+        a = 1\n+        b = 2\n"
+    " \n"
+    "-    e = 5\n"
+    "+        c = 3\n+        d = 4\n+\n+        e = 5\n"
+)
+
+comptime _WRAP_REALIGNED = (
+    "--- a/f\n+++ b/f\n@@ -1,8 +1,9 @@\n def f():\n"
+    "+    with x():\n"
+    "-    a = 1\n+        a = 1\n-    b = 2\n+        b = 2\n"
+    " \n"
+    "-    c = 3\n+        c = 3\n-    d = 4\n+        d = 4\n"
+    " \n"
+    "-    e = 5\n+        e = 5\n"
+)
+
+
+def test_reindented_lines_are_paired_up() raises:
+    assert_equal(realign_whitespace_changes(_WRAP_SCATTERED), _WRAP_REALIGNED)
+    # nothing to pair: git's text as it was
+    assert_equal(realign_whitespace_changes(_TWO_HUNKS), _TWO_HUNKS)
+
+
+def test_a_reindented_line_is_one_row() raises:
+    var panel = RightPanel()
+    var registry = GrammarRegistry()
+    _populate_diff_panel(
+        panel, _WRAP_REALIGNED, String("f"), String(""), String(""), 80,
+        registry,
+    )
+    var kinds = List[Int]()
+    var texts = String("")
+    for i in range(len(panel.lines)):
+        if panel.diff_line[i] < 0:
+            continue
+        kinds.append(panel.kind[i])
+        texts += panel.lines[i] + "|"
+    assert_equal(
+        texts,
+        "def f():|    with x():|        a = 1|        b = 2||"
+        "        c = 3|        d = 4||        e = 5|",
+    )
+    var want: List[Int] = [
+        _LINE_CTX, _LINE_ADD, _LINE_REINDENT, _LINE_REINDENT, _LINE_CTX,
+        _LINE_REINDENT, _LINE_REINDENT, _LINE_CTX, _LINE_REINDENT,
+    ]
+    assert_equal(len(kinds), len(want))
+    for i in range(len(want)):
+        assert_equal(kinds[i], want[i], String(i))
+    registry.release()
+
+
+def _pair_patch(diff: String, added: String, reverse: Bool = False) -> String:
+    """The patch for the re-indented row whose ``+`` line is ``added``."""
+    var lines = split_lines_no_trailing(diff)
+    for i in range(5, len(lines)):
+        if lines[i] == added:
+            return build_minimal_patch(diff, i, reverse, i - 1)
+    return String("no such line: ") + added
+
+
+def test_staging_a_reindented_line_takes_both_halves() raises:
+    var dir = _repo("_stage_reindent", _WRAP_OLD, _WRAP_NEW)
+    var diff = realign_whitespace_changes(_file_diff(compute_unstaged_diff(dir)))
+    assert_true(apply_patch_to_index(dir, _pair_patch(diff, "+        c = 3")))
+    assert_equal(
+        _index(dir),
+        "def f():\n    a = 1\n    b = 2\n\n        c = 3\n    d = 4\n\n    e = 5\n",
+    )
+    var staged = realign_whitespace_changes(_file_diff(compute_staged_diff(dir)))
+    assert_true(apply_patch_to_index(dir, _pair_patch(staged, "+        c = 3", True), True))
+    assert_equal(_index(dir), _WRAP_OLD)
+    # discarding it puts the old indentation back in the file
+    diff = realign_whitespace_changes(_file_diff(compute_unstaged_diff(dir)))
+    assert_true(apply_patch_to_worktree(dir, _pair_patch(diff, "+        e = 5", True), True))
+    assert_equal(
+        read_file(dir + "/f"),
+        "def f():\n    with x():\n        a = 1\n        b = 2\n\n        c = 3\n        d = 4\n\n    e = 5\n",
+    )
     _rm_rf(dir)
 
 

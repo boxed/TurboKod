@@ -21,7 +21,9 @@ Output is GNU-style unified diff with three lines of context, including
 
 from std.collections.list import List
 
-from .string_utils import leading_indent_bytes, same_text, split_lines
+from .string_utils import (
+    leading_indent_bytes, same_text, split_lines, split_lines_no_trailing,
+)
 
 
 @fieldwise_init
@@ -722,6 +724,175 @@ def unified_diff(
             j = run_end
         i = hunk_end
     return out^
+
+
+# --- whitespace-only changes in a unified diff -------------------------------
+
+
+def whitespace_key(line: String) -> String:
+    """``line`` without its leading and trailing spaces, tabs and ``\\r`` —
+    what two lines must share to differ in whitespace only."""
+    var b = line.as_bytes()
+    var s = 0
+    var e = len(b)
+    while s < e and (b[s] == 0x20 or b[s] == 0x09):
+        s += 1
+    while e > s and (b[e - 1] == 0x20 or b[e - 1] == 0x09 or b[e - 1] == 0x0D):
+        e -= 1
+    if s == 0 and e == len(b):
+        return line
+    return String(StringSpan(unsafe_from_utf8=b[s:e]))
+
+
+def is_whitespace_change(old: String, new: String) -> Bool:
+    """True when ``old`` and ``new`` differ, but only in leading / trailing
+    whitespace — a re-indented line."""
+    return old != new and whitespace_key(old) == whitespace_key(new)
+
+
+def _is_body_line(line: String) -> Bool:
+    """A line that belongs to a hunk's body: `` ``, ``+``, ``-`` or ``\\``
+    first, or empty (a context blank that lost its leading space)."""
+    var b = line.as_bytes()
+    if len(b) == 0:
+        return True
+    var c = Int(b[0])
+    return c == 0x20 or c == 0x2B or c == 0x2D or c == 0x5C
+
+
+def _realign_hunk(body: List[String], mut out: List[String]):
+    """Append ``body`` (one hunk's lines, header excluded) to ``out``,
+    re-diffed so lines that only changed their whitespace pair up.
+
+    Git compares lines exactly, so wrapping a block in a new ``with`` /
+    ``if`` makes every line of it a removal plus an addition — and its
+    shortest edit script is free to anchor on an unrelated blank line,
+    which leaves half the block removed in one place and added back in
+    another. Comparing the hunk's two sides with whitespace ignored finds
+    the real edit (the lines that are new), and each matched pair whose
+    text differs is written as an adjacent ``-`` / ``+``: the renderer
+    shows it as one re-indented row, and staging it takes both.
+
+    The rewrite keeps each side's lines in order, so it is the same patch
+    — ``git apply`` takes it, and the hunk header still counts. A hunk
+    with no whitespace-only pair is copied as git wrote it, keeping git's
+    choice of where an ambiguous change sits."""
+    var old_lines = List[String]()
+    var new_lines = List[String]()
+    var old_open = List[Bool]()   # ends without a newline
+    var new_open = List[Bool]()
+    var last = 0x20
+    for i in range(len(body)):
+        var b = body[i].as_bytes()
+        var c = Int(b[0]) if len(b) > 0 else 0x20
+        if c == 0x5C:
+            if last != 0x2B and len(old_open) > 0:
+                old_open[len(old_open) - 1] = True
+            if last != 0x2D and len(new_open) > 0:
+                new_open[len(new_open) - 1] = True
+            continue
+        var text = String(StringSpan(unsafe_from_utf8=b[1:])) if len(b) > 0 \
+            else String("")
+        if c != 0x2B:
+            old_lines.append(text)
+            old_open.append(False)
+        if c != 0x2D:
+            new_lines.append(text)
+            new_open.append(False)
+        last = c
+    var old_keys = List[String]()
+    for i in range(len(old_lines)):
+        old_keys.append(whitespace_key(old_lines[i]))
+    var new_keys = List[String]()
+    for i in range(len(new_lines)):
+        new_keys.append(whitespace_key(new_lines[i]))
+    var ops = diff_lines(old_keys, new_keys)
+    var any_pair = False
+    for op in ops:
+        if op.kind == OP_EQUAL and len(old_keys[op.a_index].as_bytes()) > 0 \
+                and old_lines[op.a_index] != new_lines[op.b_index]:
+            any_pair = True
+            break
+    if not any_pair:
+        for i in range(len(body)):
+            out.append(body[i])
+        return
+    var marker = String("\\ No newline at end of file")
+    var j = 0
+    var n = len(ops)
+    while j < n:
+        var op = ops[j]
+        if op.kind == OP_EQUAL:
+            var a = op.a_index
+            var b = op.b_index
+            if old_lines[a] == new_lines[b] and old_open[a] == new_open[b]:
+                out.append(String(" ") + old_lines[a])
+                if old_open[a]:
+                    out.append(marker)
+            else:
+                out.append(String("-") + old_lines[a])
+                if old_open[a]:
+                    out.append(marker)
+                out.append(String("+") + new_lines[b])
+                if new_open[b]:
+                    out.append(marker)
+            j += 1
+            continue
+        # A run of changes: removals before additions, like git.
+        var run_end = j
+        while run_end < n and ops[run_end].kind != OP_EQUAL:
+            run_end += 1
+        for k in range(j, run_end):
+            if ops[k].kind == OP_DELETE:
+                out.append(String("-") + old_lines[ops[k].a_index])
+                if old_open[ops[k].a_index]:
+                    out.append(marker)
+        for k in range(j, run_end):
+            if ops[k].kind == OP_INSERT:
+                out.append(String("+") + new_lines[ops[k].b_index])
+                if new_open[ops[k].b_index]:
+                    out.append(marker)
+        j = run_end
+
+
+def realign_whitespace_changes(diff: String) -> String:
+    """``diff`` (``git diff`` output, any number of files) with each hunk
+    re-diffed ignoring whitespace, so a re-indented line comes out as an
+    adjacent ``-`` / ``+`` pair instead of being scattered through a block
+    of removals and additions. See ``_realign_hunk``. Same patch, same
+    headers; a diff with no whitespace-only change comes back unchanged."""
+    var lines = split_lines_no_trailing(diff)
+    var out = List[String]()
+    var changed = False
+    var i = 0
+    while i < len(lines):
+        var b = lines[i].as_bytes()
+        if not (len(b) >= 2 and b[0] == 0x40 and b[1] == 0x40):
+            out.append(lines[i])
+            i += 1
+            continue
+        out.append(lines[i])
+        i += 1
+        var body = List[String]()
+        while i < len(lines) and _is_body_line(lines[i]):
+            body.append(lines[i])
+            i += 1
+        var before = len(out)
+        _realign_hunk(body, out)
+        if not changed:
+            if len(out) - before != len(body):
+                changed = True
+            else:
+                for k in range(len(body)):
+                    if out[before + k] != body[k]:
+                        changed = True
+                        break
+    if not changed:
+        return diff
+    var text = String("\n").join(out)
+    if len(diff.as_bytes()) > 0 and diff.as_bytes()[len(diff.as_bytes()) - 1] == 0x0A:
+        text += "\n"
+    return text^
 
 
 # --- diff3 merge ------------------------------------------------------------

@@ -96,6 +96,7 @@ from std.collections.list import List
 from .canvas import Canvas, paint_drop_shadow, utf8_byte_cell_map
 from .cell import Cell
 from .clipboard import clipboard_copy
+from .diff import is_whitespace_change, realign_whitespace_changes
 from .colors import (
     Attr, BLACK, BORDER_FOCUS, CYAN, DARK_GRAY, EDITOR_BG, EDITOR_FG,
     GREEN, LIGHT_BLUE, LIGHT_CYAN, LIGHT_GRAY, LIGHT_GREEN, LIGHT_MAGENTA,
@@ -311,6 +312,10 @@ comptime _LINE_ADD:       Int = 4
 comptime _LINE_REM:       Int = 5
 comptime _LINE_NONEWLINE: Int = 6
 comptime _LINE_SEPARATOR: Int = 7
+# A line whose only change is its whitespace (re-indented): one row for the
+# ``-`` / ``+`` pair, showing the new text. ``diff_line`` is the ``+`` line,
+# ``pair_line`` the ``-`` line; staging or discarding it takes both.
+comptime _LINE_REINDENT:  Int = 8
 
 
 # An untracked file's diff is the whole file as additions, and nothing in
@@ -476,6 +481,9 @@ struct RightPanel(Movable):
     rows; ``PanelLink.row`` indexes back into ``lines``."""
     var lines: List[String]
     var diff_line: List[Int]
+    # The ``-`` half of a ``_LINE_REINDENT`` row's pair (its ``diff_line``
+    # is the ``+`` half); -1 on every other row.
+    var pair_line: List[Int]
     var kind: List[Int]
     var file_path: List[String]
     var file_line: List[Int]
@@ -529,6 +537,7 @@ struct RightPanel(Movable):
     def __init__(out self):
         self.lines = List[String]()
         self.diff_line = List[Int]()
+        self.pair_line = List[Int]()
         self.kind = List[Int]()
         self.file_path = List[String]()
         self.file_line = List[Int]()
@@ -575,8 +584,13 @@ def _append_line(mut buf: List[UInt8], line: String):
 
 def build_minimal_patch(
     file_diff: String, target_line_idx: Int, reverse: Bool,
+    partner_line_idx: Int = -1,
 ) -> String:
     """Construct a single-line stage/unstage patch.
+
+    ``partner_line_idx`` (when not -1) is kept as a change too: the other
+    half of a re-indented line's adjacent ``-`` / ``+`` pair
+    (``_LINE_REINDENT``), which only makes sense staged together.
 
     Walks the per-file diff to find the hunk containing
     ``target_line_idx`` (which must be a ``+`` or ``-`` body line), then
@@ -661,7 +675,8 @@ def build_minimal_patch(
             continue
         dropped = False
         var fc = Int(lb[0]) if len(lb) > 0 else 0x20
-        if k != target_line_idx and (fc == 0x2B or fc == 0x2D):
+        if k != target_line_idx and k != partner_line_idx \
+                and (fc == 0x2B or fc == 0x2D):
             if (fc == 0x2B) == reverse:
                 lk = _convert_to_context(lk)
             else:
@@ -910,7 +925,7 @@ def _seek_panel_to_stageable(mut panel: RightPanel, file_line: Int, h: Int):
         if i >= len(panel.kind) or i >= len(panel.file_line):
             continue
         var k = panel.kind[i]
-        if k != _LINE_ADD and k != _LINE_REM:
+        if k != _LINE_ADD and k != _LINE_REM and k != _LINE_REINDENT:
             continue
         last_any = i
         if first_ge < 0 and panel.file_line[i] >= file_line:
@@ -1038,6 +1053,7 @@ def _emit_body_row(
     panel.lines.append(text^)
     panel.kind.append(kind)
     panel.diff_line.append(diff_idx)
+    panel.pair_line.append(-1)
     panel.file_path.append(path)
     panel.file_line.append(line)
 
@@ -1292,6 +1308,17 @@ def _emit_window_highlights(
             )
 
 
+def _is_reindent_pair(rem: String, add: String) -> Bool:
+    """``rem`` is a ``-`` diff line and ``add`` a ``+`` one whose texts
+    differ only in whitespace."""
+    var a = add.as_bytes()
+    if len(a) == 0 or Int(a[0]) != 0x2B:
+        return False
+    return is_whitespace_change(
+        _strip_first_byte_to_string(rem), _strip_first_byte_to_string(add),
+    )
+
+
 def _populate_diff_panel(
     mut panel: RightPanel,
     diff_text: String,
@@ -1365,7 +1392,11 @@ def _populate_diff_panel(
     var ctx_uses_before = (
         len(after_text.as_bytes()) == 0 and not sides_from_diff
     )
+    var skip_next = False
     for i in range(len(src_lines)):
+        if skip_next:    # the ``+`` half of a re-indented row
+            skip_next = False
+            continue
         var ln = src_lines[i]
         var b = ln.as_bytes()
         # ``@@ -a,b +c,d @@`` resets both line counters.
@@ -1418,6 +1449,32 @@ def _populate_diff_panel(
             display_to_before_row.append(-1)
             if new_line > 0:
                 new_line += 1
+            continue
+        # A ``-`` / ``+`` pair differing only in whitespace (what
+        # ``realign_whitespace_changes`` lines up): one row, the new text.
+        if c0 == 0x2D and i + 1 < len(src_lines) \
+                and _is_reindent_pair(ln, src_lines[i + 1]):
+            var jump = new_line if new_line > 0 else 0
+            var old_text = _strip_first_byte_to_string(ln)
+            var new_text = _strip_first_byte_to_string(src_lines[i + 1])
+            _emit_body_row(
+                panel, new_text.copy(), _LINE_REINDENT, i + 1, file_path, jump,
+            )
+            panel.pair_line[len(panel.pair_line) - 1] = i
+            if sides_from_diff:
+                syn_before.append(old_text)
+                syn_after.append(new_text)
+                display_to_after_row.append(len(syn_after) - 1)
+            else:
+                display_to_after_row.append(
+                    new_line - 1 if new_line > 0 else -1,
+                )
+            display_to_before_row.append(-1)
+            if new_line > 0:
+                new_line += 1
+            if old_line > 0:
+                old_line += 1
+            skip_next = True
             continue
         if c0 == 0x2D:
             var jump = new_line if new_line > 0 else 0
@@ -1772,6 +1829,7 @@ struct LocalChanges(Movable):
     # Diff-line index queued for line-level discard, captured when the
     # confirmation overlay opens and consumed when the user confirms.
     var _discard_diff_idx: Int
+    var _discard_pair_idx: Int
     # Last submitted commit message that hasn't yet succeeded. Saved in
     # ``_submit_commit`` before the overlay closes; cleared in ``tick``
     # when the commit op reaps ok. Used to pre-fill the commit prompt
@@ -1883,6 +1941,7 @@ struct LocalChanges(Movable):
         self._merge_target_is_main = False
         self._rebase_rewrote_current = False
         self._discard_diff_idx = -1
+        self._discard_pair_idx = -1
         self._pending_commit_message = String("")
         self._poll_status_fp = String("")
         self._poll_state = GitStateMtimes.zero()
@@ -2405,7 +2464,8 @@ struct LocalChanges(Movable):
                     continue
                 budget -= diff_rows[k]
             _populate_diff_panel(
-                self.info, changed[k].diff, changed[k].path,
+                self.info, realign_whitespace_changes(changed[k].diff),
+                changed[k].path,
                 String(""), String(""), banner_w, registry,
                 sides_from_diff=True,
             )
@@ -2550,14 +2610,18 @@ struct LocalChanges(Movable):
             self.files[self.sel_file].diffs_loaded = True
             return
         if Int(fe.staged) != 0x20:
-            self.files[self.sel_file].staged_diff = _file_chunk(
-                compute_staged_diff(self.root, fe.path, fe.orig_path),
-                fe.path,
+            self.files[self.sel_file].staged_diff = realign_whitespace_changes(
+                _file_chunk(
+                    compute_staged_diff(self.root, fe.path, fe.orig_path),
+                    fe.path,
+                ),
             )
         if Int(fe.worktree) != 0x20:
-            self.files[self.sel_file].unstaged_diff = _file_chunk(
-                compute_unstaged_diff(self.root, fe.path, fe.orig_path),
-                fe.path,
+            self.files[self.sel_file].unstaged_diff = realign_whitespace_changes(
+                _file_chunk(
+                    compute_unstaged_diff(self.root, fe.path, fe.orig_path),
+                    fe.path,
+                ),
             )
         self.files[self.sel_file].diffs_loaded = True
 
@@ -3631,6 +3695,7 @@ struct LocalChanges(Movable):
         # against the panel's blue background.
         var add_gutter_attr = Attr(BLACK, LIGHT_GREEN)
         var rem_gutter_attr = Attr(BLACK, LIGHT_RED)
+        var reindent_gutter_attr = Attr(BLACK, LIGHT_CYAN)
         # Explicit body fill — the outer ``LocalChanges.paint`` sets
         # every container_bounds cell to ``YELLOW`` on ``EDITOR_BG``, but per-cell
         # writes below only touch the gutter glyph (col 0), the body
@@ -3690,6 +3755,11 @@ struct LocalChanges(Movable):
                 line_attr = body_bg
                 gutter_glyph = String("-")
                 gutter_attr = rem_gutter_attr
+                has_gutter = True
+            elif k == _LINE_REINDENT:
+                line_attr = body_bg
+                gutter_glyph = String("~")
+                gutter_attr = reindent_gutter_attr
                 has_gutter = True
             elif k == _LINE_NONEWLINE:
                 line_attr = ctx_attr
@@ -4249,8 +4319,9 @@ struct LocalChanges(Movable):
             ref p = self._panel(self.focus)
             if 0 <= p.cursor and p.cursor < len(p.lines):
                 var diff_idx = p.diff_line[p.cursor]
+                var pair_idx = p.pair_line[p.cursor]
                 self._toggle_diff_line(
-                    diff_idx, self.focus == _PANE_RIGHT_STAGED,
+                    diff_idx, self.focus == _PANE_RIGHT_STAGED, pair_idx,
                 )
             return
 
@@ -4273,7 +4344,7 @@ struct LocalChanges(Movable):
         self._refresh_after_mutation(path)
 
     def _toggle_diff_line(
-        mut self, diff_line_idx: Int, reverse: Bool,
+        mut self, diff_line_idx: Int, reverse: Bool, pair_line_idx: Int = -1,
     ):
         """Build a minimal patch for ``diff_line_idx`` in the focused
         file's diff (staged when ``reverse``, unstaged otherwise) and
@@ -4292,7 +4363,9 @@ struct LocalChanges(Movable):
             source_diff = fe.staged_diff
         else:
             source_diff = fe.unstaged_diff
-        var patch = build_minimal_patch(source_diff, diff_line_idx, reverse)
+        var patch = build_minimal_patch(
+            source_diff, diff_line_idx, reverse, pair_line_idx,
+        )
         if len(patch.as_bytes()) == 0:
             return
         # Where the cursor sits *before* the apply, as a line in the
@@ -4592,7 +4665,7 @@ struct LocalChanges(Movable):
         if cursor < 0 or cursor >= len(self.unstaged.lines):
             return
         var kind = self.unstaged.kind[cursor]
-        if kind != _LINE_ADD and kind != _LINE_REM:
+        if kind != _LINE_ADD and kind != _LINE_REM and kind != _LINE_REINDENT:
             self._show_status(
                 String("Move the cursor onto a changed (+/-) line to discard it."),
                 False,
@@ -4602,6 +4675,7 @@ struct LocalChanges(Movable):
         if diff_idx < 0:
             return
         self._discard_diff_idx = diff_idx
+        self._discard_pair_idx = self.unstaged.pair_line[cursor]
         self.overlay = _OVERLAY_DISCARD_LINE_CONFIRM
         self.overlay_input = TextField()
         self.overlay_action = String("discard")
@@ -4623,6 +4697,7 @@ struct LocalChanges(Movable):
         var path = self.files[self.sel_file].path
         var patch = build_minimal_patch(
             self.files[self.sel_file].unstaged_diff, diff_idx, True,
+            self._discard_pair_idx,
         )
         self._close_overlay()
         if len(patch.as_bytes()) == 0:
