@@ -8,7 +8,7 @@ from std.collections.list import List
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
 
 from turbokod.canvas import Canvas
-from turbokod.desktop import Desktop
+from turbokod.desktop import Desktop, PANEL_KIND_TERMINAL
 from turbokod.events import (
     Event, MOD_SHIFT, MOUSE_BUTTON_LEFT, MOUSE_WHEEL_DOWN, MOUSE_WHEEL_UP,
 )
@@ -16,6 +16,7 @@ from turbokod.geometry import Point, Rect
 from turbokod.lsp import capture_command
 from turbokod.posix import getenv_value, setenv_value, sleep_ms
 from turbokod.project_targets import RunTarget
+from turbokod.window import EDGE_FLOAT, EDGE_LEFT, EDGE_RIGHT
 from turbokod.tmux_session import (
     new_tmux_session_name, prepare_tmux_socket_dir, tmux_pane_state, tmux_available,
     tmux_binary, tmux_history, tmux_kill_session, tmux_kind, tmux_project_sessions,
@@ -139,6 +140,62 @@ def test_tmux_panes_reattach() raises:
     d.terminal_tick()
     assert_equal(len(d.terminal_panes), 0)
     assert_equal(len(tmux_project_sessions(canonical)), 0)
+
+    var kill = List[String]()
+    kill.append(tmux_binary())
+    kill.append(String("-S"))
+    kill.append(tmux_socket_path())
+    kill.append(String("kill-server"))
+    _ = capture_command(kill)
+    d.shutdown()
+    _rm_rf(root)
+
+def test_tmux_panes_reattach_where_they_docked() raises:
+    """Each terminal records its own placement on its session, so after a
+    restart one that docked left comes back left and one that floated
+    floats, though floating it made float the kind's default since. Skipped without tmux."""
+    if not tmux_available():
+        return
+    var root = _temp_path(String("_tmux_dock"))
+    _rm_rf(root)
+    _ensure_dir(root)
+    var d = Desktop()
+    d.config.terminal_tmux = True
+    d.open_project(root)
+    var canonical = d.project.value()
+    d._open_terminal_pane()
+    assert_equal(_tmux_sessions_settle(d, canonical, 1), 1)
+    d._dock_panel(PANEL_KIND_TERMINAL, 0, EDGE_LEFT)
+    d._toggle_auto_hide(PANEL_KIND_TERMINAL, 0)
+    d._open_terminal_pane()
+    # Created while the kind docked left: the session records that at once.
+    assert_equal(_tmux_sessions_settle(d, canonical, 2), 2)
+    d._dock_panel(PANEL_KIND_TERMINAL, 1, EDGE_FLOAT)
+    var first = d.terminal_panes[0].tmux_session
+    var second = d.terminal_panes[1].tmux_session
+
+    d.close_project()
+    d.open_project(root)
+    assert_equal(len(d.terminal_panes), 2)
+    for i in range(2):
+        ref dock = d.terminal_panes[i].dock
+        if d.terminal_panes[i].tmux_session == first:
+            assert_equal(Int(dock.edge), Int(EDGE_LEFT))
+            assert_true(dock.auto_hide)
+        else:
+            assert_equal(d.terminal_panes[i].tmux_session, second)
+            assert_equal(Int(dock.edge), Int(EDGE_FLOAT))
+            assert_equal(Int(dock.home_edge), Int(EDGE_LEFT))
+            # Opened after auto-hide became the kind's default.
+            assert_true(dock.auto_hide)
+
+    # A move between restarts is recorded too.
+    var at = 0 if d.terminal_panes[0].tmux_session == second else 1
+    d._dock_panel(PANEL_KIND_TERMINAL, at, EDGE_RIGHT)
+    var sessions = tmux_project_sessions(canonical)
+    for i in range(len(sessions)):
+        if sessions[i].name == second:
+            assert_equal(sessions[i].dock, String("right"))
 
     var kill = List[String]()
     kill.append(tmux_binary())

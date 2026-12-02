@@ -247,6 +247,15 @@ or Settings ▸ Panels for a kind (all in [dock-edges.md](dock-edges.md); Float
 is offered only where the host owns the menu, i.e. in the native app). The
 panel's kind floats from then on.
 
+A dock menu opened from a header *in the panel window* is anchored in that
+window's cells, so it belongs to that window: `Desktop.popup_on_panels()`
+says so, `paint_panels` / `handle_panels_event` paint and feed the in-grid
+one (a press in the project window just dismisses it), and
+`tk_desktop_popup` tags it `"surface": "panels"` so `pollPopup` pops the
+`NSMenu` / Platinum menu over the panel window's view. Showing it over the
+project window put it at the same cell of the wrong window — on the other
+screen when the panels live on a second display.
+
 When a panel is floated while the host has no panel window for the Desktop,
 the core raises `panels_float_request` — window request bit 16
 (`tk_desktop_take_window_requests`). The host's `openPanelWindow` then

@@ -33,9 +33,10 @@ environment. The test suites point ``TMUX_TMPDIR`` at their scratch
 ``$HOME``, which is what keeps them off the user's server.
 
 **tmux is the record of which pane belongs to which project.** Each
-session carries two user options, ``@tk_project`` (the canonical project
-root) and ``@tk_cmd`` (the startup command, ``claude`` for a Claude pane),
-and ``tmux_project_sessions`` reads them back with ``list-sessions``. There
+session carries user options, ``@tk_project`` (the canonical project
+root), ``@tk_cmd`` (the startup command, ``claude`` for a Claude pane) and
+``@tk_dock`` / ``@tk_autohide`` (where its pane docks), and
+``tmux_project_sessions`` reads them back with ``list-sessions``. There
 is no separate file to drift out of sync: a session the user killed is
 simply gone, and one created by a window that crashed is still found.
 """
@@ -54,6 +55,8 @@ comptime _OPT_PROJECT = String("@tk_project")
 comptime _OPT_CMD = String("@tk_cmd")
 comptime _OPT_RUN = String("@tk_run")
 comptime _OPT_TESTS = String("@tk_tests")
+comptime _OPT_DOCK = String("@tk_dock")
+comptime _OPT_AUTOHIDE = String("@tk_autohide")
 
 comptime TESTS_RUN_TARGET = String("tests")
 """A test run's ``run_target``: its title, kind and exit line say
@@ -72,6 +75,13 @@ struct TmuxSessionInfo(Copyable, Movable):
     terminal."""
     var tests: Bool
     """The session runs the project's tests (``@tk_tests``)."""
+    var dock: String
+    """Where its pane docks, a ``dock_spec`` (``@tk_dock``); "" for a
+    session from before it was recorded, which docks where its kind
+    does."""
+    var auto_hide: String
+    """Whether its pane auto-hides (``@tk_autohide``): "1", "0", or ""
+    when unrecorded."""
 
 
 def tmux_binary() -> String:
@@ -230,7 +240,7 @@ def tmux_attach_argv(
     cwd: String, project: String, startup_command: String,
     cols: Int, rows: Int,
     run_target: String = String(""), env: List[String] = List[String](),
-    tests: Bool = False,
+    tests: Bool = False, dock: String = String(""), auto_hide: Bool = False,
 ) -> List[String]:
     """The client command line a pane runs on its pty.
 
@@ -238,7 +248,9 @@ def tmux_attach_argv(
     project and startup command) and then attaches. A terminal's startup
     command is typed into its shell. A run pane's (``run_target``) is run
     by the session's process (``_run_wrapper``), with ``env`` (``K=V``)
-    in the session environment. Otherwise it attaches to the existing
+    in the session environment. ``dock`` / ``auto_hide`` are the pane's
+    placement, recorded on a new session (``tmux_set_dock``) so a restart
+    puts each pane back where it was. Otherwise it attaches to the existing
     ``name``, and a session that has since died makes the client exit at
     once — the pane sees EOF, as for a shell that exited."""
     var argv = _base_argv(tmux, socket)
@@ -287,6 +299,8 @@ def tmux_attach_argv(
         _cmd(argv, [
             String("set-option"), String("-t"), _target(name), _OPT_CMD, startup_command,
         ])
+        if len(dock.as_bytes()) > 0:
+            _dock_options(argv, name, dock, auto_hide)
         if not is_run and len(startup_command.as_bytes()) > 0:
             # Typed, not exec'd: the user's rc files run first, and the
             # prompt comes back when the command exits.
@@ -335,6 +349,37 @@ def _run_wrapper(command: String, target: String) -> String:
         + String("; s=$?; printf '\\n[%s exited with %s]\\n' ") \
         + shell_single_quote(target) \
         + String(" \"$s\"; stty -echo -isig 2>/dev/null; exec tail -f /dev/null")
+
+
+def _dock_options(
+    mut argv: List[String], name: String, dock: String, auto_hide: Bool,
+):
+    _cmd(argv, [
+        String("set-option"), String("-t"), _target(name), _OPT_DOCK, dock,
+    ])
+    _cmd(argv, [
+        String("set-option"), String("-t"), _target(name), _OPT_AUTOHIDE,
+        String("1") if auto_hide else String("0"),
+    ])
+
+
+def tmux_set_dock(name: String, dock: String, auto_hide: Bool):
+    """Record where session ``name``'s pane docks (a ``dock_spec``) and
+    whether it auto-hides. Terminals dock one by one, so this is per
+    session rather than the kind's config default; re-attaching reads it
+    back (``TmuxSessionInfo.dock``)."""
+    var tmux = tmux_binary()
+    var socket = tmux_socket_path()
+    if len(tmux.as_bytes()) == 0 or len(name.as_bytes()) == 0:
+        return
+    if len(socket.as_bytes()) == 0 or not stat_file(socket).ok:
+        return
+    var argv = _base_argv(tmux, socket)
+    _dock_options(argv, name, dock, auto_hide)
+    try:
+        _ = capture_command(argv)
+    except:
+        pass
 
 
 def tmux_respawn(name: String):
@@ -520,7 +565,8 @@ def _list_sessions() -> List[_SessionRow]:
         String("list-sessions"), String("-F"),
         String("#{session_name}\t#{session_created}\t#{") + _OPT_PROJECT
         + String("}\t#{") + _OPT_CMD + String("}\t#{") + _OPT_RUN
-        + String("}\t#{") + _OPT_TESTS + String("}"),
+        + String("}\t#{") + _OPT_TESTS + String("}\t#{") + _OPT_DOCK
+        + String("}\t#{") + _OPT_AUTOHIDE + String("}"),
     ])
     var res: String
     try:
@@ -534,7 +580,7 @@ def _list_sessions() -> List[_SessionRow]:
     var lines = res.split("\n")
     for i in range(len(lines)):
         var fields = String(lines[i]).split("\t")
-        if len(fields) < 6:
+        if len(fields) < 8:
             continue
         var name = String(fields[0])
         var created = 0
@@ -547,6 +593,7 @@ def _list_sessions() -> List[_SessionRow]:
             TmuxSessionInfo(
                 name, String(fields[2]), String(fields[3]), String(fields[4]),
                 String(fields[5]) == String("1"),
+                String(fields[6]), String(fields[7]),
             ),
         ))
     # Insertion sort — a handful of sessions.

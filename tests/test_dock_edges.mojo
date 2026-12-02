@@ -14,12 +14,14 @@ from turbokod.colors import default_attr
 from turbokod.settings import SECTION_PANELS, Settings
 from turbokod.ui_grid import GridForm
 from turbokod.desktop import (
-    DOCK_DEBUG_PANE, DOCK_NONE, DOCK_TEST_PANE, Desktop, PANEL_KIND_DEBUG,
-    PANEL_KIND_TEST,
+    DOCK_DEBUG_PANE, DOCK_FIND_RESULTS_PANE, DOCK_NONE, DOCK_TEST_PANE,
+    Desktop, PANEL_KIND_DEBUG, PANEL_KIND_FIND_RESULTS, PANEL_KIND_TEST,
 )
 from turbokod.file_io import write_file
 from turbokod.lsp_dispatch import DefinitionResolved
-from turbokod.events import Event, MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT
+from turbokod.events import (
+    Event, KEY_ESC, MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT,
+)
 from turbokod.geometry import Point, Rect
 from turbokod.window import (
     EDGE_BOTTOM, EDGE_FLOAT, EDGE_LEFT, EDGE_RIGHT, EDGE_TOP,
@@ -28,7 +30,7 @@ from turbokod.window import (
     DOCK_PREVIEW_EDITOR, dock_order_edges, dock_preview_regions,
 )
 
-from support import _temp_path, setup_test_env
+from support import _canvas_row, _temp_path, setup_test_env
 
 
 comptime _WIDE = Rect(0, 0, 200, 30)
@@ -244,6 +246,147 @@ def test_auto_hide_follows_keyboard_focus_moving_to_the_editors() raises:
     assert_equal(Int(d.debug_pane.dock.state), Int(PANEL_STATE_NORMAL))
 
 
+def test_auto_hide_rolls_up_the_floating_stack_too() raises:
+    """Floating panels auto-hide like docked ones: the menu offers it,
+    the keyboard moving to another panel in the stack rolls the
+    auto-hide one up to its header, a click on that header brings it back
+    at its old size, and the editor taking the keyboard rolls up even the
+    pane that had it (which keeps its focused flag in its window)."""
+    var d = _two_panes()
+    d.find_results_pane.visible = True
+    d.float_allowed = True
+    d.debug_pane.dock.set_edge(EDGE_FLOAT)
+    d.find_results_pane.dock.set_edge(EDGE_FLOAT)
+    d.test_pane.dock.set_edge(EDGE_FLOAT)
+    for ref item in d._dock_menu_items(PANEL_KIND_DEBUG, 0):
+        if item.label == String("Auto-hide"):
+            assert_true(item.enabled)
+    d._toggle_auto_hide(PANEL_KIND_FIND_RESULTS, 0)
+    var panels = Rect(0, 0, 80, 40)
+    var before = d._panel_window_slots(panels)
+    assert_equal(len(before), 3)
+    var height = before[1].rect.height()
+    d.panels_window_key = True
+    d._focus_dock(DOCK_FIND_RESULTS_PANE)
+    d._on_focus_change()
+    # Another panel takes the keyboard: the auto-hide one rolls up.
+    d._focus_dock(DOCK_TEST_PANE)
+    d._on_focus_change()
+    assert_equal(
+        Int(d.find_results_pane.dock.state), Int(PANEL_STATE_MINIMIZED),
+    )
+    assert_equal(Int(d.debug_pane.dock.state), Int(PANEL_STATE_NORMAL))
+    var slots = d._panel_window_slots(panels)
+    assert_equal(
+        slots[1].rect.height(), d.find_results_pane.dock.header_rows(),
+    )
+    # A click on its header (the splitter row under the panel above)
+    # brings it back as it was, instead of starting a splitter drag.
+    _ = d.handle_panels_event(
+        Event.mouse_event(
+            Point(30, slots[1].rect.a.y), MOUSE_BUTTON_LEFT, True, False,
+        ),
+        panels,
+    )
+    _ = d.handle_panels_event(
+        Event.mouse_event(
+            Point(30, slots[1].rect.a.y), MOUSE_BUTTON_LEFT, False, False,
+        ),
+        panels,
+    )
+    d._on_focus_change()
+    assert_true(d.find_results_pane.focused)
+    assert_equal(Int(d.find_results_pane.dock.state), Int(PANEL_STATE_NORMAL))
+    assert_equal(d._panel_window_slots(panels)[1].rect.height(), height)
+    # Every panel auto-hiding, the project window taking the keyboard
+    # rolls them all up — the focused one too — to their headers.
+    d._toggle_auto_hide(PANEL_KIND_DEBUG, 0)
+    d._toggle_auto_hide(PANEL_KIND_TEST, 0)
+    d.panels_window_key = False
+    d._on_focus_change()
+    assert_true(d.find_results_pane.focused)
+    slots = d._panel_window_slots(panels)
+    for ref sl in slots:
+        assert_equal(
+            sl.rect.height(), d._panel_dock(sl.kind, sl.idx).header_rows(),
+        )
+    # The panels' window getting the keyboard back brings its focused
+    # pane out.
+    d.panels_window_key = True
+    d._on_focus_change()
+    assert_equal(Int(d.find_results_pane.dock.state), Int(PANEL_STATE_NORMAL))
+    assert_equal(Int(d.debug_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
+
+
+def _host_frame(mut d: Desktop, panels: Rect):
+    """What the native host does each tick: the project window's frame,
+    then the floating panels' window's."""
+    _paint(d)
+    var pc = Canvas(panels.b.x, panels.b.y)
+    d.paint_panels(pc, panels)
+
+
+def _panels_click(mut d: Desktop, p: Point, panels: Rect) raises:
+    _ = d.handle_panels_event(_press(p), panels)
+    _ = d.handle_panels_event(_release(p), panels)
+    _host_frame(d, panels)
+
+
+def test_floating_auto_hide_follows_clicks_with_no_key_typed() raises:
+    """The floating stack as the host drives it: mouse events and frames
+    only, never a key. A click in another panel of the panels' window
+    rolls the auto-hide one up to its header (that window has the keyboard
+    from the press, not from the first key typed there), a click on that
+    header brings it back at the size it had, and a click in the project
+    window's editor rolls it up again."""
+    var d = _two_panes()
+    d.find_results_pane.visible = True
+    d.float_allowed = True
+    d.debug_pane.dock.set_edge(EDGE_FLOAT)
+    d.find_results_pane.dock.set_edge(EDGE_FLOAT)
+    d.test_pane.dock.set_edge(EDGE_FLOAT)
+    d._toggle_auto_hide(PANEL_KIND_FIND_RESULTS, 0)
+    var panels = Rect(0, 0, 80, 40)
+    _host_frame(d, panels)
+    var before = d._panel_window_slots(panels)
+    var height = before[1].rect.height()
+    assert_true(height > 1)
+    # Into the auto-hide panel, then into the one under it.
+    _panels_click(d, Point(30, before[1].rect.a.y + 2), panels)
+    assert_true(d.find_results_pane.focused)
+    assert_equal(Int(d.find_results_pane.dock.state), Int(PANEL_STATE_NORMAL))
+    _panels_click(d, Point(30, before[2].rect.a.y + 2), panels)
+    assert_true(d.test_pane.focused)
+    assert_equal(
+        Int(d.find_results_pane.dock.state), Int(PANEL_STATE_MINIMIZED),
+    )
+    var slots = d._panel_window_slots(panels)
+    assert_equal(
+        slots[1].rect.height(), d.find_results_pane.dock.header_rows(),
+    )
+    # Its header brings it back, as tall as it was.
+    _panels_click(d, Point(30, slots[1].rect.a.y), panels)
+    assert_true(d.find_results_pane.focused)
+    slots = d._panel_window_slots(panels)
+    assert_equal(slots[1].rect.height(), height)
+    # The panel above it takes the keyboard: rolled up again.
+    _panels_click(d, Point(30, slots[0].rect.a.y + 2), panels)
+    assert_true(d.debug_pane.focused)
+    assert_equal(
+        Int(d.find_results_pane.dock.state), Int(PANEL_STATE_MINIMIZED),
+    )
+    # Back out, then a click in the project window: the keyboard is the
+    # editors', so it rolls up although it keeps its focused flag.
+    slots = d._panel_window_slots(panels)
+    _panels_click(d, Point(30, slots[1].rect.a.y), panels)
+    assert_equal(Int(d.find_results_pane.dock.state), Int(PANEL_STATE_NORMAL))
+    _click(d, Point(100, 10))
+    _host_frame(d, panels)
+    assert_equal(
+        Int(d.find_results_pane.dock.state), Int(PANEL_STATE_MINIMIZED),
+    )
+
+
 def test_jumping_to_a_file_focuses_the_editor_and_hides_panels() raises:
     var path = _temp_path(String("_jump_focus.py"))
     assert_true(write_file(path, String("a = 1\nb = 2\n")))
@@ -353,6 +496,60 @@ def test_header_right_click_opens_the_dock_menu() raises:
     assert_equal(Int(d.test_pane.dock.edge), Int(EDGE_LEFT))
     assert_equal(d.config.dock_test, String("left"))
     assert_true(d.test_pane.focused)
+
+
+def _has_text(c: Canvas, text: String) -> Bool:
+    for y in range(c.height):
+        if text in _canvas_row(c, y, 0, c.width):
+            return True
+    return False
+
+
+def test_dock_menu_from_the_panels_window_opens_there() raises:
+    """A pane header's right-click in the floating panels' window anchors
+    the menu in that window's cells: it's painted and fed there, and the
+    native host is told so (``popup_on_panels``) — not drawn over the
+    project window at the same cell, which is another window, often on
+    another screen."""
+    var d = _two_panes()
+    d.test_pane.visible = False
+    d.debug_pane.dock.set_edge(EDGE_FLOAT)
+    d.float_allowed = True
+    var panels = Rect(0, 0, 80, 40)
+    var right = Event.mouse_event(Point(30, 0), MOUSE_BUTTON_RIGHT, True, False)
+    _ = d.handle_panels_event(right, panels)
+    assert_true(d.tab_context_menu.active)
+    assert_true(d.popup_on_panels())
+    var main = Canvas(_WIDE.b.x, _WIDE.b.y)
+    d.paint(main, _WIDE)
+    assert_false(_has_text(main, String("Dock Left")))
+    var pc = Canvas(panels.b.x, panels.b.y)
+    d.paint_panels(pc, panels)
+    assert_true(_has_text(pc, String("Dock Left")))
+    # Esc in the panels' window dismisses it.
+    _ = d.handle_panels_event(Event.key_event(KEY_ESC), panels)
+    assert_false(d.tab_context_menu.active)
+    # A press in the project window dismisses it too, rather than being
+    # hit-tested against a rect in the other window's cells.
+    _ = d.handle_panels_event(right, panels)
+    assert_true(d.popup_on_panels())
+    _ = d.handle_event(
+        Event.mouse_event(Point(30, 2), MOUSE_BUTTON_LEFT, True, False), _WIDE,
+    )
+    assert_false(d.tab_context_menu.active)
+    assert_false(d.popup_on_panels())
+    # Opened from the project window, it's that window's.
+    d.debug_pane.dock.set_edge(EDGE_BOTTOM)
+    _paint(d)
+    var header = d.debug_pane_rect(_WIDE).a
+    _ = d.handle_event(
+        Event.mouse_event(
+            Point(30, header.y), MOUSE_BUTTON_RIGHT, True, False,
+        ),
+        _WIDE,
+    )
+    assert_true(d.tab_context_menu.active)
+    assert_false(d.popup_on_panels())
 
 
 def test_view_menu_docks_the_focused_panel_and_toggles_auto_hide() raises:

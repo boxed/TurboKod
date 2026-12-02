@@ -51,7 +51,7 @@ from .events import (
     KEY_HOME, KEY_INSERT, KEY_LEFT, KEY_PAGEDOWN, KEY_PAGEUP,
     KEY_RIGHT, KEY_SPACE, KEY_TAB, KEY_UP,
     MOD_ALT, MOD_CTRL, MOD_META, MOD_NONE, MOD_SHIFT, MOUSE_BUTTON_LEFT,
-    MOUSE_BUTTON_NONE, MOUSE_BUTTON_RIGHT,
+    MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_NONE, MOUSE_BUTTON_RIGHT,
 )
 from .clipboard import clipboard_copy, clipboard_paste
 from .open_url import open_url
@@ -259,7 +259,7 @@ from .terminal import beep
 from .terminal_pane import TERMINAL_PANE_CLOSE, TerminalPane
 from .tmux_session import (
     new_tmux_session_name, TESTS_RUN_TARGET, tmux_available, tmux_kind,
-    tmux_project_sessions, tmux_session_names,
+    tmux_project_sessions, tmux_session_names, tmux_set_dock,
 )
 from .test_pane import (
     TEST_CLEAR_OUTPUT, TEST_PANE_CLOSE, TEST_RERUN, TEST_STOP, TestPane,
@@ -1191,6 +1191,17 @@ comptime _SLOT_TERMINALS = 3
 """Bottom-dock stacking order, counted up from the status / tab strip."""
 
 
+def _is_button_press(event: Event) -> Bool:
+    """A mouse button going down (not a wheel step, a drag or hover):
+    what makes the window under it the key window."""
+    return event.kind == EVENT_MOUSE and event.pressed and not event.motion \
+        and (
+            event.button == MOUSE_BUTTON_LEFT
+            or event.button == MOUSE_BUTTON_MIDDLE
+            or event.button == MOUSE_BUTTON_RIGHT
+        )
+
+
 struct Desktop(Movable):
     var menu_bar: MenuBar
     # When True, the host frontend (e.g. the Swift/AppKit app) owns the
@@ -1229,9 +1240,13 @@ struct Desktop(Movable):
     # The pane a header's right-click opened the dock menu for.
     var _dock_menu_kind: UInt8
     var _dock_menu_idx: Int
+    # The dock menu was opened from the floating panels' window: its
+    # anchor is in that window's cells (``popup_on_panels``).
+    var _dock_menu_on_panels: Bool
     # ``key_target().kind`` as of the last ``_on_focus_change``: auto-hide
     # fires when it turns to the editors.
     var _last_key_kind: UInt8
+    var _last_key_idx: Int
     # True when this Desktop's host window currently owns the OS keyboard
     # focus (is the key window). Multiple projects each run their own
     # Desktop in their own native window; only the key one should animate
@@ -1496,8 +1511,11 @@ struct Desktop(Movable):
     project window's."""
     var panels_window_key: Bool
     """The keyboard is in the floating panels' window rather than the
-    project window. Set by where the last key arrived (``handle_event`` /
-    ``handle_panels_event``) and by the host before it dispatches a menu
+    project window. Set by where the last key or button press arrived
+    (``handle_event`` / ``handle_panels_event``: a press makes its window
+    key), by the host when the key window changes some other way
+    (``set_host_focused`` / ``set_panels_focused``), and by the host
+    before it dispatches a menu
     action, which arrives with no window of its own. ``key_target`` reads
     it; nothing else should."""
     var git_front_request: Bool
@@ -2155,7 +2173,9 @@ struct Desktop(Movable):
         self._last_pane_idx = 0
         self._dock_menu_kind = DOCK_NONE
         self._dock_menu_idx = 0
+        self._dock_menu_on_panels = False
         self._last_key_kind = DOCK_NONE
+        self._last_key_idx = 0
         self.host_focused = True
         self.windows = WindowManager()
         self.status_bar = StatusBar()
@@ -3924,8 +3944,10 @@ struct Desktop(Movable):
         Results, then the test pane (bottom). Each takes its
         ``dock.effective_height`` (with no bottom chrome); the maximized
         panel, else the **last non-minimized** one, absorbs any leftover
-        rows so the area is always fully used, and an overflowing stack
-        clamps later panels to whatever fits.
+        rows so the area is fully used, and an overflowing stack clamps
+        later panels to whatever fits. When every panel is rolled up there
+        is no absorber: the stack is its headers (the floating window's,
+        when auto-hide rolled them all up).
 
         The absorber is the last *non-minimized* panel rather than simply
         the last one: a minimized panel must keep its single header row even
@@ -3955,11 +3977,10 @@ struct Desktop(Movable):
         var n = len(kinds)
         if n > 0:
             # Pick the absorber: the last panel that isn't minimized. If
-            # every panel is minimized, the last one absorbs (so the area
-            # still fills) — there's no non-minimized panel to hand it to.
-            # A rolled-up top region is only as tall as its headers, so
-            # there that changes nothing.
-            var absorber = n - 1
+            # every panel is minimized none absorbs, so each keeps its
+            # header and the rest of the area stays empty (a rolled-up
+            # top region is only as tall as its headers anyway).
+            var absorber = -1
             var j = n - 1
             while j >= 0:
                 if not minimized[j]:
@@ -3970,13 +3991,14 @@ struct Desktop(Movable):
                 if self._panel_dock(kinds[i], idxs[i]).is_maximized():
                     absorber = i
                     break
-            var others = 0
-            for i in range(n):
-                if i != absorber:
-                    others += heights[i]
-            heights[absorber] = area.height() - others
-            if heights[absorber] < 1:
-                heights[absorber] = 1
+            if absorber >= 0:
+                var others = 0
+                for i in range(n):
+                    if i != absorber:
+                        others += heights[i]
+                heights[absorber] = area.height() - others
+                if heights[absorber] < 1:
+                    heights[absorber] = 1
         var y = area.a.y
         for i in range(n):
             var top = y
@@ -4170,8 +4192,12 @@ struct Desktop(Movable):
             return self._dock_header_menu(self._dock_slots(screen), event)
         return False
 
-    def _dock_header_menu(mut self, slots: List[PanelSlot], event: Event) -> Bool:
-        """A right-click on a pane's header opens its dock menu."""
+    def _dock_header_menu(
+        mut self, slots: List[PanelSlot], event: Event, on_panels: Bool = False,
+    ) -> Bool:
+        """A right-click on a pane's header opens its dock menu.
+        ``on_panels``: ``slots`` and ``event`` are the floating panels'
+        window's, so the menu opens there (``popup_on_panels``)."""
         if event.button != MOUSE_BUTTON_RIGHT or not event.pressed \
                 or event.motion:
             return False
@@ -4181,16 +4207,21 @@ struct Desktop(Movable):
             ref dock = self._panel_dock(s.kind, s.idx)
             if s.rect.contains(event.pos) \
                     and event.pos.y < s.rect.a.y + dock.header_rows():
-                self._open_dock_menu(s.kind, s.idx, event.pos)
+                self._open_dock_menu(s.kind, s.idx, event.pos, on_panels)
                 return True
         return False
 
-    def _open_dock_menu(mut self, kind: Int, idx: Int, anchor: Point):
+    def _open_dock_menu(
+        mut self, kind: Int, idx: Int, anchor: Point, on_panels: Bool = False,
+    ):
         """The dock menu for panel ``(kind, idx)``: the edges it can move
         to (the one it's on greyed), floating (in the native app) and
-        auto-hide. Answered by ``_on_dock_menu_submit``."""
+        auto-hide. Answered by ``_on_dock_menu_submit``. ``anchor`` is in
+        the cells of the main window, or of the floating panels' window
+        when ``on_panels``."""
         self._dock_menu_kind = dock_kind_of_panel(kind)
         self._dock_menu_idx = idx
+        self._dock_menu_on_panels = on_panels
         self._file_op_path = String("")
         self.tab_context_menu.open(anchor, self._dock_menu_items(kind, idx))
 
@@ -4222,8 +4253,7 @@ struct Desktop(Movable):
         items.append(NativeMenuItem(
             String("Stop Auto-hiding") if dock.auto_hide
                 else String("Auto-hide"),
-            _DOCK_MENU_AUTO_HIDE, dock.edge != EDGE_FLOAT,
-            String(DOCK_AUTO_HIDE_ICON),
+            _DOCK_MENU_AUTO_HIDE, True, String(DOCK_AUTO_HIDE_ICON),
         ))
         return items^
 
@@ -4232,6 +4262,7 @@ struct Desktop(Movable):
         var kind = panel_kind_of_dock(self._dock_menu_kind)
         var idx = self._dock_menu_idx
         self._dock_menu_kind = DOCK_NONE
+        self._dock_menu_on_panels = False
         if kind < 0 or not self._panel_visible(kind, idx):
             return
         if act == _DOCK_MENU_AUTO_HIDE:
@@ -4294,10 +4325,14 @@ struct Desktop(Movable):
 
     def _record_dock_default(mut self, kind: Int, idx: Int):
         """A panel's edge and auto-hide become its kind's: where the next
-        one opens, and where this one opens next session."""
+        one opens, and where this one opens next session. A terminal also
+        records them on its tmux session, since there can be several and
+        each re-attaches where it was (``_store_terminal_dock``)."""
         ref dock = self._panel_dock(kind, idx)
         var spec = dock_spec(dock.edge, dock.home_edge)
         var auto = dock.auto_hide
+        if kind == PANEL_KIND_TERMINAL:
+            self._store_terminal_dock(idx)
         if kind == PANEL_KIND_TERMINAL:
             self.config.dock_terminal = spec^
             self.config.auto_hide_terminal = auto
@@ -4311,6 +4346,20 @@ struct Desktop(Movable):
             self.config.dock_test = spec^
             self.config.auto_hide_test = auto
         self._persist_config()
+
+    def _store_terminal_dock(self, idx: Int):
+        """Record terminal pane ``idx``'s placement on its tmux session
+        (no-op for a plain shell), which ``_attach_tmux_panes`` reads
+        back. A session not created yet gets it from its create command
+        line instead (``tmux_attach_argv``)."""
+        ref pane = self.terminal_panes[idx]
+        if not pane.is_tmux():
+            return
+        tmux_set_dock(
+            pane.tmux_session,
+            dock_spec(pane.dock.edge, pane.dock.home_edge),
+            pane.dock.auto_hide,
+        )
 
     def _adopt_dock_default(mut self, kind: Int, idx: Int):
         """Dock panel ``(kind, idx)`` where its kind docks (the config)."""
@@ -4402,16 +4451,64 @@ struct Desktop(Movable):
         editor already had the keyboard, so a panel a run brought out goes
         away — and the project window comes to the front."""
         self._focus_dock(DOCK_NONE)
+        self.panels_window_key = False
         self._auto_hide_panels()
         self.main_focus_request = True
 
+    def _track_key_target(mut self):
+        """The keyboard moving — to an editor, or from one panel to another
+        — rolls the auto-hide panels it left up, and brings the one it
+        reached back (the panels' window coming to the front with its
+        focused pane gets there without ``_focus_dock``). One compare on
+        an idle frame.
+
+        Run before either window lays out (``_on_focus_change`` for the
+        project window, ``paint_panels`` for the floating one): the
+        panels' window repaints on its own after a click in it, and keeps
+        painting while the project window is covered and paints nothing."""
+        var kt = self.key_target()
+        if kt.kind == self._last_key_kind and kt.idx == self._last_key_idx:
+            return
+        self._last_key_kind = kt.kind
+        self._last_key_idx = kt.idx
+        var pk = panel_kind_of_dock(kt.kind)
+        if pk >= 0 and self._panel_visible(pk, kt.idx):
+            _ = self._panel_dock(pk, kt.idx).unhide()
+        self._auto_hide_panels()
+
+    def set_host_focused(mut self, on: Bool):
+        """Whether the project window is the host's key window, each
+        frame. The keyboard follows it *becoming* key — brought forward
+        from the Window menu or with Cmd+`, its title bar clicked — which
+        no key or press in the grid reports. Only the change: between
+        changes the last key or press says where the keyboard is, and it
+        arrives before the frame does."""
+        if on and not self.host_focused:
+            self.panels_window_key = False
+        self.host_focused = on
+
+    def set_panels_focused(mut self, on: Bool):
+        """Whether the floating panels' window is the host's key window,
+        each frame; the keyboard follows it becoming key, as
+        ``set_host_focused``."""
+        if on and not self.panels_host_focused:
+            self.panels_window_key = True
+        self.panels_host_focused = on
+
     def _auto_hide_panels(mut self):
-        """Roll up every open, unfocused auto-hide panel on a docked edge:
-        an editor has the focus. Floating ones stay — the editor doesn't
-        cover their window."""
+        """Roll up every open auto-hide panel that doesn't have the
+        keyboard: an editor or another panel took it. Floating panels
+        too — their window's stack rolls up the way a docked edge's does.
+        Asks ``key_target`` rather than the panes' ``focused`` flags,
+        since a floating pane keeps its flag while the project window has
+        the keyboard. The panels' window with the keyboard but no pane
+        for it (``KEYS_DROPPED``) rolls nothing up."""
+        var kt = self.key_target()
+        if kt.kind == KEYS_DROPPED:
+            return
         var panels = self._visible_panels()
         for ref p in panels:
-            if p.edge == EDGE_FLOAT or self._panel_focused(p.kind, p.idx):
+            if dock_kind_of_panel(p.kind) == kt.kind and p.idx == kt.idx:
                 continue
             ref dock = self._panel_dock(p.kind, p.idx)
             if dock.auto_hide and not dock.resizing:
@@ -4474,6 +4571,7 @@ struct Desktop(Movable):
         edge is `EDGE_FLOAT`. Lays the visible panels out via `_panel_window_slots`; when none
         are open it paints the background plus a one-line hint."""
         self._sync_host_chrome()
+        self._track_key_target()
         self._coalesce_dock_states()
         Painter(screen).fill(canvas, screen, self.bg_pattern, self.bg_attr)
         if self.panels_framed(screen):
@@ -4493,6 +4591,16 @@ struct Desktop(Movable):
             if not s.rect.is_empty():
                 self._paint_slot(canvas, s)
         self._paint_attention_flashes(canvas, screen, True)
+        if self.popup_on_panels() and not self.host_draws_dialogs():
+            self.tab_context_menu.paint(canvas, screen)
+
+    def popup_on_panels(self) -> Bool:
+        """The open anchored popup is a dock menu opened from the floating
+        panels' window: its anchor is in that window's cells, so it's
+        painted, fed and (natively) popped up there, not over the main
+        window."""
+        return self.tab_context_menu.active \
+            and self._dock_menu_kind != DOCK_NONE and self._dock_menu_on_panels
 
     def _paint_slot(mut self, mut canvas: Canvas, s: PanelSlot):
         if s.kind == PANEL_KIND_TERMINAL:
@@ -4638,6 +4746,17 @@ struct Desktop(Movable):
         # minimized (``handle_bottom_dock_chrome_mouse``).
         if event.button == MOUSE_BUTTON_LEFT and event.pressed \
                 and not event.motion and event.click_count < 2:
+            # Except on an auto-hidden panel, which is nothing but that
+            # header row: the press brings it back, as focusing it any
+            # other way does.
+            for ref s in slots:
+                ref d = self._panel_dock(s.kind, s.idx)
+                if d.hidden_from != PANEL_STATE_NONE \
+                        and s.rect.contains(event.pos) \
+                        and event.pos.y < s.rect.a.y + d.header_rows() \
+                        and not d.chrome_hits.on_any(event.pos):
+                    self._focus_dock(dock_kind_of_panel(s.kind), s.idx)
+                    return True
             var upper = self._panel_splitter_upper(slots, event.pos)
             if upper >= 0:
                 # The drag may size panels on both sides of the splitter.
@@ -4837,6 +4956,18 @@ struct Desktop(Movable):
         panels. The companion to `handle_event` for the floating surface;
         returns an unhandled action string for the host the same way (e.g. a
         link click in the debug output that opens a file)."""
+        if _is_button_press(event):
+            # A press makes the window it lands in key. Not waiting for a
+            # key to be typed here is what lets a click on another panel
+            # roll an auto-hide one up.
+            self.panels_window_key = True
+        if self.popup_on_panels():
+            # The in-grid dock menu this window opened owns its input.
+            if event.kind == EVENT_KEY:
+                self.panels_window_key = True
+            if _feed_popup(self.tab_context_menu, event, screen):
+                return self._on_tab_context_menu_submit()
+            return Optional[String]()
         if event.kind == EVENT_KEY:
             self.panels_window_key = True
             return self.route_key(event, screen)
@@ -4848,7 +4979,7 @@ struct Desktop(Movable):
         # rather than the panel's own top border resizing itself.
         if self._panels_drive_resize(event, slots, self._panels_area(screen)):
             return Optional[String]()
-        if self._dock_header_menu(slots, event):
+        if self._dock_header_menu(slots, event, on_panels=True):
             return Optional[String]()
         # A selection drag in flight is its pane's, over whichever panel
         # the pointer is now.
@@ -6193,7 +6324,8 @@ struct Desktop(Movable):
             self.diagnostic_menu.paint(canvas, screen)
         if not (host_popups and self.editor_context_menu.active):
             self.editor_context_menu.paint(canvas, screen)
-        if not (host_popups and self.tab_context_menu.active):
+        if not (host_popups and self.tab_context_menu.active) \
+                and not self.popup_on_panels():
             self.tab_context_menu.paint(canvas, screen)
         if not (host_popups and self.lsp_status_menu.active):
             self.lsp_status_menu.paint(canvas, screen)
@@ -7354,6 +7486,8 @@ struct Desktop(Movable):
         """
         self.dap.shutdown()
         for i in range(len(self.terminal_panes)):
+            # Its session outlives the window: record where it docks.
+            self._store_terminal_dock(i)
             self.terminal_panes[i].close()
             self.terminal_panes[i].release()
         self.test_pane.close()
@@ -8429,9 +8563,19 @@ struct Desktop(Movable):
             pane.open()
             pane.focused = False
             self.terminal_panes.append(pane^)
-            self._adopt_dock_default(
-                PANEL_KIND_TERMINAL, len(self.terminal_panes) - 1,
-            )
+            var at = len(self.terminal_panes) - 1
+            self._adopt_dock_default(PANEL_KIND_TERMINAL, at)
+            # Each terminal back where it was, not where its kind docked
+            # last: the session recorded its own placement.
+            ref dock = self.terminal_panes[at].dock
+            var spec = sessions[i].dock
+            if len(spec.as_bytes()) > 0:
+                dock.edge = dock_spec_edge(spec)
+                dock.home_edge = dock_spec_home(spec)
+            if sessions[i].auto_hide == String("1"):
+                dock.auto_hide = True
+            elif sessions[i].auto_hide == String("0"):
+                dock.auto_hide = False
 
     def _detach_tmux_panes(mut self):
         """Drop the panes attached to tmux sessions, leaving the sessions
@@ -8440,6 +8584,9 @@ struct Desktop(Movable):
         var i = 0
         while i < len(self.terminal_panes):
             if self.terminal_panes[i].is_tmux():
+                # Recorded on every move too; this catches a move made
+                # before the client had created the session.
+                self._store_terminal_dock(i)
                 self.terminal_panes[i].close()
                 self.terminal_panes[i].release()
                 var removed = self.terminal_panes.pop(i)
@@ -9220,6 +9367,10 @@ struct Desktop(Movable):
             event.kind == EVENT_MOUSE and not passive_hover
         ):
             self._last_input_ms = monotonic_ms()
+        if _is_button_press(event):
+            # A press makes the window it lands in key: the keyboard is
+            # the project window's, not the floating panels'.
+            self.panels_window_key = False
         # The first resize after a session restore is typically the
         # host terminal pushing its real dimensions. Re-apply the saved
         # rects against the now-correct workspace so windows that were
@@ -9326,6 +9477,13 @@ struct Desktop(Movable):
             return Optional[String]()
         if self.tab_context_menu.active:
             # Right-click on a tab / window title: Rename / Delete.
+            if self.popup_on_panels() and event.kind == EVENT_MOUSE:
+                # Opened in the panels' window, whose cells its rect is
+                # in: a press here just dismisses it.
+                if event.pressed and not event.motion:
+                    self.tab_context_menu.choose(0)
+                    return self._on_tab_context_menu_submit()
+                return Optional[String]()
             if _feed_popup(self.tab_context_menu, event, screen):
                 return self._on_tab_context_menu_submit()
             return Optional[String]()
@@ -14224,11 +14382,12 @@ struct Desktop(Movable):
                 )
                 pane.tmux_project = self.project.value()
         pane.startup_command = startup_command
-        pane.open()
         self.terminal_panes.append(pane^)
         self._adopt_dock_default(
             PANEL_KIND_TERMINAL, len(self.terminal_panes) - 1,
         )
+        # Opened once docked: a new tmux session records the placement.
+        self.terminal_panes[len(self.terminal_panes) - 1].open()
         self._focus_dock(DOCK_TERMINAL, len(self.terminal_panes) - 1)
         # When the panels float on the host's own window, in-process
         # focus isn't enough — ask the host to make that window key so
@@ -14805,6 +14964,8 @@ struct Desktop(Movable):
             _copy_dock_settings(self.config, self.settings.cfg)
             if docks_moved:
                 self._adopt_dock_defaults()
+                for i in range(len(self.terminal_panes)):
+                    self._store_terminal_dock(i)
             # The look (macOS-style UI or classic), the same as View ▸
             # macOS-style UI.
             if self.settings.cfg.native_ui != self.config.native_ui \
@@ -15739,12 +15900,7 @@ struct Desktop(Movable):
         aren't saved; transient (review) windows count as no path at all,
         so they neither enter the recents nor get saved.
         """
-        # Keyboard focus moving to the editors rolls auto-hide panels up.
-        var kk = self.key_target().kind
-        if kk != self._last_key_kind:
-            self._last_key_kind = kk
-            if kk == DOCK_NONE:
-                self._auto_hide_panels()
+        self._track_key_target()
         var idx = self._focused_editor_idx()
         if idx != self._focus_idx or (
             idx >= 0

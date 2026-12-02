@@ -1370,10 +1370,12 @@ def tk_desktop_set_host_owns_shadows(h: Int, on: Int) abi("C"):
 def tk_desktop_set_panels_focused(h: Int, on: Int) abi("C"):
     """Tell the Desktop whether its floating panels' window is the key
     window, per frame like ``tk_desktop_set_host_focused``: the window's
-    Turbo Vision frame is drawn with double lines while it is."""
+    Turbo Vision frame is drawn with double lines while it is, and the
+    keyboard is its panes' from when it becomes key
+    (``Desktop.set_panels_focused``)."""
     if h == 0:
         return
-    _desk(h)[].panels_host_focused = on != 0
+    _desk(h)[].set_panels_focused(on != 0)
 
 
 @export
@@ -1390,7 +1392,7 @@ def tk_desktop_set_host_focused(h: Int, on: Int) abi("C"):
     """
     if h == 0:
         return
-    _desk(h)[].host_focused = on != 0
+    _desk(h)[].set_host_focused(on != 0)
 
 
 @export
@@ -2590,8 +2592,10 @@ def tk_desktop_find(h: Int, ptr: Int, n: Int) abi("C"):
 def tk_desktop_popup(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     """The anchored popup (editor / tab context menu, spelling, test
     gutter, diagnostic, LSP status) the host shows as an ``NSMenu``:
-    ``{kind, x, y, items: [{label, code, enabled, separator?}]}`` with ``x`` / ``y``
-    the anchor cell. 0 when none is up. Same buffer contract as
+    ``{kind, x, y, surface?, items: [{label, code, enabled, separator?}]}``
+    with ``x`` / ``y`` the anchor cell — in the floating panels' window
+    when ``surface`` is ``"panels"``, else the main window. 0 when none is
+    up. Same buffer contract as
     ``tk_desktop_native_dialog``."""
     if h == 0:
         return 0
@@ -2604,6 +2608,9 @@ def tk_desktop_popup(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     var at = d.native_popup_anchor()
     o.put(String("x"), json_int(at.x))
     o.put(String("y"), json_int(at.y))
+    if d.popup_on_panels():
+        # The anchor is in the floating panels' window's cells.
+        o.put(String("surface"), json_str(String("panels")))
     var items = json_array()
     var rows = d.native_popup_items()
     for i in range(len(rows)):

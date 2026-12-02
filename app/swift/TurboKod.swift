@@ -5779,14 +5779,19 @@ extension AppController {
             if let data = data { open.refresh(data) }
             return false
         }
-        guard let data = data, let win = v.window, win.isVisible, win.attachedSheet == nil
+        guard let data = data else { return false }
+        // A dock menu opened from the floating panels' window is anchored
+        // in that window's cells: pop it up over that view, not this one.
+        let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        let host = o?["surface"] as? String == "panels" ? (panels[id]?.view ?? v) : v
+        guard let win = host.window, win.isVisible, win.attachedSheet == nil
         else { return false }
-        let pm = PopupMenu(view: v)
+        let pm = PopupMenu(view: host)
         chrome(id).popup = pm
         pm.refresh(data)
         // Pop up outside the timer callback: NSMenu tracking is a nested
         // run loop, and the tick has to keep running (common modes) under it.
-        DispatchQueue.main.async { [weak self, weak v] in
+        DispatchQueue.main.async { [weak self, weak v, weak host] in
             guard let self = self, let v = v else { return }
             let code = pm.track()
             self.chromes[id]?.popup = nil
@@ -5794,6 +5799,7 @@ extension AppController {
             let act = tk_desktop_popup_choose(v.handle, Int64(code))
             self.handleHostAction(act, sourceHandle: v.handle, view: v)
             v.redraw()
+            if let host = host, host !== v { host.redraw() }
         }
         return true
     }

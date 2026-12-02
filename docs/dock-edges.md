@@ -4,8 +4,8 @@ Each tool panel — every terminal pane, the run/debug pane, the test pane and
 Find Results — docks to an edge of its own: **bottom** (where they all used to
 be), **top**, **left**, **right**, or **floating** (the native app's floating
 panels' window, [floating-panels.md](floating-panels.md)). Any panel can also
-**auto-hide**: it rolls up when an editor gets the focus and comes back out
-when the panel does.
+**auto-hide**: it rolls up when the keyboard goes anywhere else — an editor
+or another panel — and comes back out when the panel gets it.
 
 All of it is core (`desktop.mojo`, `window.mojo`), so the terminal frontends
 get it too; they just never offer Floating.
@@ -32,6 +32,14 @@ Per kind, the config remembers where panels dock and whether they auto-hide:
 `auto_hide_*` flags. A new panel takes its kind's (`_adopt_dock_default`, called
 at every terminal creation site and, for the others, when the config loads).
 Moving a panel moves its kind (`_record_dock_default`).
+
+The debug, test and Find Results panes are one each, so their kind's
+placement is theirs. Terminals can be many, each docked where you put it, so
+a tmux terminal also records its own placement on its session (`@tk_dock`, a
+`dock_spec`, and `@tk_autohide`): on creation (`tmux_attach_argv`), on every
+move (`_store_terminal_dock`), and when its panes detach (project close,
+`shutdown`). `_attach_tmux_panes` puts each re-attached pane back there; a
+session without the options docks where its kind does.
 
 ## Layout: the edges cut the window in order
 
@@ -103,12 +111,21 @@ A top region whose panels are all rolled up is just their header rows.
 
 ## Auto-hide
 
-- **Hiding.** `_auto_hide_panels()` rolls up every open, unfocused,
-  auto-hide panel that isn't floating (an editor can't cover the floating
-  window). It runs:
-  - when the keyboard target turns to the editors: `_on_focus_change` tracks
-    `_last_key_kind`, which also covers paths that don't go through
-    `_focus_dock`, such as an output-pane link opening a file;
+- **Hiding.** `_auto_hide_panels()` rolls up every open auto-hide panel that
+  isn't `key_target()`, floating ones included: the floating window's stack
+  rolls up like a docked edge's, and with every panel there rolled up it is
+  just their header rows. It asks `key_target()` rather than the panes'
+  `focused` flags because a floating pane keeps its flag while the project
+  window has the keyboard; the panels' window with the keyboard but no pane
+  for it (`KEYS_DROPPED`) rolls nothing up. It runs:
+  - whenever the keyboard target changes — to an editor, or from one panel
+    to another: `_on_focus_change` tracks `_last_key_kind` / `_last_key_idx`,
+    which also covers paths that don't go through `_focus_dock`, such as an
+    output-pane link opening a file or the panels' window becoming key.
+    The tracking (`_track_key_target`) runs before *either* window lays
+    out — from `_on_focus_change` in the project window's paint and from
+    `paint_panels` — since the panels' window repaints alone after a click
+    in it and keeps painting while the project window is covered;
   - on every left press that lands in an editor window, even one that was
     already focused, so a panel a run brought out goes away on your next click
     into the code;
@@ -120,9 +137,25 @@ A top region whose panels are all rolled up is just their header rows.
     `focus_editor=False` so the pane stays live for the next frame.
 - **Restoring.** `_focus_dock` restores an auto-hidden pane it focuses. That
   covers a click on its header, a strip tab, Ctrl+9, the Window menu and
-  anything else that focuses a pane. A run, test or debug (re)start brings its
+  anything else that focuses a pane; `_on_focus_change` restores the pane
+  the keyboard reaches without it. In a filling stack (top, side, floating)
+  a rolled-up pane's header is also the splitter under the pane above, so
+  `_panels_drive_resize` checks for an auto-hidden header first and focuses
+  it instead of starting a drag. A run, test or debug (re)start brings its
   pane out without the keyboard (`_reveal_panel(…, focus=False)`, next to
   `panel_front_request`).
+- **Which window has the keyboard.** With the panels floating,
+  `key_target()` depends on `panels_window_key`, so that has to be right
+  the moment a click lands, not when the first key is typed: a button press
+  in either window sets it (`_is_button_press` in `handle_event` /
+  `handle_panels_event` — a press makes its window key), and the host's
+  per-frame key-window report sets it when a window *becomes* key some
+  other way (`set_host_focused` / `set_panels_focused`: Cmd+`, the Window
+  menu, a title-bar click). It used to follow keys and menu actions only,
+  so clicking from one floating panel to another moved the `focused` flag
+  but not the key target, and the auto-hide panel stayed open until you
+  typed. `test_floating_auto_hide_follows_clicks_with_no_key_typed` drives
+  it the way the host does: presses and frames, no keys.
 - **Maximize and yield.** A pane minimized because a sibling is maximized
   (`yielded`) is recorded as hidden *from the state it yielded*, and its
   `yielded` mark is cleared. When the maximized pane rolls up too, nothing pops

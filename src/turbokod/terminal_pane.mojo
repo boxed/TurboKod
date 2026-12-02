@@ -70,7 +70,7 @@ from .terminal_view import (
 
 from .vt import MOUSE_MOTION, MOUSE_PRESS, MOUSE_RELEASE, SCROLLBACK_LINES, Vt
 from .window import (
-    BottomDockedPanel, TitleCommand,
+    BottomDockedPanel, TitleCommand, dock_spec,
     handle_bottom_dock_chrome_mouse,
     paint_bottom_dock_chrome,
 )
@@ -397,6 +397,8 @@ struct TerminalPane(Copyable, Movable):
                         self.cwd, self.tmux_project, self.startup_command,
                         self.vt.cols(), self.vt.rows(),
                         self.run_target, self.run_env, self.tests,
+                        dock_spec(self.dock.edge, self.dock.home_edge),
+                        self.dock.auto_hide,
                     ),
                     cwd=self.cwd, cols=self.vt.cols(), rows=self.vt.rows(),
                 )
