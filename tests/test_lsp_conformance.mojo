@@ -1473,6 +1473,122 @@ def test_a_silent_server_is_reported_as_not_responding() raises:
     _rm_rf(dir)
 
 
+def _go_silent(mut d: Desktop, i: Int, ms: Int) raises:
+    """Ask server ``i`` for something it never answers, then wind its clock
+    back ``ms``: that long since it last said anything, with every request
+    sent in that silence."""
+    assert_true(d.lsp_managers[i].request_workspace_symbols(String("quiet")))
+    d.lsp_managers[i]._last_rx_ms -= ms
+    for k in range(len(d.lsp_managers[i]._awaited)):
+        d.lsp_managers[i]._awaited[k].sent_ms -= ms
+
+
+def _until_ready_at(mut d: Desktop, i: Int) raises:
+    for _ in range(300):
+        d.lsp_tick(_SCREEN)
+        if d.lsp_managers[i].is_ready():
+            return
+        sleep_ms(10)
+    raise Error(
+        String("restarted server never became ready: ")
+        + d.lsp_managers[i].failure_reason,
+    )
+
+
+def test_a_server_silent_for_a_minute_is_restarted_then_stopped() raises:
+    """The watchdog: a minute of silence with a request waiting kills the
+    server and starts it again in the same slot. The new one going silent
+    again soon after is stopped for good; one that worked for a while
+    first is restarted again."""
+    var dir = _symbol_project(
+        String("_watchdog"), String("def quiet_symbol():\n    return 1\n"),
+    )
+    var m = LspManager()
+    if not _start_mock(m, String("workspace_symbol_hangs.json"), dir, String("")):
+        return
+    var d = Desktop()
+    d.project = Optional[String](dir)
+    d.lsp_managers.append(m^)
+    var pid0 = d.lsp_managers[0].client.process.pid
+
+    # Not yet a minute: left alone.
+    _go_silent(d, 0, 59_000)
+    d.lsp_tick(_SCREEN)
+    assert_equal(d.lsp_managers[0].client.process.pid, pid0)
+    assert_true(d.lsp_managers[0].is_ready())
+
+    # Over a minute: a new process in the same slot, the old one closing.
+    d.lsp_managers[0]._last_rx_ms -= 2_000
+    for k in range(len(d.lsp_managers[0]._awaited)):
+        d.lsp_managers[0]._awaited[k].sent_ms -= 2_000
+    d.lsp_tick(_SCREEN)
+    assert_equal(len(d.lsp_managers), 1)
+    assert_equal(d.lsp_managers[0].language_id(), String("python"))
+    assert_true(d.lsp_managers[0].client.process.pid != pid0)
+    assert_equal(len(d._closing_lsp), 1)
+    assert_true(String("python") in d._lsp_auto_restarted)
+    _until_ready_at(d, 0)
+    for _ in range(100):
+        d._drain_closing_lsp()
+        if len(d._closing_lsp) == 0:
+            break
+        sleep_ms(10)
+    assert_equal(len(d._closing_lsp), 0)
+
+    # It came back and worked for longer than the retry window: going
+    # silent again earns another restart, not a stop.
+    d._lsp_auto_restarted[String("python")] -= 11 * 60_000
+    var pid1 = d.lsp_managers[0].client.process.pid
+    _go_silent(d, 0, 61_000)
+    d.lsp_tick(_SCREEN)
+    assert_false(d.lsp_managers[0].is_failed())
+    assert_true(d.lsp_managers[0].client.process.pid != pid1)
+    _until_ready_at(d, 0)
+
+    # Silent again right after that restart: stopped, and it stays stopped
+    # — the placeholder holds the slot, so nothing spawns another.
+    _go_silent(d, 0, 61_000)
+    d.lsp_tick(_SCREEN)
+    assert_equal(len(d.lsp_managers), 1)
+    assert_true(d.lsp_managers[0].is_failed())
+    assert_true(
+        d.lsp_managers[0].failure_reason.startswith("stopped:"),
+        d.lsp_managers[0].failure_reason,
+    )
+    assert_equal(d._ensure_lsp_for_extension(String("py")), 0)
+    for _ in range(5):
+        d.lsp_tick(_SCREEN)
+    assert_equal(len(d.lsp_managers), 1)
+    assert_true(d.lsp_managers[0].is_failed())
+    d.shutdown()
+    _rm_rf(dir)
+
+
+def test_a_restarted_server_that_never_comes_up_is_stopped() raises:
+    """A server the watchdog restarted that is still starting a minute
+    later didn't come back: it is stopped rather than left on
+    "starting…"."""
+    var dir = _symbol_project(
+        String("_watchdog_init"), String("def quiet_symbol():\n    return 1\n"),
+    )
+    var m = LspManager()
+    if not _start_mock(m, String("workspace_symbol_hangs.json"), dir, String("")):
+        return
+    var d = Desktop()
+    d.project = Optional[String](dir)
+    d.lsp_managers.append(m^)
+    _go_silent(d, 0, 61_000)
+    d._lsp_watchdog()
+    assert_true(d.lsp_managers[0].is_initializing())
+    # Starting for a minute since the restart.
+    d._lsp_auto_restarted[String("python")] -= 61_000
+    d._lsp_watchdog()
+    assert_true(d.lsp_managers[0].is_failed())
+    assert_equal(len(d._closing_lsp), 2)
+    d.shutdown()
+    _rm_rf(dir)
+
+
 def _sent_ids(msgs: List[JsonValue], method: String) -> List[String]:
     """The ids of every logged request for ``method``, in send order."""
     var out = List[String]()

@@ -308,6 +308,12 @@ comptime EDITOR_FIND_PREV     = String("edit:find_prev")
 # public action — it never enters ``dispatch_action`` because the prompt
 # is triggered programmatically from ``_maybe_lsp_open``.
 comptime _PA_LSP_INSTALL      = String("lsp:install")
+# The LSP watchdog (``Desktop._lsp_watchdog``). A server silent this long
+# with a request waiting is killed and started again; if the new one is
+# silent as long again within ``_LSP_WATCHDOG_RETRY_MS`` of that restart,
+# or never finishes starting, it is stopped for good (until LSP ▸ Restart).
+comptime _LSP_WATCHDOG_MS = 60_000
+comptime _LSP_WATCHDOG_RETRY_MS = 10 * 60_000
 # Review picked a branch that isn't checked out: "check it out to edit?"
 # (``_PA_REVIEW_CHECKOUT``), or — with local changes in the way — "can't;
 # review read-only instead?" (``_PA_REVIEW_READONLY``).
@@ -1541,9 +1547,9 @@ struct Desktop(Movable):
     # server that supports multi-root instead of each spawning a copy; the
     # terminal frontends have one window and leave it 0.
     var lsp_pool: Int
-    # Set across LSP ▸ Restart's respawn: start a new server rather than
-    # joining the running shared one (which is the one being restarted).
-    var _lsp_spawn_fresh: Bool
+    # Language → when the watchdog last restarted its server
+    # (``monotonic_ms``). LSP ▸ Restart clears it.
+    var _lsp_auto_restarted: Dict[String, Int]
     # Managers whose session is being closed but whose child hasn't exited
     # yet. Retiring a server (Restart, or a settings change to its argv) and
     # closing a window both used to block the UI thread on the LSP
@@ -2285,7 +2291,7 @@ struct Desktop(Movable):
         self.lsp_specs = built_in_servers()
         self.lsp_managers = List[LspManager]()
         self.lsp_pool = 0
-        self._lsp_spawn_fresh = False
+        self._lsp_auto_restarted = Dict[String, Int]()
         self._closing_lsp = List[LspManager]()
         self.doc_specs = built_in_docsets()
         self.doc_stores = List[DocStore]()
@@ -7053,7 +7059,7 @@ struct Desktop(Movable):
         var root = self._project_root()
         var manager = LspManager()
         manager.start_with(
-            lang, argv, root, pool=self.lsp_pool, fresh=self._lsp_spawn_fresh,
+            lang, argv, root, pool=self.lsp_pool,
         )
         self.lsp_managers.append(manager^)
         return len(self.lsp_managers) - 1
@@ -7217,6 +7223,72 @@ struct Desktop(Movable):
         var mgr = self.lsp_managers.pop(idx)
         mgr.begin_shutdown()
         self._closing_lsp.append(mgr^)
+
+    def _retire_lsp_in_place(mut self, idx: Int):
+        """``retire_lsp_manager`` for the manager at ``idx``, leaving an
+        unstarted one in its slot so no other manager's index moves —
+        ``_msgreq_mgr_idx``, ``_find_symbol_pending_lsps`` and friends
+        hold indices."""
+        self.lsp_managers.append(LspManager())
+        var last = len(self.lsp_managers) - 1
+        self.lsp_managers.swap_elements(idx, last)
+        self.retire_lsp_manager(last)
+
+    def _restart_lsp_at(mut self, idx: Int, argv: List[String]):
+        """Replace the server at ``idx`` with a new one running ``argv``, in
+        the same slot, and hand it the open editors of its language.
+
+        ``fresh``: never join a shared server — the running one is what is
+        being replaced. The old one closes in the background."""
+        var lang = self.lsp_managers[idx].language_id()
+        self._retire_lsp_in_place(idx)
+        self.lsp_managers[idx].start_with(
+            lang, argv, self._project_root(), pool=self.lsp_pool, fresh=True,
+        )
+        self._retry_lsp_for_language(lang)
+
+    def _lsp_watchdog(mut self):
+        """Restart a server that has stopped answering, and stop one that
+        a restart didn't bring back.
+
+        A server READY, alive and silent for ``_LSP_WATCHDOG_MS`` with a
+        request waiting (``LspManager.silent_ms``) is killed and started
+        again with the same command. If the new one is silent that long
+        too within ``_LSP_WATCHDOG_RETRY_MS`` of the restart — or is still
+        starting ``_LSP_WATCHDOG_MS`` after it — it is killed and a FAILED
+        placeholder (``mark_stopped``) keeps its slot, so nothing respawns
+        it until the user picks LSP ▸ Restart. One that came back and
+        worked for a while before going silent again is restarted again.
+        """
+        var now = monotonic_ms()
+        for i in range(len(self.lsp_managers)):
+            var lang = self.lsp_managers[i].language_id()
+            var restarted = self._lsp_auto_restarted.get(lang, -1)
+            var since_restart = now - restarted if restarted >= 0 else -1
+            var silent = self.lsp_managers[i].silent_ms() >= _LSP_WATCHDOG_MS
+            var never_up = since_restart >= _LSP_WATCHDOG_MS \
+                and self.lsp_managers[i].is_initializing()
+            var again = silent and since_restart >= 0 \
+                and since_restart < _LSP_WATCHDOG_RETRY_MS
+            if never_up or again:
+                var argv = self.lsp_managers[i].argv()
+                self._retire_lsp_in_place(i)
+                self.lsp_managers[i].mark_stopped(
+                    lang, argv,
+                    String("stopped: not responding, even after a restart"),
+                )
+                self._say_error(
+                    String("LSP[") + lang + String("]: still not responding "
+                    "after a restart, stopped it (right-click to restart)"),
+                )
+            elif silent:
+                self._lsp_auto_restarted[lang] = now
+                self._restart_lsp_at(i, self.lsp_managers[i].argv())
+                self._say(
+                    String("LSP[") + lang + String("]: not responding for ")
+                    + String(_LSP_WATCHDOG_MS // 1000)
+                    + String("s, restarting it…"),
+                )
 
     def _drain_closing_lsp(mut self):
         """Advance every in-progress close and reap the finished ones.
@@ -8033,6 +8105,8 @@ struct Desktop(Movable):
         # (``_ensure_lsp_for_extension`` reuses a manager by language).
         while len(self.lsp_managers) > 0:
             self.retire_lsp_manager(len(self.lsp_managers) - 1)
+        # The next project's servers start with a clean slate.
+        self._lsp_auto_restarted = Dict[String, Int]()
         self.dap.shutdown()
         self._dap_exec_path = String("")
         self._dap_exec_line = -1
@@ -12657,6 +12731,8 @@ struct Desktop(Movable):
                     self.windows.windows[fidx].editor.set_hover_result(
                         hover_row, hover_col, hover_text^,
                     )
+        # After the ticks above, so a reply already in the pipe counts.
+        self._lsp_watchdog()
         # Route a freshly-arrived code-action response into the open
         # diagnostic menu so the user sees the quickfix rows appear
         # without having to close + re-open. Decoupled from the per-
@@ -19284,12 +19360,19 @@ struct Desktop(Movable):
         if lsp_idx < 0:
             return
         var lang = self.lsp_managers[lsp_idx].language_id()
-        # Retire, don't block — LSP ▸ Restart should feel instant, and the
-        # old server's goodbye finishes on later frames.
-        self.retire_lsp_manager(lsp_idx)
-        self._lsp_spawn_fresh = True
-        self._retry_lsp_for_language(lang)
-        self._lsp_spawn_fresh = False
+        # A server the watchdog stopped comes back here, and gets its
+        # automatic restart back with it.
+        if lang in self._lsp_auto_restarted:
+            _ = self._lsp_auto_restarted.pop(lang, 0)
+        # The binary is picked again, as on first start (one may have been
+        # installed since); failing that, the command that was running.
+        var argv = List[String]()
+        var spec_idx = catalog_by_language(self.lsp_specs, lang)
+        if spec_idx >= 0:
+            argv = self._pick_lsp_argv(spec_idx)
+        if len(argv) == 0:
+            argv = self.lsp_managers[lsp_idx].argv()
+        self._restart_lsp_at(lsp_idx, argv)
         self._say(String("LSP[") + lang + String("]: restarting…"))
 
     def _maybe_open_breakpoint_menu(mut self):

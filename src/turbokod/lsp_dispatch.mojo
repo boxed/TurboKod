@@ -1700,9 +1700,9 @@ struct LspManager(Copyable, Movable):
                 _ = self._awaited.pop(i)
                 return
 
-    def unresponsive_secs(self) -> Int:
-        """Whole seconds the server has been silent with a request
-        waiting, once that passes ``_UNRESPONSIVE_MS``; -1 otherwise.
+    def silent_ms(self) -> Int:
+        """Milliseconds the server has been silent with a request waiting;
+        -1 when nothing is waiting (or it isn't READY).
 
         Counted from the oldest unanswered request sent *after* the
         server's last message, so a request it simply never answers
@@ -1712,11 +1712,32 @@ struct LspManager(Copyable, Movable):
         for i in range(len(self._awaited)):
             if self._awaited[i].sent_ms < self._last_rx_ms:
                 continue
-            var waited = monotonic_ms() - self._awaited[i].sent_ms
-            if waited >= _UNRESPONSIVE_MS:
-                return waited // 1000
-            return -1
+            return monotonic_ms() - self._awaited[i].sent_ms
         return -1
+
+    def unresponsive_secs(self) -> Int:
+        """Whole seconds of ``silent_ms`` once that passes
+        ``_UNRESPONSIVE_MS``; -1 otherwise."""
+        var waited = self.silent_ms()
+        if waited >= _UNRESPONSIVE_MS:
+            return waited // 1000
+        return -1
+
+    def mark_stopped(
+        mut self, language_id: String, argv: List[String], reason: String,
+    ):
+        """Make this unstarted manager a FAILED placeholder for
+        ``language_id``: the host's server for that language, with no
+        process behind it. Because the host looks managers up by language,
+        it stands in the slot so opening another file doesn't spawn the
+        server again; LSP ▸ Restart (which has the argv) is how it comes
+        back."""
+        if self.state != _STATE_NOT_STARTED:
+            return
+        self._language_id = language_id
+        self._argv = argv.copy()
+        self.state = _STATE_FAILED
+        self.failure_reason = reason
 
     def is_unresponsive(self) -> Bool:
         return self.unresponsive_secs() >= 0

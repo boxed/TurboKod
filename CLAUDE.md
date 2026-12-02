@@ -359,7 +359,9 @@ so anything that waits on a reply needs a deadline (Find Symbol's
 `_expire_find_symbol_lsps`, the code-action resolves, the library probes)
 and falls back to what it has. `LspManager.unresponsive_secs()` is how a
 feature — and the status bar, which then says `not responding` rather than
-`ready` — tells silence from slowness.
+`ready` — tells silence from slowness. A minute of it gets the server
+killed and restarted, and a restart that doesn't bring it back stops it
+until LSP ▸ Restart (`Desktop._lsp_watchdog`).
 
 ### One server for every window
 

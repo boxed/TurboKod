@@ -222,6 +222,16 @@ takes a request and never replies (`workspace_symbol_hangs.json`):
   every lookup. Silence is the test, not an unanswered request: a server
   that drops one request but keeps talking is not flagged, and the first
   message from a flagged one clears it.
+- **A wedged server is restarted, once.** `Desktop._lsp_watchdog` (end of
+  `lsp_tick`) kills a server whose `silent_ms()` reaches `_LSP_WATCHDOG_MS`
+  (60 s) and starts the same command again in the same `lsp_managers` slot
+  (`_restart_lsp_at`; in place because other state holds manager indices).
+  If the replacement goes silent that long again within
+  `_LSP_WATCHDOG_RETRY_MS` (10 min) of the restart, or is still starting a
+  minute after it, it is killed and a FAILED placeholder
+  (`LspManager.mark_stopped`) keeps the slot, so opening another file
+  doesn't respawn it. LSP ▸ Restart brings it back and re-arms the
+  watchdog.
 
 ## Position encoding
 
