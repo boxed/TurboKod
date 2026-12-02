@@ -4718,6 +4718,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             saveSession()
             isTerminating = true
         }
+        // Hide every window (project windows, the floating panels, the git
+        // and dialog windows) before the teardown below, so the app looks
+        // gone the moment Cmd+Q lands however long the auto-saves and child
+        // shutdown take. After `saveSession`, which records the frames.
+        // Hiding the app too hands the menu bar to the next app; the flush
+        // makes the window server act on both before the main thread is busy.
+        for w in NSApp.windows where w.isVisible { w.orderOut(nil) }
+        NSApp.hide(nil)
+        CATransaction.flush()
         // AppKit doesn't ask the windows to close on terminate (no
         // `windowShouldClose`), so each Desktop's quit work is started
         // here: auto-save, and the drafts that keep what's still unsaved.
