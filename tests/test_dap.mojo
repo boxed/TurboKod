@@ -9,6 +9,7 @@ from std.collections.optional import Optional
 from std.ffi import external_call
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
 from turbokod.catalog import catalog_by_language
+from turbokod.action_editor import action_language_options
 from turbokod.canvas import Canvas
 from turbokod.colors import (
     Attr, BLACK, DARK_GRAY, LIGHT_BLUE, LIGHT_GRAY, STYLE_UNDERLINE, WHITE
@@ -1746,9 +1747,15 @@ def test_targets_dialog_debug_language_choice() raises:
     src.targets.append(t1^)
     src.active = 0
     var ps = _ps_open_targets(src^)
-    ps.ui_set(String("tg_lang"), String("1"))
-    var lang = ps.targets.targets[0].debug_language
-    assert_true(len(lang.as_bytes()) > 0)
+    var options = action_language_options()
+    assert_equal(options[0], String(""))
+    var python = -1
+    for i in range(len(options)):
+        if options[i] == String("python"):
+            python = i
+    assert_true(python > 0)
+    ps.ui_set(String("tg_lang"), String(python))
+    assert_equal(ps.targets.targets[0].debug_language, String("python"))
     ps.ui_set(String("tg_lang"), String("0"))
     assert_equal(ps.targets.targets[0].debug_language, String(""))
 
