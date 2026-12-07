@@ -526,7 +526,9 @@ def test_window_min_size_survives_workspace_shrink() raises:
 
 def test_window_manager_fit_into_moves_then_resizes() raises:
     """``fit_into`` prefers moving over resizing; resizes only when the window
-    is wider/taller than the new workspace."""
+    is wider/taller than the new workspace. This is the first ``fit_into``
+    after construction, which has no baseline to scale against, so it
+    clips and moves rather than scaling."""
     var wm = WindowManager()
     # Window that fits but is past the new right edge — should move left.
     wm.add(Window(String("A"), Rect(70, 5, 90, 15), List[String]()))
@@ -1791,19 +1793,6 @@ def test_window_manager_fit_into_proportional_2x2_grid() raises:
     assert_equal(wm.windows[0].rect.b.y, wm.windows[2].rect.a.y)
     assert_equal(wm.windows[1].rect.b.y, wm.windows[3].rect.a.y)
     assert_equal(wm.windows[0].rect.b.y, wm.windows[1].rect.b.y)
-
-
-def test_window_manager_fit_into_baseline_no_scale_on_first_call() raises:
-    """The first ``fit_into`` after construction has no baseline to scale
-    against, so it falls back to clip-and-move — preserves the move-only
-    behavior the existing test suite (and session restore startup) rely
-    on."""
-    var wm = WindowManager()
-    # Window past the new right edge — should slide left, not scale.
-    wm.add(Window(String("A"), Rect(70, 5, 90, 15), List[String]()))
-    wm.fit_into(Rect(0, 1, 80, 25))
-    assert_equal(wm.windows[0].rect.width(), 20)   # width preserved
-    assert_equal(wm.windows[0].rect.b.x, 80)       # slid against right edge
 
 
 def test_window_manager_note_workspace_suppresses_next_scale() raises:
