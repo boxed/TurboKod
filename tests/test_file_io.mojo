@@ -1,11 +1,11 @@
 """``file_io``: saving and deleting must never touch more, or less, than
 the file the user means."""
 
-from std.ffi import external_call
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
 from turbokod.file_io import delete_tree, load_json_object, read_file, stat_file, write_file
 from turbokod.lsp import capture_command
-from turbokod.posix import getcwd_path
+
+from support import _temp_path, setup_test_env
 
 
 def _sh(script: String) raises -> String:
@@ -17,9 +17,8 @@ def _sh(script: String) raises -> String:
 
 
 def _scratch(name: String) raises -> String:
-    """A fresh directory under ``.build`` for this process."""
-    var pid = external_call["getpid", Int32]()
-    var dir = getcwd_path() + "/.build/file_io_test_" + String(Int(pid)) + "/" + name
+    """A fresh directory in this process's swept scratch space."""
+    var dir = _temp_path("_file_io/" + name)
     _ = _sh("rm -rf '" + dir + "' && mkdir -p '" + dir + "'")
     return dir
 
@@ -120,4 +119,5 @@ def test_a_store_file_reads_back() raises:
 
 
 def main() raises:
+    setup_test_env()
     TestSuite.discover_tests[__functions_in_module()]().run()
