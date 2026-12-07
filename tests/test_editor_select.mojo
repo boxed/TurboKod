@@ -14,7 +14,10 @@ from turbokod.editor import Editor
 from turbokod.file_io import write_file
 from turbokod.git_changes import LineHistoryEntry
 from turbokod.selection_history import SelectionHistory
-from turbokod.text_view import Selection, smart_wrap_lines, wrap_lines
+from turbokod.string_utils import byte_slice
+from turbokod.text_view import (
+    Selection, VisualLine, smart_wrap_lines, wrap_lines,
+)
 from turbokod.lsp_dispatch import DIAG_SEVERITY_ERROR, Diagnostic
 from turbokod.highlight import GrammarRegistry
 from turbokod.spell import Speller
@@ -764,16 +767,16 @@ def test_editor_alt_enter_on_identifier_stamps_context_menu_request() raises:
 def test_smart_wrap_lines_breaks_call_one_item_per_line() raises:
     """A long bracketed call overflowing the width breaks one item per
     line: head ends after the opener at indent 0, each item hangs at
-    leading-indent + indent_size, the close rides the last item, and no
-    item line starts with whitespace."""
+    leading-indent + indent_size, the close gets a row of its own at the
+    line's indent, and no item line starts with whitespace."""
     var line = String(
         "    img = Field(upload='a', default='b', null=True, blank=True)"
     )
     var lines = List[String]()
     lines.append(line)
     var layout = smart_wrap_lines(lines, 30, 4)
-    # head + four items (close rides the last item).
-    assert_equal(len(layout), 5)
+    # head + four items + the close.
+    assert_equal(len(layout), 6)
     _assert_layout_contiguous(line, layout)
     # Head sits at the original column; items hang at 4 + 4 = 8.
     assert_equal(layout[0].indent_cells, 0)
@@ -788,8 +791,83 @@ def test_smart_wrap_lines_breaks_call_one_item_per_line() raises:
     assert_equal(Int(bytes[layout[2].byte_start]), Int(ord("d")))  # default
     assert_equal(Int(bytes[layout[3].byte_start]), Int(ord("n")))  # null
     assert_equal(Int(bytes[layout[4].byte_start]), Int(ord("b")))  # blank
-    # The close bracket lands on the last segment.
-    assert_equal(Int(bytes[layout[4].byte_end - 1]), Int(ord(")")))
+    # The close bracket is a row of its own, under the head's text.
+    assert_equal(Int(bytes[layout[5].byte_start]), Int(ord(")")))
+    assert_equal(layout[5].indent_cells, 4)
+
+
+def _rows(line: String, layout: List[VisualLine]) -> List[String]:
+    """Each row as ``<indent cells>|<text, trailing blanks dropped>``."""
+    var out = List[String]()
+    for v in layout:
+        var text = byte_slice(line, v.byte_start, v.byte_end)
+        out.append(String(v.indent_cells) + "|" + String(text.rstrip()))
+    return out^
+
+
+def _assert_rows(got: List[String], want: List[String]) raises:
+    for i in range(min(len(got), len(want))):
+        assert_equal(got[i], want[i])
+    assert_equal(len(got), len(want))
+
+
+def test_smart_wrap_lines_breaks_nested_groups() raises:
+    """An item that still doesn't fit at its indent breaks the same way one
+    level deeper, and every close gets a row of its own at its opener's
+    indent, with whatever follows it."""
+    var line = String(
+        "        fill_room_facts(state=OfferBuilderState.objects.create("
+        "project=project, room=laundry_room, doc_type='rum', "
+        "selections={'vvs_tvättmaskin': 'byta', "
+        "'vvs_tvättmaskin_bortforsling': 'vi_forslar_bort_den'}, "
+        "input_values={'room.längd_m': '2', 'room.bredd_m': '2', "
+        "'room.höjd_m': '2.4'}), project_state=project_state)"
+    )
+    var lines = List[String]()
+    lines.append(line)
+    var layout = smart_wrap_lines(lines, 80, 4)
+    _assert_layout_contiguous(line, layout)
+    var want: List[String] = [
+        "0|        fill_room_facts(",
+        "12|state=OfferBuilderState.objects.create(",
+        "16|project=project,",
+        "16|room=laundry_room,",
+        "16|doc_type='rum',",
+        "16|selections={",
+        "20|'vvs_tvättmaskin': 'byta',",
+        "20|'vvs_tvättmaskin_bortforsling': 'vi_forslar_bort_den'",
+        "16|},",
+        "16|input_values={",
+        "20|'room.längd_m': '2',",
+        "20|'room.bredd_m': '2',",
+        "20|'room.höjd_m': '2.4'",
+        "16|}",
+        "12|),",
+        "12|project_state=project_state",
+        "8|)",
+    ]
+    _assert_rows(_rows(line, layout), want)
+
+
+def test_smart_wrap_lines_breaks_a_single_argument_holding_a_call() raises:
+    """A group with no comma of its own still breaks when it holds one that
+    does, so the call inside gets rows of its own."""
+    var line = String("print(compute(alpha, beta, gamma, delta))")
+    var lines = List[String]()
+    lines.append(line)
+    var layout = smart_wrap_lines(lines, 24, 4)
+    _assert_layout_contiguous(line, layout)
+    var want: List[String] = [
+        "0|print(",
+        "4|compute(",
+        "8|alpha,",
+        "8|beta,",
+        "8|gamma,",
+        "8|delta",
+        "4|)",
+        "0|)",
+    ]
+    _assert_rows(_rows(line, layout), want)
 
 
 def test_smart_wrap_lines_short_line_not_broken() raises:
@@ -815,16 +893,17 @@ def test_smart_wrap_lines_comma_threshold_breaks_fitting_line() raises:
     # Default (-1): fits at width 40, stays one segment.
     var off = smart_wrap_lines(lines, 40, 4)
     assert_equal(len(off), 1)
-    # Threshold 2: 3 commas > 2 -> break even though it fits. head + 4 items.
+    # Threshold 2: 3 commas > 2 -> break even though it fits. head + 4
+    # items + the close.
     var broken = smart_wrap_lines(lines, 40, 4, comma_threshold=2)
-    assert_equal(len(broken), 5)
+    assert_equal(len(broken), 6)
     _assert_layout_contiguous(line, broken)
     # Threshold 3: 3 commas is NOT > 3 -> stays one segment.
     var at = smart_wrap_lines(lines, 40, 4, comma_threshold=3)
     assert_equal(len(at), 1)
     # Threshold 0: any call with a comma breaks.
     var zero = smart_wrap_lines(lines, 40, 4, comma_threshold=0)
-    assert_equal(len(zero), 5)
+    assert_equal(len(zero), 6)
 
 
 def test_smart_wrap_lines_comma_threshold_no_structure_stays_whole() raises:
@@ -867,8 +946,8 @@ def test_smart_wrap_lines_ignores_commas_in_strings_and_nesting() raises:
     lines.append(line)
     var layout = smart_wrap_lines(lines, 28, 4)
     _assert_layout_contiguous(line, layout)
-    # head + 4 items: x=..., inner(...), e=1, padding...
-    assert_equal(len(layout), 5)
+    # head + 4 items (x=..., inner(...), e=1, padding...) + the close.
+    assert_equal(len(layout), 6)
     var bytes = line.as_bytes()
     assert_equal(Int(bytes[layout[1].byte_start]), Int(ord("x")))      # x=
     assert_equal(Int(bytes[layout[2].byte_start]), Int(ord("i")))      # inner
@@ -896,136 +975,115 @@ def test_smart_wrap_lines_comment_stops_structural_scan() raises:
         assert_equal(narrow[i].byte_end, soft[i].byte_end)
 
 
-def test_smart_wrap_lines_style_attr_breaks_one_decl_per_line() raises:
-    """``html_attr`` mode breaks an inline ``style="..."`` one CSS
-    declaration per line, with the closing quote (+ trailing markup) on
-    its own line at the outer indent. The 3-declaration example breaks at
-    a threshold of 3 or lower and stays whole at 4."""
+def _html_rows(line: String, width: Int, threshold: Int = -1) raises -> List[String]:
+    var lines = List[String]()
+    lines.append(line)
+    var layout = smart_wrap_lines(
+        lines, width, 4, comma_threshold=threshold, html_attr=True,
+    )
+    _assert_layout_contiguous(line, layout)
+    return _rows(line, layout)
+
+
+def test_smart_wrap_lines_html_breaks_only_as_deep_as_needed() raises:
+    """A tag too wide for the window goes one attribute per row, its ``>``
+    back under the ``<`` with the content after it; a value is broken into
+    its ``;`` parts only when its own row doesn't fit, and a part that
+    still doesn't fit word-wraps a level deeper."""
+    var line = String(
+        "    <div class=\"card\" style=\"position: relative; width: 100%; "
+        "overflow: hidden;\" onclick=\"open(); track('a;b'); close();\">"
+        "Hi</div>"
+    )
+    var wide: List[String] = [
+        "0|    <div",
+        "8|class=\"card\"",
+        "8|style=\"position: relative; width: 100%; overflow: hidden;\"",
+        "8|onclick=\"open(); track('a;b'); close();\"",
+        "4|>Hi</div>",
+    ]
+    _assert_rows(_html_rows(line, 70), wide)
+    var narrow: List[String] = [
+        "0|    <div",
+        "8|class=\"card\"",
+        "8|style=\"",
+        "12|position:",
+        "16|relative;",
+        "12|width: 100%;",
+        "12|overflow:",
+        "16|hidden;",
+        "8|\"",
+        "8|onclick=\"",
+        "12|open();",
+        "12|track('a;b');",
+        "12|close();",
+        "8|\"",
+        "4|>Hi</div>",
+    ]
+    _assert_rows(_html_rows(line, 26), narrow)
+    # Fits: one row.
+    _assert_rows(_html_rows(line, 200), [String("0|") + line])
+
+
+def test_smart_wrap_lines_html_comma_threshold() raises:
+    """The comma trigger counts separators as for code (more than N), and
+    breaks every group around a value it trips so the value's parts get
+    rows of their own."""
     var line = String(
         "<div style=\"position: relative; width: 100%; overflow: hidden;\">"
         "</div>"
     )
-    var lines = List[String]()
-    lines.append(line)
-    var bytes = line.as_bytes()
-    # Threshold 3, fits the width: still breaks (3 declarations >= 3).
-    var layout = smart_wrap_lines(
-        lines, 200, 4, comma_threshold=3, html_attr=True,
-    )
-    _assert_layout_contiguous(line, layout)
-    # head + 3 declarations + closing-quote row.
-    assert_equal(len(layout), 5)
-    # Head ends right after the opening quote.
-    assert_equal(Int(bytes[layout[0].byte_end - 1]), Int(ord("\"")))
-    assert_equal(layout[0].indent_cells, 0)
-    # Declarations hang at leading-indent (0) + indent_size (4).
-    assert_equal(Int(bytes[layout[1].byte_start]), Int(ord("p")))  # position
-    assert_equal(Int(bytes[layout[2].byte_start]), Int(ord("w")))  # width
-    assert_equal(Int(bytes[layout[3].byte_start]), Int(ord("o")))  # overflow
-    for i in range(1, 4):
-        assert_equal(layout[i].indent_cells, 4)
-    # The closing quote opens the last row, back at indent 0.
-    assert_equal(Int(bytes[layout[4].byte_start]), Int(ord("\"")))
-    assert_equal(layout[4].indent_cells, 0)
-
-    # Threshold 4: 3 declarations is below 4 and it fits -> stays whole.
-    var whole = smart_wrap_lines(
-        lines, 200, 4, comma_threshold=4, html_attr=True,
-    )
-    assert_equal(len(whole), 1)
-
-    # Off by default (-1) when it fits: one segment.
-    var off = smart_wrap_lines(lines, 200, 4, html_attr=True)
-    assert_equal(len(off), 1)
+    var broken: List[String] = [
+        "0|<div",
+        "4|style=\"",
+        "8|position: relative;",
+        "8|width: 100%;",
+        "8|overflow: hidden;",
+        "4|\"",
+        "0|></div>",
+    ]
+    # Two separators: more than 1 trips it, more than 2 doesn't.
+    _assert_rows(_html_rows(line, 200, 1), broken)
+    assert_equal(len(_html_rows(line, 200, 2)), 1)
+    assert_equal(len(_html_rows(line, 200)), 1)
+    # Two attributes are one separator: threshold 0 puts them on rows.
+    var tag = String("<a href=\"x\" class=\"y\">go</a>")
+    var want: List[String] = [
+        "0|<a", "4|href=\"x\"", "4|class=\"y\"", "0|>go</a>",
+    ]
+    _assert_rows(_html_rows(tag, 200, 0), want)
 
 
-def test_smart_wrap_lines_style_attr_semicolons_in_url_and_string() raises:
-    """Top-level ``;`` split declarations, but a ``;`` inside ``url(...)``
-    or an inner quoted string is not a separator."""
+def test_smart_wrap_lines_html_value_separators() raises:
+    """Only a top-level ``;`` separates: one inside ``url(...)`` or an
+    inner string doesn't, and a ``;`` ending the value opens no item."""
     var line = String(
         "<span style=\"background: url(a;b.png); content: ';';\"></span>"
     )
-    var lines = List[String]()
-    lines.append(line)
-    var layout = smart_wrap_lines(
-        lines, 300, 4, comma_threshold=0, html_attr=True,
-    )
-    _assert_layout_contiguous(line, layout)
-    var bytes = line.as_bytes()
-    # head + 2 declarations (background, content) + closing-quote row.
-    assert_equal(len(layout), 4)
-    assert_equal(Int(bytes[layout[1].byte_start]), Int(ord("b")))  # background
-    assert_equal(Int(bytes[layout[2].byte_start]), Int(ord("c")))  # content
-    assert_equal(Int(bytes[layout[3].byte_start]), Int(ord("\"")))
+    var want: List[String] = [
+        "0|<span",
+        "4|style=\"",
+        "8|background: url(a;b.png);",
+        "8|content: ';';",
+        "4|\"",
+        "0|></span>",
+    ]
+    _assert_rows(_html_rows(line, 300, 0), want)
 
 
-def test_smart_wrap_lines_html_attr_generalizes_to_onclick() raises:
-    """``html_attr`` mode is not style-specific: an ``onclick`` (or any
-    other) handler with semicolon-separated statements breaks one statement
-    per line. A plain ``class`` attribute before it has no top-level ``;``,
-    so it's skipped in favor of the handler. JS ``;`` inside ``(...)`` (a
-    ``for(;;)``) or an inner string don't count as separators."""
-    var line = String(
-        "<button class=\"btn\" onclick=\"open(); track('a;b'); close();\">"
-        "Go</button>"
-    )
-    var lines = List[String]()
-    lines.append(line)
-    var layout = smart_wrap_lines(
-        lines, 300, 4, comma_threshold=0, html_attr=True,
-    )
-    _assert_layout_contiguous(line, layout)
-    var bytes = line.as_bytes()
-    # head ends right after the onclick opening quote (class is skipped).
-    assert_equal(Int(bytes[layout[0].byte_end - 1]), Int(ord("\"")))
-    var ho = layout[0].byte_end - 1
-    # The selected quote is the onclick value's, not class's: the bytes just
-    # before it spell `onclick=`.
-    assert_equal(Int(bytes[ho - 1]), Int(ord("=")))
-    assert_equal(Int(bytes[ho - 2]), Int(ord("k")))  # onclic[k]
-    # head + 3 statements (open/track/close) + closing-quote row.
-    assert_equal(len(layout), 5)
-    assert_equal(Int(bytes[layout[1].byte_start]), Int(ord("o")))  # open()
-    assert_equal(Int(bytes[layout[2].byte_start]), Int(ord("t")))  # track(...)
-    assert_equal(Int(bytes[layout[3].byte_start]), Int(ord("c")))  # close()
-    assert_equal(Int(bytes[layout[4].byte_start]), Int(ord("\"")))
-    for i in range(1, 4):
-        assert_equal(layout[i].indent_cells, 4)
-
-
-def test_smart_wrap_lines_html_attr_breaks_all_attributes() raises:
-    """Every semicolon-delimited attribute on the line breaks, not just the
-    first: an ``onclick`` and a ``style`` on the same tag both go one item
-    per line, the bridge between them (closing quote of one + opening of the
-    next) is a structural indent-0 row, and the trailing tail closes flush."""
-    var line = String(
-        "<button onclick=\"open(); close();\" "
-        "style=\"color: red; width: 100%;\">Go</button>"
-    )
-    var lines = List[String]()
-    lines.append(line)
-    var layout = smart_wrap_lines(
-        lines, 400, 4, comma_threshold=0, html_attr=True,
-    )
-    _assert_layout_contiguous(line, layout)
-    var bytes = line.as_bytes()
-    # head, open(), close(), bridge ("/style="), color, width, tail.
-    assert_equal(len(layout), 7)
-    assert_equal(layout[0].indent_cells, 0)                       # head
-    assert_equal(Int(bytes[layout[1].byte_start]), Int(ord("o")))  # open()
-    assert_equal(Int(bytes[layout[2].byte_start]), Int(ord("c")))  # close()
-    assert_equal(layout[1].indent_cells, 4)
-    assert_equal(layout[2].indent_cells, 4)
-    # Bridge row: closing quote of onclick, back at indent 0.
-    assert_equal(Int(bytes[layout[3].byte_start]), Int(ord("\"")))
-    assert_equal(layout[3].indent_cells, 0)
-    assert_equal(Int(bytes[layout[4].byte_start]), Int(ord("c")))  # color
-    assert_equal(Int(bytes[layout[5].byte_start]), Int(ord("w")))  # width
-    assert_equal(layout[4].indent_cells, 4)
-    assert_equal(layout[5].indent_cells, 4)
-    # Tail row: closing quote of style + ">Go</button>", at indent 0.
-    assert_equal(Int(bytes[layout[6].byte_start]), Int(ord("\"")))
-    assert_equal(layout[6].indent_cells, 0)
+def test_smart_wrap_lines_html_attribute_on_its_own_line() raises:
+    """An attribute alone on a line — inside a tag spread over several
+    lines — still breaks its value; a self-closing tag closes at ``/>``."""
+    var attr = String("    style=\"color: red; width: 100%;\"")
+    var want: List[String] = [
+        "0|    style=\"", "8|color: red;", "8|width: 100%;", "4|\"",
+    ]
+    _assert_rows(_html_rows(attr, 20), want)
+    var img = String("<img src=\"a.png\" alt=\"A picture\"/>")
+    var img_rows: List[String] = [
+        "0|<img", "4|src=\"a.png\"", "4|alt=\"A picture\"", "0|/>",
+    ]
+    _assert_rows(_html_rows(img, 24), img_rows)
 
 
 def _assert_spell_matches_full_pass(ed: Editor, speller: Speller) raises:

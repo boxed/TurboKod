@@ -5353,10 +5353,10 @@ struct Editor(Copyable, Movable):
         return self.wrap_mode != WRAP_NONE
 
     def _smart_html_mode(self) -> Bool:
-        """Whether ``WRAP_SMART`` should use HTML attribute breaking (break a
-        semicolon-delimited attribute value — ``style``, an ``on*`` handler,
-        … — one item per line) rather than the bracketed-call structural
-        break. Gated to HTML."""
+        """Whether ``WRAP_SMART`` breaks HTML structure (a tag one
+        attribute per row, a ``;``-separated value — ``style``, an ``on*``
+        handler, … — one part per row) rather than bracketed calls. Gated
+        to HTML."""
         var ext = extension_of(self.file_path)
         return (
             ext == String("html") or ext == String("htm")
@@ -5366,8 +5366,8 @@ struct Editor(Copyable, Movable):
     def _smart_wrap_supported(self) -> Bool:
         """Whether ``WRAP_SMART`` attempts delimiter breaking for this
         buffer's language. Smart wrap targets python-style / algol-style
-        languages that use ``call(arg, arg)`` syntax plus HTML (inline
-        semicolon-delimited attributes like ``style`` / ``on*`` handlers);
+        languages that use ``call(arg, arg)`` syntax plus HTML (tags and
+        their attributes, ``;``-separated values like ``style``);
         markup, prose, and config formats otherwise fall back to soft wrap.
         Gated by extension so the layout decision is cheap and
         frontend-agnostic."""

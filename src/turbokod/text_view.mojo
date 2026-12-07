@@ -174,7 +174,13 @@ def _wrap_one_line_into(
         return cell_offset
     # Quoted-string spans so the word-aware break never splits a literal
     # (``'foo'`` stays whole instead of breaking into ``'`` + ``foo'``).
-    var spans = _string_spans(line) if word_aware else List[Tuple[Int, Int]]()
+    # Not one that opened before the range: the range is inside it (an
+    # HTML ``style="…"`` value's parts), and it's words that wrap there.
+    var spans = List[Tuple[Int, Int]]()
+    if word_aware:
+        for span in _string_spans(line):
+            if span[0] >= lo:
+                spans.append(span)
     var c = lo
     var first = True
     while c < hi:
@@ -302,151 +308,6 @@ def wrap_lines(
     return out^
 
 
-def _has_non_ws(line: String, lo: Int, hi: Int) -> Bool:
-    """True when ``line``'s byte range ``[lo, hi)`` holds a non-whitespace
-    byte (so an empty / all-blank CSS declaration isn't counted)."""
-    var bytes = line.as_bytes()
-    var i = lo
-    while i < hi and i < len(bytes):
-        var b = Int(bytes[i])
-        if b != 0x20 and b != 0x09:
-            return True
-        i += 1
-    return False
-
-
-def _html_attr_layout(
-    line: String, comma_threshold: Int, overflow: Bool,
-) -> Tuple[List[Int], List[Bool], Bool]:
-    """Build the smart-wrap cut list for breaking *every* semicolon-delimited
-    attribute value on an HTML ``line`` one item per line.
-
-    Returns ``(cuts, is_item, any_break)``:
-
-    * ``cuts`` — sorted segment boundaries; segment ``s`` spans
-      ``[cuts[s], cuts[s + 1])`` and there are ``len(cuts) - 1`` segments.
-    * ``is_item`` — parallel to the segments; ``True`` for an item row (a
-      declaration / statement that hangs at the item indent), ``False`` for
-      a structural row (the head, the bridge between two broken attributes,
-      or a closing quote + trailing markup — all at indent 0).
-    * ``any_break`` — whether at least one attribute was broken. When
-      ``False`` the caller ignores ``cuts`` and treats the line as unbroken.
-
-    A quoted attribute value is broken when it has at least one top-level
-    ``;`` separator (so ``class``/``id``/``href`` and other plain attributes
-    are never touched) *and* either the line overflows or the value holds at
-    least ``comma_threshold`` items (``comma_threshold < 0`` disables the
-    item trigger). Semicolons inside a nested ``(...)`` group (``url(a;b)``,
-    a JS ``for(;;)``) or inside an inner quoted string (the *other* quote
-    char) are not separators. The whitespace after a ``;`` rides the end of
-    the previous segment so item rows render flush. The byte-coverage
-    invariant holds: ``cuts`` starts at 0, ends at the line length, and every
-    byte lands in exactly one segment.
-    """
-    var bytes = line.as_bytes()
-    var n = len(bytes)
-    var cuts = List[Int]()
-    var is_item = List[Bool]()
-    cuts.append(0)
-    var any_break = False
-    var i = 0
-    while i < n:
-        var b = Int(bytes[i])
-        if b != 0x22 and b != 0x27:  # not a quote → skip
-            i += 1
-            continue
-        # A quote opens an attribute value only when preceded (skipping
-        # whitespace) by ``=``. Any other quote is markup text — skip it.
-        var p = i - 1
-        while p >= 0 and (Int(bytes[p]) == 0x20 or Int(bytes[p]) == 0x09):
-            p -= 1
-        if p < 0 or Int(bytes[p]) != 0x3D:
-            i += 1
-            continue
-        var attr_quote = b
-        # Walk the value: find the closing quote and the top-level ``;``.
-        var close_idx = -1
-        var sem_positions = List[Int]()
-        var depth = 0
-        var in_inner = False
-        var inner_q = 0
-        var k = i + 1
-        while k < n:
-            var c = Int(bytes[k])
-            if in_inner:
-                if c == 0x5C:  # backslash escapes the next byte
-                    k += 2
-                    continue
-                if c == inner_q:
-                    in_inner = False
-                k += 1
-                continue
-            if c == attr_quote:
-                close_idx = k
-                break
-            if c == 0x22 or c == 0x27:  # inner string in the other quote
-                in_inner = True
-                inner_q = c
-                k += 1
-                continue
-            if c == 0x28:  # (
-                depth += 1
-            elif c == 0x29:  # )
-                if depth > 0:
-                    depth -= 1
-            elif c == 0x3B and depth == 0:  # ;
-                sem_positions.append(k)
-            k += 1
-        if close_idx < 0:
-            # Unterminated value — the rest of the line is inside it.
-            break
-        if len(sem_positions) < 1:
-            # Plain attribute (no separators) — skip past it and keep looking.
-            i = close_idx + 1
-            continue
-        # Semicolon-delimited attribute: count items + item boundaries.
-        var item_starts = List[Int]()
-        var decl_count = 0
-        var piece_lo = i + 1
-        for z in range(len(sem_positions)):
-            var sp = sem_positions[z]
-            if _has_non_ws(line, piece_lo, sp):
-                decl_count += 1
-            var q = sp + 1
-            while q < close_idx and (
-                Int(bytes[q]) == 0x20 or Int(bytes[q]) == 0x09
-            ):
-                q += 1
-            if q < close_idx:
-                item_starts.append(q)
-            piece_lo = sp + 1
-        if _has_non_ws(line, piece_lo, close_idx):
-            decl_count += 1
-        var trigger = comma_threshold >= 0 and decl_count >= comma_threshold
-        if decl_count < 1 or not (overflow or trigger):
-            # Not broken — its bytes ride the surrounding structural segment.
-            i = close_idx + 1
-            continue
-        any_break = True
-        # Head/bridge segment ends right after this opening quote (indent 0);
-        # each item begins at its first non-ws byte (hangs at item indent);
-        # the closing quote opens the next structural segment.
-        cuts.append(i + 1)
-        is_item.append(False)
-        for z in range(len(item_starts)):
-            cuts.append(item_starts[z])
-            is_item.append(True)
-        cuts.append(close_idx)
-        is_item.append(True)
-        i = close_idx + 1
-    # Final structural segment runs to end-of-line (also the whole-line
-    # segment when nothing broke).
-    if cuts[len(cuts) - 1] != n:
-        cuts.append(n)
-        is_item.append(False)
-    return (cuts^, is_item^, any_break)
-
-
 def smart_wrap_lines(
     lines: List[String],
     content_w: Int,
@@ -466,7 +327,26 @@ def smart_wrap_lines(
             upload_to='page/images/',
             default='x.png',
             null=True,
-            blank=True)
+            blank=True
+        )
+
+    An item that still doesn't fit at its indent breaks the same way, one
+    level deeper, and each closing bracket (with whatever follows it) gets
+    a row of its own at its opener's indent::
+
+        fill(
+            state=create(
+                project=project,
+                selections={
+                    'a': 'b',
+                    'c': 'd'
+                }
+            ),
+            project_state=project_state
+        )
+
+    A span breaks at its first top-level group that has a comma, or that
+    holds such a group (so ``print(call(a, b))`` breaks at ``print(``).
 
     The break is **visual only** — the buffer keeps the single physical
     line. A line that already fits emits one ``VisualLine`` (no break,
@@ -480,39 +360,34 @@ def smart_wrap_lines(
     comment so brackets/commas inside it aren't mistaken for structure.
 
     ``comma_threshold`` adds a second break trigger independent of width: a
-    line with *more than* ``comma_threshold`` top-level (depth-1) commas in
-    its outermost bracket group is broken one-item-per-line even when it
-    fits ``content_w``. ``-1`` (the default) disables this — only width
-    triggers a break, the original behavior. ``0`` breaks any bracketed call
-    that has a comma; ``2`` breaks calls with 3+ arguments; and so on.
+    group with *more than* ``comma_threshold`` separators of its own breaks
+    one item per line even when it fits ``content_w``, and so does every
+    group around it (its items can't have rows of their own otherwise).
+    ``-1`` (the default) disables this — only width triggers a break.
+    ``0`` breaks any group with two items; ``2`` breaks calls with 4+
+    arguments; and so on.
 
-    ``html_attr`` switches the structural scan to HTML mode: instead of a
-    bracketed call, it breaks *every* semicolon-delimited attribute value on
-    the line (``style="..."``, an ``onclick="..."`` / other ``on*`` handler,
-    or any attribute whose value carries top-level ``;``) one item per line,
-    with each closing quote (and any trailing markup, up to the next broken
-    attribute) on its own line at the outer indent::
+    ``html_attr`` switches the structural scan to HTML (``_scan_html_groups``):
+    a start tag is a group whose items are its attributes, and a quoted
+    attribute value one whose items are its ``;``-separated parts
+    (``style``, an ``on*`` handler, …). The same layout applies, each level
+    breaking only while the one above it doesn't fit::
 
-        <div style="
-            position: relative;
-            width: 100%;
-            overflow: hidden;
-        "></div>
-
-    Items are split on top-level ``;`` (semicolons inside ``(...)`` or an
-    inner quoted string don't count). The width trigger applies as usual;
-    ``comma_threshold`` here reads as an *item* threshold — the attribute
-    breaks when it has at least ``comma_threshold`` items (so a
-    3-declaration attribute breaks at a threshold of 3 or lower). A line
-    with no semicolon-delimited attribute falls back to word-aware soft
-    wrap.
+        <div
+            class="card"
+            style="
+                position: relative;
+                width: 100%;
+            "
+        >Hi</div>
 
     Byte coverage invariant (required by the editor's caret/selection
-    code): a line's segments are byte-contiguous and cover it whole. We
-    enforce it by emitting ``[cuts[i], cuts[i+1])`` from a sorted cut list
-    ``[0, head_open+1, item_starts…, n]`` — the whitespace after a comma
-    rides the *end* of the previous segment so item lines render flush
-    with no leading space and no dropped bytes.
+    code): a line's segments are byte-contiguous and cover it whole. A
+    broken span ``[lo, hi)`` splits into its head ``[lo, first item)``, its
+    items ``[start_k, start_k+1)`` and its closer ``[close, hi)``, so the
+    pieces tile it exactly — the whitespace after a comma rides the *end*
+    of the previous item so item lines render flush with no leading space
+    and no dropped bytes.
     """
     var out = List[VisualLine]()
     if content_w < 1:
@@ -523,8 +398,6 @@ def smart_wrap_lines(
     var n_lines = len(lines)
     if end_line >= 0 and end_line < n_lines:
         n_lines = end_line
-    var lc_bytes = line_comment.as_bytes()
-    var lc_n = len(lc_bytes)
     while br < n_lines:
         if max_rows >= 0 and len(out) >= max_rows:
             break
@@ -546,128 +419,416 @@ def smart_wrap_lines(
             out.append(VisualLine(br, 0, line_n, 0, cols, 0))
             br += 1
             continue
-        # HTML mode: break the first semicolon-delimited attribute value
-        # (style / on* handler / …) one item per line, closing quote on its
-        # own line.
-        if html_attr:
-            var hres = _html_attr_layout(line, comma_threshold, overflow)
-            var s_cuts = hres[0].copy()
-            var s_item = hres[1].copy()
-            var s_any = hres[2]
-            var s_indent = _hanging_indent(line, indent_size, content_w)
-            if s_any:
-                # Item segments hang at the item indent, the structural
-                # ones (head / bridge / closing quote + trailing markup)
-                # sit at indent 0.
-                _emit_cut_segments(
-                    out, br, line, s_cuts, s_item, s_indent, content_w,
-                    max_rows,
-                )
-            else:
-                _emit_whole_line(
-                    out, br, line, cols, overflow, s_indent, content_w,
-                    max_rows,
-                )
-            br += 1
-            continue
-        # Scan once for the outermost bracket group's structure.
-        var head_open = -1
-        var close_idx = -1
-        var item_starts = List[Int]()
-        var comma_count = 0
-        var depth = 0
-        var in_str = False
-        var quote = 0
-        var i = 0
-        while i < line_n:
-            var b = Int(bytes[i])
-            if in_str:
-                if b == 0x5C:  # backslash escape — skip the next byte
-                    i += 2
-                    continue
-                if b == quote:
-                    in_str = False
-                i += 1
-                continue
-            # Line comment outside strings stops structural scanning.
-            if lc_n > 0 and i + lc_n <= line_n:
-                var matched = True
-                var m = 0
-                while m < lc_n:
-                    if Int(bytes[i + m]) != Int(lc_bytes[m]):
-                        matched = False
-                        break
-                    m += 1
-                if matched:
-                    break
-            if b == 0x22 or b == 0x27:  # " or '
-                in_str = True
-                quote = b
-                i += 1
-                continue
-            if b == 0x28 or b == 0x5B or b == 0x7B:  # ( [ {
-                if depth == 0 and head_open < 0:
-                    head_open = i
-                depth += 1
-            elif b == 0x29 or b == 0x5D or b == 0x7D:  # ) ] }
-                depth -= 1
-                if depth == 0 and head_open >= 0 and close_idx < 0:
-                    close_idx = i
-            elif b == 0x2C and depth == 1 and head_open >= 0:  # ,
-                comma_count += 1
-                # Item boundary = first non-whitespace byte after the comma.
-                var j = i + 1
-                while j < line_n and (
-                    Int(bytes[j]) == 0x20 or Int(bytes[j]) == 0x09
-                ):
-                    j += 1
-                if j < line_n:
-                    item_starts.append(j)
-            i += 1
-        # Drop item boundaries at/after the close (e.g. a trailing comma
-        # ``foo(a, b,)``) so we don't open an empty item line.
-        if close_idx >= 0:
-            var filtered = List[Int]()
-            for z in range(len(item_starts)):
-                if item_starts[z] < close_idx:
-                    filtered.append(item_starts[z])
-            item_starts = filtered^
-        var item_indent = _hanging_indent(line, indent_size, content_w)
-        var breakable = (
-            head_open >= 0 and len(item_starts) >= 1 and not in_str
-        )
-        # A fitting line only breaks when the comma trigger fires; an
-        # overflowing line always wants to break (the original behavior).
-        var comma_trigger = (
-            comma_threshold >= 0 and comma_count > comma_threshold
-        )
-        if not breakable or not (overflow or comma_trigger):
+        var groups = _scan_html_groups(line) if html_attr \
+            else _scan_groups(line, line_comment)
+        if groups.in_str:
+            # Still inside a string at end-of-line: no structure to trust.
             _emit_whole_line(
-                out, br, line, cols, overflow, item_indent, content_w,
+                out, br, line, cols, overflow,
+                _hanging_indent(line, indent_size, content_w), content_w,
                 max_rows,
             )
             br += 1
             continue
-        # Cut list: head ends after the opener; each item begins at its
-        # first non-ws byte; the final segment runs to end-of-line so the
-        # close bracket + any trailing tail ride the last item's row.
-        # The head's first row sits at the original column (indent 0);
-        # every item hangs at ``item_indent``.
-        var cuts = List[Int]()
-        var hangs = List[Bool]()
-        cuts.append(0)
-        hangs.append(False)
-        cuts.append(head_open + 1)
-        for z in range(len(item_starts)):
-            hangs.append(True)
-            cuts.append(item_starts[z])
-        hangs.append(True)
-        cuts.append(line_n)
-        _emit_cut_segments(
-            out, br, line, cuts, hangs, item_indent, content_w, max_rows,
+        var shape = _SmartShape(
+            content_w, indent_size, leading_indent_bytes(line),
+            comma_threshold, max_rows,
         )
+        _finish_groups(groups, line, comma_threshold)
+        _ = _smart_span(out, br, line, groups, shape, 0, line_n, -1, 0, 0)
         br += 1
     return out^
+
+
+struct _Groups(Movable):
+    """The bracket groups of one line, in opening order (so a group's
+    children come after it): where each opens and closes (``-1`` when it
+    runs past the end of the line), its enclosing group (``-1`` at top
+    level), where its first item starts (``-1``: right after the opener,
+    blanks skipped), how many separators are its own, where its items
+    after the first start, whether smart wrap can break it, and whether
+    the comma trigger breaks it (or a group inside it) even when it fits.
+    ``in_str``: the line ends inside a string.
+
+    Code groups are brackets with comma-separated items; HTML groups are
+    tags (``<div`` … ``>``, the attributes their items) and quoted
+    attribute values with ``;``-separated items. One layout,
+    ``_smart_span``, serves both."""
+    var open: List[Int]
+    var close: List[Int]
+    var parent: List[Int]
+    var first: List[Int]
+    var commas: List[Int]
+    var items: List[List[Int]]
+    var breakable: List[Bool]
+    var triggered: List[Bool]
+    var in_str: Bool
+
+    def __init__(out self):
+        self.open = List[Int]()
+        self.close = List[Int]()
+        self.parent = List[Int]()
+        self.first = List[Int]()
+        self.commas = List[Int]()
+        self.items = List[List[Int]]()
+        self.breakable = List[Bool]()
+        self.triggered = List[Bool]()
+        self.in_str = False
+
+    def add(mut self, open: Int, parent: Int) -> Int:
+        """A group opening at ``open`` inside ``parent``; its index."""
+        self.open.append(open)
+        self.close.append(-1)
+        self.parent.append(parent)
+        self.first.append(-1)
+        self.commas.append(0)
+        self.items.append(List[Int]())
+        return len(self.open) - 1
+
+
+def _scan_groups(line: String, line_comment: String) -> _Groups:
+    """One pass over ``line`` for its bracket groups (see ``_Groups``),
+    skipping strings and stopping at a ``line_comment``. A
+    closer with no open group (the tail of a call begun on an earlier
+    line) is text. A group breaks when it has an item after a comma, or
+    holds a group that breaks."""
+    var g = _Groups()
+    var bytes = line.as_bytes()
+    var n = len(bytes)
+    var lc_bytes = line_comment.as_bytes()
+    var lc_n = len(lc_bytes)
+    var stack = List[Int]()
+    var quote = 0
+    var i = 0
+    while i < n:
+        var b = Int(bytes[i])
+        if g.in_str:
+            if b == 0x5C:  # backslash escape — skip the next byte
+                i += 2
+                continue
+            if b == quote:
+                g.in_str = False
+            i += 1
+            continue
+        if lc_n > 0 and i + lc_n <= n:
+            var matched = True
+            for m in range(lc_n):
+                if Int(bytes[i + m]) != Int(lc_bytes[m]):
+                    matched = False
+                    break
+            if matched:
+                break
+        if b == 0x22 or b == 0x27:  # " or '
+            g.in_str = True
+            quote = b
+        elif b == 0x28 or b == 0x5B or b == 0x7B:  # ( [ {
+            stack.append(
+                g.add(i, stack[len(stack) - 1] if len(stack) > 0 else -1)
+            )
+        elif b == 0x29 or b == 0x5D or b == 0x7D:  # ) ] }
+            if len(stack) > 0:
+                g.close[stack.pop()] = i
+        elif b == 0x2C and len(stack) > 0:  # ,
+            var k = stack[len(stack) - 1]
+            g.commas[k] += 1
+            # Item boundary = first non-whitespace byte after the comma.
+            var j = i + 1
+            while j < n and (Int(bytes[j]) == 0x20 or Int(bytes[j]) == 0x09):
+                j += 1
+            # Not at/after the close (a trailing comma ``f(a, b,)``)
+            # nor the end of the line: that would open an empty item.
+            if j < n and Int(bytes[j]) != 0x29 and Int(bytes[j]) != 0x5D \
+                    and Int(bytes[j]) != 0x7D:
+                g.items[k].append(j)
+        i += 1
+    return g^
+
+
+def _finish_groups(mut g: _Groups, line: String, comma_threshold: Int):
+    """Where each group's first item starts (right after its opener,
+    blanks skipped, unless the scanner said), whether it breaks — it has
+    an item after a separator, or holds a group that breaks — and whether
+    the comma trigger makes it: more than ``comma_threshold`` separators
+    of its own, or a triggered group inside (which can't get rows of its
+    own unless this one breaks too)."""
+    var bytes = line.as_bytes()
+    var n = len(bytes)
+    for k in range(len(g.open)):
+        if g.first[k] < 0:
+            var end = g.close[k] if g.close[k] >= 0 else n
+            var f = g.open[k] + 1
+            while f < end and (Int(bytes[f]) == 0x20 or Int(bytes[f]) == 0x09):
+                f += 1
+            g.first[k] = f
+        g.breakable.append(len(g.items[k]) > 0)
+        g.triggered.append(
+            comma_threshold >= 0 and g.commas[k] > comma_threshold
+            and len(g.items[k]) > 0
+        )
+    # Children open after their parents: walking back, a group's verdict
+    # is final before its parent's is read.
+    var k = len(g.open) - 1
+    while k >= 0:
+        var p = g.parent[k]
+        if p >= 0:
+            if g.breakable[k]:
+                g.breakable[p] = True
+            if g.triggered[k]:
+                g.triggered[p] = True
+        k -= 1
+
+
+def _is_blank(b: Int) -> Bool:
+    return b == 0x20 or b == 0x09
+
+
+def _is_alpha(b: Int) -> Bool:
+    return (b >= 0x41 and b <= 0x5A) or (b >= 0x61 and b <= 0x7A)
+
+
+def _scan_html_groups(line: String) -> _Groups:
+    """The groups of an HTML line (see ``_Groups``): each start tag, its
+    attributes as items, and each quoted attribute value, its
+    ``;``-separated parts as items (a ``;`` inside ``(...)`` or an inner
+    string doesn't separate). A quoted value outside any tag — an
+    attribute on its own line inside a tag spread over lines — is a
+    top-level group. Comments are skipped."""
+    var g = _Groups()
+    var bytes = line.as_bytes()
+    var n = len(bytes)
+    var i = 0
+    while i < n:
+        var b = Int(bytes[i])
+        if b == 0x3C and i + 3 < n and Int(bytes[i + 1]) == 0x21 \
+                and Int(bytes[i + 2]) == 0x2D and Int(bytes[i + 3]) == 0x2D:
+            # <!-- … -->
+            var e = i + 4
+            while e + 2 < n and not (
+                Int(bytes[e]) == 0x2D and Int(bytes[e + 1]) == 0x2D
+                and Int(bytes[e + 2]) == 0x3E
+            ):
+                e += 1
+            i = e + 3
+            continue
+        if b == 0x3C and i + 1 < n and _is_alpha(Int(bytes[i + 1])):
+            i = _scan_html_tag(g, line, i)
+            if g.in_str:
+                return g^
+            continue
+        if (b == 0x22 or b == 0x27) and _after_equals(line, i):
+            i = _scan_html_value(g, line, i, -1)
+            if g.in_str:
+                return g^
+            continue
+        i += 1
+    return g^
+
+
+def _after_equals(line: String, q: Int) -> Bool:
+    """The quote at ``q`` opens an attribute value: ``=`` before it,
+    blanks skipped."""
+    var bytes = line.as_bytes()
+    var p = q - 1
+    while p >= 0 and _is_blank(Int(bytes[p])):
+        p -= 1
+    return p >= 0 and Int(bytes[p]) == 0x3D
+
+
+def _scan_html_tag(mut g: _Groups, line: String, lt: Int) -> Int:
+    """The start tag opening at ``lt``: a group whose items are its
+    attributes, closing at its ``>`` (at the ``/`` of ``/>``). Returns
+    the byte after it."""
+    var bytes = line.as_bytes()
+    var n = len(bytes)
+    var t = g.add(lt, -1)
+    var i = lt + 1
+    while i < n and not _is_blank(Int(bytes[i])) and Int(bytes[i]) != 0x3E \
+            and Int(bytes[i]) != 0x2F:
+        i += 1
+    var attrs = 0
+    while i < n:
+        var b = Int(bytes[i])
+        if _is_blank(b):
+            i += 1
+            continue
+        if b == 0x3E:
+            g.close[t] = i
+            return i + 1
+        if b == 0x2F and i + 1 < n and Int(bytes[i + 1]) == 0x3E:
+            g.close[t] = i
+            return i + 2
+        # An attribute: its name, then ``=`` and a value, maybe.
+        if attrs == 0:
+            g.first[t] = i
+        else:
+            g.items[t].append(i)
+            g.commas[t] += 1
+        attrs += 1
+        while i < n:
+            var c = Int(bytes[i])
+            if _is_blank(c) or c == 0x3D or c == 0x3E or (
+                c == 0x2F and i + 1 < n and Int(bytes[i + 1]) == 0x3E
+            ):
+                break
+            i += 1
+        var j = i
+        while j < n and _is_blank(Int(bytes[j])):
+            j += 1
+        if j >= n or Int(bytes[j]) != 0x3D:
+            continue
+        i = j + 1
+        while i < n and _is_blank(Int(bytes[i])):
+            i += 1
+        if i < n and (Int(bytes[i]) == 0x22 or Int(bytes[i]) == 0x27):
+            i = _scan_html_value(g, line, i, t)
+            if g.in_str:
+                return n
+        else:
+            while i < n and not _is_blank(Int(bytes[i])) \
+                    and Int(bytes[i]) != 0x3E:
+                i += 1
+    if attrs == 0:
+        g.first[t] = n
+    return n
+
+
+def _scan_html_value(mut g: _Groups, line: String, q: Int, parent: Int) -> Int:
+    """The attribute value quoted at ``q``: a group whose items are its
+    ``;``-separated parts. Returns the byte after its closing quote; one
+    that never closes sets ``in_str``."""
+    var bytes = line.as_bytes()
+    var n = len(bytes)
+    var quote = Int(bytes[q])
+    var v = g.add(q, parent)
+    var depth = 0
+    var inner = 0
+    var k = q + 1
+    while k < n:
+        var c = Int(bytes[k])
+        if inner != 0:
+            if c == 0x5C:  # backslash escapes the next byte
+                k += 2
+                continue
+            if c == inner:
+                inner = 0
+            k += 1
+            continue
+        if c == quote:
+            g.close[v] = k
+            break
+        if c == 0x22 or c == 0x27:  # an inner string in the other quote
+            inner = c
+        elif c == 0x28:  # (
+            depth += 1
+        elif c == 0x29:  # )
+            if depth > 0:
+                depth -= 1
+        elif c == 0x3B and depth == 0:  # ;
+            var j = k + 1
+            while j < n and _is_blank(Int(bytes[j])):
+                j += 1
+            # Not a ``;`` that ends the value: its item would be empty.
+            if j < n and Int(bytes[j]) != quote:
+                g.items[v].append(j)
+                g.commas[v] += 1
+        k += 1
+    if g.close[v] < 0:
+        g.in_str = True
+        return n
+    return g.close[v] + 1
+
+
+@fieldwise_init
+struct _SmartShape(ImplicitlyCopyable, Movable):
+    """What every span of one smart-wrapped line is laid out against."""
+    var content_w: Int
+    var indent_size: Int
+    var base: Int  # the line's own indent, in cells
+    var comma_threshold: Int
+    var max_rows: Int
+
+    def indent(self, level: Int) -> Int:
+        """Where a row ``level`` groups deep starts, inside the width."""
+        return max(0, min(self.base + level * self.indent_size,
+                          self.content_w - 1))
+
+
+def _smart_span(
+    mut out: List[VisualLine], br: Int, line: String, g: _Groups,
+    shape: _SmartShape, lo: Int, hi: Int, parent: Int, level: Int,
+    cell_offset: Int,
+) -> Int:
+    """Lay out ``line``'s bytes ``[lo, hi)``, whose groups are children of
+    ``parent``, ``level`` groups deep. Fitting (and not tripping the comma
+    trigger) it's one row; otherwise its first breakable group breaks —
+    head here, each item a span one level deeper, the closer and the rest
+    a span back at this level — and a span with nothing to break wraps.
+    Returns the next ``cell_offset``."""
+    if hi <= lo or (shape.max_rows >= 0 and len(out) >= shape.max_rows):
+        return cell_offset
+    # The line's first row carries its own indent in its bytes.
+    var ind = 0 if lo == 0 else shape.indent(level)
+    var fits = ind + cells_between(line, lo, _trim_end(line, lo, hi)) \
+        <= shape.content_w
+    # Too wide: the first group that can break. Fitting: the first one
+    # the comma trigger breaks, if any.
+    var pick = -1
+    for k in range(len(g.open)):
+        if g.parent[k] == parent and g.breakable[k] \
+                and (not fits or g.triggered[k]) \
+                and lo <= g.open[k] and g.open[k] < hi:
+            pick = k
+            break
+    if pick < 0:
+        return _smart_leaf(out, br, line, shape, lo, hi, ind, level, fits,
+                           cell_offset)
+    var close = g.close[pick]
+    var end = close if close >= 0 else hi
+    var first = g.first[pick]
+    var head_fits = ind + cells_between(line, lo, first) <= shape.content_w
+    var off = _smart_leaf(out, br, line, shape, lo, first, ind, level,
+                          head_fits, cell_offset)
+    var starts = List[Int]()
+    starts.append(first)
+    for s in g.items[pick]:
+        if s > starts[len(starts) - 1] and s < end:
+            starts.append(s)
+    for z in range(len(starts)):
+        var item_end = starts[z + 1] if z + 1 < len(starts) else end
+        off = _smart_span(out, br, line, g, shape, starts[z], item_end,
+                          pick, level + 1, off)
+    if close >= 0:
+        off = _smart_span(out, br, line, g, shape, close, hi, parent, level,
+                          off)
+    return off
+
+
+def _smart_leaf(
+    mut out: List[VisualLine], br: Int, line: String, shape: _SmartShape,
+    lo: Int, hi: Int, ind: Int, level: Int, fits: Bool, cell_offset: Int,
+) -> Int:
+    """``[lo, hi)`` as one row at ``ind`` when it ``fits`` (trailing
+    blanks may run past the edge), else word-wrapped with continuations a
+    level deeper. Returns the next ``cell_offset``."""
+    if hi <= lo or (shape.max_rows >= 0 and len(out) >= shape.max_rows):
+        return cell_offset
+    if fits:
+        var cells = cells_between(line, lo, hi)
+        out.append(VisualLine(br, lo, hi, cell_offset, cells, ind))
+        return cell_offset + cells
+    return _wrap_one_line_into(
+        out, br, line, lo, hi, shape.content_w, ind,
+        shape.indent(level + 1), cell_offset, True, shape.max_rows,
+    )
+
+
+def _trim_end(line: String, lo: Int, hi: Int) -> Int:
+    """``hi`` moved back over the blanks that end ``[lo, hi)``."""
+    var bytes = line.as_bytes()
+    var e = hi
+    while e > lo and (Int(bytes[e - 1]) == 0x20 or Int(bytes[e - 1]) == 0x09):
+        e -= 1
+    return e
 
 
 def _emit_whole_line(
@@ -684,28 +845,6 @@ def _emit_whole_line(
         )
     else:
         out.append(VisualLine(br, 0, line_n, 0, cols, 0))
-
-
-def _emit_cut_segments(
-    mut out: List[VisualLine], br: Int, line: String, cuts: List[Int],
-    hangs: List[Bool], indent: Int, content_w: Int, max_rows: Int,
-):
-    """Lay ``line`` out one segment per row, segment ``k`` being
-    ``[cuts[k], cuts[k + 1])``: it starts at ``indent`` when ``hangs[k]``,
-    at column 0 otherwise, and a segment too wide for ``content_w`` wraps
-    with its continuations at ``indent``."""
-    var cell_offset = 0
-    for seg in range(len(cuts) - 1):
-        if max_rows >= 0 and len(out) >= max_rows:
-            break
-        var lo = cuts[seg]
-        var hi = cuts[seg + 1]
-        if hi <= lo:
-            continue
-        cell_offset = _wrap_one_line_into(
-            out, br, line, lo, hi, content_w,
-            indent if hangs[seg] else 0, indent, cell_offset, True, max_rows,
-        )
 
 
 @fieldwise_init
