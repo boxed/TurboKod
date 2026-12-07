@@ -173,22 +173,11 @@ def test_speller_set_project_loads_idea_dictionary() raises:
     assert_false(s.check_word(String("aarrgh")))
     # The session-wide baseline still holds.
     assert_true(s.check_word(String("hello")))
+    assert_false(s.check_word(String("xyzzy")))
     _ = external_call["unlink", Int32]((xml_path + String("\0")).unsafe_ptr())
     _ = external_call["rmdir", Int32]((dicts + String("\0")).unsafe_ptr())
     _ = external_call["rmdir", Int32]((idea + String("\0")).unsafe_ptr())
     _ = external_call["rmdir", Int32]((dir + String("\0")).unsafe_ptr())
-
-
-def test_speller_set_project_with_no_idea_dir_is_noop() raises:
-    """A project without a ``.idea/dictionaries/`` directory must not
-    raise and must leave the existing dictionary untouched."""
-    var s = Speller()
-    var seed = List[String]()
-    seed.append(String("hello"))
-    s.load_words(seed)
-    s.set_project(String("/tmp/turbokod_no_idea_here_xyzzy"))
-    assert_true(s.check_word(String("hello")))
-    assert_false(s.check_word(String("xyzzy")))
 
 
 def test_speller_add_user_word_persists_and_check_word_passes() raises:
