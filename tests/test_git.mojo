@@ -37,7 +37,7 @@ from turbokod.git_changes import (
     FILE_CHANGE_CHANGED, FILE_CHANGE_CREATED, FILE_CHANGE_DELETED,
     GIT_CHANGE_ADDED, GIT_CHANGE_MODIFIED, GIT_CHANGE_NONE,
     changed_paths_between, diff_buffer_against_head, diff_buffer_marks,
-    git_head_sha, parse_name_status_z, parse_unified_diff_files
+    git_head_sha, parse_name_status_z
 )
 from turbokod.local_changes import (
     LocalChanges, RightPanel, build_minimal_patch, _emit_info,
@@ -63,8 +63,7 @@ from turbokod.string_utils import (
 from turbokod.lsp import capture_command
 from turbokod.git_changes import (
     GitBranch, GitCommit, GitStateMtimes, apply_patch_to_index,
-    branch_is_merged, compute_staged_diff, compute_unstaged_diff,
-    create_reworded_commit, current_branch_name, fetch_commit_message, fetch_commit_show,
+    branch_is_merged, create_reworded_commit, current_branch_name, fetch_commit_message, fetch_commit_show,
     fetch_file_history, fetch_git_branches, fetch_git_commits,
     fetch_git_remote_branches,
     fetch_git_status, fetch_merged_commits, format_age, git_state_mtimes,
@@ -2481,9 +2480,8 @@ def test_stage_unstage_round_trip_against_real_git() raises:
     """End-to-end: spin up a throwaway git repo, modify a file, walk it
     through stage_file → fetch_git_status → unstage_file. Asserts the
     porcelain X/Y columns flip the way we expect, which is the contract
-    the LocalChanges UI is built on. Skipped silently when ``git`` is
-    missing or ``git init`` fails (e.g., a build environment without
-    git on PATH)."""
+    the LocalChanges UI is built on. Line staging has its own suite,
+    ``test_line_staging.mojo``."""
     var dir = _temp_path(String("_stage_int"))
     _rm_rf(dir)
     _ensure_dir(dir)
@@ -2530,47 +2528,6 @@ def test_stage_unstage_round_trip_against_real_git() raises:
     statuses = fetch_git_status(dir)
     assert_equal(len(statuses), 1)
     assert_equal(Int(statuses[0].staged), 0x20)
-    assert_equal(Int(statuses[0].worktree), 0x4D)
-    # Build a minimal patch from the unstaged diff and apply it: that
-    # exercises the line-staging path end-to-end. The hunk has one ``-``
-    # / one ``+`` pair, so targeting the ``+`` line stages the change
-    # while demoting the ``-`` to context (algorithm tested above).
-    var unstaged = compute_unstaged_diff(dir)
-    assert_true(len(unstaged.as_bytes()) > 0)
-    var per_file = parse_unified_diff_files(unstaged)
-    assert_equal(len(per_file), 1)
-    var lines = List[String]()
-    var b = per_file[0].diff.as_bytes()
-    var s = 0
-    for i in range(len(b)):
-        if b[i] == 0x0A:
-            lines.append(String(StringSpan(unsafe_from_utf8=b[s:i])))
-            s = i + 1
-    if s < len(b):
-        lines.append(String(StringSpan(unsafe_from_utf8=b[s:len(b)])))
-    # Find the ``+beta-modified`` line index.
-    var plus_idx = -1
-    for i in range(len(lines)):
-        var lb = lines[i].as_bytes()
-        if len(lb) > 0 and Int(lb[0]) == 0x2B \
-                and lines[i] != String("+++ b/a.txt"):
-            plus_idx = i
-            break
-    assert_true(plus_idx > 0)
-    var patch = build_minimal_patch(per_file[0].diff, plus_idx, False)
-    assert_true(len(patch.as_bytes()) > 0)
-    assert_true(apply_patch_to_index(dir, patch, False))
-    # After applying: the staged side should now have a modification.
-    # Worktree column stays modified because we only staged the ``+`` half
-    # of the replacement (``-beta`` was demoted to context, so removing
-    # ``beta`` is still pending) — that's the correct line-staging
-    # semantics, just an awkward end-state. The point of the assertion
-    # is that staging didn't no-op.
-    var staged_after = compute_staged_diff(dir)
-    assert_true(len(staged_after.as_bytes()) > 0)
-    statuses = fetch_git_status(dir)
-    assert_equal(len(statuses), 1)
-    assert_equal(Int(statuses[0].staged), 0x4D)
     assert_equal(Int(statuses[0].worktree), 0x4D)
     _rm_rf(dir)
 
