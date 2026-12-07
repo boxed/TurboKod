@@ -713,7 +713,7 @@ def test_textmate_rust_grammar_paints_keywords_and_strings() raises:
         String("    let n = 42;"),
         String("}"),
     )
-    var hls = highlight_for_extension(String("rs"), lines)
+    var hls = _grammar_highlights(String("rs"), lines)
     var saw_keyword = False
     var saw_string = False
     var saw_comment = False
@@ -1619,7 +1619,7 @@ def test_textmate_json_grammar_paints_strings_and_numbers() raises:
         String("  \"flag\": true"),
         String("}"),
     )
-    var hls = highlight_for_extension(String("json"), lines)
+    var hls = _grammar_highlights(String("json"), lines)
     var saw_string = False
     var saw_number = False
     var saw_keyword = False
@@ -1748,7 +1748,7 @@ def test_textmate_rust_block_comment_spans_lines() raises:
         String("middle"),
         String("end */ let x = 1;"),
     )
-    var hls = highlight_for_extension(String("rs"), lines)
+    var hls = _grammar_highlights(String("rs"), lines)
     var have_0 = False
     var have_1 = False
     var have_2_comment = False
