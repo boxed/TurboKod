@@ -44,7 +44,7 @@ from turbokod.lsp_dispatch import (
 from turbokod.highlight import (
     highlight_for_extension, highlight_operator_attr, highlight_string_attr
 )
-from turbokod.posix import monotonic_ms, sleep_ms, which
+from turbokod.posix import monotonic_ms, realpath, sleep_ms, which
 from turbokod.grammar_install import (
     built_in_downloadable_grammars,
 )
@@ -2013,12 +2013,15 @@ def test_ty_offers_quickfix_for_missing_any_import() raises:
     # Workspace dir that ty will treat as its project root. Files outside
     # any workspace get partial analysis from ty, so we set one up
     # explicitly and point ``rootUri`` at it.
-    var dir = String("/tmp/turbokod_ty_quickfix_") + String(
-        Int(external_call["getpid", Int32]())
-    )
+    # ``realpath``: the scratch dir lives under ``/tmp``, a symlink to
+    # ``/private/tmp`` that ty resolves, so the URIs it echoes back must
+    # be compared against the resolved form.
+    var scratch = _temp_path(String("_ty_quickfix"))
     _ = external_call["mkdir", Int32](
-        (dir + String("\0")).unsafe_ptr(), UInt32(0o755),
+        (scratch + String("\0")).unsafe_ptr(), UInt32(0o755),
     )
+    var dir = realpath(scratch)
+    assert_true(len(dir.as_bytes()) > 0)
     var py_path = dir + String("/probe.py")
     assert_true(write_file(py_path, String("def f(x: Any) -> Any:\n    return x\n")))
     var root_uri = String("file://") + dir
@@ -2244,17 +2247,18 @@ def test_taplo_publishes_diagnostics_after_workspace_configuration_probe() raise
     if len(which(String("taplo")).as_bytes()) == 0:
         print("SKIP: taplo is not on PATH")
         return
-    # ``/private/tmp`` to dodge the macOS symlink: ``/tmp`` → ``/private/tmp``
-    # makes URIs that taplo canonicalizes back to the resolved path
-    # not match the ``/tmp/...`` we stored in ``_diag_inflight_paths``.
-    # Real-world buffer paths under a user's project root don't hit
-    # this since there's no symlink in the way.
-    var dir = String("/private/tmp/turbokod_taplo_probe_") + String(
-        Int(external_call["getpid", Int32]())
-    )
+    # ``realpath`` to dodge the macOS symlink: the scratch dir is under
+    # ``/tmp`` → ``/private/tmp``, which makes URIs that taplo
+    # canonicalizes back to the resolved path not match the ``/tmp/...``
+    # we stored in ``_diag_inflight_paths``. Real-world buffer paths
+    # under a user's project root don't hit this since there's no
+    # symlink in the way.
+    var scratch = _temp_path(String("_taplo_probe"))
     _ = external_call["mkdir", Int32](
-        (dir + String("\0")).unsafe_ptr(), UInt32(0o755),
+        (scratch + String("\0")).unsafe_ptr(), UInt32(0o755),
     )
+    var dir = realpath(scratch)
+    assert_true(len(dir.as_bytes()) > 0)
     var toml_path = dir + String("/pyproject.toml")
     assert_true(write_file(
         toml_path,
