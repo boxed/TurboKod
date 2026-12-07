@@ -1916,7 +1916,7 @@ def test_breakpoint_store_round_trip() raises:
 
 
 def test_a_bad_breakpoint_entry_is_skipped_not_the_rest() raises:
-    var root = String("/tmp/turbokod_bp_bad_entry")
+    var root = _temp_path(String("_bp_bad_entry"))
     var path = _bp_path(root)
     make_parent_dirs(path)
     assert_true(write_file(path, String(
@@ -1936,7 +1936,7 @@ def test_a_bad_breakpoint_entry_is_skipped_not_the_rest() raises:
 
 def test_breakpoint_store_load_missing_returns_empty() raises:
     """No file → empty list. Mirrors the session-store contract."""
-    var bps = load_breakpoints(String("/tmp/turbokod_bp_does_not_exist_xyz"))
+    var bps = load_breakpoints(_temp_path(String("_bp_does_not_exist")))
     assert_equal(len(bps), 0)
 
 
