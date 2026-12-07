@@ -56,10 +56,12 @@ def test_split_keeps_each_halfs_minimum() raises:
     s.fraction = 990
     h = s.layout(Rect(0, 0, 61, 5), True)
     assert_equal(h[1].width(), 20)
-    # Too small for both: still two halves, the second giving way first.
+    # Too small for both: still two halves, the second giving way first —
+    # down to one cell, leaving the first 6 of its 10 (7 cells besides
+    # the divider).
     h = s.layout(Rect(0, 0, 8, 5), True)
-    assert_true(h[0].width() >= 1 and h[1].width() >= 1)
-    assert_equal(h[0].width() + h[1].width() + 1, 8)
+    assert_equal(h[0].width(), 6)
+    assert_equal(h[1].width(), 1)
 
 
 def test_split_drags_its_divider_and_reports_the_change() raises:
