@@ -520,11 +520,16 @@ def test_write_file_stamped_matches_the_written_file() raises:
 def test_editor_save_applies_editorconfig_transforms() raises:
     """``save`` should trim trailing whitespace and ensure a final newline
     when the editorconfig says to. The fixture's top-level ``[*]`` sets
-    both, so saving a .txt file inside the fixture tree exercises both.
-    The name is per process, so concurrent runs don't share the file."""
-    var path = String("tests/fixtures/editorconfig/test_save_") + String(
-        Int(external_call["getpid", Int32]())
-    ) + String(".txt")
+    both, so saving a .txt file next to a copy of it exercises both."""
+    var dir = _temp_path(String("_ec_save"))
+    _ = external_call["mkdir", Int32](
+        (dir + String("\0")).unsafe_ptr(), UInt32(0o755),
+    )
+    var ec_path = dir + String("/.editorconfig")
+    assert_true(write_file(
+        ec_path, read_file(String("tests/fixtures/editorconfig/.editorconfig")),
+    ))
+    var path = dir + String("/x.txt")
     # Bootstrap with a payload that ``trim`` + ``final newline`` will rewrite.
     assert_true(write_file(path, String("alpha   \nbeta")))
     var ed = Editor.from_file(path)
@@ -536,14 +541,14 @@ def test_editor_save_applies_editorconfig_transforms() raises:
     # is appended even though the original file lacked one.
     assert_equal(got, String("alpha\nbeta\n"))
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
+    _ = external_call["unlink", Int32]((ec_path + String("\0")).unsafe_ptr())
+    _ = external_call["rmdir", Int32]((dir + String("\0")).unsafe_ptr())
 
 
 def test_editor_save_uses_editorconfig_line_endings() raises:
     """When ``end_of_line`` is ``crlf``, ``save`` should join lines with
     ``\\r\\n`` even though the buffer uses ``\\n`` internally."""
-    var dir = String("/tmp/turbokod_ec_eol_") + String(
-        Int(external_call["getpid", Int32]())
-    )
+    var dir = _temp_path(String("_ec_eol"))
     _ = external_call["mkdir", Int32](
         (dir + String("\0")).unsafe_ptr(), UInt32(0o755),
     )
@@ -568,9 +573,7 @@ def test_editor_save_applies_global_transform_defaults() raises:
     must fall back to the per-editor global defaults (Settings ▸ Editor).
     The fixture's ``root = true`` editorconfig sets only ``end_of_line``,
     so both transform properties stay unset and the defaults drive."""
-    var dir = String("/tmp/turbokod_global_defaults_") + String(
-        Int(external_call["getpid", Int32]())
-    )
+    var dir = _temp_path(String("_global_defaults"))
     _ = external_call["mkdir", Int32](
         (dir + String("\0")).unsafe_ptr(), UInt32(0o755),
     )
@@ -604,9 +607,7 @@ def test_editor_editorconfig_overrides_global_transform_default() raises:
     """An explicit ``.editorconfig`` value wins over the global default:
     ``trim_trailing_whitespace = false`` keeps trailing spaces even when
     the global trim default is on."""
-    var dir = String("/tmp/turbokod_ec_wins_") + String(
-        Int(external_call["getpid", Int32]())
-    )
+    var dir = _temp_path(String("_ec_wins"))
     _ = external_call["mkdir", Int32](
         (dir + String("\0")).unsafe_ptr(), UInt32(0o755),
     )
