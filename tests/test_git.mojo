@@ -1335,17 +1335,18 @@ def test_diff_lines_replace_round_trips() raises:
 
 def test_unified_diff_renders_hunk_header_and_marks() raises:
     """A simple replace: hunk header present, ``-old`` and ``+new`` lines
-    emitted, surrounding equals appear with a leading space."""
+    emitted, surrounding equals appear with a leading space — exactly
+    what ``diff -u`` prints."""
     var a = String("alpha\nbeta\ngamma\n")
     var b = String("alpha\nBETA\ngamma\n")
     var out = unified_diff(a, b, String("old"), String("new"))
-    assert_true(out.find(String("--- old")) >= 0)
-    assert_true(out.find(String("+++ new")) >= 0)
-    assert_true(out.find(String("@@")) >= 0)
-    assert_true(out.find(String("-beta")) >= 0)
-    assert_true(out.find(String("+BETA")) >= 0)
-    assert_true(out.find(String(" alpha")) >= 0)
-    assert_true(out.find(String(" gamma")) >= 0)
+    assert_equal(
+        out,
+        String(
+            "--- old\n+++ new\n@@ -1,3 +1,3 @@\n"
+            " alpha\n-beta\n+BETA\n gamma\n"
+        ),
+    )
 
 
 def test_git_blame_parses_two_line_porcelain() raises:
