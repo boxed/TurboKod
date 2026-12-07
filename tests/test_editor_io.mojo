@@ -465,7 +465,9 @@ def test_editor_save_refuses_while_merge_open_or_cancelled() raises:
 
 def test_editor_merge_resolution_survives_a_write_during_the_merge() raises:
     """The resolution is merged against the disk text the user resolved
-    against, so a later save sees no spurious conflict."""
+    against, so another write that lands while the merge view is open is
+    merged in rather than lost or reported as a conflict, and a later
+    save sees no spurious conflict."""
     var path = _temp_path(String("_save_after_resolve.txt"))
     assert_true(write_file(path, String("a\nb\nc\n")))
     var ed = Editor.from_file(path)
@@ -477,9 +479,19 @@ def test_editor_merge_resolution_survives_a_write_during_the_merge() raises:
     mv.open(regions^, 0, path)
     for i in range(len(mv.states)):
         mv.states[i].choice = CHOICE_BOTH
+    # The other writer changes another line while the merge view is open.
+    assert_true(write_file(path, String("a\nTHEIRS\nCC\n")))
     assert_true(ed.apply_resolved_merge(mv.resolved_text()))
     assert_false(ed.disk_conflict)
-    assert_equal(ed.disk_baseline, read_file(path))
+    assert_false(ed.merge_pending)
+    assert_false(ed.dirty)
+    assert_equal(read_file(path), String("a\nOURS\nTHEIRS\nCC\n"))
+    assert_equal(ed.buffer.line(3), String("CC"))
+    # A later save writes the same text again, with no conflict.
+    assert_true(ed.save())
+    assert_false(ed.disk_conflict)
+    assert_false(ed.merge_pending)
+    assert_equal(read_file(path), String("a\nOURS\nTHEIRS\nCC\n"))
     _unlink(path)
 
 
