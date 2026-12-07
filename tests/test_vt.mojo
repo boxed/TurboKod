@@ -365,12 +365,6 @@ def test_vt_view_stays_on_its_rows_when_new_output_arrives() raises:
 # --- replies to the child -------------------------------------------------
 
 
-def test_vt_answers_cursor_position_report() raises:
-    var vt = Vt(10, 4)
-    vt.feed_string(String("ab\x1b[6n"))
-    assert_equal(vt.take_reply(), String("\x1b[1;3R"))
-
-
 def test_vt_osc_52_clipboard_write() raises:
     var vt = Vt(10, 4)
     vt.feed_string(String("\x1b]52;c;aGVsbG8=\x07"))
@@ -411,12 +405,16 @@ def test_vt_da1_reply_on_csi_c() raises:
 
 def test_vt_dsr_6_reply_uses_1_based_cursor() raises:
     """``ESC[6n`` (DSR cursor position) must reply with 1-based
-    coordinates. The cursor at (cur_r=2, cur_c=3) reports ``3;4R``."""
+    coordinates, row first, wherever the cursor got to."""
     var vt = Vt(80, 24)
+    # After printing two glyphs: row 1, col 3.
+    vt.feed_string(String("ab\x1b[6n"))
+    assert_equal(vt.take_reply(), String("\x1b[1;3R"))
     # Move cursor to row 3, col 4 (1-based via CUP).
     vt.feed_string(String("\x1b[3;4H"))
     vt.feed_string(String("\x1b[6n"))
     assert_equal(vt.take_reply(), String("\x1b[3;4R"))
+    assert_equal(vt.take_reply(), String(""))
 
 
 def test_vt_decset_1_app_cursor_keys() raises:
