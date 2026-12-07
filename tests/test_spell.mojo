@@ -951,11 +951,16 @@ def test_spell_scan_keeps_occurrences_for_the_library_check() raises:
     var speller = _fixture_speller()
     var scan = ProjectSpellScan()
     scan.start(files^)
-    while scan.step(5, speller):
-        pass
+    var spins = 0
+    while scan.step(5, speller) and spins < 1000:
+        spins += 1
+    assert_false(scan.active)
+    var saw_zorbly = False
+    var saw_quux = False
     for i in range(len(scan.words)):
         ref occ = scan.occurrences[i]
         if scan.words[i].key == String("zorbly"):
+            saw_zorbly = True
             # Four occurrences, two on the first line: rows 0, 1, 2.
             assert_equal(len(occ), 3)
             assert_equal(occ[0].row, 0)
@@ -964,9 +969,12 @@ def test_spell_scan_keeps_occurrences_for_the_library_check() raises:
             assert_equal(occ[2].row, 2)
             assert_equal(occ[2].col, 5)
         elif scan.words[i].key == String("quux"):
+            saw_quux = True
             assert_equal(len(occ), 1)
             assert_equal(occ[0].path, root + String("/b.py"))
             assert_equal(occ[0].col, 12)
+    assert_true(saw_zorbly)
+    assert_true(saw_quux)
     _rm_rf(root)
 
 
