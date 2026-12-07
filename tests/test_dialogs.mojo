@@ -1044,7 +1044,7 @@ def test_settings_theme_choice_commits() raises:
     var s = Settings()
     s.open(TurbokodConfig())
     s.ui_set(String("theme"), String("1"))
-    assert_true(s.cfg.theme != String("Turbo C++ 3.0"))
+    assert_equal(s.cfg.theme, String("Turbo C++ Modern"))
     assert_true(s.dirty)
 
 
