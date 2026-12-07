@@ -44,7 +44,7 @@ from turbokod.lsp_dispatch import (
 from turbokod.highlight import (
     highlight_for_extension, highlight_operator_attr, highlight_string_attr
 )
-from turbokod.posix import monotonic_ms, realpath, sleep_ms, which
+from turbokod.posix import getcwd_path, monotonic_ms, realpath, sleep_ms, which
 from turbokod.grammar_install import (
     built_in_downloadable_grammars,
 )
@@ -919,10 +919,67 @@ def test_watched_changes_batch_into_one_notification() raises:
     assert_equal(
         changes.array_at(2).object_get(String("type")).value().as_int(), 2,
     )
+    # The gate, against the mock server: before ready and without a
+    # registered watcher nothing goes out; with one, exactly one batched
+    # notification. Messages reach the mock's log in order, so once the
+    # batch is there any earlier (wrong) send would be too.
+    var py = which(String("python3"))
+    assert_true(len(py.as_bytes()) > 0)
+    var dir = _temp_path(String("_watched_batch"))
+    _ = external_call["mkdir", Int32](
+        (dir + String("\0")).unsafe_ptr(), UInt32(0o755),
+    )
+    var log = dir + String("/sent.jsonl")
+    var argv = List[String]()
+    argv.append(py)
+    argv.append(getcwd_path() + String("/tests/fixtures/mock_lsp.py"))
+    argv.append(
+        getcwd_path() + String("/tests/fixtures/lsp/utf8_negotiated.json"),
+    )
+    argv.append(log)
     var mgr = LspManager()
+    mgr.start_with(String("python"), argv, dir)
+    assert_false(mgr.is_ready())
+    mgr._watches_files = True
+    mgr.notify_watched_changes(paths, types)        # before ready
+    mgr._watches_files = False
+    var deadline = monotonic_ms() + 5_000
+    while not mgr.is_ready():
+        if mgr.is_failed() or monotonic_ms() > deadline:
+            mgr.shutdown()
+            raise Error(String("mock never ready: ") + mgr.failure_reason)
+        _ = mgr.tick()
+        sleep_ms(5)
+    mgr.notify_watched_changes(paths, types)        # no watcher registered
+    mgr.notify_watched_changed(String("/p/a.py"), 2)
     mgr._watches_files = True
     mgr.notify_watched_changes(paths, types)
-    mgr.notify_watched_changed(String("/p/a.py"), 2)
+    var sent = List[JsonValue]()
+    while len(sent) == 0:
+        if monotonic_ms() > deadline:
+            mgr.shutdown()
+            raise Error(String("didChangeWatchedFiles never reached the mock"))
+        _ = mgr.tick()
+        sleep_ms(5)
+        if not stat_file(log).ok:
+            continue
+        var lines = read_file(log).split(String("\n"))
+        for i in range(len(lines)):
+            # (``initialize``'s client capabilities mention it too.)
+            if String("didChangeWatchedFiles") not in lines[i]:
+                continue
+            var msg = parse_json(String(lines[i]))
+            var method = msg.object_get(String("method"))
+            if method and method.value().as_str() == String(
+                "workspace/didChangeWatchedFiles"
+            ):
+                sent.append(msg^)
+    mgr.shutdown()
+    assert_equal(len(sent), 1)
+    var got = sent[0].object_get(String("params")).value().object_get(
+        String("changes"),
+    ).value().copy()
+    assert_equal(got.array_len(), 3)
 
 
 def test_lsp_pull_diagnostics_storage() raises:
