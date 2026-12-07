@@ -445,16 +445,27 @@ def test_cmd_s_via_modify_other_keys_triggers_save_hotkey() raises:
     ``(ord('s'), MOD_META)`` and triggers ``EDITOR_SAVE`` via the Cmd+S
     binding. Ctrl+S is intentionally *not* bound — Ctrl is reserved for
     window/panel focus."""
+    var path = _temp_path(String("_cmd_s_mok.txt"))
+    assert_true(write_file(path, String("hello\n")))
     var d = Desktop()
+    d.windows.add(Window.from_file(String("cmd_s.txt"), Rect(0, 1, 40, 12), path))
+    _ = d.windows.windows[0].editor.handle_key(
+        Event.key_event(KEY_END), Rect(0, 1, 40, 12),
+    )
+    _ = d.windows.windows[0].editor.handle_key(
+        Event.key_event(UInt32(ord("!"))), Rect(0, 1, 40, 12),
+    )
+    assert_true(d.windows.windows[0].editor.dirty)
     var parsed = parse_input(String("\x1b[27;9;115~"))
     assert_true(parsed[0].kind == EVENT_KEY)
     assert_equal(Int(parsed[0].key), Int(ord("s")))
     assert_equal(Int(parsed[0].mods), Int(MOD_META))
     var maybe = d.handle_event(parsed[0], _SCREEN)
-    # No editor focused → save is a no-op intercepted by Desktop. The
-    # important assertion is that the action *was* recognized: nothing
-    # bubbles back to the caller.
     assert_false(Bool(maybe))
+    # The chord saved the focused editor (an unbound one is swallowed too,
+    # so only the file shows the binding fired).
+    assert_false(d.windows.windows[0].editor.dirty)
+    assert_equal(read_file(path), String("hello!\n"))
 
 
 def test_cmd_q_modifyOtherKeys_triggers_quit_action() raises:
