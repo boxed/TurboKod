@@ -2212,66 +2212,30 @@ def test_doc_registry_lookup() raises:
 
 
 def test_doc_install_command_shape() raises:
-    """The install command must:
-    * mkdir the destination dir,
-    * curl both index.json and db.json,
-    * use ``-f`` so an HTTP 4xx writes nothing rather than saving an
-      error page as the docset (and keeps the install runner's
-      "non-zero exit on failure" contract intact)."""
+    """The install command mkdirs the destination dir, fetches both
+    index.json and db.json with ``curl -fsSL`` (``-f`` so an HTTP 4xx
+    writes nothing rather than saving an error page as the docset, and
+    keeps the install runner's "non-zero exit on failure" contract
+    intact) into ``.part`` files, and only then moves both into place,
+    all under ``set -e``."""
     var cmd = docs_install_command(
         String("python~3.12"),
-        String("/tmp/.turbokod/docs/python~3.12"),
+        String("/x/.turbokod/docs/python~3.12"),
     )
-    var b = cmd.as_bytes()
-    # ``index.json`` and ``db.json`` both referenced.
-    var idx_marker = String("index.json")
-    var db_marker  = String("db.json")
-    var ib = idx_marker.as_bytes()
-    var dbb = db_marker.as_bytes()
-    var found_idx = False
-    var found_db = False
-    for i in range(len(b)):
-        if i + len(ib) <= len(b):
-            var matches = True
-            for k in range(len(ib)):
-                if b[i + k] != ib[k]:
-                    matches = False
-                    break
-            if matches:
-                found_idx = True
-        if i + len(dbb) <= len(b):
-            var matches2 = True
-            for k in range(len(dbb)):
-                if b[i + k] != dbb[k]:
-                    matches2 = False
-                    break
-            if matches2:
-                found_db = True
-    assert_true(found_idx)
-    assert_true(found_db)
-    # ``-f`` flag (curl's "fail silently on HTTP error") is in both
-    # invocations — the input-flag character ``f`` should appear at
-    # least twice. Coarse but enough to detect a regression that
-    # silently drops the flag.
-    var f_count = 0
-    for i in range(len(b)):
-        if i + 1 < len(b) and b[i] == 0x2D and b[i + 1] == 0x66:    # '-f'
-            f_count += 1
-    assert_true(f_count >= 2)
-    # mkdir -p so a missing parent doesn't bork the run.
-    var mkdir_marker = String("mkdir -p")
-    var mb = mkdir_marker.as_bytes()
-    var has_mkdir = False
-    for i in range(len(b) - len(mb) + 1):
-        var matches = True
-        for k in range(len(mb)):
-            if b[i + k] != mb[k]:
-                matches = False
-                break
-        if matches:
-            has_mkdir = True
-            break
-    assert_true(has_mkdir)
+    assert_equal(
+        cmd,
+        String(
+            "set -e; mkdir -p '/x/.turbokod/docs/python~3.12'; "
+            "curl -fsSL -o '/x/.turbokod/docs/python~3.12/index.json.part'"
+            " 'https://documents.devdocs.io/python~3.12/index.json'; "
+            "curl -fsSL -o '/x/.turbokod/docs/python~3.12/db.json.part'"
+            " 'https://documents.devdocs.io/python~3.12/db.json'; "
+            "mv -f '/x/.turbokod/docs/python~3.12/index.json.part'"
+            " '/x/.turbokod/docs/python~3.12/index.json'; "
+            "mv -f '/x/.turbokod/docs/python~3.12/db.json.part'"
+            " '/x/.turbokod/docs/python~3.12/db.json'"
+        ),
+    )
 
 
 def test_drafts_store_round_trip() raises:
