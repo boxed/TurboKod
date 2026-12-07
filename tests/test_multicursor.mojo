@@ -29,33 +29,19 @@ def test_primary_only_by_default() raises:
 
 def test_add_caret_below_then_above() raises:
     var ed = Editor(String("aaa\nbbb\nccc\nddd\n"))
-    # Primary at (0, 0); desired_col = 0 → adding below should land
-    # at (1, 0), then (2, 0), then (3, 0).
+    # Primary at (1, 1), so desired_col = 1: adding below lands at
+    # (2, 1), then adding above the topmost caret lands at (0, 1).
+    ed.move_to(1, 1)
     ed.add_caret_below()
-    ed.add_caret_below()
+    assert_equal(ed.caret_count(), 2)
+    ed.add_caret_above()
     assert_equal(ed.caret_count(), 3)
-    # Primary is still at row 0; extras are normalized but the primary
-    # position doesn't change.
-    assert_equal(ed.selections[0].row, 0)
-    var rows = List[Int]()
-    rows.append(ed.selections[0].row)
-    for i in range(1, len(ed.selections)):
-        rows.append(ed.selections[i].row)
-    # Sort rows for a stable assertion.
-    var sorted_rows = List[Int]()
-    sorted_rows.append(rows[0])
-    for i in range(1, len(rows)):
-        var v = rows[i]
-        var j = len(sorted_rows)
-        sorted_rows.append(v)
-        while j > 0 and sorted_rows[j] < sorted_rows[j - 1]:
-            var tmp = sorted_rows[j]
-            sorted_rows[j] = sorted_rows[j - 1]
-            sorted_rows[j - 1] = tmp
-            j -= 1
-    assert_equal(sorted_rows[0], 0)
-    assert_equal(sorted_rows[1], 1)
-    assert_equal(sorted_rows[2], 2)
+    # ``selections`` is kept in canonical (row, col) order.
+    for i in range(3):
+        assert_equal(ed.selections[i].row, i)
+        assert_equal(ed.selections[i].col, 1)
+        assert_equal(ed.selections[i].anchor_row, i)
+        assert_equal(ed.selections[i].anchor_col, 1)
 
 
 def test_add_caret_above_at_row_zero_is_noop() raises:
