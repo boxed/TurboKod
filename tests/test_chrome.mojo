@@ -930,12 +930,16 @@ def test_status_bar_tab_hit_test() raises:
     var canvas = Canvas(80, 10)
     sb.paint(canvas, Rect(0, 0, 80, 10))
     var y = 9   # screen.b.y - 1
-    var first = sb.hit_test_tab(Point(2, y), Rect(0, 0, 80, 10))
-    var second = sb.hit_test_tab(Point(15, y), Rect(0, 0, 80, 10))
-    # First tab starts at column 2 (1 padding + 1 separator); the
-    # second tab is several columns over. Either way both >= 0.
-    assert_true(first >= 0)
-    assert_true(second >= 0)
+    var b = Rect(0, 0, 80, 10)
+    # " tests " covers columns 2..8 (1 padding + 1 separator before it),
+    # then a one-column gap, then " main " covers 10..15.
+    assert_equal(sb.hit_test_tab(Point(1, y), b), -1)
+    assert_equal(sb.hit_test_tab(Point(2, y), b), 0)
+    assert_equal(sb.hit_test_tab(Point(8, y), b), 0)
+    assert_equal(sb.hit_test_tab(Point(9, y), b), -1)
+    assert_equal(sb.hit_test_tab(Point(10, y), b), 1)
+    assert_equal(sb.hit_test_tab(Point(15, y), b), 1)
+    assert_equal(sb.hit_test_tab(Point(16, y), b), -1)
     # Clicks on a different row never hit a tab.
     assert_equal(sb.hit_test_tab(Point(2, 0), Rect(0, 0, 80, 10)), -1)
 
