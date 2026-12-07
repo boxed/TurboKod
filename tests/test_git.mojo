@@ -3111,6 +3111,30 @@ def test_has_merge_between_is_false_on_a_linear_history() raises:
     _rm_rf(dir)
 
 
+def test_has_merge_between_is_true_when_a_merge_follows_the_commit() raises:
+    """The positive half: ``has_merge_between`` answers False on any git
+    failure, so the linear-history case alone can't tell it from a stub.
+    Below a merge it must say True; from the merge itself (nothing after
+    it) False again."""
+    var dir = _init_repo_with_a_merge()
+    var commits = fetch_git_commits(dir, 50)
+    assert_equal(len(commits), 5)
+    assert_equal(commits[0].subject, String("Merge feature"))
+    var base = String("")
+    var main_work = String("")
+    for i in range(len(commits)):
+        if commits[i].subject == String("base"):
+            base = commits[i].short_sha
+        elif commits[i].subject == String("main work"):
+            main_work = commits[i].short_sha
+    assert_true(len(base.as_bytes()) > 0)
+    assert_true(len(main_work.as_bytes()) > 0)
+    assert_true(has_merge_between(dir, base))
+    assert_true(has_merge_between(dir, main_work))
+    assert_false(has_merge_between(dir, commits[0].short_sha))
+    _rm_rf(dir)
+
+
 def test_local_changes_e_refuses_a_pushed_commit() raises:
     """The guard the whole feature rests on: a commit that's already on a
     remote can't be reworded, because rewriting it would need a
