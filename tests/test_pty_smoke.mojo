@@ -23,14 +23,14 @@ from std.collections.list import List
 from std.testing import TestSuite, assert_equal, assert_true
 
 from turbokod.posix import (
-    alloc_zero_buffer, getenv_value, poll_readable, read_into, setenv_value,
-    sleep_ms, waitpid_nohang,
+    alloc_zero_buffer, getenv_value, poll_readable, read_into, realpath,
+    setenv_value, sleep_ms, waitpid_nohang,
 )
 from turbokod.pty import PtyProcess
 from turbokod.terminal_pane import TerminalPane
 from turbokod.vt import Vt
 
-from support import setup_test_env
+from support import _ensure_dir, _temp_path, setup_test_env
 
 
 def _drain_until_exit(mut pty: PtyProcess, mut vt: Vt, deadline_ms: Int):
@@ -101,22 +101,29 @@ def test_pty_printf_ansi_color_lands_as_red_fg() raises:
 
 
 def test_pty_child_runs_in_requested_cwd() raises:
-    # ``/bin/pwd`` prints its working directory. Spawning it with
-    # ``cwd="/tmp"`` should produce ``/tmp`` (a path that exists on
-    # every POSIX system). Regression for "new terminal panes should
-    # start in the project root, not in the editor's launch dir."
+    # ``/bin/pwd -P`` prints its physical working directory. Spawned with
+    # ``cwd`` set to a scratch dir it must print that dir's real path
+    # (on macOS the scratch space sits under the /tmp → /private/tmp
+    # symlink). Regression for "new terminal panes should start in the
+    # project root, not in the editor's launch dir."
+    var dir = _temp_path(String("_pty_cwd"))
+    _ensure_dir(dir)
+    var want = realpath(dir)
+    assert_true(len(want.as_bytes()) > 0)
     var argv = List[String]()
     argv.append(String("/bin/pwd"))
-    var pty = PtyProcess.spawn(argv, cwd=String("/tmp"), cols=40, rows=4)
-    var vt = Vt(40, 4)
+    argv.append(String("-P"))
+    var pty = PtyProcess.spawn(argv, cwd=dir, cols=200, rows=4)
+    var vt = Vt(200, 4)
     _drain_until_exit(pty, vt, 2000)
     pty.terminate()
-    # /tmp may resolve to /private/tmp on macOS via the per-user
-    # /tmp → /private/tmp symlink, so accept either prefix.
-    var got = vt.cell_at(0, 0).glyph + vt.cell_at(0, 1).glyph \
-        + vt.cell_at(0, 2).glyph + vt.cell_at(0, 3).glyph
-    var ok = got == String("/tmp") or got == String("/pri")
-    assert_true(ok)
+    var got = String("")
+    for col in range(200):
+        var g = vt.cell_at(0, col).glyph
+        if g == String("") or g == String(" "):
+            break
+        got += g
+    assert_equal(got, want)
 
 
 def _wait_for_output(mut pty: PtyProcess, mut vt: Vt, deadline_ms: Int):
