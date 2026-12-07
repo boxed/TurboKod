@@ -37,7 +37,7 @@ from turbokod.highlight import (
     GrammarRegistry, Highlight, HighlightList, highlight_for_extension,
     highlight_keyword_attr, highlight_string_attr
 )
-from turbokod.posix import which
+from turbokod.posix import realpath, which
 from turbokod.line_sort import sorted_lines_collated, sorted_lines_folded
 from std.sys.info import CompilationTarget
 from turbokod.spell import Speller, user_dict_path
@@ -1023,16 +1023,10 @@ def test_save_as_dialog_tab_focus_then_listing_navigation() raises:
     _ = dlg.handle_key(Event.key_event(KEY_TAB))
     _ = dlg.handle_key(Event.key_event(KEY_ENTER))
     assert_true(dlg.submitted)
-    # ``..`` from "examples" lands on the project root; the path joins
-    # the new dir with the unchanged filename.
-    assert_true(dlg.selected_path.as_bytes()[len(dlg.selected_path.as_bytes()) - 1] != 0x2F)
-    var n = len(dlg.selected_path.as_bytes())
-    var b = dlg.selected_path.as_bytes()
-    var hello = String("hello.mojo").as_bytes()
-    var hn = len(hello)
-    assert_true(n >= hn)
-    for i in range(hn):
-        assert_equal(Int(b[n - hn + i]), Int(hello[i]))
+    # ``..`` from "examples" lands on the project root (the cwd, made
+    # absolute by the ascend); the path joins the new dir with the
+    # unchanged filename.
+    assert_equal(dlg.selected_path, realpath(String(".")) + String("/hello.mojo"))
 
 
 def test_save_as_dialog_empty_filename_blocks_submit() raises:
