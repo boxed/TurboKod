@@ -743,9 +743,7 @@ def test_editor_preserves_crlf_round_trip() raises:
     """Opening a CRLF file with no editorconfig and saving it again must
     produce the original bytes verbatim — otherwise every CRLF file we
     open would show a full-file diff on the next save."""
-    var dir = String("/tmp/turbokod_crlf_") + String(
-        Int(external_call["getpid", Int32]())
-    )
+    var dir = _temp_path(String("_crlf"))
     _ = external_call["mkdir", Int32](
         (dir + String("\0")).unsafe_ptr(), UInt32(0o755),
     )
