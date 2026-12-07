@@ -234,7 +234,7 @@ def test_search_respects_the_cap() raises:
     var idx = _built(root, rels^)
 
     assert_equal(len(idx.search(String("sym_"), 10)), 10)
-    assert_true(len(idx.search(String("sym_"), 1000)) >= 200)
+    assert_equal(len(idx.search(String("sym_"), 1000)), 200)
     _rm_rf(root)
 
 
