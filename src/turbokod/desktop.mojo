@@ -8650,6 +8650,9 @@ struct Desktop(Movable):
                 dock.auto_hide = True
             elif sessions[i].auto_hide == String("0"):
                 dock.auto_hide = False
+        # An auto-hide panel comes back rolled up, as it was: the editor
+        # has the keyboard, and only the keyboard moving rolls one up.
+        self._auto_hide_panels()
 
     def _detach_tmux_panes(mut self):
         """Drop the panes attached to tmux sessions, leaving the sessions

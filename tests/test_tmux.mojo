@@ -182,6 +182,8 @@ def test_tmux_panes_reattach_where_they_docked() raises:
         if d.terminal_panes[i].tmux_session == first:
             assert_equal(Int(dock.edge), Int(EDGE_LEFT))
             assert_true(dock.auto_hide)
+            # Back rolled up, as it was: nothing has the keyboard there.
+            assert_true(dock.is_minimized())
         else:
             assert_equal(d.terminal_panes[i].tmux_session, second)
             assert_equal(Int(dock.edge), Int(EDGE_FLOAT))
