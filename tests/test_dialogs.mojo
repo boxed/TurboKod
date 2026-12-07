@@ -409,18 +409,6 @@ def test_find_results_pane_multiselect() raises:
     assert_equal(dbl[0].line_no, 3)
 
 
-def test_find_in_project_options_smoke() raises:
-    """Sanity check that project search compiles and runs with
-    options. Picks a string the test file itself contains."""
-    var root = find_git_project(String("examples/hello.mojo"))
-    assert_true(root)
-    var opts = SearchOptions(True, False, False)
-    var matches = find_in_project(
-        root.value(), String("Turbokod: a Mojo-idiomatic port"), opts,
-    )
-    assert_true(len(matches) >= 1)
-
-
 def test_find_git_project() raises:
     """Tests run from the repo root, which has a .git folder, so opening
     a file inside the repo should locate the project root."""
@@ -462,18 +450,63 @@ def test_walk_project_files_finds_known_files() raises:
     assert_false(saw_dotfile)
 
 
-def test_find_in_project_locates_string() raises:
-    """Search the repo for a string that's known to live in exactly one place."""
-    var root = find_git_project(String("examples/hello.mojo"))
-    assert_true(root)
-    var matches = find_in_project(root.value(), String("Turbokod: a Mojo-idiomatic port"))
-    assert_true(len(matches) >= 1)
-    var found_in_init = False
+def _match_keys(matches: List[ProjectMatch]) -> List[String]:
+    var out = List[String]()
     for i in range(len(matches)):
-        if matches[i].rel == String("src/turbokod/__init__.mojo"):
-            found_in_init = True
-            assert_true(matches[i].line_no >= 1)
-    assert_true(found_in_init)
+        out.append(
+            matches[i].rel + String(":") + String(matches[i].line_no)
+            + String(":") + matches[i].line_text
+        )
+    return out^
+
+
+def _has_key(keys: List[String], key: String) -> Bool:
+    for i in range(len(keys)):
+        if keys[i] == key:
+            return True
+    return False
+
+
+def test_find_in_project_locates_string() raises:
+    """Project search returns exactly the lines that contain the needle,
+    with their relative path and 1-based line number, and the Cc option
+    decides whether a differently-cased line counts."""
+    var root = _temp_path(String("_find_in_project"))
+    _ = external_call["mkdir", Int32](
+        (root + String("\0")).unsafe_ptr(), Int32(0o755),
+    )
+    var sub = join_path(root, String("sub"))
+    _ = external_call["mkdir", Int32](
+        (sub + String("\0")).unsafe_ptr(), Int32(0o755),
+    )
+    assert_true(write_file(
+        join_path(root, String("a.txt")),
+        String("alpha\nNeedle here\nneedle lower\n"),
+    ))
+    assert_true(write_file(
+        join_path(sub, String("b.txt")), String("no match\nsay Needle\n"),
+    ))
+    assert_true(write_file(
+        join_path(root, String("c.txt")), String("nothing\n"),
+    ))
+
+    # Default options are case-insensitive: all three spellings match.
+    var loose = _match_keys(find_in_project(root, String("Needle")))
+    assert_equal(len(loose), 3)
+    assert_true(_has_key(loose, String("a.txt:2:Needle here")))
+    assert_true(_has_key(loose, String("a.txt:3:needle lower")))
+    assert_true(_has_key(loose, String("sub/b.txt:2:say Needle")))
+
+    # Case-sensitive drops the lowercase line.
+    var cs = SearchOptions(True, False, False)
+    var strict = _match_keys(find_in_project(root, String("Needle"), cs))
+    assert_equal(len(strict), 2)
+    assert_true(_has_key(strict, String("a.txt:2:Needle here")))
+    assert_true(_has_key(strict, String("sub/b.txt:2:say Needle")))
+
+    # ... and finds nothing for a casing no line has.
+    assert_equal(len(find_in_project(root, String("NEEDLE"), cs)), 0)
+    assert_equal(len(find_in_project(root, String("NEEDLE"))), 3)
 
 
 def test_dropdown_reserves_indent_for_checkable_items() raises:
