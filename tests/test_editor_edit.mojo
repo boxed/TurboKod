@@ -2264,19 +2264,23 @@ def test_editor_smooth_scroll_region_and_overdraw() raises:
     assert_equal(regions[0].sub, 0)
     assert_true(abs(regions[0].frac) < 0.001)
 
-    # smooth_begin: at the top, current position is 0; max is positive.
+    # smooth_begin: at the top, current position is 0; max is the 201
+    # buffer lines (200 + the empty one after the last newline) less the
+    # 15 rows the interior shows.
+    assert_equal(d.windows.windows[idx].editor_view().height(), 15)
     var m = d.smooth_begin(idx, screen)
     assert_true(abs(m[0]) < 0.001)
-    assert_true(m[1] > 0.0)
+    assert_true(abs(m[1] - 186.0) < 0.001)
 
     # smooth_set at visual row 10.4 -> scroll_y 10, sub 0 (no wrap), frac 0.4.
     d.smooth_set(idx, screen, 10.4)
     assert_equal(d.windows.windows[idx].editor.scroll_y, 10)
     assert_equal(d.windows.windows[idx].editor.scroll_sub, 0)
     assert_true(abs(d.windows.windows[idx].editor.scroll_frac - 0.4) < 0.001)
-    # Out-of-range clamps to max; report it as (sub, frac).
+    # Out-of-range clamps the anchor to max; the overshoot stays in frac.
     d.smooth_set(idx, screen, 1.0e9)
-    assert_true(d.windows.windows[idx].editor.scroll_y > 100)
+    assert_equal(d.windows.windows[idx].editor.scroll_y, 186)
+    assert_equal(d.windows.windows[idx].editor.scroll_sub, 0)
 
     # Overdraw render at the current scroll_y. With scroll_y back at 10,
     # region row 0 carries buffer line 10 ("line 10").
