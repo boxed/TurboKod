@@ -1284,9 +1284,9 @@ def test_debug_pane_run_log_no_scrollbar_when_content_fits() raises:
 
 
 def test_debug_pane_run_log_arrow_click_scrolls_output() raises:
-    """A click on the ▼ arrow at the bottom of the scrollbar nudges
-    the output down — autoscroll engages because we hit the bottom,
-    then a click on the ▲ pulls scroll back up and disengages it."""
+    """A click on the ▲ arrow at the top of the scrollbar pulls the
+    output up a row and disengages autoscroll; a click on the ▼ arrow
+    nudges it back down, and reaching the bottom re-engages it."""
     var pane = DebugPane()
     pane.visible = True
     pane.set_mode(PANE_MODE_RUN)
@@ -1295,15 +1295,37 @@ def test_debug_pane_run_log_arrow_click_scrolls_output() raises:
     var panel = Rect(0, 0, 40, 10)
     var c = Canvas(40, 10)
     pane.paint(c, panel)
-    # Arrow-up click pulls scroll up by 3 rows; autoscroll must turn off
-    # because we're no longer at the bottom. The ▲ arrow sits on the
-    # first output row (y=1 — no status text, so no status row).
-    var ev = Event.mouse_event(
-        Point(39, 1), MOUSE_BUTTON_LEFT, True, False,
-    )
-    var consumed = pane.handle_mouse(ev, panel)
-    assert_true(consumed)
+    # 40 rows in a 9-row output area (y=1..9 — no status text, so no
+    # status row), autoscrolled: rows 31..39 show.
+    assert_equal(len(pane.output.last_visual), 40)
+    assert_equal(pane.output.last_first_visual, 31)
+    assert_true(pane.output.autoscroll)
+    # ▲ sits on the first output row: two clicks, two rows up.
+    for want in [30, 29]:
+        assert_true(pane.handle_mouse(
+            Event.mouse_event(Point(39, 1), MOUSE_BUTTON_LEFT, True, False),
+            panel,
+        ))
+        pane.paint(c, panel)
+        assert_equal(pane.output.last_first_visual, want)
+        assert_false(pane.output.autoscroll)
+    # ▼ sits on the last output row: one row back down, still above the
+    # bottom ...
+    assert_true(pane.handle_mouse(
+        Event.mouse_event(Point(39, 9), MOUSE_BUTTON_LEFT, True, False),
+        panel,
+    ))
+    pane.paint(c, panel)
+    assert_equal(pane.output.last_first_visual, 30)
     assert_false(pane.output.autoscroll)
+    # ... and the next reaches it, so new output follows again.
+    assert_true(pane.handle_mouse(
+        Event.mouse_event(Point(39, 9), MOUSE_BUTTON_LEFT, True, False),
+        panel,
+    ))
+    pane.paint(c, panel)
+    assert_equal(pane.output.last_first_visual, 31)
+    assert_true(pane.output.autoscroll)
 
 
 def test_debug_pane_run_log_thumb_drag_scrolls_output() raises:
@@ -1317,30 +1339,43 @@ def test_debug_pane_run_log_thumb_drag_scrolls_output() raises:
     var panel = Rect(0, 0, 40, 10)
     var c = Canvas(40, 10)
     pane.paint(c, panel)
-    # Find the thumb glyph y on the scrollbar column.
+    assert_equal(pane.output.last_first_visual, 31)
+    # Find the thumb glyph y on the scrollbar column. Scrolled to the
+    # bottom, the one-cell thumb sits on the last track row (y=8).
     var thumb_y = -1
     for y in range(2, 9):
         if c.get(39, y).glyph == String("█"):
             thumb_y = y
             break
-    assert_true(thumb_y >= 0)
+    assert_equal(thumb_y, 8)
     # Press on the thumb.
     _ = pane.handle_mouse(
         Event.mouse_event(Point(39, thumb_y), MOUSE_BUTTON_LEFT, True, False),
         panel,
     )
+    assert_true(pane._output_bar.dragging)
     # Drag to the top of the track (mouse_y = 2 — first track row).
     _ = pane.handle_mouse(
         Event.mouse_event(Point(39, 2), MOUSE_BUTTON_LEFT, True, True),
         panel,
     )
+    pane.paint(c, panel)
+    assert_equal(pane.output.last_first_visual, 0)
     # Drag must have disengaged autoscroll.
     assert_false(pane.output.autoscroll)
-    # Release.
+    # Release ends the drag and leaves the scroll where it was.
     _ = pane.handle_mouse(
         Event.mouse_event(Point(39, 2), MOUSE_BUTTON_LEFT, False, False),
         panel,
     )
+    assert_false(pane._output_bar.dragging)
+    # Motion after the release no longer drags the thumb.
+    _ = pane.handle_mouse(
+        Event.mouse_event(Point(39, 8), MOUSE_BUTTON_LEFT, False, True),
+        panel,
+    )
+    pane.paint(c, panel)
+    assert_equal(pane.output.last_first_visual, 0)
 
 
 def test_debug_pane_close_button_dispatches() raises:
