@@ -88,7 +88,7 @@ from turbokod.terminal import parse_input
 from turbokod.window import Window
 
 from support import (
-    _empty_menu, _key, _SCREEN, _temp_path, _test_home, setup_test_env,
+    _canvas_row, _empty_menu, _key, _SCREEN, _temp_path, _test_home, setup_test_env,
 )
 
 
@@ -2536,8 +2536,14 @@ def test_canvas_put_wrapped_text_paints_inside_rect_only() raises:
         "Install rust LSP? 'rustup component add rust-analyzer' (y/N)"
     )
     var rows = canvas.put_wrapped_text(rect, text, Attr(WHITE, BLACK))
-    assert_true(rows >= 1)
-    assert_true(rows <= 4)
+    # Wrapped at the last space that fits in 20 cells, one line per row.
+    assert_equal(rows, 4)
+    assert_equal(_canvas_row(canvas, 2, 5, 25), String("Install rust LSP?   "))
+    assert_equal(_canvas_row(canvas, 3, 5, 25), String("'rustup component   "))
+    assert_equal(_canvas_row(canvas, 4, 5, 25), String("add rust-analyzer'  "))
+    assert_equal(_canvas_row(canvas, 5, 5, 25), String("(y/N)               "))
+    assert_equal(canvas.get(5, 2).attr.bg, BLACK)
+    assert_equal(canvas.get(9, 5).attr.bg, BLACK)
     # No cell outside ``rect`` should have its background flipped from
     # the workspace fill — that's exactly the property dialogs need.
     for y in range(10):
