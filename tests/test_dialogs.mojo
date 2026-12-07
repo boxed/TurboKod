@@ -2300,24 +2300,18 @@ def test_find_misspelled_runs_splits_quote_apostrophes() raises:
     contraction: retry each side of the apostrophe, flag only the
     piece that fails, and leave real contractions alone."""
     var words = List[String]()
-    for w in ["hello", "world", "dryft", "have"]:
+    for w in ["hello", "world", "dryft", "could"]:
         words.append(String(w))
     var s = _spell_with_dict(words)
-    var text = String("f'dryft hasn't f'helo")
+    var text = String("f'dryft couldn't f'helo")
     var runs = find_misspelled_runs(s, text)
-    var b = text.as_bytes()
-    var got = List[String]()
-    for r in range(len(runs)):
-        got.append(String(StringSpan(unsafe_from_utf8=b[runs[r][0]:runs[r][1]])))
-    # ``hasn't`` stays whole (contraction of a known word is not asserted
-    # here: ``has`` isn't in the tiny dict, so it may be flagged whole).
-    var seen_helo = False
-    for g in got:
-        assert_true(g != String("f'dryft"))
-        assert_true(g != String("dryft"))
-        if g == String("helo"):
-            seen_helo = True
-    assert_true(seen_helo)
+    # ``f'dryft``: ``f`` is too short to check and ``dryft`` is known.
+    # ``couldn't`` is a contraction of the known ``could``, so it passes
+    # whole (split at the apostrophe, ``couldn`` would be flagged). Only
+    # ``helo`` of ``f'helo`` is flagged.
+    assert_equal(len(runs), 1)
+    assert_equal(runs[0][0], 19)
+    assert_equal(runs[0][1], 23)
 
 
 def test_text_field_types_non_ascii_letters() raises:
