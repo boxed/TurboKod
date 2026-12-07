@@ -65,7 +65,7 @@ from turbokod.config import (
 from turbokod.dropdown import Dropdown
 from turbokod.settings import Settings
 from turbokod.json import encode_json
-from turbokod.ui_tree import ui_to_json
+from turbokod.ui_tree import UINode, ui_to_json
 from turbokod.events import (
     Event, KEY_BACKSPACE, KEY_DOWN, KEY_ENTER, KEY_ESC, KEY_HOME, KEY_LEFT,
     KEY_RIGHT, KEY_TAB,
@@ -750,25 +750,36 @@ def test_settings_open_seeds_state() raises:
     assert_false(s.active)
 
 
+def _ui_node(root: UINode, key: String) raises -> UINode:
+    """The node keyed ``key`` anywhere in the tree; raises if absent."""
+    var stack = List[UINode]()
+    stack.append(root.copy())
+    while len(stack) > 0:
+        var node = stack.pop()
+        if node.key == key:
+            return node^
+        for i in range(len(node.children)):
+            stack.append(node.children[i].copy())
+    raise Error(String("no UI node keyed ") + key)
+
+
 def test_settings_language_server_section_seeds_and_toggles() raises:
-    """The Language Features checkboxes seed from the ``ls_*`` params, and
-    toggling one flips the working copy and raises dirty so the host's
-    persistence loop writes it back."""
+    """The Language Features checkboxes show the config's ``lsp_*``
+    values, and toggling one flips the working copy and the checkbox and
+    raises dirty so the host's persistence loop writes it back."""
     var s = Settings()
     var c = TurbokodConfig()
     c.lsp_format_on_save = True
     c.lsp_signature_help = False
     c.lsp_inlay_hints = True
     s.open(c)
-    assert_true(s.cfg.lsp_format_on_save)
-    assert_false(s.cfg.lsp_signature_help)
-    assert_true(s.cfg.lsp_inlay_hints)
-    # Defaults for params left unspecified.
-    assert_true(s.cfg.lsp_document_highlight)
-    assert_false(s.cfg.lsp_code_lens)
+    assert_equal(_ui_node(s.ui(), String("ls_format_on_save")).number, 1)
+    assert_equal(_ui_node(s.ui(), String("ls_signature_help")).number, 0)
+    assert_equal(_ui_node(s.ui(), String("ls_inlay_hints")).number, 1)
     assert_false(s.dirty)
     s.ui_set(String("ls_inlay_hints"), String("0"))
     assert_false(s.cfg.lsp_inlay_hints)
+    assert_equal(_ui_node(s.ui(), String("ls_inlay_hints")).number, 0)
     assert_true(s.dirty)
 
 
@@ -888,14 +899,19 @@ def test_settings_save_behavior_choice() raises:
 
 
 def test_settings_editor_toggles() raises:
-    """The on-save checkboxes seed from ``open`` and each toggle commits
-    the working copy and raises dirty."""
+    """The on-save checkboxes show the config's values, and each toggle
+    commits the working copy and raises dirty."""
     var s = Settings()
-    s.open(TurbokodConfig())
+    var c = TurbokodConfig()
+    c.trim_trailing_whitespace = False
+    c.ensure_final_newline = True
+    s.open(c)
+    assert_equal(
+        _ui_node(s.ui(), String("trim_trailing_whitespace")).number, 0,
+    )
+    assert_equal(_ui_node(s.ui(), String("ensure_final_newline")).number, 1)
+    s.ui_set(String("trim_trailing_whitespace"), String("1"))
     assert_true(s.cfg.trim_trailing_whitespace)
-    assert_true(s.cfg.ensure_final_newline)
-    s.ui_set(String("trim_trailing_whitespace"), String("0"))
-    assert_false(s.cfg.trim_trailing_whitespace)
     assert_true(s.dirty)
     s.ui_set(String("ensure_final_newline"), String("0"))
     assert_false(s.cfg.ensure_final_newline)
@@ -926,9 +942,9 @@ def test_settings_max_open_windows_seeds_and_edits() raises:
 
 
 def test_settings_languages_section_seeded() raises:
-    """``open(... , language_overrides)`` must populate
-    ``language_overrides`` and rebuild the effective ``languages_view``
-    so the right pane has rows on first paint."""
+    """``open`` with a language-server override rebuilds the effective
+    ``languages_view`` so the table has the language's row on first
+    paint, marked ``*`` as the user's change."""
     var s = Settings()
     var argvs = List[List[String]]()
     var argv = List[String]()
@@ -942,7 +958,6 @@ def test_settings_languages_section_seeded() raises:
     var c = TurbokodConfig()
     c.language_servers = overrides^
     s.open(c)
-    assert_equal(len(s.cfg.language_servers), 1)
     # ``xyzlang`` should appear in the effective view.
     var found = False
     for i in range(len(s.languages_view)):
@@ -950,6 +965,13 @@ def test_settings_languages_section_seeded() raises:
             found = True
             break
     assert_true(found)
+    var table = _ui_node(s.ui(), String("languages"))
+    var marked = False
+    for i in range(len(table.rows)):
+        if table.rows[i][0] == String("xyzlang *"):
+            assert_equal(table.rows[i][2], String("custom"))
+            marked = True
+    assert_true(marked)
 
 
 def test_settings_open_selects_current_language() raises:
