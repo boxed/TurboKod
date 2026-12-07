@@ -2566,10 +2566,13 @@ def test_undo_history_keeps_a_floor_of_entries_for_huge_files() raises:
 
 
 def test_undo_history_drops_the_oldest_entries() raises:
+    """A small buffer never reaches the byte budget, so the entry cap is
+    what stops the stack, and trimming drops the *oldest* entries."""
     var ed = Editor(String("0"))
     for i in range(_UNDO_STACK_LIMIT + 5):
         ed.buffer.lines[0] = String(i)
         ed._push_undo()
+    assert_equal(len(ed._undo_stack), _UNDO_STACK_LIMIT)
     assert_equal(ed._undo_stack[0].lines[0], String("5"))
     assert_equal(ed._undo_stack[1].lines[0], String("6"))
     assert_equal(ed._undo_stack[len(ed._undo_stack) - 1].lines[0], String(_UNDO_STACK_LIMIT + 4))
@@ -2600,17 +2603,6 @@ def test_undo_and_redo_leave_a_read_only_buffer_alone() raises:
     ed.read_only = True
     assert_false(ed.redo())
     assert_equal(ed.buffer.line(0), String("foo"))
-
-
-def test_undo_history_still_honors_the_entry_cap() raises:
-    """A small buffer never reaches the byte budget, so the entry cap is
-    what stops the stack — the behaviour that was there before."""
-    var ed = Editor(String("hello\nworld\n"))
-    for _ in range(_UNDO_STACK_LIMIT + 100):
-        ed._push_undo()
-    assert_equal(len(ed._undo_stack), _UNDO_STACK_LIMIT)
-    # Trimming drops the *oldest* entries, so undo still rewinds.
-    assert_true(ed.undo())
 
 
 def test_undo_back_to_saved_content_clears_dirty() raises:
