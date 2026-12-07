@@ -690,6 +690,39 @@ def test_adversarial_null_results_read_as_answered_not_pending() raises:
     m.shutdown()
 
 
+def test_adversarial_error_replies_read_as_answered_not_pending() raises:
+    """A JSON-RPC ``error`` reply instead of a ``result``: the server failed
+    the request on its side. That is still an answer — the request must
+    settle as answered and empty, not sit waiting — and the session must
+    keep serving the requests after it."""
+    var dir = _scratch_dir(String("adv_error"))
+    var path = dir + String("/emdash.py")
+    var text = _emdash_buffer()
+    assert_true(write_file(path, text))
+    var m = LspManager()
+    _start_mock(
+        m, String("adversarial_error_replies.json"), dir, String(""),
+    )
+    m.notify_opened(path, text)
+    _pump(m)
+
+    assert_true(m.request_definition(path, 1, 17, String("target"), text))
+    _pump(m)
+    assert_true(m.last_empty())
+    assert_equal(m.take_empty_word(), String("target"))
+
+    assert_true(m.request_formatting(path, text))
+    _pump(m)
+    assert_true(m.has_pending_formatting())
+    assert_equal(len(m.take_formatting_edits()), 0)
+
+    assert_true(m.is_ready())
+    assert_true(m.request_hover(path, 1, 17, text))
+    _pump(m)
+    assert_equal(m.take_hover_text(), String("still here"))
+    m.shutdown()
+
+
 def test_adversarial_out_of_range_positions_clamp() raises:
     """Rows past EOF, huge character offsets, inverted and negative ranges —
     all under utf-16, so they go through the converter.

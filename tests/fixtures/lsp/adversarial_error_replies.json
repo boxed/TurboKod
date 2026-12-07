@@ -1,0 +1,9 @@
+{
+  "_comment": "JSON-RPC error replies (`$error`) instead of results — what a server sends when a request fails on its side (an internal error, a request it can't serve for this file). An error is an answer: the client must settle the request as answered-and-empty rather than leave it waiting, and the session must keep working for the requests after it.",
+  "position_encoding": "utf-8",
+  "responses": {
+    "textDocument/definition": {"$error": {"code": -32603, "message": "internal error"}},
+    "textDocument/formatting": {"$error": {"code": -32803, "message": "request failed"}},
+    "textDocument/hover": {"contents": "still here"}
+  }
+}
