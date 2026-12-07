@@ -127,9 +127,7 @@ def test_speller_set_project_loads_idea_dictionary() raises:
     treated as correctly spelled — that's the team's shared vocabulary
     of names and domain terms. ``set_project`` folds them into
     ``project_buckets`` alongside ``.turbokod/dictionary.txt``."""
-    var dir = String("/tmp/turbokod_idea_dict_") + String(
-        Int(external_call["getpid", Int32]())
-    )
+    var dir = _temp_path(String("_idea_dict"))
     var idea = dir + String("/.idea")
     var dicts = idea + String("/dictionaries")
     _ = external_call["mkdir", Int32](
@@ -168,7 +166,7 @@ def test_speller_set_project_loads_idea_dictionary() raises:
     assert_false(s.check_word(String("xyzzy")))
     # Switching to a project without IDEA dicts must clear the words —
     # they're per-project, not session-wide.
-    s.set_project(String("/tmp/turbokod_no_idea_here_xyzzy"))
+    s.set_project(_temp_path(String("_no_idea_here")))
     assert_false(s.check_word(String("turbokod")))
     assert_false(s.check_word(String("aarrgh")))
     # The session-wide baseline still holds.
@@ -463,9 +461,7 @@ def test_speller_add_project_word_persists_in_project_dir() raises:
     """``add_project_word`` writes ``<project>/.turbokod/dictionary.txt``
     and updates ``project_buckets`` in memory. ``set_project`` must
     have been called first; without it the call is a no-op."""
-    var dir = String("/tmp/turbokod_proj_dict_") + String(
-        Int(external_call["getpid", Int32]())
-    )
+    var dir = _temp_path(String("_proj_dict"))
     _ = external_call["mkdir", Int32](
         (dir + String("\0")).unsafe_ptr(), UInt32(0o755),
     )
