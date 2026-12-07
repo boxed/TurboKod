@@ -242,8 +242,10 @@ None of it exercises the Swift frontend; for that, smoke-test with `TK_CAPTURE=/
 ### Big structs destroy out of line
 
 Mojo turns an error into a return value, so every call that can raise gets
-its own cleanup path, and each one destroys every live local, the struct's
-destructor inlined field by field, nested structs included. A test holding
+its own cleanup path, and each one destroys every live local. A struct with
+no `__deinit__` of its own is destroyed by a generated destructor that is
+expanded in place, field by field, nested structs included; a declared one
+is a call. A test holding
 a `Desktop` (hundreds of fields) across thirty asserts came to 224k LLVM
 instructions, and LLVM's single-threaded pass over those copies was most of a
 suite's build. So `Desktop`, `Editor`, `Window` and every other struct whose

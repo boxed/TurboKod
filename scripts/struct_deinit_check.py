@@ -2,11 +2,13 @@
 """Flag big structs whose destructor would be inlined.
 
 Mojo turns an error into a return value, so every call that can raise gets
-its own cleanup path, and each path destroys every live local. A struct's
-destructor is inlined there by default, field by field, nested structs
-included. For a ``Desktop`` (hundreds of fields) held across a test's
-asserts, that made single test functions 200k LLVM instructions, and LLVM,
-working through them one function at a time, was most of a suite's build:
+its own cleanup path, and each path destroys every live local. A struct
+with no ``__deinit__`` of its own is destroyed by a generated destructor
+that is expanded in place there, field by field, nested structs included;
+a declared one is a call (``@no_inline`` keeps it one). For a ``Desktop``
+(hundreds of fields) held across a test's asserts, that made single test
+functions 200k LLVM instructions, and LLVM, working through them one
+function at a time, was most of a suite's build:
 ``test_desktop`` took 188 s, and 42 s once ``Desktop`` and the other big
 structs got an out-of-line destructor:
 
