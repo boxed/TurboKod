@@ -200,8 +200,16 @@ def test_press_after_lost_release_is_still_a_press() raises:
     """A drag whose release never arrived must not swallow the next click."""
     var lb = ListBox(multi=True)
     _press(lb, 1)
-    _press(lb, 3, MOD_SHIFT)
-    assert_equal(_rows(lb), String("1,2,3"))
+    _drag_to(lb, 2)
+    assert_equal(_rows(lb), String("1,2"))
+    # No release: the next event is a fresh press on row 4. The drag
+    # handler sees it first and must hand it on rather than treat it as
+    # drag motion.
+    var press = Event.mouse_event(Point(3, 4), MOUSE_BUTTON_LEFT)
+    assert_false(lb.handle_mouse_drag(press, _BOUNDS, _N))
+    assert_equal(_rows(lb), String("1,2"))
+    assert_true(lb.handle_mouse_press(press, _BOUNDS, _N))
+    assert_equal(_rows(lb), String("4"))
 
 
 def test_paint_marks_caret_and_anchor() raises:
