@@ -505,15 +505,8 @@ def test_normalize_ctrl_letter_preserves_cmd_bracket() raises:
     var ev_ctrl_two = parse_input(seq_ctrl_two)
     assert_equal(ev_ctrl_two[0].key, UInt32(ord("2")))
     assert_equal(ev_ctrl_two[0].mods, MOD_CTRL)
-    # Cmd+S surfaces as (ord('s'), MOD_META) so Cmd and Ctrl bindings
-    # stay separate. Ctrl+S (the bare control byte, see test below) is
-    # intentionally not bound by default.
-    var seq_s = String("\x1b[27;9;115~")
-    var ev_s = parse_input(seq_s)
-    assert_equal(ev_s[0].key, UInt32(ord("s")))
-    assert_equal(ev_s[0].mods, MOD_META)
     # Ctrl+S delivered as the modifyOtherKeys form lands canonical:
-    # (ord('s'), MOD_CTRL). Same shape as Cmd+S above but with CTRL
+    # (ord('s'), MOD_CTRL) — Cmd+S's shape (test_core) but with CTRL
     # instead of META so the two are addressable separately.
     var seq_ctrl_s = String("\x1b[27;5;115~")
     var ev_ctrl_s = parse_input(seq_ctrl_s)
