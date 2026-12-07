@@ -454,7 +454,7 @@ def test_test_pane_scrollback_has_a_scroll_bar() raises:
         Event.mouse_event(Point(bx, top), MOUSE_BUTTON_LEFT, True, False),
         panel,
     )
-    assert_true(pane.vt.view_offset() > 0)
+    assert_equal(pane.vt.view_offset(), 1)
     pane.release()
 
 
