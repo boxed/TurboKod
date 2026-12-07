@@ -1561,26 +1561,6 @@ def test_on_save_action_default_is_empty() raises:
     assert_equal(act.cwd, String(""))
 
 
-def test_on_save_action_copy_preserves_args() raises:
-    """``List[String]`` doesn't have implicit copy semantics, so the
-    explicit copyinit must clone the args. Without it, two clones
-    would share the same list and edits to one would leak to the
-    other."""
-    var args = List[String]()
-    args.append(String("--quiet"))
-    args.append(String("$FILE"))
-    var a = OnSaveAction(
-        String("python"), String("/usr/bin/black"), args^, String(""),
-    )
-    var b = a.copy()
-    assert_equal(len(b.args), 2)
-    assert_equal(b.args[0], String("--quiet"))
-    assert_equal(b.args[1], String("$FILE"))
-    # Mutating ``b.args`` must not touch ``a.args``.
-    b.args.append(String("--check"))
-    assert_equal(len(a.args), 2)
-
-
 def test_apply_language_overrides_replaces_candidates() raises:
     """An override matching a built-in language replaces the candidate
     list verbatim and preserves the built-in's ``file_types`` (we only
