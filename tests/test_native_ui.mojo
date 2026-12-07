@@ -557,8 +557,7 @@ def test_native_color_pick_is_written_in_the_chosen_notation() raises:
     cp.native_apply(0x00FF00, MODE_RGB)
     assert_true(cp.accepted)
     assert_true(cp.submitted)
-    assert_true(String("rgb") in cp.result_text)
-    assert_true(String("255") in cp.result_text)
+    assert_equal(cp.result_text, String("rgb(0, 255, 0)"))
 
 
 def test_native_tree_rows_open_toggle_and_arm_the_menu() raises:
