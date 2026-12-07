@@ -18,8 +18,8 @@ from turbokod.lsp_dispatch import (
 from turbokod.highlight import GrammarRegistry
 from turbokod.posix import which
 from turbokod.events import (
-    Event, KEY_BACKSPACE, KEY_ENTER, KEY_LEFT, KEY_SPACE, MOD_CTRL, MOD_META,
-    MOUSE_BUTTON_LEFT, MOUSE_BUTTON_NONE
+    Event, KEY_BACKSPACE, KEY_ENTER, KEY_LEFT, KEY_RIGHT, KEY_SPACE, MOD_CTRL,
+    MOD_META, MOUSE_BUTTON_LEFT, MOUSE_BUTTON_NONE
 )
 from turbokod.geometry import Point, Rect
 from turbokod.window import Window
@@ -124,6 +124,39 @@ def test_editor_cursor_move_inside_word_keeps_popup_alive() raises:
     # A fresh request was stamped (filter refresh).
     var req = ed.consume_completion_request()
     assert_true(Bool(req))
+    # Anchored on "foo" in "x.foo": Left onto the anchor keeps it, one
+    # more Left (past the anchor, onto the dot) closes it.
+    var ed2 = Editor(String("x.foo"))
+    ed2.move_to(0, 5, False)
+    ed2.set_completions(_foobar_items(), 0, 2)
+    for _ in range(3):
+        _ = ed2.handle_key(Event.key_event(KEY_LEFT), Rect(0, 0, 40, 5))
+    assert_equal(ed2.selections[0].col, 2)
+    assert_true(ed2.completion_popup_visible)
+    _ = ed2.consume_completion_request()
+    _ = ed2.handle_key(Event.key_event(KEY_LEFT), Rect(0, 0, 40, 5))
+    assert_equal(ed2.selections[0].col, 1)
+    assert_false(ed2.completion_popup_visible)
+    assert_false(Bool(ed2.consume_completion_request()))
+    # Moving to another row closes it too (Right at the end of the line
+    # wraps; Down would step the popup's selection instead).
+    var ed3 = Editor(String("foo\nfoo"))
+    ed3.move_to(0, 3, False)
+    ed3.set_completions(_foobar_items(), 0, 0)
+    _ = ed3.handle_key(Event.key_event(KEY_RIGHT), Rect(0, 0, 40, 5))
+    assert_equal(ed3.selections[0].row, 1)
+    assert_false(ed3.completion_popup_visible)
+    assert_false(Bool(ed3.consume_completion_request()))
+
+
+def _foobar_items() -> List[CompletionItem]:
+    var items = List[CompletionItem]()
+    items.append(CompletionItem(
+        String("foobar"), String("foobar"), 6, String(""),
+        String("foobar"), False, 0, 0, 0, 0,
+        List[TextEditEntry](),
+    ))
+    return items^
 
 
 def test_editor_ctrl_space_marks_request_manual() raises:
