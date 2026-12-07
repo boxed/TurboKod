@@ -681,53 +681,48 @@ def test_dap_manager_fill_breakpoints_info() raises:
 
 
 def test_dap_manager_breakpoint_wait_for_arms_on_trigger() raises:
-    """A BP with a non-empty wait-for stays disarmed until
-    ``arm_dependents`` is called for the matching ``"path:line"``
-    key. Setting and clearing ``wait_for`` flips the armed state in
-    the obvious direction. Default (``toggle_breakpoint`` without a
-    wait-for) is empty + armed, matching pre-feature behaviour."""
-    var mgr = DapManager()
-    mgr.toggle_breakpoint(String("/tmp/x.py"), 5)
-    mgr.toggle_breakpoint(String("/tmp/x.py"), 12)
-    # Default: no dependency, both stored as empty.
-    assert_equal(mgr.breakpoint_wait_for(String("/tmp/x.py"), 5), String(""))
-    assert_equal(mgr.breakpoint_at(0).wait_for, String(""))
-    # Make BP at line 12 wait for the BP at line 5 (1-based on the wire).
-    mgr.set_breakpoint_wait_for(
-        String("/tmp/x.py"), 12, String("/tmp/x.py:6"),
-    )
-    assert_equal(
-        mgr.breakpoint_wait_for(String("/tmp/x.py"), 12),
-        String("/tmp/x.py:6"),
-    )
-    # Hitting an unrelated location doesn't arm it.
-    mgr.arm_dependents(String("/tmp/y.py"), 5)
-    # (No public predicate for armed; the only observable effect is
-    # via ``_send_set_breakpoints`` skipping the BP — that's exercised
-    # downstream. We at least verify ``arm_dependents`` doesn't raise.)
-    # Hitting the matching location resolves the dependency.
-    mgr.arm_dependents(String("/tmp/x.py"), 5)
-    # Clearing the wait-for through the API returns the BP to "always
-    # armed".
-    mgr.set_breakpoint_wait_for(
-        String("/tmp/x.py"), 12, String(""),
-    )
-    assert_equal(mgr.breakpoint_wait_for(String("/tmp/x.py"), 12), String(""))
-
-
-def test_dap_set_breakpoints_args_hold_back_a_waiting_breakpoint() raises:
-    """The parent session and a forked subprocess both send
-    ``_set_breakpoints_args``: a breakpoint waiting on another stays off
-    the wire until it's armed (the subprocess used to get it live)."""
+    """A BP with a non-empty wait-for stays off the ``setBreakpoints``
+    wire until ``arm_dependents`` is called for the matching
+    ``"path:line"`` key; hitting an unrelated location doesn't arm it.
+    Setting a new wait-for disarms it again, clearing it re-arms it.
+    Default (``toggle_breakpoint`` without a wait-for) is empty + armed,
+    matching pre-feature behaviour. The parent session and a forked
+    subprocess both send ``_set_breakpoints_args``, so a waiting BP
+    held back here is held back in both (the subprocess used to get it
+    live)."""
     var mgr = DapManager()
     var path = String("/tmp/x.py")
     mgr.toggle_breakpoint(path, 5)
     mgr.toggle_breakpoint(path, 12)
-    mgr.set_breakpoint_wait_for(path, 12, String("/tmp/x.py:6"))
+    # Default: no dependency, both stored as empty, both on the wire.
+    assert_equal(mgr.breakpoint_wait_for(path, 5), String(""))
+    assert_equal(mgr.breakpoint_at(0).wait_for, String(""))
     var built = mgr._set_breakpoints_args(path)
+    assert_equal(len(built[1]), 2)
+    # Make BP at line 12 wait for the BP at line 5 (1-based on the wire).
+    mgr.set_breakpoint_wait_for(path, 12, String("/tmp/x.py:6"))
+    assert_equal(mgr.breakpoint_wait_for(path, 12), String("/tmp/x.py:6"))
+    built = mgr._set_breakpoints_args(path)
     assert_equal(len(built[1]), 1)
     assert_equal(built[1][0], 5)
+    # Hitting an unrelated location doesn't arm it.
+    mgr.arm_dependents(String("/tmp/y.py"), 5)
+    built = mgr._set_breakpoints_args(path)
+    assert_equal(len(built[1]), 1)
+    assert_equal(built[1][0], 5)
+    # Hitting the matching location resolves the dependency.
     mgr.arm_dependents(path, 5)
+    built = mgr._set_breakpoints_args(path)
+    assert_equal(len(built[1]), 2)
+    assert_equal(built[1][0], 5)
+    assert_equal(built[1][1], 12)
+    # A new wait-for disarms it again ...
+    mgr.set_breakpoint_wait_for(path, 12, String("/tmp/x.py:7"))
+    built = mgr._set_breakpoints_args(path)
+    assert_equal(len(built[1]), 1)
+    # ... and clearing it returns the BP to "always armed".
+    mgr.set_breakpoint_wait_for(path, 12, String(""))
+    assert_equal(mgr.breakpoint_wait_for(path, 12), String(""))
     built = mgr._set_breakpoints_args(path)
     assert_equal(len(built[1]), 2)
 
