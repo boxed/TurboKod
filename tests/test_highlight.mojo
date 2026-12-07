@@ -208,8 +208,6 @@ def test_grammar_registry_release_frees_and_leaves_the_engine_usable() raises:
 
     registry.release()
     assert_equal(registry.count(), 0)
-    assert_equal(registry.count(), 0)
-    assert_equal(registry.count(), 0)
     # And every one of them came back. This is the assertion that matters:
     # RSS can't see it (a freed block stays resident) and the whole point
     # of ``release`` is that the count returns to its floor.
@@ -280,7 +278,6 @@ def test_grammar_registry_keeps_grammars_across_set_overrides() raises:
     var loaded = registry.count()
     assert_true(loaded > 0)
     registry.set_overrides(List[GrammarOverride]())
-    assert_equal(registry.count(), loaded)
     assert_equal(registry.count(), loaded)
 
 
