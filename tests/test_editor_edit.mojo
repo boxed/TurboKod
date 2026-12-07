@@ -715,14 +715,26 @@ def test_editor_replace_all_leaves_read_only_and_bad_patterns_alone() raises:
 def test_editor_uses_editorconfig_indent() raises:
     """Tab key respects ``indent_style`` / ``indent_size`` from editorconfig.
     The fixture sets ``[*.{c,h}]`` to ``indent_style=tab``, so opening a
-    .c file under that tree should make Tab insert a literal tab."""
-    var path = String("tests/fixtures/editorconfig/test_indent.c")
+    .c file under that tree should make Tab insert a literal tab. The
+    fixture is copied into a temp dir so the test never writes into the
+    checked-in tree."""
+    var dir = _temp_path(String("_editorconfig_indent"))
+    _ = external_call["mkdir", Int32](
+        (dir + String("\0")).unsafe_ptr(), UInt32(0o755),
+    )
+    var config = dir + String("/.editorconfig")
+    assert_true(write_file(
+        config, read_file(String("tests/fixtures/editorconfig/.editorconfig")),
+    ))
+    var path = dir + String("/test_indent.c")
     assert_true(write_file(path, String("")))
     var ed = Editor.from_file(path)
     assert_equal(ed.editorconfig.indent_style, String("tab"))
     _ = ed.handle_key(_key(KEY_TAB), _VIEW)
     assert_equal(ed.buffer.line(0), String("\t"))
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
+    _ = external_call["unlink", Int32]((config + String("\0")).unsafe_ptr())
+    _ = external_call["rmdir", Int32]((dir + String("\0")).unsafe_ptr())
 
 
 def test_editor_tab_indents_selected_lines() raises:
