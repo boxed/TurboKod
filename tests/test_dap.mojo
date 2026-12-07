@@ -1712,7 +1712,9 @@ def test_targets_dialog_env_field() raises:
 
 def test_targets_dialog_add_and_remove() raises:
     """Add then remove a target in the Targets section returns to the
-    original list."""
+    original list. Persist-on-change: the add raises ``targets_dirty``
+    (the host writes targets.json on the next paint — there's no Save
+    button), and opening alone doesn't."""
     var src = ProjectTargets()
     var t1 = RunTarget()
     t1.name = String("only")
@@ -1720,27 +1722,15 @@ def test_targets_dialog_add_and_remove() raises:
     src.targets.append(t1^)
     src.active = 0
     var ps = _ps_open_targets(src^)
+    assert_false(ps.targets_dirty)
     ps.ui_act(String("tg_add"))
+    assert_true(ps.targets_dirty)
     assert_equal(len(ps.targets.targets), 2)
     assert_equal(ps.selected_tg, 1)
     assert_equal(ps.tg_name, String("new"))
     ps.ui_act(String("tg_remove"))
     assert_equal(len(ps.targets.targets), 1)
     assert_equal(ps.targets.targets[0].name, String("only"))
-
-
-def test_targets_dialog_save_button_submits() raises:
-    """Persist-on-change: any target edit raises ``targets_dirty`` (the
-    host writes targets.json on the next paint — there's no Save button)."""
-    var src = ProjectTargets()
-    var t1 = RunTarget()
-    t1.name = String("only")
-    src.targets.append(t1^)
-    src.active = 0
-    var ps = _ps_open_targets(src^)
-    assert_false(ps.targets_dirty)
-    ps.ui_act(String("tg_add"))
-    assert_true(ps.targets_dirty)
 
 
 def test_targets_dialog_debug_language_choice() raises:
