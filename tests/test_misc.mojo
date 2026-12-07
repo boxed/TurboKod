@@ -24,7 +24,6 @@ from turbokod.git_changes import parse_unified_diff_files
 from turbokod.tab_bar import TAB_BAR_CONSUMED, TabBar, TabBarItem
 from turbokod.local_changes import build_minimal_patch
 from turbokod.menu import Menu, MenuBar, MenuItem
-from turbokod.project import replace_in_project
 from turbokod.text_select import PaneTextSelect
 from turbokod.project_targets import resolve_python_interpreter
 from turbokod.string_utils import (
@@ -767,24 +766,6 @@ def test_big_buffer_disables_wrap_and_highlight() raises:
         many += "a short line of code\n"
     var med = Editor(many^)
     assert_true(not med._big_buffer)
-
-
-def test_replace_in_project_round_trip() raises:
-    """Set up a tiny scratch tree, replace across it, verify writes."""
-    var root = _temp_path(String("_proj"))
-    _ = external_call["mkdir", Int32]((root + String("\0")).unsafe_ptr(), Int32(0o755))
-    var a = join_path(root, String("a.txt"))
-    var b = join_path(root, String("b.txt"))
-    assert_true(write_file(a, String("alpha foo gamma\n")))
-    assert_true(write_file(b, String("foo foo\nno match\n")))
-    var summary = replace_in_project(root, String("foo"), String("BAR"))
-    assert_equal(summary[0], 2)   # both files changed
-    assert_equal(summary[1], 3)   # 1 + 2 replacements
-    assert_equal(read_file(a), String("alpha BAR gamma\n"))
-    assert_equal(read_file(b), String("BAR BAR\nno match\n"))
-    _ = external_call["unlink", Int32]((a + String("\0")).unsafe_ptr())
-    _ = external_call["unlink", Int32]((b + String("\0")).unsafe_ptr())
-    _ = external_call["rmdir", Int32]((root + String("\0")).unsafe_ptr())
 
 
 def test_fit_title_path_keeps_tail_with_ellipsis() raises:

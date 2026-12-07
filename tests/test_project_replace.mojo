@@ -22,6 +22,18 @@ def _project(name: String) raises -> String:
     return root^
 
 
+def test_literal_replace_across_files() raises:
+    var root = _project("_proj_literal")
+    assert_true(write_file(root + "/a.txt", "alpha foo gamma\n"))
+    assert_true(write_file(root + "/b.txt", "foo foo\nno match\n"))
+    var summary = replace_in_project(root, "foo", "BAR")
+    assert_equal(summary[0], 2)   # both files changed
+    assert_equal(summary[1], 3)   # 1 + 2 replacements
+    assert_equal(read_file(root + "/a.txt"), "alpha BAR gamma\n")
+    assert_equal(read_file(root + "/b.txt"), "BAR BAR\nno match\n")
+    _rm_rf(root)
+
+
 def test_regex_replace_across_files() raises:
     var root = _project("_proj_regex")
     assert_true(write_file(root + "/a.txt", "a1 b22\nc333\n"))
