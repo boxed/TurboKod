@@ -381,8 +381,15 @@ def test_line_searcher_honors_case_sensitive_and_word_and_regex() raises:
     assert_equal(len(ww_spans), 2)
     assert_equal(ww_spans[0], 10)
     # Regex mode.
+    # Case-sensitive, so "Selection" is skipped; "selections" matches up
+    # to its last "n".
     var rx = LineSearcher(String("sel[a-z]+n"), SearchOptions(True, False, True))
-    assert_true(len(_searcher_spans(rx, line)) > 0)
+    var rx_spans = _searcher_spans(rx, line)
+    assert_equal(len(rx_spans), 4)
+    assert_equal(rx_spans[0], 10)
+    assert_equal(rx_spans[1], 19)
+    assert_equal(rx_spans[2], 20)
+    assert_equal(rx_spans[3], 29)
     # An unparseable regex is "no matches", not a crash.
     var bad = LineSearcher(String("(unclosed"), SearchOptions(True, False, True))
     assert_false(bad.usable())
