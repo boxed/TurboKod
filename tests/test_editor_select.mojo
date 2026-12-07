@@ -499,9 +499,11 @@ def test_editor_shift_tab_no_indent_is_noop() raises:
     ed.move_to(0, 0, False)
     ed.move_to(1, 4, True)
     var before = ed.buffer.line(0) + String("|") + ed.buffer.line(1)
+    var undo_depth = len(ed._undo_stack)
     _ = ed.handle_key(_key(KEY_TAB, MOD_SHIFT), _VIEW)
     var after = ed.buffer.line(0) + String("|") + ed.buffer.line(1)
     assert_equal(before, after)
+    assert_equal(len(ed._undo_stack), undo_depth)
 
 
 def test_editor_alt_click_adds_extra_caret() raises:
