@@ -2190,13 +2190,8 @@ def test_local_changes_space_on_branch_checks_it_out() raises:
     assert_equal(lc._git_op, _GITOP_CHECKOUT)
     assert_true(lc.git_runner.is_active())
     # Drain the child so the test doesn't leave a zombie behind. The
-    # checkout fails immediately (``/tmp`` isn't a repo); tick() is
-    # non-blocking, so spin until it reaps.
-    for _ in range(2000000):
-        if lc._git_op == _GITOP_NONE:
-            break
-        lc.tick()
-    assert_equal(lc._git_op, _GITOP_NONE)
+    # checkout fails immediately (the directory isn't a repo).
+    _drain_git_op(lc)
     assert_false(lc.git_runner.is_active())
 
 
@@ -3476,13 +3471,17 @@ def test_local_changes_reword_older_commit_keeps_author_and_branch() raises:
     _rm_rf(dir)
 
 
-def _drain_git_op(mut lc: LocalChanges):
-    """Spin ``tick`` until the in-flight git child reaps, so a test
-    doesn't leave a zombie behind. Non-blocking, so this is a spin."""
-    for _ in range(2000000):
-        if lc._git_op == _GITOP_NONE:
-            break
+def _drain_git_op(mut lc: LocalChanges) raises:
+    """Tick until the in-flight git child reaps, so a test doesn't leave
+    a zombie behind. Raises if it hasn't within 10 s."""
+    var deadline = monotonic_ms() + 10_000
+    while lc._git_op != _GITOP_NONE:
+        if monotonic_ms() > deadline:
+            raise Error(
+                String("git op never finished: ") + lc._git_op_label,
+            )
         lc.tick()
+        sleep_ms(2)
 
 
 def _checkout(dir: String, name: String) raises -> Int:
