@@ -37,7 +37,7 @@ from turbokod.highlight import (
     GrammarRegistry, Highlight, HighlightList, highlight_for_extension,
     highlight_keyword_attr, highlight_string_attr
 )
-from turbokod.posix import realpath, which
+from turbokod.posix import getenv_value, realpath, setenv_value, which
 from turbokod.line_sort import sorted_lines_collated, sorted_lines_folded
 from std.sys.info import CompilationTarget
 from turbokod.spell import Speller, user_dict_path
@@ -1582,23 +1582,23 @@ def test_editor_spell_uses_curly_colored_underline_on_supported_terminal() raise
     ``TERM_PROGRAM=iTerm.app``) the spell highlight keeps the comment
     cyan foreground and gets a separate curly red underline channel —
     the VS-Code-squiggle look."""
-    # Force-detect support by setting iTerm2's env var.
-    var c_name = String("TERM_PROGRAM\0")
-    var c_value = String("iTerm.app\0")
-    _ = external_call["setenv", Int32](
-        c_name.unsafe_ptr(), c_value.unsafe_ptr(), Int32(1),
-    )
-    # Defensive: kitty / wezterm / WT vars can short-circuit before
-    # TERM_PROGRAM is read; clear them so the iTerm.app spoof wins.
-    _ = external_call["unsetenv", Int32](
-        String("WT_SESSION\0").unsafe_ptr(),
-    )
-    _ = external_call["unsetenv", Int32](
-        String("KITTY_WINDOW_ID\0").unsafe_ptr(),
-    )
-    _ = external_call["unsetenv", Int32](
-        String("VTE_VERSION\0").unsafe_ptr(),
-    )
+    # Force-detect support by setting iTerm2's env var (any other
+    # supporting terminal's vars that happen to be set only agree), and
+    # put the old value back afterwards.
+    var old_term_program = getenv_value(String("TERM_PROGRAM"))
+    _ = setenv_value(String("TERM_PROGRAM"), String("iTerm.app"))
+    try:
+        _check_spell_curly_underline()
+    finally:
+        if len(old_term_program.as_bytes()) > 0:
+            _ = setenv_value(String("TERM_PROGRAM"), old_term_program)
+        else:
+            _ = external_call["unsetenv", Int32](
+                String("TERM_PROGRAM\0").unsafe_ptr(),
+            )
+
+
+def _check_spell_curly_underline() raises:
     var words = List[String]()
     words.append(String("hello"))
     var speller = _spell_with_dict(words)
