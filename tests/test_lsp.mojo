@@ -13,8 +13,8 @@ from turbokod.desktop import Desktop
 from turbokod.file_io import read_file, rename_path, stat_file, write_file
 from turbokod.install_runner import InstallResult, InstallRunner, _last_lines
 from turbokod.json import (
-    JsonValue, json_array, json_int, json_null, json_object, json_str,
-    parse_json
+    JsonValue, json_array, json_float, json_int, json_null, json_object,
+    json_str, parse_json
 )
 from turbokod.type_ahead import TypeAhead, type_ahead_pick
 from turbokod.lsp import (
@@ -31,7 +31,7 @@ from turbokod.lsp_dispatch import (
     _parse_completion_result, _parse_diagnostics_array, _parse_code_lens,
     _collect_unresolved_lenses, _codelens_title_of, _codelens_row_of,
     _parse_document_links, _parse_document_colors, _parse_document_highlights,
-    _parse_hierarchy_result, _parse_monikers, _unit_text,
+    _parse_hierarchy_result, _parse_monikers, _unit_text, _color_unit_to_255,
     _parse_inline_completion, _parse_linked_ranges, _parse_inline_values,
     _parse_inline_value_exprs, _parse_folding_ranges, _parse_inlay_hints,
     _parse_selection_ranges, _parse_hover_result,
@@ -1161,13 +1161,14 @@ def test_lsp_on_type_trigger_chars() raises:
 
 def test_lsp_color_unit_text() raises:
     """Color components format as 0..1 decimal text for the
-    colorPresentation request (0→0.0, 255→1.0, mid→fractional)."""
+    colorPresentation request (0→0.0, 255→1.0, mid→fractional, in
+    shortest round-trip form), and every channel value survives the trip
+    back through ``_color_unit_to_255``."""
     assert_equal(_unit_text(0), String("0.0"))
     assert_equal(_unit_text(255), String("1.0"))
-    var mid = _unit_text(128)
-    # Just assert it's a fractional value between 0 and 1 (starts "0.").
-    assert_equal(mid.as_bytes()[0], UInt8(ord("0")))
-    assert_equal(mid.as_bytes()[1], UInt8(ord(".")))
+    assert_equal(_unit_text(128), String("0.5019607843137255"))
+    for n in range(256):
+        assert_equal(_color_unit_to_255(json_float(_unit_text(n))), n)
 
 
 def test_lsp_parse_inline_value_exprs() raises:
