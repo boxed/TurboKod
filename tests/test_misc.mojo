@@ -582,7 +582,9 @@ def test_detached_settings_clipboard_chord_does_not_recurse() raises:
     hotkey table, re-match ⌘V → EDITOR_PASTE → ``dispatch_action`` again,
     and recurse until the stack overflowed (the app vanished with no
     crash report). The chord must instead reach the Settings surface — so
-    a ⌘X with a selection in the language editor's argv strip cuts it.
+    a ⌘X with the language editor's id field selected cuts it. (The
+    suite's clipboard is a sink, so what was cut isn't checked, and ⌘V
+    pastes nothing; it must still be taken as a paste, not typed as "v".)
     """
     var d = Desktop()
     d.set_settings_detached(True)
@@ -591,16 +593,20 @@ def test_detached_settings_clipboard_chord_does_not_recurse() raises:
     d.settings.language_editor.open(
         String("lang"), List[String](), List[String](), False,
     )
-    d.settings.language_editor.command = String("pylsp --stdio")
     var canvas = Canvas(_SCREEN.b.x, _SCREEN.b.y)
+    # Laying the dialog out focuses its first field, the language id,
+    # with all of its text selected.
     d.paint_settings(canvas, _SCREEN)
+    assert_equal(d.settings.language_editor.language_id, String("lang"))
     # Pre-fix this recursed to a stack overflow; post-fix it returns, the
     # chord going to the Settings window's top dialog.
     var maybe = d.dispatch_action(EDITOR_CUT, _SCREEN)
     assert_false(Bool(maybe))
     assert_true(d.settings.language_editor.active)
+    assert_equal(d.settings.language_editor.language_id, String(""))
     var maybe2 = d.dispatch_action(EDITOR_PASTE, _SCREEN)
     assert_false(Bool(maybe2))
+    assert_equal(d.settings.language_editor.language_id, String(""))
 
 
 def test_is_printable_ascii_gates_search_keys() raises:
