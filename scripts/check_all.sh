@@ -30,8 +30,10 @@ quick=0
 
 JOBS="${JOBS:-4}"
 log_dir=".build/entry-logs"
-rm -rf "$log_dir"
+# Fresh logs for the warning gate, but keep the ``.secs`` / ``.mb`` records
+# the build scheduler learns from.
 mkdir -p "$log_dir"
+rm -f "$log_dir"/*.log
 fail=0
 
 # --- 1. every standalone entry point -------------------------------------
@@ -41,7 +43,9 @@ entries=(examples/*.mojo bench/*.mojo)
 # ``run.sh`` below would otherwise race to build it from a cold checkout.
 ensure_shim "$(basename "$0")" || exit 1
 echo "==> building ${#entries[@]} entry point(s) with -j$JOBS"
-printf '%s\n' "${entries[@]}" | xargs -P "$JOBS" -n1 "$self" --build-one \
+printf '%s\n' "${entries[@]}" \
+  | python3 scripts/schedule_builds.py "$log_dir" .log "$JOBS" \
+      "${BUILD_MEM_MB:-0}" -- "$self" --build-one \
   || fail=1
 
 # --- 2. native macOS path (dylib + Swift + tk-tui) -----------------------

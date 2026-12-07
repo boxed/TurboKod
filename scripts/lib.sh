@@ -74,11 +74,24 @@ build_entry_logged() {
   log="$logdir/$(basename "$f" .mojo)$suffix"
   mkdir -p "$logdir"
   local start=$SECONDS
-  if ! TURBOKOD_BUILD_ONLY=1 ./run.sh "$f" > "$log" 2>&1; then
+  # macOS ``time -l`` reports the compiler's peak RSS, which is what decides
+  # how many builds fit in memory at once (see ``schedule_builds.py``).
+  local timer=()
+  if [ "$(uname -s)" = "Darwin" ]; then
+    timer=(/usr/bin/time -l -o "$log.time")
+  fi
+  if ! TURBOKOD_BUILD_ONLY=1 ${timer[@]+"${timer[@]}"} ./run.sh "$f" > "$log" 2>&1; then
     echo "BUILD FAILED: $f" >&2
     tail -30 "$log" >&2
     return 1
   fi
   # Wall seconds, for spotting the entry points that dominate a build.
   echo "$(( SECONDS - start ))" > "$log.secs"
+  # Peak MB, kept from the last run that compiled (a cached no-op says
+  # nothing about what the next real build will need).
+  if grep -q '^\[run.sh\] building' "$log" && [ -f "$log.time" ]; then
+    awk '/maximum resident set size/ {print int($1 / 1048576)}' "$log.time" \
+      > "$log.mb"
+  fi
+  rm -f "$log.time"
 }

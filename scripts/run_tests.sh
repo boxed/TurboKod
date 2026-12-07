@@ -77,7 +77,11 @@ mkdir -p "$log_dir"
 ensure_shim "$(basename "$0")" || exit 1
 echo "==> building ${#suites[@]} suite(s) with -j$JOBS"
 build_start=$(date +%s)
-printf '%s\n' "${suites[@]}" | xargs -P "$JOBS" -n1 "$self" --build-one
+# Memory-aware: see scripts/schedule_builds.py. ``BUILD_MEM_MB`` overrides
+# the budget (default 75% of RAM).
+printf '%s\n' "${suites[@]}" \
+  | python3 scripts/schedule_builds.py "$log_dir" .build.log "$JOBS" \
+      "${BUILD_MEM_MB:-0}" -- "$self" --build-one
 build_rc=$?
 echo "==> build finished in $(( $(date +%s) - build_start ))s"
 if [ "$build_rc" -ne 0 ]; then
