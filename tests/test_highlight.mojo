@@ -572,7 +572,7 @@ def test_highlight_unknown_extension_returns_empty() raises:
     assert_equal(len(hls), 0)
 
 
-def test_highlight_rust_keywords_strings_comments() raises:
+def test_highlight_generic_zig_keywords_strings_comments() raises:
     """The generic registry-driven tokenizer paints C-family files with
     the same attr palette as the Mojo/Python path: a ``var`` keyword,
     ``"hi"`` string, ``// note`` line comment, ``42`` number. Routed
@@ -607,17 +607,12 @@ def test_highlight_rust_keywords_strings_comments() raises:
     assert_true(saw_number)
 
 
-def test_highlight_rust_block_comment_spans_lines() raises:
+def test_highlight_generic_kotlin_block_comment_spans_lines() raises:
     """A ``/* ... */`` block comment that opens on one row and closes on
     a later row keeps every row in between painted as comment. State is
-    threaded through ``_highlight_generic`` the same way triple-quoted
-    strings are threaded through the Mojo/Python tokenizer. Targets
-    a generic-path extension to keep this test off the TextMate route.
-
-    Zig doesn't actually have ``/* ... */`` block comments, but the
-    spec's ``block_open``/``block_close`` are empty for Zig. Use the
-    ``.cpp``... wait, ``.cpp`` now goes through TextMate too. Use
-    ``.kt`` (Kotlin) — generic-path C-family with ``/*..*/``."""
+    threaded through ``_highlight_generic``. Routed through ``.kt``
+    (Kotlin: a C-family language with ``/* ... */`` and no bundled
+    TextMate grammar) to keep this test on the generic path."""
     var lines = _hl_lines(
         String("/* opening line"),
         String("middle line"),
@@ -635,16 +630,16 @@ def test_highlight_rust_block_comment_spans_lines() raises:
     assert_true(have_0)
     assert_true(have_1)
     assert_true(have_2)
-    # Past the closing ``*/`` the tokenizer must be back to normal: ``let``
+    # Past the closing ``*/`` the tokenizer must be back to normal: ``var``
     # comes back as a keyword and ``1`` as a number.
-    var saw_let = False
+    var saw_var = False
     var saw_number = False
     for i in range(len(hls)):
         if hls[i].row == 2 and hls[i].attr == highlight_keyword_attr():
-            saw_let = True
+            saw_var = True
         if hls[i].row == 2 and hls[i].attr == highlight_number_attr():
             saw_number = True
-    assert_true(saw_let)
+    assert_true(saw_var)
     assert_true(saw_number)
 
 
