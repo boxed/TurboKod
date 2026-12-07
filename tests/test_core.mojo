@@ -25,7 +25,7 @@ from turbokod.theme import (
 )
 from turbokod.editor import Editor
 from turbokod.editorconfig import (
-    load_editorconfig_for_path, match_section, parse_editorconfig
+    load_editorconfig_for_path, parse_editorconfig
 )
 from turbokod.drafts_store import StoredDraft, load_drafts, save_drafts
 from turbokod.desktop import (
@@ -962,33 +962,6 @@ def test_editorconfig_parse_basic() raises:
     assert_equal(f.sections[0].pattern, String("*"))
     assert_equal(len(f.sections[0].keys), 2)
     assert_equal(f.sections[1].pattern, String("*.{c,h}"))
-
-
-def test_editorconfig_match_section() raises:
-    # No-slash patterns match basenames at any depth.
-    assert_true(match_section(String("*.py"), String("foo.py")))
-    assert_true(match_section(String("*.py"), String("a/b/foo.py")))
-    assert_false(match_section(String("*.py"), String("foo.pyc")))
-    # Anchored (slashed) patterns match relative path from the start.
-    assert_true(match_section(String("src/*.c"), String("src/main.c")))
-    assert_false(match_section(String("src/*.c"), String("a/src/main.c")))
-    # ``**`` crosses directory boundaries.
-    assert_true(match_section(String("**/foo"), String("foo")))
-    assert_true(match_section(String("**/foo"), String("a/b/foo")))
-    # Alternation.
-    assert_true(match_section(String("*.{c,h}"), String("main.c")))
-    assert_true(match_section(String("*.{c,h}"), String("main.h")))
-    assert_false(match_section(String("*.{c,h}"), String("main.cpp")))
-    # Character class.
-    assert_true(match_section(String("[ab].txt"), String("a.txt")))
-    assert_true(match_section(String("[ab].txt"), String("b.txt")))
-    assert_false(match_section(String("[ab].txt"), String("c.txt")))
-    # Negated character class.
-    assert_true(match_section(String("[!a].txt"), String("b.txt")))
-    assert_false(match_section(String("[!a].txt"), String("a.txt")))
-    # Range.
-    assert_true(match_section(String("[a-z].txt"), String("k.txt")))
-    assert_false(match_section(String("[a-z].txt"), String("K.txt")))
 
 
 def test_editorconfig_load_from_fixture() raises:

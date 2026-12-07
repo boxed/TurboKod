@@ -12,6 +12,8 @@ def test_a_star_stays_within_a_directory() raises:
     assert_false(match_section("src/*.py", "src/sub/a.py"))
     assert_false(match_section("src/*.py", "src/a.pyc"))
     assert_true(match_section("a*", "a"))
+    # A pattern with a slash is anchored at the .editorconfig's directory.
+    assert_false(match_section("src/*.py", "a/src/a.py"))
 
 
 def test_a_pattern_without_a_slash_matches_the_name_anywhere() raises:
@@ -34,6 +36,8 @@ def test_a_double_star_crosses_directories() raises:
     assert_true(match_section("src/**", "src/a/b"))
     assert_false(match_section("src/**/x.c", "lib/x.c"))
     assert_true(match_section("**.c", "a/b.c"))
+    assert_true(match_section("**/foo", "foo"))
+    assert_true(match_section("**/foo", "a/b/foo"))
 
 
 def test_a_question_mark_is_one_character_but_not_a_slash() raises:
@@ -51,6 +55,7 @@ def test_character_classes() raises:
     assert_true(match_section("[a-c].txt", "a.txt"))
     assert_true(match_section("[a-c].txt", "c.txt"))
     assert_false(match_section("[a-c].txt", "d.txt"))
+    assert_false(match_section("[a-z].txt", "K.txt"))
     assert_true(match_section("[xa-c].txt", "x.txt"))
     assert_true(match_section("[a-cx].txt", "x.txt"))
     assert_true(match_section("[!abc].txt", "!.txt"))
