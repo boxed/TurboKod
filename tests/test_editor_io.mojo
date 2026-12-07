@@ -435,31 +435,34 @@ def test_editor_save_refuses_while_merge_open_or_cancelled() raises:
     re-run the merge rather than write the local text over the other
     change."""
     var path = _temp_path(String("_save_merge_cancelled.txt"))
-    assert_true(write_file(path, String("a\nb\nc\n")))
+    assert_true(write_file(path, String("a\nb\nc\nd\ne\n")))
     var ed = Editor.from_file(path)
     _replace_line_1_with_ours(ed)
-    assert_true(write_file(path, String("a\nTHEIRS\nc\n")))
+    assert_true(write_file(path, String("a\nTHEIRS\nc\nd\ne\n")))
     assert_equal(ed.check_for_external_change(), EXT_CHANGE_CONFLICT)
     _ = ed.consume_merge_regions()
     # Merge view is open: autosave fires.
     assert_false(ed.save())
-    assert_equal(read_file(path), String("a\nTHEIRS\nc\n"))
+    assert_equal(read_file(path), String("a\nTHEIRS\nc\nd\ne\n"))
     # Cancelled: the host clears merge_pending; the next save asks again.
     ed.merge_pending = False
     assert_false(ed.save())
     assert_true(ed.merge_pending)
-    assert_equal(read_file(path), String("a\nTHEIRS\nc\n"))
+    assert_equal(read_file(path), String("a\nTHEIRS\nc\nd\ne\n"))
     # Editing the conflict away makes the re-merge clean, and the save
-    # goes through with both sides' lines.
+    # goes through with both sides' lines, plus a local edit elsewhere.
     _ = ed.consume_merge_regions()
     ed.merge_pending = False
     ed.move_to(1, 0, False)
     ed.move_to(1, 4, True)
     for c in String("THEIRS").codepoints():
         _ = ed.handle_key(Event.key_event(UInt32(c.to_u32())), _VIEW)
+    ed.move_to(4, 0, False)
+    ed.move_to(4, 1, True)
+    _ = ed.handle_key(Event.key_event(UInt32(ord("E"))), _VIEW)
     assert_true(ed.save())
     assert_false(ed.disk_conflict)
-    assert_equal(read_file(path), String("a\nTHEIRS\nc\n"))
+    assert_equal(read_file(path), String("a\nTHEIRS\nc\nd\nE\n"))
     _unlink(path)
 
 
