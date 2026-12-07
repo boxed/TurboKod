@@ -2210,32 +2210,36 @@ def test_editor_bracket_match_source_inside_string_returns_none() raises:
     assert_true(not m)
 
 
-def test_editor_paint_collapsed_view_is_cheap() raises:
+def test_editor_paint_into_collapsed_view_draws_nothing() raises:
     """Maximizing the debug pane collapses the workspace to height 0,
-    which gives editor windows a negative-height ``interior``. Without
-    a guard, ``editor.paint`` would call ``wrap_lines`` with
-    ``max_rows = view.height() = -2``; the negative value bypasses
-    ``wrap_lines``'s ``max_rows >= 0`` gate and walks the entire
-    buffer every frame — ~200 ms on a multi-thousand-line file,
-    enough to peg the main loop at 100 % CPU.
+    which gives editor windows a negative-height ``interior``. Painting
+    into it must leave the canvas untouched — nothing of the editor may
+    land outside its (empty) area.
 
-    This regression test asserts the cheap path: a soft-wrap editor
-    with a large buffer, painted into an empty view, must not produce
-    any visual rows. (We can't time the call portably, but a buffer
-    walk would produce many rows; the empty result is the proxy.)
-    """
+    The guard that does this (an early return on an empty view) also
+    keeps ``wrap_lines`` from walking the whole buffer every frame with
+    ``max_rows = view.height() = -2`` (~200 ms on a multi-thousand-line
+    file, pegging the main loop at 100 % CPU) — but that cost isn't
+    observable here, only the drawing is."""
     var text = String("")
     for _ in range(2000):
         text = text + String(
             "the quick brown fox jumps over the lazy dog\n"
         )
     var ed = Editor(text^)
+    var blank = Canvas(80, 24)
     # Negative height (b.y < a.y) is what window.interior() produces
     # when its outer rect collapses to height 0.
     var collapsed = Rect(1, 5, 50, 3)
-    assert_true(collapsed.is_empty())
     var canvas = Canvas(80, 24)
     ed.paint(canvas, collapsed, False)
+    for y in range(24):
+        for x in range(80):
+            assert_true(canvas.get(x, y) == blank.get(x, y))
+    # The same editor in a real area does draw, so the check above can
+    # tell the difference.
+    ed.paint(canvas, Rect(1, 5, 50, 8), False)
+    assert_false(canvas.get(1, 5) == blank.get(1, 5))
 
 
 def test_editor_smooth_scroll_region_and_overdraw() raises:
