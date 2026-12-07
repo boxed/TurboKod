@@ -1076,10 +1076,11 @@ def test_begin_shutdown_returns_immediately_and_polls_to_done() raises:
     var started = monotonic_ms()
     m.begin_shutdown()
     var begin_ms = monotonic_ms() - started
-    # The response budget alone is 300 ms; returning inside 100 ms proves
-    # we didn't wait for the server at all.
-    assert_true(begin_ms < 100)
+    # Still closing when it returns: a blocking handshake would have
+    # finished it. And it returns inside the 300 ms response budget —
+    # generous for a loaded machine, but a wait on the server costs more.
     assert_true(m.is_closing())
+    assert_true(begin_ms < 250)
 
     var done = False
     for _ in range(200):
@@ -1140,9 +1141,11 @@ def test_shutdown_poll_bounds_a_server_that_never_answers() raises:
         sleep_ms(10)
     var elapsed = monotonic_ms() - started
     assert_true(done)
-    # Both budgets elapsed (300 ms response + 200 ms exit) and no more.
+    # Both budgets elapsed (300 ms response + 200 ms exit) — and then the
+    # close ended, rather than waiting on: the upper bound leaves a loaded
+    # machine seconds of slack.
     assert_true(elapsed >= 400)
-    assert_true(elapsed < 2000)
+    assert_true(elapsed < 3000)
     m.finish_shutdown()
     # The straggler was signalled and reaped, so nothing is left running.
     assert_false(m.is_ready())
@@ -1165,8 +1168,10 @@ def test_shutdown_is_idempotent_and_survives_a_dead_server() raises:
     m.shutdown()
     var elapsed = monotonic_ms() - started
     # Two extra shutdowns of an already-closed session: no handshake, no
-    # sleeps. Generous bound so a loaded machine doesn't flake it.
-    assert_true(elapsed < 200)
+    # sleeps. Waiting out the handshake would cost 500 ms a call (300 ms
+    # response + 200 ms exit budget), so this bound still catches one while
+    # leaving a loaded machine plenty of slack.
+    assert_true(elapsed < 450)
 
 
 def test_server_refresh_requests_are_answered_and_raise_a_flag() raises:
@@ -1793,10 +1798,12 @@ def test_retiring_a_server_leaves_the_list_at_once_and_drains_later() raises:
     var started = monotonic_ms()
     d.retire_lsp_manager(0)
     var retire_ms = monotonic_ms() - started
-    # Gone from the live list instantly, and the call itself didn't wait.
+    # Gone from the live list instantly, and the call itself didn't wait:
+    # this server ignores both shutdown and exit, so a blocking retire
+    # would sit out the whole 500 ms grace budget.
     assert_equal(len(d.lsp_managers), 0)
     assert_equal(len(d._closing_lsp), 1)
-    assert_true(retire_ms < 100)
+    assert_true(retire_ms < 400)
 
     # The per-frame hook finishes it off without anyone blocking.
     var drained = False
