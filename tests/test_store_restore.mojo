@@ -5,7 +5,9 @@ from std.ffi import external_call
 from std.testing import TestSuite, assert_equal
 from turbokod.canvas import Canvas
 from turbokod.desktop import Desktop, HELP_HOTKEYS
-from turbokod.drafts_store import StoredDraft, load_drafts, save_drafts
+from turbokod.drafts_store import (
+    StoredDraft, _drafts_path, load_drafts, save_drafts,
+)
 from turbokod.file_io import read_file, stat_file, write_file
 from turbokod.lsp import capture_command
 from turbokod.posix import sleep_ms
@@ -269,13 +271,16 @@ def test_cursor_moves_are_written_once_a_second_and_on_close() raises:
 def test_per_user_state_stays_out_of_git() raises:
     var root = _temp_path(String("_per_user_git"))
     _ = capture_command(string_list("rm", "-rf", root))
-    _ = capture_command(string_list("git", "init", "-q", root))
+    assert_equal(capture_command(string_list("git", "init", "-q", root)).status, 0)
     var drafts = List[StoredDraft]()
     var draft = StoredDraft()
     draft.content = String("x")
     drafts.append(draft^)
     assert_equal(save_drafts(root, drafts), True)
+    # the drafts file is there, and git doesn't list it
+    assert_equal(stat_file(_drafts_path(root)).ok, True)
     var status = capture_command(string_list("git", "-C", root, "status", "--porcelain", "-uall"))
+    assert_equal(status.status, 0)
     assert_equal(status.stdout, String(""))
     # an edited one is left alone
     assert_equal(write_file(root + "/.turbokod/per_user/.gitignore", String("drafts.json\n")), True)
