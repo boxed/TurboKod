@@ -223,13 +223,13 @@ def test_cmd_up_grows_existing_user_selection() raises:
     _ = ed.handle_key(_key(KEY_RIGHT, MOD_SHIFT), _VIEW)
     var pre = _selection(ed)
     assert_equal(pre[1], 1); assert_equal(pre[3], 4)  # "ell"
-    # Cmd+Up grows to surround the word "hello".
+    # Cmd+Up grows from the user's selection rather than starting over
+    # at the caret. The word step is only for an empty selection, so the
+    # first level that strictly contains "ell" is the line content.
     _ = ed.handle_key(_key(KEY_UP, MOD_META), _VIEW)
     var s = _selection(ed)
-    # First grow level expands to whole "hello" via the strict-contains
-    # check at the line-content / whole-line ladder. Either way it must
-    # contain the original "ell".
-    assert_true(s[1] <= 1 and s[3] >= 4)
+    assert_equal(s[0], 0); assert_equal(s[1], 0)
+    assert_equal(s[2], 0); assert_equal(s[3], 11)
 
 
 def test_cmd_up_at_whole_file_is_noop() raises:
