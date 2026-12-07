@@ -2167,26 +2167,21 @@ def test_on_save_equal_matching() raises:
 
 
 def test_doc_registry_lookup() raises:
-    """Built-in docsets should resolve every language id we ship with
-    a server in the LSP catalog (so the user can hit Ctrl+K on the
-    same files Cmd+click works on), and every spec's language_id must
-    round-trip through both lookup helpers."""
+    """Every built-in docset round-trips through both lookup helpers:
+    its language id finds it, and so does each of its extensions (no
+    other docset claims one first). Python's slug is the pinned form."""
     var specs = built_in_docsets()
     assert_true(len(specs) > 0)
-    # Spot-check the python entry: extension routing + language lookup
-    # both find it, and the slug is the pinned form (not bare "python").
+    for i in range(len(specs)):
+        assert_equal(catalog_by_language(specs, specs[i].language_id), i)
+        assert_true(len(specs[i].file_types) > 0)
+        for k in range(len(specs[i].file_types)):
+            assert_equal(
+                catalog_by_extension(specs, specs[i].file_types[k]), i,
+            )
     var py_idx = catalog_by_extension(specs, String("py"))
-    assert_true(py_idx >= 0)
     assert_equal(specs[py_idx].language_id, String("python"))
-    var by_lang = catalog_by_language(specs, String("python"))
-    assert_equal(by_lang, py_idx)
-    var pb = specs[py_idx].slug.as_bytes()
-    var has_tilde = False
-    for i in range(len(pb)):
-        if pb[i] == 0x7E:    # '~'
-            has_tilde = True
-            break
-    assert_true(has_tilde)
+    assert_equal(specs[py_idx].slug, String("python~3.12"))
     # Unknown extension hits the not-found path.
     assert_equal(catalog_by_extension(specs, String("xyz")), -1)
 
