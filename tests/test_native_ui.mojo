@@ -15,6 +15,7 @@ from turbokod.desktop import (
     synth_key_action,
 )
 from turbokod.search_options import SearchOptions
+from turbokod.project import ProjectMatch
 from turbokod.color_picker import ColorPickerDialog, MODE_RGB
 from turbokod.fill_dialog import FillDialog
 from turbokod.project_settings import grammar_options
@@ -348,11 +349,23 @@ def test_native_project_find_fields_and_toggles_rerun_the_search() raises:
     d.picker_option(String("regex"), not was_on)
     assert_true(d.project_find.opts.regex != was_on)
     d.picker_option(String("regex"), was_on)   # leave it as found
-    # Buttons need results to act on.
+    # Buttons need results to act on: with none, nothing is docked.
     d.picker_action(String("send_to_panel"), _SCREEN)
     assert_true(d.project_find.active)
-    d.picker_close()
+    assert_equal(len(d.find_results_pane.matches), 0)
+    assert_false(d.panel_focus_request)
+    # With a result, the set is docked into the results pane, which
+    # takes the focus, and the picker closes.
+    d.project_find.matches.append(ProjectMatch(
+        String("/nonexistent-root/a.txt"), String("a.txt"), 3,
+        String("a needle here"),
+    ))
+    d.picker_action(String("send_to_panel"), _SCREEN)
     assert_false(d.project_find.active)
+    assert_equal(len(d.find_results_pane.matches), 1)
+    assert_equal(d.find_results_pane.matches[0].rel, String("a.txt"))
+    assert_equal(d.find_results_pane.matches[0].line_no, 3)
+    assert_true(d.panel_focus_request)
 
 
 def test_welcome_choices_apply_live_and_finish_once() raises:
