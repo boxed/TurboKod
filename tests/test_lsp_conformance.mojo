@@ -823,19 +823,37 @@ def test_adversarial_out_of_range_positions_clamp() raises:
     # to the line length, never beyond.
     assert_equal(diags[0].start_row, 2)
     assert_equal(diags[0].start_col, 23)
-    assert_true(diags[0].end_col <= 23)
+    assert_equal(diags[0].end_col, 23)
     # A row past EOF keeps its row (the editor clamps rows itself) but its
-    # column must not be converted against a line that doesn't exist.
+    # column must not be converted against a line that doesn't exist: it
+    # reads as an empty line, so every column clamps to 0.
     assert_equal(diags[1].start_row, 4242)
-    assert_true(diags[1].start_col >= 0)
+    assert_equal(diags[1].start_col, 0)
+    assert_equal(diags[1].end_col, 0)
 
     assert_true(m.request_formatting(path, text))
     _pump(m)
     var edits = m.take_formatting_edits()
     assert_equal(len(edits), 4)
-    for i in range(len(edits)):
-        assert_true(edits[i].start_char >= 0)
-        assert_true(edits[i].end_char >= 0)
+    # Row 1 is 'value = 1  # — target here': 28 bytes, 26 utf-16 units
+    # (the em dash at byte 13 is 3 bytes, 1 unit).
+    # Past end of line: clamps to the line length in bytes.
+    assert_equal(edits[0].start_line, 1)
+    assert_equal(edits[0].start_char, 28)
+    assert_equal(edits[0].end_char, 28)
+    # Past EOF: an empty line, so 0 — not 5.
+    assert_equal(edits[1].start_line, 900)
+    assert_equal(edits[1].start_char, 0)
+    assert_equal(edits[1].end_char, 0)
+    # Inverted: each end converts on its own, units past the em dash
+    # gaining its two extra bytes (23 → 25, 17 → 19).
+    assert_equal(edits[2].start_char, 25)
+    assert_equal(edits[2].end_char, 19)
+    # Negative: a negative character clamps to 0; the end on row 0
+    # ('# header', ASCII) is unchanged.
+    assert_equal(edits[3].start_char, 0)
+    assert_equal(edits[3].end_line, 0)
+    assert_equal(edits[3].end_char, 1)
     m.shutdown()
 
 
