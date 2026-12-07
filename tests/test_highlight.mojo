@@ -926,6 +926,19 @@ def test_highlight_list_round_trips_and_splices() raises:
     assert_equal(len(c.attrs), 1)
 
 
+def _assert_same_highlights(got: List[Highlight], want: List[Highlight]) raises:
+    """``got`` and ``want`` hold the same spans in the same colors, up to
+    emission order (both sorted by ``_hl_set``)."""
+    var a = _hl_set(got)
+    var b = _hl_set(want)
+    assert_equal(len(a), len(b))
+    for i in range(len(a)):
+        assert_equal(a[i].row, b[i].row)
+        assert_equal(a[i].col_start, b[i].col_start)
+        assert_equal(a[i].col_end, b[i].col_end)
+        assert_true(a[i].attr == b[i].attr)
+
+
 def test_sync_highlights_keeps_one_copy_of_the_buffers_highlights() raises:
     """An editor's highlight list doubles as the tokenizer's cached one
     (no second copy in the cache), and an edit still splices into it: the
@@ -946,19 +959,15 @@ def test_sync_highlights_keeps_one_copy_of_the_buffers_highlights() raises:
     lines[2] = String("    let n = 42; // note")
     sync_highlights(String("rs"), lines, 2, registry, cache, hls)
     assert_equal(len(cache.highlights), 0)
-    var full = _hl_set(highlight_for_extension(String("rs"), lines))
-    var got = _hl_set(hls.to_list())
-    assert_equal(len(got), len(full))
-    for i in range(len(got)):
-        assert_equal(got[i].row, full[i].row)
-        assert_equal(got[i].col_start, full[i].col_start)
-        assert_equal(got[i].col_end, full[i].col_end)
+    _assert_same_highlights(
+        hls.to_list(), highlight_for_extension(String("rs"), lines),
+    )
     hls = HighlightList()
     lines[3] = String("} // end")
     sync_highlights(String("rs"), lines, 3, registry, cache, hls)
-    var got2 = _hl_set(hls.to_list())
-    var full2 = _hl_set(highlight_for_extension(String("rs"), lines))
-    assert_equal(len(got2), len(full2))
+    _assert_same_highlights(
+        hls.to_list(), highlight_for_extension(String("rs"), lines),
+    )
     registry.release()
 
 
@@ -978,13 +987,9 @@ def test_sync_highlights_with_an_injection_keeps_the_grammar_output() raises:
     assert_true(len(cache.highlights) > 0)
     lines[0] = String("a = 12  # note")
     sync_highlights(String("py"), lines, 0, registry, cache, hls)
-    var got = _hl_set(hls.to_list())
-    var full = _hl_set(highlight_for_extension(String("py"), lines))
-    assert_equal(len(got), len(full))
-    for i in range(len(got)):
-        assert_equal(got[i].row, full[i].row)
-        assert_equal(got[i].col_start, full[i].col_start)
-        assert_equal(got[i].col_end, full[i].col_end)
+    _assert_same_highlights(
+        hls.to_list(), highlight_for_extension(String("py"), lines),
+    )
     registry.release()
 
 
@@ -1007,13 +1012,9 @@ def test_sync_highlights_lends_when_a_marker_injects_nothing() raises:
     lines[2] = String("b = 22  # note")
     sync_highlights(String("py"), lines, 2, registry, cache, hls)
     assert_equal(len(cache.highlights), 0)
-    var got = _hl_set(hls.to_list())
-    var full = _hl_set(highlight_for_extension(String("py"), lines))
-    assert_equal(len(got), len(full))
-    for i in range(len(got)):
-        assert_equal(got[i].row, full[i].row)
-        assert_equal(got[i].col_start, full[i].col_start)
-        assert_equal(got[i].col_end, full[i].col_end)
+    _assert_same_highlights(
+        hls.to_list(), highlight_for_extension(String("py"), lines),
+    )
     registry.release()
 
 
@@ -1030,8 +1031,8 @@ def test_textmate_incremental_matches_full_retokenize() raises:
       incremental path keeps re-tokenizing until either the state
       rejoins the cached trajectory or the buffer ends.
 
-    In both cases the resulting Highlight list should be byte-for-byte
-    identical to a full retokenize of the same buffer.
+    In both cases the resulting Highlight list should be identical —
+    same spans, same colors — to a full retokenize of the same buffer.
     """
     var lines = List[String]()
     lines.append(String("fn main() {"))
@@ -1055,13 +1056,7 @@ def test_textmate_incremental_matches_full_retokenize() raises:
         String("rs"), lines, 1, registry, cache,
     )
     var full_a = highlight_for_extension(String("rs"), lines)
-    var s_incr_a = _hl_set(incr_a)
-    var s_full_a = _hl_set(full_a)
-    assert_equal(len(s_incr_a), len(s_full_a))
-    for i in range(len(s_incr_a)):
-        assert_equal(s_incr_a[i].row, s_full_a[i].row)
-        assert_equal(s_incr_a[i].col_start, s_full_a[i].col_start)
-        assert_equal(s_incr_a[i].col_end, s_full_a[i].col_end)
+    _assert_same_highlights(incr_a, full_a)
 
     # Scope-changing edit on row 2: open a block comment that the
     # rest of the buffer is now inside.
@@ -1070,13 +1065,7 @@ def test_textmate_incremental_matches_full_retokenize() raises:
         String("rs"), lines, 2, registry, cache,
     )
     var full_b = highlight_for_extension(String("rs"), lines)
-    var s_incr_b = _hl_set(incr_b)
-    var s_full_b = _hl_set(full_b)
-    assert_equal(len(s_incr_b), len(s_full_b))
-    for i in range(len(s_incr_b)):
-        assert_equal(s_incr_b[i].row, s_full_b[i].row)
-        assert_equal(s_incr_b[i].col_start, s_full_b[i].col_start)
-        assert_equal(s_incr_b[i].col_end, s_full_b[i].col_end)
+    _assert_same_highlights(incr_b, full_b)
 
 
 def test_textmate_incremental_in_place_multirow_edit() raises:
