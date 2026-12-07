@@ -59,6 +59,7 @@ from turbokod.project_grammars import GrammarOverride
 from turbokod.config import (
     MAX_FONT_SIZE, MIN_FONT_SIZE, OnSaveAction, WRAP_SOFT
 )
+from turbokod.search_options import SearchOptions
 from turbokod.settings import Settings
 from turbokod.window import WindowManager
 from turbokod.events import (
@@ -3760,10 +3761,17 @@ def test_shutdown_stops_the_search_subprocesses() raises:
             String("class Interface:\n    pass\n"),
         ))
     var d = Desktop()
+    assert_true(d.project_find._runner.start(
+        root, String("Interface"), String(""), String(""), SearchOptions(),
+    ))
+    assert_true(d.project_find._runner.is_active())
+    var find_pid = d.project_find._runner.stream.proc.pid
     assert_true(d.find_symbol.runner.start(String("interface"), root))
     assert_true(d.find_symbol.runner.is_active())
     var sym_pid = d.find_symbol.runner.stream.proc.pid
     d.shutdown()
+    assert_false(d.project_find._runner.is_active())
+    assert_true(Int(kill_pid(find_pid, Int32(0))) != 0)
     assert_false(d.find_symbol.runner.is_active())
     assert_true(Int(kill_pid(sym_pid, Int32(0))) != 0)
     _rm_rf(root)
