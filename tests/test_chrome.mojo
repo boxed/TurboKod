@@ -1943,7 +1943,10 @@ def test_close_all_editor_windows_keeps_the_others_in_order() raises:
     assert_equal(d.windows.windows[0].title, String("one"))
     assert_equal(d.windows.windows[1].title, String("two"))
     assert_equal(len(d.windows.z_order), 2)
-    assert_true(d.windows.focused == 0 or d.windows.focused == 1)
+    assert_equal(d.windows.z_order[0], 0)
+    assert_equal(d.windows.z_order[1], 1)
+    # The topmost survivor, "two", has the focus.
+    assert_equal(d.windows.focused, 1)
 
 
 def test_caret_blinks_only_where_no_modal_takes_the_keys() raises:
