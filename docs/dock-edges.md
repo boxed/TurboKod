@@ -179,8 +179,8 @@ A top region whose panels are all rolled up is just their header rows.
 Floating a panel while the host has no panel window raises
 `panels_float_request` (window request bit 16). The host opens the window at
 the frame saved for this display configuration and allows floating
-(`tk_desktop_set_float_allowed`). Closing the panel window docks its panels
-on their home edges (`tk_desktop_dock_floating_home`), as do their kinds.
+(`tk_desktop_set_float_allowed`). Closing the panel window closes the panels
+in it (`tk_desktop_close_floating_panels`); their kinds keep floating.
 
 ## Tests
 

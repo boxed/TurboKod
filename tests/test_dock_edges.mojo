@@ -459,10 +459,21 @@ def test_floating_panels_dock_home_without_a_panel_window() raises:
     var slots = d._panel_window_slots(Rect(0, 0, 80, 40))
     assert_equal(len(slots), 1)
     _same(slots[0].rect, Rect(0, 0, 80, 40))
-    # Closing the window docks it home.
-    d.dock_floating_panels_home()
-    assert_equal(Int(d.debug_pane.dock.edge), Int(EDGE_LEFT))
-    assert_equal(d.panels_visible_count(), 0)
+
+
+def test_closing_the_panel_window_closes_its_panels() raises:
+    var d = _two_panes()
+    d.debug_pane.dock.set_edge(EDGE_FLOAT)
+    d.float_allowed = True
+    d.close_floating_panels()
+    # The floating one latches its [■] close; the docked one is left be.
+    assert_true(len(d.debug_pane.dock.close_button_id.as_bytes()) > 0)
+    assert_equal(
+        d.debug_pane.dock.pending_command_id, d.debug_pane.dock.close_button_id
+    )
+    assert_equal(d.test_pane.dock.pending_command_id, String(""))
+    # It keeps floating: the next time it opens, it's in the window again.
+    assert_equal(Int(d.debug_pane.dock.edge), Int(EDGE_FLOAT))
 
 
 def test_floating_a_panel_asks_the_host_for_a_window() raises:

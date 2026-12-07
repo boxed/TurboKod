@@ -4417,15 +4417,15 @@ struct Desktop(Movable):
                 dock.set_edge(dock.home_edge)
             self._record_dock_default(p[0], p[1])
 
-    def dock_floating_panels_home(mut self):
-        """The floating panels' window was closed: its panels dock to
-        their home edges (and their kinds with them)."""
+    def close_floating_panels(mut self):
+        """The floating panels' window was closed: every panel in it
+        closes, as its own ``[■]`` would (the latch the per-frame ticks
+        act on). Their kinds keep floating, so the next one opened brings
+        the window back."""
         var panels = self._visible_panels()
         for ref p in panels:
             if p.edge == EDGE_FLOAT:
-                ref dock = self._panel_dock(p.kind, p.idx)
-                dock.set_edge(dock.home_edge)
-                self._record_dock_default(p.kind, p.idx)
+                self._panel_dock(p.kind, p.idx).request_close()
         self.panels_window_key = False
 
     def take_panels_float_request(mut self) -> Bool:

@@ -867,12 +867,12 @@ def tk_desktop_set_float_allowed(h: Int, on: Int) abi("C"):
 
 
 @export
-def tk_desktop_dock_floating_home(h: Int) abi("C"):
-    """The floating panels' window was closed: its panels dock to their
-    home edges (and their kinds with them)."""
+def tk_desktop_close_floating_panels(h: Int) abi("C"):
+    """The floating panels' window was closed: every panel in it closes.
+    Their kinds keep floating."""
     if h == 0:
         return
-    _desk(h)[].dock_floating_panels_home()
+    _desk(h)[].close_floating_panels()
 
 
 @export

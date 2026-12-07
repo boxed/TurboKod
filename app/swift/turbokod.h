@@ -311,8 +311,8 @@ int32_t tk_desktop_take_window_requests(int64_t h, int64_t mask);
 // host window via the _panels entry points while the host allows it (it has
 // that window); the main window keeps using the functions above.
 void    tk_desktop_set_float_allowed(int64_t h, int64_t on);
-// The panel window was closed: its panels dock to their home edges.
-void    tk_desktop_dock_floating_home(int64_t h);
+// The panel window was closed: every panel in it closes (kinds keep floating).
+void    tk_desktop_close_floating_panels(int64_t h);
 // Panels open in the floating panels' window.
 int64_t tk_desktop_panels_visible_count(int64_t h);
 // The host's other cell windows, by HOST_SURFACE_* code: the floating panels

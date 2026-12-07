@@ -234,7 +234,7 @@ and `showPanelWindow` runs both polls before the window first shows:
   lays the stack out and what the splitter drag measures against. Everything
   that reads the slots (paint, hit-testing, pointer shapes, drops) follows.
   The host only hit-tests the ring (`CellView.onChromeMouse`): the close box
-  docks the panels (`windowShouldClose`, as the red button does), the zoom box
+  closes the panels (`windowShouldClose`, as the red button does), the zoom box
   or a double click on the title row fills the screen and back, the title row
   drags the window, and the sides and bottom corners resize it in whole cells
   (`pointer_shape_panels` reports `ew-resize` there).
@@ -262,9 +262,11 @@ the core raises `panels_float_request` — window request bit 16
 creates the window at the frame saved for this display configuration (or the
 default beside the project window), allows floating, and records `floating`
 for the configuration. Closing the panel window (its close button, or the
-close box of its Platinum / Turbo Vision frame) docks its panels on their home
-edges — `tk_desktop_dock_floating_home`, which moves their kinds too — and
-tears the window down.
+close box of its Platinum / Turbo Vision frame) closes every panel in it, as
+each one's own `[■]` would — `tk_desktop_close_floating_panels` latches their
+close commands for the per-frame ticks — and the auto-hide then orders the
+empty window out. Their kinds keep floating, so the next panel opened brings
+the window back.
 
 There used to be one all-or-nothing View ▸ Floating panels switch
 (`ACT_TOGGLE_FLOATING_PANELS`, code 7, now reserved); `Desktop.float_all_panels`
@@ -274,7 +276,7 @@ keeps its effect for scripts and tests.
 
 ```c
 void    tk_desktop_set_float_allowed(int64_t h, int64_t on);
-void    tk_desktop_dock_floating_home(int64_t h);
+void    tk_desktop_close_floating_panels(int64_t h);
 // The panel window is the key window (per tick): its Turbo Vision frame's
 // lines are double then.
 void    tk_desktop_set_panels_focused(int64_t h, int64_t on);
@@ -421,7 +423,7 @@ isn't visibility-checked).
 | Concern | Location |
 | --- | --- |
 | `float_allowed` flag, `paint_panels`, `handle_panels_event`, panel-window layout, the dock menus | `src/turbokod/desktop.mojo` |
-| `_panels` C ABI, `tk_desktop_set_float_allowed`, `tk_desktop_dock_floating_home`, the float request bit | `src/turbokod/native_api.mojo` |
+| `_panels` C ABI, `tk_desktop_set_float_allowed`, `tk_desktop_close_floating_panels`, the float request bit | `src/turbokod/native_api.mojo` |
 | C ABI declarations | `app/swift/turbokod.h` |
 | Display-config key, config-keyed `native_window.json`, screen-change observer, panel `NSWindow` + `PanelCellView`, toggle/restore/fallback logic | `app/swift/TurboKod.swift` |
 

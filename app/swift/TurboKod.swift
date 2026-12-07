@@ -4619,13 +4619,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     // not segfaulting. `windowWillClose` is intentionally not implemented;
     // returning false here means it never fires.
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        // Closing a panel window docks its panels on their home edges — the
-        // Desktop lives on the project window, which stays open. (Floating
-        // one again, View ▸ Float Panel, reopens it.)
+        // Closing a panel window closes every panel in it — the Desktop
+        // lives on the project window, which stays open. The window isn't
+        // torn down: the tick's auto-hide orders it out once the panels are
+        // gone (ordering it out here would flash it back for the frame
+        // before the debug / test panes hide), and as the kinds still
+        // float, the next panel opened brings it back where it was.
         if let entry = panels.first(where: { $0.value.window === sender }) {
             if let mv = mainViewByObjectId(entry.key) {
-                tk_desktop_dock_floating_home(mv.handle)
-                closePanelWindow(for: mv)
+                tk_desktop_close_floating_panels(mv.handle)
+                mv.redraw()
             }
             return false
         }
@@ -5879,7 +5882,7 @@ extension AppController {
         let f = win.frame
         let pf = PlatinumMainFrame(cell: pv)
         pf.title = win.title
-        // The close box docks the panels, as the red button does.
+        // The close box closes the panels, as the red button does.
         pf.onClose = { [weak self, weak win] in
             if let self = self, let win = win { _ = self.windowShouldClose(win) }
         }
@@ -5941,7 +5944,7 @@ extension AppController {
             guard c >= 12 && r >= 6 else { return false }
             if y == 0 {
                 if (1...3).contains(x) {
-                    // The close box docks the panels, as the red button does.
+                    // The close box closes the panels, as the red button does.
                     if AppController.pressReleased(in: pv, cellsFrom: 1, to: 3) { _ = self.windowShouldClose(win) }
                 } else if (c - 4...c - 2).contains(x) {
                     if AppController.pressReleased(in: pv, cellsFrom: c - 4, to: c - 2) {
