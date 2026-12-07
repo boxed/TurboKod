@@ -51,7 +51,7 @@ from turbokod.doc_pick import DocPick
 from turbokod.language_config import built_in_servers
 from turbokod.list_box import ListBox
 from turbokod.lsp import capture_command
-from turbokod.posix import monotonic_ms, which
+from turbokod.posix import monotonic_ms
 from turbokod.spell import find_misspelled_runs
 from turbokod.action_editor import ActionEditor
 from turbokod.project_settings import ProjectSettings
@@ -655,8 +655,7 @@ def test_walk_project_files_git_fast_path_includes_ignored_files() raises:
     init.append(String("-q"))
     init.append(root)
     var cap = capture_command(init)
-    if Int(cap.status) != 0:
-        return  # no git available — fast path can't be exercised
+    assert_equal(Int(cap.status), 0)
     var nm = join_path(root, String("node_modules"))
     _ = external_call["mkdir", Int32](
         (nm + String("\0")).unsafe_ptr(), Int32(0o755),
@@ -1148,8 +1147,7 @@ def test_settings_languages_list_type_to_jump() raises:
             if first == 0x72 or first == 0x52:  # 'r' / 'R'
                 expected = i
                 break
-    if expected < 0:
-        return
+    assert_true(expected >= 0)
     var grid = GridForm()
     var screen = Rect(0, 0, 100, 40)
     var c = Canvas(100, 40)
@@ -1428,16 +1426,20 @@ def test_quick_open_filters_as_you_type() raises:
     qo._refilter()
     assert_true(len(qo.matched) > 0)
     assert_true(len(qo.matched) < initial_count)
-    var found_editor_module = False
+    var editor_row = -1
     for i in range(len(qo.matched)):
         if qo.entries[qo.matched[i]] == String("src/turbokod/editor.mojo"):
-            found_editor_module = True
+            editor_row = i
             break
-    assert_true(found_editor_module)
-    # Submission produces an absolute path joined with root.
-    qo.selected_path = join_path(qo.root, qo.entries[qo.matched[0]])
-    qo.submitted = True
-    assert_true(qo.selected_path.startswith(root.value()))
+    assert_true(editor_row >= 0)
+    # Submitting it gives the absolute path under the root.
+    qo.select(editor_row, editor_row)
+    qo.submit()
+    assert_true(qo.submitted)
+    assert_equal(
+        qo.selected_path,
+        join_path(root.value(), String("src/turbokod/editor.mojo")),
+    )
 
 
 def test_quick_open_preserves_query_across_close_and_reopen() raises:
@@ -1668,24 +1670,28 @@ def test_file_dialog_double_click_opens() raises:
 
 
 def test_file_dialog_wheel_scrolls() raises:
+    # Thirty files: more than the listing shows, so the wheel has room.
+    var dir = _temp_path(String("_fd_wheel"))
+    _ = capture_command([String("rm"), String("-rf"), dir])
+    _ = capture_command([String("mkdir"), String("-p"), dir])
+    for i in range(30):
+        assert_true(write_file(dir + "/f" + String(i) + ".txt", String("")))
     var dlg = FileDialog()
-    dlg.open(String("examples"))
+    dlg.open(dir)
     var screen = Rect(0, 0, 80, 24)
-    var initial = dlg.browser.scroll
-    # Wheel down a few times.
-    _ = dlg.handle_mouse(
-        Event.mouse_event(Point(20, 10), MOUSE_WHEEL_DOWN, True, False),
-        screen,
-    )
-    # If there are more entries than the visible window, scroll moves; else stays.
-    if len(dlg.browser.entries) > 13:
-        assert_true(dlg.browser.scroll > initial)
-    # Wheel up resets toward 0.
-    _ = dlg.handle_mouse(
-        Event.mouse_event(Point(20, 10), MOUSE_WHEEL_UP, True, False),
-        screen,
-    )
-    assert_true(dlg.browser.scroll <= initial + 3)
+    assert_equal(dlg.browser.scroll, 0)
+    var down = Event.mouse_event(Point(20, 10), MOUSE_WHEEL_DOWN, True, False)
+    assert_true(dlg.handle_mouse(down, screen))
+    assert_equal(dlg.browser.scroll, 3)
+    _ = dlg.handle_mouse(down, screen)
+    assert_equal(dlg.browser.scroll, 6)
+    var up = Event.mouse_event(Point(20, 10), MOUSE_WHEEL_UP, True, False)
+    _ = dlg.handle_mouse(up, screen)
+    assert_equal(dlg.browser.scroll, 3)
+    _ = dlg.handle_mouse(up, screen)
+    _ = dlg.handle_mouse(up, screen)
+    assert_equal(dlg.browser.scroll, 0)              # clamped at the top
+    _ = capture_command([String("rm"), String("-rf"), dir])
 
 
 def test_file_dialog_directory_mode_picks_current_dir() raises:
@@ -2527,8 +2533,6 @@ def test_project_find_argv_searches_dotfiles_but_not_dot_git() raises:
 def test_a_match_in_a_file_with_a_colon_in_its_name_is_found() raises:
     # rg's ``path:line:col:`` was split at the first colon: matches in
     # ``meeting: notes.md`` were dropped, or put on the wrong file and line
-    if not which(String("rg")):
-        return
     var dir = _temp_path(String("_rg_colon"))
     _ = capture_command([String("rm"), String("-rf"), dir])
     _ = capture_command([String("mkdir"), String("-p"), dir + "/v2:10"])
@@ -2558,8 +2562,6 @@ def test_a_match_in_a_file_with_a_colon_in_its_name_is_found() raises:
 def test_replace_all_in_project_keeps_to_the_scope_and_globs() raises:
     # It walked the whole project: a replace narrowed to docs/*.md also
     # changed every source file
-    if not which(String("rg")):
-        return
     var dir = _temp_path(String("_replace_scope"))
     _ = capture_command([String("rm"), String("-rf"), dir])
     _ = capture_command([String("mkdir"), String("-p"), dir + "/docs", dir + "/src"])

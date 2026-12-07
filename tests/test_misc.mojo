@@ -972,10 +972,7 @@ def test_discard_line_round_trip_against_real_git() raises:
     var init_args = string_list(
         String("init"), String("-q"), String("-b"), String("main"),
     )
-    var rc = _run_git(dir, init_args^)
-    if rc != 0:
-        _rm_rf(dir)
-        return
+    assert_equal(_run_git(dir, init_args^), 0)
     var cfg1 = string_list(
         String("config"), String("user.email"), String("test@example.com"),
     )
@@ -1346,6 +1343,14 @@ def _tab_hit(bar: TabBar, rect: Rect, idx: Int) -> Bool:
     return False
 
 
+def _tab_cells(bar: TabBar, rect: Rect, idx: Int) -> Int:
+    var n = 0
+    for x in range(rect.a.x, rect.b.x):
+        if bar.hit_test(Point(x, rect.a.y), rect) == idx:
+            n += 1
+    return n
+
+
 def test_tab_bar_scrolls_to_the_focused_tab() raises:
     # Ten " tabN " tabs (6 cells + a gap each) on a 30-cell bar: four fit.
     var c = Canvas(30, 1)
@@ -1376,6 +1381,7 @@ def test_tab_bar_wheel_and_arrows_scroll_until_focus_moves() raises:
     var bar = TabBar()
     var items = _tab_items(10)
     bar.paint(c, rect, items, 0)
+    var tab_cells = _tab_cells(bar, rect, 0)          # a wholly shown tab
     # A wheel turn over the bar scrolls it (and is the bar's own event).
     var down = Event.mouse_event(Point(10, 0), MOUSE_WHEEL_DOWN, True, False)
     assert_equal(bar.handle_mouse(down, rect), TAB_BAR_CONSUMED)
@@ -1387,10 +1393,7 @@ def test_tab_bar_wheel_and_arrows_scroll_until_focus_moves() raises:
     var right = Event.mouse_event(Point(29, 0), MOUSE_BUTTON_LEFT, True, False)
     assert_equal(bar.handle_mouse(right, rect), TAB_BAR_CONSUMED)
     bar.paint(c, rect, items, 0)
-    assert_true(_tab_hit(bar, rect, 4))
-    for x in range(1, 29):
-        if bar.hit_test(Point(x, 0), rect) == 4:
-            assert_true(x < 29)
+    assert_equal(_tab_cells(bar, rect, 4), tab_cells)
     # Off the bar, the wheel isn't the bar's.
     var elsewhere = Event.mouse_event(Point(10, 3), MOUSE_WHEEL_DOWN, True, False)
     assert_equal(bar.handle_mouse(elsewhere, rect), -1)

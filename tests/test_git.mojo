@@ -262,12 +262,21 @@ def _diff_editor(before: List[String], after: List[String]) -> Editor:
     return ed^
 
 
-def _local_changes_with_branches() -> LocalChanges:
+def _not_a_repo() raises -> String:
+    """An empty directory outside any repository. A LocalChanges opened on
+    it has nothing to list, and whatever git command a test triggers there
+    fails rather than touching a real repo."""
+    var dir = _temp_path(String("_not_a_repo"))
+    _ensure_dir(dir)
+    return dir^
+
+
+def _local_changes_with_branches() raises -> LocalChanges:
     """A LocalChanges pointed at a non-repo directory with a synthetic
     two-branch list (``main`` current, ``feature-x`` not). Keeps the
     branch-pane key tests off any real repository."""
     var lc = LocalChanges()
-    lc.open(String("/tmp"))
+    lc.open(_not_a_repo())
     lc.branches.append(
         GitBranch(
             String("main"), String("aaa1111"), String("tip"), True, 0,
@@ -316,14 +325,14 @@ def test_git_view_panes_that_overflow_get_scroll_bars() raises:
     lc.release()
 
 
-def _local_changes_with_commit_url() -> LocalChanges:
+def _local_changes_with_commit_url() raises -> LocalChanges:
     """A LocalChanges showing a synthetic ``git show`` whose message body
     carries a URL. ``_right_key`` is pinned to the commit-pane key so the
     paint / mouse paths' ``_ensure_right_panels`` treats the panel as
-    already current instead of re-fetching from ``/tmp`` (not a repo) and
+    already current instead of re-fetching from ``_not_a_repo()`` and
     wiping it."""
     var lc = LocalChanges()
-    lc.open(String("/tmp"))
+    lc.open(_not_a_repo())
     var registry = GrammarRegistry()
     lc._populate_commit_info(
         String(
@@ -783,9 +792,7 @@ def test_review_includes_added_and_deleted_files() raises:
     var dir = _temp_path(String("_review_add_del"))
     _rm_rf(dir)
     _ensure_dir(dir)
-    if _run_git(dir, string_list(String("init"), String("-q"))) != 0:
-        _rm_rf(dir)
-        return
+    assert_equal(_run_git(dir, string_list(String("init"), String("-q"))), 0)
     _ = _run_git(dir, string_list(
         String("config"), String("user.email"), String("test@example.com"),
     ))
@@ -855,8 +862,6 @@ def test_review_picker_marks_commits_that_are_not_pushed() raises:
     list: ``↑`` before the SHA, both red. The pushed commit below it, the
     unstaged row and the branches are left alone."""
     var dir = _init_repo_with_remote_branches()
-    if len(dir.as_bytes()) == 0:
-        return
     assert_true(write_file(join_path(dir, String("local.txt")), String("l\n")))
     _ = _run_git(dir, string_list(String("add"), String(".")))
     _ = _run_git(
@@ -908,9 +913,7 @@ def test_review_keeps_the_keyboard_from_a_pane_focused_before_it() raises:
     var dir = _temp_path(String("_review_keys"))
     _rm_rf(dir)
     _ensure_dir(dir)
-    if _run_git(dir, string_list(String("init"), String("-q"))) != 0:
-        _rm_rf(dir)
-        return
+    assert_equal(_run_git(dir, string_list(String("init"), String("-q"))), 0)
     _ = _run_git(dir, string_list(
         String("config"), String("user.email"), String("test@example.com"),
     ))
@@ -962,9 +965,7 @@ def test_review_branches_tab_and_review_file_tree() raises:
     var dir = _temp_path(String("_review_branch"))
     _rm_rf(dir)
     _ensure_dir(dir)
-    if _run_git(dir, string_list(String("init"), String("-q"))) != 0:
-        _rm_rf(dir)
-        return
+    assert_equal(_run_git(dir, string_list(String("init"), String("-q"))), 0)
     _ = _run_git(dir, string_list(
         String("config"), String("user.email"), String("test@example.com"),
     ))
@@ -2125,7 +2126,7 @@ def test_local_changes_open_records_status_when_clean() raises:
     report nothing; ``open`` should record a
     user-readable status string and end up with no files."""
     var lc = LocalChanges()
-    lc.open(String("/tmp"))
+    lc.open(_not_a_repo())
     assert_true(lc.active)
     assert_equal(len(lc.files), 0)
     assert_true(len(lc.status_message.as_bytes()) > 0)
@@ -2284,7 +2285,7 @@ def test_local_changes_sidebar_splitter_drag_resizes_right_pane() raises:
     a 1-cell sidebar out to nearly the whole width, and the size is a
     fraction: the same drag holds its share of a wider window."""
     var lc = LocalChanges()
-    lc.open(String("/tmp"))
+    lc.open(_not_a_repo())
     var screen = Rect(0, 0, 200, 40)
     var registry = GrammarRegistry()
     var default_w = lc._sidebar_width(screen)
@@ -2310,7 +2311,7 @@ def test_local_changes_panel_divider_drag_and_reset() raises:
     """The ``─`` divider under the Files panel drags with the pointer, and
     a double click puts it back."""
     var lc = LocalChanges()
-    lc.open(String("/tmp"))
+    lc.open(_not_a_repo())
     var screen = Rect(0, 0, 120, 40)
     var registry = GrammarRegistry()
     var rows = lc._pane_rows(screen)
@@ -2358,11 +2359,7 @@ def test_git_state_mtimes_nonzero_after_init_commit() raises:
     var init_args = string_list(
         String("init"), String("-q"), String("-b"), String("main"),
     )
-    var rc = _run_git(dir, init_args^)
-    if rc != 0:
-        # No git on PATH — skip silently, matching the staging test.
-        _rm_rf(dir)
-        return
+    assert_equal(_run_git(dir, init_args^), 0)
     var cfg1 = string_list(
         String("config"), String("user.email"), String("test@example.com"),
     )
@@ -2433,10 +2430,7 @@ def test_git_status_poll_leaves_the_index_alone() raises:
     var init_args = string_list(
         String("init"), String("-q"), String("-b"), String("main"),
     )
-    if _run_git(dir, init_args^) != 0:
-        # No git available — skip silently.
-        _rm_rf(dir)
-        return
+    assert_equal(_run_git(dir, init_args^), 0)
     var cfg1 = string_list(
         String("config"), String("user.email"), String("test@example.com"),
     )
@@ -2480,11 +2474,7 @@ def test_stage_unstage_round_trip_against_real_git() raises:
     var init_args = string_list(
         String("init"), String("-q"), String("-b"), String("main"),
     )
-    var rc = _run_git(dir, init_args^)
-    if rc != 0:
-        # No git available — skip silently.
-        _rm_rf(dir)
-        return
+    assert_equal(_run_git(dir, init_args^), 0)
     # Configure user so commit doesn't fail; ``-c`` per-invocation would
     # be cleaner but we'd have to plumb it through every helper call.
     var cfg1 = string_list(
@@ -2582,9 +2572,7 @@ def test_fetch_git_status_expands_untracked_directories() raises:
     var init_args = string_list(
         String("init"), String("-q"), String("-b"), String("main"),
     )
-    if _run_git(dir, init_args^) != 0:
-        _rm_rf(dir)
-        return
+    assert_equal(_run_git(dir, init_args^), 0)
     var sub = join_path(dir, String("newdir"))
     _ensure_dir(sub)
     var nested = join_path(sub, String("nested"))
@@ -2633,9 +2621,7 @@ def test_local_changes_files_panel_is_a_tree() raises:
     var init_args = string_list(
         String("init"), String("-q"), String("-b"), String("main"),
     )
-    if _run_git(dir, init_args^) != 0:
-        _rm_rf(dir)
-        return
+    assert_equal(_run_git(dir, init_args^), 0)
     var sub = join_path(dir, String("newdir"))
     _ensure_dir(sub)
     var nested = join_path(sub, String("nested"))
@@ -2701,9 +2687,7 @@ def test_local_changes_untracked_file_shows_its_whole_contents() raises:
     var init_args = string_list(
         String("init"), String("-q"), String("-b"), String("main"),
     )
-    if _run_git(dir, init_args^) != 0:
-        _rm_rf(dir)
-        return
+    assert_equal(_run_git(dir, init_args^), 0)
     var cfg1 = string_list(
         String("config"), String("user.email"), String("test@example.com"),
     )
@@ -2791,8 +2775,7 @@ def test_local_changes_fetches_only_the_selected_files_diff() raises:
     other, and a staged rename still reads as a rename: its diff is
     limited to both of its paths, not just the new one."""
     var dir = _temp_path(String("_lazy_diff"))
-    if not _init_repo_with_commit(dir):
-        return
+    _init_repo_with_commit(dir)
     _ = _run_git(dir, string_list(String("mv"), String("f.txt"), String("a.txt")))
     assert_true(write_file(join_path(dir, String("z.txt")), String("new\n")))
     var lc = LocalChanges()
@@ -2824,9 +2807,7 @@ def test_local_changes_untracked_empty_file_has_no_body_rows() raises:
     var init_args = string_list(
         String("init"), String("-q"), String("-b"), String("main"),
     )
-    if _run_git(dir, init_args^) != 0:
-        _rm_rf(dir)
-        return
+    assert_equal(_run_git(dir, init_args^), 0)
     assert_true(write_file(join_path(dir, String("empty.txt")), String("")))
     var lc = LocalChanges()
     lc.open(dir)
@@ -2852,9 +2833,7 @@ def _init_repo_with_a_merge() raises -> String:
     """Throwaway repo whose ``main`` ends in a real merge commit:
 
         base ── main work ──── M   (main)
-             └ feat one ─ feat two (feature)
-
-    Returns the path, or the empty string when git isn't available."""
+             └ feat one ─ feat two (feature)"""
     var dir = _temp_path(String("_merge_log"))
     _rm_rf(dir)
     _ensure_dir(dir)
@@ -2862,8 +2841,7 @@ def _init_repo_with_a_merge() raises -> String:
         String("init"), String("-q"), String("-b"), String("main"),
     )
     if _run_git(dir, init_args^) != 0:
-        _rm_rf(dir)
-        return String("")
+        raise Error("git init failed in " + dir)
     var cfg1 = string_list(
         String("config"), String("user.email"), String("test@example.com"),
     )
@@ -2889,8 +2867,7 @@ def _init_repo_with_a_merge() raises -> String:
         String("-m"), String("Merge feature"),
     )
     if _run_git(dir, m^) != 0:
-        _rm_rf(dir)
-        return String("")
+        raise Error("git merge failed in " + dir)
     return dir^
 
 
@@ -2904,8 +2881,6 @@ def test_merge_commit_log_lists_the_commits_it_brought_in() raises:
     row identifies itself as a merge, and the two merge-only fetches
     return the side branch's commits and its diff."""
     var dir = _init_repo_with_a_merge()
-    if len(dir.as_bytes()) == 0:
-        return
     var commits = fetch_git_commits(dir, 50)
     # base, feat one, feat two, main work, M — all five, merge first.
     assert_equal(len(commits), 5)
@@ -2950,7 +2925,7 @@ def test_merge_commit_info_panel_shows_merged_commits_section() raises:
     """The view side: the merged-in log lands in the info panel between
     the commit metadata and the diff, with a counted header."""
     var lc = LocalChanges()
-    lc.open(String("/tmp"))
+    lc.open(_not_a_repo())
     var registry = GrammarRegistry()
     lc._populate_commit_info(
         String(
@@ -3037,8 +3012,7 @@ def test_review_mode_builds_changeset_model() raises:
 
 def _reword_repo(tag: String) raises -> String:
     """A repo with three commits on ``main``, the middle one carrying a
-    multi-paragraph message. Returns the directory, or ``""`` when git
-    isn't on PATH (callers skip, matching the other git tests)."""
+    multi-paragraph message. Returns the directory."""
     var dir = _temp_path(tag)
     _rm_rf(dir)
     _ensure_dir(dir)
@@ -3046,8 +3020,7 @@ def _reword_repo(tag: String) raises -> String:
         String("init"), String("-q"), String("-b"), String("main"),
     )
     if _run_git(dir, init_args^) != 0:
-        _rm_rf(dir)
-        return String("")
+        raise Error("git init failed in " + dir)
     var cfg1 = string_list(
         String("config"), String("user.email"), String("test@example.com"),
     )
@@ -3074,8 +3047,6 @@ def test_fetch_commit_message_returns_full_body() raises:
     saving would silently truncate a multi-paragraph message to its
     subject. The trailing newline git adds is not part of the message."""
     var dir = _reword_repo(String("_reword_msg"))
-    if len(dir.as_bytes()) == 0:
-        return
     var commits = fetch_git_commits(dir, 10)
     assert_equal(len(commits), 3)
     # commits[1] is the middle one — the multi-paragraph message.
@@ -3090,8 +3061,6 @@ def test_fetch_commit_message_returns_full_body() raises:
 def test_fetch_file_history_scopes_to_the_file() raises:
     """Only the commits that touched the file, each with its patch."""
     var dir = _reword_repo(String("_file_history"))
-    if len(dir.as_bytes()) == 0:
-        return
     var entries = fetch_file_history(dir, String("f1.txt"))
     assert_equal(len(entries), 1)
     assert_equal(entries[0].subject, String("second subject"))
@@ -3103,8 +3072,6 @@ def test_fetch_file_history_scopes_to_the_file() raises:
 
 def test_head_short_sha_matches_the_top_of_the_log() raises:
     var dir = _reword_repo(String("_reword_head"))
-    if len(dir.as_bytes()) == 0:
-        return
     var commits = fetch_git_commits(dir, 10)
     assert_equal(head_short_sha(dir), commits[0].short_sha)
     # And it isn't the older ones — that's the distinction that picks
@@ -3118,8 +3085,6 @@ def test_create_reworded_commit_keeps_tree_and_parent() raises:
     same tree, same parent. That's what makes the subsequent replay
     content-identical and therefore conflict-free."""
     var dir = _reword_repo(String("_reword_obj"))
-    if len(dir.as_bytes()) == 0:
-        return
     var commits = fetch_git_commits(dir, 10)
     var old_sha = commits[1].short_sha
     var new_sha = create_reworded_commit(dir, old_sha, String("rewritten"))
@@ -3141,8 +3106,6 @@ def test_create_reworded_commit_keeps_tree_and_parent() raises:
 
 def test_has_merge_between_is_false_on_a_linear_history() raises:
     var dir = _reword_repo(String("_reword_linear"))
-    if len(dir.as_bytes()) == 0:
-        return
     var commits = fetch_git_commits(dir, 10)
     assert_false(has_merge_between(dir, commits[2].short_sha))
     _rm_rf(dir)
@@ -3153,7 +3116,7 @@ def test_local_changes_e_refuses_a_pushed_commit() raises:
     remote can't be reworded, because rewriting it would need a
     force-push. No overlay, no git op — just an explanation."""
     var lc = LocalChanges()
-    lc.open(String("/tmp"))
+    lc.open(_not_a_repo())
     lc.commits.append(
         GitCommit(
             String("aaa1111"), String("A"), String("2026-01-01"),
@@ -3174,7 +3137,7 @@ def test_local_changes_e_refuses_a_merge_commit() raises:
     """Rewording a merge would have to go through ``git rebase``, which
     flattens merges — so a message-only edit would restructure history."""
     var lc = LocalChanges()
-    lc.open(String("/tmp"))
+    lc.open(_not_a_repo())
     lc.commits.append(
         GitCommit(
             String("aaa1111"), String("A"), String("2026-01-01"),
@@ -3197,8 +3160,6 @@ def test_local_changes_e_opens_prefilled_editor_and_esc_cancels() raises:
     the existing message (body included), paints the Save button with its
     shortcut on the face, and ESC backs out without running git."""
     var dir = _reword_repo(String("_reword_open"))
-    if len(dir.as_bytes()) == 0:
-        return
     var lc = LocalChanges()
     lc.open(dir)
     lc.focus = _PANE_COMMITS
@@ -3246,8 +3207,6 @@ def test_reword_editor_supports_keyboard_selection() raises:
     typing replaces the selection. This is the whole reason it isn't a
     bespoke widget — a hand-rolled input had none of it."""
     var dir = _reword_repo(String("_reword_kbsel"))
-    if len(dir.as_bytes()) == 0:
-        return
     var lc = LocalChanges()
     lc.open(dir)
     lc.focus = _PANE_COMMITS
@@ -3275,8 +3234,6 @@ def test_reword_editor_supports_mouse_selection_and_undo() raises:
     editor's own — two more things the message box gets for free by being
     an ``Editor``."""
     var dir = _reword_repo(String("_reword_mousesel"))
-    if len(dir.as_bytes()) == 0:
-        return
     var lc = LocalChanges()
     lc.open(dir)
     lc.focus = _PANE_COMMITS
@@ -3322,8 +3279,6 @@ def test_local_changes_reword_head_amends_the_message() raises:
     """Cmd+Enter on the tip runs ``commit --amend``: the message changes
     and the commit count doesn't."""
     var dir = _reword_repo(String("_reword_amend"))
-    if len(dir.as_bytes()) == 0:
-        return
     # Staged work stays staged: a plain --amend took it into the commit.
     assert_true(write_file(join_path(dir, String("staged.txt")), String("s\n")))
     _ = _run_git(dir, string_list(String("add"), String("staged.txt")))
@@ -3366,8 +3321,6 @@ def test_local_changes_reword_older_commit_keeps_its_children() raises:
     count, same order, same file contents) and only the one message
     changes."""
     var dir = _reword_repo(String("_reword_replay"))
-    if len(dir.as_bytes()) == 0:
-        return
     var lc = LocalChanges()
     lc.open(dir)
     lc.focus = _PANE_COMMITS
@@ -3415,8 +3368,6 @@ def test_file_names_are_names_not_patterns() raises:
     # git read them as pathspecs: discarding a[1].txt also reverted
     # a1.txt, staging b* staged bx, deleting the untracked u? deleted ux
     var dir = _reword_repo(String("_literal_paths"))
-    if len(dir.as_bytes()) == 0:
-        return
     for name in [String("a[1].txt"), String("a1.txt"), String("b*"), String("bx")]:
         assert_true(write_file(join_path(dir, name), String("old\n")))
     _ = _run_git(dir, string_list(String("add"), String(".")))
@@ -3451,8 +3402,6 @@ def test_local_changes_reword_older_commit_keeps_author_and_branch() raises:
     # author, dated now; and rebasing "HEAD" left HEAD detached, with the
     # branch still on the old commits
     var dir = _reword_repo(String("_reword_author"))
-    if len(dir.as_bytes()) == 0:
-        return
     _ = _run_git(dir, string_list(
         String("commit"), String("-q"), String("--allow-empty"), String("-m"), String("by orig"),
         String("--author"), String("Orig <orig@example.com>"),
@@ -3523,9 +3472,7 @@ def _init_repo_with_branches() raises -> String:
       SHA, so ancestry says no but the patch-id says yes.
     * ``squashed-x``  — two commits squash-merged into one on main, so
       not even the per-commit patch-ids match — only their sum does.
-    * ``unmerged-x``  — genuinely not in main.
-
-    Returns the path, or the empty string when git isn't available."""
+    * ``unmerged-x``  — genuinely not in main."""
     var dir = _temp_path(String("_branch_ops"))
     _rm_rf(dir)
     _ensure_dir(dir)
@@ -3534,9 +3481,7 @@ def _init_repo_with_branches() raises -> String:
     )
     var rc = _run_git(dir, init_args^)
     if rc != 0:
-        # No git on PATH — skip silently, matching the other repo tests.
-        _rm_rf(dir)
-        return String("")
+        raise Error("git init failed in " + dir)
     var cfg1 = string_list(
         String("config"), String("user.email"), String("test@example.com"),
     )
@@ -3544,7 +3489,7 @@ def _init_repo_with_branches() raises -> String:
     var cfg2 = string_list(String("config"), String("user.name"), String("Test"))
     _ = _run_git(dir, cfg2^)
     if not write_file(join_path(dir, String("a.txt")), String("one\n")):
-        return String("")
+        raise Error("write failed in " + dir)
     var add = string_list(String("add"), String("a.txt"))
     _ = _run_git(dir, add^)
     var commit = string_list(
@@ -3606,8 +3551,6 @@ def test_branch_is_merged_sees_through_rebase_and_squash() raises:
     two answer True, and they're the whole reason this is more useful
     than ``git branch -d``'s own check."""
     var dir = _init_repo_with_branches()
-    if len(dir.as_bytes()) == 0:
-        return                          # no git on PATH
     # Both are invisible to plain ancestry...
     assert_false(_is_ancestor_of_main(dir, String("rebased-x")))
     assert_false(_is_ancestor_of_main(dir, String("squashed-x")))
@@ -3624,8 +3567,6 @@ def test_branch_is_merged_says_no_when_git_cant_diff_the_branch() raises:
     # a failed diff of the branch read as an empty one, "nothing to lose",
     # and the branch was deleted without asking
     var dir = _init_repo_with_branches()
-    if len(dir.as_bytes()) == 0:
-        return
     var tree = _git_out(dir, string_list(String("rev-parse"), String("unmerged-x^{tree}")))
     var obj = dir + String("/.git/objects/") + String(tree[byte=0:2]) + String("/") \
         + String(tree[byte=2:tree.byte_length()])
@@ -3661,8 +3602,6 @@ def test_branch_is_merged_reads_the_main_line() raises:
     happy path: the main branch itself, a repo with no main/master, and a
     non-repo all report False."""
     var dir = _init_repo_with_branches()
-    if len(dir.as_bytes()) == 0:
-        return                          # no git on PATH
     assert_equal(main_line_branch(dir), String("main"))
     assert_true(branch_is_merged(dir, String("merged-x")))
     assert_false(branch_is_merged(dir, String("unmerged-x")))
@@ -3853,9 +3792,7 @@ def test_rebase_preserves_current_branch_shas() raises:
     var lc = LocalChanges()
     lc.open(dir)
     lc.focus = _PANE_BRANCHES
-    if not _select_branch(lc, String("feature-x")):
-        _rm_rf(dir)
-        return
+    assert_true(_select_branch(lc, String("feature-x")))
     var screen = Rect(0, 0, 100, 30)
     var registry = GrammarRegistry()
     _ = lc.handle_key(_key(UInt32(0x4D)), screen, registry)
@@ -3899,8 +3836,7 @@ def test_rebase_onto_the_main_line_rewrites_the_topic_branch() raises:
     side is the main line, so the topic branch is always the one that
     takes new SHAs."""
     var dir = _temp_path(String("_rebase_onto_main"))
-    if not _init_repo_with_commit(dir):
-        return
+    _init_repo_with_commit(dir)
     _ = _checkout_new(dir, String("forum"))
     _ = _commit_file(dir, String("f.txt"), String("f\n"), String("F on forum"))
     _ = _checkout(dir, String("main"))
@@ -3912,9 +3848,7 @@ def test_rebase_onto_the_main_line_rewrites_the_topic_branch() raises:
     var lc = LocalChanges()
     lc.open(dir)
     lc.focus = _PANE_BRANCHES
-    if not _select_branch(lc, String("main")):
-        _rm_rf(dir)
-        return
+    assert_true(_select_branch(lc, String("main")))
     var screen = Rect(0, 0, 100, 30)
     var registry = GrammarRegistry()
     _ = lc.handle_key(_key(UInt32(0x72)), screen, registry)   # 'r'
@@ -3955,8 +3889,7 @@ def test_merge_choice_box_names_the_branch_that_gets_rewritten() raises:
     backwards for the three-command shape, and the sentence someone
     deciding between the two answers is most likely to trust."""
     var dir = _temp_path(String("_rebase_wording"))
-    if not _init_repo_with_commit(dir):
-        return
+    _init_repo_with_commit(dir)
     _ = _checkout_new(dir, String("forum"))
     _ = _commit_file(dir, String("f.txt"), String("f\n"), String("F"))
     var screen = Rect(0, 0, 100, 30)
@@ -3967,9 +3900,7 @@ def test_merge_choice_box_names_the_branch_that_gets_rewritten() raises:
     var lc = LocalChanges()
     lc.open(dir)
     lc.focus = _PANE_BRANCHES
-    if not _select_branch(lc, String("main")):
-        _rm_rf(dir)
-        return
+    assert_true(_select_branch(lc, String("main")))
     _ = lc.handle_key(_key(UInt32(0x4D)), screen, registry)
     assert_equal(lc.overlay, _OVERLAY_MERGE_CHOICE)
     assert_true(lc._merge_target_is_main)
@@ -3982,11 +3913,11 @@ def test_merge_choice_box_names_the_branch_that_gets_rewritten() raises:
     var lc2 = LocalChanges()
     lc2.open(dir)
     lc2.focus = _PANE_BRANCHES
-    if _select_branch(lc2, String("forum")):
-        _ = lc2.handle_key(_key(UInt32(0x4D)), screen, registry)
-        assert_equal(lc2.overlay, _OVERLAY_MERGE_CHOICE)
-        assert_false(lc2._merge_target_is_main)
-        assert_true(String("replays forum onto main") in _painted(lc2, canvas, screen, registry))
+    assert_true(_select_branch(lc2, String("forum")))
+    _ = lc2.handle_key(_key(UInt32(0x4D)), screen, registry)
+    assert_equal(lc2.overlay, _OVERLAY_MERGE_CHOICE)
+    assert_false(lc2._merge_target_is_main)
+    assert_true(String("replays forum onto main") in _painted(lc2, canvas, screen, registry))
     lc2.release()
     registry.release()
     _rm_rf(dir)
@@ -4130,14 +4061,10 @@ def test_local_changes_d_on_unmerged_branch_confirms_first() raises:
     into main must not vanish on one keystroke. ``y`` then runs the
     force-delete, since plain ``-d`` would refuse."""
     var dir = _init_repo_with_branches()
-    if len(dir.as_bytes()) == 0:
-        return
     var lc = LocalChanges()
     lc.open(dir)
     lc.focus = _PANE_BRANCHES
-    if not _select_branch(lc, String("unmerged-x")):
-        _rm_rf(dir)
-        return
+    assert_true(_select_branch(lc, String("unmerged-x")))
     var screen = Rect(0, 0, 100, 30)
     var registry = GrammarRegistry()
     _ = lc.handle_key(_key(UInt32(0x64)), screen, registry)
@@ -4180,8 +4107,6 @@ def _init_repo_with_remote_branches() raises -> String:
     remote-tracking refs (and the ``origin/HEAD`` symref) exist locally.
     The bare repo lives in ``<dir>_origin.git``."""
     var dir = _init_repo_with_branches()
-    if len(dir.as_bytes()) == 0:
-        return dir^
     var bare = dir + String("_origin.git")
     _rm_rf(bare)
     _ = _run_git(
@@ -4226,8 +4151,6 @@ def _type_text(mut lc: LocalChanges, text: String) raises:
 
 def test_fetch_git_remote_branches_skips_head_and_splits_remote() raises:
     var dir = _init_repo_with_remote_branches()
-    if len(dir.as_bytes()) == 0:
-        return
     var remote = fetch_git_remote_branches(dir)
     var names = List[String]()
     for b in remote:
@@ -4247,8 +4170,6 @@ def test_fetch_git_remote_branches_skips_head_and_splits_remote() raises:
 
 def test_local_changes_lists_remote_branches_after_local() raises:
     var dir = _init_repo_with_remote_branches()
-    if len(dir.as_bytes()) == 0:
-        return
     var lc = LocalChanges()
     lc.open(dir)
     var seen_remote = False
@@ -4267,8 +4188,6 @@ def test_local_changes_d_on_unmerged_remote_branch_needs_typed_prefix() raises:
     """Deleting unmerged work on the remote can't be a reflexive ``y``:
     the first three characters of the name have to be typed."""
     var dir = _init_repo_with_remote_branches()
-    if len(dir.as_bytes()) == 0:
-        return
     var lc = LocalChanges()
     lc.open(dir)
     lc.focus = _PANE_BRANCHES
@@ -4301,8 +4220,6 @@ def test_local_changes_d_on_unmerged_remote_branch_needs_typed_prefix() raises:
 
 def test_local_changes_d_on_merged_remote_branch_asks_y_n() raises:
     var dir = _init_repo_with_remote_branches()
-    if len(dir.as_bytes()) == 0:
-        return
     var lc = LocalChanges()
     lc.open(dir)
     lc.focus = _PANE_BRANCHES
@@ -4324,8 +4241,6 @@ def test_local_changes_d_on_remote_main_needs_typed_prefix() raises:
     """``origin/main`` is an ancestor of ``main``, so it looks merged — but
     it's the remote's main line and must take the typed path."""
     var dir = _init_repo_with_remote_branches()
-    if len(dir.as_bytes()) == 0:
-        return
     var lc = LocalChanges()
     lc.open(dir)
     lc.focus = _PANE_BRANCHES
@@ -4455,7 +4370,7 @@ def test_commit_info_diff_is_syntax_highlighted() raises:
     tokenizes the lines the diff carries, so both an added and a removed
     row get colour."""
     var lc = LocalChanges()
-    lc.open(String("/tmp"))
+    lc.open(_not_a_repo())
     var registry = GrammarRegistry()
     lc._populate_commit_info(
         String(
@@ -4493,8 +4408,6 @@ def test_refresh_keeps_selected_commit_by_sha() raises:
     not on whatever now sits at its old index. The list scrolls to the
     top so the new commit is visible."""
     var dir = _init_repo_with_branches()
-    if len(dir.as_bytes()) == 0:
-        return
     var lc = LocalChanges()
     lc.open(dir)
     assert_true(len(lc.commits) >= 2)
@@ -4516,8 +4429,6 @@ def test_refresh_selects_top_when_selected_commit_is_gone() raises:
     """Amending the selected tip replaces it with a new sha; the
     selection falls to the top item instead of clamping an old index."""
     var dir = _init_repo_with_branches()
-    if len(dir.as_bytes()) == 0:
-        return
     var lc = LocalChanges()
     lc.open(dir)
     assert_true(len(lc.commits) >= 2)
@@ -4539,14 +4450,10 @@ def test_local_changes_d_on_merged_branch_deletes_immediately() raises:
     """A branch already contained in main loses nothing, so ``d`` acts
     straight away — no overlay in the way."""
     var dir = _init_repo_with_branches()
-    if len(dir.as_bytes()) == 0:
-        return
     var lc = LocalChanges()
     lc.open(dir)
     lc.focus = _PANE_BRANCHES
-    if not _select_branch(lc, String("merged-x")):
-        _rm_rf(dir)
-        return
+    assert_true(_select_branch(lc, String("merged-x")))
     var screen = Rect(0, 0, 100, 30)
     var registry = GrammarRegistry()
     _ = lc.handle_key(_key(UInt32(0x64)), screen, registry)
@@ -4620,8 +4527,6 @@ def test_fetch_git_branches_carries_age_newest_first() raises:
     list arrives newest-first — which is what puts the stalest branch at
     the bottom of the pane."""
     var dir = _init_repo_with_branches()
-    if len(dir.as_bytes()) == 0:
-        return                          # no git on PATH
     var branches = fetch_git_branches(dir)
     assert_true(len(branches) > 1)
     var now = wall_clock_ms() // 1000
@@ -4838,14 +4743,10 @@ def test_local_changes_success_flashes_without_a_modal() raises:
     on the sub-title row, the overlay stays shut, and the next keystroke
     reaches the view instead of being eaten as a dismissal."""
     var dir = _init_repo_with_branches()
-    if len(dir.as_bytes()) == 0:
-        return
     var lc = LocalChanges()
     lc.open(dir)
     lc.focus = _PANE_BRANCHES
-    if not _select_branch(lc, String("merged-x")):
-        _rm_rf(dir)
-        return
+    assert_true(_select_branch(lc, String("merged-x")))
     var screen = Rect(0, 0, 100, 30)
     var registry = GrammarRegistry()
     _ = lc.handle_key(_key(UInt32(0x64)), screen, registry)
@@ -4908,7 +4809,7 @@ def test_local_changes_output_overlay_url_is_clickable() raises:
     on click — the log is on screen precisely so the user can act on
     what it says."""
     var lc = LocalChanges()
-    lc.open(String("/tmp"))
+    lc.open(_not_a_repo())
     var registry = GrammarRegistry()
     var screen = Rect(0, 0, 100, 30)
     lc._open_output_overlay(
@@ -4957,7 +4858,7 @@ def test_local_changes_output_overlay_links_follow_the_scroll() raises:
     scrolled log hit-tests against the rows actually on screen rather
     than the ones that were there when the overlay opened."""
     var lc = LocalChanges()
-    lc.open(String("/tmp"))
+    lc.open(_not_a_repo())
     var registry = GrammarRegistry()
     # A short screen so the body viewport is only a handful of rows.
     var screen = Rect(0, 0, 100, 10)
@@ -5019,14 +4920,10 @@ def test_local_changes_d_on_rebased_branch_deletes_immediately() raises:
     rebase deletes on ``d`` with no confirmation, even though git itself
     would refuse ``git branch -d`` on it."""
     var dir = _init_repo_with_branches()
-    if len(dir.as_bytes()) == 0:
-        return
     var lc = LocalChanges()
     lc.open(dir)
     lc.focus = _PANE_BRANCHES
-    if not _select_branch(lc, String("rebased-x")):
-        _rm_rf(dir)
-        return
+    assert_true(_select_branch(lc, String("rebased-x")))
     var screen = Rect(0, 0, 100, 30)
     var registry = GrammarRegistry()
     _ = lc.handle_key(_key(UInt32(0x64)), screen, registry)
@@ -5154,8 +5051,7 @@ def test_changed_paths_between_reports_what_a_branch_switch_rewrote() raises:
     about. Modified, added and deleted each map to their LSP change
     type, paths come back absolute, and the same sha twice is empty."""
     var dir = _temp_path(String("_watched_switch"))
-    if not _init_repo_with_commit(dir):
-        return
+    _init_repo_with_commit(dir)
     assert_true(write_file(join_path(dir, String("b.py")), String("b = 1\n")))
     assert_equal(_commit_file(dir, String("a.py"), String("a = 1\n"), String("base")), 0)
     var base = git_head_sha(dir)
@@ -5190,17 +5086,15 @@ def test_changed_paths_between_reports_what_a_branch_switch_rewrote() raises:
     _rm_rf(dir)
 
 
-def _init_repo_with_commit(dir: String) raises -> Bool:
-    """``git init`` + identity + one commit of ``f.txt``. False when git
-    isn't on PATH, which the callers treat as "skip this test"."""
+def _init_repo_with_commit(dir: String) raises:
+    """``git init`` + identity + one commit of ``f.txt``."""
     _rm_rf(dir)
     _ensure_dir(dir)
     var init_args = string_list(
         String("init"), String("-q"), String("-b"), String("main"),
     )
     if _run_git(dir, init_args^) != 0:
-        _rm_rf(dir)
-        return False
+        raise Error("git init failed in " + dir)
     var cfg1 = string_list(
         String("config"), String("user.email"), String("test@example.com"),
     )
@@ -5216,7 +5110,6 @@ def _init_repo_with_commit(dir: String) raises -> Bool:
         String("commit"), String("-q"), String("-m"), String("init"),
     )
     _ = _run_git(dir, commit^)
-    return True
 
 
 def _panel_has(panel_lines: List[String], kinds: List[Int],
@@ -5236,8 +5129,7 @@ def test_local_changes_fills_both_panels_for_a_file_changed_twice() raises:
     per selection. Sharing it is only safe if both panels still render
     their own hunks, which is what this pins."""
     var dir = _temp_path(String("_both_panels"))
-    if not _init_repo_with_commit(dir):
-        return
+    _init_repo_with_commit(dir)
     # Stage b -> B, then change c -> C in the worktree only.
     assert_true(
         write_file(join_path(dir, String("f.txt")), String("a\nB\nc\n")),
@@ -5283,8 +5175,7 @@ def test_local_changes_defers_the_right_side_while_the_selection_moves() raises:
     while the selection is moving and runs on the first frame after it
     stops; the old panels stay up meanwhile."""
     var dir = _temp_path(String("_settle"))
-    if not _init_repo_with_commit(dir):
-        return
+    _init_repo_with_commit(dir)
     assert_true(
         write_file(join_path(dir, String("f.txt")), String("a\nb\nZ\n")),
     )
@@ -5332,8 +5223,7 @@ def test_local_changes_settle_window_outlasts_the_key_repeat_rate() raises:
     Cadence is simulated by backdating the move stamps rather than
     sleeping."""
     var dir = _temp_path(String("_settle_rate"))
-    if not _init_repo_with_commit(dir):
-        return
+    _init_repo_with_commit(dir)
     assert_true(
         write_file(join_path(dir, String("f.txt")), String("a\nb\nZ\n")),
     )
@@ -5399,8 +5289,7 @@ def test_local_changes_wheel_scrolls_the_sidebar_view() raises:
     list whose whole point is being long) and asked for a right-panel
     rebuild per notch on top of that."""
     var dir = _temp_path(String("_wheel"))
-    if not _init_repo_with_commit(dir):
-        return
+    _init_repo_with_commit(dir)
     for i in range(30):
         assert_true(
             write_file(
@@ -5471,8 +5360,7 @@ def test_local_changes_poll_waits_for_the_scroll_to_stop() raises:
     a frame in the middle of the scroll. Deferring costs nothing — it runs
     on the first quiet frame instead."""
     var dir = _temp_path(String("_pollquiet"))
-    if not _init_repo_with_commit(dir):
-        return
+    _init_repo_with_commit(dir)
     assert_true(write_file(join_path(dir, String("a.txt")), String("a\n")))
     var lc = LocalChanges()
     lc.open(dir)
@@ -5499,8 +5387,7 @@ def test_local_changes_poll_reads_git_status_without_waiting_for_it() raises:
     # Run synchronously, the poll's ``git status`` held up the UI for as
     # long as git took, every second: 60-90 ms on a 7000-file repo
     var dir = _temp_path(String("_pollasync"))
-    if not _init_repo_with_commit(dir):
-        return
+    _init_repo_with_commit(dir)
     var lc = LocalChanges()
     lc.open(dir)
     var before = len(lc.files)
@@ -5536,8 +5423,7 @@ def test_local_changes_staging_a_line_lands_on_the_next_change() raises:
     the panel rebuild reset the cursor to row 0 and every press had to
     be preceded by scrolling back down."""
     var dir = _temp_path(String("_stage_next"))
-    if not _init_repo_with_commit(dir):
-        return
+    _init_repo_with_commit(dir)
     # Three separate one-line changes, far enough apart to sit in
     # distinct hunks.
     var body = String("")
@@ -5682,10 +5568,7 @@ def test_branch_pane_o_opens_the_github_compare_page() raises:
     var init_args = string_list(
         String("init"), String("-q"), String("-b"), String("main"),
     )
-    if _run_git(dir, init_args^) != 0:
-        # No git available — skip silently.
-        _rm_rf(dir)
-        return
+    assert_equal(_run_git(dir, init_args^), 0)
     var cfg1 = string_list(
         String("config"), String("user.email"), String("test@example.com"),
     )
@@ -5818,7 +5701,7 @@ def test_commit_info_file_summary_rows_point_at_their_diff() raises:
     """A commit's info panel opens with a per-file summary; each row's
     ``file_line`` is the panel row where that file's diff begins."""
     var lc = LocalChanges()
-    lc.open(String("/tmp"))
+    lc.open(_not_a_repo())
     var registry = GrammarRegistry()
     var show = String(
         "commit abc1234\nAuthor: A <a@b.c>\n\n    msg\n\n"
@@ -5845,7 +5728,7 @@ def test_commit_info_leaves_out_huge_diffs_until_asked() raises:
     lines — laying out a vendoring commit's hundreds of thousands of rows
     hung the view for seconds — and activating the row lays it out."""
     var lc = LocalChanges()
-    lc.open(String("/tmp"))
+    lc.open(_not_a_repo())
     var registry = GrammarRegistry()
     var show = String(
         "commit abc1234\nAuthor: A <a@b.c>\n\n    msg\n\n"

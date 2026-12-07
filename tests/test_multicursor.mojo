@@ -14,6 +14,8 @@ from turbokod.events import (
 )
 from turbokod.geometry import Point, Rect
 
+from support import setup_test_env
+
 
 def _view() -> Rect:
     return Rect(Point(0, 0), Point(80, 25))
@@ -299,13 +301,17 @@ def test_alt_press_with_intervening_key_is_not_a_tap() raises:
     ed.selections[0].anchor_col = 0
     var view = _view()
     _ = ed.handle_mod_key(Event.mod_key_event(MOD_KEY_ALT, True))
-    # Right-arrow during Alt-down disarms the tap.
-    _ = ed.handle_key(Event.key_event(UInt32(0xE013), MOD_ALT), view)
+    # Alt+Shift+Right during Alt-down disarms the tap. Shift keeps the
+    # selection spanning rows, so a tap would still have something to
+    # convert.
+    _ = ed.handle_key(
+        Event.key_event(UInt32(0xE013), MOD_ALT | MOD_SHIFT), view,
+    )
+    assert_true(ed.selections[0].row != ed.selections[0].anchor_row)
     _ = ed.handle_mod_key(Event.mod_key_event(MOD_KEY_ALT, False))
-    # Selection got modified by the arrow, but no block-edit happened —
-    # so we still have just one caret (the multi-line selection wasn't
-    # converted).
+    # No block edit: one caret, the selection still across the rows.
     assert_equal(ed.caret_count(), 1)
+    assert_true(ed.selections[0].row != ed.selections[0].anchor_row)
 
 
 def test_column_mode_tap_then_hold_draws_cursors() raises:
@@ -882,4 +888,5 @@ def test_carets_are_kept_inside_the_buffer() raises:
 
 
 def main() raises:
+    setup_test_env()   # fake clipboard: the copy/cut tests mustn't touch the real one
     TestSuite.discover_tests[__functions_in_module()]().run()

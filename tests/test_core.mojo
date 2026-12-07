@@ -158,14 +158,6 @@ def test_claude_detect_spinner_glyph_in_welcome_banner_is_not_working() raises:
     assert_equal(Int(detect_claude_state(lines)), Int(CLAUDE_CLEAN))
 
 
-def test_claude_detect_welcome_banner_returns_clean() raises:
-    var lines = List[String]()
-    lines.append(String("✻ Welcome to Claude Code!"))
-    lines.append(String("  /help for help, /status for your current setup"))
-    lines.append(String("  cwd: /Users/dev/proj"))
-    assert_equal(Int(detect_claude_state(lines)), Int(CLAUDE_CLEAN))
-
-
 def test_claude_detect_mascot_version_banner_returns_clean() raises:
     # Recent Claude Code builds drop the ``Welcome to Claude Code`` line
     # and print only the quadrant-block mascot plus a ``Claude Code
@@ -1249,8 +1241,7 @@ def test_file_indexer_ignored_mode_skips_directory_entries() raises:
     init.append(String("-q"))
     init.append(root)
     var cap = capture_command(init)
-    if Int(cap.status) != 0:
-        return  # no git available
+    assert_equal(Int(cap.status), 0)
     var nm = join_path(root, String("node_modules"))
     _ = external_call["mkdir", Int32](
         (nm + String("\0")).unsafe_ptr(), Int32(0o755),
@@ -1317,8 +1308,7 @@ def test_file_indexer_drains_full_stream_to_eof() raises:
     init.append(String("-q"))
     init.append(root)
     var cap = capture_command(init)
-    if Int(cap.status) != 0:
-        return  # no git available
+    assert_equal(Int(cap.status), 0)
     # ~1600 files under a long-named dir so the NUL stream comfortably
     # exceeds a 64 KiB pipe buffer (avg path ~55 bytes ⇒ ~88 KiB). One
     # `sh` invocation keeps repo creation cheap.
@@ -1331,13 +1321,7 @@ def test_file_indexer_drains_full_stream_to_eof() raises:
         + String(" && for i in $(seq 1 1600); do : > ")
         + sub + String("/source_file_number_$i.txt; done")
     )
-    if Int(capture_command(mk).status) != 0:
-        var rm0 = List[String]()
-        rm0.append(String("rm"))
-        rm0.append(String("-rf"))
-        rm0.append(root)
-        _ = capture_command(rm0)
-        return
+    assert_equal(Int(capture_command(mk).status), 0)
     var expected = 1600
 
     var ok = True
@@ -1386,8 +1370,7 @@ def test_file_indexer_returns_its_pipes_on_every_path() raises:
     init.append(String("-q"))
     init.append(root)
     var cap = capture_command(init)
-    if Int(cap.status) != 0:
-        return  # no git available
+    assert_equal(Int(cap.status), 0)
     assert_true(write_file(join_path(root, String("a.txt")), String("hi\n")))
 
     # Warm once: the first spawn can open lazily-initialised state.
@@ -1603,10 +1586,7 @@ def test_apply_language_overrides_replaces_candidates() raises:
     list verbatim and preserves the built-in's ``file_types`` (we only
     override what the user explicitly chose)."""
     var specs = built_in_servers()
-    if catalog_by_language(specs, String("python")) < 0:
-        # Bundled JSON missing — skip rather than fail; the unit test
-        # for built_in_servers handles that case.
-        return
+    assert_true(catalog_by_language(specs, String("python")) >= 0)
     var argvs = List[List[String]]()
     var argv = List[String]()
     argv.append(String("my-pyright"))

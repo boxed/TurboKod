@@ -175,13 +175,8 @@ struct _Fixture:
         assert_true(write_file(self.file_b, String("y = 2\n")))
 
 
-def _have_python() -> Bool:
-    return len(which(String("python3")).as_bytes()) > 0
-
 
 def test_second_window_joins_the_running_server() raises:
-    if not _have_python():
-        return
     var f = _Fixture(String("join"))
     var argv = _mock_argv(String("shared_multiroot.json"), f.log)
     var a = LspManager()
@@ -209,8 +204,6 @@ def test_second_window_joins_the_running_server() raises:
 
 
 def test_each_window_gets_the_diagnostics_and_replies_for_its_own_files() raises:
-    if not _have_python():
-        return
     var f = _Fixture(String("route"))
     var argv = _mock_argv(String("shared_multiroot.json"), f.log)
     var a = LspManager()
@@ -237,8 +230,6 @@ def test_each_window_gets_the_diagnostics_and_replies_for_its_own_files() raises
 
 
 def test_capability_registrations_reach_every_window_and_are_answered_once() raises:
-    if not _have_python():
-        return
     var f = _Fixture(String("register"))
     var argv = _mock_argv(String("shared_multiroot.json"), f.log)
     var a = LspManager()
@@ -271,8 +262,6 @@ def test_capability_registrations_reach_every_window_and_are_answered_once() rai
 
 
 def test_closing_one_window_leaves_the_server_running_for_the_other() raises:
-    if not _have_python():
-        return
     var f = _Fixture(String("close"))
     var argv = _mock_argv(String("shared_multiroot.json"), f.log)
     var a = LspManager()
@@ -314,8 +303,6 @@ def test_closing_one_window_leaves_the_server_running_for_the_other() raises:
 def test_workspace_symbols_leave_out_other_windows_projects() raises:
     """A shared server searches every folder; each window sees its own
     project's symbols plus library ones, never another project's."""
-    if not _have_python():
-        return
     var f = _Fixture(String("wssym"))
     var argv = _mock_argv(String("shared_multiroot.json"), f.log)
     var a = LspManager()
@@ -357,8 +344,6 @@ def test_pop_ups_reach_the_window_they_are_about() raises:
     """``showMessage`` naming a project goes to that project's window; one
     naming none goes to every window. ``showMessageRequest`` (one answer)
     goes to the window it names, else the one the user is working in."""
-    if not _have_python():
-        return
     var f = _Fixture(String("popups"))
     var argv = _mock_argv(String("shared_messages.json"), f.log)
     var a = LspManager()
@@ -394,8 +379,6 @@ def test_pop_ups_reach_the_window_they_are_about() raises:
 
 
 def test_a_server_without_multi_root_gets_one_process_per_window() raises:
-    if not _have_python():
-        return
     var f = _Fixture(String("fallback"))
     # Advertises no workspace-folder support.
     var argv = _mock_argv(String("shapes_hover_variants.json"), f.log)
@@ -413,8 +396,6 @@ def test_a_server_without_multi_root_gets_one_process_per_window() raises:
 
 
 def test_restart_spawns_a_fresh_server_instead_of_joining() raises:
-    if not _have_python():
-        return
     var f = _Fixture(String("fresh"))
     var argv = _mock_argv(String("shared_multiroot.json"), f.log)
     var a = LspManager()
@@ -431,8 +412,6 @@ def test_restart_spawns_a_fresh_server_instead_of_joining() raises:
 
 
 def test_without_a_pool_every_manager_keeps_a_private_server() raises:
-    if not _have_python():
-        return
     var f = _Fixture(String("nopool"))
     var argv = _mock_argv(String("shared_multiroot.json"), f.log)
     var a = LspManager()

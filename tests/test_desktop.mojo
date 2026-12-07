@@ -51,7 +51,10 @@ from turbokod.lsp_dispatch import (
     TextEditEntry, _path_to_uri,
 )
 from turbokod.lsp import LspProcess
-from turbokod.posix import close_fd, kill_pid, realpath, sleep_ms, which
+from turbokod.grammar_install import DownloadableGrammar
+from turbokod.posix import (
+    close_fd, getenv_value, kill_pid, realpath, setenv_value, sleep_ms,
+)
 from turbokod.project_grammars import GrammarOverride
 from turbokod.config import (
     MAX_FONT_SIZE, MIN_FONT_SIZE, OnSaveAction, WRAP_SOFT
@@ -2468,8 +2471,9 @@ def test_session_per_user_path() raises:
     _ = external_call["mkdir", Int32](
         (root + String("\0")).unsafe_ptr(), Int32(0o755),
     )
-    var user_env = String("USER=carol_test\0")
-    _ = external_call["putenv", Int32](user_env.unsafe_ptr())
+    # A predictable directory name; ``setenv`` copies, unlike ``putenv``.
+    var old_user = getenv_value(String("USER"))
+    _ = setenv_value(String("USER"), String("carol_test"))
     var s = Session()
     var w = SessionWindow()
     w.path = String("main.py")
@@ -2485,6 +2489,7 @@ def test_session_per_user_path() raises:
     _ = external_call["system", Int32](
         (String("rm -rf '") + root + String("'\0")).unsafe_ptr(),
     )
+    _ = setenv_value(String("USER"), old_user)
 
 
 def test_session_load_missing_returns_empty() raises:
@@ -2571,8 +2576,9 @@ def test_view_state_store_per_user_path() raises:
     _ = external_call["mkdir", Int32](
         (root + String("\0")).unsafe_ptr(), Int32(0o755),
     )
-    var user_env = String("USER=bob_test\0")
-    _ = external_call["putenv", Int32](user_env.unsafe_ptr())
+    # A predictable directory name; ``setenv`` copies, unlike ``putenv``.
+    var old_user = getenv_value(String("USER"))
+    _ = setenv_value(String("USER"), String("bob_test"))
     var views = List[StoredViewState]()
     views.append(StoredViewState(
         root + String("/main.py"), 12, 0, 0, 5,
@@ -2585,6 +2591,7 @@ def test_view_state_store_per_user_path() raises:
     _ = external_call["system", Int32](
         (String("rm -rf '") + root + String("'\0")).unsafe_ptr(),
     )
+    _ = setenv_value(String("USER"), old_user)
 
 
 def test_session_relative_path_round_trip() raises:
@@ -3222,15 +3229,18 @@ def test_desktop_snapshot_skips_untitled_windows() raises:
 
 
 def test_desktop_confirm_dialog_download_starts_grammar_install() raises:
-    """Smoke-test the wiring: typing a confirm dialog into the
-    grammar-install pending action and pressing 'y' must clear the
-    dialog and leave a grammar-install language recorded on the
-    desktop. Doesn't actually run curl — the desktop's
-    ``_start_grammar_install`` records the install only
-    after a successful ``InstallRunner.start``, which would normally
-    require a sub-process; checking that the pending state was
-    cleared is enough to verify the dispatch path."""
+    """Answering Download on the grammar-install confirm starts the
+    download (Cancel leaves exactly the same dialog state, so that alone
+    proves nothing). The catalog entry points at a local ``file://`` URL
+    so nothing goes over the network."""
     var d = Desktop()
+    var exts = List[String]()
+    exts.append(String("elm"))
+    d._grammar_specs.append(DownloadableGrammar(
+        String("elm"), exts^,
+        String("file://") + _temp_path(String("_no_such_grammar.json")),
+        String("Elm"),
+    ))
     d._pending_action = String("grammar:install")
     d._pending_arg = String("elm")
     d.confirm_dialog.open(String("Download Elm syntax grammar?"), String("Download"))
@@ -3238,11 +3248,13 @@ def test_desktop_confirm_dialog_download_starts_grammar_install() raises:
     _ = d.handle_event(
         Event.key_event(UInt32(ord("d"))), Rect(0, 0, 80, 24),
     )
-    # Dialog closed and pending action cleared regardless of whether
-    # the install spawn succeeded in this test environment.
     assert_false(d.confirm_dialog.active)
     assert_equal(d._pending_action, String(""))
     assert_equal(d._pending_arg, String(""))
+    assert_true(d.install_runner.is_active())
+    assert_equal(d._install_lang, String("elm"))
+    d.shutdown()
+    assert_false(d.install_runner.is_active())
 
 
 def test_desktop_shutdown_releases_its_libonig_handles() raises:
@@ -3403,10 +3415,6 @@ def test_shutdown_reaps_an_in_flight_on_save_child() raises:
     succeeds on a zombie, so its *failure* is what proves the reap
     happened rather than just a SIGTERM.
     """
-    var sh_info = stat_file(String("/bin/sh"))
-    if not sh_info.ok:
-        assert_true(True)
-        return
     var d = Desktop()
     var argv = List[String]()
     argv.append(String("/bin/sh"))
@@ -3477,9 +3485,6 @@ def test_find_symbol_falls_back_to_rg_before_the_index_is_ready() raises:
     """The safety net: a cold index must route to ``rg`` rather than
     return an empty list. This is what makes a staleness or build bug
     cost latency instead of results."""
-    if len(which(String("rg")).as_bytes()) == 0:
-        assert_true(True)
-        return
     var root = _temp_path(String("_fs_cold"))
     _rm_rf(root)
     _ensure_dir(root)
@@ -3536,9 +3541,6 @@ def test_find_symbol_rg_fallback_seeds_from_the_definition() raises:
     name is reported: rg's threads hand back files in arrival order, and
     the changelog mention used to win whenever it arrived first. The
     definition in source has to replace it however the rows arrive."""
-    if len(which(String("rg")).as_bytes()) == 0:
-        assert_true(True)
-        return
     var root = _temp_path(String("_fs_rg_seed"))
     _rm_rf(root)
     _ensure_dir(root + String("/pkg"))
@@ -3606,16 +3608,15 @@ def test_find_symbol_qualified_query_lists_and_jumps_to_class_members() raises:
     d.find_symbol.query.set_text(String("ActionChain.status"))
     d.find_symbol.query_dirty = True
     d._run_find_symbol_query()
-    if len(which(String("rg")).as_bytes()) > 0:
-        assert_true(d.find_symbol.runner.is_active())
-        var spins = 0
-        while d.find_symbol.runner.is_active() and spins < 500:
-            d.find_symbol.tick()
-            sleep_ms(10)
-            spins += 1
-        assert_equal(len(d.find_symbol.entries), 1)
-        assert_equal(d.find_symbol.entries[0].container, String("ActionChain"))
-        assert_equal(d.find_symbol.entries[0].line, 6)
+    assert_true(d.find_symbol.runner.is_active())
+    var spins = 0
+    while d.find_symbol.runner.is_active() and spins < 500:
+        d.find_symbol.tick()
+        sleep_ms(10)
+        spins += 1
+    assert_equal(len(d.find_symbol.entries), 1)
+    assert_equal(d.find_symbol.entries[0].container, String("ActionChain"))
+    assert_equal(d.find_symbol.entries[0].line, 6)
 
     # The index path gives the same answer once it's ready.
     var frames = 0
@@ -3750,17 +3751,22 @@ def test_shutdown_stops_the_search_subprocesses() raises:
     window closed mid-search used to leave it running with our three
     descriptors held, since ``shutdown`` never cancelled either runner.
     """
-    if len(which(String("rg")).as_bytes()) == 0:
-        assert_true(True)
-        return
+    var root = _temp_path(String("_shutdown_rg"))
+    _rm_rf(root)
+    _ensure_dir(root)
+    for i in range(50):
+        assert_true(write_file(
+            root + String("/m") + String(i) + String(".py"),
+            String("class Interface:\n    pass\n"),
+        ))
     var d = Desktop()
-    var root = String("/Users")
     assert_true(d.find_symbol.runner.start(String("interface"), root))
     assert_true(d.find_symbol.runner.is_active())
     var sym_pid = d.find_symbol.runner.stream.proc.pid
     d.shutdown()
     assert_false(d.find_symbol.runner.is_active())
     assert_true(Int(kill_pid(sym_pid, Int32(0))) != 0)
+    _rm_rf(root)
 
 
 def test_desktop_confirm_dialog_cancel_clears_pending_action() raises:

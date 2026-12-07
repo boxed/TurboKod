@@ -75,11 +75,9 @@ def test_status_poller_reports_branch_and_dirty() raises:
     var dir = _temp_path(String("_git_status_poll"))
     _rm_rf(dir)
     _ensure_dir(dir)
-    if _run_git(dir, string_list(
+    assert_equal(_run_git(dir, string_list(
         String("init"), String("-q"), String("-b"), String("trunk"),
-    )) != 0:
-        _rm_rf(dir)   # no git on PATH
-        return
+    )), 0)
     _ = _run_git(dir, string_list(
         String("config"), String("user.email"), String("t@example.com"),
     ))

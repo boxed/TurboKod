@@ -85,6 +85,7 @@ def test_tmux_panes_reattach() raises:
     closing the pane ends the session. Skipped without tmux; the server is
     the scratch $HOME's own (``setup_test_env`` sets ``TMUX_TMPDIR``)."""
     if not tmux_available():
+        print("SKIP: tmux is not installed")
         return
     # Never the user's server: ``setup_test_env`` moved TMUX_TMPDIR.
     assert_true(tmux_socket_path().startswith(_test_home()))
@@ -155,6 +156,7 @@ def test_tmux_panes_reattach_where_they_docked() raises:
     restart one that docked left comes back left and one that floated
     floats, though floating it made float the kind's default since. Skipped without tmux."""
     if not tmux_available():
+        print("SKIP: tmux is not installed")
         return
     var root = _temp_path(String("_tmux_dock"))
     _rm_rf(root)
@@ -212,6 +214,7 @@ def test_tmux_keeps_a_trailing_semicolon() raises:
     # tmux took a ";" ending an argument as the end of the command: a
     # startup command "echo x;" was kept, and typed, as "echo x"
     if not tmux_available():
+        print("SKIP: tmux is not installed")
         return
     assert_true(tmux_socket_path().startswith(_test_home()))
     var root = _temp_path(String("_tmux_semi"))
@@ -251,6 +254,7 @@ def test_tmux_commands_reach_only_their_own_session() raises:
     # a bare -t name falls back to the first session it starts: with
     # tk-gone gone, closing its pane killed tk-gone-2
     if not tmux_available():
+        print("SKIP: tmux is not installed")
         return
     assert_true(tmux_socket_path().startswith(_test_home()))
     prepare_tmux_socket_dir(tmux_socket_path())
@@ -282,6 +286,7 @@ def test_tmux_run_pane() raises:
     dead pane stays (with its output) across a project close/reopen, and
     Restart runs it again in the same session."""
     if not tmux_available():
+        print("SKIP: tmux is not installed")
         return
     assert_true(tmux_socket_path().startswith(_test_home()))
     var root = _temp_path(String("_tmux_run"))
@@ -340,6 +345,7 @@ def test_tmux_run_stop_and_restart() raises:
     Restart runs it again, and the previous run's exit line on screen isn't
     taken for this run's."""
     if not tmux_available():
+        print("SKIP: tmux is not installed")
         return
     var root = _temp_path(String("_tmux_stop"))
     _rm_rf(root)
@@ -385,6 +391,7 @@ def test_tmux_test_run() raises:
     restart of the app (a project close/reopen) re-attaches the pane as a
     test run, and a target's run and Stop leave the tests alone."""
     if not tmux_available():
+        print("SKIP: tmux is not installed")
         return
     var root = _temp_path(String("_tmux_tests"))
     _rm_rf(root)
@@ -456,6 +463,7 @@ def test_tmux_selection_outgrows_the_view() raises:
     history keeps what it had, and a click up there waits for its
     Shift+click at the bottom."""
     if not tmux_available():
+        print("SKIP: tmux is not installed")
         return
     var root = _temp_path(String("_tmux_select"))
     _rm_rf(root)
@@ -578,6 +586,7 @@ def test_tmux_pane_scrolls_and_selects_itself() raises:
     release, a ``[0/123]`` indicator) never starts. The bar shows at the
     bottom too, in a column of its own."""
     if not tmux_available():
+        print("SKIP: tmux is not installed")
         return
     var root = _temp_path(String("_tmux_scroll"))
     _rm_rf(root)

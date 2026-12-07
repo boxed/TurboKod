@@ -30,6 +30,8 @@ from turbokod.pty import PtyProcess
 from turbokod.terminal_pane import TerminalPane
 from turbokod.vt import Vt
 
+from support import setup_test_env
+
 
 def _drain_until_exit(mut pty: PtyProcess, mut vt: Vt, deadline_ms: Int):
     """Pump bytes off ``pty.master_fd`` into ``vt`` until the child
@@ -348,4 +350,5 @@ def test_terminal_pane_reclaims_the_pty_when_the_shell_exits() raises:
 
 
 def main() raises:
+    setup_test_env()
     TestSuite.discover_tests[__functions_in_module()]().run()

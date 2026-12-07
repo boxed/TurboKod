@@ -166,9 +166,7 @@ def test_desktop_names_review_changesets_names_and_context() raises:
     var dir = _temp_path(String("_review_names"))
     _rm_rf(dir)
     _ensure_dir(dir)
-    if _run_git(dir, string_list(String("init"), String("-q"))) != 0:
-        _rm_rf(dir)
-        return
+    assert_equal(_run_git(dir, string_list(String("init"), String("-q"))), 0)
     _ = _run_git(dir, string_list(
         String("config"), String("user.email"), String("test@example.com"),
     ))

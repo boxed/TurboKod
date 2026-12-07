@@ -575,9 +575,12 @@ def test_compaction_preserves_every_live_entry() raises:
         assert_equal(hits[0].name, want)
         assert_equal(hits[0].path,
                      root + String("/f") + String(f) + String(".py"))
-    assert_true(_has(idx.search(String("churn_11"), 50),
-                     String("churn_11")))
-    assert_equal(len(idx.search(String("churn_0 "), 50)), 0)
+    # Only the live generation is left: the eleven retired ones went
+    # with the compaction.
+    var churn = idx.search(String("churn_"), 50)
+    assert_equal(len(churn), 1)
+    assert_equal(churn[0].name, String("churn_11"))
+    assert_equal(idx.dead_bytes, 0)
     _rm_rf(root)
 
 

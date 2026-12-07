@@ -32,7 +32,7 @@ from turbokod.desktop import Desktop
 from turbokod.file_io import delete_path, read_file, stat_file, write_file
 from turbokod.json import JsonValue, json_get_string, parse_json
 from turbokod.lsp_dispatch import (
-    CompletionItem, Diagnostic, LspManager, uri_to_path,
+    CompletionItem, DefinitionResolved, Diagnostic, LspManager, uri_to_path,
 )
 from turbokod.string_utils import split_lines_no_trailing
 from turbokod.lsp_position import (
@@ -63,16 +63,11 @@ def _scenario_path(name: String) -> String:
 
 def _start_mock(
     mut m: LspManager, scenario: String, root: String, log_path: String,
-) raises -> Bool:
-    """Spawn the mock with ``scenario`` and pump until READY.
-
-    Returns False when python3 isn't available (the suite then skips rather
-    than failing on a machine without it — same convention as the
-    real-server tests in ``test_lsp.mojo``).
-    """
+) raises:
+    """Spawn the mock with ``scenario`` and pump until READY."""
     var py = which(String("python3"))
     if len(py.as_bytes()) == 0:
-        return False
+        raise Error("python3 is not on PATH")
     # Scenario + log go on argv, not the environment: ``LspProcess.spawn``
     # forwards an *allowlist* of parent env vars, so anything test-specific
     # never reaches the child.
@@ -95,7 +90,7 @@ def _start_mock(
     for _ in range(200):
         _ = m.tick()
         if m.is_ready():
-            return True
+            return
         if m.is_failed():
             raise Error(
                 String("mock failed during handshake: ") + m.failure_reason,
@@ -113,6 +108,19 @@ def _pump(mut m: LspManager, rounds: Int = 60):
     for _ in range(rounds):
         _ = m.tick()
         _ = external_call["usleep", Int32](UInt32(5_000))
+
+
+def _pump_definition(
+    mut m: LspManager, rounds: Int = 60,
+) -> Optional[DefinitionResolved]:
+    """``_pump`` for a definition request: the resolved target comes out
+    of whichever ``tick`` drained the reply, so keep it."""
+    for _ in range(rounds):
+        var got = m.tick()
+        if got:
+            return got
+        _ = external_call["usleep", Int32](UInt32(5_000))
+    return Optional[DefinitionResolved]()
 
 
 def _log_messages(path: String) raises -> List[JsonValue]:
@@ -320,8 +328,7 @@ def test_server_without_negotiation_gets_utf16_columns_converted() raises:
     var log = dir + String("/requests.jsonl")
 
     var m = LspManager()
-    if not _start_mock(m, String("utf16_no_negotiation.json"), dir, log):
-        return
+    _start_mock(m, String("utf16_no_negotiation.json"), dir, log)
     assert_equal(m.position_encoding(), String("utf-16"))
 
     # --- inbound: publishDiagnostics ranges arrive in units ---
@@ -366,8 +373,7 @@ def test_server_negotiating_utf8_passes_columns_through() raises:
     var log = dir + String("/requests.jsonl")
 
     var m = LspManager()
-    if not _start_mock(m, String("utf8_negotiated.json"), dir, log):
-        return
+    _start_mock(m, String("utf8_negotiated.json"), dir, log)
     assert_equal(m.position_encoding(), String("utf-8"))
 
     m.notify_opened(path, text)
@@ -401,8 +407,7 @@ def test_utf16_conversion_reaches_references_and_workspace_edits() raises:
     assert_true(write_file(path, text))
 
     var m = LspManager()
-    if not _start_mock(m, String("utf16_no_negotiation.json"), dir, String("")):
-        return
+    _start_mock(m, String("utf16_no_negotiation.json"), dir, String(""))
     m.notify_opened(path, text)
     _pump(m)
     _ = m.take_diagnostics_for(path)
@@ -474,20 +479,16 @@ def test_spec_shape_definition_accepts_every_variant() raises:
     var text = _emdash_buffer()
     assert_true(write_file(path, text))
     var m = LspManager()
-    if not _start_mock(
+    _start_mock(
         m, String("shapes_definition_variants.json"), dir, String(""),
-    ):
-        return
+    )
 
     # Location (a bare object).
     assert_true(m.request_definition(path, 1, 17, String("target"), text))
-    _pump(m)
-    var one = m.tick()
-    var got_bare = Bool(one)
-    if not got_bare:
-        # The resolved target surfaces from whichever tick drained it.
-        got_bare = not m.last_empty()
-    assert_true(got_bare)
+    var bare = _pump_definition(m)
+    assert_true(Bool(bare))
+    assert_equal(bare.value().line, 1)
+    assert_equal(bare.value().character, 17)
 
     # Location[] — via typeDefinition, which shares the parse path.
     assert_true(m.request_navigation(
@@ -535,10 +536,9 @@ def test_library_probe_parks_word_and_location() raises:
     var text = _emdash_buffer()
     assert_true(write_file(path, text))
     var m = LspManager()
-    if not _start_mock(
+    _start_mock(
         m, String("shapes_definition_variants.json"), dir, String(""),
-    ):
-        return
+    )
     assert_true(m.request_library_probe(
         path, 1, 17, String("target"), text, 1, 2,
     ))
@@ -575,8 +575,7 @@ def test_spec_shape_hover_markup_content() raises:
     var text = _emdash_buffer()
     assert_true(write_file(path, text))
     var m = LspManager()
-    if not _start_mock(m, String("shapes_hover_variants.json"), dir, String("")):
-        return
+    _start_mock(m, String("shapes_hover_variants.json"), dir, String(""))
     assert_true(m.request_hover(path, 1, 17, text))
     _pump(m)
     assert_equal(m.take_hover_text(), String("markup content"))
@@ -591,10 +590,9 @@ def test_spec_shape_hover_bare_string() raises:
     var text = _emdash_buffer()
     assert_true(write_file(path, text))
     var m = LspManager()
-    if not _start_mock(
+    _start_mock(
         m, String("shapes_hover_bare_string.json"), dir, String(""),
-    ):
-        return
+    )
     assert_true(m.request_hover(path, 1, 17, text))
     _pump(m)
     assert_equal(m.take_hover_text(), String("a bare string"))
@@ -611,10 +609,9 @@ def test_spec_shape_hover_marked_string_array() raises:
     var text = _emdash_buffer()
     assert_true(write_file(path, text))
     var m = LspManager()
-    if not _start_mock(
+    _start_mock(
         m, String("shapes_hover_marked_string.json"), dir, String(""),
-    ):
-        return
+    )
     assert_true(m.request_hover(path, 1, 17, text))
     _pump(m)
     var hover = m.take_hover_text()
@@ -636,10 +633,9 @@ def test_spec_shape_completion_list_and_item_variants() raises:
     var text = _emdash_buffer()
     assert_true(write_file(path, text))
     var m = LspManager()
-    if not _start_mock(
+    _start_mock(
         m, String("shapes_completion_list.json"), dir, String(""),
-    ):
-        return
+    )
     assert_true(m.request_completion(path, 1, 17, text, True))
     _pump(m)
     var items = m.take_completions()
@@ -687,10 +683,9 @@ def test_adversarial_wrong_types_degrade_without_crashing() raises:
     var text = _emdash_buffer()
     assert_true(write_file(path, text))
     var m = LspManager()
-    if not _start_mock(
+    _start_mock(
         m, String("adversarial_wrong_types.json"), dir, String(""),
-    ):
-        return
+    )
     m.notify_opened(path, text)
     _pump(m)
 
@@ -771,10 +766,9 @@ def test_adversarial_null_results_read_as_answered_not_pending() raises:
     var text = _emdash_buffer()
     assert_true(write_file(path, text))
     var m = LspManager()
-    if not _start_mock(
+    _start_mock(
         m, String("adversarial_null_results.json"), dir, String(""),
-    ):
-        return
+    )
     m.notify_opened(path, text)
     _pump(m)
     assert_equal(len(m.take_diagnostics_for(path)), 0)
@@ -816,10 +810,9 @@ def test_adversarial_out_of_range_positions_clamp() raises:
     var text = _emdash_buffer()
     assert_true(write_file(path, text))
     var m = LspManager()
-    if not _start_mock(
+    _start_mock(
         m, String("adversarial_out_of_range.json"), dir, String(""),
-    ):
-        return
+    )
     assert_equal(m.position_encoding(), String("utf-16"))
     m.notify_opened(path, text)
     _pump(m)
@@ -859,15 +852,16 @@ def test_adversarial_framing_split_frames_and_garbage() raises:
     var text = _emdash_buffer()
     assert_true(write_file(path, text))
     var m = LspManager()
-    if not _start_mock(
+    _start_mock(
         m, String("adversarial_framing.json"), dir, String(""),
-    ):
-        return
+    )
 
     # A frame delivered in two writes must reassemble, not tear.
     assert_true(m.request_definition(path, 1, 17, String("target"), text))
-    _pump(m, 120)
-    assert_false(m.last_empty())
+    var split = _pump_definition(m, 120)
+    assert_true(Bool(split))
+    assert_equal(split.value().line, 1)
+    assert_equal(split.value().character, 17)
 
     # A non-JSON body must be dropped without killing the session.
     assert_true(m.request_references(path, 1, 17, String("target"), text))
@@ -903,10 +897,9 @@ def test_adversarial_server_requests_are_position_converted() raises:
     var text = _emdash_buffer()
     assert_true(write_file(path, text))
     var m = LspManager()
-    if not _start_mock(
+    _start_mock(
         m, String("adversarial_server_requests.json"), dir, String(""),
-    ):
-        return
+    )
     assert_equal(m.position_encoding(), String("utf-16"))
     m.notify_opened(path, text)
     _pump(m)
@@ -948,10 +941,9 @@ def test_workspace_edit_document_changes_is_parsed_and_converted() raises:
     var text = _emdash_buffer()
     assert_true(write_file(path, text))
     var m = LspManager()
-    if not _start_mock(
+    _start_mock(
         m, String("shapes_document_changes.json"), dir, String(""),
-    ):
-        return
+    )
     m.notify_opened(path, text)
     _pump(m)
     var groups = m.take_applyedit()
@@ -987,10 +979,9 @@ def test_workspace_edit_with_file_operations_is_refused_whole() raises:
     var text = _emdash_buffer()
     assert_true(write_file(path, text))
     var m = LspManager()
-    if not _start_mock(
+    _start_mock(
         m, String("gaps_resource_operations.json"), dir, String(""),
-    ):
-        return
+    )
     m.notify_opened(path, text)
     _pump(m)
     # The text edit in the same array must NOT come through on its own.
@@ -1017,8 +1008,7 @@ def test_shutdown_performs_the_spec_handshake() raises:
     assert_true(write_file(path, text))
     var log = dir + String("/requests.jsonl")
     var m = LspManager()
-    if not _start_mock(m, String("utf8_negotiated.json"), dir, log):
-        return
+    _start_mock(m, String("utf8_negotiated.json"), dir, log)
     m.notify_opened(path, text)
     _pump(m, 20)
     m.shutdown()
@@ -1061,8 +1051,7 @@ def test_begin_shutdown_returns_immediately_and_polls_to_done() raises:
     assert_true(write_file(path, text))
     var log = dir + String("/requests.jsonl")
     var m = LspManager()
-    if not _start_mock(m, String("utf8_negotiated.json"), dir, log):
-        return
+    _start_mock(m, String("utf8_negotiated.json"), dir, log)
     m.notify_opened(path, text)
     _pump(m, 20)
 
@@ -1117,8 +1106,7 @@ def test_shutdown_poll_bounds_a_server_that_never_answers() raises:
     var text = _emdash_buffer()
     assert_true(write_file(path, text))
     var m = LspManager()
-    if not _start_mock(m, String("shutdown_ignored.json"), dir, String("")):
-        return
+    _start_mock(m, String("shutdown_ignored.json"), dir, String(""))
     m.begin_shutdown()
     assert_true(m.is_closing())
     # Must NOT report done immediately — that would mean the handshake was
@@ -1152,8 +1140,7 @@ def test_shutdown_is_idempotent_and_survives_a_dead_server() raises:
     var text = _emdash_buffer()
     assert_true(write_file(path, text))
     var m = LspManager()
-    if not _start_mock(m, String("utf8_negotiated.json"), dir, String("")):
-        return
+    _start_mock(m, String("utf8_negotiated.json"), dir, String(""))
     m.shutdown()
     var started = monotonic_ms()
     m.shutdown()
@@ -1184,8 +1171,7 @@ def test_server_refresh_requests_are_answered_and_raise_a_flag() raises:
     var text = _emdash_buffer()
     assert_true(write_file(path, text))
     var m = LspManager()
-    if not _start_mock(m, String("refresh_requests.json"), dir, String("")):
-        return
+    _start_mock(m, String("refresh_requests.json"), dir, String(""))
     m.notify_opened(path, text)
     _pump(m)
     # Both flags raised, each consumed exactly once.
@@ -1220,10 +1206,9 @@ def test_code_action_resolve_fills_in_the_withheld_edit() raises:
     var text = _emdash_buffer()
     assert_true(write_file(path, text))
     var m = LspManager()
-    if not _start_mock(
+    _start_mock(
         m, String("resolve_code_actions.json"), dir, String(""),
-    ):
-        return
+    )
     assert_true(m.server_supports_code_action_resolve())
     var probe = Diagnostic(
         0, 0, 0, 3, 1, String("probe"), String("mock"), String("c"),
@@ -1270,10 +1255,9 @@ def test_code_action_resolve_that_never_answers_still_settles() raises:
     var text = _emdash_buffer()
     assert_true(write_file(path, text))
     var m = LspManager()
-    if not _start_mock(
+    _start_mock(
         m, String("resolve_code_actions_hangs.json"), dir, String(""),
-    ):
-        return
+    )
     var probe = Diagnostic(
         0, 0, 0, 3, 1, String("probe"), String("mock"), String("c"),
     )
@@ -1323,8 +1307,7 @@ def test_find_symbol_settles_when_a_server_never_answers() raises:
         "    return a + b\n"
     ))
     var m = LspManager()
-    if not _start_mock(m, String("workspace_symbol_hangs.json"), dir, String("")):
-        return
+    _start_mock(m, String("workspace_symbol_hangs.json"), dir, String(""))
     var d = Desktop()
     d.project = Optional[String](dir)
     d.lsp_managers.append(m^)
@@ -1373,8 +1356,7 @@ def test_find_symbol_stops_waiting_on_a_server_that_failed() raises:
         "    return 1\n"
     ))
     var m = LspManager()
-    if not _start_mock(m, String("workspace_symbol_hangs.json"), dir, String("")):
-        return
+    _start_mock(m, String("workspace_symbol_hangs.json"), dir, String(""))
     var d = Desktop()
     d.project = Optional[String](dir)
     d.lsp_managers.append(m^)
@@ -1411,8 +1393,7 @@ def test_a_silent_server_is_reported_as_not_responding() raises:
     var dir = _symbol_project(String("_unresponsive"), text)
     var path = dir + String("/mod.py")
     var m = LspManager()
-    if not _start_mock(m, String("workspace_symbol_hangs.json"), dir, String("")):
-        return
+    _start_mock(m, String("workspace_symbol_hangs.json"), dir, String(""))
     # Idle, nothing asked: not unresponsive however long it stays quiet.
     m._last_rx_ms -= 60_000
     assert_equal(m.unresponsive_secs(), -1)
@@ -1504,8 +1485,7 @@ def test_a_server_silent_for_a_minute_is_restarted_then_stopped() raises:
         String("_watchdog"), String("def quiet_symbol():\n    return 1\n"),
     )
     var m = LspManager()
-    if not _start_mock(m, String("workspace_symbol_hangs.json"), dir, String("")):
-        return
+    _start_mock(m, String("workspace_symbol_hangs.json"), dir, String(""))
     var d = Desktop()
     d.project = Optional[String](dir)
     d.lsp_managers.append(m^)
@@ -1572,8 +1552,7 @@ def test_a_restarted_server_that_never_comes_up_is_stopped() raises:
         String("_watchdog_init"), String("def quiet_symbol():\n    return 1\n"),
     )
     var m = LspManager()
-    if not _start_mock(m, String("workspace_symbol_hangs.json"), dir, String("")):
-        return
+    _start_mock(m, String("workspace_symbol_hangs.json"), dir, String(""))
     var d = Desktop()
     d.project = Optional[String](dir)
     d.lsp_managers.append(m^)
@@ -1624,8 +1603,7 @@ def test_a_superseded_request_is_cancelled() raises:
     assert_true(write_file(path, text))
     var log = dir + String("/requests.jsonl")
     var m = LspManager()
-    if not _start_mock(m, String("superseded_requests.json"), dir, log):
-        return
+    _start_mock(m, String("superseded_requests.json"), dir, log)
     for _ in range(2):
         assert_true(m.request_rename(path, 0, 0, String("b"), text))
         assert_true(m.request_navigation(
@@ -1678,10 +1656,9 @@ def test_document_link_resolve_fills_in_a_deferred_target() raises:
     var text = _emdash_buffer()
     assert_true(write_file(path, text))
     var m = LspManager()
-    if not _start_mock(
+    _start_mock(
         m, String("resolve_document_links.json"), dir, String(""),
-    ):
-        return
+    )
     assert_true(m.server_supports_document_link_resolve())
     assert_true(m.request_document_links(path, text))
     _pump(m)
@@ -1714,8 +1691,7 @@ def test_file_rename_and_delete_notify_the_server() raises:
     assert_true(write_file(path, text))
     var log = dir + String("/requests.jsonl")
     var m = LspManager()
-    if not _start_mock(m, String("file_operations.json"), dir, log):
-        return
+    _start_mock(m, String("file_operations.json"), dir, log)
     assert_true(m.server_wants_did_rename())
     assert_true(m.server_wants_did_delete())
 
@@ -1760,8 +1736,7 @@ def test_file_operations_are_silent_when_the_server_opts_out() raises:
     assert_true(write_file(path, text))
     var log = dir + String("/requests.jsonl")
     var m = LspManager()
-    if not _start_mock(m, String("utf8_negotiated.json"), dir, log):
-        return
+    _start_mock(m, String("utf8_negotiated.json"), dir, log)
     assert_false(m.server_wants_did_rename())
     assert_false(m.server_wants_did_delete())
     m.notify_did_rename_files(path, dir + String("/x.py"))
@@ -1791,8 +1766,7 @@ def test_retiring_a_server_leaves_the_list_at_once_and_drains_later() raises:
     """
     var dir = _scratch_dir(String("retire"))
     var m = LspManager()
-    if not _start_mock(m, String("shutdown_ignored.json"), dir, String("")):
-        return
+    _start_mock(m, String("shutdown_ignored.json"), dir, String(""))
 
     var d = Desktop()
     d.lsp_managers.append(m^)
@@ -1826,8 +1800,7 @@ def test_close_project_retires_the_projects_language_servers() raises:
     project and be handed the next project's files."""
     var dir = _scratch_dir(String("close_project"))
     var m = LspManager()
-    if not _start_mock(m, String("shutdown_ignored.json"), dir, String("")):
-        return
+    _start_mock(m, String("shutdown_ignored.json"), dir, String(""))
 
     var d = Desktop()
     d.detect_project_from(String("examples/hello.mojo"))

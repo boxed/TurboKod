@@ -25,9 +25,7 @@ from turbokod.editor import Editor
 from turbokod.file_io import read_file, write_file
 from turbokod.onig import OnigRegex, onig_global_init, onig_tracked_count
 from turbokod.project import find_in_project, replace_in_project
-from turbokod.quick_open import (
-    quick_open_match, quick_open_match_parts, split_query_parts,
-)
+from turbokod.quick_open import quick_open_match
 from turbokod.search_options import (
     LineSearcher, SearchOptions, SearcherCache,
 )
@@ -660,37 +658,16 @@ def test_project_search_does_not_strand_its_regex() raises:
 # --- quick open ------------------------------------------------------------
 
 
-def test_quick_open_match_parts_matches_the_unhoisted_form() raises:
-    """``split_query_parts`` + ``quick_open_match_parts`` is what the
-    per-keystroke filter calls now; it must agree with the original
-    single-shot ``quick_open_match`` on every input."""
-    var paths = List[String]()
-    paths.append(String("src/turbokod/cell.mojo"))
-    paths.append(String("src/turbokod/Case_Fold.mojo"))
-    paths.append(String("myapp/homepage/cms/migrations/0003_snippet.py"))
-    paths.append(String(""))
-    paths.append(String("README.md"))
-    var queries = List[String]()
-    queries.append(String(""))
-    queries.append(String("k/c"))
-    queries.append(String("k c"))
-    queries.append(String("km/"))
-    queries.append(String("CASE"))
-    queries.append(String("case_fold"))
-    queries.append(String("pro/views"))
-    queries.append(String("  "))
-    for p in range(len(paths)):
-        for q in range(len(queries)):
-            var parts = split_query_parts(queries[q])
-            assert_equal(
-                quick_open_match_parts(paths[p], parts),
-                quick_open_match(paths[p], queries[q]),
-            )
-    # Spot-check the documented examples.
+def test_quick_open_match_documented_examples() raises:
+    """The examples ``quick_open_match``'s docstring walks through."""
     var path = String("src/turbokod/cell.mojo")
     assert_true(quick_open_match(path, String("k/c")))
     assert_true(quick_open_match(path, String("k c")))
     assert_false(quick_open_match(path, String("km/")))
+    assert_false(quick_open_match(
+        String("myapp/homepage/cms/migrations/0003_snippet_preview_values.py"),
+        String("pro/views"),
+    ))
 
 
 def main() raises:

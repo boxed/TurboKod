@@ -1062,38 +1062,54 @@ def test_lsp_log_message_capture() raises:
     assert_equal(mgr.captured_log(), String("[E] boom\n[I] fyi\n"))
 
 
-def test_lsp_message_request_accessors() raises:
-    """The parked showMessageRequest surface (message + action titles) is
-    readable so the host can drive the modal; actions are returned by copy."""
+def _server_request(mut mgr: LspManager, json: String) raises:
+    """Hand ``mgr`` a server→client request as the transport would."""
+    mgr._reply_muted = True                 # no process to answer to
+    mgr._handle_server_request(classify_message(parse_json(json)))
+
+
+def test_lsp_message_request_is_parked_for_the_host() raises:
+    """A ``window/showMessageRequest`` with actions is parked (message +
+    action titles) for the host's modal; one without actions is just a
+    message."""
     var mgr = LspManager()
-    assert_true(not mgr.has_message_request())
-    mgr._msgreq_pending = True
-    mgr._msgreq_message = String("Reload window?")
-    var acts = List[String]()
-    acts.append(String("Reload"))
-    acts.append(String("Later"))
-    mgr._msgreq_actions = acts^
+    assert_false(mgr.has_message_request())
+    _server_request(mgr, String(
+        "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"window/showMessageRequest\","
+        "\"params\":{\"type\":3,\"message\":\"Reload window?\","
+        "\"actions\":[{\"title\":\"Reload\"},{\"title\":\"Later\"}]}}"
+    ))
     assert_true(mgr.has_message_request())
     assert_equal(mgr.message_request_text(), String("Reload window?"))
-    assert_equal(len(mgr.message_request_actions()), 2)
-    assert_equal(mgr.message_request_actions()[0], String("Reload"))
+    var acts = mgr.message_request_actions()
+    assert_equal(len(acts), 2)
+    assert_equal(acts[0], String("Reload"))
+    assert_equal(acts[1], String("Later"))
+    var plain = LspManager()
+    _server_request(plain, String(
+        "{\"jsonrpc\":\"2.0\",\"id\":8,\"method\":\"window/showMessageRequest\","
+        "\"params\":{\"type\":3,\"message\":\"hello\"}}"
+    ))
+    assert_false(plain.has_message_request())
 
 
-def test_lsp_show_document_accessors() raises:
-    """The parked showDocument request exposes the target; a file:// uri
-    converts to a filesystem path, external uris are flagged."""
+def test_lsp_show_document_is_parked_for_the_host() raises:
+    """A ``window/showDocument`` is parked for the host: a file:// uri
+    becomes a path and the selection's start line comes along."""
     var mgr = LspManager()
-    assert_true(not mgr.has_show_document())
-    mgr._show_doc_pending = True
-    mgr._show_doc_uri = String("file:///tmp/x.py")
-    mgr._show_doc_external = False
-    mgr._show_doc_line = 4
+    assert_false(mgr.has_show_document())
+    _server_request(mgr, String(
+        "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"window/showDocument\","
+        "\"params\":{\"uri\":\"file:///tmp/x.py\",\"selection\":"
+        "{\"start\":{\"line\":4,\"character\":0},"
+        "\"end\":{\"line\":4,\"character\":0}}}}"
+    ))
     assert_true(mgr.has_show_document())
     assert_equal(mgr.show_document_path(), String("/tmp/x.py"))
     assert_equal(mgr.show_document_line(), 4)
-    assert_true(not mgr.show_document_external())
+    assert_false(mgr.show_document_external())
     mgr.clear_show_document()
-    assert_true(not mgr.has_show_document())
+    assert_false(mgr.has_show_document())
 
 
 def test_lsp_server_wants_did_create() raises:
@@ -1765,10 +1781,6 @@ def test_lsp_diagnostics_inflight_tracking() raises:
 
 def test_lsp_subprocess_round_trip_via_cat() raises:
     """End-to-end pipe + framer test using ``/bin/cat``."""
-    var cat_info = stat_file(String("/bin/cat"))
-    if not cat_info.ok:
-        assert_true(True)
-        return
     var argv = List[String]()
     argv.append(String("/bin/cat"))
     var p = LspProcess.spawn(argv)
@@ -1936,9 +1948,7 @@ def test_lsp_initialize_against_mojo_lsp_server() raises:
     Skipped silently if the binary isn't installed."""
     var server = String(".pixi/envs/default/bin/mojo-lsp-server")
     var info = stat_file(server)
-    if not info.ok:
-        assert_true(True)
-        return
+    assert_true(info.ok)
     var argv = List[String]()
     argv.append(server)
     var client = LspClient.spawn(argv)
@@ -1998,7 +2008,7 @@ def test_ty_offers_quickfix_for_missing_any_import() raises:
     haven't installed it.
     """
     if len(which(String("ty")).as_bytes()) == 0:
-        assert_true(True)
+        print("SKIP: ty is not on PATH")
         return
     # Workspace dir that ty will treat as its project root. Files outside
     # any workspace get partial analysis from ty, so we set one up
@@ -2232,7 +2242,7 @@ def test_taplo_publishes_diagnostics_after_workspace_configuration_probe() raise
     machines that don't have it.
     """
     if len(which(String("taplo")).as_bytes()) == 0:
-        assert_true(True)
+        print("SKIP: taplo is not on PATH")
         return
     # ``/private/tmp`` to dodge the macOS symlink: ``/tmp`` → ``/private/tmp``
     # makes URIs that taplo canonicalizes back to the resolved path

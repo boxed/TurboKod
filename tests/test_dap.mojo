@@ -44,7 +44,8 @@ from turbokod.debugger_config import (
     built_in_debuggers, launch_arguments_for,
 )
 from turbokod.posix import (
-    append_string_bytes, close_fd, pipe_pair, which, write_buffer,
+    append_string_bytes, close_fd, getenv_value, pipe_pair, setenv_value,
+    write_buffer,
 )
 from turbokod.project_grammars import GrammarOverride
 from turbokod.config import OnSaveAction
@@ -394,10 +395,6 @@ def test_dap_initialize_arguments_shape() raises:
 def test_dap_seq_autoincrement_via_cat() raises:
     """End-to-end: sequence numbers increment monotonically across
     requests. ``/bin/cat`` is the cheapest pipe-back fixture available."""
-    var cat_info = stat_file(String("/bin/cat"))
-    if not cat_info.ok:
-        assert_true(True)
-        return
     var argv = List[String]()
     argv.append(String("/bin/cat"))
     var client = DapClient.spawn(argv)
@@ -1924,9 +1921,9 @@ def test_breakpoint_store_per_user_path() raises:
     _ = external_call["mkdir", Int32](
         (root + String("\0")).unsafe_ptr(), Int32(0o755),
     )
-    # Stash and override $USER so the directory name is predictable.
-    var user_env = String("USER=alice_test\0")
-    _ = external_call["putenv", Int32](user_env.unsafe_ptr())
+    # A predictable directory name; ``setenv`` copies, unlike ``putenv``.
+    var old_user = getenv_value(String("USER"))
+    _ = setenv_value(String("USER"), String("alice_test"))
     var bps = List[StoredBreakpoint]()
     bps.append(StoredBreakpoint(
         root + String("/main.py"), 7, String(""), True, String(""),
@@ -1937,6 +1934,7 @@ def test_breakpoint_store_per_user_path() raises:
     _ = external_call["system", Int32](
         (String("rm -rf '") + root + String("'\0")).unsafe_ptr(),
     )
+    _ = setenv_value(String("USER"), old_user)
 
 
 def test_dap_reset_for_restart_keeps_the_breakpoints() raises:
