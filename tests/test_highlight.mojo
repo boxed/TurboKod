@@ -337,15 +337,16 @@ def test_language_catalog_carries_comment_tokens() raises:
     Cmd+/ binding so the right marker is used per file type."""
     var specs = built_in_servers()
     var py_idx = catalog_by_language(specs, String("python"))
-    if py_idx < 0:
-        return  # bundled JSON missing — covered by its own test
+    assert_true(py_idx >= 0)
     assert_equal(specs[py_idx].comment_token, String("#"))
     var rs_idx = catalog_by_language(specs, String("rust"))
-    if rs_idx >= 0:
-        assert_equal(specs[rs_idx].comment_token, String("//"))
-    var sql_idx = catalog_by_language(specs, String("sql"))
-    if sql_idx >= 0:
-        assert_equal(specs[sql_idx].comment_token, String("--"))
+    assert_true(rs_idx >= 0)
+    assert_equal(specs[rs_idx].comment_token, String("//"))
+    # SQL has no language server in Helix, so it isn't in the catalog;
+    # Lua is the ``--`` example.
+    var lua_idx = catalog_by_language(specs, String("lua"))
+    assert_true(lua_idx >= 0)
+    assert_equal(specs[lua_idx].comment_token, String("--"))
 
 
 def test_language_editor_save_emits_override() raises:
