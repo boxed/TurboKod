@@ -21,7 +21,7 @@ from turbokod.lsp import LSP_NOTIFICATION, LspIncoming
 from turbokod.lsp_shared import (
     _INBOX_MAX, _Session, free_pool, new_pool, pool_at, workspace_folder,
 )
-from turbokod.posix import getcwd_path, which
+from turbokod.posix import getcwd_path, monotonic_ms, which
 from turbokod.string_utils import split_lines_no_trailing
 
 from support import _process_dir_name, _sweep_process_dirs, setup_test_env
@@ -57,6 +57,18 @@ def _pump(mut a: LspManager, mut b: LspManager, rounds: Int = 60):
         _ = a.tick()
         _ = b.tick()
         _ = external_call["usleep", Int32](UInt32(5_000))
+
+
+def _tick_before(
+    mut a: LspManager, mut b: LspManager, deadline: Int, what: String,
+) raises:
+    """One wait step: tick both windows, sleep 5 ms, raise if ``deadline``
+    (``monotonic_ms``) has passed while still waiting for ``what``."""
+    if monotonic_ms() > deadline:
+        raise Error(String("timed out waiting for ") + what)
+    _ = a.tick()
+    _ = b.tick()
+    _ = external_call["usleep", Int32](UInt32(5_000))
 
 
 def _until_ready(mut a: LspManager, mut b: LspManager) raises:
@@ -213,16 +225,20 @@ def test_each_window_gets_the_diagnostics_and_replies_for_its_own_files() raises
     _until_ready(a, b)
     a.notify_opened(f.file_a, String("x = 1\n"))
     b.notify_opened(f.file_b, String("y = 2\n"))
-    _pump(a, b)
-    assert_true(a.has_unconsumed_diagnostics_for(f.file_a))
+    var deadline = monotonic_ms() + 3_000
+    while not (
+        a.has_unconsumed_diagnostics_for(f.file_a)
+        and b.has_unconsumed_diagnostics_for(f.file_b)
+    ):
+        _tick_before(a, b, deadline, String("each window's diagnostics"))
     assert_false(a.has_unconsumed_diagnostics_for(f.file_b))
-    assert_true(b.has_unconsumed_diagnostics_for(f.file_b))
     assert_false(b.has_unconsumed_diagnostics_for(f.file_a))
     # A reply goes to the window that asked, not whichever ticks first.
     assert_true(b.request_hover(f.file_b, 0, 0, String("y = 2\n")))
-    _pump(a, b)
+    deadline = monotonic_ms() + 3_000
+    while not b.has_pending_hover():
+        _tick_before(a, b, deadline, String("b's hover reply"))
     assert_false(a.has_pending_hover())
-    assert_true(b.has_pending_hover())
     assert_equal(b.take_hover_text(), String("shared hover"))
     a.shutdown()
     b.shutdown()
@@ -239,10 +255,13 @@ def test_capability_registrations_reach_every_window_and_are_answered_once() rai
     _until_ready(a, b)
     # The mock registers rangeFormatting (request id 10000) on this open.
     a.notify_opened(f.file_a, String("x = 1\n"))
-    _pump(a, b)
     var key = String("documentRangeFormattingProvider")
-    assert_true(a.server_supports(key))
-    assert_true(b.server_supports(key))
+    var deadline = monotonic_ms() + 3_000
+    while not (a.server_supports(key) and b.server_supports(key)):
+        _tick_before(a, b, deadline, String("the registration in both windows"))
+    while _responses_to(_sent(f.log), 10000) == 0:
+        _tick_before(a, b, deadline, String("the registration's reply"))
+    # Settle briefly so a second (wrong) reply would have reached the log.
     _pump(a, b, 20)
     assert_equal(_responses_to(_sent(f.log), 10000), 1)
     # A window that joins afterwards learns it too.
@@ -285,12 +304,9 @@ def test_closing_one_window_leaves_the_server_running_for_the_other() raises:
     assert_equal(removed[0], String("file://") + f.root_a)
     assert_true(b.is_ready())
     assert_true(b.request_hover(f.file_b, 0, 0, String("y = 2\n")))
-    for _ in range(60):
-        _ = b.tick()
-        if b.has_pending_hover():
-            break
-        _ = external_call["usleep", Int32](UInt32(5_000))
-    assert_true(b.has_pending_hover())
+    var deadline = monotonic_ms() + 3_000
+    while not b.has_pending_hover():
+        _tick_before(a, b, deadline, String("b's hover reply"))
     # The last one out shuts it down for real, and the pool forgets it.
     b.shutdown()
     sent = _sent(f.log)
