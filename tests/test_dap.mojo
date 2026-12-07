@@ -44,8 +44,8 @@ from turbokod.debugger_config import (
     built_in_debuggers, launch_arguments_for,
 )
 from turbokod.posix import (
-    append_string_bytes, close_fd, getenv_value, pipe_pair, setenv_value,
-    write_buffer,
+    append_string_bytes, close_fd, getenv_value, monotonic_ms, pipe_pair,
+    setenv_value, sleep_ms, write_buffer,
 )
 from turbokod.project_grammars import GrammarOverride
 from turbokod.config import OnSaveAction
@@ -877,12 +877,14 @@ def test_test_pane_runs_command_on_pty() raises:
     args.append(String("printf hi; exit 7"))
     pane.run(String("sh"), args, String(""))
     assert_true(pane.running())
-    # Pump the pty until the child exits. Bounded so a stuck child fails
-    # the test rather than hanging the suite.
-    var ticks = 0
-    while ticks < 4000 and pane.running():
+    # Pump the pty until the child exits. Bounded by a deadline so a
+    # stuck child fails the test rather than hanging the suite.
+    var deadline = monotonic_ms() + 10000
+    while pane.running():
+        if monotonic_ms() > deadline:
+            raise Error("sh on the test pane's pty didn't exit within 10 s")
         pane.tick()
-        ticks += 1
+        sleep_ms(2)
     assert_false(pane.running())
     assert_true(pane.exited)
     assert_equal(pane.exit_code, 7)
@@ -1796,13 +1798,15 @@ def test_run_session_forwards_env() raises:
     env.append(String("TK_ENV_B=two words"))
     s.start(String("env-test"), String("sh"), args, String(""), 0, 0, env)
     var captured = String("")
-    var ticks = 0
-    while ticks < 2000:
+    var deadline = monotonic_ms() + 10000
+    while True:
         var out = drain_run_output(s)
         captured = captured + out.stdout
         if poll_run_exit(s):
             break
-        ticks += 1
+        if monotonic_ms() > deadline:
+            raise Error("the run session's sh didn't exit within 10 s")
+        sleep_ms(2)
     var tail = drain_run_output(s)
     captured = captured + tail.stdout
     assert_true(s.exited)
@@ -1822,21 +1826,19 @@ def test_run_session_lifecycle() raises:
     )
     assert_true(s.is_active())
     assert_true(s.matches(String("echo-test")))
-    # Drain output until the child exits. Bound the loop so a stuck
-    # test fails rather than hangs the whole suite.
+    # Drain output until the child exits. Each pass polls stdout
+    # (non-blocking) and waitpid_nohang; a deadline bounds the loop so
+    # a stuck child fails the test rather than hangs the whole suite.
     var captured = String("")
-    var ticks = 0
-    # Each tick polls stdout (non-blocking) and waitpid_nohang. The
-    # spawn pipeline goes through two ``sh`` instances now (outer
-    # shell ``exec``-ing the inner ``sh -c …``), so leave plenty of
-    # iterations — the child still wins the race almost always, but
-    # CI under load occasionally needs a few hundred polls.
-    while ticks < 2000:
+    var deadline = monotonic_ms() + 10000
+    while True:
         var out = drain_run_output(s)
         captured = captured + out.stdout
         if poll_run_exit(s):
             break
-        ticks += 1
+        if monotonic_ms() > deadline:
+            raise Error("the run session's sh didn't exit within 10 s")
+        sleep_ms(2)
     # Final drain after the child exited: the kernel can hold the
     # ``printf`` payload in the pipe buffer past the exit that
     # ``poll_run_exit`` observed, so the in-loop drain may have broken
