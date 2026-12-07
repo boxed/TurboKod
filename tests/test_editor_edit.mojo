@@ -398,14 +398,17 @@ def test_editor_find_next() raises:
     assert_true(hit1)
     # First hit at col 0 — but find_next searches *after* the cursor; with
     # cursor initially at (0,0) the implementation skips one column. So the
-    # first hit is at col 8 ("foo baz").
+    # first hit is the match at col 8 ("foo baz"), selected with the caret
+    # at its end, col 11.
     assert_equal(ed.selections[0].row, 0); assert_equal(ed.selections[0].col, 11)
+    assert_equal(ed.selections[0].anchor_col, 8)
     assert_true(ed.has_selection())
     assert_equal(ed.selection_text(), String("foo"))
-    # Wrap to the earlier match.
+    # Wrap to the earlier match at col 0: caret at its end, col 3.
     var hit2 = ed.find_next(String("foo"))
     assert_true(hit2)
     assert_equal(ed.selections[0].col, 3)
+    assert_equal(ed.selections[0].anchor_col, 0)
 
 
 def test_editor_find_next_case_insensitive() raises:
@@ -434,8 +437,10 @@ def test_editor_find_next_whole_word() raises:
     var hit = ed.find_next(String("foo"), opts)
     assert_true(hit)
     # The substring at col 0 ("foobar") is not a whole word; the
-    # whole-word "foo" sits at col 7.
+    # whole-word "foo" sits at col 7, selected with the caret at its end,
+    # col 10.
     assert_equal(ed.selections[0].col, 10)
+    assert_equal(ed.selections[0].anchor_col, 7)
 
 
 def test_editor_find_next_regex() raises:
