@@ -1182,15 +1182,19 @@ def test_debug_pane_plain_output_has_no_link_styling() raises:
     pane.append_output(String("just some output"))
     var c = Canvas(40, 8)
     pane.paint(c, Rect(0, 0, 40, 8))
-    # Walk every cell that ended up with ``j`` of ``just`` and verify
-    # neither styling artifact is present.
+    # Find the row the line landed on (``j`` of ``just``) and verify
+    # neither styling artifact is present on any of its cells.
+    var found = 0
     for y in range(1, 8):
         var x = _find_glyph_x(c, y, String("j"))
         if x < 0:
             continue
-        var cell = c.get(x, y)
-        assert_equal(cell.attr.fg, WHITE)
-        assert_true((cell.attr.style & STYLE_UNDERLINE) == 0)
+        found += 1
+        for k in range(len(String("just some output").as_bytes())):
+            var cell = c.get(x + k, y)
+            assert_equal(cell.attr.fg, WHITE)
+            assert_true((cell.attr.style & STYLE_UNDERLINE) == 0)
+    assert_equal(found, 1)
 
 
 def test_debug_pane_click_on_traceback_link_sets_pending_open() raises:
