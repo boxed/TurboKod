@@ -405,14 +405,19 @@ def test_text_view_wrap_lines_word_aware_with_indent() raises:
         lines, 12,
         indent_size=4, word_aware=True, start_line=0, max_rows=-1,
     )
-    # Expected: first segment "    foo bar " (12 cells, breaks at the
-    # last space), continuation indents to 4+4=8 cells, then
-    # "baz qux" — fits within 12-8=4 wait, that's too narrow, would
-    # split again. Just assert that a continuation row exists with
-    # the expected hanging indent.
-    assert_true(len(rows) >= 2)
+    # "    foo bar " fills the first 12 cells and ends on a space.
+    # Continuations indent 4 + 4 = 8 cells, leaving 4 for text: "baz "
+    # (ends on a space), then "qux".
+    assert_equal(len(rows), 3)
+    assert_equal(rows[0].byte_start, 0)
+    assert_equal(rows[0].byte_end, 12)
     assert_equal(rows[0].indent_cells, 0)
+    assert_equal(rows[1].byte_start, 12)
+    assert_equal(rows[1].byte_end, 16)
     assert_equal(rows[1].indent_cells, 8)
+    assert_equal(rows[2].byte_start, 16)
+    assert_equal(rows[2].byte_end, 19)
+    assert_equal(rows[2].indent_cells, 8)
 
 
 def test_text_view_wrap_lines_keeps_string_whole() raises:
