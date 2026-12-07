@@ -2162,9 +2162,19 @@ def test_local_changes_shift_tab_still_cycles_focus_backward() raises:
     var screen = Rect(0, 0, 100, 30)
     var registry = GrammarRegistry()
     var lc = _local_changes_with_branches()
-    var before = lc.focus
+    # Backward from Branches is the Files group's last stop, Staged.
     _ = lc.handle_key(_key(KEY_TAB, MOD_SHIFT), screen, registry)
-    assert_true(lc.focus != before)
+    assert_equal(lc.focus, _PANE_RIGHT_STAGED)
+    # Shift+M on a non-current branch asks how to merge it.
+    lc.focus = _PANE_BRANCHES
+    lc.sel_branch = 1                       # feature-x
+    _ = lc.handle_key(_key(UInt32(0x4D), MOD_SHIFT), screen, registry)
+    assert_equal(lc.overlay, _OVERLAY_MERGE_CHOICE)
+    lc.overlay = _OVERLAY_NONE
+    # Shift+P pushes.
+    _ = lc.handle_key(_key(UInt32(0x50), MOD_SHIFT), screen, registry)
+    assert_equal(lc._git_op, _GITOP_PUSH)
+    _drain_git_op(lc)
     lc.release()
 
 
