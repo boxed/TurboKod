@@ -23,7 +23,7 @@ from turbokod.debugger_config import (
     built_in_debuggers, python_debugger_spec_for_venv,
 )
 from turbokod.highlight import (
-    HighlightList,
+    HighlightList, _bundled_grammars, _grammar_path_for_ext,
     GrammarRegistry, Highlight, HighlightCache,
     free_grammar_store, grammar_store_at, new_grammar_store,
     _apply_django_template_overlay, embedded_language_extensions,
@@ -39,7 +39,7 @@ from turbokod.grammar_install import (
 )
 from turbokod.project_grammars import GrammarOverride
 from turbokod.onig import OnigRegex, onig_global_init, onig_tracked_count
-from turbokod.tm_grammar import load_grammar_from_string
+from turbokod.tm_grammar import load_grammar_from_file, load_grammar_from_string
 from turbokod.tm_tokenizer import (
     _pack_groups, _scope_attr_in_chain, _substitute_backrefs, _unpack_groups,
     tokenize_with_grammar,
@@ -1543,45 +1543,68 @@ def test_textmate_eol_closes_frame_with_newline_end_pattern() raises:
     assert_true(saw_let_kw_row2)
 
 
+def _grammar_highlights(ext: String, lines: List[String]) raises -> List[Highlight]:
+    """Tokenize ``lines`` with the bundled grammar ``ext`` maps to, with
+    no generic fallback: ``highlight_for_extension`` quietly swaps in
+    the per-language tokenizer when a grammar is missing, fails to load
+    or yields nothing, which would let a broken grammar pass."""
+    onig_global_init()
+    var path = _grammar_path_for_ext(ext)
+    if len(path.as_bytes()) == 0:
+        raise Error("no grammar mapped for extension: " + ext)
+    var g = load_grammar_from_file(path)
+    var hls = tokenize_with_grammar(g, lines).to_list()
+    g.release()
+    return hls^
+
+
 def test_textmate_all_bundled_grammars_load() raises:
-    """Every grammar bundled under ``src/turbokod/grammars/`` should
-    parse, compile its regexes through libonig, and produce *some*
-    highlights for a tiny representative snippet. This catches
+    """Every grammar ``_grammar_path_for_ext`` maps an extension to
+    should parse, compile its regexes through libonig, and produce
+    *some* highlights for a tiny representative snippet. This catches
     breakages from grammar updates that introduce regex syntax
     libonig rejects, or pattern shapes our runtime doesn't handle.
 
-    The assertion is intentionally loose — we just want non-empty
-    output, not specific scopes — so adding a new grammar doesn't
-    require a hand-tuned test alongside it."""
-    # extension, sample-line that should produce at least one highlight.
+    Tokenized through the grammar itself, so a grammar that fails to
+    load or matches nothing can't hide behind the generic fallback.
+    The assertion is intentionally loose — non-empty output, not
+    specific scopes — but every mapped grammar needs a probe here."""
+    # language id, sample line that should produce at least one highlight.
     var probes = List[Tuple[String, String]]()
-    probes.append((String("rs"),   String("fn main() {}")))
-    probes.append((String("go"),   String("package main")))
-    probes.append((String("ts"),   String("const x: number = 1;")))
-    probes.append((String("js"),   String("const x = 1;")))
-    probes.append((String("cpp"),  String("int main() { return 0; }")))
-    probes.append((String("sh"),   String("if [ -f x ]; then echo y; fi")))
-    probes.append((String("html"), String("<html><body>hi</body></html>")))
-    probes.append((String("css"),  String(".cls { color: red; }")))
-    probes.append((String("json"), String("{\"a\": 1}")))
-    probes.append((String("diff"), String("-removed line")))
-    # ``while``-rule grammars: now wired through our runtime once
-    # ``PATTERN_BEGIN_WHILE`` was added. Light smoke probes — the
-    # while-rule semantics get a dedicated test below.
-    probes.append((String("rb"),   String("def hi; \"hi\"; end")))
-    probes.append((String("yaml"), String("key: value")))
-    for i in range(len(probes)):
-        var ext = probes[i][0]
-        var sample = probes[i][1]
+    probes.append((String("python"),     String("def f(): return 1")))
+    probes.append((String("mojo"),       String("def f(): return 1")))
+    probes.append((String("rust"),       String("fn main() {}")))
+    probes.append((String("json"),       String("{\"a\": 1}")))
+    probes.append((String("go"),         String("package main")))
+    probes.append((String("typescript"), String("const x: number = 1;")))
+    probes.append((String("javascript"), String("const x = 1;")))
+    probes.append((String("ruby"),       String("def hi; \"hi\"; end")))
+    probes.append((String("cpp"),        String("int main() { return 0; }")))
+    probes.append((String("shell"),      String("if [ -f x ]; then echo y; fi")))
+    probes.append((String("sql"),        String("SELECT a FROM t WHERE b = 1;")))
+    probes.append((String("yaml"),       String("key: value")))
+    probes.append((String("html"),       String("<html><body>hi</body></html>")))
+    probes.append((String("css"),        String(".cls { color: red; }")))
+    probes.append((String("diff"),       String("-removed line")))
+    probes.append((String("rst"),        String(".. note:: hi")))
+    var checked = 0
+    for g in _bundled_grammars():
+        if len(g.exts) == 0:
+            continue    # bundled but mapped to no extension (markdown)
+        var sample = String("")
+        for i in range(len(probes)):
+            if probes[i][0] == g.lang:
+                sample = probes[i][1]
+        if len(sample.as_bytes()) == 0:
+            raise Error("no probe for bundled grammar: " + g.lang)
         var lines = List[String]()
         lines.append(sample)
-        var hls = highlight_for_extension(ext, lines)
-        # ``len(hls) > 0`` is the loose contract: each grammar's
-        # snippet was hand-picked to contain at least one obviously
-        # colorable token (keyword, string, comment, etc.).
+        var hls = _grammar_highlights(g.exts[0], lines)
         if len(hls) == 0:
-            print("no highlights produced for extension: " + ext)
+            print("no highlights produced by grammar: " + g.lang)
         assert_true(len(hls) > 0)
+        checked += 1
+    assert_equal(checked, len(probes))
 
 
 def test_textmate_json_grammar_paints_strings_and_numbers() raises:
