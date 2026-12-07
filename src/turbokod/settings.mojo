@@ -168,6 +168,11 @@ struct Settings(Movable, UIDialog):
     var dock_order_sel: Int
     """The selected row of the edge order list."""
 
+    @no_inline
+    def __deinit__(deinit self):
+        """Destroys the fields out of line; see ``Desktop.__deinit__``."""
+        pass
+
     def __init__(out self):
         self.active = False
         self.dirty = False

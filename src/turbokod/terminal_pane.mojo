@@ -262,6 +262,11 @@ struct TerminalPane(Copyable, Movable):
     into a Dock bounce + badge when the app isn't frontmost; the
     terminal frontend currently ignores them."""
 
+    @no_inline
+    def __deinit__(deinit self):
+        """Destroys the fields out of line; see ``Desktop.__deinit__``."""
+        pass
+
     def __init__(out self):
         self.visible = False
         self.dock = BottomDockedPanel(preferred_height=14)

@@ -513,6 +513,11 @@ struct GridForm(Movable):
     """Filling a host window that has no title bar of its own (the Turbo
     Vision look's dialog window): the frame keeps the title."""
 
+    @no_inline
+    def __deinit__(deinit self):
+        """Destroys the fields out of line; see ``Desktop.__deinit__``."""
+        pass
+
     def __init__(out self):
         self.focus_key = String("")
         self._placed = List[_Placed]()

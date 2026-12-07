@@ -392,6 +392,11 @@ struct TurbokodConfig(Copyable, Movable):
     # unchanged.
     var language_servers: List[LanguageServerOverride]
 
+    @no_inline
+    def __deinit__(deinit self):
+        """Destroys the fields out of line; see ``Desktop.__deinit__``."""
+        pass
+
     def __init__(out self):
         self.line_numbers = True
         self.wrap_mode = WRAP_NONE

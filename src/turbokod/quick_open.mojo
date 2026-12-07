@@ -116,6 +116,11 @@ struct QuickOpen(Movable):
     # query) and advances it, avoiding an O(n) rescan per indexing frame.
     var _filtered_count: Int
 
+    @no_inline
+    def __deinit__(deinit self):
+        """Destroys the fields out of line; see ``Desktop.__deinit__``."""
+        pass
+
     def __init__(out self):
         self.active = False
         self.submitted = False

@@ -248,6 +248,11 @@ struct ReviewMode(Movable):
     var pk_tab_lo: List[Int]  # per-tab header x-span [lo, hi)
     var pk_tab_hi: List[Int]
 
+    @no_inline
+    def __deinit__(deinit self):
+        """Destroys the fields out of line; see ``Desktop.__deinit__``."""
+        pass
+
     def __init__(out self):
         self.active = False
         self.mode = _MODE_PICKER

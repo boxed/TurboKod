@@ -139,6 +139,11 @@ struct FileTree(Movable):
     var removed_paths: List[String]
     """Full paths painted red (files a changeset deletes)."""
 
+    @no_inline
+    def __deinit__(deinit self):
+        """Destroys the fields out of line; see ``Desktop.__deinit__``."""
+        pass
+
     def __init__(out self):
         self._list_h = 10
         self.click_opens = False

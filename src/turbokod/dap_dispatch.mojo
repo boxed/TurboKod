@@ -627,6 +627,11 @@ struct DapManager(Copyable, Movable):
     var _oneshot_bp_path: String
     var _oneshot_bp_line: Int
 
+    @no_inline
+    def __deinit__(deinit self):
+        """Destroys the fields out of line; see ``Desktop.__deinit__``."""
+        pass
+
     def __init__(out self):
         self.client = DapClient(LspProcess())
         self.state = _STATE_NOT_STARTED

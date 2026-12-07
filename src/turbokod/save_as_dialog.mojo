@@ -133,6 +133,11 @@ struct SaveAsDialog(Movable):
     lives here so the button can't drop a captured press between
     paints — repositioned each paint via ``move_to``."""
 
+    @no_inline
+    def __deinit__(deinit self):
+        """Destroys the fields out of line; see ``Desktop.__deinit__``."""
+        pass
+
     def __init__(out self):
         self._list_h = _LIST_HEIGHT
         self.active = False

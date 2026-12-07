@@ -153,6 +153,11 @@ struct MergeView(Movable):
     var _cancel_button: ShadowButton
     var _focus: FocusGroup
 
+    @no_inline
+    def __deinit__(deinit self):
+        """Destroys the fields out of line; see ``Desktop.__deinit__``."""
+        pass
+
     def __init__(out self):
         self.active = False
         self.done = False

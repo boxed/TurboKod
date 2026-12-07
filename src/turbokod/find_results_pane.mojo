@@ -81,6 +81,11 @@ struct FindResultsPane(Movable):
     # highlight + Cmd+C an arbitrary span instead of only whole rows.
     var textsel: PaneTextSelect
 
+    @no_inline
+    def __deinit__(deinit self):
+        """Destroys the fields out of line; see ``Desktop.__deinit__``."""
+        pass
+
     def __init__(out self):
         self.visible = False
         self.focused = False

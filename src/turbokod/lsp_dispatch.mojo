@@ -1245,6 +1245,11 @@ struct LspManager(Copyable, Movable):
     var _diag_inflight_versions: List[Int]
     var _diag_inflight_since_ms: List[Int]
 
+    @no_inline
+    def __deinit__(deinit self):
+        """Destroys the fields out of line; see ``Desktop.__deinit__``."""
+        pass
+
     def __init__(out self):
         self.client = LspClient(LspProcess())
         self.state = _STATE_NOT_STARTED

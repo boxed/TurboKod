@@ -239,6 +239,31 @@ This was one 23k-line `tests/test_basic.mojo` until it crossed a compile-time cl
 
 None of it exercises the Swift frontend; for that, smoke-test with `TK_CAPTURE=/tmp/shot.png ./run_swift.sh` (renders one frame to PNG and quits).
 
+### Big structs destroy out of line
+
+Mojo turns an error into a return value, so every call that can raise gets
+its own cleanup path, and each one destroys every live local, the struct's
+destructor inlined field by field, nested structs included. A test holding
+a `Desktop` (hundreds of fields) across thirty asserts came to 224k LLVM
+instructions, and LLVM's single-threaded pass over those copies was most of a
+suite's build. So `Desktop`, `Editor`, `Window` and every other struct whose
+inline destructor would exceed 40 field destructions has
+
+```mojo
+    @no_inline
+    def __deinit__(deinit self):
+        """Destroys the fields out of line; see ``Desktop.__deinit__``."""
+        pass
+```
+
+which turned `test_desktop`'s build from 188 s into 42 s, halved its peak
+memory, and the whole suite build from 462 s into about 205 s.
+`scripts/struct_deinit_check.py` (part of `make check`) fails on a struct
+that grows past the limit without one; `--rank` lists them all. To see where
+a build's time goes: `mojo build --mlir-timing --mlir-timing-display=list`
+with `MODULAR_CACHE_DIR` at an empty directory (the "Rest" line is LLVM), and
+`--emit llvm` to find the functions that are huge.
+
 ### Keep the build warning-free
 
 **Zero compiler warnings is a hard rule.** A clean build must emit *no* warnings — not "no new warnings." If you touch a file, fix any warning it emits, including pre-existing ones you happen to surface. Don't let warnings accumulate; a noisy build trains everyone to ignore the one warning that actually matters.

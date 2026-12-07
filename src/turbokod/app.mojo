@@ -36,6 +36,11 @@ struct Application:
     var back: Canvas
     var running: Bool
 
+    @no_inline
+    def __deinit__(deinit self):
+        """Destroys the fields out of line; see ``Desktop.__deinit__``."""
+        pass
+
     def __init__(out self) raises:
         self.terminal = Terminal()
         self.back = Canvas(self.terminal.width, self.terminal.height)

@@ -1850,6 +1850,11 @@ struct LocalChanges(Movable):
     it held up the UI for as long as git took (60-90 ms every second on
     a 7000-file repo)."""
 
+    @no_inline
+    def __deinit__(deinit self):
+        """Destroys the fields out of line; see ``Desktop.__deinit__``."""
+        pass
+
     def __init__(out self):
         self.active = False
         self.submitted = False

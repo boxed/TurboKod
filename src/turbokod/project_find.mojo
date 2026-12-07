@@ -130,6 +130,11 @@ struct ProjectFind(Movable):
     # (another project's state is up): ``close`` stores it.
     var _queries: QueryMemory
 
+    @no_inline
+    def __deinit__(deinit self):
+        """Destroys the fields out of line; see ``Desktop.__deinit__``."""
+        pass
+
     def __init__(out self):
         self._queries = QueryMemory()
         self.active = False

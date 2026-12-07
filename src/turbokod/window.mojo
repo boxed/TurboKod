@@ -1670,6 +1670,11 @@ struct Window(Copyable, Movable):
     of its own, and then the editor lays out a grid of its cells over
     ``interior()`` (``code_frame``)."""
 
+    @no_inline
+    def __deinit__(deinit self):
+        """Destroys the fields out of line; see ``Desktop.__deinit__``."""
+        pass
+
     def __init__(out self, var title: String, rect: Rect, var content: List[String]):
         self.title = title^
         var sized = _grow_to_min(rect)

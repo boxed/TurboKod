@@ -71,6 +71,12 @@ fi
 echo "==> auditing LSP spec coverage"
 python3 scripts/lsp_spec_coverage.py --check || fail=1
 
+# --- 4b. big structs destroy out of line ---------------------------------
+# An inlined destructor is copied into every cleanup path of every function
+# holding the struct; for the big ones that was most of the build time.
+echo "==> checking big structs have an out-of-line destructor"
+python3 scripts/struct_deinit_check.py || fail=1
+
 # --- 5. the warning gate -------------------------------------------------
 # Hard rule (see CLAUDE.md "Keep the build warning-free"): zero, not "no new".
 warnings="$(grep -h "warning:" "$log_dir"/*.log .build/test-logs/*.build.log \

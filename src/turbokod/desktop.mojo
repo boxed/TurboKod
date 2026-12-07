@@ -1135,6 +1135,11 @@ struct DockLayout(ImplicitlyCopyable, Movable):
     var bottom: Rect
     var bottom_avail: Int
 
+    @no_inline
+    def __deinit__(deinit self):
+        """Destroys the fields out of line; see ``Desktop.__deinit__``."""
+        pass
+
     def area(self, edge: UInt8) -> Rect:
         """The panel area of a stack ``edge`` (empty for a strip)."""
         if edge == EDGE_LEFT:
@@ -2160,6 +2165,16 @@ struct Desktop(Movable):
     # ``_apply_view_config``). Frontend-agnostic — both frontends route
     # input through ``handle_event``.
     var _last_input_ms: Int
+
+    @no_inline
+    def __deinit__(deinit self):
+        """Destroys the fields, out of line. Mojo turns an error into a
+        return value, so every call that can raise gets its own cleanup
+        path, and each path destroys the live ``Desktop``. Inline, that
+        is hundreds of field destructors per raising call: a test with
+        many asserts came to 200k LLVM instructions, and most of a test
+        suite's build time was LLVM working through those copies."""
+        pass
 
     def __init__(out self):
         self.menu_bar = MenuBar()

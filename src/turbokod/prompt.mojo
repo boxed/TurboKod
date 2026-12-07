@@ -130,6 +130,11 @@ struct Prompt(Movable):
     var toggle_word: OptionToggle
     var toggle_regex: OptionToggle
 
+    @no_inline
+    def __deinit__(deinit self):
+        """Destroys the fields out of line; see ``Desktop.__deinit__``."""
+        pass
+
     def __init__(out self):
         self.label = String("")
         self.input = TextField()

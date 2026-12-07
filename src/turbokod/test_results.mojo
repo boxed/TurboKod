@@ -163,6 +163,11 @@ struct TestResultsView(Copyable, Movable):
     var _exit_code: Int
     """The run's state as of the last paint, for ``native_state``."""
 
+    @no_inline
+    def __deinit__(deinit self):
+        """Destroys the fields out of line; see ``Desktop.__deinit__``."""
+        pass
+
     def __init__(out self):
         self.report = TestReport()
         self.selected = -1

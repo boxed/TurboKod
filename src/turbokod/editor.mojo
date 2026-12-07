@@ -2105,6 +2105,11 @@ struct Editor(Copyable, Movable):
     var _save_notice_row: Int
     var _save_notice_text: String
 
+    @no_inline
+    def __deinit__(deinit self):
+        """Destroys the fields out of line; see ``Desktop.__deinit__``."""
+        pass
+
     def __init__(out self):
         self = Self(String(""))
 
