@@ -8,7 +8,7 @@ and ``scripts/run_tests.sh`` runs every suite.
 from std.ffi import external_call
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
 from turbokod.canvas import Canvas
-from turbokod.colors import BLUE, LIGHT_GRAY, default_attr
+from turbokod.colors import LIGHT_GRAY, default_attr
 from turbokod.editor import Editor
 from turbokod.file_io import write_file
 from turbokod.lsp_dispatch import (
@@ -614,6 +614,50 @@ def test_editor_active_overlay_bounds_covers_painted_tooltip() raises:
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
+def _tooltip_interior(canvas: Canvas) raises -> Rect:
+    """The interior (border excluded) of the tooltip box on ``canvas``:
+    the first ``┌``, the ``┐`` to its right, the ``└`` below it."""
+    var top_y = -1
+    var left_x = -1
+    var right_x = -1
+    for y in range(canvas.height):
+        for x in range(canvas.width):
+            if canvas.get(x, y).glyph == String("┌"):
+                top_y = y
+                left_x = x
+                var xi = x + 1
+                while xi < canvas.width:
+                    if canvas.get(xi, y).glyph == String("┐"):
+                        right_x = xi
+                        break
+                    xi += 1
+                break
+        if top_y >= 0:
+            break
+    assert_true(top_y >= 0)
+    assert_true(right_x > left_x + 2)
+    var bottom_y = -1
+    var by = top_y + 1
+    while by < canvas.height:
+        if canvas.get(left_x, by).glyph == String("└"):
+            bottom_y = by
+            break
+        by += 1
+    assert_true(bottom_y > top_y + 1)
+    return Rect(left_x + 1, top_y + 1, right_x, bottom_y)
+
+
+def _assert_tooltip_background(canvas: Canvas) raises:
+    """Every interior cell (the padding ring + content rows) has the
+    tooltip's own background, LIGHT_GRAY (``paint_tooltip_popup``) — not
+    the editor's or the window's. Border cells carry frame glyphs whose
+    attr isn't constrained here."""
+    var inner = _tooltip_interior(canvas)
+    for y in range(inner.a.y, inner.b.y):
+        for x in range(inner.a.x, inner.b.x):
+            assert_equal(canvas.get(x, y).attr.bg, LIGHT_GRAY)
+
+
 def test_editor_long_diagnostic_tooltip_through_window() raises:
     """Same scenario as ``..._fills_popup_interior``, but painted via
     ``Window.paint`` so the window's body fill (LIGHT_GRAY on BLUE)
@@ -642,37 +686,7 @@ def test_editor_long_diagnostic_tooltip_through_window() raises:
     var canvas = Canvas(64, 14)
     canvas.fill(Rect(0, 0, 64, 14), String(" "), default_attr())
     w.paint(canvas, String("scratch.py"), True, 1)
-    # Locate popup by scanning for ┌
-    var top_y = -1
-    var left_x = -1
-    var right_x = -1
-    for y in range(14):
-        for x in range(64):
-            if canvas.get(x, y).glyph == String("┌"):
-                top_y = y
-                left_x = x
-                var xi = x + 1
-                while xi < 64:
-                    if canvas.get(xi, y).glyph == String("┐"):
-                        right_x = xi
-                        break
-                    xi += 1
-                break
-        if top_y >= 0:
-            break
-    assert_true(top_y >= 0)
-    var bottom_y = -1
-    var by = top_y + 1
-    while by < 14:
-        if canvas.get(left_x, by).glyph == String("└"):
-            bottom_y = by
-            break
-        by += 1
-    assert_true(bottom_y > top_y)
-    for y in range(top_y + 1, bottom_y):
-        for x in range(left_x + 1, right_x):
-            var bg = canvas.get(x, y).attr.bg
-            assert_true(bg != BLUE)
+    _assert_tooltip_background(canvas)
 
 
 def test_editor_long_diagnostic_tooltip_fills_popup_interior() raises:
@@ -705,45 +719,7 @@ def test_editor_long_diagnostic_tooltip_fills_popup_interior() raises:
     var canvas = Canvas(60, 12)
     canvas.fill(view, String(" "), default_attr())
     ed.paint(canvas, view, False)
-    # Find the popup by scanning for the top border row (a run of
-    # ``─`` glyphs starting with ``┌``).
-    var top_y = -1
-    var left_x = -1
-    var right_x = -1
-    for y in range(view.b.y):
-        for x in range(view.b.x):
-            if canvas.get(x, y).glyph == String("┌"):
-                top_y = y
-                left_x = x
-                # Walk right to find the matching ``┐``.
-                var xi = x + 1
-                while xi < view.b.x:
-                    if canvas.get(xi, y).glyph == String("┐"):
-                        right_x = xi
-                        break
-                    xi += 1
-                break
-        if top_y >= 0:
-            break
-    assert_true(top_y >= 0)
-    assert_true(right_x > left_x + 2)
-    # Find the bottom row — first ``└`` in the same column as ``┌``.
-    var bottom_y = -1
-    var by = top_y + 1
-    while by < view.b.y:
-        if canvas.get(left_x, by).glyph == String("└"):
-            bottom_y = by
-            break
-        by += 1
-    assert_true(bottom_y > top_y)
-    # Every interior cell (the padding ring + content rows) must have
-    # the popup's gray background, never the editor's blue. Border
-    # rows are skipped — those carry frame glyphs whose attr we don't
-    # constrain here.
-    for y in range(top_y + 1, bottom_y):
-        for x in range(left_x + 1, right_x):
-            var bg = canvas.get(x, y).attr.bg
-            assert_true(bg != BLUE)
+    _assert_tooltip_background(canvas)
 
 
 def test_editor_lsp_text_follows_every_edit() raises:

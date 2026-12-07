@@ -9,7 +9,7 @@ from std.ffi import external_call
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
 from turbokod.canvas import Canvas
 from turbokod.cell import Cell
-from turbokod.colors import BLUE, default_attr
+from turbokod.colors import LIGHT_GRAY, default_attr
 from turbokod.editor import Editor
 from turbokod.file_io import write_file
 from turbokod.git_changes import LineHistoryEntry
@@ -1194,6 +1194,39 @@ def test_editor_alt_enter_outside_misspelling_opens_context_menu() raises:
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
+def _tooltip_interior(canvas: Canvas) raises -> Rect:
+    """The interior (border excluded) of the tooltip box on ``canvas``:
+    the first ``┌``, the ``┐`` to its right, the ``└`` below it."""
+    var top_y = -1
+    var left_x = -1
+    var right_x = -1
+    for y in range(canvas.height):
+        for x in range(canvas.width):
+            if canvas.get(x, y).glyph == String("┌"):
+                top_y = y
+                left_x = x
+                var xi = x + 1
+                while xi < canvas.width:
+                    if canvas.get(xi, y).glyph == String("┐"):
+                        right_x = xi
+                        break
+                    xi += 1
+                break
+        if top_y >= 0:
+            break
+    assert_true(top_y >= 0)
+    assert_true(right_x > left_x + 2)
+    var bottom_y = -1
+    var by = top_y + 1
+    while by < canvas.height:
+        if canvas.get(left_x, by).glyph == String("└"):
+            bottom_y = by
+            break
+        by += 1
+    assert_true(bottom_y > top_y + 1)
+    return Rect(left_x + 1, top_y + 1, right_x, bottom_y)
+
+
 def test_editor_multiline_diagnostic_tooltip_renders_each_line() raises:
     """Pyright (and other LSPs) often emit diagnostics with literal
     newlines inside the message — an explanation block, an offending
@@ -1224,51 +1257,25 @@ def test_editor_multiline_diagnostic_tooltip_renders_each_line() raises:
     var canvas = Canvas(80, 20)
     canvas.fill(view, String(" "), default_attr())
     ed.paint(canvas, view, False)
-    # Locate popup interior.
-    var top_y = -1
-    var left_x = -1
-    var right_x = -1
-    for y in range(view.b.y):
-        for x in range(view.b.x):
-            if canvas.get(x, y).glyph == String("┌"):
-                top_y = y
-                left_x = x
-                var xi = x + 1
-                while xi < view.b.x:
-                    if canvas.get(xi, y).glyph == String("┐"):
-                        right_x = xi
-                        break
-                    xi += 1
-                break
-        if top_y >= 0:
-            break
-    assert_true(top_y >= 0)
-    var bottom_y = -1
-    var by = top_y + 1
-    while by < view.b.y:
-        if canvas.get(left_x, by).glyph == String("└"):
-            bottom_y = by
-            break
-        by += 1
-    assert_true(bottom_y > top_y)
+    var inner = _tooltip_interior(canvas)
     # Every cell in the popup interior must (a) carry the popup's
-    # gray background — the fill must not have left any cells on the
-    # editor's blue — and (b) carry a printable glyph, not a stray
-    # control char (``\n``, ``\r``, ``\t``) that would render as a
-    # weird gap.
-    for y in range(top_y + 1, bottom_y):
-        for x in range(left_x + 1, right_x):
+    # gray background (``paint_tooltip_popup``'s LIGHT_GRAY) — the fill
+    # must not have left any cells on the editor's blue — and (b) carry
+    # a printable glyph, not a stray control char (``\n``, ``\r``,
+    # ``\t``) that would render as a weird gap.
+    for y in range(inner.a.y, inner.b.y):
+        for x in range(inner.a.x, inner.b.x):
             var cell = canvas.get(x, y)
-            assert_true(cell.attr.bg != BLUE)
+            assert_equal(cell.attr.bg, LIGHT_GRAY)
             var g = cell.glyph
             assert_true(g != String("\n"))
             assert_true(g != String("\r"))
             assert_true(g != String("\t"))
     # The header line must appear verbatim in some popup row.
     var found_header = False
-    for y in range(top_y + 1, bottom_y):
+    for y in range(inner.a.y, inner.b.y):
         var row_text = String("")
-        for x in range(left_x + 1, right_x):
+        for x in range(inner.a.x, inner.b.x):
             row_text = row_text + canvas.get(x, y).glyph
         if String("\"Meta\" overrides symbol") in row_text:
             found_header = True
