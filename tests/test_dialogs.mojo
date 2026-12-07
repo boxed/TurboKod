@@ -1856,8 +1856,8 @@ def test_color_picker_opens_in_oklab() raises:
     assert_true(d.active)
     assert_equal(d.mode, MODE_OKLAB)
     assert_equal(d.focus, 1)
-    # The formatted literal is an oklab() call.
-    assert_true(d._format_current().find(String("oklab(")) >= 0)
+    # The formatted literal is #FF5733 as an oklab() call.
+    assert_equal(d._format_current(), String("oklab(0.680 0.175 0.116)"))
 
 
 def test_color_picker_mode_switch_preserves_color() raises:
