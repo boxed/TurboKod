@@ -892,6 +892,7 @@ def test_native_merge_applies_only_once_every_change_has_a_choice() raises:
 
 def test_native_review_picks_navigates_and_ends() raises:
     var root = _repo_with_a_change()
+    _ = write_file(root + String("/b.txt"), String("new\n"))   # untracked
     var d = _native_desktop(String("x\n"))
     d.project = Optional[String](root)
     d.review.open(root)
@@ -901,9 +902,23 @@ def test_native_review_picks_navigates_and_ends() raises:
     assert_true(d.native_review_picker())
     d.native_review_pick(0)          # "Unstaged changes"
     assert_true(d.native_review_reviewing())
-    assert_equal(d.review.file_count(), 1)
+    assert_equal(d.review.file_count(), 2)
+    var canvas = Canvas(_SCREEN.b.x, _SCREEN.b.y)
+    d.paint(canvas, _SCREEN)
+    d.paint(canvas, _SCREEN)
+    # On a.txt's one change: one changed line of the changeset's two.
+    assert_equal(d.review.current_path(), String("a.txt"))
     var p = d.native_review_progress()
-    assert_true(p[0] <= p[1])
+    assert_equal(p[0], 1)
+    assert_equal(p[1], 2)
+    # Next change: a.txt has no more, so it rolls into b.txt.
+    d.native_review_nav(1)
+    d.paint(canvas, _SCREEN)
+    d.paint(canvas, _SCREEN)
+    assert_equal(d.review.current_path(), String("b.txt"))
+    p = d.native_review_progress()
+    assert_equal(p[0], 2)
+    assert_equal(p[1], 2)
     d.native_review_close()
     assert_false(d.review.active)
 
