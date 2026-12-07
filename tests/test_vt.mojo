@@ -112,16 +112,6 @@ def test_vt_erase_in_line_from_cursor() raises:
     assert_equal(vt.cell_at(0, 5).glyph, String(" "))
 
 
-def test_vt_scroll_on_lf_at_bottom() raises:
-    var vt = Vt(4, 3)
-    vt.feed_string(String("A\r\nB\r\nC"))
-    assert_equal(vt.cell_at(0, 0).glyph, String("A"))
-    assert_equal(vt.cell_at(2, 0).glyph, String("C"))
-    vt.feed_string(String("\r\nD"))
-    assert_equal(vt.cell_at(0, 0).glyph, String("B"))
-    assert_equal(vt.cell_at(2, 0).glyph, String("D"))
-
-
 def test_vt_utf8_multi_byte_glyph_placed_in_one_cell() raises:
     # ``✻`` is U+273B, 3-byte UTF-8 and one cell wide.
     var vt = Vt(4, 2)
@@ -278,6 +268,8 @@ def test_vt_scrollback_captures_rows_off_the_top() raises:
     var vt = Vt(4, 3)
     vt.feed_string(String("A\r\nB\r\nC"))
     assert_equal(vt.scrollback_rows(), 0)
+    assert_equal(vt.cell_at(0, 0).glyph, String("A"))
+    assert_equal(vt.cell_at(2, 0).glyph, String("C"))
     vt.feed_string(String("\r\nD"))
     assert_equal(vt.scrollback_rows(), 1)
     # The live grid now shows B/C/D; scrolled back, "A" is on top.
