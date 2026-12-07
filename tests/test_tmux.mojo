@@ -14,13 +14,13 @@ from turbokod.events import (
 )
 from turbokod.geometry import Point, Rect
 from turbokod.lsp import capture_command
-from turbokod.posix import getenv_value, setenv_value, sleep_ms
+from turbokod.posix import getenv_value, monotonic_ms, setenv_value, sleep_ms
 from turbokod.project_targets import RunTarget
 from turbokod.window import EDGE_FLOAT, EDGE_LEFT, EDGE_RIGHT
 from turbokod.tmux_session import (
     new_tmux_session_name, prepare_tmux_socket_dir, tmux_pane_state, tmux_available,
     tmux_binary, tmux_history, tmux_kill_session, tmux_kind, tmux_project_sessions,
-    tmux_respawn, tmux_session_names, tmux_socket_path, tmux_stop,
+    tmux_respawn, tmux_session_names, tmux_socket_path, tmux_stop, _query,
 )
 
 from support import _ensure_dir, _rm_rf, _temp_path, _test_home, setup_test_env
@@ -280,6 +280,42 @@ def _run_pane_settles(mut d: Desktop, idx: Int) -> Bool:
         waited += 20
     return False
 
+def _run_pane_runs(mut d: Desktop, idx: Int, command: String) raises -> Bool:
+    """Tick until run pane ``idx``'s wrapper shell has started ``command``
+    (a child process of that name), up to 5 s. The wrapper sets its
+    Ctrl-C trap before it starts the command, so from then on a Stop ends
+    the command and not the wrapper."""
+    var deadline = monotonic_ms() + 5000
+    while monotonic_ms() < deadline:
+        d.terminal_tick()
+        var pid = String(_query(d.terminal_panes[idx].tmux_session, [
+            String("display-message"), String("-p"), String("#{pane_pid}"),
+        ]).strip())
+        if len(pid.as_bytes()) > 0:
+            var pgrep: List[String] = [
+                String("/usr/bin/pgrep"), String("-P"), pid, String("-x"),
+                command,
+            ]
+            if capture_command(pgrep).status == 0:
+                return True
+        sleep_ms(10)
+    return False
+
+
+def _run_pane_rescanned(mut d: Desktop, idx: Int) -> Bool:
+    """Tick until run pane ``idx`` has made its scan for an exit line once
+    the start's grace window is over (or seen the process exit), up to
+    5 s — after it, an old exit line on screen would have been taken."""
+    var deadline = monotonic_ms() + 5000
+    while monotonic_ms() < deadline:
+        d.terminal_tick()
+        if not d.terminal_panes[idx].is_running() \
+                or not d.terminal_panes[idx]._run_rescan:
+            return True
+        sleep_ms(10)
+    return False
+
+
 def test_tmux_run_pane() raises:
     """Cmd+R with tmux runs the target as its session's process: the env
     and args arrive, the exit status is read off tmux's exit line, the
@@ -358,10 +394,9 @@ def test_tmux_run_stop_and_restart() raises:
     t.program = String("/bin/sleep")
     t.args.append(String("30"))
     d._target_run_in_tmux(t)
-    # Running, and still running a moment later.
-    for _ in range(25):
-        d.terminal_tick()
-        sleep_ms(20)
+    # Running, and still running once the exit-line scan has had its look.
+    assert_true(_run_pane_runs(d, 0, String("sleep")))
+    assert_true(_run_pane_rescanned(d, 0))
     assert_true(d.terminal_panes[0].is_running())
     d._stop_debug_and_run()
     assert_true(_run_pane_settles(d, 0))
@@ -369,9 +404,8 @@ def test_tmux_run_stop_and_restart() raises:
     assert_equal(len(d.terminal_panes), 1)
 
     d.terminal_panes[0].respawn()
-    for _ in range(50):
-        d.terminal_tick()
-        sleep_ms(20)
+    assert_true(_run_pane_runs(d, 0, String("sleep")))
+    assert_true(_run_pane_rescanned(d, 0))
     assert_true(d.terminal_panes[0].is_running())
 
     d.terminal_panes[0].dock.request_close()
@@ -420,9 +454,7 @@ def test_tmux_test_run() raises:
     # Let the run's shell set up its Ctrl-C trap before Stop sends one: a
     # Ctrl-C that lands first kills the session, and the reopen below
     # then finds one pane, not two.
-    for _ in range(25):
-        d.terminal_tick()
-        sleep_ms(20)
+    assert_true(_run_pane_runs(d, 1, String("sleep")))
     d._stop_debug_and_run()
     assert_true(_run_pane_settles(d, 0))
     assert_equal(d.terminal_panes[0].run_exit_status, String("1"))
