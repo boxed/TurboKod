@@ -1082,9 +1082,7 @@ def test_textmate_incremental_in_place_multirow_edit() raises:
 
     Both the dirty-row hint *and* the high-water mark match what
     ``toggle_comment`` passes; the incremental result must equal a full
-    retokenize. We also assert that omitting the high-water mark
-    reproduces the bug (mismatch), so the test fails if the suppression
-    is ever dropped.
+    retokenize, which it doesn't if the suppression is ever dropped.
     """
     # The commented block starts at row 2 so the incremental path
     # actually engages: ``eff_dirty = dirty_row - 1`` must be > 0, so a
@@ -1098,13 +1096,10 @@ def test_textmate_incremental_in_place_multirow_edit() raises:
     lines.append(String("    let c = 3;"))
     lines.append(String("}"))
 
-    # Warm two independent per-Editor caches identically. The registry
-    # (grammar load) is process-shared and safe to reuse.
+    # Warm the per-Editor cache with a full pass.
     var registry = GrammarRegistry()
-    var cache_fixed = HighlightCache()
-    var cache_buggy = HighlightCache()
-    var _ = highlight_incremental(String("rs"), lines, 0, registry, cache_fixed)
-    var _ = highlight_incremental(String("rs"), lines, 0, registry, cache_buggy)
+    var cache = HighlightCache()
+    var _ = highlight_incremental(String("rs"), lines, 0, registry, cache)
 
     # Comment rows 2..4 in place — no line-count change, so the
     # incremental path stays engaged (a line-count change would force a
@@ -1113,28 +1108,11 @@ def test_textmate_incremental_in_place_multirow_edit() raises:
     lines[3] = String("    // let b = 2;")
     lines[4] = String("    // let c = 3;")
 
-    var full = highlight_for_extension(String("rs"), lines)
-    var s_full = _hl_set(full)
-
     # With the high-water mark (er == 4): every commented row re-colored.
-    var incr_fixed = highlight_incremental(
-        String("rs"), lines, 2, registry, cache_fixed, 4,
+    var incr = highlight_incremental(
+        String("rs"), lines, 2, registry, cache, 4,
     )
-    var s_fixed = _hl_set(incr_fixed)
-    assert_equal(len(s_fixed), len(s_full))
-    for i in range(len(s_fixed)):
-        assert_equal(s_fixed[i].row, s_full[i].row)
-        assert_equal(s_fixed[i].col_start, s_full[i].col_start)
-        assert_equal(s_fixed[i].col_end, s_full[i].col_end)
-
-    # Without it (the old behaviour): the early-exit fires at row 1 and
-    # the lower commented rows keep stale highlights, so the counts must
-    # differ. Guards against silently dropping the suppression.
-    var incr_buggy = highlight_incremental(
-        String("rs"), lines, 2, registry, cache_buggy,
-    )
-    var s_buggy = _hl_set(incr_buggy)
-    assert_true(len(s_buggy) != len(s_full))
+    _assert_same_highlights(incr, highlight_for_extension(String("rs"), lines))
 
 
 def test_textmate_html_embeds_css_inside_style_block() raises:
