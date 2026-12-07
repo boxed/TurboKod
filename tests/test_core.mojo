@@ -1296,11 +1296,13 @@ def test_file_indexer_drains_full_stream_to_eof() raises:
     ``pyproject.toml`` / ``settings.py``, which then never showed up in
     Quick Open). The fix keys completion off pipe EOF instead.
 
-    Triggering it needs output larger than one pipe buffer (~64 KiB) so
-    git produces it in multiple bursts, plus a small inter-poll delay to
-    widen the window where the child finishes mid-drain. We run several
-    times and assert the count is the full set every time — with the bug
-    this dropped entries on a sizeable fraction of runs."""
+    Best effort: the race can't be forced from outside, so this can pass
+    with the bug present. It needs output larger than one pipe buffer
+    (~64 KiB) so git produces it in multiple bursts, plus a small
+    inter-poll delay to widen the window where the child finishes
+    mid-drain. We run several times and assert the count is the full set
+    every time — with the bug this dropped entries on a sizeable fraction
+    of runs."""
     var root = _temp_path(String("_indexer_eof"))
     var init = List[String]()
     init.append(String("git"))
@@ -1324,22 +1326,22 @@ def test_file_indexer_drains_full_stream_to_eof() raises:
     assert_equal(Int(capture_command(mk).status), 0)
     var expected = 1600
 
-    var ok = True
     for _ in range(6):
         var idx_opt = FileIndexer.start(root)
         assert_true(Bool(idx_opt))
         var count = 0
-        for _ in range(5000):
+        var deadline = monotonic_ms() + 10_000
+        while True:
             var batch = idx_opt.value().poll(root)
             count += len(batch)
             if not idx_opt.value().alive:
                 break
+            if monotonic_ms() > deadline:
+                raise Error("FileIndexer still alive after 10 s")
             _ = external_call["usleep", Int32](Int32(1000))   # 1 ms
         # Once drained, no entries may be lost: alive must only flip after
         # EOF, so the full set is always returned.
-        if count != expected:
-            ok = False
-    assert_true(ok)
+        assert_equal(count, expected)
 
     var rm = List[String]()
     rm.append(String("rm"))
