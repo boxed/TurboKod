@@ -2415,6 +2415,16 @@ def test_git_state_mtimes_nonzero_after_init_commit() raises:
     _rm_rf(dir)
 
 
+def _touch_m(path: String, stamp: String) raises:
+    """Set ``path``'s mtime to ``stamp`` (``touch -t`` form,
+    ``[[CC]YY]MMDDhhmm``)."""
+    var argv = string_list(String("touch"), String("-m"), String("-t"), stamp)
+    argv.append(path)
+    var r = capture_command(argv)
+    if r.status != 0:
+        raise Error(String("touch failed on ") + path + String(": ") + r.stderr)
+
+
 def test_git_status_poll_leaves_the_index_alone() raises:
     """A status poll must not rewrite ``.git/index``.
 
@@ -2429,9 +2439,10 @@ def test_git_status_poll_leaves_the_index_alone() raises:
     ``--no-optional-locks`` to stop it.
 
     The observable is the index mtime. We commit (which writes the index),
-    wait past a one-second boundary — ``stat``'s mtime granularity here —
-    then rewrite the tracked file with identical content so its cached
-    stat data goes stale and a refresh would have something to write.
+    backdate the index to 2020 — so a rewrite now would show at ``stat``'s
+    one-second granularity — then rewrite the tracked file with identical
+    content so its cached stat data (backdated to 2019 before the add)
+    goes stale and a refresh would have something to write.
     The worktree is still clean, so the poll's *result* is unchanged
     either way; only the write is at issue."""
     var dir = _temp_path(String("_git_nolock"))
@@ -2449,18 +2460,21 @@ def test_git_status_poll_leaves_the_index_alone() raises:
     _ = _run_git(dir, cfg2^)
     var f = join_path(dir, String("a.txt"))
     assert_true(write_file(f, String("alpha\n")))
+    _touch_m(f, String("201901010000"))
     var add = string_list(String("add"), String("a.txt"))
-    _ = _run_git(dir, add^)
+    assert_equal(_run_git(dir, add^), 0)
     var commit = string_list(
         String("commit"), String("-q"), String("-m"), String("init"),
     )
-    _ = _run_git(dir, commit^)
-    # Cross a second boundary so a rewrite would be visible at ``stat``'s
+    assert_equal(_run_git(dir, commit^), 0)
+    # Backdate the index so a rewrite would be visible at ``stat``'s
     # one-second resolution, then make the index's stat cache stale.
-    sleep_ms(1100)
+    _touch_m(join_path(dir, String(".git/index")), String("202001010000"))
     assert_true(write_file(f, String("alpha\n")))
     var before = git_state_mtimes(dir)
+    # The backdate took (2020-01-01 in any time zone is before 1.6e9).
     assert_true(before.index_mtime != Int64(0))
+    assert_true(before.index_mtime < Int64(1_600_000_000))
     var statuses = fetch_git_status(dir)
     assert_equal(len(statuses), 0)       # same content: nothing to report
     var after = git_state_mtimes(dir)
