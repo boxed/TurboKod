@@ -2308,7 +2308,7 @@ def test_editor_smooth_scroll_region_and_overdraw() raises:
     var row0 = String("")
     for x in range(rcols):
         row0 = row0 + canvas.get(x, 0).glyph
-    assert_true(row0.find(String("line 10")) >= 0)
+    assert_true(row0.find(String("line 10")).or_else(-1) >= 0)
 
 
 def test_editor_smooth_scroll_wrap_sub_row_anchor() raises:

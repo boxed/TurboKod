@@ -46,7 +46,7 @@ def _drain_until_exit(mut pty: PtyProcess, mut vt: Vt, deadline_ms: Int):
         if got_data:
             var n = read_into(pty.master_fd, scratch, 4096)
             if n > 0:
-                var span = Span[UInt8, origin_of(scratch)](
+                var span = Span(
                     unsafe_ptr=scratch.unsafe_ptr(), length=n,
                 )
                 vt.feed(span)
@@ -60,7 +60,7 @@ def _drain_until_exit(mut pty: PtyProcess, mut vt: Vt, deadline_ms: Int):
             while poll_readable(pty.master_fd, Int32(0)):
                 var n2 = read_into(pty.master_fd, scratch, 4096)
                 if n2 <= 0: break
-                var span2 = Span[UInt8, origin_of(scratch)](
+                var span2 = Span(
                     unsafe_ptr=scratch.unsafe_ptr(), length=n2,
                 )
                 vt.feed(span2)
@@ -136,7 +136,7 @@ def _wait_for_output(mut pty: PtyProcess, mut vt: Vt, deadline_ms: Int):
         if poll_readable(pty.master_fd, Int32(20)):
             var n = read_into(pty.master_fd, scratch, 4096)
             if n > 0:
-                vt.feed(Span[UInt8, origin_of(scratch)](
+                vt.feed(Span(
                     unsafe_ptr=scratch.unsafe_ptr(), length=n,
                 ))
                 return
@@ -171,7 +171,7 @@ def test_pty_input_beyond_the_kernel_queue_is_delivered_whole() raises:
         if poll_readable(pty.master_fd, Int32(20)):
             var n = read_into(pty.master_fd, scratch, 4096)
             if n > 0:
-                vt.feed(Span[UInt8, origin_of(scratch)](
+                vt.feed(Span(
                     unsafe_ptr=scratch.unsafe_ptr(), length=n,
                 ))
         var pair = waitpid_nohang(pty.pid)
@@ -182,7 +182,7 @@ def test_pty_input_beyond_the_kernel_queue_is_delivered_whole() raises:
         var n2 = read_into(pty.master_fd, scratch, 4096)
         if n2 <= 0:
             break
-        vt.feed(Span[UInt8, origin_of(scratch)](
+        vt.feed(Span(
             unsafe_ptr=scratch.unsafe_ptr(), length=n2,
         ))
     pty.terminate()

@@ -722,9 +722,9 @@ def test_editor_alt_enter_on_diagnostic_stamps_menu_request() raises:
     assert_true(Bool(req_opt))
     var req = req_opt.value()
     # Source-prefixed label is what the menu copies on the Copy row.
-    assert_true(req.message.find(String("[ty]")) >= 0)
+    assert_true(req.message.find(String("[ty]")).or_else(-1) >= 0)
     assert_true(
-        req.message.find(String("timedelta")) >= 0,
+        req.message.find(String("timedelta")).or_else(-1) >= 0,
     )
     # Underlying diagnostic is carried through so the host can echo it
     # in the codeAction request's ``context.diagnostics``.

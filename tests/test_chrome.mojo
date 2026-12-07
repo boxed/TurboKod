@@ -1824,7 +1824,7 @@ def test_floating_panels_window_has_a_turbo_vision_frame() raises:
     assert_equal(canvas.get(0, 20).glyph, String("│"))
     assert_equal(canvas.get(2, 0).glyph, String("■"))
     assert_equal(canvas.get(77, 0).glyph, String("▲"))
-    assert_true(_row_text(canvas, 0, 80).find(String(" TurboKod — Panels ")) >= 0)
+    assert_true(_row_text(canvas, 0, 80).find(String(" TurboKod — Panels ")).or_else(-1) >= 0)
     # In the panes' colors, which it surrounds, not the editor's.
     assert_equal(Int(canvas.get(0, 0).attr.bg), Int(PANE_BG))
     assert_equal(Int(canvas.get(0, 0).attr.fg), Int(PANE_FG))

@@ -772,7 +772,7 @@ def test_fit_title_path_keeps_tail_with_ellipsis() raises:
     var t = _fit_title_path(p, 10)
     assert_equal(display_columns(t), 10)
     assert_equal(t, String("…") + tail_to_columns(p, 9))
-    assert_true(t.find(String(".mojo")) != -1)  # filename tail kept
+    assert_true(t.find(String(".mojo")).or_else(-1) != -1)  # filename tail kept
     # Degenerate width.
     assert_equal(_fit_title_path(p, 0), String("…"))
 

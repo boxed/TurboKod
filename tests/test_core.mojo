@@ -625,12 +625,12 @@ def test_parse_line_history_splits_commits() raises:
     assert_equal(entries[0].author, String("Ada L"))
     assert_equal(entries[0].date, String("2026-05-09"))
     assert_equal(entries[0].subject, String("Tweak reveal"))
-    assert_true(entries[0].patch.find(String("+    new")) >= 0)
+    assert_true(entries[0].patch.find(String("+    new")).or_else(-1) >= 0)
     # The next commit's metadata must not leak into the first patch.
-    assert_true(entries[0].patch.find(String("def5678")) < 0)
+    assert_true(entries[0].patch.find(String("def5678")).or_else(-1) < 0)
     assert_equal(entries[1].short_sha, String("def5678"))
     assert_equal(entries[1].subject, String("Initial"))
-    assert_true(entries[1].patch.find(String("+    first")) >= 0)
+    assert_true(entries[1].patch.find(String("+    first")).or_else(-1) >= 0)
     # Empty output (untracked / no-history / not a repo) → no entries.
     assert_equal(len(parse_line_history(String(""))), 0)
 
@@ -1878,8 +1878,8 @@ def test_attr_to_sgr_rgb_resolves_palette() raises:
     var d = theme_by_name(String("Turbo C++ 3.0"))
     var sgr = attr_to_sgr_rgb(Attr(SYN_IDENT, EDITOR_BG), d.palette)
     # SYN_IDENT = 0x00FF00 -> fg 0;255;0 ; EDITOR_BG = 0x0021AA -> bg 0;33;170.
-    assert_true(sgr.find(String("38;2;0;255;0")) >= 0)
-    assert_true(sgr.find(String("48;2;0;33;170")) >= 0)
+    assert_true(sgr.find(String("38;2;0;255;0")).or_else(-1) >= 0)
+    assert_true(sgr.find(String("48;2;0;33;170")).or_else(-1) >= 0)
 
 
 def test_attr_to_sgr_rgb_emits_truecolor_channels() raises:
@@ -1891,8 +1891,8 @@ def test_attr_to_sgr_rgb_emits_truecolor_channels() raises:
     var d = theme_by_name(String("Turbo C++ 3.0"))
     var a = Attr().with_fg_rgb(0x123456).with_bg_rgb(0xAB12FF)
     var sgr = attr_to_sgr_rgb(a, d.palette)
-    assert_true(sgr.find(String("38;2;18;52;86")) >= 0)    # 0x12,0x34,0x56
-    assert_true(sgr.find(String("48;2;171;18;255")) >= 0)  # 0xAB,0x12,0xFF
+    assert_true(sgr.find(String("38;2;18;52;86")).or_else(-1) >= 0)    # 0x12,0x34,0x56
+    assert_true(sgr.find(String("48;2;171;18;255")).or_else(-1) >= 0)  # 0xAB,0x12,0xFF
 
 
 def test_attr_to_sgr_indexed_folds_theme_through_palette() raises:
@@ -1905,10 +1905,10 @@ def test_attr_to_sgr_indexed_folds_theme_through_palette() raises:
     var d = theme_by_name(String("Turbo C++ 3.0"))
     var sgr = attr_to_sgr_indexed(Attr(EDITOR_FG, EDITOR_BG), d.palette)
     # EDITOR_BG = 0x0021AA folds to cube index 19 (a blue), never raw 16/black.
-    assert_true(sgr.find(String(";48;5;19")) >= 0)
-    assert_true(sgr.find(String(";48;5;16")) < 0)
+    assert_true(sgr.find(String(";48;5;19")).or_else(-1) >= 0)
+    assert_true(sgr.find(String(";48;5;16")).or_else(-1) < 0)
     # EDITOR_FG = 0xE5E5E5 folds to the gray ramp (253), readable on the blue.
-    assert_true(sgr.find(String(";38;5;253")) >= 0)
+    assert_true(sgr.find(String(";38;5;253")).or_else(-1) >= 0)
 
 
 def test_attr_to_sgr_indexed_folds_truecolor_channels() raises:
@@ -1917,7 +1917,7 @@ def test_attr_to_sgr_indexed_folds_truecolor_channels() raises:
     var d = theme_by_name(String("Turbo C++ 3.0"))
     var a = Attr().with_fg_rgb(0x0021AA)
     var sgr = attr_to_sgr_indexed(a, d.palette)
-    assert_true(sgr.find(String(";38;5;19")) >= 0)  # 0x0021AA -> cube 19
+    assert_true(sgr.find(String(";38;5;19")).or_else(-1) >= 0)  # 0x0021AA -> cube 19
 
 
 def test_json_round_trip_lsp_envelope() raises:

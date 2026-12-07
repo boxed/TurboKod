@@ -260,7 +260,7 @@ def _rhs_is_function(line: Span[UInt8, _], at: Int) -> Bool:
     var j = _skip_space(line, at)
     var rest = _word(line, j, len(line))
     return rest.startswith("lambda") or rest.startswith("function") \
-        or rest.startswith("async ") or rest.find("=>") >= 0
+        or rest.startswith("async ") or rest.find("=>").or_else(-1) >= 0
 
 
 def _assignment_rhs(line: Span[UInt8, _], mask: List[Bool], e: Int) -> Int:

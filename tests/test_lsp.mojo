@@ -2262,7 +2262,7 @@ def test_ty_offers_quickfix_for_missing_any_import() raises:
             if not new_text_v:
                 continue
             var nt = new_text_v.value().as_str()
-            if nt.find(String("from typing import Any")) >= 0:
+            if nt.find(String("from typing import Any")).or_else(-1) >= 0:
                 found_typing_any = True
                 break
         if found_typing_any:

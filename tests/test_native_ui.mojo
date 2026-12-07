@@ -1014,11 +1014,11 @@ def test_native_debug_inspect_hands_the_columns_to_the_host() raises:
     # Nothing of the columns or the status is painted under the host's view.
     for y in range(r.a.y, r.b.y):
         var row = _row_text(canvas, y)
-        assert_equal(row.find(String("main")), -1)
-        assert_equal(row.find(String("obj")), -1)
-        assert_equal(row.find(String("stopped")), -1)
+        assert_equal(row.find(String("main")).or_else(-1), -1)
+        assert_equal(row.find(String("obj")).or_else(-1), -1)
+        assert_equal(row.find(String("stopped")).or_else(-1), -1)
     # The log follows right under it.
-    assert_true(_row_text(canvas, r.b.y).find(String("hello from the log")) >= 0)
+    assert_true(_row_text(canvas, r.b.y).find(String("hello from the log")).or_else(-1) >= 0)
     # Frames keep their whole name for the native table.
     assert_equal(d.debug_pane.rows[1].type_name, String("a_rather_long_function_name"))
     # Select the second frame, expand obj, remove the watch, add one.
@@ -1055,7 +1055,7 @@ def test_native_debug_inspect_hands_the_columns_to_the_host() raises:
     assert_true(d.debug_pane.native_rect.is_empty())
     var seen = False
     for y in range(canvas.height):
-        if _row_text(canvas, y).find(String("y + 1 =")) >= 0:
+        if _row_text(canvas, y).find(String("y + 1 =")).or_else(-1) >= 0:
             seen = True
     assert_true(seen)
 

@@ -524,7 +524,7 @@ def _maybe_load_external(target: String, mut b: _GrammarBuild) raises:
     # in the target). External-scope targets always contain a dot.
     if target == String("$self") or target == String("__none__"):
         return
-    if target.find(String(".")) < 0:
+    if target.find(String(".")).or_else(-1) < 0:
         return
     # Already loading this scope (cycle), or already loaded as an
     # external — the existing entry resolves the include.

@@ -2518,7 +2518,7 @@ def _find_language_marker(line: String) -> Optional[_LangMarker]:
     # The stdlib substring search, not a byte-at-a-time compare loop:
     # every edit scans every line of the buffer for a marker
     # (``_overlays_may_apply``), and almost none has one.
-    var i = line.find("language=")
+    var i = line.find("language=").or_else(-1)
     while i >= 0:
         var j = i + nlen
         while j < n and _is_lang_char(b[j]):
@@ -2528,7 +2528,7 @@ def _find_language_marker(line: String) -> Optional[_LangMarker]:
             return Optional[_LangMarker](_LangMarker(
                 fold_ascii(raw), j,
             ))
-        i = line.find("language=", i + 1)
+        i = line.find("language=", i + 1).or_else(-1)
     return Optional[_LangMarker]()
 
 

@@ -224,7 +224,7 @@ struct TestReport(Copyable, Movable):
                 break
             self._offset += n
             budget -= n
-            self.feed(Span[UInt8, origin_of(buf)](
+            self.feed(Span(
                 unsafe_ptr=buf.unsafe_ptr(), length=n,
             ))
         _ = external_call["close", Int32](fd)

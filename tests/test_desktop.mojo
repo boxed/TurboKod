@@ -1947,8 +1947,8 @@ def test_window_manager_title_hover_reveals_full_path_in_titlebar() raises:
     var c = Canvas(60, 14)
     wm.paint(c)
     var row = _canvas_row(c, 2, 2, 52)
-    assert_true(row.find(String("hello.mojo")) != -1)
-    assert_true(row.find(String("/tmp/proj/hello.mojo")) == -1)
+    assert_true(row.find(String("hello.mojo")).or_else(-1) != -1)
+    assert_true(row.find(String("/tmp/proj/hello.mojo")).or_else(-1) == -1)
     # Hover the title label, repaint: the full path is now revealed.
     var hover = Event.mouse_event(
         Point(25, 2), MOUSE_BUTTON_NONE, pressed=True, motion=True,
@@ -1958,7 +1958,7 @@ def test_window_manager_title_hover_reveals_full_path_in_titlebar() raises:
     var c2 = Canvas(60, 14)
     wm.paint(c2)
     var row2 = _canvas_row(c2, 2, 2, 52)
-    assert_true(row2.find(String("/tmp/proj/hello.mojo")) != -1)
+    assert_true(row2.find(String("/tmp/proj/hello.mojo")).or_else(-1) != -1)
 
 
 def test_window_v_scrollbar_hit_arrows_and_thumb() raises:

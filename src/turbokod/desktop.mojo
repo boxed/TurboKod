@@ -824,7 +824,10 @@ def ctrl_key(letter: String) -> UInt32:
 def char_key(c: String) -> UInt32:
     """The key codepoint of the single character ``c`` (``"q"``, ``","``)
     — how a ``Cmd+``/``Cmd+Shift+`` binding names its key."""
-    return UInt32(ord(c))
+    try:
+        return UInt32(ord(c))
+    except:
+        return 0
 
 
 # Documentation group names for the Keyboard Shortcuts page. Shared by the
@@ -6352,8 +6355,8 @@ struct Desktop(Movable):
                 # would otherwise have shrunk it back to the workspace) — so
                 # the rect the editor paints + hit-tests against is the full
                 # review body for both this paint and the next frame's events.
-                self.windows.windows[ridx].rect = \
-                    self._review_body_rect(screen)
+                var body_rect = self._review_body_rect(screen)
+                self.windows.windows[ridx].rect = body_rect
                 # Hand the editor the live palette so its review paint pass
                 # can dim unchanged context lines in real RGB (theme-aware).
                 # Refilled in place: a fresh 256-entry copy per frame
@@ -6447,8 +6450,8 @@ struct Desktop(Movable):
                 if self.menu_bar.menus[m].items[it].is_separator:
                     continue
                 var action = self.menu_bar.menus[m].items[it].action
-                self.menu_bar.menus[m].items[it].shortcut = \
-                    self._shortcut_for_action(action)
+                var new_shortcut = self._shortcut_for_action(action)
+                self.menu_bar.menus[m].items[it].shortcut = new_shortcut^
                 actions.append(action^)
         self._shortcut_snapshot = actions^
 
@@ -9355,7 +9358,7 @@ struct Desktop(Movable):
         are."""
         if not self._pending_restore_refit or not self.project:
             return
-        ref session = self._pending_restore_refit.value()
+        var session = self._pending_restore_refit.value().copy()
         var workspace = self.workspace_rect(screen)
         var root = self.project.value()
         for i in range(len(session.windows)):
@@ -20067,7 +20070,7 @@ struct Desktop(Movable):
             # condition (the breakpoint stays).
             var arg = self._pending_arg
             self._pending_arg = String("")
-            var sep = arg.rfind(String("|"))
+            var sep = arg.rfind(String("|")).or_else(-1)
             if sep > 0:
                 var path = byte_slice(arg, 0, sep)
                 var line_str = byte_slice(arg, sep + 1, len(arg.as_bytes()))

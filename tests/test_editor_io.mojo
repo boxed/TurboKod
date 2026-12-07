@@ -323,7 +323,7 @@ def test_editor_external_change_conflict_stashes_regions() raises:
     # Buffer is untouched: still our local edits, no conflict markers.
     assert_equal(ed.buffer.line(1), String("OURS"))
     for i in range(ed.buffer.line_count()):
-        assert_true(ed.buffer.line(i).find(String("<<<<<<<")) < 0)
+        assert_true(ed.buffer.line(i).find(String("<<<<<<<")).or_else(-1) < 0)
     # The stashed regions carry exactly one conflict with both sides.
     var regions = ed.consume_merge_regions()
     assert_false(ed.merge_pending)

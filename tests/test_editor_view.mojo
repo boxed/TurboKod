@@ -494,23 +494,23 @@ def test_wrap_none_long_line_paints_only_what_fits() raises:
     ed.paint(canvas, view, False)
     var row0 = _canvas_row(canvas, 0)
     assert_true(row0.startswith("0123456789012345678901234567890"))
-    assert_true(row0.find("NOTE") < 0)
-    assert_true(_canvas_row(canvas, 1).find("NOTE") >= 0)
+    assert_true(row0.find("NOTE").or_else(-1) < 0)
+    assert_true(_canvas_row(canvas, 1).find("NOTE").or_else(-1) >= 0)
     # Scrolled: the first visible cell is the byte at ``scroll_x``.
     ed.scroll_x = 1005
     canvas = Canvas(40, 5)
     ed.paint(canvas, view, False)
     row0 = _canvas_row(canvas, 0)
     assert_true(row0.startswith("5678901234567890"))
-    assert_true(row0.find("NOTE") < 0)
+    assert_true(row0.find("NOTE").or_else(-1) < 0)
     # Scrolled to the end: the emoji and the note come into view.
     ed.scroll_x = 2995
     canvas = Canvas(40, 5)
     ed.paint(canvas, view, False)
     row0 = _canvas_row(canvas, 0)
     assert_true(row0.startswith("56789😀"))
-    assert_true(row0.find("tail") >= 0)
-    assert_true(row0.find("NOTE") >= 0)
+    assert_true(row0.find("tail").or_else(-1) >= 0)
+    assert_true(row0.find("NOTE").or_else(-1) >= 0)
 
 
 

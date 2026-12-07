@@ -2352,7 +2352,7 @@ def tk_desktop_pane_act(
 
 def _split_at(text: String, sep: String) -> Tuple[String, String]:
     """``text`` cut at the first ``sep``: (before, after), or (text, "")."""
-    var at = text.find(sep)
+    var at = text.find(sep).or_else(-1)
     if at < 0:
         return (text, String(""))
     var n = len(text.as_bytes())
@@ -2411,7 +2411,7 @@ def tk_desktop_debug_inspect(
         if row.kind == PANE_ROW_FRAME and stack_section:
             # ``text`` is the padded name, two spaces, then the location.
             var loc = String("")
-            var at = row.text.rfind(String("  "))
+            var at = row.text.rfind(String("  ")).or_else(-1)
             if at >= 0:
                 loc = String(byte_slice(
                     row.text, at + 2, len(row.text.as_bytes()),

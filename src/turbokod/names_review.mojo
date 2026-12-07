@@ -198,7 +198,7 @@ struct NamesReview(Movable, UIDialog):
             # "<sha or branch>  <subject>"; unstaged / staged have no subject.
             var head = label
             var rest = String("")
-            var cut = label.find("  ")
+            var cut = label.find("  ").or_else(-1)
             if cut >= 0:
                 head = byte_slice(label, 0, cut)
                 rest = byte_slice(label, cut + 2, len(label.as_bytes()))

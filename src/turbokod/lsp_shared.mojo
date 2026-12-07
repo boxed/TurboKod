@@ -119,7 +119,7 @@ def _mentions_path(text: String, path: String) -> Bool:
         return False
     var start = 0
     while True:
-        var at = text.find(path, start)
+        var at = text.find(path, start).or_else(-1)
         if at < 0:
             return False
         var end = at + plen

@@ -1265,7 +1265,7 @@ def test_diff_identical_inputs_have_no_hunks() raises:
     """Two identical inputs produce only the file headers — no ``@@``."""
     var same = String("alpha\nbeta\ngamma\n")
     var out = unified_diff(same, same, String("a"), String("b"))
-    var idx = out.find(String("@@"))
+    var idx = out.find(String("@@")).or_else(-1)
     assert_equal(idx, -1)
 
 

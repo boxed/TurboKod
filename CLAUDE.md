@@ -646,9 +646,28 @@ The deliberate exceptions: **iterative search** (Find Next/Prev, Replace's step-
 
 ## Mojo-version sensitivity
 
-**The code targets Mojo 1.2.0**, pinned via `modular = ">=26.7"` in `pixi.toml`
-(that's the `modular` release whose `mojo` is 1.2.0 — check with `pixi run mojo --version`).
-Mojo's syntax churned a lot pre-1.0; 1.0 is the stable baseline. `pixi.lock` is
+**The code targets nightly Mojo**, pinned exactly (`mojo = "==1.3.0.dev…"`) in
+`pixi.toml` from the `max-nightly` channel — check with `pixi run mojo --version`.
+It's a nightly because it builds ~37% faster than 1.2.0 (a `test_desktop` edit:
+~190 s against ~303 s), and compile time is what this repo spends most on: the
+compile cache holds **whole programs**, not functions, so any edit under `src/`
+rebuilds every entry point that imports it from scratch, and only an unchanged
+(or reverted-to-a-cached-state) program rebuilds in ~15 s.
+
+Upgrade to the newest nightly at the start of a working session —
+`scripts/mojo_nightly.py check` says whether there is one (a local SessionStart
+hook runs it), and the upgrade is:
+
+```sh
+scripts/mojo_nightly.py upgrade   # pin the newest nightly, pixi install
+scripts/typecheck.sh              # every entry point, no codegen: ~1 min
+make check                        # the real gate
+```
+
+then one commit of `pixi.toml` + `pixi.lock` + whatever the port needed.
+`scripts/typecheck.sh` runs `mojo doc` over each entry point, which checks
+function bodies but stops before codegen; errors that only show when a generic
+is instantiated get past it, so `make check` stays the gate. `pixi.lock` is
 the toolchain stamp in every build cache (`run.sh`, `run_swift.sh`), so a bump
 rebuilds everything — without that, a stale binary from the old compiler would
 keep running. The idioms in use:
@@ -700,6 +719,24 @@ Three things bite when porting older code, all of which the 1.0 compiler catches
    `field has non-'Deinitable' type`. Declaring `__deinit__` breaks the cycle;
    fields are still destroyed automatically. `JsonValue` in `json.mojo` is the
    worked example, with the reasoning in a comment.
+
+What the 1.3 nightly changed:
+
+- `String.find` / `rfind` return `Optional[Int]`. The port appended
+  `.or_else(-1)` to keep the `< 0` checks; new code can test the Optional.
+  Mind `Dict.find`, which already returned an Optional: an `.or_else(-1)` on
+  it still compiles (`if found:` and `.value()` work on an `Int` too) and
+  indexes `-1` on a miss.
+- `ord()` raises (on a string that isn't one character).
+- **Aliasing is checked across a call's result.** `self.x = self.f()` where
+  `f` borrows `self` is rejected; take the result into a temporary first
+  (`var r = self.f()` then `self.x = r^`).
+- **Mutating `self` invalidates interior references.** A `ref x =
+  self.field.value()` held across a call that takes `mut self` is an error;
+  copy it (`var x = self.field.value().copy()`).
+- Origins are per element: `buf.unsafe_ptr()` on a `List` has origin
+  `origin_of(buf["element"])`, so `Span[UInt8, origin_of(buf)](unsafe_ptr=…)`
+  no longer matches — write `Span(unsafe_ptr=…, length=…)` and let it infer.
 
 What the 1.2 bump changed:
 
