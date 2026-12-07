@@ -196,15 +196,22 @@ def test_cmd_up_grows_across_multiline_brackets() raises:
     var s = _selection(ed)
     assert_equal(s[0], 1); assert_equal(s[1], 4)
     assert_equal(s[2], 1); assert_equal(s[3], 5)  # "a"
-    # Skip line / line-content steps until expansion crosses rows.
-    var crossed = False
-    for _ in range(10):
-        _ = ed.handle_key(_key(KEY_UP, MOD_META), _VIEW)
-        s = _selection(ed)
-        if s[0] == 0 and s[2] == 3:
-            crossed = True
-            break
-    assert_true(crossed)
+    # The enclosing bracket pair comes before the line steps, and it
+    # crosses rows: its interior first, from after ``(`` up to ``)`` ...
+    _ = ed.handle_key(_key(KEY_UP, MOD_META), _VIEW)
+    s = _selection(ed)
+    assert_equal(s[0], 0); assert_equal(s[1], 4)
+    assert_equal(s[2], 3); assert_equal(s[3], 0)
+    # ... then with the brackets ...
+    _ = ed.handle_key(_key(KEY_UP, MOD_META), _VIEW)
+    s = _selection(ed)
+    assert_equal(s[0], 0); assert_equal(s[1], 3)
+    assert_equal(s[2], 3); assert_equal(s[3], 1)
+    # ... then the whole lines, here the whole file.
+    _ = ed.handle_key(_key(KEY_UP, MOD_META), _VIEW)
+    s = _selection(ed)
+    assert_equal(s[0], 0); assert_equal(s[1], 0)
+    assert_equal(s[2], 3); assert_equal(s[3], 1)
 
 
 def test_cmd_up_grows_existing_user_selection() raises:
