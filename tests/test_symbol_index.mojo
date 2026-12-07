@@ -398,6 +398,27 @@ def test_new_file_is_picked_up_without_losing_existing_segments() raises:
     _rm_rf(root)
 
 
+def _index_then_rewrite_in_one_second(mut idx: SymbolIndex) raises -> Bool:
+    """Index a fresh ``a.py``, then rewrite it to the same length. False
+    when the rewrite landed in a later second than the original."""
+    var files = List[Tuple[String, String]]()
+    files.append((String("a.py"), String("aaa_sym = 1\n")))
+    var root = _seed(files^)
+    var rels = List[String]()
+    rels.append(String("a.py"))
+    idx = _built(root, rels^)
+    var before = stat_file(root + String("/a.py"))
+
+    # Same length, different content, immediately after.
+    _ = write_file(root + String("/a.py"), String("bbb_sym = 1\n"))
+    var after = stat_file(root + String("/a.py"))
+    assert_equal(before.size, after.size)
+    if before.mtime_sec != after.mtime_sec:
+        return False
+    assert_false(before.same_content_stamp(after))
+    return True
+
+
 def test_revalidation_catches_a_same_second_rewrite() raises:
     """The reason ``FileInfo`` carries ``mtime_nsec``.
 
@@ -406,20 +427,15 @@ def test_revalidation_catches_a_same_second_rewrite() raises:
     identical across them. Only the nanosecond half of the timespec
     distinguishes the two — and this is exactly the shape a
     ``git checkout`` of a same-size file produces."""
-    var files = List[Tuple[String, String]]()
-    files.append((String("a.py"), String("aaa_sym = 1\n")))
-    var root = _seed(files.copy())
-    var rels = List[String]()
-    rels.append(String("a.py"))
-    var idx = _built(root, rels^)
-    var before = stat_file(root + String("/a.py"))
-
-    # Same length, different content, immediately after.
-    _ = write_file(root + String("/a.py"), String("bbb_sym = 1\n"))
-    var after = stat_file(root + String("/a.py"))
-    assert_equal(before.size, after.size)
-    assert_equal(before.mtime_sec, after.mtime_sec)
-    assert_false(before.same_content_stamp(after))
+    # The rewrite can straddle a second boundary, which isn't the case
+    # under test: start over until both writes share a second.
+    var idx = SymbolIndex()
+    var attempts = 0
+    while not _index_then_rewrite_in_one_second(idx):
+        attempts += 1
+        if attempts == 5:
+            raise Error("five rewrites in a row straddled a second boundary")
+    var root = _root()
 
     idx.begin_revalidation()
     while idx.revalidate_step(1000):
