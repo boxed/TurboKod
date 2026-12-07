@@ -2038,22 +2038,16 @@ def test_prompt_wrap_breaks_at_last_space_within_budget() raises:
         String("Install rust LSP? 'rustup component add rust-analyzer' (y/N): "),
         20,
     )
-    # Every line must fit the 20-cell budget; rejoining yields a string
-    # that — modulo the soft-break spaces — recovers the original tokens.
-    for i in range(len(lines)):
-        assert_true(len(lines[i].as_bytes()) <= 20)
-    var joined = String("")
-    for i in range(len(lines)):
-        if i > 0: joined = joined + String(" ")
-        joined = joined + lines[i]
-    # Trailing space on the original is preserved on the final line —
-    # the prompt renders the input strip after that space, so leaving
-    # it in the wrap output keeps inline and wrapped layouts visually
-    # consistent around the input.
-    assert_equal(
-        joined,
-        String("Install rust LSP? 'rustup component add rust-analyzer' (y/N): "),
-    )
+    # Each line ends at the last space that keeps it within 20 cells.
+    # The trailing space on the original is preserved on the final
+    # line — the prompt renders the input strip after that space, so
+    # leaving it in the wrap output keeps inline and wrapped layouts
+    # visually consistent around the input.
+    assert_equal(len(lines), 4)
+    assert_equal(lines[0], String("Install rust LSP?"))
+    assert_equal(lines[1], String("'rustup component"))
+    assert_equal(lines[2], String("add rust-analyzer'"))
+    assert_equal(lines[3], String("(y/N): "))
 
 
 def test_prompt_wrap_hard_breaks_an_unbreakable_word() raises:
