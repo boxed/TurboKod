@@ -41,7 +41,6 @@ Scenario format (all keys optional)::
       "on_did_open": [                  # notifications pushed after didOpen
         {"method": "textDocument/publishDiagnostics", "params": {...}}
       ],
-      "on_initialized": [ ... ],        # same, after the initialized notification
       "server_requests": [              # server->client requests after didOpen
         {"method": "workspace/applyEdit", "params": {...}}
       ]
@@ -299,8 +298,6 @@ def main():
             event = (msg.get("params") or {}).get("event") or {}
             for f in event.get("added") or []:
                 _folders.append(f["uri"])
-        elif method == "initialized":
-            _push(_scenario.get("on_initialized"))
         elif method == "shutdown":
             # ``ignore_shutdown`` models a server that accepts the request
             # and never answers — the case the client's grace budget exists
