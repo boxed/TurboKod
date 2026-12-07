@@ -46,7 +46,9 @@ from turbokod.tm_tokenizer import (
 )
 from turbokod.geometry import Rect
 
-from support import _hl_lines, _hl_set, _key, _temp_path, setup_test_env
+from support import (
+    _hl_lines, _hl_set, _key, _temp_path, _test_home, setup_test_env,
+)
 
 
 def test_grammar_install_command_targets_user_config() raises:
@@ -58,16 +60,18 @@ def test_grammar_install_command_targets_user_config() raises:
     var specs = built_in_downloadable_grammars()
     var idx = catalog_by_language(specs, String("elm"))
     assert_true(idx >= 0)
-    var cmd = grammar_install_command(String("elm"), specs[idx].url)
-    var dest = user_grammar_path(String("elm"))
-    # If $HOME is set the destination path will be embedded; if not,
-    # the helper produces an empty path and we just check ``mkdir -p``
-    # still appears (the runner would fail in that case, which is the
-    # correct end state for a sandboxed process with no $HOME).
-    assert_true(String("mkdir -p") in cmd)
-    assert_true(String("curl ") in cmd)
-    if len(dest.as_bytes()) > 0:
-        assert_true(dest in cmd)
+    var url = specs[idx].url
+    var cmd = grammar_install_command(String("elm"), url)
+    var dir = _test_home() + String("/.config/turbokod/languages/elm")
+    var dest = dir + String("/elm.tmLanguage.json")
+    assert_equal(user_grammar_path(String("elm")), dest)
+    # Fetched to ``.part`` and moved into place only once complete.
+    assert_equal(
+        cmd,
+        String("set -e; mkdir -p '") + dir + String("'; curl -fsSL -o '")
+        + dest + String(".part' '") + url + String("'; mv -f '") + dest
+        + String(".part' '") + dest + String("'"),
+    )
 
 
 def test_django_grammar_is_in_downloadable_catalog() raises:
