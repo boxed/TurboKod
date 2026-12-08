@@ -7,6 +7,7 @@ Shared fixtures live in ``tests/support.mojo`` and
 """
 
 from std.collections.list import List
+from std.collections.optional import Optional
 from std.testing import (
     TestSuite, assert_equal, assert_false, assert_true,
 )
@@ -15,16 +16,23 @@ from turbokod.canvas import (
     Canvas, HOST_SPLIT, HOST_TEST_DETAIL, HOST_TEST_HEADER, HOST_TEST_LIST,
 )
 from turbokod.json import json_get_int, json_get_string
-from turbokod.desktop import Desktop
+from turbokod.desktop import Desktop, GIT_TESTS_TAG
 from turbokod.colors import Attr, PANE_BG, WHITE
 from turbokod.events import (
-    Event, EVENT_MOUSE, KEY_DOWN, KEY_UP, MOD_NONE, MOUSE_BUTTON_LEFT,
+    Event, EVENT_MOUSE, KEY_DOWN, KEY_ENTER, KEY_TAB, KEY_UP, MOD_NONE,
+    MOUSE_BUTTON_LEFT,
     MOUSE_WHEEL_UP,
 )
 from turbokod.file_io import read_file, stat_file, write_file
 from turbokod.geometry import Point, Rect
-from turbokod.posix import sleep_ms
+from turbokod.install_runner import InstallResult, InstallRunner
+from turbokod.local_changes import LocalChanges
+from turbokod.lsp import capture_command
+from turbokod.posix import getenv_value, setenv_value, sleep_ms
+from turbokod.string_utils import string_list
+from turbokod.terminal_pane import TerminalPane
 from turbokod.test_pane import TestPane
+from turbokod.test_results import TEST_TOGGLE_VIEW
 from turbokod.test_report import (
     OUTCOME_ERROR, OUTCOME_FAILED, OUTCOME_PASSED, OUTCOME_RUNNING,
     OUTCOME_SKIPPED, TEST_REPORT_ENV, reporting_env, TestReport,
@@ -33,7 +41,13 @@ from turbokod.test_results import (
     clean_output, is_landscape, TestResultsView, wrap_cells,
 )
 
-from support import _temp_path, setup_test_env
+from support import (
+    _ensure_dir, _git_argv, _rm_rf, _run_git, _temp_path, setup_test_env,
+)
+
+
+def _key_event(k: UInt32) -> Event:
+    return Event.key_event(k, MOD_NONE)
 
 
 def _feed(mut r: TestReport, s: String):
@@ -146,6 +160,74 @@ def test_report_polls_what_the_file_gains() raises:
     assert_equal(again.current, String("q"))
     again.discard()
     assert_false(stat_file(path).ok)
+
+
+def test_report_adds_up_back_to_back_runs() raises:
+    """A git hook can run pytest twice, or two hooks can each run it: an
+    event after a ``finish`` starts the next run, whose total adds to the
+    finished ones' and whose tests join the list. A run that never said
+    its total counts the tests it finished."""
+    var r = TestReport()
+    _feed(r, String('{"event": "collected", "total": 2}\n'))
+    _feed(r, String('{"event": "result", "id": "a", "outcome": "passed"}\n'))
+    _feed(r, String('{"event": "result", "id": "b", "outcome": "passed"}\n'))
+    _feed(r, String('{"event": "finish", "exit_code": 0}\n'))
+    assert_true(r.finished)
+    assert_equal(r.total, 2)
+    # The next run begins: unfinished, its size not known yet.
+    _feed(r, String('{"event": "start", "id": "c"}\n'))
+    assert_false(r.finished)
+    assert_equal(r.total, -1)
+    assert_equal(r.progress_suffix(), String(" · 2"))
+    _feed(r, String('{"event": "collected", "total": 3}\n'))
+    assert_equal(r.total, 5)
+    _feed(r, String('{"event": "result", "id": "c", "outcome": "failed"}\n'))
+    _feed(r, String('{"event": "finish", "exit_code": 1}\n'))
+    assert_true(r.finished)
+    assert_equal(r.exit_code, 1)
+    assert_equal(len(r.tests), 3)
+    assert_equal(r.progress_suffix(), String(" · 3/5 · 1 failed"))
+    # A third run that never says its total; then a fourth that does. The
+    # first failure's exit code stands.
+    _feed(r, String('{"event": "result", "id": "d", "outcome": "passed"}\n'))
+    _feed(r, String('{"event": "finish", "exit_code": 0}\n'))
+    _feed(r, String('{"event": "collected", "total": 1}\n'))
+    # 5 from the first two runs (their totals), 1 the third finished, 1.
+    assert_equal(r.total, 7)
+    assert_equal(r.exit_code, 1)
+
+
+def test_one_run_report_starts_over_with_each_run() raises:
+    """A terminal's report follows every run in the shell: the next run
+    replaces the finished one rather than adding to it, and the view
+    forgets the old run's selection."""
+    var v = TestResultsView()
+    var path = _temp_path(String("one-run.jsonl"))
+    v.start(path, one_run=True)
+    _ = write_file(path, String(
+        '{"event": "collected", "total": 2}\n'
+        '{"event": "result", "id": "a", "outcome": "failed"}\n'
+        '{"event": "finish", "exit_code": 1}\n'
+    ))
+    v.poll()
+    assert_equal(v.title_suffix(), String(" · 1/2 · 1 failed"))
+    var g = v.report.generation
+    _ = write_file(path, String(
+        '{"event": "collected", "total": 2}\n'
+        '{"event": "result", "id": "a", "outcome": "failed"}\n'
+        '{"event": "finish", "exit_code": 1}\n'
+        '{"event": "collected", "total": 5}\n'
+        '{"event": "result", "id": "b", "outcome": "passed"}\n'
+    ))
+    v.poll()
+    assert_true(v.report.generation > g)
+    assert_equal(len(v.report.tests), 1)
+    assert_equal(v.report.tests[0].id, String("b"))
+    assert_equal(v.title_suffix(), String(" · 1/5"))
+    assert_false(v.report.finished)
+    assert_equal(v.report.exit_code, 0)
+    assert_equal(v.selected, -1)
+    v.discard()
 
 
 def test_reporting_env_loads_the_pytest_plugin() raises:
@@ -426,6 +508,254 @@ def test_test_pane_hands_the_child_the_report_file() raises:
     pane.close()
     pane.release()
     assert_false(stat_file(path).ok)
+
+
+def test_install_runner_follows_a_git_hooks_test_report() raises:
+    """A git command started with ``report_tests`` hands its hooks the
+    report file and the pytest plugin, through git: a pre-commit hook's
+    report shows as progress after the label while the commit runs, and
+    the file goes when the child is reaped."""
+    var dir = _temp_path(String("_hook_report"))
+    _rm_rf(dir)
+    _ensure_dir(dir)
+    assert_equal(_run_git(dir, string_list(String("init"), String("-q"))), 0)
+    _ = _run_git(dir, string_list(
+        String("config"), String("user.email"), String("test@example.com"),
+    ))
+    _ = _run_git(dir, string_list(
+        String("config"), String("user.name"), String("Test"),
+    ))
+    # The hook reports two tests (naming the one that ran after what
+    # ``PYTEST_ADDOPTS`` it got), then holds the commit until the test
+    # says go — bounded, so a failed test can't leave it running.
+    var go = dir + String("/go")
+    var hook = dir + String("/.git/hooks/pre-commit")
+    assert_true(write_file(hook, String(
+        "#!/bin/sh\n"
+        "printf '%s\\n' '{\"event\": \"collected\", \"total\": 2}'"
+        " >> \"$TURBOKOD_TEST_REPORT\"\n"
+        "printf '{\"event\": \"result\", \"id\": \"%s\","
+        " \"outcome\": \"passed\"}\\n' \"$PYTEST_ADDOPTS\""
+        " >> \"$TURBOKOD_TEST_REPORT\"\n"
+        "i=0\n"
+        "while [ ! -e '") + go + String("' ] && [ $i -lt 1000 ]; do"
+        " sleep 0.01; i=$((i+1)); done\n"
+    )))
+    _ = capture_command(string_list(String("chmod"), String("+x"), hook))
+    var r = InstallRunner()
+    var argv = _git_argv(dir, string_list(
+        String("commit"), String("--allow-empty"), String("-q"),
+        String("-m"), String("x"),
+    ))
+    r.start_argv(String("git commit"), argv^, String("Running "),
+        report_tests=True)
+    var path = r.report.path.copy()
+    assert_true(len(path.as_bytes()) > 0)
+    var waited = 0
+    while r.detail != String(" · 1/2") and waited < 5000:
+        _ = r.tick()
+        sleep_ms(5)
+        waited += 5
+    assert_equal(r.detail, String(" · 1/2"))
+    assert_true(r.is_active())
+    # The hook got the plugin too, so a pytest in it would report.
+    assert_true(r.report.tests[0].id.endswith(String("-p turbokod_pytest")))
+    assert_true(write_file(go, String("")))
+    var result = Optional[InstallResult]()
+    waited = 0
+    while not result and waited < 10000:
+        result = r.tick()
+        sleep_ms(5)
+        waited += 5
+    assert_true(Bool(result))
+    assert_true(result.value().ok())
+    assert_false(stat_file(path).ok)
+    assert_equal(r.detail, String(""))
+    _rm_rf(dir)
+
+
+def test_terminal_shell_reports_its_runs_into_the_title() raises:
+    """A terminal's shell gets the report file and the pytest plugin, so
+    whatever runs tests in it — the user, Claude, a git hook — shows its
+    progress in the pane's title. A plain shell's file goes with the
+    pane."""
+    var saved_shell = getenv_value(String("SHELL"))
+    _ = setenv_value(String("SHELL"), String("/bin/sh"))
+    var pane = TerminalPane()
+    pane.startup_command = String(
+        "case \"$PYTEST_ADDOPTS\" in *turbokod_pytest*)"
+        " printf '%s\\n' '{\"event\": \"collected\", \"total\": 3}'"
+        " '{\"event\": \"result\", \"id\": \"t\", \"outcome\": \"failed\"}'"
+        " >> \"$TURBOKOD_TEST_REPORT\";; esac"
+    )
+    pane.ensure_started()
+    var path = pane.results.report.path.copy()
+    assert_true(len(path.as_bytes()) > 0)
+    var waited = 0
+    while not pane.header_title().endswith(String(" · 1/3 · 1 failed")) \
+            and waited < 5000:
+        pane.tick()
+        sleep_ms(5)
+        waited += 5
+    assert_true(pane.header_title().endswith(String(" · 1/3 · 1 failed")))
+    assert_true(pane.results.report.one_run)
+    pane.close()
+    pane.release()
+    assert_false(stat_file(path).ok)
+    if len(saved_shell.as_bytes()) > 0:
+        _ = setenv_value(String("SHELL"), saved_shell)
+
+
+def test_test_pane_mirrors_a_run_from_elsewhere() raises:
+    """The Tests panel shows another run's report as a copy: titled with
+    where it runs, always as results, never touching that run's file. A
+    change to the same run isn't a new one; a start-over is; a run of
+    the pane's own ends the mirror."""
+    var pane = TestPane()
+    var r = _sample_report()
+    r.path = String("/elsewhere/report.jsonl")
+    assert_true(pane.mirror(r.path, r.copy(), String("git commit")))
+    assert_true(pane.mirroring())
+    assert_equal(pane.results.report.path, String(""))
+    assert_equal(
+        pane.header_title(),
+        String("Tests — running (git commit) · 2/4 · 1 failed"),
+    )
+    # No Output toggle: there's no output of the pane's own.
+    var cmds = pane.build_commands()
+    for i in range(len(cmds)):
+        assert_true(cmds[i].id != TEST_TOGGLE_VIEW)
+    var g = pane.results.report.generation
+    _feed(r, String('{"event": "finish", "exit_code": 1}\n'))
+    assert_false(pane.mirror(r.path, r.copy(), String("git commit")))
+    assert_equal(pane.results.report.generation, g)
+    assert_true(pane.header_title().startswith(String("Tests — failed (1)")))
+    # The same file starting over (a terminal's next run) is a new run.
+    r.generation += 1
+    assert_true(pane.mirror(r.path, r.copy(), String("git commit")))
+    assert_true(pane.results.report.generation > g)
+    var args = List[String]()
+    args.append(String("-c"))
+    args.append(String("true"))
+    pane.run(String("/bin/sh"), args, String("/"))
+    assert_false(pane.mirroring())
+    pane.close()
+    pane.release()
+
+
+def test_desktop_mirrors_outside_runs_into_the_tests_panel() raises:
+    """A terminal's run opens the Tests panel and follows it there; a
+    finished run that was never shown (a re-attached terminal's last)
+    doesn't take the panel; the panel's own run keeps it."""
+    var d = Desktop()
+    var path = _temp_path(String("mirror-term.jsonl"))
+    var term = TerminalPane()
+    term.results.start(path, one_run=True)
+    _ = write_file(path, String(
+        '{"event": "collected", "total": 3}\n'
+        '{"event": "result", "id": "a", "outcome": "passed"}\n'
+    ))
+    term.results.poll()
+    d.terminal_panes.append(term^)
+    d._mirror_test_runs()
+    assert_true(d.test_pane.mirroring())
+    assert_true(d.test_pane.visible)
+    assert_true(d._test_output_held)
+    assert_equal(d.test_pane.mirror_label, String("Terminal"))
+    assert_equal(d.test_pane.results.report.total, 3)
+    # Closed by the user: further results of the same run don't reopen it.
+    d._test_output_held = False
+    d.test_pane.visible = False
+    _ = write_file(path, String(
+        '{"event": "collected", "total": 3}\n'
+        '{"event": "result", "id": "a", "outcome": "passed"}\n'
+        '{"event": "result", "id": "b", "outcome": "failed"}\n'
+        '{"event": "finish", "exit_code": 1}\n'
+    ))
+    d.terminal_panes[0].results.poll()
+    d._mirror_test_runs()
+    assert_false(d._test_output_held)
+    assert_equal(d.test_pane.results.report.failed(), 1)
+    assert_true(d.test_pane.results.report.finished)
+    # Another terminal whose report is a finished run: old news.
+    var other_path = _temp_path(String("mirror-old.jsonl"))
+    var other = TerminalPane()
+    other.results.start(other_path, one_run=True)
+    _ = write_file(other_path, String(
+        '{"event": "collected", "total": 1}\n'
+        '{"event": "finish", "exit_code": 0}\n'
+    ))
+    other.results.poll()
+    d.terminal_panes.append(other^)
+    d._mirror_test_runs()
+    assert_equal(d.test_pane.mirror_source, path)
+    # The next run in the first terminal is new: it opens the panel.
+    _ = write_file(path, String(
+        '{"event": "collected", "total": 3}\n'
+        '{"event": "result", "id": "a", "outcome": "passed"}\n'
+        '{"event": "result", "id": "b", "outcome": "failed"}\n'
+        '{"event": "finish", "exit_code": 1}\n'
+        '{"event": "collected", "total": 7}\n'
+    ))
+    d.terminal_panes[0].results.poll()
+    d._mirror_test_runs()
+    assert_true(d._test_output_held)
+    assert_equal(d.test_pane.results.report.total, 7)
+    d.terminal_panes[0].results.discard()
+    d.terminal_panes[1].results.discard()
+
+
+def test_git_view_shows_the_hooks_tests() raises:
+    """A git op whose hooks ran tests shows them in the git view itself:
+    followed from the runner's report (its final state once reaped), as
+    the output overlay's first page, Tab to git's output and back, and
+    Enter on a test opens it."""
+    var lc = LocalChanges()
+    lc._git_op_label = String("git commit")
+    var r = _sample_report()
+    r.path = String("/elsewhere/hook.jsonl")
+    r.finished = True
+    r.exit_code = 1
+    lc.git_runner.last_report = r^
+    lc._follow_op_tests()
+    assert_equal(lc.op_tests.report.failed(), 1)
+    assert_equal(lc.op_tests.report.path, String(""))
+    lc._open_output_overlay(String("pytest....Failed\n"))
+    assert_true(lc._output_tests)
+    # A native git window shows the same page over its content.
+    assert_equal(lc.native_tests(), 2)
+    assert_true(lc.native_tests_available())
+    assert_true(lc.native_tests_title().startswith(
+        String("git commit — tests failed"),
+    ))
+    var screen = Rect(0, 0, 100, 30)
+    var canvas = Canvas(100, 30)
+    lc._paint_op_tests(canvas, screen, False)
+    assert_true(_row(canvas, 1).find(String("git commit — tests failed · 2/4")).or_else(-1) >= 0)
+    _ = lc._handle_overlay_key(_key_event(KEY_TAB))
+    assert_false(lc._output_tests)
+    # Git's output: the native window's alert, with a way back.
+    assert_equal(lc.native_tests(), 0)
+    assert_true(lc.native_tests_available())
+    _ = lc._handle_overlay_key(_key_event(KEY_TAB))
+    assert_true(lc._output_tests)
+    # The failure is selected; Enter opens it at its line.
+    assert_equal(lc.op_tests.selected, 1)
+    _ = lc._handle_overlay_key(_key_event(KEY_ENTER))
+    assert_true(lc.submitted)
+    assert_equal(lc.selected_path, String("/p/t.py"))
+    assert_equal(lc.selected_line, 7)
+
+
+def test_native_git_window_reads_the_ops_tests() raises:
+    """The native results views reach the git op's tests through their own
+    tag, so a git window shows them with the Tests panel's views."""
+    var d = Desktop()
+    d.local_changes.op_tests.report = _sample_report()
+    var st = d.native_test_state(GIT_TESTS_TAG, -1, -1)
+    assert_equal(json_get_int(st, String("count"), -1), 2)
+    var nothing = d.native_test_state(0, -1, -1)
+    assert_equal(json_get_int(nothing, String("count"), -1), 0)
 
 
 def test_test_pane_scrollback_has_a_scroll_bar() raises:

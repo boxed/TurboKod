@@ -24,6 +24,11 @@ shows the progress, and with ``results_view`` (the ``[☰ Results]`` /
 terminal grid. The child keeps running on the pty either way; the toggle
 only picks what the body shows.
 
+The pane can also show a run that reports from elsewhere — a git hook
+under the git view, a pytest in a terminal pane (``mirror``): its results,
+copied from that run's ``TestReport`` each time it changes, with no child of
+the pane's own. A run of its own ends that.
+
 UI intents flow back to ``Desktop`` through the same pattern as the
 other panes: ``consume_command_id`` for chrome clicks and
 ``consume_open_request`` for a clicked traceback link, both polled and
@@ -43,7 +48,7 @@ from .output_links import LinkLatch, OutputLink
 from .painter import Painter
 from .posix import close_fd, exit_code_from_status, monotonic_ms, poll_exit
 from .pty import PtyProcess
-from .test_report import reporting_env
+from .test_report import reporting_env, TestReport
 from .test_results import (
     OUTPUT_LABEL, RESULTS_LABEL, TEST_TOGGLE_VIEW, TestResultsView, tests_title,
 )
@@ -113,6 +118,13 @@ struct TestPane(Copyable, Movable):
     var results_view: Bool
     """Show ``results`` instead of the terminal grid. The host sets it
     from ``config.test_results_view`` each frame."""
+    var mirror_label: String
+    """What the shown run is, while it's one from elsewhere (``mirror``):
+    "git commit", "Terminal". Empty while the pane shows its own."""
+    var mirror_source: String
+    """The mirrored run's report file: which run it is."""
+    var _mirror_generation: Int
+    """The mirrored report's ``generation`` when it was last copied."""
     var scroll_bar: ScrollBarArea
     """The scrollback's bar down the body's right edge."""
 
@@ -140,6 +152,9 @@ struct TestPane(Copyable, Movable):
         self.link_click = LinkLatch()
         self.results = TestResultsView()
         self.results_view = False
+        self.mirror_label = String("")
+        self.mirror_source = String("")
+        self._mirror_generation = -1
         self.scroll_bar = ScrollBarArea()
 
 
@@ -162,6 +177,46 @@ struct TestPane(Copyable, Movable):
     def running(self) -> Bool:
         return self.started and not self.exited
 
+    def mirroring(self) -> Bool:
+        """The pane shows a run from elsewhere (``mirror``)."""
+        return len(self.mirror_label.as_bytes()) > 0
+
+    def mirror(
+        mut self, source: String, var report: TestReport, label: String,
+    ) -> Bool:
+        """Show ``report``, a run reporting into ``source`` from elsewhere,
+        as it is now. Called again each time it changes; a different
+        source, or the same one starting over, is a new run (the view
+        forgets its selection, and ``generation`` moves on so a native
+        host fetches it whole). True for a new run."""
+        var new_run = not self.mirroring() or source != self.mirror_source \
+            or report.generation != self._mirror_generation
+        var generation = self.results.report.generation
+        if new_run:
+            generation += 1
+        var source_generation = report.generation
+        # Not ours: nothing here may read or delete the source's file.
+        report.path = String("")
+        report.generation = generation
+        if new_run:
+            self.results.show(report^)
+        else:
+            self.results.report = report^
+        self.mirror_label = label
+        self.mirror_source = source
+        self._mirror_generation = source_generation
+        return new_run
+
+    def _show_results(self) -> Bool:
+        """The body is the results view: the user's choice, and always
+        for a mirrored run, which has no output of the pane's to show."""
+        return self.results_view or self.mirroring()
+
+    def _end_mirror(mut self):
+        self.mirror_label = String("")
+        self.mirror_source = String("")
+        self._mirror_generation = -1
+
     # --- lifecycle -----------------------------------------------------
 
     def run(
@@ -178,6 +233,7 @@ struct TestPane(Copyable, Movable):
         pytest plugin — see ``reporting_env``), set through ``env`` so the
         ``$`` banner still shows just the command."""
         self.pty.terminate()
+        self._end_mirror()
         self.results.start(report_path)
         # A blank grid at the current size (the last paint sized it to the
         # pane; a never-painted pane keeps 80×24 and reflows on the first
@@ -301,10 +357,12 @@ struct TestPane(Copyable, Movable):
         nothing to stop, so Stop drops off. ``TEST_RERUN`` replays the
         last command; the host terminates any in-flight child first."""
         var out = List[TitleCommand]()
-        if self.results_view:
-            out.append(TitleCommand(OUTPUT_LABEL, TEST_TOGGLE_VIEW))
-        else:
-            out.append(TitleCommand(RESULTS_LABEL, TEST_TOGGLE_VIEW))
+        # A mirrored run has only the results view (``_show_results``).
+        if not self.mirroring():
+            if self.results_view:
+                out.append(TitleCommand(OUTPUT_LABEL, TEST_TOGGLE_VIEW))
+            else:
+                out.append(TitleCommand(RESULTS_LABEL, TEST_TOGGLE_VIEW))
         if self.running():
             out.append(TitleCommand(String("[■ Stop]"), TEST_STOP))
         out.append(TitleCommand(String("[↻ Re-run]"), TEST_RERUN))
@@ -314,6 +372,11 @@ struct TestPane(Copyable, Movable):
     # --- paint ---------------------------------------------------------
 
     def header_title(self) -> String:
+        if self.mirroring():
+            ref r = self.results.report
+            return tests_title(r.finished, String(r.exit_code)) \
+                + String(" (") + self.mirror_label + String(")") \
+                + self.results.title_suffix()
         if not self.started:
             return String("Tests")
         return tests_title(self.exited, String(self.exit_code)) \
@@ -358,6 +421,14 @@ struct TestPane(Copyable, Movable):
             if self.pty.alive:
                 _ = self.pty.set_winsize(bw, bh)
         self.sel.set_frame(canvas, body, bw, bh)
+        if self.mirroring():
+            self.scroll_bar.hide()
+            ref r = self.results.report
+            paint_results_grid(
+                canvas, bar_area, bg, self.results, self.sel._last_body.a,
+                not r.finished, True, r.finished, r.exit_code,
+            )
+            return
         if self.results_view:
             self.scroll_bar.hide()
             paint_results_grid(
@@ -384,7 +455,7 @@ struct TestPane(Copyable, Movable):
     def pointer_shape(self, pos: Point) -> String:
         """The results view's resize cursor over (or while dragging) its
         divider; empty elsewhere. ``pos`` is a screen cell."""
-        if not self.visible or not self.results_view:
+        if not self.visible or not self._show_results():
             return String("")
         return results_pointer_shape(self.sel, self.results, pos)
 
@@ -415,7 +486,7 @@ struct TestPane(Copyable, Movable):
             if cr.focus_request:
                 self.focused = True
             return True
-        if not self.results_view:
+        if not self._show_results():
             var delta = scrollback_bar_delta(
                 self.scroll_bar, event, self.vt, self.vt.scrollback_rows(),
             )
@@ -427,7 +498,7 @@ struct TestPane(Copyable, Movable):
         # panel test below still uses the screen's.
         var screen_pos = event.pos
         event = self.sel.grid_event(event)
-        if self.results_view:
+        if self._show_results():
             return results_handle_mouse(
                 self.results, event, self.sel._last_body.a,
                 panel.contains(screen_pos), self.focused, self.link_click,
@@ -485,7 +556,7 @@ struct TestPane(Copyable, Movable):
                 return True
             self.pty.write_all(String("\x1b"))
             return True
-        if self.results_view and self.results.handle_key(event):
+        if self._show_results() and self.results.handle_key(event):
             return True
         # Everything else — scrollback, copy, and the keystroke itself
         # (Ctrl+C, ``q`` to quit a pager pytest spawned, pdb input, …).

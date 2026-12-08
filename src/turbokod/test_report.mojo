@@ -22,6 +22,12 @@ ignored, so the protocol can grow):
   failure's traceback and captured output).
 * ``{"event": "finish", "exit_code": 1}`` — the run is over.
 
+A file can hold several runs one after another — a git hook that runs pytest
+twice, or two hooks that each do: an event after a ``finish`` starts the
+next run, whose ``total`` adds to the finished runs' and whose tests join the
+same list — unless the report is ``one_run`` (a terminal's, which follows
+every pytest run in it), where the next run starts the report over.
+
 ``file`` is absolute (or relative to the run's directory) and ``line`` is
 1-based, 0 for "no line". The bundled pytest plugin
 (``data/pytest_plugin/turbokod_pytest.py``) speaks this; the full write-up
@@ -102,7 +108,20 @@ struct TestReport(Copyable, Movable):
     """The bytes of a line whose newline hasn't been written yet."""
 
     var total: Int
-    """Tests the run said it would report; -1 until it says."""
+    """Tests the runs said they would report, the finished ones' and the
+    current one's; -1 while the current one hasn't said."""
+    var _base_total: Int
+    """What the finished runs reported: their ``total``, or the tests they
+    finished when they never said."""
+    var _run_total: Int
+    """The current run's own ``total``; -1 until it says."""
+    var _run_start_done: Int
+    """``done()`` when the current run began."""
+    var one_run: Bool
+    """A run that begins after one finished starts the report over
+    (``generation`` moves on) instead of adding to it: a terminal's
+    report follows every pytest run anyone starts in it, and only the
+    last means anything."""
     var counts: List[Int]
     """Finished tests per ``OUTCOME_*``."""
     var tests: List[TestResult]
@@ -114,7 +133,9 @@ struct TestReport(Copyable, Movable):
     """The test that most recently started and hasn't finished; empty
     otherwise."""
     var finished: Bool
+    """The last run sent ``finish`` and no run has begun since."""
     var exit_code: Int
+    """The first non-zero ``exit_code`` a run finished with, else 0."""
     var events: Int
     """Events read so far: zero means the runner hasn't reported (yet)."""
     var version: Int
@@ -127,6 +148,10 @@ struct TestReport(Copyable, Movable):
         self._offset = 0
         self._partial = List[UInt8]()
         self.total = -1
+        self._base_total = 0
+        self._run_total = -1
+        self._run_start_done = 0
+        self.one_run = False
         self.counts = List[Int]()
         for _ in range(_OUTCOME_COUNT):
             self.counts.append(0)
@@ -139,11 +164,14 @@ struct TestReport(Copyable, Movable):
         self.version = 0
         self.generation = 0
 
-    def reset(mut self, path: String, fresh: Bool = True):
+    def reset(
+        mut self, path: String, fresh: Bool = True, one_run: Bool = False,
+    ):
         """Start over for a run that reports into ``path`` (empty: one
         that doesn't). With ``fresh`` the previous run's file is deleted,
         and so is any leftover at ``path``, so the run starts from a clean
-        file; without, ``path`` is read again from its start."""
+        file; without, ``path`` is read again from its start. ``one_run``:
+        see the field."""
         if fresh:
             self.discard()
         var v = self.version
@@ -152,6 +180,7 @@ struct TestReport(Copyable, Movable):
         self.version = v + 1
         self.generation = g + 1
         self.path = path
+        self.one_run = one_run
         if len(path.as_bytes()) > 0:
             make_parent_dirs(path)
             if fresh:
@@ -178,6 +207,45 @@ struct TestReport(Copyable, Movable):
 
     def failed(self) -> Int:
         return self.count(OUTCOME_FAILED) + self.count(OUTCOME_ERROR)
+
+    def progress_suffix(self) -> String:
+        """`` · 45/120 · 3 failed`` for a title; empty while no runner has
+        reported."""
+        if not self.reporting():
+            return String("")
+        var s = String(" · ") + String(self.done())
+        if self.total >= 0:
+            s = s + String("/") + String(self.total)
+        var f = self.failed()
+        if f > 0:
+            s = s + String(" · ") + String(f) + String(" failed")
+        return s
+
+    def _start_over(mut self):
+        """A ``one_run`` report's next run: everything goes but where the
+        file is read from."""
+        var path = self.path.copy()
+        var offset = self._offset
+        var v = self.version
+        var g = self.generation
+        self = TestReport()
+        self.path = path^
+        self._offset = offset
+        self.version = v + 1
+        self.generation = g + 1
+        self.one_run = True
+
+    def _next_run(mut self):
+        """A run begins after one finished: fold the finished one's size
+        into ``_base_total`` and wait for the new one's ``collected``."""
+        var run_size = self._run_total
+        if run_size < 0:
+            run_size = self.done() - self._run_start_done
+        self._base_total += run_size
+        self._run_total = -1
+        self._run_start_done = self.done()
+        self.total = -1
+        self.finished = False
 
     def find(self, id: String) -> Int:
         """``tests`` position of ``id``, or -1."""
@@ -253,8 +321,22 @@ struct TestReport(Copyable, Movable):
             if not ev.is_object():
                 return
             var kind = json_get_string(ev, String("event"))
+            var known = kind == String("collected") \
+                or kind == String("start") or kind == String("result") \
+                or kind == String("finish")
+            if not known:
+                return
+            if self.finished:
+                if self.one_run:
+                    self._start_over()
+                else:
+                    self._next_run()
             if kind == String("collected"):
-                self.total = json_get_int(ev, String("total"), self.total)
+                self._run_total = json_get_int(
+                    ev, String("total"), self._run_total,
+                )
+                if self._run_total >= 0:
+                    self.total = self._base_total + self._run_total
             elif kind == String("start"):
                 var id = json_get_string(ev, String("id"))
                 var at = self._entry(id)
@@ -290,26 +372,26 @@ struct TestReport(Copyable, Movable):
             elif kind == String("finish"):
                 self.finished = True
                 self.current = String("")
-                self.exit_code = json_get_int(
-                    ev, String("exit_code"), self.exit_code,
-                )
-            else:
-                return
+                if self.exit_code == 0:
+                    self.exit_code = json_get_int(ev, String("exit_code"), 0)
             self.events += 1
             self.version += 1
         except:
             return
 
 
-def new_test_report_path() -> String:
+def new_test_report_path(prefix: String = String("")) -> String:
     """A fresh report file for one run, under
-    ``~/.cache/turbokod/test-reports`` (empty without ``$HOME``)."""
+    ``~/.cache/turbokod/test-reports`` (empty without ``$HOME``).
+    ``prefix`` tells apart two kinds of run started in the same
+    millisecond (a git command's hooks from the test pane's run)."""
     var home = getenv_value(String("HOME"))
     if len(home.as_bytes()) == 0:
         return String("")
     var pid = Int(external_call["getpid", Int32]())
-    return home + String("/.cache/turbokod/test-reports/") + String(pid) \
-        + String("-") + String(monotonic_ms()) + String(".jsonl")
+    return home + String("/.cache/turbokod/test-reports/") + prefix \
+        + String(pid) + String("-") + String(monotonic_ms()) \
+        + String(".jsonl")
 
 
 def session_test_report_path(session: String) -> String:

@@ -27,6 +27,9 @@ from .colors import Attr, BLACK, LIGHT_GRAY, YELLOW
 from .geometry import Point, Rect
 from .lsp import LspProcess
 from .string_utils import display_columns, string_list, utf8_suffix
+from .test_report import (
+    new_test_report_path, pytest_plugin_dir, reporting_env, TestReport,
+)
 from .window import paint_window_title_at
 from .posix import drain_fd, exit_code_from_status, monotonic_ms, poll_exit
 
@@ -72,6 +75,18 @@ struct InstallRunner(Movable):
     var label: String           # short label shown in the popup ("rust LSP")
     var command: String         # the shell command we're running (display only)
     var title_prefix: String    # popup title prefix ("Installing ", "Running ", …)
+    # Shown after the label in the title: the progress of the tests the
+    # child runs (" · 45/120 · 1 failed"), when it was started with
+    # ``report_tests`` and something in it — a git hook running pytest —
+    # reports. Empty otherwise.
+    var detail: String
+    # Where such a child reports (``test_report.mojo``); the file is
+    # deleted when the child is reaped or terminated.
+    var report: TestReport
+    # ``report`` as it was when the last child went, kept past the reset
+    # so the Tests panel's mirror of it (``Desktop._mirror_test_runs``)
+    # gets its final results; finished, even if the run never said so.
+    var last_report: TestReport
     var process: LspProcess     # owns pid + stdin/stdout/stderr fds
     var output: String          # rolling capture (capped at _OUTPUT_CAP)
     # When set, ``paint`` fills the container instead of tucking a 60x7
@@ -83,11 +98,19 @@ struct InstallRunner(Movable):
     var full_screen: Bool
     var _spinner_anchor_ms: Int
 
+    @no_inline
+    def __deinit__(deinit self):
+        """Destroys the fields out of line; see ``Desktop.__deinit__``."""
+        pass
+
     def __init__(out self):
         self.active = False
         self.label = String("")
         self.command = String("")
         self.title_prefix = String("Installing ")
+        self.detail = String("")
+        self.report = TestReport()
+        self.last_report = TestReport()
         self.process = LspProcess()
         self.output = String("")
         self.full_screen = False
@@ -114,6 +137,7 @@ struct InstallRunner(Movable):
         self.label = label^
         self.command = command^
         self.title_prefix = title_prefix^
+        self.detail = String("")
         self.output = String("")
         self.full_screen = False
         self._spinner_anchor_ms = monotonic_ms()
@@ -121,22 +145,43 @@ struct InstallRunner(Movable):
 
     def start_argv(
         mut self, var label: String, var argv: List[String],
-        var title_prefix: String,
+        var title_prefix: String, report_tests: Bool = False,
     ) raises:
         """Spawn ``argv`` directly (no shell wrap) and start tracking it.
         Use this for commands whose arguments must not go through shell
         quoting — e.g. ``git commit -m <user-supplied message>``.
 
         ``title_prefix`` is the popup title verb ("Running ", "Pushing ",
-        …) — concatenated with ``label`` for the title row."""
+        …) — concatenated with ``label`` for the title row.
+
+        With ``report_tests`` the child gets ``TURBOKOD_TEST_REPORT`` and
+        the bundled pytest plugin (``reporting_env``, through
+        ``/usr/bin/env``, on top of the allowlist ``LspProcess.spawn``
+        passes on), and ``tick`` follows the report into ``detail``: a
+        git command whose hook runs the tests shows their progress."""
         if self.active:
             raise Error("install runner already active")
         if len(argv) == 0:
             raise Error("argv must not be empty")
-        self.process = LspProcess.spawn(argv)
         # Display ``command`` as a shell-y rendering of argv; only used
         # as the ``$ <command>`` header if a failure window gets opened.
-        self._arm(label^, String(" ").join(argv), title_prefix^)
+        var command = String(" ").join(argv)
+        var report_path = String("")
+        var env = List[String]()
+        if report_tests:
+            report_path = new_test_report_path(String("run-"))
+            env = reporting_env(report_path, pytest_plugin_dir())
+        # Before the spawn: ``reset`` clears out the path, and the child
+        # may write to it straight away.
+        self.report.reset(report_path)
+        if len(env) > 0:
+            var full = string_list(String("/usr/bin/env"))
+            full.extend(env.copy())
+            full.extend(argv^)
+            self.process = LspProcess.spawn(full)
+        else:
+            self.process = LspProcess.spawn(argv)
+        self._arm(label^, command^, title_prefix^)
 
     def tick(mut self) -> Optional[InstallResult]:
         """Drain whatever's available on the child's stdout / stderr and
@@ -152,6 +197,7 @@ struct InstallRunner(Movable):
         # backpressure us into a deadlock on its stderr write.
         self._drain_fd(self.process.stdout_fd)
         self._drain_fd(self.process.stderr_fd)
+        self._poll_report()
         var exited = poll_exit(self.process.pid)
         if not exited:
             return Optional[InstallResult]()
@@ -160,12 +206,18 @@ struct InstallRunner(Movable):
         # that landed between the previous drain and the EOF.
         self._drain_fd(self.process.stdout_fd)
         self._drain_fd(self.process.stderr_fd)
+        self._poll_report()
         var status = exited.value()
         var result = InstallResult(
             self.label, self.command, status, self.output,
         )
         self._reset()
         return Optional[InstallResult](result^)
+
+    def _poll_report(mut self):
+        """Read what the child's tests reported since the last tick."""
+        if self.report.poll():
+            self.detail = self.report.progress_suffix()
 
     def _drain_fd(mut self, fd: Int32):
         """Read everything currently available on ``fd`` into ``output``.
@@ -206,7 +258,17 @@ struct InstallRunner(Movable):
         state. ``tick`` marks a child it reaped dead first, so its pid —
         maybe someone else's by now — is never signaled."""
         self.process.terminate()
+        self.report.discard()
+        var last = self.report.copy()
+        if last.reporting() and not last.finished:
+            # Gone without a ``finish``: killed, or a hook that died.
+            # pytest's "interrupted".
+            last.finished = True
+            if last.exit_code == 0:
+                last.exit_code = 2
+            last.version += 1
         self = InstallRunner()
+        self.last_report = last^
 
     # --- paint ------------------------------------------------------------
 
@@ -258,7 +320,8 @@ struct InstallRunner(Movable):
         # framework helper (left-aligned variant) since the spinner needs
         # the right end of the row.
         var spin = self._spinner_glyph()
-        var title = String(" ") + self.title_prefix + self.label + String(" ")
+        var title = String(" ") + self.title_prefix + self.label \
+            + self.detail + String(" ")
         var tx = rect.a.x + 1
         paint_window_title_at(canvas, Point(tx, rect.a.y), title, bg, bg)
         var sx = rect.b.x - 3

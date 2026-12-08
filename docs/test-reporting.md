@@ -42,6 +42,13 @@ grow without breaking older runners or older TurboKods.
 | `result` | `id`, `outcome`, `file`, `line`, `duration_ms`, `message`, `output` | A test ended. `outcome` is `passed`, `failed`, `error`, `skipped`, `xfailed` or `xpassed`. For `failed` and `error`, `message` (one line) and `output` (traceback, captured output — anything) are shown. |
 | `finish` | `exit_code` | The run is over. |
 
+A file can hold several runs one after another (a git hook that runs pytest
+twice, or two hooks that each do): an event after a `finish` starts the next
+run. Its `total` adds to the finished runs' (a run that never sent one counts
+the tests it finished), its tests join the same list, and the first non-zero
+`exit_code` stands. A `one_run` report — a terminal's, which lives as long as
+the shell — starts over with each run instead (`generation` moves on).
+
 `file` is absolute (or relative to the run's directory), `line` 1-based and 0
 for none. A failure's header in the results view opens `file:line`; paths in
 its `output` (`File "...", line N`, `path:N`) are links as in the terminal
@@ -94,6 +101,81 @@ Both panes that run tests embed a `TestResultsView`:
   (`TestResultsView.attach`) and picks up where the run is. Re-run starts the
   file over; closing the pane (which kills the session) deletes it, a detach
   doesn't.
+
+## Tests run by git hooks
+
+Every git command the git view runs (commit, amend, push, pull, merge,
+rebase, checkout, …) goes through `InstallRunner.start_argv(...,
+report_tests=True)`, so it gets the same environment as a test pane run: a
+fresh `~/.cache/turbokod/test-reports/run-<pid>-<ms>.jsonl` and the pytest
+plugin, through `/usr/bin/env` because `LspProcess.spawn` passes on only an
+allowlist. git hands its environment to its hooks, so a pre-commit (or
+pre-push, …) hook that runs pytest reports. The runner polls the file each
+tick, and its progress (`· 45/120 · 1 failed`) follows the label: in the grid
+popup's title, and in the native git windows' note (`busy_label`,
+`LocalChanges.native_busy_label`). The file is deleted when the child is
+reaped or terminated; `InstallRunner.last_report` keeps its final state
+(marked finished, exit 2, if the run never said so). A commit whose hooks run
+no tests looks as it always did.
+
+The git view shows those tests itself, because it covers the Tests panel (a
+modal in the terminal, a window docked over the project window in the native
+app). `LocalChanges._follow_op_tests` copies the runner's report into
+`op_tests`, a `TestResultsView`; while the hooks run it replaces the corner
+spinner with the results full-screen, in the output overlay's frame
+(`_paint_op_tests`), and when the op ends with the output overlay (a hook
+that talked, a failure) the results are its first page: Up / Down pick a
+test, Enter opens it (`_try_submit_jump`), Tab flips to git's own output and
+back. That's the grid git view — the terminal frontends and the Turbo Vision
+look's git window. The macOS-style and Mac OS 9 git windows show the same
+thing natively: `LocalChanges.native_tests` (in `tk_desktop_git`'s state:
+`tests` 1 while the hooks run them, 2 for the output overlay's results page,
+with `tests_title`) puts a `GitTestsLayer` over the window's content — a
+`TestResultsHost` with results tag `GIT_TESTS_TAG` (-1), the Tests panel's
+own views in that look, which `Desktop.native_test_*` route to `op_tests`.
+Its Git Output button is Tab (the overlay's other page, the output alert,
+which gets a Test Results button back, `ov.tests`), and Close answers the
+overlay.
+
+## Tests run in a terminal
+
+Every terminal pane's shell (not a run or tests pane) gets the same
+environment when it starts (`TerminalPane._shell_report_env`): a plain shell
+through `/usr/bin/env`, a tmux one in its session's environment
+(`tmux_attach_argv`'s `env`, now for shells too). So anything that runs
+pytest there reports — you, Claude, or a hook of a commit made there. The
+report is `one_run`, its progress joins the pane's title, and the file is
+`test-reports/term-<pid>-<ms>.jsonl` for a plain shell (deleted with the
+pane) or `tmux-<session>.jsonl` for a tmux one (kept across a detach, so a
+re-attached pane reads it; deleted with the session). A tmux session
+created before this has no such environment until it's restarted.
+
+The catch: the shell's rc files run after the environment is set. An rc
+(or a direnv `.envrc`) that *replaces* `PYTHONPATH` rather than prepending
+to it leaves `-p turbokod_pytest` in `PYTEST_ADDOPTS` with nothing to
+import, and pytest stops with "Error importing plugin". Prepend
+(`export PYTHONPATH=src:$PYTHONPATH`), or unset `PYTEST_ADDOPTS` there.
+
+## Outside runs in the Tests panel
+
+`Desktop._mirror_test_runs` shows those runs — a git-view command's hooks
+and each terminal shell's — in the Tests panel (`TestPane.mirror`): each
+report is copied in when its `version` changes (`_mirror_seen`, by report
+file), with its path blanked so the panel never reads or deletes another
+run's file. A new run (another source, or the same one starting over) opens
+the panel without the focus, titled with where it runs (`Tests — running
+(Claude) · 45/120`) and always as results. A finished run the panel never
+showed doesn't take it over (a re-attached terminal reading its last run),
+and the same run's later results don't reopen a panel the user closed.
+A Cmd+T run of the panel's own has it to itself until it ends.
+
+This is why the transport is a file named by a variable rather than the
+runner's stdout: the [pre-commit](https://pre-commit.com) framework captures
+a hook's output and prints it only once the hook is done, so nothing in-band
+could be live. pre-commit leaves `PYTHONPATH` and `PYTEST_ADDOPTS` alone (it
+only unsets `PYTHONHOME` for Python hooks), so the plugin loads into a
+pytest in a pre-commit-managed virtualenv too. A hook that runs pytest under
+something that scrubs the environment (tox, nox) won't report.
 
 ## The pytest plugin
 

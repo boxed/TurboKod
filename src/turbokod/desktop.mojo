@@ -266,7 +266,7 @@ from .test_pane import (
 )
 from .test_report import (
     new_test_report_path, pytest_plugin_dir, reporting_env,
-    session_test_report_path,
+    session_test_report_path, TestReport,
 )
 from .test_results import TEST_TOGGLE_VIEW, TestResultsView
 from .editor import BreakpointMenuRequest, Editor, ON_SAVE_DIAGNOSTIC_CODE
@@ -1047,6 +1047,9 @@ def on_save_failure_message(
 comptime PANEL_KIND_TERMINAL = 0
 comptime PANEL_KIND_DEBUG    = 1
 comptime PANEL_KIND_TEST     = 2
+comptime GIT_TESTS_TAG = -1
+"""The results-view tag (``native_test_state``) of the git op's tests,
+shown over a native git window's content (``LocalChanges.native_tests``)."""
 comptime PANEL_KIND_FIND_RESULTS = 3
 
 
@@ -2008,6 +2011,10 @@ struct Desktop(Movable):
     # until the user sends a result set to it.
     var find_results_pane: FindResultsPane
     var _test_output_held: Bool
+    # Each outside test report's ``version`` when ``_mirror_test_runs``
+    # last looked, by report file: a git command's (its hooks), and each
+    # terminal shell's.
+    var _mirror_seen: Dict[String, Int]
     # The pytest node id of the last test run (empty = whole suite), so
     # the pane's "Re-run" replays *that* command rather than always
     # falling back to the whole suite. Set on every ``_target_test``.
@@ -2433,6 +2440,7 @@ struct Desktop(Movable):
         self.find_results_pane = FindResultsPane()
         self.find_results_pane.dock.close_button_id = FIND_RESULTS_PANE_CLOSE
         self._test_output_held = False
+        self._mirror_seen = Dict[String, Int]()
         self._last_test_node_id = String("")
         self._pending_restore = False
         self._session_fp_valid = False
@@ -14173,6 +14181,7 @@ struct Desktop(Movable):
         if _sync_test_splits(self.config, self.test_pane.results):
             self._persist_config()
         self.test_tick()
+        self._mirror_test_runs()
         self.test_pane.visible = self.test_pane.running() \
             or self._test_output_held
         self._refresh_dap_status()
@@ -15619,7 +15628,12 @@ struct Desktop(Movable):
 
     def native_test_state(self, tag: Int, generation: Int, version: Int) -> JsonValue:
         """``TestResultsView.native_state`` of the view ``tag`` names (0 the
-        test pane, 1 + i ``terminal_panes[i]``); null for no such view."""
+        test pane, 1 + i ``terminal_panes[i]``, ``GIT_TESTS_TAG`` the git
+        op's tests in a native git window); null for no such view."""
+        if tag == GIT_TESTS_TAG:
+            return self.local_changes.op_tests.native_state(
+                generation, version,
+            )
         if tag == 0:
             return self.test_pane.results.native_state(generation, version)
         if tag - 1 < len(self.terminal_panes):
@@ -15629,6 +15643,8 @@ struct Desktop(Movable):
         return json_null()
 
     def native_test_detail(self, tag: Int) -> JsonValue:
+        if tag == GIT_TESTS_TAG:
+            return self.local_changes.op_tests.native_detail()
         if tag == 0:
             return self.test_pane.results.native_detail()
         if tag - 1 < len(self.terminal_panes):
@@ -15638,6 +15654,16 @@ struct Desktop(Movable):
     def native_test_act(mut self, tag: Int, op: Int, index: Int, var text: String):
         """A native results view's action (``TestResultsView.native_act``):
         the pane takes the keyboard, and a link it asks for opens."""
+        if tag == GIT_TESTS_TAG:
+            # In the git window: a test opens as the git view opens files.
+            self.local_changes.op_tests.native_act(op, index, text)
+            self.local_changes._open_op_test_link()
+            var git_screen = self._last_screen
+            try:
+                self._after_local_changes(git_screen)
+            except:
+                pass
+            return
         var link: Optional[OutputLink]
         if tag == 0:
             self.test_pane.results.native_act(op, index, text)
@@ -15667,6 +15693,59 @@ struct Desktop(Movable):
         for i in range(len(self.terminal_panes)):
             self.terminal_panes[i].results_view = self.config.test_results_view
         self._persist_config()
+
+    def _mirror_test_runs(mut self):
+        """Show test runs that report from outside the Tests panel in it:
+        the tests a git hook runs under a git-view command, and whatever
+        runs tests in a terminal's shell (the user, Claude, a hook of a
+        commit made there). Each report is copied in when it changes, and
+        a new run opens the panel (without the focus). A run of the
+        panel's own (Cmd+T) has it to itself until it ends."""
+        if self.test_pane.running():
+            return
+        if self.local_changes.git_runner.is_active():
+            if self._mirror_due(self.local_changes.git_runner.report):
+                var r = self.local_changes.git_runner.report.copy()
+                var label = self.local_changes.git_runner.label.copy()
+                self._mirror_test_run(r^, label)
+        elif self._mirror_due(self.local_changes.git_runner.last_report):
+            var r = self.local_changes.git_runner.last_report.copy()
+            self._mirror_test_run(r^, String("git"))
+        for i in range(len(self.terminal_panes)):
+            if self.terminal_panes[i].is_run() \
+                    or not self._mirror_due(
+                        self.terminal_panes[i].results.report,
+                    ):
+                continue
+            var r = self.terminal_panes[i].results.report.copy()
+            self._mirror_test_run(
+                r^, self.terminal_panes[i].test_source_label(),
+            )
+
+    def _mirror_due(self, report: TestReport) -> Bool:
+        """``report`` has reported and changed since ``_mirror_test_runs``
+        last looked."""
+        if len(report.path.as_bytes()) == 0 or not report.reporting():
+            return False
+        var seen = self._mirror_seen.get(report.path)
+        return not seen or seen.value() != report.version
+
+    def _mirror_test_run(mut self, var report: TestReport, label: String):
+        """``_mirror_test_runs`` for one changed report. It's copied in if
+        the panel shows it already; otherwise only an unfinished one takes
+        the panel over — a finished one is old news (a re-attached
+        terminal reading its last run)."""
+        var path = report.path.copy()
+        self._mirror_seen[path] = report.version
+        var shown = self.test_pane.mirroring() \
+            and self.test_pane.mirror_source == path
+        if not shown and report.finished:
+            return
+        if self.test_pane.mirror(path, report^, label):
+            self._test_output_held = True
+            self.test_pane.visible = True
+            self.panel_front_request = True
+            self._reveal_panel(PANEL_KIND_TEST, 0, focus=False)
 
     def test_tick(mut self):
         """Pump the test pane's pty each frame and surface the exit

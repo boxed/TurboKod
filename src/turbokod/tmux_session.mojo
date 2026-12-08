@@ -247,8 +247,8 @@ def tmux_attach_argv(
     ``create`` makes the session first (in ``cwd``, tagged with the
     project and startup command) and then attaches. A terminal's startup
     command is typed into its shell. A run pane's (``run_target``) is run
-    by the session's process (``_run_wrapper``), with ``env`` (``K=V``)
-    in the session environment. ``dock`` / ``auto_hide`` are the pane's
+    by the session's process (``_run_wrapper``). Either way ``env``
+    (``K=V``) goes in the session environment. ``dock`` / ``auto_hide`` are the pane's
     placement, recorded on a new session (``tmux_set_dock``) so a restart
     puts each pane back where it was. Otherwise it attaches to the existing
     ``name``, and a session that has since died makes the client exit at
@@ -276,10 +276,10 @@ def tmux_attach_argv(
             nw.append(String("-c"))
             nw.append(cwd)
         var is_run = len(run_target.as_bytes()) > 0
+        for i in range(len(env)):
+            nw.append(String("-e"))
+            nw.append(env[i])
         if is_run:
-            for i in range(len(env)):
-                nw.append(String("-e"))
-                nw.append(env[i])
             nw.append(String("--"))
             nw.append(String("/bin/sh"))
             nw.append(String("-c"))

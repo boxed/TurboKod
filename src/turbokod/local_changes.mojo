@@ -100,8 +100,8 @@ from .diff import is_whitespace_change, realign_whitespace_changes
 from .colors import (
     Attr, BLACK, BORDER_FOCUS, CYAN, DARK_GRAY, EDITOR_BG, EDITOR_FG,
     GREEN, LIGHT_BLUE, LIGHT_CYAN, LIGHT_GRAY, LIGHT_GREEN, LIGHT_MAGENTA,
-    LIGHT_RED, LIGHT_YELLOW, MAGENTA, STYLE_UNDERLINE, SYN_IDENT, WHITE,
-    YELLOW,
+    LIGHT_RED, LIGHT_YELLOW, MAGENTA, PANE_BG, STYLE_UNDERLINE, SYN_IDENT,
+    WHITE, YELLOW,
 )
 from .events import (
     Event, EVENT_KEY, EVENT_MOUSE, KEY_DOWN, KEY_END, KEY_ENTER, KEY_ESC,
@@ -141,6 +141,7 @@ from .git_output import (
 )
 from .posix import monotonic_ms, wall_clock_ms
 from .install_runner import InstallRunner
+from .test_results import TestResultsView
 from .string_utils import (
     append_in_place,
     byte_slice,
@@ -1682,6 +1683,14 @@ struct LocalChanges(Movable):
     # intent (rather than shelling out from here) so the modal stays free
     # of process-spawning side effects and tests can assert on the click.
     var pending_open_url: String
+    # The tests the current (or last) git op's hooks ran, followed from
+    # ``git_runner``'s report (``_follow_op_tests``): shown full-screen in
+    # place of the spinner while they run, and as the output overlay's
+    # first page afterwards (Tab: git's own output).
+    var op_tests: TestResultsView
+    var _op_tests_source: String   # the report file it was copied from
+    var _op_tests_version: Int     # that report's version when copied
+    var _output_tests: Bool        # the output overlay shows ``op_tests``
     # Banner shown at the top when git failed entirely. Empty means
     # "render normally" (per-panel placeholders take over inside each
     # section if its data list is empty).
@@ -1899,6 +1908,10 @@ struct LocalChanges(Movable):
         self.selected_path = String("")
         self.selected_line = 0
         self.pending_open_url = String("")
+        self.op_tests = TestResultsView()
+        self._op_tests_source = String("")
+        self._op_tests_version = -1
+        self._output_tests = False
         self.status_message = String("")
         self.overlay = _OVERLAY_NONE
         self.overlay_input = TextField()
@@ -2834,7 +2847,104 @@ struct LocalChanges(Movable):
         # after the overlay so the spinner survives a transient status
         # flash sitting on top of the modal — and so the popup is the
         # last thing the user sees while a slow commit/push grinds.
-        self.git_runner.paint(canvas, bounds)
+        if self.git_runner.is_active() and self.op_tests.report.reporting():
+            # The hooks are running tests: show them, not a corner
+            # spinner over output pre-commit won't print until it's done.
+            self._paint_op_tests(canvas, bounds, True)
+        else:
+            if not (self.overlay == _OVERLAY_OUTPUT and self._output_tests):
+                self.op_tests.hide()
+            self.git_runner.paint(canvas, bounds)
+
+    def _follow_op_tests(mut self):
+        """Copy the git op's test report into ``op_tests`` when it changed:
+        the live one while the child runs, its final state once reaped
+        (``InstallRunner.last_report``)."""
+        var active = self.git_runner.is_active()
+        ref report = self.git_runner.report if active \
+            else self.git_runner.last_report
+        if len(report.path.as_bytes()) == 0 or not report.reporting():
+            return
+        if report.path == self._op_tests_source \
+                and report.version == self._op_tests_version:
+            return
+        var copy = report.copy()
+        var new_run = copy.path != self._op_tests_source
+        self._op_tests_source = copy.path.copy()
+        self._op_tests_version = copy.version
+        # Not ours to read or delete: the runner owns the file.
+        copy.path = String("")
+        if new_run:
+            self.op_tests.show(copy^)
+        else:
+            self.op_tests.report = copy^
+
+    def _op_tests_title(self, running: Bool) -> String:
+        ref r = self.op_tests.report
+        var t = String(" ") + self._git_op_label
+        if running:
+            t = t + String(" — running tests")
+        elif not r.finished or r.exit_code != 0 or r.failed() > 0:
+            t = t + String(" — tests failed")
+        else:
+            t = t + String(" — tests passed")
+        return t + self.op_tests.title_suffix() + String(" ")
+
+    def _paint_op_tests(
+        mut self, mut canvas: Canvas, container_bounds: Rect, running: Bool,
+    ):
+        """The op's tests, full-screen in the output overlay's frame: the
+        same results view as the Tests panel (progress, the tests, the
+        selected one's detail). ``running`` while the hooks still run;
+        after, the hint offers git's own output (Tab)."""
+        var rect = self._output_overlay_rect(container_bounds)
+        if rect.width() < 12 or rect.height() < 5:
+            self.op_tests.hide()
+            return
+        var frame = Attr(BLACK, LIGHT_GRAY)
+        paint_drop_shadow(canvas, rect)
+        var painter = Painter(rect)
+        painter.fill(canvas, rect, String(" "), frame)
+        painter.draw_box(canvas, rect, frame, False)
+        paint_window_title_at(
+            canvas, Point(rect.a.x + 1, rect.a.y),
+            self._op_tests_title(running), frame, frame,
+        )
+        var body = Rect(rect.a.x + 1, rect.a.y + 1, rect.b.x - 1, rect.b.y - 1)
+        # In this canvas's own cells, so a click maps straight onto it.
+        var grid = Canvas(body.width(), body.height())
+        grid.font = canvas.font
+        grid.inherit_chrome(canvas)
+        grid.clear(Attr(WHITE, PANE_BG))
+        var finished = self.op_tests.report.finished
+        var exit_code = self.op_tests.report.exit_code
+        self.op_tests.paint(
+            grid, body.a, running, True, not running and finished, exit_code,
+        )
+        canvas.place_sub_grid(canvas.font, body, grid^)
+        var hint: String
+        if running:
+            hint = String(" git is running the hooks ")
+        else:
+            hint = String(
+                " Up/Down: test   Enter: open   Tab: git output   ESC: close "
+            )
+        var hx = rect.b.x - display_columns(hint) - 1
+        if hx < rect.a.x + 1:
+            hx = rect.a.x + 1
+        _ = painter.put_text(canvas, Point(hx, rect.b.y - 1), hint, frame)
+
+    def _open_op_test_link(mut self):
+        """Act on the test or link the results view was asked to open: a
+        URL goes to the browser, a file opens at its line."""
+        var link = self.op_tests.take_link()
+        if not link:
+            return
+        var l = link.value()
+        if l.is_url:
+            self.pending_open_url = l.path
+        else:
+            _ = self._try_submit_jump(l.path, max(l.line, 1))
 
     def _paint_overlay(mut self, mut canvas: Canvas, container_bounds: Rect):
         """Render the active overlay (commit prompt / confirmation /
@@ -2846,6 +2956,9 @@ struct LocalChanges(Movable):
         ``_OVERLAY_OUTPUT`` is the exception — a git log needs room, so it
         gets the whole modal area and its own scrollback rather than a
         centered box."""
+        if self.overlay == _OVERLAY_OUTPUT and self._output_tests:
+            self._paint_op_tests(canvas, container_bounds, False)
+            return
         if self.overlay == _OVERLAY_OUTPUT:
             self._paint_output_overlay(canvas, container_bounds)
             return
@@ -3235,6 +3348,10 @@ struct LocalChanges(Movable):
                     OutputLink(y, x0, x1, hits[h].path, -1, True)
                 )
         var hint = String(" Up/Down/PgUp/PgDn: scroll   ESC / Enter: close ")
+        if self.op_tests.report.reporting():
+            hint = String(
+                " Up/Down/PgUp/PgDn: scroll   Tab: tests   ESC / Enter: close "
+            )
         var hx = rect.b.x - display_columns(hint) - 1
         if hx < rect.a.x + 1:
             hx = rect.a.x + 1
@@ -4741,7 +4858,9 @@ struct LocalChanges(Movable):
 
         Opened for anything that isn't the routine success: a deploy log a
         remote streamed back, a talkative hook, or a failure. The bottom
-        is where the answer is, so that's where we start."""
+        is where the answer is, so that's where we start. When the op's
+        hooks ran tests, their results come first (``_output_tests``)."""
+        self._output_tests = self.op_tests.report.reporting()
         self.overlay = _OVERLAY_OUTPUT
         self.overlay_input = TextField()
         self.overlay_message = String("")
@@ -4859,20 +4978,31 @@ struct LocalChanges(Movable):
         type so ``tick`` knows which refresh to run when the child
         reaps. Flashes a one-line status on spawn failure rather than
         raising — these are user-visible operations and a hung modal is
-        worse than an inline error."""
+        worse than an inline error.
+
+        Every op reports tests (``report_tests``): any of them can run a
+        hook (pre-commit, commit-msg, pre-push, pre-merge-commit,
+        post-checkout, …), and one that runs pytest shows its progress
+        next to the label while it runs."""
         if self._refuse_if_git_busy():
             return
         var argv = git_base_argv(self.root)
         argv.extend(args.copy())
         var spawned: Bool
         try:
-            self.git_runner.start_argv(label.copy(), argv^, title_prefix^)
+            self.git_runner.start_argv(
+                label.copy(), argv^, title_prefix^, report_tests=True,
+            )
             spawned = True
         except:
             spawned = False
         if spawned:
             self._git_op = op
             self._git_op_label = label^
+            # A new op's hooks start from no tests.
+            self.op_tests = TestResultsView()
+            self._op_tests_source = String("")
+            self._op_tests_version = -1
             # Arm the classifier for this op's expected output before any
             # of it arrives.
             self._output_kind = self._output_kind_for(op)
@@ -5566,6 +5696,7 @@ struct LocalChanges(Movable):
         if self._git_op == _GITOP_NONE:
             return
         var maybe = self.git_runner.tick()
+        self._follow_op_tests()
         # Classify what's arrived so far — a child that turns out to be
         # streaming a build log gets the whole view while it still has
         # something to show, not a summary after the fact.
@@ -5725,6 +5856,22 @@ struct LocalChanges(Movable):
             self._close_overlay()
             return True
         if self.overlay == _OVERLAY_OUTPUT:
+            # Tab flips between the hooks' test results and git's output.
+            if k == KEY_TAB and self.op_tests.report.reporting():
+                self._output_tests = not self._output_tests
+                return True
+            if self._output_tests:
+                if k == KEY_ESC:
+                    self._close_overlay()
+                    return True
+                # Up / Down / Home / End pick a test, Page Up / Down
+                # scroll its detail, Enter opens it.
+                if self.op_tests.handle_key(event):
+                    self._open_op_test_link()
+                    return True
+                if k == KEY_ENTER:
+                    self._close_overlay()
+                return True
             # A log is for reading, so arrows scroll it and only an
             # explicit ESC / Enter closes — "any key dismisses" would make
             # it impossible to page through.
@@ -6186,6 +6333,34 @@ struct LocalChanges(Movable):
     def native_busy(self) -> Bool:
         return self._is_git_busy()
 
+    def native_tests(self) -> Int:
+        """What a native git window shows of the op's tests (``op_tests``),
+        over its content as the grid shows them over the view: 0 nothing,
+        1 the hooks are running them, 2 the output overlay's results page
+        (Tab, or its Git Output button, flips to git's output)."""
+        if not self.op_tests.report.reporting():
+            return 0
+        if self.git_runner.is_active():
+            return 1
+        if self.overlay == _OVERLAY_OUTPUT and self._output_tests:
+            return 2
+        return 0
+
+    def native_tests_title(self) -> String:
+        return String(self._op_tests_title(self.native_tests() == 1).strip())
+
+    def native_tests_available(self) -> Bool:
+        """The output overlay has a results page to flip to."""
+        return self.overlay == _OVERLAY_OUTPUT \
+            and self.op_tests.report.reporting()
+
+    def native_busy_label(self) -> String:
+        """What's running, with the progress of the tests its hooks run
+        (``git commit · 45/120 · 1 failed``); empty while idle."""
+        if not self._is_git_busy():
+            return String("")
+        return self.git_runner.label + self.git_runner.detail
+
     def native_typed_prefix(self) -> String:
         if self.overlay != _OVERLAY_DELETE_REMOTE_TYPED:
             return String("")
@@ -6260,6 +6435,14 @@ struct LocalChanges(Movable):
         # ends a push with "create a pull request by visiting <url>" is
         # exactly the case the log is promoted full-screen for. Anything
         # that isn't a link stays swallowed like the rest of the modals.
+        if self.overlay == _OVERLAY_OUTPUT and self._output_tests:
+            var rect = self._output_overlay_rect(container_bounds)
+            var origin = Point(rect.a.x + 1, rect.a.y + 1)
+            if self.op_tests.handle_mouse(
+                event, origin, rect.contains(event.pos),
+            ):
+                self._open_op_test_link()
+            return True
         if self.overlay == _OVERLAY_OUTPUT:
             self._handle_output_overlay_mouse(event)
             return True

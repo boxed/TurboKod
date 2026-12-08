@@ -52,6 +52,10 @@ from .painter import Painter
 from .posix import getenv_value, monotonic_ms
 from .pty import PtyProcess
 from .scrollbar import ScrollBarArea
+from .test_report import (
+    new_test_report_path, pytest_plugin_dir, reporting_env,
+    session_test_report_path,
+)
 from .test_results import (
     OUTPUT_LABEL, RESULTS_LABEL, TEST_TOGGLE_VIEW, TestResultsView, tests_title,
 )
@@ -204,8 +208,9 @@ struct TerminalPane(Copyable, Movable):
     """A run pane running the project's tests (Cmd+T with tmux), not a
     target: titled as the test pane is, and left alone by Cmd+R."""
     var results: TestResultsView
-    """A tests pane's live report (see ``test_results.mojo``), read from
-    the session's report file."""
+    """The pane's live test report (see ``test_results.mojo``). A tests
+    pane's is its run's; a shell's follows every pytest run in it — by
+    hand, by Claude, by a git hook — and its progress joins the title."""
     var results_view: Bool
     """Show ``results`` instead of the terminal (tests panes only). The
     host sets it from ``config.test_results_view`` each frame."""
@@ -380,6 +385,27 @@ struct TerminalPane(Copyable, Movable):
         button, or ``Desktop.shutdown``). Call ``close`` first."""
         self._leave_history()
         self.vt.release()
+        if not self.is_tmux():
+            # A tmux shell's report stays for the re-attach, as the
+            # session does; ``kill_session`` deletes it.
+            self.results.discard()
+
+    def _shell_report_env(mut self, fresh: Bool) -> List[String]:
+        """Point a shell pane's report at its file and return the
+        ``K=V`` environment that makes the runs in the shell report
+        there (``reporting_env``). A tmux shell's file is named after its
+        session, so a pane re-attached to one that outlived the app reads
+        it again (``fresh`` False); a plain shell's is new each start."""
+        var path: String
+        if self.is_tmux():
+            path = session_test_report_path(self.tmux_session)
+        else:
+            path = new_test_report_path(String("term-"))
+        if fresh:
+            self.results.start(path, one_run=True)
+        else:
+            self.results.attach(path, one_run=True)
+        return reporting_env(path, pytest_plugin_dir())
 
     def ensure_started(mut self) raises:
         """Spawn the shell if not already running.
@@ -396,12 +422,15 @@ struct TerminalPane(Copyable, Movable):
             var socket = tmux_socket_path()
             if len(tmux.as_bytes()) > 0 and len(socket.as_bytes()) > 0:
                 prepare_tmux_socket_dir(socket)
+                var env = self.run_env.copy()
+                if not self.is_run():
+                    env = self._shell_report_env(self.tmux_create)
                 self.pty = PtyProcess.spawn(
                     tmux_attach_argv(
                         tmux, socket, self.tmux_session, self.tmux_create,
                         self.cwd, self.tmux_project, self.startup_command,
                         self.vt.cols(), self.vt.rows(),
-                        self.run_target, self.run_env, self.tests,
+                        self.run_target, env, self.tests,
                         dock_spec(self.dock.edge, self.dock.home_edge),
                         self.dock.auto_hide,
                     ),
@@ -415,6 +444,10 @@ struct TerminalPane(Copyable, Movable):
         if len(shell.as_bytes()) == 0:
             shell = String("/bin/sh")
         var argv = List[String]()
+        var env = self._shell_report_env(True)
+        if len(env) > 0:
+            argv.append(String("/usr/bin/env"))
+            argv.extend(env^)
         argv.append(shell)
         # ``-l`` would make the shell run as a login shell (sourcing
         # ~/.profile / ~/.zprofile). We deliberately don't — most users
@@ -637,8 +670,7 @@ struct TerminalPane(Copyable, Movable):
         into the emulator. Called by ``Desktop`` each frame so output
         appears live without the user pressing a key. Also flushes
         any DSR/DA/clipboard side-effects the parse may have queued."""
-        if self.tests:
-            self.results.poll()
+        self.results.poll()
         self._drag_scroll()
         if not self.pty.alive or self.pty.master_fd < 0:
             return
@@ -834,6 +866,13 @@ struct TerminalPane(Copyable, Movable):
 
     # --- paint ---------------------------------------------------------
 
+    def test_source_label(self) -> String:
+        """What the Tests panel calls a run this pane's shell reported
+        (``Desktop._mirror_test_runs``)."""
+        if self._claude_title_state != CLAUDE_NONE:
+            return String("Claude")
+        return String("Terminal")
+
     def header_title(self) -> String:
         """The header's title: Claude's state, else the OSC title the child
         set, else "Terminal". A run pane says which target, and whether it
@@ -858,7 +897,8 @@ struct TerminalPane(Copyable, Movable):
         if claude_state != CLAUDE_NONE:
             displayed_title = String("Claude · ") \
                 + claude_state_label(claude_state)
-        return displayed_title^
+        # The tests the shell runs (``_shell_report_env``).
+        return displayed_title + self.results.title_suffix()
 
     def paint(mut self, mut canvas: Canvas, panel: Rect):
         if not self.visible or panel.is_empty():

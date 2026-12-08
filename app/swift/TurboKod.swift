@@ -5754,7 +5754,8 @@ extension AppController {
             if gc.look == look {
                 if raise { gc.raise() }
                 tk_desktop_set_git_window_key(v.handle, gc.gitWindow.isKeyWindow ? 1 : 0)
-                return gc.update(data)
+                let changed = gc.update(data)
+                return gc.pollTests() || changed
             }
             // The look changed under it: show it in the other projector.
             chromes[id]?.gitSheet = nil
@@ -7649,6 +7650,45 @@ class GitViewBase: NSObject {
     /// A one-line note under the header, in the look.
     fileprivate func showNote(_ text: String) {}
 
+    // MARK: the op's tests
+
+    fileprivate var testsLayer: GitTestsLayer?
+
+    /// Show the git op's tests over `container` at `frame` while the core
+    /// says so (`tests`: 1 the hooks run them, 2 the output overlay's
+    /// results page), and drop the layer when it doesn't.
+    fileprivate func syncTests(_ st: [String: Any], over container: NSView, frame: NSRect, platinum: Bool) {
+        let mode = st["tests"] as? Int ?? 0
+        guard mode != 0, let v = view else {
+            testsLayer?.removeFromSuperview()
+            testsLayer = nil
+            return
+        }
+        let layer: GitTestsLayer
+        if let l = testsLayer {
+            layer = l
+        } else {
+            layer = GitTestsLayer(view: v, platinum: platinum)
+            layer.onOutput = { [weak self] in self?.key(-1, KEY_TAB) }
+            layer.onClose = { [weak self] in
+                self?.answerOverlay("ok", "")
+                self?.onAfterAction?()
+            }
+            layer.frame = frame
+            container.addSubview(layer)
+            testsLayer = layer
+        }
+        layer.show(title: st["tests_title"] as? String ?? "", buttons: mode == 2)
+        _ = layer.poll()
+    }
+
+    /// Refresh the tests layer's results (a selection, a new result) even
+    /// when the git state itself didn't change.
+    func pollTests() -> Bool { testsLayer?.poll() ?? false }
+
+    /// The output overlay is the tests layer's page, not an alert.
+    fileprivate var overlayIsTests: Bool { (state["tests"] as? Int ?? 0) == 2 }
+
     // MARK: overlays (each view shows them as an alert in its look)
 
     /// The core's open overlay (a confirm, the commit message, the
@@ -7705,6 +7745,10 @@ class GitViewBase: NSObject {
             s.icon = .none
             s.field = .output(ov["output"] as? String ?? "")
             s.buttons = [.init(key: "ok", title: "Close")]
+            if ov["tests"] as? Bool ?? false {
+                // Back to the hooks' test results (the tests layer).
+                s.buttons = [.init(key: "tests", title: "Test Results"), .init(key: "ok", title: "Close")]
+            }
         case "merge_choice":
             s.message = message.isEmpty ? "Bring the branch in" : message
             s.detail = "A merge commit keeps both histories; a rebase replays the branch's commits for straight history."
@@ -7738,6 +7782,11 @@ class GitViewBase: NSObject {
     /// Answer the overlay with button `key` and the field's `text`.
     fileprivate func answerOverlay(_ key: String, _ text: String) {
         guard let v = view, v.handle != 0 else { return }
+        if key == "tests" {
+            // The output alert's Test Results: flip the overlay's page.
+            self.key(-1, KEY_TAB)
+            return
+        }
         let choice = ["ok", "merge", "rebase"].contains(key) ? key : "cancel"
         withUTF8Arg(choice) { cp, cl in
             withUTF8Arg(text) { tp, tl in tk_desktop_git_answer(v.handle, cp, cl, tp, tl) }
@@ -8128,6 +8177,9 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
         syncing = false
         rebuildActions(st["hints"] as? [[Any]] ?? [], busy: busy)
         refreshPanels()
+        if let content = panel.contentView {
+            syncTests(st, over: content, frame: content.bounds, platinum: false)
+        }
         showOverlayIfNeeded(st["overlay"] as? [String: Any] ?? [:])
         return true
     }
@@ -8408,6 +8460,7 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
     // MARK: overlays → alerts
 
     private func showOverlayIfNeeded(_ ov: [String: Any]) {
+        if overlayIsTests { overlayShown = ""; return }
         guard let spec = Self.alertSpec(ov) else { overlayShown = ""; return }
         let kind = spec.kind, s = spec.spec
         guard kind != overlayShown, panel.attachedSheet == nil else { return }
@@ -9872,6 +9925,104 @@ enum TestOutcome {
 }
 
 /// What a native results view's three parts are fed from the core.
+/// The results-view tag of a git op's tests (the core's `GIT_TESTS_TAG`).
+enum GitTests { static let tag = -1 }
+
+/// The tests a git op's hooks run, over a native git window's content, as
+/// the grid git view shows them over its view (`LocalChanges.native_tests`):
+/// a title row, then the same header / list / detail the Tests panel uses in
+/// the look. Once the op is over (its output overlay), Git Output flips to
+/// git's own output and Close closes it.
+final class GitTestsLayer: NSView {
+    private var host: TestResultsHost!
+    private let platinum: Bool
+    private var title = ""
+    private var showButtons = false
+    private var buttons: [NSView] = []
+    var onOutput: (() -> Void)?
+    var onClose: (() -> Void)?
+
+    init(view: CellView, platinum: Bool) {
+        self.platinum = platinum
+        super.init(frame: .zero)
+        autoresizingMask = [.width, .height]
+        host = TestResultsHost(view: view, tag: GitTests.tag, platinum: platinum, parent: self)
+        if platinum {
+            for (label, run) in [("Git Output", { [weak self] in self?.onOutput?() }),
+                                 ("Close", { [weak self] in self?.onClose?() })] as [(String, () -> Void)] {
+                let b = PButton()
+                b.node = ["k": "button", "text": label, "f": label == "Close" ? UIFlag.DEFAULT : 0]
+                b.onPress = run
+                addSubview(b)
+                buttons.append(b)
+            }
+        } else {
+            let output = NSButton(title: "Git Output", target: self, action: #selector(outputClicked))
+            let close = NSButton(title: "Close", target: self, action: #selector(closeClicked))
+            close.keyEquivalent = "\u{1b}"
+            for b in [output, close] { addSubview(b); buttons.append(b) }
+        }
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override var isFlipped: Bool { true }
+
+    @objc private func outputClicked() { onOutput?() }
+    @objc private func closeClicked() { onClose?() }
+
+    /// The title, and whether the op is over (the buttons show).
+    func show(title: String, buttons on: Bool) {
+        if title != self.title || on != showButtons {
+            self.title = title
+            showButtons = on
+            needsDisplay = true
+        }
+    }
+
+    private static let margin: CGFloat = 12, titleH: CGFloat = 24
+
+    /// Lay the parts out in the current bounds and refresh the results.
+    func poll() -> Bool {
+        let m = Self.margin, b = bounds
+        var x = b.width - m
+        for v in buttons.reversed() {
+            v.isHidden = !showButtons
+            let w = (v as? PButton)?.fit().width ?? (v as? NSButton)?.fittingSize.width ?? 80
+            let h: CGFloat = platinum ? 20 : 24
+            x -= w
+            let r = NSRect(x: x, y: m + (Self.titleH - h) / 2, width: w, height: h)
+            if let pb = v as? PButton { pb.place(r) } else { v.frame = r }
+            x -= 8
+        }
+        let top = m + Self.titleH + 8
+        let headH = 2 * CELL_H
+        let header = NSRect(x: m, y: top, width: b.width - 2 * m, height: headH)
+        let bodyY = top + headH + 6
+        let bodyH = max(0, b.height - bodyY - m)
+        let listW = floor((b.width - 2 * m) * 0.38)
+        let list = NSRect(x: m, y: bodyY, width: listW, height: bodyH)
+        let detail = NSRect(x: m + listW + 8, y: bodyY, width: max(0, b.width - 2 * m - listW - 8), height: bodyH)
+        return host.update(header: header, list: list, detail: detail)
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        (platinum ? Platinum.face : NSColor.windowBackgroundColor).setFill()
+        bounds.fill()
+        let r = NSRect(x: Self.margin, y: Self.margin, width: bounds.width * 0.6, height: Self.titleH)
+        if platinum {
+            Platinum.text(title, in: r)
+        } else {
+            let a: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 13, weight: .semibold),
+                                                    .foregroundColor: NSColor.labelColor]
+            (title as NSString).draw(at: NSPoint(x: r.minX, y: r.minY + 4), withAttributes: a)
+        }
+    }
+
+    // Clicks that miss the parts stay here, off the git view underneath.
+    override func mouseDown(with event: NSEvent) {}
+}
+
 protocol TestHeaderView: NSView { func show(_ state: [String: Any]) }
 protocol TestListView: NSView {
     func show(rows: [(Int, String)], selected: Int, onAppend: Bool)
@@ -9897,7 +10048,9 @@ final class TestResultsHost {
     private var selected = -2
     private var detailVersion = -1
 
-    init(view: CellView, tag: Int, platinum: Bool) {
+    /// `parent`: where the views go, when not over the cell view's own
+    /// cells (a native git window's tests layer).
+    init(view: CellView, tag: Int, platinum: Bool, parent: NSView? = nil) {
         cellView = view
         self.tag = tag
         let act: (Int, Int, String) -> Void = { [weak view] op, index, text in
@@ -9918,7 +10071,7 @@ final class TestResultsHost {
             list = MacTestList(act: act)
             detail = MacTestDetail(act: act)
         }
-        for v in [header as NSView, list, detail] { view.addSubview(v) }
+        for v in [header as NSView, list, detail] { (parent ?? view).addSubview(v) }
     }
 
     func remove() {
@@ -15817,6 +15970,9 @@ protocol GitSurface: AnyObject {
     /// The window it's shown in.
     var gitWindow: NSWindow { get }
     func update(_ data: Data) -> Bool
+    /// Refresh what changes without the git state changing (the tests
+    /// layer's results).
+    func pollTests() -> Bool
     func present(in win: NSWindow)
     func dismiss()
     /// The close box / ⌘W: close the view (refused while a git op runs).
@@ -15825,6 +15981,8 @@ protocol GitSurface: AnyObject {
 }
 
 extension GitSurface {
+    func pollTests() -> Bool { false }
+
     /// Git ▸ Local changes while it's up: bring it forward (back over the
     /// project window, if docked and it stepped aside).
     func raise() {
@@ -16383,6 +16541,7 @@ final class PlatinumGitView: GitViewBase, GitSurface {
         rebuildActions(st["hints"] as? [[Any]] ?? [])
         refreshPanels()
         layoutBody()
+        syncTests(st, over: frameView, frame: body.frame, platinum: true)
         showOverlayIfNeeded(st["overlay"] as? [String: Any] ?? [:])
         return true
     }
@@ -16570,6 +16729,7 @@ final class PlatinumGitView: GitViewBase, GitSurface {
     // MARK: overlays → Platinum alerts
 
     private func showOverlayIfNeeded(_ ov: [String: Any]) {
+        if overlayIsTests { overlayShown = ""; return }
         guard let spec = Self.alertSpec(ov) else {
             // The core closed it on its own.
             overlayShown = ""

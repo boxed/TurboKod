@@ -2695,9 +2695,9 @@ def _git_state_json(mut d: Desktop) -> String:
     o.put(String("sel_commit"), json_int(g.sel_commit))
     o.put(String("focus"), json_int(g.focus))
     o.put(String("busy"), json_bool(g.native_busy()))
-    o.put(String("busy_label"), json_str(
-        g.git_runner.label if g.native_busy() else String("")
-    ))
+    o.put(String("busy_label"), json_str(g.native_busy_label()))
+    o.put(String("tests"), json_int(g.native_tests()))
+    o.put(String("tests_title"), json_str(g.native_tests_title()))
     o.put(String("flash"), json_str(g.flash_message))
     var hints = json_array()
     var hl = g.hints()
@@ -2717,6 +2717,8 @@ def _git_state_json(mut d: Desktop) -> String:
     ov.put(String("action"), json_str(g.overlay_action))
     ov.put(String("text"), json_str(g.native_overlay_text()))
     ov.put(String("output"), json_str(g.overlay_output))
+    # The output overlay has the hooks' test results to flip back to.
+    ov.put(String("tests"), json_bool(g.native_tests_available()))
     ov.put(String("remotes"), json_string_array(g._remotes))
     ov.put(String("remote_sel"), json_int(g._remote_sel))
     ov.put(String("prefix"), json_str(g.native_typed_prefix()))

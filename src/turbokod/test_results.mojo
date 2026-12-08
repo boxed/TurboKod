@@ -203,19 +203,29 @@ struct TestResultsView(Copyable, Movable):
         self._list_moved = False
         self._detail_scroll = 0
 
-    def start(mut self, report_path: String):
-        """A new run, reporting into ``report_path`` (empty: not at all)."""
-        self.report.reset(report_path)
+    def start(mut self, report_path: String, one_run: Bool = False):
+        """A new run, reporting into ``report_path`` (empty: not at all).
+        ``one_run``: see ``TestReport.one_run``."""
+        self.report.reset(report_path, one_run=one_run)
         self._forget_view()
 
-    def attach(mut self, report_path: String):
+    def attach(mut self, report_path: String, one_run: Bool = False):
         """Follow a run already in progress (a tmux session that outlived
         the app): read its report from the start, keeping the file."""
-        self.report.reset(report_path, fresh=False)
+        self.report.reset(report_path, fresh=False, one_run=one_run)
+        self._forget_view()
+
+    def show(mut self, var report: TestReport):
+        """Show ``report``, a new run's, in place of the one shown."""
+        self.report = report^
         self._forget_view()
 
     def poll(mut self):
+        var g = self.report.generation
         _ = self.report.poll()
+        if self.report.generation != g:
+            # A ``one_run`` report started over: its tests are new ones.
+            self._forget_view()
 
     def discard(mut self):
         self.report.discard()
@@ -261,16 +271,7 @@ struct TestResultsView(Copyable, Movable):
     def title_suffix(self) -> String:
         """`` · 45/120 · 3 failed`` for the pane's title; empty while the
         runner hasn't reported."""
-        ref r = self.report
-        if not r.reporting():
-            return String("")
-        var s = String(" · ") + String(r.done())
-        if r.total >= 0:
-            s = s + String("/") + String(r.total)
-        var f = r.failed()
-        if f > 0:
-            s = s + String(" · ") + String(f) + String(" failed")
-        return s
+        return self.report.progress_suffix()
 
     # --- selection ------------------------------------------------------
 
