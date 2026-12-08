@@ -103,6 +103,14 @@ def _forge_hint_patterns() -> List[String]:
     p.append(String("^remote: To create a merge request for .*, visit:$"))
     p.append(String("^remote: View merge request for .*:$"))
     p.append(String("^remote: *https?://\\S+$"))
+    # GitHub's note when an admin pushes past a branch ruleset. Only the
+    # pull-request rule is routine: the heading alone says nothing, and
+    # any other bypassed rule (required checks, signed commits, …) still
+    # shows the log.
+    p.append(String("^remote: Bypassed rule violations for \\S+:$"))
+    p.append(String(
+        "^remote: - Changes must be made through a pull request\\.?$"
+    ))
     return p^
 
 

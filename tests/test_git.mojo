@@ -4694,6 +4694,28 @@ def test_routine_output_for_the_other_operations() raises:
     assert_false(other.is_routine(String("anything at all\n")))
 
 
+def test_push_past_the_pull_request_rule_is_routine() raises:
+    """GitHub tells an admin who pushes to a protected branch that the
+    pull-request rule was bypassed. That alone is routine; another bypassed
+    rule still shows the log."""
+    var m = GitOutputMatcher(GIT_OUT_PUSH)
+    assert_true(m.is_routine(String(
+        "remote: Bypassed rule violations for refs/heads/master:\n"
+        "remote: \n"
+        "remote: - Changes must be made through a pull request\n"
+        "remote: \n"
+        "To github.com:example/repo.git\n"
+        "   abc1234..def5678  master -> master\n"
+    )))
+    assert_false(m.is_routine(String(
+        "remote: Bypassed rule violations for refs/heads/master:\n"
+        "remote: \n"
+        "remote: - Required status check \"ci\" is expected.\n"
+        "To github.com:example/repo.git\n"
+        "   abc1234..def5678  master -> master\n"
+    )))
+
+
 def test_complete_lines_drops_a_partial_tail() raises:
     """Live classification must only judge whole lines: half of
     ``remote: Resolving deltas`` would not match the pattern that the
