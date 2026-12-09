@@ -21,7 +21,8 @@ from std.collections.list import List
 from std.collections.optional import Optional
 
 from .case_fold import find_folded, fold_ascii
-from .file_io import join_path
+from .file_io import join_path, stat_file
+from .posix import getenv_value
 from .project import FileIndexer, QUICK_OPEN_FILE_CAP, walk_project_files
 from .query_memory import QueryMemory
 from .text_field import TextField
@@ -115,6 +116,11 @@ struct QuickOpen(Movable):
     # ``entries[_filtered_count:]`` (entries are append-only for a fixed
     # query) and advances it, avoiding an O(n) rescan per indexing frame.
     var _filtered_count: Int
+    # The query read as a path, when it names an existing file
+    # (``typed_file_path``): Enter opens it whatever the list shows, so a
+    # pasted absolute path — which matches no project-relative label —
+    # still opens. Recomputed on every query change in ``_refilter``.
+    var typed_path: String
 
     @no_inline
     def __deinit__(deinit self):
@@ -131,6 +137,7 @@ struct QuickOpen(Movable):
         self.entries = List[String]()
         self.entries_abs = List[String]()
         self.matched = List[Int]()
+        self.typed_path = String("")
         self.selected = 0
         self.anchor = 0
         self.title = String(" Quick Open ")
@@ -146,6 +153,7 @@ struct QuickOpen(Movable):
         self._pending_restore = False
         self._in_main_open = False
         self._filtered_count = 0
+        self.typed_path = String("")
 
     def open(mut self, var root: String, var prefill: String = String("")):
         # A different project root invalidates the saved row —
@@ -425,6 +433,7 @@ struct QuickOpen(Movable):
         self._match_entries_from(0)
         self._filtered_count = len(self.entries)
         self._apply_filter_selection()
+        self.typed_path = typed_file_path(self.query.text)
 
     def _match_entries_from(mut self, start: Int):
         """Substring-match ``entries[start:]`` against the current query
@@ -466,7 +475,15 @@ struct QuickOpen(Movable):
 
     def submit(mut self):
         """Open the selected rows (Enter): the host reads
-        ``selected_path`` / ``selected_paths``."""
+        ``selected_path`` / ``selected_paths``. A query naming an existing
+        file by absolute (or ``~/``) path opens that file instead."""
+        if not self.picks_project:
+            var typed = typed_file_path(self.query.text)
+            if len(typed.as_bytes()) > 0:
+                self.selected_paths = [typed]
+                self.selected_path = typed^
+                self.submitted = True
+                return
         if self.selected < 0 or self.selected >= len(self.matched):
             return
         self._collect_selected_paths()
@@ -503,6 +520,23 @@ struct QuickOpen(Movable):
         for i in range(lo, hi + 1):
             self.selected_paths.append(self.abs_at(self.matched[i]))
         self.selected_path = self.abs_at(self.matched[self.selected])
+
+def typed_file_path(query: String) -> String:
+    """``query`` as the path of an existing file, or empty: an absolute
+    path or one under ``~/``, surrounding whitespace ignored (a pasted
+    path often carries a newline). Relative text stays a filter."""
+    var text = String(query.strip())
+    if text.startswith("~/"):
+        var home = getenv_value(String("HOME"))
+        if len(home.as_bytes()) == 0:
+            return String("")
+        text = home + String(StringSpan(unsafe_from_utf8=text.as_bytes()[1:]))
+    if not text.startswith("/"):
+        return String("")
+    if not stat_file(text).is_file():
+        return String("")
+    return text^
+
 
 # --- match algorithm ---------------------------------------------------------
 # The query is split on spaces into tokens; each token is then split around

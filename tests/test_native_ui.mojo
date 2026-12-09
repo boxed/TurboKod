@@ -336,6 +336,28 @@ def test_native_quick_open_filters_and_opens_the_picked_row() raises:
     assert_equal(d.windows.windows[f].editor.file_path, b)
 
 
+def test_quick_open_enter_opens_a_typed_absolute_path() raises:
+    var a = _temp_path(String("_nqo_listed.txt"))
+    var b = _temp_path(String("_nqo_unlisted.txt"))
+    _ = write_file(a, String("alpha\n"))
+    _ = write_file(b, String("beta\n"))
+    var d = _native_desktop(String("x\n"))
+    _quick_open_with(d, [a])
+    # A path to nothing stays a filter: Enter with no rows does nothing.
+    d.picker_set(String("query"), b + String(".missing"))
+    assert_equal(d.quick_open.typed_path, String(""))
+    _ = d.picker_activate(0, 0, _SCREEN)
+    assert_true(d.quick_open.active)
+    # A pasted absolute path (trailing newline and all) to a file the list
+    # doesn't hold opens on Enter, and the status line says it will.
+    d.picker_set(String("query"), String(" ") + b + String("\n"))
+    assert_equal(d.quick_open.typed_path, b)
+    _ = d.picker_activate(0, 0, _SCREEN)
+    assert_false(d.quick_open.active)
+    var f = d.windows.focused
+    assert_equal(d.windows.windows[f].editor.file_path, b)
+
+
 def test_native_project_find_fields_and_toggles_rerun_the_search() raises:
     var d = _native_desktop(String("x\n"))
     d.project_find.open(String("/nonexistent-root"))

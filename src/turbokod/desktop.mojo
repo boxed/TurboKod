@@ -11592,7 +11592,9 @@ struct Desktop(Movable):
         if kind == String("quick_open"):
             ref q = self.quick_open
             var status = String("")
-            if q.indexing:
+            if len(q.typed_path.as_bytes()) > 0 and not q.picks_project:
+                status = String("Enter opens ") + q.typed_path
+            elif q.indexing:
                 status = String("Indexing… ") + String(len(q.entries)) + String(" files")
             elif q.truncated:
                 status = String("Showing the first files only")
