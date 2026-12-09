@@ -4350,15 +4350,35 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         if let lv = items.first(where: { $0.name == "line" })?.value,
            let n = Int(lv), n > 0 { line0 = n - 1 }
 
-        let target = canonicalPath(file)
-        let host = views.first { v in
-            guard let p = v.project else { return false }
-            let proj = canonicalPath(p)
-            return target == proj || target.hasPrefix(proj + "/")
-        }
+        let host = projectWindow(containing: file)
         let v = host ?? newWindow()
-        if host != nil { v.window?.makeKeyAndOrderFront(nil) }
+        if let host { focusWindow(host) }
         openFileAt(v, file, line0, 0)
+    }
+
+    /// The open project window whose project is `path` or holds it — the
+    /// innermost one when projects nest.
+    func projectWindow(containing path: String) -> CellView? {
+        let target = canonicalPath(path)
+        var best: CellView?
+        var bestLen = -1
+        for v in views where v.surface == .main {
+            guard let p = v.project else { continue }
+            let proj = canonicalPath(p)
+            if (target == proj || target.hasPrefix(proj + "/")) && proj.count > bestLen {
+                best = v
+                bestLen = proj.count
+            }
+        }
+        return best
+    }
+
+    /// Bring a project window forward (out of the Dock if minimized).
+    func focusWindow(_ v: CellView) {
+        guard let w = v.window else { return }
+        if w.isMiniaturized { w.deminiaturize(nil) }
+        w.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     func openFileAt(_ v: CellView, _ path: String, _ line: Int, _ character: Int) {
@@ -4370,14 +4390,28 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         v.needsDisplay = true
     }
 
-    // Open one forwarded filesystem path in its own fresh window: a
-    // directory becomes a project at its remembered frame (the Mojo core
-    // records it into the recent-projects list via open_project →
-    // _set_project); anything else opens as a file buffer.
+    // Open one forwarded filesystem path (`tk <path>`, a Dock drop, Open
+    // With). A project that's already open just comes forward; a file
+    // inside an open project opens in that project's window. Otherwise it gets a
+    // fresh window: a directory becomes a project at its remembered frame
+    // (the Mojo core records it into the recent-projects list via
+    // open_project → _set_project); anything else opens as a file buffer.
     func openDroppedPath(_ path: String) {
         var isDir: ObjCBool = false
         guard FileManager.default.fileExists(atPath: path, isDirectory: &isDir)
         else { return }
+        if let host = projectWindow(containing: path) {
+            if !isDir.boolValue {
+                focusWindow(host)
+                openFile(host, path)
+                return
+            }
+            // A subfolder of an open project is a project of its own.
+            if canonicalPath(host.project ?? "") == canonicalPath(path) {
+                focusWindow(host)
+                return
+            }
+        }
         if isDir.boolValue {
             persistSession = true
             let v = newWindow(frame: loadProjectFrame(path))
