@@ -5155,7 +5155,8 @@ struct Editor(Copyable, Movable):
             return
         self._push_undo()
         for r in range(sr, er + 1):
-            self.buffer.lines[r] = indent + self.buffer.lines[r]
+            var joined = indent + self.buffer.lines[r]
+            self.buffer.lines[r] = joined^
         if self.selections[0].row >= sr and self.selections[0].row <= er:
             self.selections[0].col += indent_n
         if self.selections[0].anchor_row >= sr and self.selections[0].anchor_row <= er:

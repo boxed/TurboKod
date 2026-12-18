@@ -203,7 +203,8 @@ struct NamesReview(Movable, UIDialog):
                 head = byte_slice(label, 0, cut)
                 rest = byte_slice(label, cut + 2, len(label.as_bytes()))
             if self.change_tab[c] == 1:
-                head = String("branch ") + head
+                var joined = String("branch ") + head
+                head = joined^
             var r = List[String]()
             r.append(head^)
             r.append(rest^)

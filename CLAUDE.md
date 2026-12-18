@@ -673,10 +673,11 @@ The deliberate exceptions: **iterative search** (Find Next/Prev, Replace's step-
 
 ## Mojo-version sensitivity
 
-**The code targets nightly Mojo**, pinned exactly (`mojo = "==1.3.0.dev…"`) in
+**The code targets nightly Mojo**, pinned exactly (`mojo = "==1.4.0.dev…"`) in
 `pixi.toml` from the `max-nightly` channel — check with `pixi run mojo --version`.
 It's a nightly because it builds ~37% faster than 1.2.0 (a `test_desktop` edit:
-~190 s against ~303 s), and compile time is what this repo spends most on: the
+~190 s against ~303 s; the 1.3.0 release, when it came, built exactly as fast
+as the nightly before it), and compile time is what this repo spends most on: the
 compile cache holds **whole programs**, not functions, so any edit under `src/`
 rebuilds every entry point that imports it from scratch, and only an unchanged
 (or reverted-to-a-cached-state) program rebuilds in ~15 s.
@@ -747,7 +748,13 @@ Three things bite when porting older code, all of which the 1.0 compiler catches
    fields are still destroyed automatically. `JsonValue` in `json.mojo` is the
    worked example, with the reasoning in a comment.
 
-What the 1.3 nightly changed:
+What 1.3 changed (the nightlies, then the 1.3.0 release):
+
+- **`s = prefix + s` is an aliasing error**: the result is built while `s`
+  is borrowed as the right operand. `s = s + suffix` is fine. Build into a
+  temporary and move: `var joined = prefix + s` then `s = joined^`.
+- `enum` and `union` are keywords: a variable, field or parameter by that
+  name has to be renamed.
 
 - `String.find` / `rfind` return `Optional[Int]`. The port appended
   `.or_else(-1)` to keep the `< 0` checks; new code can test the Optional.

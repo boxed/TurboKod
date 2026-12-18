@@ -98,7 +98,8 @@ def build_search_regex(
     if opts.whole_word:
         pat = String("\\b(?:") + pat + String(")\\b")
     if not opts.case_sensitive:
-        pat = String("(?i)") + pat
+        var joined = String("(?i)") + pat
+        pat = joined^
     try:
         return Optional[OnigRegex](OnigRegex(pat))
     except:

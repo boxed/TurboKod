@@ -307,9 +307,11 @@ struct StatusBar(Movable):
                 var tab = self.tabs[i]
                 var label = tab.label
                 if tab.running:
-                    label = String("● ") + label
+                    var joined = String("● ") + label
+                    label = joined^
                 elif tab.debugging:
-                    label = String("◆ ") + label
+                    var joined = String("◆ ") + label
+                    label = joined^
                 var rendered = String(" ") + label + String(" ")
                 var w = display_columns(rendered)
                 var attr: Attr

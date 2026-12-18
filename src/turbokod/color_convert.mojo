@@ -62,10 +62,12 @@ def fmt_fixed(x: Float64, decimals: Int) -> String:
         var fp = scaled % p
         var frac = String(fp)
         while len(frac.as_bytes()) < decimals:
-            frac = String("0") + frac
+            var joined = String("0") + frac
+            frac = joined^
         s = s + String(".") + frac
     if neg and scaled != 0:
-        s = String("-") + s
+        var joined = String("-") + s
+        s = joined^
     return s
 
 

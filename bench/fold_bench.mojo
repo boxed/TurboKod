@@ -220,14 +220,16 @@ def _rate(bytes_done: Int, ms: Int) -> String:
     var mbs = (Float64(bytes_done) / 1048576.0) / (Float64(ms) / 1000.0)
     var s = String(Int(mbs)) + String(" MiB/s")
     while len(s.as_bytes()) < 14:
-        s = String(" ") + s
+        var joined = String(" ") + s
+        s = joined^
     return s
 
 
 def _ms(ms: Int) -> String:
     var s = String(ms) + String(" ms")
     while len(s.as_bytes()) < 8:
-        s = String(" ") + s
+        var joined = String(" ") + s
+        s = joined^
     return s
 
 

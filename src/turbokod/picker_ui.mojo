@@ -106,7 +106,8 @@ def find_symbol_rows(f: FindSymbol, first: Int, end: Int) -> List[List[String]]:
         ref e = f.entries[i]
         var detail = project_relative(f.root, e.path) + String(":") + String(e.line)
         if len(e.container.as_bytes()) > 0:
-            detail = e.container + String(" — ") + detail
+            var joined = e.container + String(" — ") + detail
+            detail = joined^
         out.append([e.name, detail^])
     return out^
 
@@ -117,7 +118,8 @@ def symbol_pick_rows(sp: SymbolPick, first: Int, end: Int) -> List[List[String]]
         ref e = sp.entries[sp.matched[i]]
         var detail = String("line ") + String(e.line + 1)
         if len(e.container.as_bytes()) > 0:
-            detail = e.container + String(" · ") + detail
+            var joined = e.container + String(" · ") + detail
+            detail = joined^
         out.append([e.name, detail^])
     return out^
 

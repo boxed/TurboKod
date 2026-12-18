@@ -2043,9 +2043,10 @@ struct LspManager(Copyable, Movable):
         var ch = channel_at(self._channel)
         if not self._join_pending and Bool(ch[].init_result) \
                 and ch[].check_alive():
-            for ref d in self._docs:
+            for i in range(len(self._docs)):
+                var path = self._docs[i].path.copy()
                 var params = json_object()
-                params.put_owned(String("textDocument"), self._text_doc(d.path))
+                params.put_owned(String("textDocument"), self._text_doc(path))
                 try:
                     self._send_notification(
                         String("textDocument/didClose"), params,
@@ -4526,7 +4527,8 @@ struct LspManager(Copyable, Movable):
             pub_version = version_opt.value().as_int()
             for ref d in self._docs:
                 if d.path == path:
-                    if pub_version < d.version:
+                    var latest = d.version
+                    if pub_version < latest:
                         if self._logging():
                             _lsp_debug_write(
                                 String("← publishDiagnostics (dropped stale) lang=")
@@ -4534,7 +4536,7 @@ struct LspManager(Copyable, Movable):
                                 + String(" path=") + path
                                 + String(" pub_version=") + String(pub_version)
                                 + String(" latest_version=")
-                                + String(d.version),
+                                + String(latest),
                             )
                         # Stale: don't clear the in-flight flag — the
                         # newer didChange we already sent is still

@@ -508,7 +508,8 @@ def match_section(pattern: String, rel_path: String) -> Bool:
     else:
         has_slash = _pattern_has_internal_slash(pat)
     if not has_slash:
-        pat = String("**/") + pat
+        var joined = String("**/") + pat
+        pat = joined^
     var alts = _expand_alternations(pat)
     for i in range(len(alts)):
         if _glob_match_one(alts[i], rel_path):

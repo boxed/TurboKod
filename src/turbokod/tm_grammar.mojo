@@ -611,7 +611,8 @@ def _compile_pattern(
             if target == String("$self"):
                 target = scope_prefix
             elif is_repo_ref:
-                target = scope_prefix + String("#") + target
+                var joined = scope_prefix + String("#") + target
+                target = joined^
         b.patterns.append(Pattern(
             PATTERN_INCLUDE, String(""), String(""), -1, -1,
             List[Int](), target,

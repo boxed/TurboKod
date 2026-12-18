@@ -260,16 +260,16 @@ struct ProjectSettings(Movable, UIDialog):
         return ui_dialog(String("Project Settings"), String("close"), ui_vstack(body^))
 
     def _on_save_ui(self) -> UINode:
-        var union = self._os_union()
+        var actions = self._os_union()
         var rows = List[List[String]]()
-        for i in range(len(union)):
-            var lang = union[i].language_id
+        for i in range(len(actions)):
+            var lang = actions[i].language_id
             rows.append([
-                String("1") if self._os_is_enabled(union[i]) else String("0"),
+                String("1") if self._os_is_enabled(actions[i]) else String("0"),
                 lang if len(lang.as_bytes()) > 0 else String("(any)"),
-                _format_command(union[i]),
+                _format_command(actions[i]),
             ])
-        var has_row = self.selected_os >= 0 and self.selected_os < len(union)
+        var has_row = self.selected_os >= 0 and self.selected_os < len(actions)
         var buttons = List[UINode]()
         buttons.append(ui_button(String("os_add"), String("Add…")))
         buttons.append(ui_button(String("os_edit"), String("Edit…"), 0 if has_row else UI_DISABLED))

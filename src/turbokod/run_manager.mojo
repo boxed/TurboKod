@@ -103,14 +103,17 @@ struct RunSession(Movable):
         # kernel actually ran.
         var script = String("exec ") + shell_command(program, args)
         if len(cwd.as_bytes()) > 0:
-            script = String("cd ") + shell_single_quote(cwd) \
+            var joined = String("cd ") + shell_single_quote(cwd) \
                 + String(" && ") + script
+            script = joined^
         for k in range(len(env)):
-            script = String("export ") + shell_single_quote(env[k]) \
+            var joined = String("export ") + shell_single_quote(env[k]) \
                 + String("; ") + script
+            script = joined^
         if cols > 0 and rows > 0:
-            script = String("export COLUMNS=") + String(cols) \
+            var joined = String("export COLUMNS=") + String(cols) \
                 + String(" LINES=") + String(rows) + String("; ") + script
+            script = joined^
         var argv = List[String]()
         argv.append(String("sh"))
         argv.append(String("-c"))

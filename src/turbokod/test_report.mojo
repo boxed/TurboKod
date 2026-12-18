@@ -448,6 +448,7 @@ def reporting_env(report_path: String, pytest_plugin: String) -> List[String]:
         var opts = getenv_value(String("PYTEST_ADDOPTS"))
         var p = String("-p turbokod_pytest")
         if len(opts.as_bytes()) > 0:
-            p = opts + String(" ") + p
+            var joined = opts + String(" ") + p
+            p = joined^
         out.append(String("PYTEST_ADDOPTS=") + p)
     return out^
