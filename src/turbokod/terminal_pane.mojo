@@ -390,6 +390,7 @@ struct TerminalPane(Copyable, Movable):
                 var env = self.run_env.copy()
                 if not self.is_run():
                     env = self._shell_report_env(self.tmux_create)
+                _add_pane_env(env)
                 # tmux sends what is on the screen when the client
                 # attaches (``TmuxControl``), so the old screen goes.
                 self.vt.reset()
@@ -416,6 +417,7 @@ struct TerminalPane(Copyable, Movable):
             shell = String("/bin/sh")
         var argv = List[String]()
         var env = self._shell_report_env(True)
+        _add_pane_env(env)
         if len(env) > 0:
             argv.append(String("/usr/bin/env"))
             argv.extend(env^)
@@ -1050,6 +1052,18 @@ struct TerminalPane(Copyable, Movable):
             self.scroll_view_by(page if event.key == KEY_PAGEUP else -page)
             return True
         return forward_key_to_grid(self.pty, self.vt, self.sel, event)
+
+
+comptime _CLAUDE_CLASSIC_ENV = "CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN"
+
+
+def _add_pane_env(mut env: List[String]):
+    """What every pane's programs get in their environment, on top of
+    ``env``. Claude Code keeps its classic renderer: its fullscreen one
+    (the alternate screen) doesn't work well in a pane. A value the user
+    set themselves wins."""
+    if len(getenv_value(String(_CLAUDE_CLASSIC_ENV)).as_bytes()) == 0:
+        env.append(String(_CLAUDE_CLASSIC_ENV) + String("=1"))
 
 
 def _status_code(status: String) -> Int:

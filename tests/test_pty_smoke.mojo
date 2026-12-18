@@ -356,6 +356,34 @@ def test_terminal_pane_reclaims_the_pty_when_the_shell_exits() raises:
         _ = setenv_value(String("SHELL"), saved_shell)
 
 
+def test_terminal_pane_keeps_claude_code_on_its_classic_renderer() raises:
+    """A pane's programs get ``CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN=1``,
+    so a ``claude`` started in it doesn't switch to its fullscreen
+    renderer."""
+    var saved_shell = getenv_value(String("SHELL"))
+    var saved = getenv_value(String("CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN"))
+    _ = setenv_value(String("SHELL"), String("/bin/sh"))
+    _ = setenv_value(String("CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN"), String(""))
+    var pane = TerminalPane()
+    pane.startup_command = String(
+        "echo classic=$CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN; exit 0",
+    )
+    pane.ensure_started()
+    var spins = 0
+    while pane.pty.alive and spins < 5000:
+        pane.tick()
+        spins += 1
+    var seen = False
+    for row in pane.vt.tail_rows(pane.vt.rows()):
+        if row.strip() == String("classic=1"):
+            seen = True
+    pane.close()
+    _ = setenv_value(String("CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN"), saved)
+    if len(saved_shell.as_bytes()) > 0:
+        _ = setenv_value(String("SHELL"), saved_shell)
+    assert_true(seen)
+
+
 def main() raises:
     setup_test_env()
     TestSuite.discover_tests[__functions_in_module()]().run()
