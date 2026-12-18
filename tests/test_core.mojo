@@ -1994,6 +1994,15 @@ def test_json_parse_errors_raise() raises:
     assert_true(ok)
 
 
+def test_json_parse_errors_say_where() raises:
+    var msg = String("")
+    try:
+        _ = parse_json(String("{\n  \"a\": 1,\n  \"b\" 2\n}"))
+    except e:
+        msg = String(e)
+    assert_true(String("at line 3, column 7") in msg, msg)
+
+
 def test_json_floats_round_trip_as_text() raises:
     var v = parse_json(String("3.14"))
     assert_true(v.is_float())

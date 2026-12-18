@@ -502,7 +502,7 @@ def parse_json(s: String) raises -> JsonValue:
     var pos = _skip_ws(s, 0)
     var parsed = _parse_value(s, pos)
     if _skip_ws(s, pos) != n:
-        raise Error("trailing data after JSON document")
+        raise _json_error("trailing data after JSON document", s, pos)
     return parsed^
 
 
@@ -512,10 +512,29 @@ def parse_json(s: String) raises -> JsonValue:
 # level — a node at depth d was copied d times, and the document once more.
 
 
+def _json_error(what: StaticString, text: String, at: Int) -> Error:
+    """``what`` and where in ``text`` it went wrong: `` at line L, column
+    C`` (1-based; columns count bytes). A broken config file is the case
+    this is for: its message lands in a log the user has to act on."""
+    var b = text.as_bytes()
+    var line = 1
+    var col = 1
+    for i in range(min(at, len(b))):
+        if b[i] == 0x0A:
+            line += 1
+            col = 1
+        else:
+            col += 1
+    return Error(
+        String(what) + String(" at line ") + String(line)
+        + String(", column ") + String(col)
+    )
+
+
 def _parse_value(text: String, mut pos: Int) raises -> JsonValue:
     var bytes = text.as_bytes()
     if pos >= len(bytes):
-        raise Error("unexpected end of input")
+        raise _json_error("unexpected end of input", text, pos)
     var c = Int(bytes[pos])
     if c == 0x7B:
         return _parse_object(text, pos)
@@ -537,7 +556,7 @@ def _parse_value(text: String, mut pos: Int) raises -> JsonValue:
         var r = _parse_number(text, pos)
         pos = r[1]
         return r[0].copy()
-    raise Error("unexpected byte starting JSON value")
+    raise _json_error("unexpected byte starting JSON value", text, pos)
 
 
 # Object size below which the parser finds a repeated key by scanning.
@@ -558,12 +577,12 @@ def _parse_object(text: String, mut pos: Int) raises -> JsonValue:
     while True:
         p = _skip_ws(text, p)
         if p >= len(bytes) or bytes[p] != 0x22:
-            raise Error("expected string key in object")
+            raise _json_error("expected string key in object", text, p)
         var key_pair = _parse_string(text, p)
         var key = key_pair[0]
         p = _skip_ws(text, key_pair[1])
         if p >= len(bytes) or bytes[p] != 0x3A:
-            raise Error("expected ':' after object key")
+            raise _json_error("expected ':' after object key", text, p)
         p += 1
         p = _skip_ws(text, p)
         var v = _parse_value(text, p)
@@ -597,14 +616,14 @@ def _parse_object(text: String, mut pos: Int) raises -> JsonValue:
                 obj.obj_v.append(JsonMember(key^, v^))
         p = _skip_ws(text, p)
         if p >= len(bytes):
-            raise Error("unterminated object")
+            raise _json_error("unterminated object", text, p)
         if bytes[p] == 0x2C:
             p += 1
             continue
         if bytes[p] == 0x7D:
             pos = p + 1
             return obj^
-        raise Error("expected ',' or '}' in object")
+        raise _json_error("expected ',' or '}' in object", text, p)
 
 
 def _parse_array(text: String, mut pos: Int) raises -> JsonValue:
@@ -621,14 +640,14 @@ def _parse_array(text: String, mut pos: Int) raises -> JsonValue:
         arr.append_owned(v^)
         p = _skip_ws(text, p)
         if p >= len(bytes):
-            raise Error("unterminated array")
+            raise _json_error("unterminated array", text, p)
         if bytes[p] == 0x2C:
             p += 1
             continue
         if bytes[p] == 0x5D:
             pos = p + 1
             return arr^
-        raise Error("expected ',' or ']' in array")
+        raise _json_error("expected ',' or ']' in array", text, p)
 
 
 def _parse_string(text: String, pos: Int) raises -> Tuple[String, Int]:
@@ -642,7 +661,7 @@ def _parse_string(text: String, pos: Int) raises -> Tuple[String, Int]:
     """
     var bytes = text.as_bytes()
     if pos >= len(bytes) or bytes[pos] != 0x22:
-        raise Error("expected string")
+        raise _json_error("expected string", text, pos)
     var p = pos + 1
     var n = len(bytes)
     # Fast path: a string with no escapes (nearly every key and value) is
@@ -671,7 +690,7 @@ def _parse_string(text: String, pos: Int) raises -> Tuple[String, Int]:
             )
         if c == 0x5C:
             if p + 1 >= len(bytes):
-                raise Error("unterminated escape")
+                raise _json_error("unterminated escape", text, p)
             var e = Int(bytes[p + 1])
             if e == 0x22:    out.append(0x22); p += 2
             elif e == 0x5C:  out.append(0x5C); p += 2
@@ -683,7 +702,7 @@ def _parse_string(text: String, pos: Int) raises -> Tuple[String, Int]:
             elif e == 0x74:  out.append(0x09); p += 2
             elif e == 0x75:
                 if p + 5 >= len(bytes):
-                    raise Error("truncated \\uXXXX escape")
+                    raise _json_error("truncated \\uXXXX escape", text, p)
                 var cp = 0
                 for k in range(4):
                     cp = (cp << 4) | _hex_value(Int(bytes[p + 2 + k]))
@@ -710,10 +729,10 @@ def _parse_string(text: String, pos: Int) raises -> Tuple[String, Int]:
                     cp = 0xFFFD
                 append_utf8(out, cp)
             else:
-                raise Error("bad string escape")
+                raise _json_error("bad string escape", text, p)
             continue
         if c < 0x20:
-            raise Error("control byte in string")
+            raise _json_error("control byte in string", text, p)
         # Copy the unescaped run up to the next quote / escape at once.
         var end = p + 1
         while end < n:
@@ -723,7 +742,7 @@ def _parse_string(text: String, pos: Int) raises -> Tuple[String, Int]:
             end += 1
         out.extend(bytes[p:end])
         p = end
-    raise Error("unterminated string")
+    raise _json_error("unterminated string", text, p)
 
 
 def _hex_value(c: Int) raises -> Int:
@@ -755,7 +774,7 @@ def _parse_number(text: String, pos: Int) raises -> Tuple[JsonValue, Int]:
         while p < len(bytes) and Int(bytes[p]) >= 0x30 and Int(bytes[p]) <= 0x39:
             p += 1
     if p == start:
-        raise Error("expected number")
+        raise _json_error("expected number", text, p)
     var token = String(StringSpan(unsafe_from_utf8=bytes[start:p]))
     if is_float:
         var v = JsonValue()
@@ -777,7 +796,7 @@ def _parse_bool(text: String, pos: Int) raises -> Tuple[JsonValue, Int]:
             and bytes[pos+2] == 0x6C and bytes[pos+3] == 0x73 \
             and bytes[pos+4] == 0x65:
         return (json_bool(False), pos + 5)
-    raise Error("expected true/false")
+    raise _json_error("expected true/false", text, pos)
 
 
 def _parse_null(text: String, pos: Int) raises -> Tuple[JsonValue, Int]:
@@ -786,7 +805,7 @@ def _parse_null(text: String, pos: Int) raises -> Tuple[JsonValue, Int]:
             and bytes[pos] == 0x6E and bytes[pos+1] == 0x75 \
             and bytes[pos+2] == 0x6C and bytes[pos+3] == 0x6C:
         return (json_null(), pos + 4)
-    raise Error("expected null")
+    raise _json_error("expected null", text, pos)
 
 
 def _skip_ws(text: String, pos: Int) -> Int:

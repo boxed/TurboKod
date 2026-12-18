@@ -2563,8 +2563,8 @@ def tk_desktop_find(h: Int, ptr: Int, n: Int) abi("C"):
             json_get_string(o, String("replace")),
             opts,
         )
-    except:
-        pass
+    except e:
+        print("turbokod: tk_desktop_find:", String(e))
 
 
 # --- macOS-style UI: popup menus --------------------------------------------
@@ -2805,8 +2805,8 @@ def tk_desktop_git_key(
         _desk(h)[].native_git_key(
             pane, UInt32(key), UInt8(mods), Rect(0, 0, cols, rows),
         )
-    except:
-        pass
+    except e:
+        print("turbokod: tk_desktop_git_key:", String(e))
     return ACT_NONE
 
 
@@ -2819,8 +2819,8 @@ def tk_desktop_git_open(
         return
     try:
         _desk(h)[].native_git_open(pane, row, Rect(0, 0, cols, rows))
-    except:
-        pass
+    except e:
+        print("turbokod: tk_desktop_git_open:", String(e))
 
 
 @export
@@ -2896,8 +2896,8 @@ def tk_desktop_welcome_apply(h: Int, ptr: Int, n: Int, done: Int) abi("C"):
             json_get_int(o, String("font_size"), 0),
             done != 0,
         )
-    except:
-        pass
+    except e:
+        print("turbokod: tk_desktop_welcome_apply:", String(e))
 
 
 # --- macOS-style UI: native pickers ----------------------------------------
