@@ -201,7 +201,7 @@ from .task_registry import (
 from .new_task_dialog import NewTaskDialog
 from .worktree import (
     Worktree, list_worktrees, main_worktree_of, new_task_script,
-    remove_task_argv, task_losses,
+    project_of, remove_task_argv, task_losses,
 )
 from .claude_detect import CLAUDE_NONE, CLAUDE_WORKING
 from .project_targets import (
@@ -8352,23 +8352,29 @@ struct Desktop(Movable):
         Up to 10 entries from ``config.recent_projects`` that still stat
         as directories, plus every currently-open project that didn't
         make the cut — an open project always gets a row, because the
-        menu is also how the user gets *back* to it."""
+        menu is also how the user gets *back* to it.
+
+        A task (a linked worktree, docs/tasks.md) is listed as its
+        repository's main checkout: the Tasks panel lists the tasks."""
         var out = List[String]()
         for i in range(len(self.config.recent_projects)):
             if len(out) >= 10:
                 break
-            var p = self.config.recent_projects[i]
+            var p = project_of(self.config.recent_projects[i])
             if p in out:
                 continue
             var info = stat_file(p)
             if not info.ok or not info.is_dir():
                 continue
             out.append(p)
-        if self.project and self.project.value() not in out:
-            out.append(self.project.value())
+        if self.project:
+            var own = project_of(self.project.value())
+            if own not in out:
+                out.append(own)
         for i in range(len(self.open_projects)):
-            if self.open_projects[i] not in out:
-                out.append(self.open_projects[i])
+            var o = project_of(self.open_projects[i])
+            if o not in out:
+                out.append(o)
         return out^
 
     def _project_menu_signature(self) -> UInt64:
@@ -8416,7 +8422,10 @@ struct Desktop(Movable):
         self._project_menu_sig = sig
         var active = String("")
         if self.project:
-            active = self.project.value()
+            active = project_of(self.project.value())
+        var open = List[String]()
+        for i in range(len(self.open_projects)):
+            open.append(project_of(self.open_projects[i]))
         var items = List[MenuItem]()
         if self.project:
             items.append(MenuItem(
@@ -8434,7 +8443,7 @@ struct Desktop(Movable):
             # another window. A label suffix would read as part of the
             # project's name.
             var mark = MENU_MARK_NONE
-            if not is_active and p in self.open_projects:
+            if not is_active and p in open:
                 mark = MENU_MARK_OPEN
             items.append(MenuItem(
                 labels[i], PROJECT_OPEN_RECENT_PREFIX + p,
@@ -8686,7 +8695,9 @@ struct Desktop(Movable):
         # Record this project at the front of the persistent recents list
         # before any later step might raise — failing to save the config
         # is a non-fatal best-effort, just like the View-menu toggles.
-        if record_recent_project(self.config, canonical):
+        # A task is recorded as its repository: the Project menu lists
+        # repositories, and the Tasks panel their tasks.
+        if record_recent_project(self.config, project_of(canonical)):
             self._persist_config()
         # Project menu: settings + the project list (this one now checked)
         # + close. Forced because the signature it keys off may not have
@@ -19225,6 +19236,11 @@ struct Desktop(Movable):
         # the terminal frontend and duplicate the window on macOS).
         if self.project and self.project.value() == path:
             return Optional[String]()
+        # The repository of the task on screen: its main checkout is a
+        # task too, shown the way the Tasks panel shows one.
+        if self.project and project_of(self.project.value()) == path:
+            self.show_task(path)
+            return Optional[String]()
         # On a host frontend (Swift/macOS) that owns the menu,
         # open the picked project in a *new* window so the
         # current window's state is preserved. We stash the
@@ -19264,6 +19280,12 @@ struct Desktop(Movable):
                     continue
                 var name = entry[0]
                 if len(name.as_bytes()) == 0 or name.as_bytes()[0] == 0x2E:
+                    continue
+                # ``<repo>.tasks`` holds a repository's tasks, not a
+                # project (docs/tasks.md).
+                if name.endswith(".tasks") and stat_file(join_path(
+                    root, String(name.removesuffix(".tasks")),
+                )).is_dir():
                     continue
                 subdirs.append(name)
             sort(subdirs)

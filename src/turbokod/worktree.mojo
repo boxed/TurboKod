@@ -18,7 +18,7 @@ the main checkout's path. See docs/tasks.md.
 from std.collections.list import List
 from std.collections.optional import Optional
 
-from .file_io import basename, join_path, parent_path
+from .file_io import basename, join_path, parent_path, read_file, stat_file
 from .git_changes import git_argv
 from .lsp import capture_command
 from .posix import realpath_or_self
@@ -119,6 +119,37 @@ def main_worktree_of(root: String) -> String:
     if len(trees) == 0 or trees[0].bare:
         return root
     return trees[0].path
+
+
+def task_main_of(path: String) -> Optional[String]:
+    """The main checkout of the repository whose task (linked worktree)
+    ``path`` is; empty when ``path`` isn't one. Reads ``<path>/.git``
+    rather than running git, so menus can ask per entry: a linked
+    worktree's is a file, ``gitdir: <main>/.git/worktrees/<name>``. A
+    submodule's ``.git`` file points under ``.git/modules`` instead, and
+    is no task."""
+    var dotgit = join_path(path, String(".git"))
+    if not stat_file(dotgit).is_file():
+        return None
+    var text: String
+    try:
+        text = read_file(dotgit)
+    except:
+        return None
+    var line = String(text.strip())
+    if not starts_with(line, String("gitdir: ")):
+        return None
+    var gitdir = _after(line, 8)
+    var at = gitdir.rfind("/.git/worktrees/").or_else(-1)
+    if at <= 0:
+        return None
+    return String(StringSpan(unsafe_from_utf8=gitdir.as_bytes()[:at]))
+
+
+def project_of(path: String) -> String:
+    """What a project root is listed as: the main checkout for a task,
+    ``path`` itself otherwise."""
+    return task_main_of(path).or_else(path)
 
 
 def task_slug(title: String) -> String:

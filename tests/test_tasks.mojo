@@ -14,7 +14,8 @@ from turbokod.task_registry import (
 )
 from turbokod.worktree import (
     list_worktrees, main_worktree_of, new_task_script, parse_worktree_list,
-    remove_task_argv, task_losses, task_slug, task_worktree_path,
+    project_of, remove_task_argv, task_losses, task_main_of, task_slug,
+    task_worktree_path,
     tasks_dir,
 )
 from support import _ensure_dir, _rm_rf, _run_git, _temp_path, setup_test_env
@@ -140,6 +141,12 @@ def test_new_task_script_makes_worktree_and_runs_setup_hook() raises:
     assert_equal(trees[1].path, path)
     assert_equal(trees[1].branch, String("fix/it's"))
     assert_equal(main_worktree_of(path), main)
+    # Without git: a task's .git file names its repository.
+    assert_equal(task_main_of(path).value(), main)
+    assert_false(Bool(task_main_of(main)))
+    assert_false(Bool(task_main_of(base)))
+    assert_equal(project_of(path), main)
+    assert_equal(project_of(main), main)
     # A fresh task has only the hook's file to lose; then an edit and a
     # commit.
     var l0 = task_losses(path, String("fix/it's"))
@@ -215,6 +222,12 @@ def test_desktop_makes_switches_and_removes_a_task_in_place() raises:
         d.terminal_panes[0].startup_command, String("true 'don'\\''t panic'"),
     )
     assert_equal(d.task_group(), main)
+    # The Project menu lists the repository, not the task, and the task
+    # isn't recorded as a recent project.
+    var listed = d._project_menu_paths()
+    assert_true(main in listed)
+    assert_false(path in listed)
+    assert_false(path in d.config.recent_projects)
     # The panel lists both, the task as the current one.
     d.toggle_tasks_pane()
     assert_true(d.tasks_pane.visible)
