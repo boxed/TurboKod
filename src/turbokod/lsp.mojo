@@ -32,7 +32,7 @@ from .posix import (
     poll_readable, posix_spawn_file_actions_addclose,
     posix_spawn_file_actions_adddup2, posix_spawn_file_actions_destroy,
     posix_spawn_file_actions_init, posix_spawnp_call, read_append, reap_child,
-    set_nonblocking, stdio_pipes, poll_exit, track_child, untrack_child,
+    set_cloexec, set_nonblocking, stdio_pipes, poll_exit, track_child, untrack_child,
     waitpid_blocking, write_buffer,
 )
 
@@ -402,6 +402,7 @@ struct LspProcess(Copyable, Movable):
         descriptor for the life of the process."""
         self.trace_fd = fd
         self._trace_fd_owned = fd >= 0
+        _ = set_cloexec(fd)
 
     def borrow_trace_fd(mut self, fd: Int32):
         """Write into someone else's trace log without owning it.

@@ -445,7 +445,13 @@ def pipe_pair() raises -> Tuple[Int32, Int32]:
     if Int(rc) != 0:
         raise Error("pipe() failed")
     var p = fds.unsafe_ptr().unsafe_bitcast[Int32]()
-    return (p[unsafe_offset=0], p[unsafe_offset=1])
+    var r = p[unsafe_offset=0]
+    var w = p[unsafe_offset=1]
+    # Neither end may leak into children other than the one ``dup2`` hands
+    # it to (``set_cloexec``).
+    _ = set_cloexec(r)
+    _ = set_cloexec(w)
+    return (r, w)
 
 
 def close_fd(fd: Int32) -> Int32:
@@ -500,6 +506,20 @@ def set_nonblocking(fd: Int32) -> Bool:
     """
     var rc = external_call["tk_set_nonblock", Int32](fd)
     return Int(rc) == 1
+
+
+def set_cloexec(fd: Int32) -> Bool:
+    """Mark ``fd`` close-on-exec, so no spawned child inherits it.
+
+    Every descriptor the parent keeps open needs it. Without it each child
+    (language servers, shells, git) inherits the parent's ends of its
+    siblings' pipes and other panes' pty masters, and a child can't see
+    EOF on a pipe the parent closed while a later sibling still holds it.
+    A child's own stdio survives: ``dup2`` onto 0/1/2 clears the flag.
+    Routes through the shim for the same variadic-``fcntl`` reason as
+    ``set_nonblocking``. Returns True on success.
+    """
+    return Int(external_call["tk_set_cloexec", Int32](fd)) == 1
 
 
 def waitpid_blocking(pid: Int32) -> Int32:

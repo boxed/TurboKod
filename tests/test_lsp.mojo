@@ -45,7 +45,9 @@ from turbokod.lsp_position import POS_UTF16
 from turbokod.highlight import (
     highlight_for_extension, highlight_operator_attr, highlight_string_attr
 )
-from turbokod.posix import getcwd_path, monotonic_ms, realpath, sleep_ms, which
+from turbokod.posix import (
+    close_fd, getcwd_path, monotonic_ms, pipe_pair, realpath, sleep_ms, which,
+)
 from turbokod.grammar_install import (
     built_in_downloadable_grammars,
 )
@@ -2409,6 +2411,27 @@ def test_position_remapper_leaves_an_unreadable_files_columns_alone() raises:
     var end = rng.object_get(String("end")).value().copy()
     assert_equal(start.object_get(String("character")).value().as_int(), 5)
     assert_equal(end.object_get(String("character")).value().as_int(), 9)
+
+
+def test_a_spawned_child_does_not_inherit_the_parents_pipes() raises:
+    """The parent's ends of other children's pipes are close-on-exec: a
+    child holding a sibling's stdin write end would keep that sibling from
+    ever seeing EOF. ``[ -e /dev/fd/N ]`` stats without opening, so the
+    shell can't reuse the number for a descriptor of its own."""
+    var fds = pipe_pair()
+    var r = Int(fds[0])
+    var w = Int(fds[1])
+    var argv = List[String]()
+    argv.append(String("sh"))
+    argv.append(String("-c"))
+    argv.append(
+        String("for f in ") + String(r) + String(" ") + String(w)
+        + String("; do [ -e /dev/fd/$f ] && echo leaked $f; done; echo done")
+    )
+    var res = capture_command(argv)
+    _ = close_fd(fds[0])
+    _ = close_fd(fds[1])
+    assert_equal(res.stdout, String("done\n"))
 
 
 def main() raises:

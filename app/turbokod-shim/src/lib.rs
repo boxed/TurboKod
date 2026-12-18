@@ -74,6 +74,26 @@ fn set_nonblock(fd: c_int) -> bool {
         && unsafe { libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK) } != -1
 }
 
+/// Set ``FD_CLOEXEC`` on ``fd`` so no spawned child inherits it. Returns 1
+/// on success, 0 on failure. Every descriptor the parent keeps open needs
+/// it: without it each child (language servers, shells, git) holds the
+/// parent's ends of its siblings' pipes and other panes' pty masters, so a
+/// child can't see EOF on a pipe the parent closed while a later sibling
+/// lives. A child's own stdio survives: ``dup2`` onto 0/1/2 clears the flag.
+#[no_mangle]
+pub extern "C" fn tk_set_cloexec(fd: c_int) -> c_int {
+    set_cloexec(fd) as c_int
+}
+
+fn set_cloexec(fd: c_int) -> bool {
+    if fd < 0 {
+        return false;
+    }
+    let flags = unsafe { libc::fcntl(fd, libc::F_GETFD, 0) };
+    flags != -1
+        && unsafe { libc::fcntl(fd, libc::F_SETFD, flags | libc::FD_CLOEXEC) } != -1
+}
+
 /// A ``winsize`` for ``cols`` x ``rows``, clamped into ``u16`` (a plain
 /// ``as`` cast would wrap an oversized dimension).
 fn winsize(cols: c_int, rows: c_int) -> libc::winsize {
@@ -265,6 +285,7 @@ pub unsafe extern "C" fn tk_pty_spawn(
     if master < 0 {
         return -1;
     }
+    set_cloexec(master);
     if libc::grantpt(master) < 0 {
         return fail_closing(&[master]);
     }
@@ -275,7 +296,7 @@ pub unsafe extern "C" fn tk_pty_spawn(
     if slave_name.is_null() {
         return fail_closing(&[master]);
     }
-    let slave = libc::open(slave_name, libc::O_RDWR | libc::O_NOCTTY);
+    let slave = libc::open(slave_name, libc::O_RDWR | libc::O_NOCTTY | libc::O_CLOEXEC);
     if slave < 0 {
         return fail_closing(&[master]);
     }
@@ -590,7 +611,7 @@ pub unsafe extern "C" fn tk_debug_log_open(path: *const c_char) -> c_int {
     // crash in the bundle launch context, presumably because the
     // Rust std runtime that path needs (allocator init / panic hook /
     // TLS) hasn't been wired up when called from a Mojo binary.
-    libc::open(path, libc::O_WRONLY | libc::O_CREAT | libc::O_APPEND, 0o644)
+    libc::open(path, libc::O_WRONLY | libc::O_CREAT | libc::O_APPEND | libc::O_CLOEXEC, 0o644)
 }
 
 // --- Directory listing ----------------------------------------------------
@@ -933,8 +954,10 @@ pub unsafe extern "C" fn tk_login_shell_path(out: *mut c_char, cap: c_int) -> c_
     }
     let read_fd = fds[0];
     let write_fd = fds[1];
+    set_cloexec(read_fd);
+    set_cloexec(write_fd);
 
-    let devnull = libc::open(c"/dev/null".as_ptr(), libc::O_RDWR);
+    let devnull = libc::open(c"/dev/null".as_ptr(), libc::O_RDWR | libc::O_CLOEXEC);
     if devnull < 0 {
         libc::close(read_fd);
         libc::close(write_fd);
