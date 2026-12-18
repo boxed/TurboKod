@@ -5,14 +5,16 @@ from std.testing import TestSuite, assert_equal, assert_false, assert_true
 from turbokod.desktop import Desktop
 from turbokod.file_io import join_path, stat_file, write_file
 from turbokod.canvas import Canvas
-from turbokod.colors import Attr, PANE_BG, PANE_FG
+from turbokod.colors import Attr, LIGHT_GREEN, PANE_BG, PANE_FG
 from turbokod.geometry import Point, Rect
 from turbokod.list_box import list_row_attr
 from turbokod.posix import monotonic_ms, sleep_ms
 from turbokod.lsp import capture_command
 from turbokod.posix import realpath_or_self
 from turbokod.string_utils import string_list
-from turbokod.tasks_pane import TaskRow, TasksPane
+from turbokod.tasks_pane import PANE_UI_TASKS, TaskRow, TasksPane
+from turbokod.canvas import HOST_UI
+from turbokod.ui_grid import UIEvent
 from turbokod.events import Event, KEY_DOWN, KEY_ENTER, MOUSE_BUTTON_LEFT
 from turbokod.task_registry import (
     TaskClaude, TaskOp, TaskRegistry, TaskSummary,
@@ -136,8 +138,9 @@ def test_tasks_pane_selection_returns_to_own_task_after_a_switch() raises:
 
 
 def test_tasks_pane_is_a_list_box() raises:
-    """The rows are the framework list's: its selection bar, the status
-    right-aligned in the row, and one click on a row switches to it."""
+    """The body is a declarative list: in cells, the framework list's
+    selection bar, the status as its detail column, and one click on a row
+    switches to it."""
     var pane = TasksPane()
     pane.open()
     pane.focused = True
@@ -159,6 +162,9 @@ def test_tasks_pane_is_a_list_box() raises:
         line += canvas.get(x, y).glyph
     assert_true(line.startswith("   app (main)"))
     assert_true(String(line.rstrip()).endswith("working"))
+    # The status is colored by what its Claude does.
+    var at = line.find("working").or_else(-1)
+    assert_equal(canvas.get(body.a.x + at, y).attr.fg, LIGHT_GREEN)
     # Row 1 is this Desktop's task, selected: the list's selection bar.
     var sel = canvas.get(body.b.x - 1, y + 1).attr
     var want = list_row_attr(True, True, Attr(PANE_FG, PANE_BG))
@@ -167,6 +173,31 @@ def test_tasks_pane_is_a_list_box() raises:
     _ = pane.handle_mouse(
         Event.mouse_event(Point(body.a.x + 3, y), MOUSE_BUTTON_LEFT), panel,
     )
+    assert_equal(pane.take_switch(), String("/a"))
+    assert_equal(pane.selected(), 1)
+
+
+def test_tasks_pane_body_is_host_drawn_in_the_native_looks() raises:
+    """With host widgets on (the macOS-style and Mac OS 9 looks) the body
+    is a ``ui`` host item over blank cells, and what the native list
+    reports goes through the same ``ui_set`` / ``ui_act``."""
+    var pane = TasksPane()
+    pane.open()
+    var rows = List[TaskRow]()
+    rows.append(_row(String("/a"), False))
+    rows.append(_row(String("/b"), True))
+    pane.set_rows(rows^)
+    var canvas = Canvas(30, 6)
+    canvas.host_widgets = True
+    pane.paint(canvas, Rect(0, 0, 30, 6))
+    assert_equal(len(canvas.host_items), 1)
+    assert_equal(canvas.host_items[0].kind, HOST_UI)
+    assert_equal(canvas.host_items[0].tag, PANE_UI_TASKS)
+    var tree = pane.ui()
+    assert_equal(tree.children[0].count, 2)
+    assert_equal(tree.children[0].number, 1)
+    pane.ui_set(String("tasks"), String("0"))
+    pane.ui_act(String("open"))
     assert_equal(pane.take_switch(), String("/a"))
     assert_equal(pane.selected(), 1)
 
@@ -309,6 +340,21 @@ def test_desktop_makes_switches_and_removes_a_task_in_place() raises:
     assert_equal(d.tasks_pane.rows[1].name, String("fix-it"))
     assert_true(d.tasks_pane.rows[1].current)
     assert_true(d.tasks_pane.rows[1].live)
+    # The native looks get the body through the pane-UI dispatch; a
+    # scroll report leaves the focus alone, a selection takes it.
+    assert_true(Bool(d.pane_ui_tree(PANE_UI_TASKS)))
+    assert_false(Bool(d.pane_ui_tree(PANE_UI_TASKS + 99)))
+    d.tasks_pane.focused = False
+    var scrolled = List[UIEvent]()
+    scrolled.append(UIEvent(False, String("tasks@top"), String("0")))
+    d.pane_ui_apply(PANE_UI_TASKS, scrolled)
+    assert_false(d.tasks_pane.focused)
+    var picked = List[UIEvent]()
+    picked.append(UIEvent(False, String("tasks"), String("0")))
+    d.pane_ui_apply(PANE_UI_TASKS, picked)
+    assert_true(d.tasks_pane.focused)
+    assert_equal(d.tasks_pane.selected(), 0)
+    d.tasks_pane.ui_set(String("tasks"), String("1"))
     # Making the same task again is refused before anything runs.
     d.open_new_task_dialog()
     d.new_task_dialog.ui_set(String("name"), String("fix it"))

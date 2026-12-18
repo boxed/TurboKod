@@ -3060,6 +3060,47 @@ def tk_desktop_ui_event(h: Int, ptr: Int, n: Int) abi("C") -> Int32:
 
 
 @export
+def tk_desktop_pane_ui(h: Int, tag: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+    """The declarative body of the tool pane ``tag`` (from its ``"ui"``
+    host item) for the host to build natively: ``{look, tree}``, ``tree``
+    the ``ui_to_json`` of a ``ui_dialog`` whose one child is the body. 0
+    when there's no such pane."""
+    if h == 0:
+        return 0
+    ref d = _desk(h)[]
+    var tree = d.pane_ui_tree(tag)
+    if not tree:
+        return 0
+    var out = json_object()
+    out.put(String("tree"), ui_to_json(tree.value()))
+    out.put(String("look"), json_str(
+        String("platinum") if d.platinum_ui() else String("macos"),
+    ))
+    return _write_out(encode_json(out), out_ptr, cap)
+
+
+@export
+def tk_desktop_pane_ui_event(h: Int, tag: Int, ptr: Int, n: Int) abi("C"):
+    """What the user did in the native body of pane ``tag``:
+    ``[[is_action, key, value]]``, applied as the grid's events are
+    (``Desktop.pane_ui_apply``)."""
+    if h == 0:
+        return
+    try:
+        var a = parse_json(string_from_address(ptr, n))
+        var evs = List[UIEvent]()
+        for i in range(a.array_len()):
+            var e = a.array_at(i)
+            evs.append(UIEvent(
+                e.array_at(0).as_bool(), e.array_at(1).as_str(),
+                e.array_at(2).as_str(),
+            ))
+        _desk(h)[].pane_ui_apply(tag, evs)
+    except:
+        pass
+
+
+@export
 def tk_desktop_native_choice_answer(h: Int, index: Int) abi("C"):
     """Answer a ``choice`` dialog (an LSP message request, or a color
     presentation): the picked action's index, -1 when dismissed."""

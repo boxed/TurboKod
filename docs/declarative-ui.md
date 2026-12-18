@@ -98,13 +98,42 @@ and an optional detail, drawn de-emphasized in a second column, the same in
 every look: the primary column as wide as the widest primary text in the
 rows sent, at most half the list (`_paint_list` in cells, `ListColumns` in
 the Swift projectors); `UISpan`s color byte ranges of
-a cell with a palette index (so they follow the theme) or `UI_RGB | rgb`.
+a cell with a palette index (so they follow the theme), `UI_RGB | rgb`, or
+`UI_TONE | TONE_*` — what the color *means* (good, warn, bad, dim,
+attention), which each look maps to its own color for it (the theme's
+palette in cells, the system colors on macOS, dark inks on Platinum's white
+well). Prefer a tone for status colors: a palette index that reads on a
+dark grid can vanish on a white native list. `UI_CLICK` makes a single
+click on a row run the list's action (a double click always does).
 With `UI_CODE` it's a code view: monospace on the editor colors, no
 selection, its `number` the line to mark and reveal at the golden ratio.
 
 Keys are unique per dialog. The grid projector keeps the widget state that
 isn't the dialog's business (a field's cursor, a pop-up being open, a
 table's scroll) keyed by them.
+
+### Tool pane bodies
+
+A docked tool pane's body can be declarative too, so it is a native list
+(or whatever the tree holds) in the macOS-style and Mac OS 9 looks instead
+of cells. The pane keeps its chrome (`paint_bottom_dock_chrome`) and its
+own keys, and implements `UIDialog` for the body:
+
+- In cells it owns a `GridForm` with `embedded = True` — no frame, title or
+  margins, the pane's colors, and Esc / Tab left to the pane — and paints
+  `form.paint(self.ui(), canvas, body)`; nav keys and mouse events in the
+  body go through `form.handle_event` + `apply_ui_events`.
+- With `canvas.host_widgets` on it paints nothing there and adds a
+  `HOST_UI` host item over the body instead, tagged with its `PANE_UI_*`.
+  The host (`PaneUIHost`, from `pollHostItems`) fetches the tree with
+  `tk_desktop_pane_ui` and builds it with the look's projector embedded
+  (`DeclarativeController` / `PlatinumDialog` with `embedIn:`), sending the
+  user's events back through `tk_desktop_pane_ui_event`.
+- `Desktop.pane_ui_tree` / `pane_ui_apply` map the tag to the pane; a
+  selection or action focuses the pane, a scroll report (`key@top`)
+  doesn't.
+
+The Tasks panel (`tasks_pane.mojo`) is the first.
 
 ## Layout rules (grid)
 

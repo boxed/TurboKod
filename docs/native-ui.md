@@ -259,6 +259,12 @@ version the host has, so a 12k-test run stays cheap) and
 `tk_desktop_test_results_act`. The selection is the core's; the divider is
 still `SplitArea`'s drag.
 
+A pane whose body is declarative (the Tasks panel) marks it with one
+`HOST_UI` item, and `PaneUIHost` builds the tree there with the look's
+declarative projector, embedded — an `NSTableView` here, a Platinum list in
+the Mac OS 9 look. See "Tool pane bodies" in
+[declarative-ui.md](declarative-ui.md).
+
 ## Settings window
 
 Settings is a declarative dialog (see [declarative-ui.md](declarative-ui.md)).

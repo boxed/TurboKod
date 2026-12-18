@@ -10,26 +10,32 @@ it. See docs/tasks.md.
 
 It wraps a ``BottomDockedPanel`` for its chrome like the other tool
 panes, so it docks to any edge, floats and auto-hides like them.
+
+Its body is declarative (``ui`` / ``ui_set`` / ``ui_act``, see
+docs/declarative-ui.md): a ``ui_list`` that the grid projector draws in
+cells (``GridForm.embedded``) and the native looks as their own list
+(``HOST_UI``), so it looks like every other list in whichever look is on.
 """
 
 from std.collections.list import List
 from std.collections.optional import Optional
 
-from .canvas import Canvas
-from .colors import (
-    Attr, DARK_GRAY, LIGHT_GREEN, LIGHT_RED, LIGHT_YELLOW, PANE_BG, PANE_FG,
-    YELLOW,
-)
+from .canvas import Canvas, HOST_UI, HostItem, SCALE_ONE
+from .colors import Attr, PANE_BG, PANE_FG
 from .events import (
-    Event, EVENT_KEY, EVENT_MOUSE, KEY_BACKSPACE, KEY_DELETE, KEY_ENTER,
-    MOUSE_BUTTON_LEFT, MOUSE_BUTTON_NONE,
+    Event, EVENT_KEY, EVENT_MOUSE, KEY_BACKSPACE, KEY_DELETE, KEY_DOWN,
+    KEY_END, KEY_ENTER, KEY_HOME, KEY_PAGEDOWN, KEY_PAGEUP, KEY_UP,
+    MOUSE_BUTTON_NONE,
 )
-from .geometry import Point, Rect
-from .list_box import ListBox
+from .geometry import Rect
 from .painter import Painter
-from .scrollbar import ScrollBarArea
-from .string_utils import display_columns, truncate_to_columns
 from .task_registry import TaskClaude
+from .ui_grid import GridForm, apply_ui_events
+from .ui_tree import (
+    TONE_ATTENTION, TONE_BAD, TONE_DIM, TONE_GOOD, TONE_WARN, UIDialog,
+    UINode, UISpan, UI_CLICK, UI_SECONDARY, UI_TONE, ui_dialog, ui_label,
+    ui_list, ui_list_row,
+)
 from .window import (
     BottomDockedPanel, TitleCommand, handle_bottom_dock_chrome_mouse,
     paint_bottom_dock_chrome,
@@ -40,8 +46,11 @@ comptime TASKS_PANE_CLOSE = String("tasks:pane_close")
 comptime TASKS_NEW = String("tasks:new")
 comptime TASKS_REMOVE = String("tasks:remove")
 
-comptime _INDENT = 1
-"""The left margin ``ListBox`` puts before a row's text."""
+comptime PANE_UI_TASKS = 1
+"""The Tasks pane's ``HOST_UI`` tag (``Desktop.pane_ui_tree``)."""
+
+comptime _LIST_KEY = "tasks"
+comptime _OPEN = "open"
 
 
 @fieldwise_init
@@ -87,19 +96,18 @@ def _current_path(rows: List[TaskRow]) -> String:
 
 
 
-struct TasksPane(Movable):
+struct TasksPane(Movable, UIDialog):
     var visible: Bool
     var focused: Bool
     var dock: BottomDockedPanel
     var rows: List[TaskRow]
-    var list: ListBox
-    """The framework's list control: selection, scroll, keys, mouse and
-    the scroll bar, in the theme's list colors."""
+    var _selected: Int
+    """The selected row, -1 for none: the list's selection, which every
+    projector reports through ``ui_set``."""
+    var form: GridForm
+    """The grid projection of the body (embedded in the pane)."""
     var _bounds: Rect
-    """The list's rect at the last paint (where clicks land)."""
-    var _rows_right: Int
-    """The right edge of the rows at the last paint: the scroll bar, when
-    there is one, starts here."""
+    """The body's rect at the last paint (where clicks land)."""
     var _switch: String
     var _remove: String
     var _new: Bool
@@ -119,9 +127,10 @@ struct TasksPane(Movable):
         cmds.append(TitleCommand(String("[Remove]"), TASKS_REMOVE))
         self.dock.commands = cmds^
         self.rows = List[TaskRow]()
-        self.list = ListBox()
+        self._selected = -1
+        self.form = GridForm()
+        self.form.embedded = True
         self._bounds = Rect(0, 0, 0, 0)
-        self._rows_right = 0
         self._switch = String("")
         self._remove = String("")
         self._new = False
@@ -138,7 +147,7 @@ struct TasksPane(Movable):
         moving it to the current one, the first time and whenever the
         current task changes (a switch in place)."""
         var keep = String("")
-        var sel = self.list.selected
+        var sel = self._selected
         if 0 <= sel and sel < len(self.rows):
             keep = self.rows[sel].path
         var was_current = _current_path(self.rows)
@@ -150,7 +159,7 @@ struct TasksPane(Movable):
                     or (not follow and self.rows[i].path == keep):
                 pick = i
                 break
-        self.list.set_selected(pick)
+        self._selected = pick
 
     def unseen_total(self) -> Int:
         """Pings waiting in the tasks this Desktop doesn't have open."""
@@ -172,10 +181,10 @@ struct TasksPane(Movable):
 
     def selected(self) -> Int:
         """The selected row's index, -1 for none."""
-        return self.list.selected
+        return self._selected
 
     def selected_row(self) -> Optional[TaskRow]:
-        var sel = self.list.selected
+        var sel = self._selected
         if 0 <= sel and sel < len(self.rows):
             return self.rows[sel].copy()
         return None
@@ -183,7 +192,7 @@ struct TasksPane(Movable):
     # --- what the user asked for ---------------------------------------
 
     def request_remove_selected(mut self):
-        var sel = self.list.selected
+        var sel = self._selected
         if 0 <= sel and sel < len(self.rows):
             self._remove = self.rows[sel].path
 
@@ -211,7 +220,61 @@ struct TasksPane(Movable):
             self._switch = self.rows[i].path
             for k in range(len(self.rows)):
                 if self.rows[k].current:
-                    self.list.set_selected(k)
+                    self._selected = k
+
+    # --- the body, declaratively -----------------------------------------
+
+    def ui(self) -> UINode:
+        """The body: one row per task — the mark (``▶`` this Desktop's
+        task, ``●`` unseen pings) and name, then its status as the detail,
+        colored by what its Claude is doing. A click switches."""
+        if len(self.rows) == 0:
+            return ui_dialog(String(""), String(""), ui_label(
+                String("Not a git repository."), UI_SECONDARY,
+            ))
+        var rows = List[List[String]]()
+        var spans = List[UISpan]()
+        for i in range(len(self.rows)):
+            ref row = self.rows[i]
+            var mark = String("  ")
+            if row.current:
+                mark = String("▶ ")
+            elif row.unseen > 0:
+                mark = String("● ")
+                spans.append(UISpan(
+                    i, 0, 0, len(String("●").as_bytes()), UI_TONE | TONE_ATTENTION, -1,
+                ))
+            var name = _row_name(row)
+            if not row.live:
+                var at = len(mark.as_bytes())
+                spans.append(UISpan(
+                    i, 0, at, at + len(name.as_bytes()), UI_TONE | TONE_DIM, -1,
+                ))
+            var status = row.status()
+            var tone = _status_tone(row.claude)
+            if tone > 0 and len(status.as_bytes()) > 0:
+                spans.append(UISpan(
+                    i, 1, 0, len(status.as_bytes()), UI_TONE | tone, -1,
+                ))
+            var cells = List[String]()
+            cells.append(mark + name)
+            cells.append(status)
+            rows.append(cells^)
+        var n = len(rows)
+        return ui_dialog(String(""), String(""), ui_list(
+            String(_LIST_KEY), n, 0, rows^, String(self._selected),
+            String(_OPEN), height=max(n, 1), flags=UI_CLICK, spans=spans^,
+        ))
+
+    def ui_set(mut self, key: String, value: String):
+        if key == String(_LIST_KEY):
+            var r = ui_list_row(value)
+            if 0 <= r and r < len(self.rows):
+                self._selected = r
+
+    def ui_act(mut self, id: String):
+        if id == String(_OPEN):
+            self._activate(self._selected)
 
     # --- paint ---------------------------------------------------------
 
@@ -229,65 +292,16 @@ struct TasksPane(Movable):
         self._bounds = body
         if body.is_empty():
             return
-        if len(self.rows) == 0:
-            self.list.paint_empty_hint(
-                canvas, body, String("Not a git repository."),
-                Attr(DARK_GRAY, PANE_BG),
-            )
+        if canvas.host_widgets:
+            # The host draws the body in its look (``HOST_UI``).
+            canvas.add_host_item(HostItem(
+                HOST_UI, (body.a.x - canvas.origin.x) * SCALE_ONE,
+                (body.a.y - canvas.origin.y) * SCALE_ONE,
+                body.width() * SCALE_ONE, body.height() * SCALE_ONE,
+                False, self.focused, 0, 0, bg, PANE_UI_TASKS, String(""),
+            ))
             return
-        var n = len(self.rows)
-        self._rows_right = body.b.x - (
-            canvas.scroll_bar_cells if ScrollBarArea.overflows(body, n) else 0
-        )
-        var width = self._rows_right - body.a.x - _INDENT
-        var first = self.list.prepare(body, n)
-        var end = min(first + body.height(), n)
-        var texts = List[String]()
-        for i in range(first, end):
-            texts.append(_row_text(self.rows[i], width))
-        self.list.paint_rows(canvas, body, texts, self.focused, bg)
-        # Color what isn't the selection bar: the ping dot, a task no
-        # window has open, and the state of its Claude.
-        var rows_painter = Painter(Rect(body.a.x, body.a.y, self._rows_right, body.b.y))
-        for i in range(first, end):
-            if i == self.list.selected:
-                continue
-            self._tint_row(
-                canvas, rows_painter, self.rows[i], body.a.x + _INDENT,
-                self._rows_right, body.a.y + i - first,
-            )
-
-    def _tint_row(
-        self, mut canvas: Canvas, painter: Painter, row: TaskRow,
-        x0: Int, x1: Int, y: Int,
-    ):
-        if not row.current and row.unseen > 0:
-            _ = painter.put_text(
-                canvas, Point(x0, y), String("●"), Attr(LIGHT_YELLOW, PANE_BG),
-            )
-        var status = row.status()
-        var status_cols = display_columns(status)
-        if not row.live:
-            var name_room = x1 - x0 - 2 - (status_cols + 1 if status_cols > 0 else 0)
-            if name_room > 0:
-                _ = painter.put_text(
-                    canvas, Point(x0 + 2, y),
-                    truncate_to_columns(_row_name(row), name_room),
-                    Attr(DARK_GRAY, PANE_BG),
-                )
-        if status_cols == 0 or x1 - status_cols <= x0 + 2:
-            return
-        var fg = PANE_FG
-        if row.claude == TaskClaude.working:
-            fg = LIGHT_GREEN
-        elif row.claude == TaskClaude.blocked \
-                or row.claude == TaskClaude.failed:
-            fg = LIGHT_RED
-        elif row.claude == TaskClaude.idle:
-            fg = YELLOW
-        _ = painter.put_text(
-            canvas, Point(x1 - status_cols, y), status, Attr(fg, PANE_BG),
-        )
+        self.form.paint(self.ui(), canvas, body, active=self.focused)
 
     # --- events --------------------------------------------------------
 
@@ -295,18 +309,17 @@ struct TasksPane(Movable):
         if not self.focused or not self.visible or event.kind != EVENT_KEY:
             return False
         var k = event.key
-        if self.list.handle_nav_key(
-            event, len(self.rows), max(self._bounds.height() - 1, 1),
-        ):
-            return True
-        if k == KEY_ENTER:
-            self._activate(self.list.selected)
-            return True
         if k == KEY_DELETE or k == KEY_BACKSPACE:
             self.request_remove_selected()
             return True
         if k == UInt32(ord("n")) and event.mods == 0:
             self._new = True
+            return True
+        if k == KEY_UP or k == KEY_DOWN or k == KEY_PAGEUP \
+                or k == KEY_PAGEDOWN or k == KEY_HOME or k == KEY_END \
+                or k == KEY_ENTER:
+            var events = self.form.handle_event(self.ui(), event, self._bounds)
+            apply_ui_events(self, events)
             return True
         return False
 
@@ -322,26 +335,17 @@ struct TasksPane(Movable):
             if cr.focus_request:
                 self.focused = True
             return True
-        var n = len(self.rows)
-        if self.list.handle_mouse_drag(event, self._bounds, n):
-            return True
-        if not panel.contains(event.pos):
+        if not panel.contains(event.pos) and not self.form.dragging():
             if event.button != MOUSE_BUTTON_NONE and event.pressed \
                     and not event.motion:
                 self.focused = False
             return False
-        var on_row = event.button == MOUSE_BUTTON_LEFT and event.pressed \
-            and not event.motion and self._bounds.contains(event.pos) \
-            and event.pos.x < self._rows_right
-        if self.list.handle_mouse_press(event, self._bounds, n):
-            self.focused = True
-            if on_row and self.list.selected >= 0:
-                # One click switches: the list is a switcher, not a document.
-                self._activate(self.list.selected)
-            return True
         if event.pressed and not event.motion \
                 and event.button != MOUSE_BUTTON_NONE:
             self.focused = True
+        if not self._bounds.is_empty():
+            var events = self.form.handle_event(self.ui(), event, self._bounds)
+            apply_ui_events(self, events)
         return True
 
 
@@ -351,20 +355,12 @@ def _row_name(row: TaskRow) -> String:
     return row.name
 
 
-def _row_text(row: TaskRow, width: Int) -> String:
-    """A row as one line of ``width`` columns: the mark (``▶`` for this
-    Desktop's task, ``●`` for unseen pings), the name, and the status
-    right-aligned."""
-    var mark = String("  ")
-    if row.current:
-        mark = String("▶ ")
-    elif row.unseen > 0:
-        mark = String("● ")
-    var status = row.status()
-    var status_cols = display_columns(status)
-    var room = width - 2 - (status_cols + 1 if status_cols > 0 else 0)
-    if room <= 0:
-        return truncate_to_columns(mark + _row_name(row), max(width, 0))
-    var name = truncate_to_columns(_row_name(row), room)
-    var pad = width - 2 - display_columns(name) - status_cols
-    return mark + name + String(" ") * max(pad, 0) + status
+def _status_tone(c: TaskClaude) -> Int:
+    """The ``TONE_*`` of a task's status, 0 for the list's own color."""
+    if c == TaskClaude.working:
+        return TONE_GOOD
+    if c == TaskClaude.blocked or c == TaskClaude.failed:
+        return TONE_BAD
+    if c == TaskClaude.idle:
+        return TONE_WARN
+    return 0

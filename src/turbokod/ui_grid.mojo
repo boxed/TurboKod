@@ -34,7 +34,7 @@ from .canvas import Canvas
 from .cell import Cell
 from .colors import (
     Attr, BLACK, BLUE, CYAN, DARK_GRAY, EDITOR_BG, EDITOR_FG, GREEN,
-    LIGHT_GRAY, PANE_BG, PANE_FG, RED, SYN_COMMENT, SYN_DECORATOR, SYN_IDENT, SYN_KEYWORD,
+    LIGHT_GRAY, LIGHT_GREEN, LIGHT_RED, LIGHT_YELLOW, PANE_BG, PANE_FG, RED, SYN_COMMENT, SYN_DECORATOR, SYN_IDENT, SYN_KEYWORD,
     SYN_NUMBER, SYN_OPERATOR, SYN_STRING, WHITE, YELLOW,
 )
 from .dropdown import DROPDOWN_HIT_BODY, DROPDOWN_HIT_POPUP, Dropdown
@@ -56,7 +56,8 @@ from .ui_tree import (
     UI_HOTKEY, UI_HSTACK, UI_LABEL, UI_ROW, UI_SECONDARY, UI_SEPARATOR,
     UI_SPACER, UI_DISABLED, UI_DOCK_PREVIEW, UI_PREVIEW, UI_TABLE, UI_TABS,
     UI_TEXT, UI_VSTACK,
-    UINode, UI_CODE, UI_LARGE, UI_LIST, UI_MULTI, UI_NAV, UI_RGB, ui_button,
+    UINode, UI_CLICK, UI_CODE, UI_LARGE, UI_LIST, UI_MULTI, UI_NAV, UI_RGB, UI_TONE,
+    TONE_ATTENTION, TONE_BAD, TONE_DIM, TONE_GOOD, TONE_WARN, ui_button,
     ui_list_anchor, ui_list_selected, ui_list_selection,
 )
 from .scrollbar import ScrollBarArea
@@ -512,6 +513,11 @@ struct GridForm(Movable):
     var own_title: Bool
     """Filling a host window that has no title bar of its own (the Turbo
     Vision look's dialog window): the frame keeps the title."""
+    var embedded: Bool
+    """The body of a tool pane rather than a dialog: laid out over the
+    whole rect given, with no frame, title or margins, in the pane's colors
+    (see ``Desktop.pane_ui_tree``). Keys the form has no use for (Esc, Tab)
+    are left to the pane."""
 
     @no_inline
     def __deinit__(deinit self):
@@ -538,6 +544,7 @@ struct GridForm(Movable):
         self._type_ahead = TypeAhead()
         self.fill = False
         self.own_title = False
+        self.embedded = False
 
     def reset(mut self):
         self.focus_key = String("")
@@ -651,12 +658,17 @@ struct GridForm(Movable):
     def _layout(mut self, root: UINode, screen: Rect):
         self._screen = screen
         self._cancel = root.key
-        var size = grid_dialog_size(root, screen)
-        self._frame = screen if self.fill else center_in(screen, size[0], size[1])
-        var body = Rect(
-            self._frame.a.x + 1 + _MARGIN_X, self._frame.a.y + 1 + _MARGIN_Y,
-            self._frame.b.x - 1 - _MARGIN_X, self._frame.b.y - 1 - _bottom_margin(root),
-        )
+        var body: Rect
+        if self.embedded:
+            self._frame = screen
+            body = screen
+        else:
+            var size = grid_dialog_size(root, screen)
+            self._frame = screen if self.fill else center_in(screen, size[0], size[1])
+            body = Rect(
+                self._frame.a.x + 1 + _MARGIN_X, self._frame.a.y + 1 + _MARGIN_Y,
+                self._frame.b.x - 1 - _MARGIN_X, self._frame.b.y - 1 - _bottom_margin(root),
+            )
         self._placed = List[_Placed]()
         _arrange(root, body, self._placed)
         # Widgets follow the tree; buttons learn where they are.
@@ -698,6 +710,13 @@ struct GridForm(Movable):
     def frame(self) -> Rect:
         return self._frame
 
+    def dragging(self) -> Bool:
+        """A list in the form has the mouse until the button comes up."""
+        for i in range(len(self._lists)):
+            if self._lists[i].dragging():
+                return True
+        return False
+
     # --- paint ---------------------------------------------------------
 
     def paint(
@@ -708,9 +727,13 @@ struct GridForm(Movable):
         dialog stacked under another one."""
         self._layout(root, screen)
         var bg = Attr(BLACK, LIGHT_GRAY)
-        _ = paint_modal_frame(canvas, self._frame, bg)
+        if self.embedded:
+            bg = Attr(PANE_FG, PANE_BG)
+        else:
+            _ = paint_modal_frame(canvas, self._frame, bg)
         # Filling a host window, the window's own title bar has the title.
-        if len(root.text.as_bytes()) > 0 and (self.own_title or not self.fill):
+        if not self.embedded and len(root.text.as_bytes()) > 0 \
+                and (self.own_title or not self.fill):
             paint_window_title(
                 canvas, self._frame, String(" ") + root.text + String(" "), bg, bg,
             )
@@ -728,9 +751,9 @@ struct GridForm(Movable):
             if k == UI_LABEL:
                 var attr = bg
                 if p.node.has(UI_SECONDARY):
-                    attr = Attr(DARK_GRAY, LIGHT_GRAY)
+                    attr = Attr(DARK_GRAY, bg.bg)
                 elif p.node.has(UI_HEADING):
-                    attr = Attr(BLUE, LIGHT_GRAY)
+                    attr = Attr(BLUE, bg.bg)
                 _ = painter.put_text(
                     canvas, p.rect.a, _fit(p.node.text, p.rect.width()), attr,
                 )
@@ -841,7 +864,9 @@ struct GridForm(Movable):
     def _paint_list(mut self, mut canvas: Canvas, n: UINode, r: Rect, focused: Bool):
         var li = self._vlist(n)
         var code = n.has(UI_CODE)
-        var body_attr = Attr(SYN_IDENT, EDITOR_BG) if code else Attr(BLACK, CYAN)
+        var body_attr = Attr(SYN_IDENT, EDITOR_BG) if code else (
+            Attr(PANE_FG, PANE_BG) if self.embedded else Attr(BLACK, CYAN)
+        )
         if code and n.number != self._list_marks[li]:
             # A new line to show: put it at the golden-ratio line.
             self._list_marks[li] = n.number
@@ -886,7 +911,7 @@ struct GridForm(Movable):
             if not code and len(cells) > 1 and not sel:
                 _ = painter.put_text(
                     canvas, Point(r.a.x + 1 + w0 + 2, y), cells[1],
-                    Attr(DARK_GRAY, CYAN),
+                    Attr(DARK_GRAY, body_attr.bg),
                 )
             for s in range(len(n.spans)):
                 ref sp = n.spans[s]
@@ -903,7 +928,10 @@ struct GridForm(Movable):
                 if sp.col == 0 and not code and x >= cell_x + w0:
                     continue
                 var attr = row_attr
-                if sp.fg >= UI_RGB:
+                if sp.fg >= UI_TONE:
+                    if not sel:
+                        attr = attr.with_fg(tone_color(sp.fg - UI_TONE))
+                elif sp.fg >= UI_RGB:
                     attr = attr.with_fg_rgb(UInt32(sp.fg & 0xFFFFFF))
                 elif sp.fg >= 0 and not sel:
                     attr = attr.with_fg(UInt8(sp.fg))
@@ -1069,10 +1097,12 @@ struct GridForm(Movable):
                     out.append(ui_set(self._drop_keys[i], String(self._drops[i].index)))
                 return
         if k == KEY_ESC:
-            out.append(ui_act(self._cancel))
+            if not self.embedded:
+                out.append(ui_act(self._cancel))
             return
         if k == KEY_TAB:
-            self._cycle((event.mods & MOD_SHIFT) != 0)
+            if not self.embedded:
+                self._cycle((event.mods & MOD_SHIFT) != 0)
             return
         if fi < 0:
             if k == KEY_ENTER:
@@ -1188,7 +1218,7 @@ struct GridForm(Movable):
             return
 
     def _mouse(mut self, event: Event, mut out: List[UIEvent]):
-        if close_button_clicked(self._frame, event):
+        if not self.embedded and close_button_clicked(self._frame, event):
             out.append(ui_act(self._cancel))
             return
         # Buttons track their own press → release.
@@ -1221,9 +1251,12 @@ struct GridForm(Movable):
             if p.node.kind != UI_LIST:
                 continue
             var li = self._vlist(p.node)
-            if self._lists[li].scrolling():
-                _ = self._lists[li].handle_mouse_drag(event, p.rect, p.node.count)
-                return
+            if self._lists[li].dragging():
+                var before = self._selection_of(p.node, li)
+                if self._lists[li].handle_mouse_drag(event, p.rect, p.node.count):
+                    if not p.node.has(UI_CODE):
+                        self._report_selection(p.node, li, before, out)
+                    return
         # A drag continues in the field it started in.
         var fi = self._focused()
         if event.motion and fi >= 0 and self._placed[fi].node.kind == UI_TEXT:
@@ -1243,14 +1276,16 @@ struct GridForm(Movable):
                 if press and not code:
                     self.focus_key = p.node.key
                 var before = self._selection_of(p.node, li)
+                var on_row = not self._lists[li].on_bar(event.pos)
                 if self._lists[li].handle_mouse_press(event, p.rect, p.node.count):
                     if code:
                         # A code view only scrolls.
                         self._lists[li].set_selected(-1)
+                        self._lists[li].end_row_drag()
                         return
                     self._report_selection(p.node, li, before, out)
-                    if press and event.click_count >= 2 \
-                            and len(p.node.value.as_bytes()) > 0:
+                    if press and on_row and len(p.node.value.as_bytes()) > 0 \
+                            and (event.click_count >= 2 or p.node.has(UI_CLICK)):
                         out.append(ui_act(p.node.value))
                 return
             if kind == UI_TABLE:
@@ -1295,6 +1330,19 @@ struct GridForm(Movable):
                             out.append(ui_set(p.node.key, String(t)))
                 return
             return
+
+
+def tone_color(tone: Int) -> UInt8:
+    """A ``TONE_*`` in cells: the theme's palette color for it."""
+    if tone == TONE_GOOD:
+        return LIGHT_GREEN
+    if tone == TONE_WARN:
+        return YELLOW
+    if tone == TONE_BAD:
+        return LIGHT_RED
+    if tone == TONE_ATTENTION:
+        return LIGHT_YELLOW
+    return DARK_GRAY
 
 
 def _code_columns(text: String) -> Int:

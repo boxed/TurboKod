@@ -399,6 +399,19 @@ struct ListBox(Copyable, Movable):
         self._scroll = max(row, 0)
         self._last_scroll_sel = self.selected
 
+    def on_bar(self, p: Point) -> Bool:
+        """``p`` is on the scroll bar as last painted (not on a row)."""
+        return self._bar.bar.metrics().present and self._bar.bar.hit(p)[0] != 0
+
+    def end_row_drag(mut self):
+        """Forget a press's row drag (a view that doesn't select)."""
+        self._dragging = False
+
+    def dragging(self) -> Bool:
+        """A press that began on the list is still held (a row drag or a
+        scroll-bar thumb drag): the mouse is the list's until the release."""
+        return self._dragging or self._bar.dragging
+
     def scrolling(self) -> Bool:
         """A scroll-bar thumb drag is in progress: every mouse event is
         the list's until the release."""

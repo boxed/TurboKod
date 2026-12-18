@@ -193,7 +193,8 @@ from .project_find import ProjectFind, project_find_files
 from .git_status_poll import GitStatusPoller
 from .find_results_pane import FindResultsPane
 from .tasks_pane import (
-    TASKS_NEW, TASKS_PANE_CLOSE, TASKS_REMOVE, TaskRow, TasksPane,
+    PANE_UI_TASKS, TASKS_NEW, TASKS_PANE_CLOSE, TASKS_REMOVE, TaskRow,
+    TasksPane,
 )
 from .task_registry import (
     TaskClaude, TaskOp, TaskRegistry, TaskSummary, registry_at,
@@ -16113,6 +16114,27 @@ struct Desktop(Movable):
             # otherwise the exit message and any tail output flash off
             # screen as ``run_session.is_active()`` flips to False.
             self._run_output_held = True
+
+    def pane_ui_tree(self, tag: Int) -> Optional[UINode]:
+        """The declarative body of the tool pane ``tag`` names
+        (``PANE_UI_*``, from its ``HOST_UI`` item), for the host to build
+        in its look; none for no such pane."""
+        if tag == PANE_UI_TASKS:
+            return self.tasks_pane.ui()
+        return None
+
+    def pane_ui_apply(mut self, tag: Int, events: List[UIEvent]):
+        """What the user did in the native body of pane ``tag``, applied
+        as the grid's events are; the pane takes the keyboard."""
+        # A scroll (``key@top``) isn't the user picking the pane.
+        var picked = False
+        for i in range(len(events)):
+            if events[i].is_action or not events[i].key.endswith("@top"):
+                picked = True
+        if tag == PANE_UI_TASKS:
+            apply_ui_events(self.tasks_pane, events)
+            if picked:
+                self._focus_dock(DOCK_TASKS_PANE)
 
     def native_test_state(self, tag: Int, generation: Int, version: Int) -> JsonValue:
         """``TestResultsView.native_state`` of the view ``tag`` names (0 the

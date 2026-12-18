@@ -598,7 +598,34 @@ enum UIFlag {
     static let DISABLED = 1 << 0, DEFAULT = 1 << 1, CANCEL = 1 << 2, DESTRUCTIVE = 1 << 3
     static let CENTER = 1 << 4, SECONDARY = 1 << 5, HEADING = 1 << 6, HOTKEY = 1 << 7
     static let CHECKABLE = 1 << 8, BROWSE = 1 << 9, NAV = 1 << 10, MULTI = 1 << 11
-    static let CODE = 1 << 12, LARGE = 1 << 13
+    static let CODE = 1 << 12, LARGE = 1 << 13, CLICK = 1 << 14
+}
+
+/// A span's `UI_TONE | TONE_*` color (`ui_tree.mojo`): what it means, in
+/// each look's own color for it.
+enum UITone {
+    static let tag = 1 << 25
+    static let good = 1, warn = 2, bad = 3, dim = 4, attention = 5
+
+    static func mac(_ t: Int) -> NSColor {
+        switch t {
+        case good: return .systemGreen
+        case warn: return .systemOrange
+        case bad: return .systemRed
+        case attention: return .systemOrange
+        default: return .tertiaryLabelColor
+        }
+    }
+
+    static func platinum(_ t: Int) -> NSColor {
+        switch t {
+        case good: return .rgb(0x007A00)
+        case warn: return .rgb(0xB35900)
+        case bad: return .rgb(0xCC0000)
+        case attention: return Platinum.accent
+        default: return Platinum.shadow
+        }
+    }
 }
 
 // Which Mojo render surface a CellView draws. `.main` is the project window
@@ -2744,6 +2771,8 @@ final class ViewChrome {
     var hostItems: [String: HostItemView]?
     /// Test results views drawn natively, keyed "look:tag".
     var testHosts: [String: TestResultsHost]?
+    /// Tool panes' declarative bodies (`HOST_UI`), keyed "look:tag".
+    var paneUIs: [String: PaneUIHost]?
     /// The last `tk_desktop_ui` payload, and whether reconciling it left
     /// every dialog it lists up (else a level waits on a busy window and
     /// the next poll has to retry even when the payload is the same).
@@ -5554,6 +5583,12 @@ extension AppController {
             tests[o["tag"] as? Int ?? 0, default: [:]][kind] = hostItemFrame(o)
         }
         if pollTestHosts(v, tests, platinum: platinum) { changed = true }
+        // Tool panes' declarative bodies, by pane.
+        var bodies: [Int: NSRect] = [:]
+        for o in list where (o["kind"] as? String) == "ui" {
+            bodies[o["tag"] as? Int ?? 0] = hostItemFrame(o)
+        }
+        if pollPaneUIs(v, bodies, platinum: platinum) { changed = true }
         let barItems = list.enumerated().filter {
             ["split", "vscroll", "hscroll", "dock_tab"].contains($0.element["kind"] as? String ?? "")
         }
@@ -5594,6 +5629,20 @@ extension AppController {
                         detail: e.value["test_detail"])
         }, remove: { $0.remove() })
         chrome(id).testHosts = current
+        return changed
+    }
+
+    /// Keep one native projection per tool pane body on screen, in the
+    /// window's look.
+    func pollPaneUIs(_ v: CellView, _ bodies: [Int: NSRect], platinum: Bool) -> Bool {
+        let id = ObjectIdentifier(v)
+        var current = chromes[id]?.paneUIs ?? [:]
+        let changed = reconcileViews(&current, Array(bodies), key: {
+            "\(platinum ? "p" : "n"):\($0.key)"
+        }, make: {
+            PaneUIHost(view: v, tag: $0.key, platinum: platinum)
+        }, update: { host, e in host.update(e.value) }, remove: { $0.remove() })
+        chrome(id).paneUIs = current
         return changed
     }
 
@@ -10277,6 +10326,63 @@ final class TestResultsHost {
     }
 }
 
+/// A tool pane's declarative body (`HOST_UI`, `tk_desktop_pane_ui`),
+/// projected over the pane's cells in the window's look: the AppKit
+/// projector's views or Platinum's, embedded instead of in a sheet. What
+/// the user does goes back through `tk_desktop_pane_ui_event`.
+/// A plain container with a top-left origin, like the cell view's.
+final class FlippedView: NSView {
+    override var isFlipped: Bool { true }
+}
+
+final class PaneUIHost {
+    private weak var cellView: CellView?
+    let tag: Int
+    private let container = FlippedView()
+    private var mac: DeclarativeController?
+    private var platinum: PlatinumDialog?
+    private var buf = [UInt8](repeating: 0, count: 1 << 14)
+    private var last = Data()
+
+    init(view: CellView, tag: Int, platinum: Bool) {
+        cellView = view
+        self.tag = tag
+        let send: ([[Any]]) -> Void = { [weak view] events in
+            guard let v = view, v.handle != 0,
+                  let d = try? JSONSerialization.data(withJSONObject: events),
+                  let json = String(data: d, encoding: .utf8) else { return }
+            withUTF8Arg(json) { p, l in tk_desktop_pane_ui_event(v.handle, Int64(tag), p, l) }
+            v.invalidateFrame()
+        }
+        if platinum {
+            self.platinum = PlatinumDialog(name: "pane:\(tag)", view: view, embedIn: container, onEvents: send)
+        } else {
+            mac = DeclarativeController(name: "pane:\(tag)", view: view, embedIn: container, onEvents: send)
+        }
+        view.addSubview(container)
+    }
+
+    func remove() { container.removeFromSuperview() }
+
+    func update(_ rect: NSRect) -> Bool {
+        guard let v = cellView, v.handle != 0 else { return false }
+        var changed = false
+        if container.frame != rect {
+            container.frame = rect
+            platinum?.relayout()
+            changed = true
+        }
+        guard let data = readCoreData(&buf, { tk_desktop_pane_ui(v.handle, Int64(tag), $0, $1) }),
+              data != last,
+              let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let tree = o["tree"] as? [String: Any]
+        else { return changed }
+        last = data
+        if let p = platinum { _ = p.update(tree) } else { _ = mac?.update(tree) }
+        return true
+    }
+}
+
 /// The links in a detail's text as `NSAttributedString` ranges (the core
 /// gives codepoint columns on 0-based lines).
 private func detailLinks(_ text: String, _ links: [[Any]]) -> [(NSRange, URL)] {
@@ -11809,14 +11915,21 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
     private var dismissed = false
     private var lastTree: [String: Any] = [:]
     var onAction: ((Int32) -> Void)?
+    /// Embedded in a tool pane (`PaneUIHost`): the views go in `host`,
+    /// which the pane places, and the events to `onEvents`.
+    private let embedded: Bool
+    private let onEvents: (([[Any]]) -> Void)?
 
 
     var window: NSWindow { panel }
 
-    init(name: String, view: CellView, asWindow: Bool = false) {
+    init(name: String, view: CellView, asWindow: Bool = false,
+         embedIn: NSView? = nil, onEvents: (([[Any]]) -> Void)? = nil) {
         self.name = name
         self.view = view
         self.asWindow = asWindow
+        self.embedded = embedIn != nil
+        self.onEvents = onEvents
         panel = asWindow
             ? NSWindow(contentRect: NSRect(x: 0, y: 0, width: 480, height: 240),
                        styleMask: [.titled, .closable], backing: .buffered, defer: true)
@@ -11825,6 +11938,12 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
         super.init()
         panel.isReleasedWhenClosed = false
         panel.delegate = self
+        if let into = embedIn {
+            host.frame = into.bounds
+            host.autoresizingMask = [.width, .height]
+            into.addSubview(host)
+            return
+        }
         titleLabel.font = .systemFont(ofSize: 13, weight: .semibold)
         titleLabel.lineBreakMode = .byTruncatingMiddle
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -11890,6 +12009,7 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
     // MARK: events
 
     private func send(_ events: [[Any]]) {
+        if let f = onEvents { f(events); return }
         guard let h = view?.handle, h != 0 else { return }
         onAction?(sendUIEvents(h, name, events))
         view?.redraw()
@@ -12051,7 +12171,8 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
         case "label":
             out = NSTextField(wrappingLabelWithString: n["text"] as? String ?? "")
         case "list":
-            let l = DeclarativeList(n, code: has(n, UIFlag.CODE), multi: has(n, UIFlag.MULTI))
+            let l = DeclarativeList(n, code: has(n, UIFlag.CODE), multi: has(n, UIFlag.MULTI),
+                                    embedded: embedded)
             l.set = { [weak self] k, v in self?.set(k, v) }
             l.act = { [weak self] k in self?.act(k) }
             lists[path] = l
@@ -12397,7 +12518,12 @@ final class DeclarativeList: NSObject, NSTableViewDataSource, NSTableViewDelegat
     private var palette: [UInt32] = []
     private static let mono = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
 
-    init(_ n: [String: Any], code: Bool, multi: Bool) {
+    /// A single click runs the action too (`UIFlag.CLICK`).
+    private var clickActs = false
+
+    /// `embedded`: the body of a tool pane, which sizes it: no minimum
+    /// size and no bezel of its own.
+    init(_ n: [String: Any], code: Bool, multi: Bool, embedded: Bool = false) {
         self.code = code
         self.multi = multi
         super.init()
@@ -12416,12 +12542,20 @@ final class DeclarativeList: NSObject, NSTableViewDataSource, NSTableViewDelegat
         table.delegate = self
         table.target = self
         table.doubleAction = #selector(activated)
+        table.action = #selector(clicked)
         scroll.documentView = table
         scroll.hasVerticalScroller = true
-        scroll.borderType = .bezelBorder
-        let h = CGFloat(max(n["h"] as? Int ?? 8, 3)) * table.rowHeight + 4
-        scroll.heightAnchor.constraint(greaterThanOrEqualToConstant: h).isActive = true
-        scroll.widthAnchor.constraint(greaterThanOrEqualToConstant: 520).isActive = true
+        if embedded {
+            scroll.borderType = .noBorder
+            scroll.autohidesScrollers = true
+            table.style = .fullWidth
+            table.usesAlternatingRowBackgroundColors = !code
+        } else {
+            scroll.borderType = .bezelBorder
+            let h = CGFloat(max(n["h"] as? Int ?? 8, 3)) * table.rowHeight + 4
+            scroll.heightAnchor.constraint(greaterThanOrEqualToConstant: h).isActive = true
+            scroll.widthAnchor.constraint(greaterThanOrEqualToConstant: 520).isActive = true
+        }
         scroll.setContentHuggingPriority(NSLayoutConstraint.Priority(1), for: .vertical)
         scroll.contentView.postsBoundsChangedNotifications = true
         NotificationCenter.default.addObserver(self, selector: #selector(scrolled),
@@ -12465,6 +12599,7 @@ final class DeclarativeList: NSObject, NSTableViewDataSource, NSTableViewDelegat
         spans = [:]
         for sp in n["spans"] as? [[Int]] ?? [] where sp.count == 6 { spans[sp[0], default: []].append(sp) }
         activate = n["value"] as? String ?? ""
+        clickActs = ((n["f"] as? Int ?? 0) & UIFlag.CLICK) != 0
         if !code {
             primaryW = rows.map { NSString(string: $0.first ?? "").size(withAttributes: [.font: Self.font]).width }
                 .max() ?? 0
@@ -12525,9 +12660,16 @@ final class DeclarativeList: NSObject, NSTableViewDataSource, NSTableViewDelegat
         act?(activate)
     }
 
+    @objc private func clicked() {
+        guard clickActs, table.clickedRow >= 0, !activate.isEmpty,
+              NSApp.currentEvent?.clickCount ?? 1 < 2 else { return }
+        act?(activate)
+    }
+
     func numberOfRows(in tableView: NSTableView) -> Int { count }
 
     private func color(_ v: Int) -> NSColor? {
+        if v >= UITone.tag { return UITone.mac(v - UITone.tag) }
         if v >= 1 << 24 { return .rgb(v & 0xFFFFFF) }
         if v >= 0 && v < palette.count { return .rgb(Int(palette[v])) }
         return nil
@@ -14214,6 +14356,11 @@ final class PListView: PNode {
             guard let self = self, let a = self.node["value"] as? String, !a.isEmpty else { return }
             self.dlg?.act(a)
         }
+        rows.onClick = { [weak self] _ in
+            guard let self = self, self.has(UIFlag.CLICK),
+                  let a = self.node["value"] as? String, !a.isEmpty else { return }
+            self.dlg?.act(a)
+        }
         rows.onScroll = { [weak self] t in
             guard let self = self else { return }
             self.dlg?.set(self.key + "@top", "\(t)")
@@ -14248,6 +14395,7 @@ final class PListView: PNode {
         node = n
         let pal = themePalette(dlg?.handle ?? 0)
         func color(_ v: Int) -> NSColor? {
+            if v >= UITone.tag { return UITone.platinum(v - UITone.tag) }
             if v >= 1 << 24 { return .rgb(v & 0xFFFFFF) }
             return v >= 0 && v < pal.count ? .rgb(Int(pal[v])) : nil
         }
@@ -14277,7 +14425,11 @@ final class PListView: PNode {
             if pos < u.count { runs.append((piece(pos, u.count), fg)); bgs.append(nil) }
             var r = PGitRows.Row(runs: runs, selectable: !code)
             r.runBgs = bgs
-            if !code && row.count > 1 { r.detail = (row[1], Platinum.dark) }
+            if !code && row.count > 1 {
+                // A detail span colors the whole detail (the status of a task).
+                let tint = (spans[i] ?? []).first { $0[1] == 1 }.flatMap { color($0[4]) }
+                r.detail = (row[1], tint ?? Platinum.dark)
+            }
             out[i] = r
         }
         rows.fill = code ? .rgb(Int(pal[16])) : .white
@@ -15795,12 +15947,17 @@ final class PlatinumDialog: NSObject, DeclarativeSurface, NSTextFieldDelegate {
     var window: NSWindow { win }
     var handle: Int64 { view?.handle ?? 0 }
 
+    /// Embedded in a tool pane (`PaneUIHost`): the body goes in this view,
+    /// which the pane places, instead of in a window.
+    private weak var embedHost: NSView?
+
     init(name: String, view: CellView, asWindow: Bool = false, titled: Bool = true,
-         onEvents: (([[Any]]) -> Void)? = nil) {
+         embedIn: NSView? = nil, onEvents: (([[Any]]) -> Void)? = nil) {
         self.name = name
         self.view = view
         self.asWindow = asWindow
         self.onEvents = onEvents
+        self.embedHost = embedIn
         win = PlatinumWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 200),
                              styleMask: [.borderless], backing: .buffered, defer: true)
         super.init()
@@ -15897,7 +16054,7 @@ final class PlatinumDialog: NSObject, DeclarativeSurface, NSTextFieldDelegate {
             shape = sh
             root?.removeFromSuperview()
             let r = PNode.build(body, self)
-            frameView.addSubview(r)
+            (embedHost ?? frameView).addSubview(r)
             root = r
             r.apply(body)
             relayout()
@@ -15915,8 +16072,13 @@ final class PlatinumDialog: NSObject, DeclarativeSurface, NSTextFieldDelegate {
 
     /// Size the window to the body and place everything; a dialog keeps
     /// its top edge where it is.
-    private func relayout() {
+    func relayout() {
         guard let r = root else { return }
+        if let into = embedHost {
+            // A pane's body fills the pane.
+            r.place(into.bounds)
+            return
+        }
         let m = Self.margin
         let fit = r.fit()
         var cw = max(fit.width, asWindow ? 360 : 260) + m.left + m.right
@@ -16191,6 +16353,8 @@ final class PGitRows: NSView {
     var onChoose: ((Int) -> Void)?
     /// Double-click or Return.
     var onActivate: ((Int) -> Void)?
+    /// A plain single click on row `r` (after it's chosen).
+    var onClick: ((Int) -> Void)?
     /// Keys before the list's own (arrows, Return); true when taken.
     var onKey: ((NSEvent) -> Bool)?
     var onMenu: ((Int, NSEvent) -> Void)?
@@ -16360,6 +16524,7 @@ final class PGitRows: NSView {
         }
         if event.modifierFlags.contains(.control) { onMenu?(r, event); return }
         if event.clickCount == 2 && r == selected { onActivate?(r) }
+        if event.clickCount == 1 && r == selected { onClick?(r) }
     }
 
     override func rightMouseDown(with event: NSEvent) {

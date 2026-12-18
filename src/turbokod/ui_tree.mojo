@@ -181,6 +181,9 @@ comptime UI_CODE        = 1 << 12
 comptime UI_LARGE       = 1 << 13
 """Dialog: takes most of the window instead of its natural size (a
 picker, whose list should show as many rows as fit)."""
+comptime UI_CLICK       = 1 << 14
+"""List: a single click on a row runs its action too, not only a double
+click or Return — a switcher, such as the Tasks panel."""
 
 
 trait UIDialog:
@@ -197,7 +200,8 @@ trait UIDialog:
 struct UISpan(ImplicitlyCopyable, Movable):
     """A colored byte range ``[start, end)`` of cell ``col`` of list row
     ``row`` (absolute). ``fg`` / ``bg``: -1 for none, a palette index
-    (0..255, so it follows the theme), or ``UI_RGB | 0xRRGGBB``."""
+    (0..255, so it follows the theme), ``UI_RGB | 0xRRGGBB``, or (``fg``
+    only) ``UI_TONE | TONE_*``."""
     var row: Int
     var col: Int
     var start: Int
@@ -208,6 +212,16 @@ struct UISpan(ImplicitlyCopyable, Movable):
 
 comptime UI_RGB = 1 << 24
 """``UISpan`` color tag: the low 24 bits are an RGB value."""
+comptime UI_TONE = 1 << 25
+"""``UISpan`` color tag: the low bits are a ``TONE_*`` — what the color
+means rather than which one, so each look picks its own (the theme's bright
+green in cells, the system green on macOS, a dark green on Platinum's white
+list well)."""
+comptime TONE_GOOD = 1
+comptime TONE_WARN = 2
+comptime TONE_BAD = 3
+comptime TONE_DIM = 4
+comptime TONE_ATTENTION = 5
 
 
 struct UINode(Copyable, Movable, Deinitable):

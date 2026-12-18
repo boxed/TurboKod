@@ -250,6 +250,11 @@ int64_t tk_desktop_host_items(int64_t h, int64_t surface, int64_t out_ptr, int64
 int64_t tk_desktop_test_results(int64_t h, int64_t tag, int64_t generation, int64_t version, int64_t out_ptr, int64_t cap);
 int64_t tk_desktop_test_detail(int64_t h, int64_t tag, int64_t out_ptr, int64_t cap);
 void tk_desktop_test_results_act(int64_t h, int64_t tag, int64_t op, int64_t index, int64_t ptr, int64_t len);
+// A tool pane's declarative body (a "ui" host item, tagged PANE_UI_*):
+// {look, tree} with tree a ui_dialog whose one child is the body (0: no such
+// pane); _event hands back [[is_action, key, value]] as the grid's events.
+int64_t tk_desktop_pane_ui(int64_t h, int64_t tag, int64_t out_ptr, int64_t cap);
+void tk_desktop_pane_ui_event(int64_t h, int64_t tag, int64_t ptr, int64_t len);
 void tk_desktop_pane_act(int64_t h, int64_t kind, int64_t idx, int64_t op, int64_t ptr, int64_t len);
 // macOS-style UI debug pane Stack / Locals / Watches tables: {x, y, w, h,
 // output, focused, frames: [[row, name, location, subtle, current]], vars:

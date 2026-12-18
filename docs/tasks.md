@@ -42,7 +42,10 @@ when Claude sends them — see [terminal-emulation.md](terminal-emulation.md)
 ([attention.md](attention.md)), uncommitted work and commits ahead of the
 upstream — into a `TaskRegistry` (`task_registry.mojo`). The Tasks panel
 reads every summary for its rows; a worktree no Desktop has open is listed
-greyed out. The publishing happens in `process_external_changes`, which the
+grayed out. Its body is a declarative list (a pane body, see
+[declarative-ui.md](declarative-ui.md)): cells in the Turbo Vision look and
+the terminal, a native table in the macOS-style look, a Platinum list in
+the Mac OS 9 look. A single click on a task switches to it. The publishing happens in `process_external_changes`, which the
 hosts run for hidden windows too (`tickOnly`), so a background task's
 Claude keeps pinging.
 
