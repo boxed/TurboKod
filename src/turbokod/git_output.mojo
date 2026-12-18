@@ -38,15 +38,27 @@ from .onig import OnigRegex
 # Output shapes. These name git *subcommands*, not the caller's
 # operations — ``local_changes`` maps its ``_GITOP_*`` values onto these,
 # so the two enums stay independent.
-comptime GIT_OUT_OTHER: Int = 0
-comptime GIT_OUT_COMMIT: Int = 1
-comptime GIT_OUT_PUSH: Int = 2
-comptime GIT_OUT_PULL: Int = 3
-comptime GIT_OUT_CHECKOUT: Int = 4
-comptime GIT_OUT_MERGE: Int = 5
-comptime GIT_OUT_BRANCH_DELETE: Int = 6
-comptime GIT_OUT_RESTORE: Int = 7
-comptime GIT_OUT_REBASE: Int = 8
+enum GitOut(ImplicitlyCopyable, Equatable, Writable):
+    case other
+    case commit
+    case push
+    case pull
+    case checkout
+    case merge
+    case branch_delete
+    case restore
+    case rebase
+
+
+comptime GIT_OUT_OTHER = GitOut.other
+comptime GIT_OUT_COMMIT = GitOut.commit
+comptime GIT_OUT_PUSH = GitOut.push
+comptime GIT_OUT_PULL = GitOut.pull
+comptime GIT_OUT_CHECKOUT = GitOut.checkout
+comptime GIT_OUT_MERGE = GitOut.merge
+comptime GIT_OUT_BRANCH_DELETE = GitOut.branch_delete
+comptime GIT_OUT_RESTORE = GitOut.restore
+comptime GIT_OUT_REBASE = GitOut.rebase
 
 
 def _transport_patterns() -> List[String]:
@@ -202,47 +214,50 @@ def _branch_state_patterns() -> List[String]:
     return p^
 
 
-def routine_patterns(kind: Int) -> List[String]:
+def routine_patterns(kind: GitOut) -> List[String]:
     """Every line pattern that counts as "nothing to see here" for
     ``kind``. An empty list means nothing is routine, so all output shows
     — which is what ``GIT_OUT_OTHER`` deliberately gets."""
     var p = List[String]()
-    if kind == GIT_OUT_COMMIT:
-        # "[main 3fdfe00] subject" — also covers "[detached HEAD abc1234]".
-        p.append(String("^\\[[^]]+ [0-9a-f]+\\] .*$"))
-        p.extend(_diffstat_patterns())
-    elif kind == GIT_OUT_PUSH:
-        p.extend(_transport_patterns())
-        p.extend(_forge_hint_patterns())
-    elif kind == GIT_OUT_PULL:
-        p.extend(_transport_patterns())
-        p.extend(_forge_hint_patterns())
-        p.extend(_diffstat_patterns())
-        # A pull is a fetch plus whichever integration the repo is
-        # configured for, so the rebase verdicts are pull output too.
-        p.extend(_rebase_patterns())
-        p.extend(_autostash_patterns())
-        p.extend(_merge_patterns())
-    elif kind == GIT_OUT_CHECKOUT:
-        p.append(String("^Switched to branch '.*'$"))
-        p.append(String("^Switched to a new branch '.*'$"))
-        p.append(String("^Already on '.*'$"))
-        # Local modifications carried across the switch.
-        p.append(String("^[MADRCU]\t.*$"))
-        p.extend(_branch_state_patterns())
-    elif kind == GIT_OUT_MERGE:
-        p.extend(_merge_patterns())
-        p.append(String("^Already up[ -]to[ -]date\\.$"))
-        p.extend(_diffstat_patterns())
-        p.extend(_autostash_patterns())
-    elif kind == GIT_OUT_REBASE:
-        p.extend(_rebase_patterns())
-        p.extend(_autostash_patterns())
-    elif kind == GIT_OUT_BRANCH_DELETE:
-        p.append(String("^Deleted branch .* \\(was [0-9a-f]+\\)\\.$"))
-    elif kind == GIT_OUT_RESTORE:
-        p.append(String("^Removing .*$"))
-        p.append(String("^Updated [0-9]+ paths? from .*$"))
+    match kind:
+        case .commit:
+            # "[main 3fdfe00] subject" — also covers "[detached HEAD abc1234]".
+            p.append(String("^\\[[^]]+ [0-9a-f]+\\] .*$"))
+            p.extend(_diffstat_patterns())
+        case .push:
+            p.extend(_transport_patterns())
+            p.extend(_forge_hint_patterns())
+        case .pull:
+            p.extend(_transport_patterns())
+            p.extend(_forge_hint_patterns())
+            p.extend(_diffstat_patterns())
+            # A pull is a fetch plus whichever integration the repo is
+            # configured for, so the rebase verdicts are pull output too.
+            p.extend(_rebase_patterns())
+            p.extend(_autostash_patterns())
+            p.extend(_merge_patterns())
+        case .checkout:
+            p.append(String("^Switched to branch '.*'$"))
+            p.append(String("^Switched to a new branch '.*'$"))
+            p.append(String("^Already on '.*'$"))
+            # Local modifications carried across the switch.
+            p.append(String("^[MADRCU]\t.*$"))
+            p.extend(_branch_state_patterns())
+        case .merge:
+            p.extend(_merge_patterns())
+            p.append(String("^Already up[ -]to[ -]date\\.$"))
+            p.extend(_diffstat_patterns())
+            p.extend(_autostash_patterns())
+        case .rebase:
+            p.extend(_rebase_patterns())
+            p.extend(_autostash_patterns())
+        case .branch_delete:
+            p.append(String("^Deleted branch .* \\(was [0-9a-f]+\\)\\.$"))
+        case .restore:
+            p.append(String("^Removing .*$"))
+            p.append(String("^Updated [0-9]+ paths? from .*$"))
+        case .other:
+            pass
     return p^
 
 
@@ -277,7 +292,7 @@ struct GitOutputMatcher(Movable):
 
     var regexes: List[OnigRegex]
 
-    def __init__(out self, kind: Int):
+    def __init__(out self, kind: GitOut):
         self.regexes = List[OnigRegex]()
         var pats = routine_patterns(kind)
         for i in range(len(pats)):
@@ -349,20 +364,20 @@ struct GitOutputMatchers(Movable):
     kinds, so a linear scan is the whole lookup.
     """
 
-    var kinds: List[Int]
+    var kinds: List[GitOut]
     var matchers: List[GitOutputMatcher]
 
     def __init__(out self):
-        self.kinds = List[Int]()
+        self.kinds = List[GitOut]()
         self.matchers = List[GitOutputMatcher]()
 
-    def is_routine(mut self, kind: Int, output: String) -> Bool:
+    def is_routine(mut self, kind: GitOut, output: String) -> Bool:
         """``GitOutputMatcher.is_routine`` for ``kind``, compiling that
         kind's patterns if this is their first use."""
         var idx = self._ensure(kind)
         return self.matchers[idx].is_routine(output)
 
-    def _ensure(mut self, kind: Int) -> Int:
+    def _ensure(mut self, kind: GitOut) -> Int:
         for i in range(len(self.kinds)):
             if self.kinds[i] == kind:
                 return i
@@ -379,7 +394,7 @@ struct GitOutputMatchers(Movable):
         ``is_routine`` recompiles the kind it needs."""
         for i in range(len(self.matchers)):
             self.matchers[i].release()
-        self.kinds = List[Int]()
+        self.kinds = List[GitOut]()
         self.matchers = List[GitOutputMatcher]()
 
 

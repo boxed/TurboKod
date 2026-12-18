@@ -111,10 +111,19 @@ comptime _LOG_RECHECK_MS = 1000
 
 # --- State -----------------------------------------------------------------
 
-comptime _STATE_NOT_STARTED  = UInt8(0)
-comptime _STATE_INITIALIZING = UInt8(1)
-comptime _STATE_READY        = UInt8(2)
-comptime _STATE_FAILED       = UInt8(3)
+enum LspState(ImplicitlyCopyable, Equatable, Writable):
+    """Where a language server's session is."""
+
+    case not_started
+    case initializing
+    case ready
+    case failed
+
+
+comptime _STATE_NOT_STARTED = LspState.not_started
+comptime _STATE_INITIALIZING = LspState.initializing
+comptime _STATE_READY = LspState.ready
+comptime _STATE_FAILED = LspState.failed
 
 # How long to keep showing the "analyzing edits…" spinner waiting for
 # a ``publishDiagnostics`` that may never come. See
@@ -159,10 +168,17 @@ comptime _SHUTDOWN_EXIT_MS = 200
 # Stages of the close handshake. ``IDLE`` means no close is in progress;
 # ``DONE`` means the transport can be torn down (the child exited, or its
 # budget ran out and it has SIGTERM coming).
-comptime _CLOSE_IDLE           = UInt8(0)
-comptime _CLOSE_AWAIT_RESPONSE = UInt8(1)
-comptime _CLOSE_AWAIT_EXIT     = UInt8(2)
-comptime _CLOSE_DONE           = UInt8(3)
+enum _CloseStage(ImplicitlyCopyable, Equatable, Writable):
+    case idle
+    case await_response
+    case await_exit
+    case done
+
+
+comptime _CLOSE_IDLE = _CloseStage.idle
+comptime _CLOSE_AWAIT_RESPONSE = _CloseStage.await_response
+comptime _CLOSE_AWAIT_EXIT = _CloseStage.await_exit
+comptime _CLOSE_DONE = _CloseStage.done
 
 # How long to wait for the ``codeAction/resolve`` fan-out before publishing
 # the actions that did resolve. The quick-fix menu shows "Loading fixes…"
@@ -862,7 +878,7 @@ struct LspManager(Copyable, Movable):
     """
 
     var client: LspClient
-    var state: UInt8
+    var state: LspState
     var failure_reason: String
     # Position encoding negotiated at ``initialize`` (LSP 3.17
     # ``general.positionEncodings``). The rest of this file treats LSP
@@ -911,7 +927,7 @@ struct LspManager(Copyable, Movable):
     var _refresh_diagnostics: Bool
     # Close-handshake state. See the ``_CLOSE_*`` constants: the handshake is
     # driven by polls so a window close never waits on a language server.
-    var _close_stage: UInt8
+    var _close_stage: _CloseStage
     var _close_deadline_ms: Int
     var _close_shutdown_id: String
     # Shared transport (``lsp_shared.mojo``). ``_channel`` is the address of

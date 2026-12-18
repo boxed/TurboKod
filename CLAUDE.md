@@ -554,7 +554,7 @@ To hand memory back, call `release()` — explicit, never a destructor, and avai
 
 ### Closing a window must release what it owns
 
-`Desktop.shutdown()` is the teardown path. `tk_desktop_free` is its only caller — but a native window close reaches the same work through `tk_desktop_begin_close` + `tk_desktop_close_poll` instead, so the window can close before the language servers have finished saying goodbye (see the LSP section above). Both routes end at the same releases; only the waiting differs. It terminates the window's child processes (LSP managers, DAP, pty terminal/test panes, run + install children, the `rg` behind Find in Project / Find Symbol, and any in-flight on-save formatter) and then releases the libonig handles. Both halves are load-bearing: **no type in `src/turbokod/` can carry a destructor that does this** — `LspProcess` / `PtyProcess` copies alias fd + pid ownership, so a per-instance `__deinit__` would double-close — and the macOS app deliberately outlives its windows (`applicationShouldTerminateAfterLastWindowClosed` is False). Before it existed, closing a project window left its language servers *running* with their pipes held until the user quit the app.
+`Desktop.shutdown()` is the teardown path. `tk_desktop_free` is its only caller — but a native window close reaches the same work through `tk_desktop_begin_close` + `tk_desktop_close_poll` instead, so the window can close before the language servers have finished saying goodbye (see the LSP section above). Both routes end at the same releases; only the waiting differs. It terminates the window's child processes (LSP managers, DAP, pty terminal/test panes, run + install children, the `rg` behind Find in Project / Find Symbol, and any in-flight on-save formatter) and then releases the libonig handles. Both halves are load-bearing: **no type in `src/turbokod/` carries a destructor that does this** — `LspProcess` / `PtyProcess` copies are inert (`__copyinit__` makes a fresh, dead instance, so only the original owns the fds and pid), but ending a language server politely is the poll-driven handshake above, which a destructor can't wait out — and the macOS app deliberately outlives its windows (`applicationShouldTerminateAfterLastWindowClosed` is False). Before it existed, closing a project window left its language servers *running* with their pipes held until the user quit the app.
 
 If you add anything to `Desktop` that owns a child process, an fd, or a compiled regex, give it a `terminate`/`close`/`release` and call it from `shutdown`. The terminal frontend gets this for free at process exit; the native one does not. Watch for the two shapes that hide from a `shutdown` audit: a resource reclaimed *only* by a per-frame tick (a closed window gets no more frames — that's how the on-save formatters leaked), and a second instance of a type `shutdown` already handles (`LocalChanges.git_runner` is an `InstallRunner` too, and terminating `Desktop.install_runner` never touched it).
 
@@ -771,6 +771,26 @@ What 1.3 changed (the nightlies, then the 1.3.0 release):
 - Origins are per element: `buf.unsafe_ptr()` on a `List` has origin
   `origin_of(buf["element"])`, so `Span[UInt8, origin_of(buf)](unsafe_ptr=…)`
   no longer matches — write `Span(unsafe_ptr=…, length=…)` and let it infer.
+
+The 1.3 language features, as this codebase uses them:
+
+- **A closed set of states is an `enum`**, not `comptime X = 3` integers
+  (`LspState`, `DapState`, `GitOp`, `HostKind`, `UIKind`, …). The old
+  `X_*` names stay as `comptime` aliases of the cases, so call sites read
+  the same. An enum has no integer value and no conversion to one: where
+  a host needs a name, give the enum a `name()` that `match`es every case.
+  Prefer a `match` with no `case _:` over an `if` chain with a fallback —
+  a missing case is then a compiler warning, and so a build failure here.
+- **`case X:` with a constant binds a new name `X`; it doesn't compare.**
+  Write `case == X:` (or `case _ if k == X:`). Matching enum cases
+  (`case .ready:`) is the safe form.
+- **The stdlib `sort` is not stable.** Anything whose order users see goes
+  through `stable_sort.mojo` (`stable_sort` / `stable_order` /
+  `sorted_indices` + `permute`), which takes capturing closures
+  (`lambda (a, b) {scores}: …`).
+- A closure can't be a struct field; a `def(...) thin -> T` can.
+- `s[byte=a:b]` aborts the process on an inverted range or a cut inside a
+  codepoint — it is not a drop-in for the clamping byte-slice helpers.
 
 What the 1.2 bump changed:
 

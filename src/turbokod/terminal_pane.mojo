@@ -37,7 +37,7 @@ from .canvas import Canvas
 from .cell import Cell
 from .claude_detect import (
     CLAUDE_CLEAN, CLAUDE_NONE, CLAUDE_WAITING, CLAUDE_WORKING,
-    ClaudeStateTracker, claude_state_label,
+    ClaudeState, ClaudeStateTracker, claude_state_label,
 )
 from .colors import Attr, PANE_BG, WHITE
 from .events import (
@@ -231,7 +231,7 @@ struct TerminalPane(Copyable, Movable):
     single unrecognized spinner-glyph frame doesn't flip the title bar
     from ``working`` to ``waiting``. See ``ClaudeStateTracker`` for
     the smoothing contract."""
-    var _claude_title_state: UInt8
+    var _claude_title_state: ClaudeState
     """Last Claude state computed by ``tick``'s attention pass. ``paint``
     reads this for the title instead of re-scanning the grid tail and
     re-classifying — ``tick`` already does that work each frame (the loop
@@ -782,7 +782,7 @@ struct TerminalPane(Copyable, Movable):
             self._run_exit_event = True
             return
 
-    def _note_claude_state(mut self, state: UInt8, now_ms: Int):
+    def _note_claude_state(mut self, state: ClaudeState, now_ms: Int):
         """Arm on ``working``; fire one attention event when an armed
         pane reaches ``waiting`` (turn finished / permission prompt),
         ``clean`` (cleared), or ``none`` (Claude exited — done).

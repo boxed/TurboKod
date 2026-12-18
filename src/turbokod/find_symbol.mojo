@@ -171,12 +171,18 @@ def _rg_argv(pattern: String, root: String, smart_case: Bool) -> List[String]:
 # --- Picker ----------------------------------------------------------------
 
 
-comptime _STATE_IDLE       = UInt8(0)
-"""Picker open, accepting input. Default state."""
-comptime _STATE_PENDING    = UInt8(1)
-"""User submitted a selection; an LSP definition request is in flight."""
-comptime _STATE_ERROR      = UInt8(2)
-"""A previous submit hit an error; ``status_message`` holds the text."""
+enum FindSymbolState(ImplicitlyCopyable, Equatable, Writable):
+    case idle
+    """Picker open, accepting input. Default state."""
+    case pending
+    """User submitted a selection; an LSP definition request is in flight."""
+    case error
+    """A previous submit hit an error; ``status_message`` holds the text."""
+
+
+comptime _STATE_IDLE = FindSymbolState.idle
+comptime _STATE_PENDING = FindSymbolState.pending
+comptime _STATE_ERROR = FindSymbolState.error
 
 
 struct FindSymbol(Movable):
@@ -210,7 +216,7 @@ struct FindSymbol(Movable):
     # member found in the qualifier's class body, i.e. its location is
     # already the definition.
     var selected_container: String
-    var state: UInt8
+    var state: FindSymbolState
     var status_message: String
     var runner: _FindSymbolRunner
     # True when the query changed and the search has not been re-run for

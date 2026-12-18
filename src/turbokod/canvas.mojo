@@ -74,7 +74,37 @@ struct SubGrid(Copyable, Movable):
     var cells: List[Cell]
 
 
-comptime HOST_SPLIT = UInt8(1)
+enum HostKind(ImplicitlyCopyable, Equatable, Writable):
+    """What a ``HostItem`` is (the ``HOST_*`` aliases below say more)."""
+
+    case split
+    case vscroll
+    case hscroll
+    case test_header
+    case test_list
+    case test_detail
+    case dock_tab
+
+    def name(self) -> String:
+        """The kind as ``tk_desktop_host_items`` spells it."""
+        match self:
+            case .split:
+                return String("split")
+            case .vscroll:
+                return String("vscroll")
+            case .hscroll:
+                return String("hscroll")
+            case .test_header:
+                return String("test_header")
+            case .test_list:
+                return String("test_list")
+            case .test_detail:
+                return String("test_detail")
+            case .dock_tab:
+                return String("dock_tab")
+
+
+comptime HOST_SPLIT = HostKind.split
 """A ``HostItem`` that is a ``SplitArea``'s divider."""
 comptime HOST_SURFACE_MAIN = 0
 comptime HOST_SURFACE_PANELS = 1
@@ -86,18 +116,18 @@ comptime HOST_SURFACES = 5
 (``Desktop.host_items``): the project window, the floating-panels window,
 the Settings window, the dialog window and the git window."""
 
-comptime HOST_VSCROLL = UInt8(2)
-comptime HOST_HSCROLL = UInt8(3)
+comptime HOST_VSCROLL = HostKind.vscroll
+comptime HOST_HSCROLL = HostKind.hscroll
 """``HostItem``s that are a ``VScrollbar`` / ``HScrollbar`` (and so every
 ``ScrollBarArea``): the bar's whole length, arrow cells included."""
-comptime HOST_TEST_HEADER = UInt8(4)
-comptime HOST_TEST_LIST = UInt8(5)
-comptime HOST_TEST_DETAIL = UInt8(6)
+comptime HOST_TEST_HEADER = HostKind.test_header
+comptime HOST_TEST_LIST = HostKind.test_list
+comptime HOST_TEST_DETAIL = HostKind.test_detail
 """The test results view's three regions — its progress / status rows, the
 test list and the selected test's detail — which the host draws as native
 views of its look, filled from ``tk_desktop_test_results``. ``tag`` names
 the pane (``TestResultsView.host_tag``)."""
-comptime HOST_DOCK_TAB = UInt8(7)
+comptime HOST_DOCK_TAB = HostKind.dock_tab
 """A tab of a side column rolled up into a strip
 (``Desktop._strip_tabs``): ``label`` is its panel's title, drawn running
 down the tab; ``active`` is the panel having the focus; ``side_by_side``
@@ -118,7 +148,7 @@ struct HostItem(Copyable, Movable):
     (a sub-grid's cells needn't be the screen's); ``place_sub_grid``
     converts a sub-grid's items to its parent's."""
 
-    var kind: UInt8
+    var kind: HostKind
     var x: Int
     var y: Int
     var w: Int

@@ -136,7 +136,7 @@ from .line_stream import OutputStream
 from .git_output import (
     GIT_OUT_BRANCH_DELETE, GIT_OUT_CHECKOUT, GIT_OUT_COMMIT, GIT_OUT_MERGE,
     GIT_OUT_OTHER, GIT_OUT_PULL, GIT_OUT_PUSH, GIT_OUT_REBASE,
-    GIT_OUT_RESTORE,
+    GIT_OUT_RESTORE, GitOut,
     GitOutputMatchers, complete_lines,
 )
 from .posix import monotonic_ms, wall_clock_ms
@@ -184,21 +184,39 @@ comptime _PANE_RIGHT_INFO:      Int = 5
 comptime _PANEL_MIN_BODY:   Int = 1
 comptime _PANEL_MIN_H:      Int = 1 + _PANEL_MIN_BODY
 
-# Overlay modes — when non-zero, an inline modal (commit prompt /
+# Overlay modes — when not NONE, an inline modal (commit prompt /
 # confirmation / status flash) is on top of the normal LocalChanges UI
 # and intercepts key events.
-comptime _OVERLAY_NONE:           Int = 0
-comptime _OVERLAY_COMMIT:         Int = 1   # type a commit message
-comptime _OVERLAY_AMEND_CONFIRM:  Int = 2   # Enter: amend HEAD with --no-edit
-comptime _OVERLAY_REVERT_CONFIRM: Int = 3   # Enter: discard changes for file
-comptime _OVERLAY_STATUS:         Int = 4   # transient git pull/push/etc result
-comptime _OVERLAY_DISCARD_LINE_CONFIRM: Int = 5  # Enter: discard one worktree line
-comptime _OVERLAY_DELETE_BRANCH_CONFIRM: Int = 6  # Enter: force-delete an unmerged branch
-comptime _OVERLAY_OUTPUT: Int = 7   # full-screen scrollback of a git op's output
-comptime _OVERLAY_MERGE_CHOICE: Int = 8  # m/r: merge commit or rebase
-comptime _OVERLAY_EDIT_MSG: Int = 9  # multi-line edit of a commit message
-comptime _OVERLAY_REMOTE_PICK: Int = 10  # choose a remote to push to
-comptime _OVERLAY_DELETE_REMOTE_TYPED: Int = 11  # type a prefix: delete an unmerged remote branch
+enum GitOverlay(ImplicitlyCopyable, Equatable, Writable):
+    """The inline modal on top of the git view (the ``_OVERLAY_*``
+    aliases below say what each is)."""
+
+    case none
+    case commit
+    case amend_confirm
+    case revert_confirm
+    case status
+    case discard_line_confirm
+    case delete_branch_confirm
+    case output
+    case merge_choice
+    case edit_msg
+    case remote_pick
+    case delete_remote_typed
+
+
+comptime _OVERLAY_NONE = GitOverlay.none
+comptime _OVERLAY_COMMIT = GitOverlay.commit   # type a commit message
+comptime _OVERLAY_AMEND_CONFIRM = GitOverlay.amend_confirm   # Enter: amend HEAD with --no-edit
+comptime _OVERLAY_REVERT_CONFIRM = GitOverlay.revert_confirm   # Enter: discard changes for file
+comptime _OVERLAY_STATUS = GitOverlay.status   # transient git pull/push/etc result
+comptime _OVERLAY_DISCARD_LINE_CONFIRM = GitOverlay.discard_line_confirm  # Enter: discard one worktree line
+comptime _OVERLAY_DELETE_BRANCH_CONFIRM = GitOverlay.delete_branch_confirm  # Enter: force-delete an unmerged branch
+comptime _OVERLAY_OUTPUT = GitOverlay.output   # full-screen scrollback of a git op's output
+comptime _OVERLAY_MERGE_CHOICE = GitOverlay.merge_choice  # m/r: merge commit or rebase
+comptime _OVERLAY_EDIT_MSG = GitOverlay.edit_msg  # multi-line edit of a commit message
+comptime _OVERLAY_REMOTE_PICK = GitOverlay.remote_pick  # choose a remote to push to
+comptime _OVERLAY_DELETE_REMOTE_TYPED = GitOverlay.delete_remote_typed  # type a prefix: delete an unmerged remote branch
 comptime _REMOTE_PICK_MAX_ROWS: Int = 10
 
 # Save-button face for the message editor. The chord is spelled out on
@@ -234,18 +252,33 @@ comptime _KEY_R_LOWER = UInt32(0x72)
 # op finished (for the success message + which refresh to run) and so
 # the user-facing popup title reads naturally ("Pushing", "Pulling", …).
 # Stored on ``LocalChanges._git_op`` while ``git_runner`` is active.
-comptime _GITOP_NONE:    Int = 0
-comptime _GITOP_COMMIT:  Int = 1
-comptime _GITOP_AMEND:   Int = 2
-comptime _GITOP_PULL:    Int = 3
-comptime _GITOP_PUSH:    Int = 4
-comptime _GITOP_REVERT:  Int = 5
-comptime _GITOP_CHECKOUT: Int = 6
-comptime _GITOP_MERGE:   Int = 7
-comptime _GITOP_BRANCH_DELETE: Int = 8
-comptime _GITOP_REBASE:  Int = 9
-comptime _GITOP_REWORD:  Int = 10  # rewrite an unpushed commit's message
-comptime _GITOP_REMOTE_BRANCH_DELETE: Int = 11  # git push <remote> --delete
+enum GitOp(ImplicitlyCopyable, Equatable, Writable):
+    case none
+    case commit
+    case amend
+    case pull
+    case push
+    case revert
+    case checkout
+    case merge
+    case branch_delete
+    case rebase
+    case reword
+    case remote_branch_delete
+
+
+comptime _GITOP_NONE = GitOp.none
+comptime _GITOP_COMMIT = GitOp.commit
+comptime _GITOP_AMEND = GitOp.amend
+comptime _GITOP_PULL = GitOp.pull
+comptime _GITOP_PUSH = GitOp.push
+comptime _GITOP_REVERT = GitOp.revert
+comptime _GITOP_CHECKOUT = GitOp.checkout
+comptime _GITOP_MERGE = GitOp.merge
+comptime _GITOP_BRANCH_DELETE = GitOp.branch_delete
+comptime _GITOP_REBASE = GitOp.rebase
+comptime _GITOP_REWORD = GitOp.reword  # rewrite an unpushed commit's message
+comptime _GITOP_REMOTE_BRANCH_DELETE = GitOp.remote_branch_delete  # git push <remote> --delete
 
 # How often (ms) the open modal re-checks git for state that changed on
 # disk behind our back — a save in an editor, a commit/checkout in another
@@ -1695,7 +1728,7 @@ struct LocalChanges(Movable):
     # Only *failures* reach the modal ``_OVERLAY_STATUS`` flash — a
     # successful op reports through ``flash_message`` below, so it never
     # costs a dismissal keystroke. See ``_show_status``.
-    var overlay: Int
+    var overlay: GitOverlay
     var overlay_input: TextField
     var overlay_message: String
     var overlay_action: String
@@ -1750,7 +1783,7 @@ struct LocalChanges(Movable):
     # patterns live in ``_output_matchers``, which builds each kind at
     # most once per session — a fresh ``GitOutputMatcher`` per operation
     # leaked its regexes, since libonig handles are never freed.
-    var _output_kind: Int
+    var _output_kind: GitOut
     var _output_matchers: GitOutputMatchers
     var _output_promoted: Bool
     # The three sidebar panels (Modified files / Branches / Commits)
@@ -1784,7 +1817,7 @@ struct LocalChanges(Movable):
     # exit, ``tick`` reaps the result, refreshes the affected panels,
     # and flashes the usual one-line status overlay.
     var git_runner: InstallRunner
-    var _git_op: Int            # one of the _GITOP_* values; _NONE when idle
+    var _git_op: GitOp  # _GITOP_NONE when idle
     var _git_op_label: String   # short label flashed in the success status
     var _git_revert_path: String  # path being reverted (for _GITOP_REVERT)
     var _git_revert_untracked: Bool
@@ -4863,32 +4896,32 @@ struct LocalChanges(Movable):
         # number just means "as far down as it goes".
         self.overlay_output_scroll = 1 << 30
 
-    def _output_kind_for(self, op: Int) -> Int:
+    def _output_kind_for(self, op: GitOp) -> GitOut:
         """Map an in-flight ``_GITOP_*`` onto the git subcommand whose
         output shape ``git_output`` knows how to recognize."""
-        if op == _GITOP_COMMIT or op == _GITOP_AMEND:
-            return GIT_OUT_COMMIT
-        if op == _GITOP_PUSH:
-            return GIT_OUT_PUSH
-        if op == _GITOP_PULL:
-            return GIT_OUT_PULL
-        if op == _GITOP_CHECKOUT:
-            return GIT_OUT_CHECKOUT
-        if op == _GITOP_MERGE:
-            return GIT_OUT_MERGE
-        if op == _GITOP_REBASE:
-            return GIT_OUT_REBASE
-        if op == _GITOP_REWORD:
-            # Amending the tip talks like a commit; replaying onto a
-            # rewritten parent talks like a rebase.
-            return GIT_OUT_COMMIT if self._reword_is_head else GIT_OUT_REBASE
-        if op == _GITOP_BRANCH_DELETE:
-            return GIT_OUT_BRANCH_DELETE
-        if op == _GITOP_REMOTE_BRANCH_DELETE:
-            return GIT_OUT_PUSH
-        if op == _GITOP_REVERT:
-            return GIT_OUT_RESTORE
-        return GIT_OUT_OTHER
+        match op:
+            case .commit | .amend:
+                return GIT_OUT_COMMIT
+            case .push | .remote_branch_delete:
+                return GIT_OUT_PUSH
+            case .pull:
+                return GIT_OUT_PULL
+            case .checkout:
+                return GIT_OUT_CHECKOUT
+            case .merge:
+                return GIT_OUT_MERGE
+            case .rebase:
+                return GIT_OUT_REBASE
+            case .reword:
+                # Amending the tip talks like a commit; replaying onto a
+                # rewritten parent talks like a rebase.
+                return GIT_OUT_COMMIT if self._reword_is_head else GIT_OUT_REBASE
+            case .branch_delete:
+                return GIT_OUT_BRANCH_DELETE
+            case .revert:
+                return GIT_OUT_RESTORE
+            case .none:
+                return GIT_OUT_OTHER
 
     def _promote_if_interesting(mut self):
         """While a child runs, watch its output and switch the spinner to
@@ -4962,7 +4995,7 @@ struct LocalChanges(Movable):
         return True
 
     def _start_git_op(
-        mut self, op: Int, var label: String, args: List[String],
+        mut self, op: GitOp, var label: String, args: List[String],
         var title_prefix: String = String("Running "),
     ):
         """Spawn ``git -C <root> <args>`` (``git_base_argv``: paths are file
@@ -5339,7 +5372,7 @@ struct LocalChanges(Movable):
             self._rebase_step = 0
             return False
         var argv = List[String]()
-        var kind: Int
+        var kind: GitOut
         if self._rebase_step == 1:
             # The rebase left HEAD on the topic branch; go back to the
             # branch we're integrating into.
@@ -6294,19 +6327,31 @@ struct LocalChanges(Movable):
         return out^
 
     def native_overlay_kind(self) -> String:
-        var ov = self.overlay
-        if ov == _OVERLAY_COMMIT: return String("commit")
-        if ov == _OVERLAY_AMEND_CONFIRM: return String("amend")
-        if ov == _OVERLAY_REVERT_CONFIRM: return String("revert")
-        if ov == _OVERLAY_STATUS: return String("status")
-        if ov == _OVERLAY_DISCARD_LINE_CONFIRM: return String("discard_line")
-        if ov == _OVERLAY_DELETE_BRANCH_CONFIRM: return String("delete_branch")
-        if ov == _OVERLAY_OUTPUT: return String("output")
-        if ov == _OVERLAY_MERGE_CHOICE: return String("merge_choice")
-        if ov == _OVERLAY_EDIT_MSG: return String("edit_message")
-        if ov == _OVERLAY_REMOTE_PICK: return String("remote_pick")
-        if ov == _OVERLAY_DELETE_REMOTE_TYPED: return String("delete_remote_typed")
-        return String("")
+        match self.overlay:
+            case .none:
+                return String("")
+            case .commit:
+                return String("commit")
+            case .amend_confirm:
+                return String("amend")
+            case .revert_confirm:
+                return String("revert")
+            case .status:
+                return String("status")
+            case .discard_line_confirm:
+                return String("discard_line")
+            case .delete_branch_confirm:
+                return String("delete_branch")
+            case .output:
+                return String("output")
+            case .merge_choice:
+                return String("merge_choice")
+            case .edit_msg:
+                return String("edit_message")
+            case .remote_pick:
+                return String("remote_pick")
+            case .delete_remote_typed:
+                return String("delete_remote_typed")
 
     def native_overlay_text(self) -> String:
         """The overlay's prefilled text: the commit message draft, or the

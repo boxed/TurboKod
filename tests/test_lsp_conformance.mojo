@@ -1320,7 +1320,7 @@ def test_find_symbol_stops_waiting_on_a_server_that_failed() raises:
     _ = d.picker_activate(0, 0, _SCREEN)
     assert_equal(len(d._find_symbol_pending_lsps), 1)
 
-    d.lsp_managers[0].state = d.lsp_managers[0].state + 1   # READY -> FAILED
+    d.lsp_managers[0].state = .failed
     assert_true(d.lsp_managers[0].is_failed())
     d.lsp_tick(_SCREEN)
     assert_false(d.find_symbol.active)

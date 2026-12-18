@@ -101,12 +101,19 @@ comptime PANE_ROW_WATCH     = UInt8(3)
 comptime PANE_ROW_BLANK     = UInt8(4)
 """Visual spacer between sections."""
 
-# Output category — kept as UInt8 to mirror DAP's category strings
-# (``stdout``, ``stderr``, ``console``, ``important``) without dragging
-# the strings into render hot paths.
-comptime PANE_OUT_STDOUT     = UInt8(0)
-comptime PANE_OUT_STDERR     = UInt8(1)
-comptime PANE_OUT_CONSOLE    = UInt8(2)
+enum PaneOut(ImplicitlyCopyable, Equatable, Writable):
+    """Output category: mirrors DAP's category strings (``stdout``,
+    ``stderr``, ``console``, ``important``) without dragging the strings
+    into render hot paths."""
+
+    case stdout
+    case stderr
+    case console
+
+
+comptime PANE_OUT_STDOUT = PaneOut.stdout
+comptime PANE_OUT_STDERR = PaneOut.stderr
+comptime PANE_OUT_CONSOLE = PaneOut.console
 
 
 # --- pane mode ------------------------------------------------------------
@@ -517,7 +524,7 @@ struct DebugPane(Copyable, Movable):
         self.rows = out^
 
     def append_output(
-        mut self, var text: String, category: UInt8 = PANE_OUT_STDOUT,
+        mut self, var text: String, category: PaneOut = PANE_OUT_STDOUT,
     ):
         """Append a single output blob, splitting on ``\\n`` so a
         burst that arrives as one DAP event still shows row-by-row.

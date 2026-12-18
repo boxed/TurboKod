@@ -30,45 +30,107 @@ from .json import (
 
 # --- node kinds ---------------------------------------------------------------
 
-comptime UI_DIALOG    = 1
+
+enum UIKind(ImplicitlyCopyable, Equatable, Writable):
+    """What a ``UINode`` is. Its own type: the ``UI_*`` flags below are
+    ``Int`` bits, and a kind used to share their values."""
+
+    case dialog
+    case vstack
+    case hstack
+    case form
+    case row
+    case tabs
+    case label
+    case text
+    case check
+    case choice
+    case table
+    case button
+    case separator
+    case spacer
+    case preview
+    case dock_preview
+    case list
+
+    def name(self) -> String:
+        """The kind as the native projector's JSON spells it."""
+        match self:
+            case .dialog:
+                return String("dialog")
+            case .vstack:
+                return String("vstack")
+            case .hstack:
+                return String("hstack")
+            case .form:
+                return String("form")
+            case .row:
+                return String("row")
+            case .tabs:
+                return String("tabs")
+            case .label:
+                return String("label")
+            case .text:
+                return String("text")
+            case .check:
+                return String("check")
+            case .choice:
+                return String("choice")
+            case .table:
+                return String("table")
+            case .button:
+                return String("button")
+            case .separator:
+                return String("separator")
+            case .spacer:
+                return String("spacer")
+            case .preview:
+                return String("preview")
+            case .dock_preview:
+                return String("dock_preview")
+            case .list:
+                return String("list")
+
+
+comptime UI_DIALOG = UIKind.dialog
 """Root: ``text`` is the title, ``key`` the action Esc / the close box run;
 one child, the body."""
-comptime UI_VSTACK    = 2
-comptime UI_HSTACK    = 3
-comptime UI_FORM      = 4
+comptime UI_VSTACK = UIKind.vstack
+comptime UI_HSTACK = UIKind.hstack
+comptime UI_FORM = UIKind.form
 """Rows of ``UI_ROW``: labels right-aligned in one column, controls in the
 next; ``number`` blank rows between rows (where there's room)."""
-comptime UI_ROW       = 5
+comptime UI_ROW = UIKind.row
 """One form row: ``text`` is the label, the one child the control."""
-comptime UI_TABS      = 6
+comptime UI_TABS = UIKind.tabs
 """``key`` binds the selected page index (``number``); each child is a
 page whose ``text`` is its tab label."""
-comptime UI_LABEL     = 7
-comptime UI_TEXT      = 8
+comptime UI_LABEL = UIKind.label
+comptime UI_TEXT = UIKind.text
 """Single-line text field bound to ``key``; ``value`` is its text;
 ``number``, when set, the characters it's sized for (it doesn't stretch)."""
-comptime UI_CHECK     = 9
-comptime UI_CHOICE    = 10
+comptime UI_CHECK = UIKind.check
+comptime UI_CHOICE = UIKind.choice
 """Pop-up choice bound to ``key``: ``options``, selected ``number``."""
-comptime UI_TABLE     = 11
+comptime UI_TABLE = UIKind.table
 """Rows of cells (``rows``) under ``options`` as column titles; ``key``
 binds the selected row (``number``); ``value`` is the action a double-click
 / Return runs (may be empty); ``height`` the rows it wants to show."""
-comptime UI_BUTTON    = 12
+comptime UI_BUTTON = UIKind.button
 """``key`` is the action it runs; ``text`` its label."""
-comptime UI_SEPARATOR = 13
-comptime UI_SPACER    = 14
+comptime UI_SEPARATOR = UIKind.separator
+comptime UI_SPACER = UIKind.spacer
 """Takes the spare height of a ``UI_VSTACK``."""
-comptime UI_PREVIEW   = 15
+comptime UI_PREVIEW = UIKind.preview
 """A few lines of sample code in the live theme's editor colors: ``text``
 is the font label, ``number`` the font size (0 = its default), ``options``
 the built-in font labels, ``value`` a token that changes whenever the
 palette does (so a projector knows to repaint)."""
-comptime UI_DOCK_PREVIEW = 17
+comptime UI_DOCK_PREVIEW = UIKind.dock_preview
 """A miniature of the docked edges cutting the window in the order
 ``value`` (``config.dock_order``): every edge holding a panel, and the
 editors in what's left (``dock_preview_regions``)."""
-comptime UI_LIST      = 16
+comptime UI_LIST = UIKind.list
 """A list too long to send whole (Quick Open's files, a file's lines):
 ``count`` rows in all, of which ``rows`` holds the ones from ``first`` on —
 the window around what's on screen. Each projector reports where its view
@@ -149,7 +211,7 @@ comptime UI_RGB = 1 << 24
 
 
 struct UINode(Copyable, Movable, Deinitable):
-    var kind: Int
+    var kind: UIKind
     var key: String
     var text: String
     var value: String
@@ -164,7 +226,7 @@ struct UINode(Copyable, Movable, Deinitable):
     var first: Int
     var spans: List[UISpan]
 
-    def __init__(out self, kind: Int):
+    def __init__(out self, kind: UIKind):
         self.kind = kind
         self.key = String("")
         self.text = String("")
@@ -508,32 +570,12 @@ def ui_int(value: String, default: Int = -1) -> Int:
 # --- JSON (the native projector's input) ---------------------------------------
 
 
-def _kind_name(kind: Int) -> String:
-    if kind == UI_DIALOG: return String("dialog")
-    if kind == UI_VSTACK: return String("vstack")
-    if kind == UI_HSTACK: return String("hstack")
-    if kind == UI_FORM: return String("form")
-    if kind == UI_ROW: return String("row")
-    if kind == UI_TABS: return String("tabs")
-    if kind == UI_LABEL: return String("label")
-    if kind == UI_TEXT: return String("text")
-    if kind == UI_CHECK: return String("check")
-    if kind == UI_CHOICE: return String("choice")
-    if kind == UI_TABLE: return String("table")
-    if kind == UI_BUTTON: return String("button")
-    if kind == UI_SEPARATOR: return String("separator")
-    if kind == UI_PREVIEW: return String("preview")
-    if kind == UI_LIST: return String("list")
-    if kind == UI_DOCK_PREVIEW: return String("dock_preview")
-    return String("spacer")
-
-
 def ui_to_json(node: UINode) -> JsonValue:
     """``{k, key, text, value, ph, opts, rows, n, h, f, kids}`` (a list
     adds ``count``, ``first`` and ``spans``) — empty
     fields are left out to keep the per-frame payload small."""
     var o = json_object()
-    o.put(String("k"), json_str(_kind_name(node.kind)))
+    o.put(String("k"), json_str(node.kind.name()))
     if len(node.key.as_bytes()) > 0:
         o.put(String("key"), json_str(node.key))
     if len(node.text.as_bytes()) > 0:

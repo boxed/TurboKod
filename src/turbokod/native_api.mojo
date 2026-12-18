@@ -24,10 +24,9 @@ from std.memory import unsafe_memcpy
 from std.sys import size_of
 
 from turbokod.canvas import (
-    Canvas, HOST_DOCK_TAB, HOST_HSCROLL, HOST_SPLIT, HOST_SURFACE_DIALOG, HOST_SURFACE_GIT,
-    HOST_TEST_DETAIL, HOST_TEST_HEADER, HOST_TEST_LIST,
+    Canvas, HOST_DOCK_TAB, HOST_SURFACE_DIALOG, HOST_SURFACE_GIT,
     HOST_SURFACE_MAIN, HOST_SURFACE_PANELS, HOST_SURFACE_SETTINGS,
-    HOST_SURFACES, HOST_VSCROLL, SubGrid,
+    HOST_SURFACES, SubGrid,
 )
 from turbokod.events import Event, EVENT_MOUSE, MOD_CTRL, MOD_META
 from turbokod.geometry import Point, Rect
@@ -2103,23 +2102,9 @@ def tk_desktop_host_items(
     for i in range(len(d.host_items[surface])):
         var it = d.host_items[surface][i].copy()
         var o = json_object()
-        if it.kind == HOST_SPLIT:
-            o.put(String("kind"), json_str(String("split")))
-        elif it.kind == HOST_TEST_HEADER:
-            o.put(String("kind"), json_str(String("test_header")))
-        elif it.kind == HOST_TEST_LIST:
-            o.put(String("kind"), json_str(String("test_list")))
-        elif it.kind == HOST_TEST_DETAIL:
-            o.put(String("kind"), json_str(String("test_detail")))
-        elif it.kind == HOST_VSCROLL:
-            o.put(String("kind"), json_str(String("vscroll")))
-        elif it.kind == HOST_HSCROLL:
-            o.put(String("kind"), json_str(String("hscroll")))
-        elif it.kind == HOST_DOCK_TAB:
-            o.put(String("kind"), json_str(String("dock_tab")))
+        o.put(String("kind"), json_str(it.kind.name()))
+        if it.kind == HOST_DOCK_TAB:
             o.put(String("label"), json_str(it.label))
-        else:
-            continue
         o.put(String("x"), json_int(it.x))
         o.put(String("y"), json_int(it.y))
         o.put(String("w"), json_int(it.w))

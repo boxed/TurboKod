@@ -28,23 +28,34 @@ from std.collections.list import List
 from .case_fold import fold_ascii
 
 
-comptime CLAUDE_NONE    = UInt8(0)
+enum ClaudeState(ImplicitlyCopyable, Equatable, Writable):
+    """What a terminal shows of Claude Code (the ``CLAUDE_*`` aliases
+    below say more)."""
+
+    case none
+    case clean
+    case waiting
+    case working
+    case active
+
+
+comptime CLAUDE_NONE = ClaudeState.none
 """Claude Code is not detected in the visible output."""
 
-comptime CLAUDE_CLEAN   = UInt8(1)
+comptime CLAUDE_CLEAN = ClaudeState.clean
 """Welcome screen / freshly cleared — the mascot is the dominant
 visual element. Matches the banner printed on startup and after
 ``/clear``."""
 
-comptime CLAUDE_WAITING = UInt8(2)
+comptime CLAUDE_WAITING = ClaudeState.waiting
 """Idle prompt visible, awaiting the next user message. Matches the
 shortcut hint strip painted below the input box."""
 
-comptime CLAUDE_WORKING = UInt8(3)
+comptime CLAUDE_WORKING = ClaudeState.working
 """Spinner visible — Claude is actively processing. Matches the
 ``esc to interrupt`` text printed next to the spinner."""
 
-comptime CLAUDE_ACTIVE  = UInt8(4)
+comptime CLAUDE_ACTIVE = ClaudeState.active
 """Claude Code is running but no precise state marker is in the tail.
 Used when only generic Claude markers match (e.g. a stray brand glyph
 in scrollback)."""
@@ -72,7 +83,7 @@ it), so we need enough margin to keep the mascot in view even when
 the prompt has scrolled it up a few rows."""
 
 
-def detect_claude_state(lines: List[String]) -> UInt8:
+def detect_claude_state(lines: List[String]) -> ClaudeState:
     """Classify the visible Claude Code state from the last few lines.
 
     Priority when multiple markers match in the same tail: working >
@@ -191,19 +202,21 @@ def detect_claude_state(lines: List[String]) -> UInt8:
     return CLAUDE_NONE
 
 
-def claude_state_label(state: UInt8) -> String:
+def claude_state_label(state: ClaudeState) -> String:
     """Short human-readable label for the title bar. Empty string when
     no Claude state is detected so callers can paint a different
     fallback title without branching on the enum themselves."""
-    if state == CLAUDE_WORKING:
-        return String("working")
-    if state == CLAUDE_WAITING:
-        return String("waiting")
-    if state == CLAUDE_CLEAN:
-        return String("clean")
-    if state == CLAUDE_ACTIVE:
-        return String("active")
-    return String("")
+    match state:
+        case .working:
+            return String("working")
+        case .waiting:
+            return String("waiting")
+        case .clean:
+            return String("clean")
+        case .active:
+            return String("active")
+        case .none:
+            return String("")
 
 
 struct ClaudeStateTracker(ImplicitlyCopyable, Movable):
@@ -243,7 +256,7 @@ struct ClaudeStateTracker(ImplicitlyCopyable, Movable):
     # change produces a different key.
     var _cached_key: String
     """The ``\\n``-joined ``lines`` from the last raw-detector run."""
-    var _cached_raw: UInt8
+    var _cached_raw: ClaudeState
     """``detect_claude_state`` for that input — the raw (pre-stickiness)
     state."""
     var _cache_valid: Bool
@@ -257,14 +270,14 @@ struct ClaudeStateTracker(ImplicitlyCopyable, Movable):
         self._cached_raw = CLAUDE_NONE
         self._cache_valid = False
 
-    def classify(mut self, lines: List[String], now_ms: Int) -> UInt8:
+    def classify(mut self, lines: List[String], now_ms: Int) -> ClaudeState:
         """Run the raw detector and apply the working-state stickiness.
         ``now_ms`` is a monotonic-ms reading provided by the caller —
         kept as a parameter (rather than calling the syscall inside)
         so tests can inject specific timestamps without timing
         flakiness."""
         var key = _join_lines(lines)
-        var raw: UInt8
+        var raw: ClaudeState
         if self._cache_valid and self._cached_key == key:
             raw = self._cached_raw
         else:

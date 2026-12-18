@@ -1070,23 +1070,34 @@ diagnostics sync — there's no added latency on the request paths."""
 # Desktop) can react: clean reloads and clean merges are silent;
 # conflicts trigger a diff window.
 
-comptime EXT_CHANGE_NONE = 0
+enum ExtChange(ImplicitlyCopyable, Equatable, Writable):
+    """What ``Editor.check_for_external_change`` did (the ``EXT_CHANGE_*``
+    aliases below say more)."""
+
+    case none
+    case reloaded
+    case merged
+    case conflict
+    case unreadable
+
+
+comptime EXT_CHANGE_NONE = ExtChange.none
 """No on-disk change detected (or the file vanished)."""
 
-comptime EXT_CHANGE_RELOADED = 1
+comptime EXT_CHANGE_RELOADED = ExtChange.reloaded
 """Buffer was clean; reloaded the new on-disk content verbatim."""
 
-comptime EXT_CHANGE_MERGED = 2
+comptime EXT_CHANGE_MERGED = ExtChange.merged
 """Buffer was dirty; 3-way merge against the previous baseline applied
 cleanly (no conflict regions)."""
 
-comptime EXT_CHANGE_CONFLICT = 3
+comptime EXT_CHANGE_CONFLICT = ExtChange.conflict
 """Buffer was dirty; merge produced conflicts. The buffer is left
 untouched; the structured merge regions are stashed in
 ``pending_merge_regions`` (``merge_pending`` set). The caller resolves
 them interactively via ``consume_merge_regions`` + a ``MergeView``."""
 
-comptime EXT_CHANGE_UNREADABLE = 4
+comptime EXT_CHANGE_UNREADABLE = ExtChange.unreadable
 """The file changed but can't be read. Nothing changes, and the stat isn't
 adopted, so the next check tries again."""
 
@@ -4635,7 +4646,7 @@ struct Editor(Copyable, Movable):
         self.refresh_highlights()
         return self.save()
 
-    def check_for_external_change(mut self) raises -> Int:
+    def check_for_external_change(mut self) raises -> ExtChange:
         """Re-stat the backing file and react to any out-of-band write.
 
         Returns one of the ``EXT_CHANGE_*`` codes:
@@ -4701,7 +4712,7 @@ struct Editor(Copyable, Movable):
                 self.disk_baseline = base
                 _ = self._reconcile_with_disk(info)
 
-    def _reconcile_with_disk(mut self, info: FileInfo) raises -> Int:
+    def _reconcile_with_disk(mut self, info: FileInfo) raises -> ExtChange:
         """Bring the buffer up to date with the on-disk file whose stat is
         ``info``: reload when clean, 3-way merge when dirty. Returns the
         ``EXT_CHANGE_*`` outcome; see ``check_for_external_change``."""

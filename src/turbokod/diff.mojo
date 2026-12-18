@@ -35,14 +35,24 @@ struct DiffOp(ImplicitlyCopyable, Movable):
     ``a_index`` / ``b_index`` are line indices into the inputs (-1 when not
     applicable, e.g. ``b_index`` for a delete).
     """
-    var kind: Int
+    var kind: DiffOpKind
     var a_index: Int
     var b_index: Int
 
 
-comptime OP_EQUAL:  Int = 0
-comptime OP_DELETE: Int = 1
-comptime OP_INSERT: Int = 2
+enum DiffOpKind(ImplicitlyCopyable, Equatable, Writable):
+    """What a ``DiffOp`` does. Its own type, not an ``Int``: a ``DiffRow``
+    kind used to share the values (``OP_DELETE == DIFF_ROW_ADDED``), so
+    comparing one against the other compiled and meant the opposite."""
+
+    case equal
+    case delete
+    case insert
+
+
+comptime OP_EQUAL = DiffOpKind.equal
+comptime OP_DELETE = DiffOpKind.delete
+comptime OP_INSERT = DiffOpKind.insert
 
 
 comptime _DIFF_MAX_D = 2000
@@ -194,9 +204,15 @@ def _myers(
 # Row kinds for ``build_diff_rows``. The crucial distinction for the review
 # editor: a REMOVED row exists only in the *before* file, so it has no
 # after-file line number — it must render with a blank line-number gutter.
-comptime DIFF_ROW_CONTEXT: Int = 0   # unchanged: carries its after-file number
-comptime DIFF_ROW_ADDED:   Int = 1   # new line: carries its after-file number
-comptime DIFF_ROW_REMOVED: Int = 2   # deleted line: NO after-file number
+enum DiffRowKind(ImplicitlyCopyable, Equatable, Writable):
+    case context  # unchanged: carries its after-file number
+    case added    # new line: carries its after-file number
+    case removed  # deleted line: NO after-file number
+
+
+comptime DIFF_ROW_CONTEXT = DiffRowKind.context
+comptime DIFF_ROW_ADDED = DiffRowKind.added
+comptime DIFF_ROW_REMOVED = DiffRowKind.removed
 
 
 @fieldwise_init
@@ -214,7 +230,7 @@ struct DiffRow(ImplicitlyCopyable, Movable):
     """
     var after_row: Int
     var text: String
-    var kind: Int
+    var kind: DiffRowKind
     var src_row: Int
 
 
@@ -335,12 +351,15 @@ def intraline_ranges(
     ref b_off = bo[1]
     var ops = diff_lines(a_cp, b_cp)
     for i in range(len(ops)):
-        if ops[i].kind == OP_DELETE:
-            var k = ops[i].a_index
-            _push_merged(old_out, a_off[k], a_off[k + 1])
-        elif ops[i].kind == OP_INSERT:
-            var k = ops[i].b_index
-            _push_merged(new_out, b_off[k], b_off[k + 1])
+        match ops[i].kind:
+            case .delete:
+                var k = ops[i].a_index
+                _push_merged(old_out, a_off[k], a_off[k + 1])
+            case .insert:
+                var k = ops[i].b_index
+                _push_merged(new_out, b_off[k], b_off[k + 1])
+            case .equal:
+                pass
 
 
 def _push_merged(mut out: List[Tuple[Int, Int]], lo: Int, hi: Int):
@@ -657,7 +676,7 @@ def unified_diff(
         # Extend forward, swallowing runs of equals shorter than 2*context.
         var hunk_end = i + 1
         while hunk_end < n:
-            if ops[hunk_end].kind != 0:
+            if ops[hunk_end].kind != OP_EQUAL:
                 hunk_end += 1
                 continue
             var run_start = hunk_end
@@ -678,21 +697,22 @@ def unified_diff(
         var b_count = 0
         for j in range(hunk_start, hunk_end):
             var op = ops[j]
-            if op.kind == OP_EQUAL:
-                if a_first < 0:
-                    a_first = op.a_index
-                if b_first < 0:
-                    b_first = op.b_index
-                a_count += 1
-                b_count += 1
-            elif op.kind == OP_DELETE:
-                if a_first < 0:
-                    a_first = op.a_index
-                a_count += 1
-            else:
-                if b_first < 0:
-                    b_first = op.b_index
-                b_count += 1
+            match op.kind:
+                case .equal:
+                    if a_first < 0:
+                        a_first = op.a_index
+                    if b_first < 0:
+                        b_first = op.b_index
+                    a_count += 1
+                    b_count += 1
+                case .delete:
+                    if a_first < 0:
+                        a_first = op.a_index
+                    a_count += 1
+                case .insert:
+                    if b_first < 0:
+                        b_first = op.b_index
+                    b_count += 1
         if a_first < 0:
             a_first = 0
         if b_first < 0:
@@ -711,7 +731,7 @@ def unified_diff(
                 j += 1
                 continue
             var run_end = j
-            while run_end < hunk_end and ops[run_end].kind != 0:
+            while run_end < hunk_end and ops[run_end].kind != OP_EQUAL:
                 run_end += 1
             for k in range(j, run_end):
                 if ops[k].kind == OP_DELETE:
@@ -956,7 +976,7 @@ def _append_range(
 
 def _equal_match_map(ops: List[DiffOp], a_len: Int) -> List[Int]:
     """For each index ``i`` in the ``a`` input of a Myers diff, return
-    the matching index in ``b`` (when ``ops`` contains a kind==0 op for
+    the matching index in ``b`` (when ``ops`` contains an ``OP_EQUAL`` op for
     ``a_index == i``), else -1."""
     var out = List[Int]()
     for _ in range(a_len):

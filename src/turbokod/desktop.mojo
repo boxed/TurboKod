@@ -178,7 +178,7 @@ from .dap_dispatch import (
     DapVariable,
 )
 from .debug_pane import (
-    DEBUG_PANE_CLOSE, DebugPane,
+    DEBUG_PANE_CLOSE, DebugPane, PaneOut,
     PANE_MODE_DEBUG, PANE_MODE_RUN, PANE_ROW_WATCH,
 )
 from .debugger_config import (
@@ -13973,7 +13973,7 @@ struct Desktop(Movable):
         # because no response ever lands.
         var err = self.dap.drain_stderr()
         if len(err.as_bytes()) > 0:
-            self.debug_pane.append_output(err, UInt8(1))  # PANE_OUT_STDERR
+            self.debug_pane.append_output(err, .stderr)
         # Terminated, or ``continued`` (Continue / Step*): the program
         # is running again (or gone) so the previous stack/locals/watches
         # are stale. Their rows carry frame ids and variables_references
@@ -14647,18 +14647,18 @@ struct Desktop(Movable):
         context (so the adapter allows the same side-effecting
         expressions a real REPL would). The result is appended later by
         ``_fold_watch_results`` once the adapter answers."""
-        self.debug_pane.append_output(String(">>> ") + expr, UInt8(2))
+        self.debug_pane.append_output(String(">>> ") + expr, .console)
         if not self.dap.is_stopped():
             self.debug_pane.append_output(
                 String("(not paused — evaluate is only available at a breakpoint)\n"),
-                UInt8(1),
+                .stderr,
             )
             return
         if not self.dap.request_evaluate(
             expr^, self._dap_current_frame_id, String("repl"),
         ):
             self.debug_pane.append_output(
-                String("(evaluate request failed)\n"), UInt8(1),
+                String("(evaluate request failed)\n"), .stderr,
             )
 
     def _refresh_watches(mut self):
@@ -14690,10 +14690,10 @@ struct Desktop(Movable):
             if ev.context == String("repl"):
                 if ev.is_error:
                     self.debug_pane.append_output(
-                        ev.value + String("\n"), UInt8(1),
+                        ev.value + String("\n"), .stderr,
                     )
                 else:
-                    self.debug_pane.append_output(ev.value, UInt8(2))
+                    self.debug_pane.append_output(ev.value, .console)
                 continue
             for k in range(len(self._dap_watch_exprs)):
                 if self._dap_watch_exprs[k] == e:
@@ -14802,7 +14802,7 @@ struct Desktop(Movable):
         if self.dap.is_active() or self.dap.is_failed():
             # Skip the rebuild while nothing ``status_summary`` reads
             # changed and the slot is still ours (this runs every tick).
-            var key = fnv_int(fnv_start(), Int(self.dap.state))
+            var key = fnv_str(fnv_start(), self.dap.state.name())
             key = fnv_int(key, 1 if self.dap.is_stopped() else 0)
             key = fnv_str(key, self.dap.adapter_name)
             key = fnv_str(key, self.dap.failure_reason)
@@ -15292,7 +15292,7 @@ struct Desktop(Movable):
         # not the source config strings).
         self.debug_pane.append_output(
             String("$ ") + run_display_line(program, target.args, target.env),
-            UInt8(2),  # PANE_OUT_CONSOLE
+            .console,
         )
         var args = target.args.copy()
         var term = self._bottom_pane_term_size()
@@ -15610,9 +15610,9 @@ struct Desktop(Movable):
             return
         var out = drain_run_output(self.run_session)
         if len(out.stdout.as_bytes()) > 0:
-            self.debug_pane.append_output(out.stdout, UInt8(0))  # PANE_OUT_STDOUT
+            self.debug_pane.append_output(out.stdout, .stdout)
         if len(out.stderr.as_bytes()) > 0:
-            self.debug_pane.append_output(out.stderr, UInt8(1))  # PANE_OUT_STDERR
+            self.debug_pane.append_output(out.stderr, .stderr)
         if poll_run_exit(self.run_session):
             var name = self.run_session.target_name
             var code = self.run_session.exit_code
@@ -15620,7 +15620,7 @@ struct Desktop(Movable):
             self.debug_pane.append_output(
                 String("[") + name + String(" exited with ")
                     + String(code) + String("]"),
-                UInt8(2),  # PANE_OUT_CONSOLE
+                .console,
             )
             self._say_exit(name, String(code))
             # Pin the output pane open until the user dismisses it —
@@ -17804,7 +17804,7 @@ struct Desktop(Movable):
             return False
         self.debug_pane.append_output(
             String("$ ") + String(" ").join(self.dap.spawn_argv),
-            UInt8(2),  # PANE_OUT_CONSOLE
+            .console,
         )
         return True
 
@@ -20386,16 +20386,16 @@ def _is_falsy_value(value: String) -> Bool:
     return False
 
 
-def _category_to_pane(category: String) -> UInt8:
+def _category_to_pane(category: String) -> PaneOut:
     """Map a DAP ``output`` event's category string to the pane's
     output-attr enum. ``stderr`` lights the row red; ``console`` (and
     ``important``) get a dim color so the user can tell adapter chatter
     apart from program output. Anything unknown defaults to stdout."""
     if category == String("stderr"):
-        return UInt8(1)   # PANE_OUT_STDERR
+        return .stderr
     if category == String("console") or category == String("important"):
-        return UInt8(2)   # PANE_OUT_CONSOLE
-    return UInt8(0)       # PANE_OUT_STDOUT
+        return .console
+    return .stdout
 
 
 def _sibling_path(path: String, name: String) -> String:

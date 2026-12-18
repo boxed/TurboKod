@@ -50,21 +50,52 @@ from .capped_text import CappedText
 
 # --- state machine --------------------------------------------------------
 
-comptime _STATE_NOT_STARTED  = UInt8(0)
-comptime _STATE_INITIALIZING = UInt8(1)
-"""Sent ``initialize``, waiting for the response."""
-comptime _STATE_LAUNCHING    = UInt8(2)
-"""Got ``initialize`` response, sent ``launch`` / ``attach``, waiting
-for the ``initialized`` event so we can configure breakpoints."""
-comptime _STATE_CONFIGURING  = UInt8(3)
-"""Got ``initialized`` event, sent ``setBreakpoints`` + ``configurationDone``,
-waiting for that response."""
-comptime _STATE_RUNNING      = UInt8(4)
-"""Configuration done — the debuggee is running. ``is_stopped`` flips
-true while a ``stopped`` event is unacknowledged."""
-comptime _STATE_TERMINATED   = UInt8(5)
-"""Adapter signaled session end."""
-comptime _STATE_FAILED       = UInt8(6)
+enum DapState(ImplicitlyCopyable, Equatable, Writable):
+    """Where a debug adapter session is."""
+
+    case not_started
+    case initializing
+    """Sent ``initialize``, waiting for the response."""
+    case launching
+    """Got ``initialize`` response, sent ``launch`` / ``attach``, waiting
+    for the ``initialized`` event so we can configure breakpoints."""
+    case configuring
+    """Got ``initialized`` event, sent ``setBreakpoints`` +
+    ``configurationDone``, waiting for that response."""
+    case running
+    """Configuration done — the debuggee is running. ``is_stopped`` flips
+    true while a ``stopped`` event is unacknowledged."""
+    case terminated
+    """Adapter signaled session end."""
+    case failed
+
+    def name(self) -> String:
+        """Used in failure messages, so ``adapter unresponsive for 15s in
+        initializing`` reads cleanly."""
+        match self:
+            case .not_started:
+                return String("not_started")
+            case .initializing:
+                return String("initializing")
+            case .launching:
+                return String("launching")
+            case .configuring:
+                return String("configuring")
+            case .running:
+                return String("running")
+            case .terminated:
+                return String("terminated")
+            case .failed:
+                return String("failed")
+
+
+comptime _STATE_NOT_STARTED = DapState.not_started
+comptime _STATE_INITIALIZING = DapState.initializing
+comptime _STATE_LAUNCHING = DapState.launching
+comptime _STATE_CONFIGURING = DapState.configuring
+comptime _STATE_RUNNING = DapState.running
+comptime _STATE_TERMINATED = DapState.terminated
+comptime _STATE_FAILED = DapState.failed
 
 
 # --- surfaced data --------------------------------------------------------
@@ -396,7 +427,7 @@ struct SubprocessAttach(Copyable, Movable):
     var client: DapClient
     var sub_process_id: Int
     var name: String
-    var state: UInt8                 # _STATE_NOT_STARTED while idle, then _INITIALIZING / _LAUNCHING / _CONFIGURING / _RUNNING / _TERMINATED / _FAILED
+    var state: DapState  # not_started while idle
     var inflight_initialize: Int
     var inflight_attach: Int
     var inflight_config_done: Int
@@ -448,7 +479,7 @@ struct DapManager(Copyable, Movable):
     """
 
     var client: DapClient
-    var state: UInt8
+    var state: DapState
     var failure_reason: String
     var adapter_name: String   # e.g. "debugpy", surfaced in status bar
     var language_id: String
@@ -743,21 +774,20 @@ struct DapManager(Copyable, Movable):
 
     def status_summary(self) -> String:
         """Short label suitable for the status bar."""
-        if self.state == _STATE_NOT_STARTED:
-            return String("DAP: idle")
-        if self.state == _STATE_FAILED:
-            return String("DAP: failed — ") + self.failure_reason
-        if self.state == _STATE_TERMINATED:
-            return String("DAP: terminated")
-        if self.state == _STATE_INITIALIZING:
-            return String("DAP[") + self.adapter_name + String("]: initializing")
-        if self.state == _STATE_LAUNCHING:
-            return String("DAP[") + self.adapter_name + String("]: launching")
-        if self.state == _STATE_CONFIGURING:
-            return String("DAP[") + self.adapter_name + String("]: configuring")
-        if self._is_stopped:
-            return String("DAP[") + self.adapter_name + String("]: stopped")
-        return String("DAP[") + self.adapter_name + String("]: running")
+        var tag = String("DAP[") + self.adapter_name + String("]: ")
+        match self.state:
+            case .not_started:
+                return String("DAP: idle")
+            case .failed:
+                return String("DAP: failed — ") + self.failure_reason
+            case .terminated:
+                return String("DAP: terminated")
+            case .initializing | .launching | .configuring:
+                return tag + self.state.name()
+            case .running:
+                if self._is_stopped:
+                    return tag + String("stopped")
+                return tag + String("running")
 
     # --- session lifecycle -----------------------------------------------
 
@@ -1701,7 +1731,7 @@ struct DapManager(Copyable, Movable):
         if now - self._last_heartbeat_ms >= 1000:
             self._last_heartbeat_ms = now
             self.client.process.trace(
-                String("heartbeat state=") + _state_name(self.state)
+                String("heartbeat state=") + self.state.name()
                 + String(" buf=")
                 + String(len(self.client.process._read_buffer))
                 + String("B")
@@ -1717,7 +1747,7 @@ struct DapManager(Copyable, Movable):
                 or self.state == _STATE_CONFIGURING:
             var elapsed = monotonic_ms() - self._state_entered_ms
             if elapsed > 15000:
-                var prior = _state_name(self.state)
+                var prior = self.state.name()
                 self._fail(String("adapter unresponsive for 15s in ") + prior)
                 return
         var i = 0
@@ -2560,25 +2590,6 @@ def _last_nonempty_line(text: String) -> String:
     while start > 0 and b[start - 1] != 0x0A:
         start -= 1
     return String(StringSpan(unsafe_from_utf8=b[start:end]))
-
-
-def _state_name(state: UInt8) -> String:
-    """Human-readable name for a state constant. Used in failure
-    messages so ``adapter unresponsive for 15s in initializing`` reads
-    cleanly without the caller knowing the comptime constants."""
-    if state == _STATE_NOT_STARTED:
-        return String("not_started")
-    if state == _STATE_INITIALIZING:
-        return String("initializing")
-    if state == _STATE_LAUNCHING:
-        return String("launching")
-    if state == _STATE_CONFIGURING:
-        return String("configuring")
-    if state == _STATE_RUNNING:
-        return String("running")
-    if state == _STATE_TERMINATED:
-        return String("terminated")
-    return String("failed")
 
 
 def _default_exception_filters() -> List[String]:

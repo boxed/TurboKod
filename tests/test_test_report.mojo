@@ -419,15 +419,15 @@ def test_results_view_leaves_its_regions_to_a_host_that_draws() raises:
     var grid = Canvas(80, 12)
     grid.host_widgets = True
     v.paint(grid, Point(0, 0), False, True, True, 1)
-    var kinds = List[Int]()
+    var kinds = List[String]()
     for i in range(len(grid.host_items)):
-        kinds.append(Int(grid.host_items[i].kind))
+        kinds.append(grid.host_items[i].kind.name())
         if grid.host_items[i].kind != HOST_SPLIT:
             assert_equal(grid.host_items[i].tag, 3)
-    assert_true(Int(HOST_TEST_HEADER) in kinds)
-    assert_true(Int(HOST_TEST_LIST) in kinds)
-    assert_true(Int(HOST_TEST_DETAIL) in kinds)
-    assert_true(Int(HOST_SPLIT) in kinds)
+    assert_true(HOST_TEST_HEADER.name() in kinds)
+    assert_true(HOST_TEST_LIST.name() in kinds)
+    assert_true(HOST_TEST_DETAIL.name() in kinds)
+    assert_true(HOST_SPLIT.name() in kinds)
     assert_false("t.py::b" in _row(grid, 2))
     assert_false("█" in _row(grid, 0))
 

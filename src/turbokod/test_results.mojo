@@ -41,6 +41,7 @@ from std.collections.optional import Optional
 
 from .canvas import (
     Canvas, HOST_TEST_DETAIL, HOST_TEST_HEADER, HOST_TEST_LIST, HostItem,
+    HostKind,
     SCALE_ONE,
 )
 from .json import JsonValue, json_array, json_bool, json_int, json_object, json_str
@@ -376,7 +377,7 @@ struct TestResultsView(Copyable, Movable):
         if not halves[1].is_empty():
             self._host_region(grid, HOST_TEST_DETAIL, halves[1])
 
-    def _host_region(self, mut grid: Canvas, kind: UInt8, r: Rect):
+    def _host_region(self, mut grid: Canvas, kind: HostKind, r: Rect):
         grid.add_host_item(HostItem(
             kind, (r.a.x - grid.origin.x) * SCALE_ONE,
             (r.a.y - grid.origin.y) * SCALE_ONE,

@@ -94,7 +94,7 @@ from support import (
 
 def test_claude_detect_empty_buffer_returns_none() raises:
     var lines = List[String]()
-    assert_equal(Int(detect_claude_state(lines)), Int(CLAUDE_NONE))
+    assert_equal(detect_claude_state(lines), CLAUDE_NONE)
 
 
 def test_claude_detect_plain_shell_output_returns_none() raises:
@@ -103,7 +103,7 @@ def test_claude_detect_plain_shell_output_returns_none() raises:
     lines.append(String("foo.txt   bar.txt"))
     lines.append(String("$ git status"))
     lines.append(String("On branch main"))
-    assert_equal(Int(detect_claude_state(lines)), Int(CLAUDE_NONE))
+    assert_equal(detect_claude_state(lines), CLAUDE_NONE)
 
 
 def test_claude_detect_spinner_row_returns_working() raises:
@@ -112,7 +112,7 @@ def test_claude_detect_spinner_row_returns_working() raises:
     lines.append(
         String("✻ Synthesizing… (5s · esc to interrupt · ctrl+t to show todos)")
     )
-    assert_equal(Int(detect_claude_state(lines)), Int(CLAUDE_WORKING))
+    assert_equal(detect_claude_state(lines), CLAUDE_WORKING)
 
 
 def test_claude_detect_spinner_small_dot_frame_returns_working() raises:
@@ -122,7 +122,7 @@ def test_claude_detect_spinner_small_dot_frame_returns_working() raises:
     var lines = List[String]()
     lines.append(String("> investigate this bug"))
     lines.append(String("· Hatching… (3s)"))
-    assert_equal(Int(detect_claude_state(lines)), Int(CLAUDE_WORKING))
+    assert_equal(detect_claude_state(lines), CLAUDE_WORKING)
 
 
 def test_claude_detect_spinner_other_glyph_frames_return_working() raises:
@@ -142,7 +142,7 @@ def test_claude_detect_spinner_other_glyph_frames_return_working() raises:
         lines.append(String("> some prompt"))
         lines.append(glyphs[i] + String(" Thinking… (2s · esc to interrupt)"))
         assert_equal(
-            Int(detect_claude_state(lines)), Int(CLAUDE_WORKING)
+            detect_claude_state(lines), CLAUDE_WORKING
         )
 
 
@@ -155,7 +155,7 @@ def test_claude_detect_spinner_glyph_in_welcome_banner_is_not_working() raises:
     lines.append(String("✻ Welcome to Claude Code!"))
     lines.append(String("  /help for help, /status for your current setup"))
     lines.append(String("  cwd: /Users/dev/proj"))
-    assert_equal(Int(detect_claude_state(lines)), Int(CLAUDE_CLEAN))
+    assert_equal(detect_claude_state(lines), CLAUDE_CLEAN)
 
 
 def test_claude_detect_mascot_version_banner_returns_clean() raises:
@@ -167,7 +167,7 @@ def test_claude_detect_mascot_version_banner_returns_clean() raises:
     lines.append(String("▗ ▗   ▖ ▖  Claude Code v2.1.140"))
     lines.append(String("           Opus 4.7 (1M context) · Claude Max"))
     lines.append(String("  ▘▘ ▝▝    ~/Projects/turbokod"))
-    assert_equal(Int(detect_claude_state(lines)), Int(CLAUDE_CLEAN))
+    assert_equal(detect_claude_state(lines), CLAUDE_CLEAN)
 
 
 def test_claude_detect_mascot_banner_with_prompt_below_returns_clean() raises:
@@ -187,7 +187,7 @@ def test_claude_detect_mascot_banner_with_prompt_below_returns_clean() raises:
     # Both ``claude code v`` (clean) and ``? for shortcuts`` (waiting)
     # are in the tail. Clean wins per the documented priority — the
     # mascot is the dominant visual element.
-    assert_equal(Int(detect_claude_state(lines)), Int(CLAUDE_CLEAN))
+    assert_equal(detect_claude_state(lines), CLAUDE_CLEAN)
 
 
 def test_claude_detect_idle_prompt_returns_waiting() raises:
@@ -196,7 +196,7 @@ def test_claude_detect_idle_prompt_returns_waiting() raises:
     lines.append(String("│ >                                       │"))
     lines.append(String("╰─────────────────────────────────────────╯"))
     lines.append(String("  ? for shortcuts"))
-    assert_equal(Int(detect_claude_state(lines)), Int(CLAUDE_WAITING))
+    assert_equal(detect_claude_state(lines), CLAUDE_WAITING)
 
 
 def test_claude_detect_working_wins_over_waiting() raises:
@@ -209,7 +209,7 @@ def test_claude_detect_working_wins_over_waiting() raises:
     lines.append(
         String("✻ Hatching… (1s · esc to interrupt · ctrl+r to expand)")
     )
-    assert_equal(Int(detect_claude_state(lines)), Int(CLAUDE_WORKING))
+    assert_equal(detect_claude_state(lines), CLAUDE_WORKING)
 
 
 def test_claude_detect_generic_marker_returns_active() raises:
@@ -220,7 +220,7 @@ def test_claude_detect_generic_marker_returns_active() raises:
     var lines = List[String]()
     lines.append(String("● Done thinking about the layout."))
     lines.append(String("✻ Some Claude row without other markers"))
-    assert_equal(Int(detect_claude_state(lines)), Int(CLAUDE_ACTIVE))
+    assert_equal(detect_claude_state(lines), CLAUDE_ACTIVE)
 
 
 def test_claude_detect_marker_outside_tail_window_is_ignored() raises:
@@ -230,7 +230,7 @@ def test_claude_detect_marker_outside_tail_window_is_ignored() raises:
     lines.append(String("✻ Welcome to Claude Code!"))
     for _ in range(30):
         lines.append(String("$ echo plain shell output"))
-    assert_equal(Int(detect_claude_state(lines)), Int(CLAUDE_NONE))
+    assert_equal(detect_claude_state(lines), CLAUDE_NONE)
 
 
 def test_claude_detect_finds_marker_inside_ansi_wrapped_line() raises:
@@ -240,7 +240,7 @@ def test_claude_detect_finds_marker_inside_ansi_wrapped_line() raises:
     var lines = List[String]()
     var wrapped = String("\x1b[2m✻ Hatching… (3s · esc to interrupt)\x1b[0m")
     lines.append(wrapped)
-    assert_equal(Int(detect_claude_state(lines)), Int(CLAUDE_WORKING))
+    assert_equal(detect_claude_state(lines), CLAUDE_WORKING)
 
 
 def test_claude_state_label_round_trip() raises:
