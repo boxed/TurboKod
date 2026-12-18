@@ -1856,16 +1856,15 @@ struct Desktop(Movable):
     when the app isn't frontmost, bounces the Dock icon and bumps the
     badge; the terminal frontend currently ignores them."""
     var panel_focus_request: Bool
-    """One-shot: the user just explicitly opened a new terminal pane
-    (File → New terminal pane / Cmd+Shift+T), so keyboard focus should
-    land on it. The docked frontends already route keys to the focused
-    pane in-process; this flag only matters when the tool panels float
-    on the macOS host's separate window (``EDGE_FLOAT``), where the
-    auto-show poll deliberately ``orderFront``s without ``makeKey`` so a
+    """One-shot: a pane that floats on the macOS host's panels window
+    (``EDGE_FLOAT``) was just given the keyboard on purpose (a new
+    terminal, Tasks, …), so the host makes that window key. The auto-show
+    poll deliberately ``orderFront``s without ``makeKey`` so a
     passively-reopened pane (e.g. tests spawning the debug pane) doesn't
-    yank focus. An *explicit* new terminal does want focus, so the host
-    drains this via ``consume_panel_focus_request`` and makes the panel
-    window key. The terminal frontend never reads it."""
+    yank focus. Set only for a floating pane (``_key_window_for_pane``):
+    keying the panels' window for a docked one dropped what was typed
+    next. The host drains it via ``consume_panel_focus_request``; the
+    terminal frontend never reads it."""
     var panel_front_request: Bool
     """One-shot: a tool pane was just (re)activated by an explicit user
     action that should *surface* the panel window but **not** steal
@@ -11201,11 +11200,9 @@ struct Desktop(Movable):
             )
             self.project_find.close()
             self._focus_dock(DOCK_FIND_RESULTS_PANE)
-            # When the panels float on the host's own window, the
-            # auto-show poll only ``orderFront``s the (now non-empty)
-            # panel window — this one-shot makes it key so the docked
-            # results are immediately navigable. See ``panel_focus_request``.
-            self.panel_focus_request = True
+            self._key_window_for_pane(
+                self._is_floating(self.find_results_pane.dock),
+            )
         elif self.project_find.do_replace:
             # Replace All: swap ``query`` → ``replace`` in the files the
             # search finds (the streamed result list was the live
@@ -14538,6 +14535,21 @@ struct Desktop(Movable):
         self.main_focus_request = False
         return req
 
+    def _key_window_for_pane(mut self, floating: Bool):
+        """A pane was just given the keyboard on purpose (a new terminal,
+        Tasks, results sent to the panel): make the window it is in key.
+        That is the floating panels' window only when the pane floats in
+        it (``panel_focus_request``, since in-core focus can't make a host
+        window key). For a docked pane it is the project window, taken
+        back from the panels' window if that had it: keyed for a docked
+        pane, the panels' window had no pane with the keyboard, so what
+        the user typed next was dropped."""
+        if floating:
+            self.panel_focus_request = True
+        elif self.panels_window_key:
+            self.panels_window_key = False
+            self.main_focus_request = True
+
     def _focus_dock(mut self, kind: UInt8, idx: Int = 0):
         """Single source of truth for which docked pane owns keyboard
         focus. Sets the matching pane's ``focused`` flag and clears
@@ -14829,7 +14841,7 @@ struct Desktop(Movable):
             self._tasks_poll_ms = 0
             self._refresh_task_rows()
         self._focus_dock(DOCK_TASKS_PANE)
-        self.panel_focus_request = True
+        self._key_window_for_pane(self._is_floating(self.tasks_pane.dock))
 
     def open_new_task_dialog(mut self):
         if not self.project:
@@ -14985,12 +14997,9 @@ struct Desktop(Movable):
         )
         # Opened once docked: a new tmux session records the placement.
         self.terminal_panes[len(self.terminal_panes) - 1].open()
-        self._focus_dock(DOCK_TERMINAL, len(self.terminal_panes) - 1)
-        # When the panels float on the host's own window, in-process
-        # focus isn't enough — ask the host to make that window key so
-        # the new shell is typeable without a click. See
-        # ``panel_focus_request``.
-        self.panel_focus_request = True
+        var at = len(self.terminal_panes) - 1
+        self._focus_dock(DOCK_TERMINAL, at)
+        self._key_window_for_pane(self._is_floating(self.terminal_panes[at].dock))
 
     def _debug_pane_commands_state(self) -> Int:
         """Which strip ``_build_debug_pane_commands`` builds: a code per
@@ -19567,7 +19576,9 @@ struct Desktop(Movable):
             if self.terminal_panes[target].dock.is_minimized():
                 self.terminal_panes[target].dock.set_state(PANEL_STATE_NORMAL)
             self._focus_dock(DOCK_TERMINAL, target)
-            self.panel_focus_request = True
+            self._key_window_for_pane(
+                self._is_floating(self.terminal_panes[target].dock),
+            )
         self.terminal_panes[target].send_to_claude(text + String(" "))
 
     def _on_gutter_menu_action(

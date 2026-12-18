@@ -9,7 +9,7 @@ from turbokod.canvas import Canvas
 from turbokod.spell_menu import spell_menu_items
 from turbokod.colors import default_attr
 from turbokod.desktop import (
-    APP_SETTINGS, DOCK_DEBUG_PANE, Desktop, PROJECT_SETTINGS, EDITOR_FIND, EDITOR_GOTO,
+    APP_SETTINGS, DOCK_DEBUG_PANE, DOCK_FIND_RESULTS_PANE, DOCK_TASKS_PANE, Desktop, PROJECT_SETTINGS, EDITOR_FIND, EDITOR_GOTO,
     EDITOR_UNDO,
     EDITOR_REPLACE, GIT_LOCAL_CHANGES, VIEW_CLASSIC_UI, VIEW_NATIVE_UI, VIEW_PLATINUM_UI,
     synth_key_action,
@@ -35,7 +35,7 @@ from turbokod.context_menu import (
 )
 from turbokod.anchored_menu import AnchoredMenu, NativeMenuItem
 from turbokod.geometry import Point, Rect
-from turbokod.window import Window
+from turbokod.window import EDGE_FLOAT, EDGE_LEFT, Window
 from turbokod.dap_dispatch import DapStackFrame, DapVariable
 from turbokod.file_io import write_file
 from turbokod.posix import sleep_ms
@@ -387,7 +387,9 @@ def test_native_project_find_fields_and_toggles_rerun_the_search() raises:
     assert_equal(len(d.find_results_pane.matches), 1)
     assert_equal(d.find_results_pane.matches[0].rel, String("a.txt"))
     assert_equal(d.find_results_pane.matches[0].line_no, 3)
-    assert_true(d.panel_focus_request)
+    assert_equal(d.key_target().kind, DOCK_FIND_RESULTS_PANE)
+    # Docked, so the floating panels' window isn't made key.
+    assert_false(d.panel_focus_request)
 
 
 def test_welcome_choices_apply_live_and_finish_once() raises:
@@ -1303,6 +1305,29 @@ def test_menu_replayed_word_left_goes_to_a_focused_terminal() raises:
     d.terminal_panes[0].focused = False
     _ = d.dispatch_action(synth_key_action(KEY_LEFT, MOD_ALT), _SCREEN)
     assert_equal(d.windows.windows[0].editor.selections[0].col, 6)
+    d.shutdown()
+
+
+def test_a_docked_pane_given_the_keyboard_keys_the_project_window() raises:
+    """A pane given the keyboard on purpose (Tasks here; a new terminal
+    goes the same way) makes the window it is in key. Docked, with the
+    floating panels' window key, that is the project window: keying the
+    panels' window instead (as it once did) left the keys with no pane
+    there to take them, and they were dropped."""
+    var d = _native_desktop(String("x"))
+    d.float_allowed = True
+    d.tasks_pane.dock.set_edge(EDGE_LEFT)
+    d.panels_window_key = True
+    d.toggle_tasks_pane()
+    assert_false(d.consume_panel_focus_request())
+    assert_true(d.consume_main_focus_request())
+    assert_equal(d.key_target().kind, DOCK_TASKS_PANE)
+    # Floating, the panels' window is the one to key.
+    d.toggle_tasks_pane()
+    d.tasks_pane.dock.set_edge(EDGE_FLOAT)
+    d.toggle_tasks_pane()
+    assert_true(d.consume_panel_focus_request())
+    assert_false(d.consume_main_focus_request())
     d.shutdown()
 
 
