@@ -8,7 +8,6 @@ and ``scripts/run_tests.sh`` runs every suite.
 from std.ffi import external_call
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
 from turbokod.desktop import Desktop, EDITOR_DUPLICATE, _duplicate_name
-from turbokod.diff import REGION_CONFLICT
 from turbokod.editor import (
     EXT_CHANGE_CONFLICT, EXT_CHANGE_MERGED, EXT_CHANGE_NONE,
     EXT_CHANGE_RELOADED, Caret, Editor
@@ -331,14 +330,12 @@ def test_editor_external_change_conflict_stashes_regions() raises:
     var saw_ours = False
     var saw_theirs = False
     for i in range(len(regions)):
-        if regions[i].kind == REGION_CONFLICT:
+        if case .conflict(ref ours, ref theirs, _) = regions[i]:
             nconf += 1
-            for j in range(len(regions[i].ours_lines)):
-                if regions[i].ours_lines[j] == String("OURS"):
-                    saw_ours = True
-            for j in range(len(regions[i].theirs_lines)):
-                if regions[i].theirs_lines[j] == String("THEIRS"):
-                    saw_theirs = True
+            if String("OURS") in ours:
+                saw_ours = True
+            if String("THEIRS") in theirs:
+                saw_theirs = True
     assert_equal(nconf, 1)
     assert_true(saw_ours)
     assert_true(saw_theirs)

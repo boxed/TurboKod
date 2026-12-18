@@ -945,26 +945,23 @@ struct MergeResult(Copyable, Movable):
     var first_conflict_row: Int
 
 
-comptime REGION_STABLE   = 0
-comptime REGION_CONFLICT = 1
-
-
-@fieldwise_init
-struct MergeRegion(Copyable, Movable):
+union MergeRegion(Copyable):
     """One run in a structured 3-way merge (see ``diff3_regions``).
 
-    ``REGION_STABLE``: ``lines`` holds the agreed (auto-merged) text;
-    the ours/theirs/base fields are empty. ``REGION_CONFLICT``:
-    ``ours_lines`` and ``theirs_lines`` are the two competing versions
-    of the chunk, ``base_lines`` the common-ancestor slice. This struct
-    is UI-state-free — no resolution choice lives here; that's the
-    ``MergeView``'s job.
-    """
-    var kind: Int
-    var lines: List[String]
-    var ours_lines: List[String]
-    var theirs_lines: List[String]
-    var base_lines: List[String]
+    ``stable``: the agreed (auto-merged) lines. ``conflict``: the two
+    competing versions of the chunk (ours, theirs) and the
+    common-ancestor slice (base). This is UI-state-free — no resolution
+    choice lives here; that's the ``MergeView``'s job."""
+
+    case stable(List[String])
+    case conflict(List[String], List[String], List[String])
+
+    def is_conflict(self) -> Bool:
+        match self:
+            case .conflict(_, _, _):
+                return True
+            case .stable(_):
+                return False
 
 
 def _append_range(
@@ -1163,8 +1160,8 @@ def diff3_regions(
     Same anchor-walk as ``diff3_merge``, but instead of emitting
     ``<<<<<<<`` marker lines it returns a list of ``MergeRegion``s:
     agreed chunks (and the anchors between them) coalesce into
-    ``REGION_STABLE`` runs; a chunk that both sides changed differently
-    becomes a ``REGION_CONFLICT`` carrying the two competing slices and
+    ``stable`` runs; a chunk that both sides changed differently
+    becomes a ``conflict`` carrying the two competing slices and
     the base slice. Reassembling the stable runs with the *ours* (resp.
     *theirs*) slice of each conflict reproduces ``ours`` (resp.
     ``theirs``); the regression tests pin this to ``diff3_merge``.
@@ -1187,10 +1184,7 @@ def diff3_regions(
             # Genuine conflict — flush the pending stable run first so
             # region order matches document order.
             if len(pending) > 0:
-                out.append(MergeRegion(
-                    REGION_STABLE, pending^,
-                    List[String](), List[String](), List[String](),
-                ))
+                out.append(MergeRegion.stable(pending^))
                 pending = List[String]()
             var ours_slice = List[String]()
             _append_range(ours_slice, ours, r.o_lo, r.o_hi)
@@ -1198,16 +1192,12 @@ def diff3_regions(
             _append_range(theirs_slice, theirs, r.t_lo, r.t_hi)
             var base_slice = List[String]()
             _append_range(base_slice, base, r.b_lo, r.b_hi)
-            out.append(MergeRegion(
-                REGION_CONFLICT, List[String](),
+            out.append(MergeRegion.conflict(
                 ours_slice^, theirs_slice^, base_slice^,
             ))
         # The anchor line itself is agreed text.
         if r.anchor_line >= 0:
             pending.append(base[r.anchor_line])
     if len(pending) > 0:
-        out.append(MergeRegion(
-            REGION_STABLE, pending^,
-            List[String](), List[String](), List[String](),
-        ))
+        out.append(MergeRegion.stable(pending^))
     return out^

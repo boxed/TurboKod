@@ -32,7 +32,7 @@ from .painter import Painter
 from .colors import (
     Attr, BLACK, BLUE, CYAN, GREEN, LIGHT_GRAY, WHITE, YELLOW,
 )
-from .diff import MergeRegion, REGION_CONFLICT, REGION_STABLE
+from .diff import MergeRegion
 from .events import (
     Event, EVENT_KEY, EVENT_MOUSE, KEY_BACKSPACE, KEY_DOWN, KEY_END, KEY_ENTER,
     KEY_ESC, KEY_HOME, KEY_LEFT, KEY_PAGEDOWN, KEY_PAGEUP, KEY_RIGHT, KEY_TAB,
@@ -188,7 +188,7 @@ struct MergeView(Movable):
         self.conflict_count = 0
         var states = List[ConflictState]()
         for i in range(len(regions)):
-            if regions[i].kind == REGION_CONFLICT:
+            if regions[i].is_conflict():
                 self.conflict_count += 1
                 states.append(ConflictState(CHOICE_NONE, List[String]()))
         self.regions = regions^
@@ -263,15 +263,16 @@ struct MergeView(Movable):
     def _choice_lines(self, ri: Int, ci: Int) -> List[String]:
         """The lines conflict ``ci`` (region ``ri``) resolves to under its
         current choice. Unpicked resolves like LOCAL."""
-        ref reg = self.regions[ri]
         var ch = self.states[ci].choice
         if ch == CHOICE_EDIT:
             return self.states[ci].edited_lines.copy()
+        guard case .conflict(ref ours, ref theirs, _) = self.regions[ri] else:
+            return List[String]()
         if ch == CHOICE_DISK:
-            return reg.theirs_lines.copy()
-        var out = reg.ours_lines.copy()
+            return theirs.copy()
+        var out = ours.copy()
         if ch == CHOICE_BOTH:
-            out.extend(reg.theirs_lines.copy())
+            out.extend(theirs.copy())
         return out^
 
     def resolved_text(self) -> String:
@@ -281,11 +282,12 @@ struct MergeView(Movable):
         var out = List[String]()
         var ci = 0
         for ri in range(len(self.regions)):
-            if self.regions[ri].kind == REGION_STABLE:
-                out.extend(self.regions[ri].lines.copy())
-            else:
-                out.extend(self._choice_lines(ri, ci))
-                ci += 1
+            match self.regions[ri]:
+                case .stable(ref lines):
+                    out.extend(lines.copy())
+                case .conflict(_, _, _):
+                    out.extend(self._choice_lines(ri, ci))
+                    ci += 1
         var text = String("\n").join(out)
         return text^
 
@@ -303,34 +305,34 @@ struct MergeView(Movable):
         var rows = List[RenderRow]()
         var ci = 0
         for ri in range(len(self.regions)):
-            ref reg = self.regions[ri]
-            if reg.kind == REGION_STABLE:
-                for j in range(len(reg.lines)):
-                    rows.append(RenderRow(_ROW_TEXT, reg.lines[j], -1, -1))
-            else:
-                var st_choice = self.states[ci].choice
-                var hdr = String("── Conflict ") + String(ci + 1) \
-                    + String("/") + String(self.conflict_count) + String(" ──")
-                if st_choice != CHOICE_NONE:
-                    hdr += String("  ✓")
-                rows.append(RenderRow(_ROW_HEADER, hdr^, ci, -1))
-                if st_choice == CHOICE_EDIT:
-                    ref ed = self.states[ci].edited_lines
-                    if len(ed) == 0:
-                        rows.append(RenderRow(_ROW_EDIT, String(""), ci, 0))
+            match self.regions[ri]:
+                case .stable(ref lines):
+                    for j in range(len(lines)):
+                        rows.append(RenderRow(_ROW_TEXT, lines[j], -1, -1))
+                case .conflict(ref ours, ref theirs, _):
+                    var st_choice = self.states[ci].choice
+                    var hdr = String("── Conflict ") + String(ci + 1) \
+                        + String("/") + String(self.conflict_count) + String(" ──")
+                    if st_choice != CHOICE_NONE:
+                        hdr += String("  ✓")
+                    rows.append(RenderRow(_ROW_HEADER, hdr^, ci, -1))
+                    if st_choice == CHOICE_EDIT:
+                        ref ed = self.states[ci].edited_lines
+                        if len(ed) == 0:
+                            rows.append(RenderRow(_ROW_EDIT, String(""), ci, 0))
+                        else:
+                            for j in range(len(ed)):
+                                rows.append(RenderRow(_ROW_EDIT, ed[j], ci, j))
                     else:
-                        for j in range(len(ed)):
-                            rows.append(RenderRow(_ROW_EDIT, ed[j], ci, j))
-                else:
-                    rows.append(RenderRow(
-                        _ROW_LABEL, String("LOCAL (your edits):"), ci, -1))
-                    for j in range(len(reg.ours_lines)):
-                        rows.append(RenderRow(_ROW_LOCAL, reg.ours_lines[j], ci, -1))
-                    rows.append(RenderRow(_ROW_LABEL, String("ON DISK:"), ci, -1))
-                    for j in range(len(reg.theirs_lines)):
-                        rows.append(RenderRow(_ROW_DISK, reg.theirs_lines[j], ci, -1))
-                rows.append(RenderRow(_ROW_ACTIONBAR, String(""), ci, -1))
-                ci += 1
+                        rows.append(RenderRow(
+                            _ROW_LABEL, String("LOCAL (your edits):"), ci, -1))
+                        for j in range(len(ours)):
+                            rows.append(RenderRow(_ROW_LOCAL, ours[j], ci, -1))
+                        rows.append(RenderRow(_ROW_LABEL, String("ON DISK:"), ci, -1))
+                        for j in range(len(theirs)):
+                            rows.append(RenderRow(_ROW_DISK, theirs[j], ci, -1))
+                    rows.append(RenderRow(_ROW_ACTIONBAR, String(""), ci, -1))
+                    ci += 1
         return rows^
 
     def _action_spans(self, content_x: Int) -> List[_Span]:
@@ -550,7 +552,7 @@ struct MergeView(Movable):
     def _current_region_index(self) -> Int:
         var ci = 0
         for ri in range(len(self.regions)):
-            if self.regions[ri].kind == REGION_CONFLICT:
+            if self.regions[ri].is_conflict():
                 if ci == self.current:
                     return ri
                 ci += 1

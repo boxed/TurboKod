@@ -19,7 +19,7 @@ from turbokod.colors import (
 from turbokod.theme import built_in_themes
 from turbokod.diff import (
     OP_DELETE, OP_EQUAL, OP_INSERT, DIFF_ROW_ADDED, DIFF_ROW_CONTEXT, DIFF_ROW_REMOVED, DiffRow, MergeRegion,
-    REGION_CONFLICT, REGION_STABLE, build_diff_rows, diff3_merge,
+    build_diff_rows, diff3_merge,
     diff3_regions, diff_lines, diff_row_emphasis, diff_row_line_label,
     diff_row_partner, intraline_ranges, unified_diff
 )
@@ -119,7 +119,7 @@ def _lines_from(text: String) -> List[String]:
 def _conflict_count(regions: List[MergeRegion]) -> Int:
     var n = 0
     for i in range(len(regions)):
-        if regions[i].kind == REGION_CONFLICT:
+        if regions[i].is_conflict():
             n += 1
     return n
 
@@ -441,9 +441,9 @@ def test_diff3_regions_all_stable_when_only_ours_changed() raises:
     # Reassemble the stable text and compare to ours.
     var got = List[String]()
     for i in range(len(regions)):
-        assert_equal(regions[i].kind, REGION_STABLE)
-        for j in range(len(regions[i].lines)):
-            got.append(regions[i].lines[j])
+        assert_false(regions[i].is_conflict())
+        if case .stable(ref lines) = regions[i]:
+            got.extend(lines.copy())
     assert_equal(len(got), len(ours))
     for i in range(len(ours)):
         assert_equal(got[i], ours[i])
@@ -459,22 +459,19 @@ def test_diff3_regions_conflict_boundaries() raises:
     assert_equal(_conflict_count(regions), 1)
     assert_equal(len(regions), 3)
     # Leading stable run.
-    assert_equal(regions[0].kind, REGION_STABLE)
-    assert_equal(len(regions[0].lines), 1)
-    assert_equal(regions[0].lines[0], String("a"))
+    guard case .stable(ref first) = regions[0] else:
+        raise Error("region 0 should be stable")
+    assert_equal(first, [String("a")])
     # Conflict carries both sides + base.
-    assert_equal(regions[1].kind, REGION_CONFLICT)
-    assert_equal(len(regions[1].ours_lines), 1)
-    assert_equal(regions[1].ours_lines[0], String("OURS"))
-    assert_equal(len(regions[1].theirs_lines), 1)
-    assert_equal(regions[1].theirs_lines[0], String("THEIRS"))
-    assert_equal(len(regions[1].base_lines), 1)
-    assert_equal(regions[1].base_lines[0], String("b"))
+    guard case .conflict(ref ours_r, ref theirs_r, ref base_r) = regions[1] else:
+        raise Error("region 1 should be a conflict")
+    assert_equal(ours_r, [String("OURS")])
+    assert_equal(theirs_r, [String("THEIRS")])
+    assert_equal(base_r, [String("b")])
     # Trailing stable run: "c" then the empty final line.
-    assert_equal(regions[2].kind, REGION_STABLE)
-    assert_equal(len(regions[2].lines), 2)
-    assert_equal(regions[2].lines[0], String("c"))
-    assert_equal(regions[2].lines[1], String(""))
+    guard case .stable(ref last) = regions[2] else:
+        raise Error("region 2 should be stable")
+    assert_equal(last, [String("c"), String("")])
 
 
 def test_diff3_regions_multiple_conflicts() raises:
@@ -489,13 +486,12 @@ def test_diff3_regions_multiple_conflicts() raises:
     var saw_c_between = False
     var seen_first_conflict = False
     for i in range(len(regions)):
-        if regions[i].kind == REGION_CONFLICT:
-            if not seen_first_conflict:
-                seen_first_conflict = True
+        if regions[i].is_conflict():
+            seen_first_conflict = True
             continue
         if seen_first_conflict:
-            for j in range(len(regions[i].lines)):
-                if regions[i].lines[j] == String("c"):
+            if case .stable(ref lines) = regions[i]:
+                if String("c") in lines:
                     saw_c_between = True
     assert_true(saw_c_between)
 

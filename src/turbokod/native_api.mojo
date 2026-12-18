@@ -69,7 +69,6 @@ from turbokod.ui_grid import UIEvent
 from turbokod.ui_tree import ui_to_json
 from turbokod.search_options import SearchOptions
 from turbokod.git_changes import format_age
-from turbokod.diff import REGION_STABLE
 from turbokod.posix import wall_clock_ms
 
 from turbokod.host_abi import (
@@ -1850,19 +1849,19 @@ def tk_desktop_merge(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     var cs = json_array()
     var ci = 0
     for ri in range(len(m.regions)):
-        if m.regions[ri].kind == REGION_STABLE:
+        guard case .conflict(ref ours, ref theirs, _) = m.regions[ri] else:
             continue
         var c = json_object()
-        c.put(String("ours"), json_string_array(m.regions[ri].ours_lines))
-        c.put(String("theirs"), json_string_array(m.regions[ri].theirs_lines))
+        c.put(String("ours"), json_string_array(ours))
+        c.put(String("theirs"), json_string_array(theirs))
         var before = json_array()
-        if ri > 0 and m.regions[ri - 1].kind == REGION_STABLE:
-            ref ls = m.regions[ri - 1].lines
-            before = json_string_array(ls[max(0, len(ls) - 3):])
+        if ri > 0:
+            if case .stable(ref ls) = m.regions[ri - 1]:
+                before = json_string_array(ls[max(0, len(ls) - 3):])
         var after = json_array()
-        if ri + 1 < len(m.regions) and m.regions[ri + 1].kind == REGION_STABLE:
-            ref ls = m.regions[ri + 1].lines
-            after = json_string_array(ls[:min(3, len(ls))])
+        if ri + 1 < len(m.regions):
+            if case .stable(ref ls) = m.regions[ri + 1]:
+                after = json_string_array(ls[:min(3, len(ls))])
         c.put(String("before"), before)
         c.put(String("after"), after)
         c.put(String("choice"), json_int(m.states[ci].choice))

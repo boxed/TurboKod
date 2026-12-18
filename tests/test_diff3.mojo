@@ -7,7 +7,7 @@ from turbokod.events import (
     EVENT_PASTE, KEY_BACKSPACE, KEY_DOWN, KEY_END, KEY_ENTER, KEY_ESC, KEY_HOME, KEY_LEFT, KEY_PAGEDOWN, KEY_PAGEUP,
     KEY_RIGHT, KEY_TAB, KEY_UP, MOD_CTRL, MOD_NONE, MOD_SHIFT, Event,
 )
-from turbokod.diff import REGION_CONFLICT, REGION_STABLE, diff3_merge, diff3_regions
+from turbokod.diff import MergeRegion, diff3_merge, diff3_regions
 from turbokod.merge_view import CHOICE_BOTH, CHOICE_DISK, CHOICE_EDIT, CHOICE_LOCAL, MergeView
 
 
@@ -25,6 +25,16 @@ def _joined(lines: List[String]) -> String:
             out += "|"
         out += lines[i]
     return out^
+
+
+def _region(r: MergeRegion) -> String:
+    """``stable: a|b`` or ``conflict: ours / theirs / base``."""
+    match r:
+        case .stable(ref lines):
+            return String("stable: ") + _joined(lines)
+        case .conflict(ref ours, ref theirs, ref base):
+            return String("conflict: ") + _joined(ours) + String(" / ") \
+                + _joined(theirs) + String(" / ") + _joined(base)
 
 
 def test_an_append_on_one_side_survives_an_edit_on_the_other() raises:
@@ -74,28 +84,21 @@ def test_the_same_change_on_both_sides_is_taken_once() raises:
 def test_regions_around_conflicts_at_both_ends() raises:
     var regions = diff3_regions(_l("a", "m", "b"), _l("A", "m", "B"), _l("Z", "m", "Y"))
     assert_equal(len(regions), 3)
-    assert_equal(regions[0].kind, REGION_CONFLICT)
-    assert_equal(_joined(regions[0].ours_lines), "A")
-    assert_equal(_joined(regions[0].theirs_lines), "Z")
-    assert_equal(_joined(regions[0].base_lines), "a")
-    assert_equal(regions[1].kind, REGION_STABLE)
-    assert_equal(_joined(regions[1].lines), "m")
-    assert_equal(regions[2].kind, REGION_CONFLICT)
-    assert_equal(_joined(regions[2].ours_lines), "B")
+    assert_equal(_region(regions[0]), "conflict: A / Z / a")
+    assert_equal(_region(regions[1]), "stable: m")
+    assert_equal(_region(regions[2]), "conflict: B / Y / b")
 
 
 def test_regions_of_a_clean_merge_are_one_stable_run() raises:
     var regions = diff3_regions(_l("a", "b"), _l("a", "b", "c"), _l("A", "b"))
     assert_equal(len(regions), 1)
-    assert_equal(regions[0].kind, REGION_STABLE)
-    assert_equal(_joined(regions[0].lines), "A|b|c")
+    assert_equal(_region(regions[0]), "stable: A|b|c")
 
 
 def test_a_single_line_after_the_last_conflict_is_kept() raises:
     var regions = diff3_regions(_l("a", "m"), _l("A", "m"), _l("Z", "m"))
     assert_equal(len(regions), 2)
-    assert_equal(regions[1].kind, REGION_STABLE)
-    assert_equal(_joined(regions[1].lines), "m")
+    assert_equal(_region(regions[1]), "stable: m")
 
 
 def _view(base: List[String], ours: List[String], theirs: List[String]) -> MergeView:

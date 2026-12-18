@@ -30,7 +30,7 @@ from .colors import (
 )
 from .diagnostic_menu import DiagnosticMenuRequest
 from .diff import (
-    MergeRegion, OP_EQUAL, REGION_CONFLICT, diff3_regions, diff_lines,
+    MergeRegion, OP_EQUAL, diff3_regions, diff_lines,
 )
 from .events import (
     Event, EVENT_KEY, EVENT_MOD_KEY, EVENT_MOUSE,
@@ -4746,7 +4746,7 @@ struct Editor(Copyable, Movable):
         var regions = diff3_regions(base_lines, ours_lines, theirs_lines)
         var conflicts = 0
         for i in range(len(regions)):
-            if regions[i].kind == REGION_CONFLICT:
+            if regions[i].is_conflict():
                 conflicts += 1
         if conflicts > 0:
             # Conflicting merge: leave the buffer and ``disk_baseline``
@@ -4767,8 +4767,8 @@ struct Editor(Copyable, Movable):
         # of a marker-style diff3).
         var merged = List[String]()
         for i in range(len(regions)):
-            for j in range(len(regions[i].lines)):
-                merged.append(regions[i].lines[j])
+            if case .stable(ref lines) = regions[i]:
+                merged.extend(lines.copy())
         # Snapshot for undo before mutating — gives the user a single
         # Ctrl+Z to back out of the merge if they don't like it.
         self._push_undo()

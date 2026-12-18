@@ -22,7 +22,7 @@ from turbokod.project_settings import grammar_options
 from turbokod.theme import theme_names
 from turbokod.ui_grid import ui_act, ui_set
 from turbokod.git_changes import LineHistoryEntry
-from turbokod.diff import MergeRegion, REGION_CONFLICT, REGION_STABLE
+from turbokod.diff import MergeRegion
 from turbokod.merge_view import CHOICE_DISK
 from turbokod.events import (
     Event, KEY_DOWN, KEY_ENTER, KEY_ESC, KEY_LEFT, KEY_UP, MOD_ALT,
@@ -907,13 +907,9 @@ def test_native_merge_applies_only_once_every_change_has_a_choice() raises:
     d.windows.windows[0].editor.file_path = path
     d.windows.windows[0].editor._conflict_disk_text = String("top\ndisk\n")
     var regions = List[MergeRegion]()
-    regions.append(MergeRegion(
-        REGION_STABLE, [String("top")], List[String](), List[String](),
-        List[String](),
-    ))
-    regions.append(MergeRegion(
-        REGION_CONFLICT, List[String](), [String("mine")], [String("disk")],
-        [String("base")],
+    regions.append(MergeRegion.stable([String("top")]))
+    regions.append(MergeRegion.conflict(
+        [String("mine")], [String("disk")], [String("base")],
     ))
     d.merge_view.open(regions^, 0, path)
     assert_true(d.native_merge_active())
