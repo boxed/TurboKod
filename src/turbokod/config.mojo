@@ -300,10 +300,18 @@ struct TurbokodConfig(Copyable, Movable):
     var dock_debug: String
     var dock_test: String
     var dock_find_results: String
+    var dock_tasks: String
+    var tasks_panel: Bool
+    """The Tasks panel is open — in every window, so switching tasks
+    keeps it in view (docs/tasks.md)."""
+    var task_command: String
+    """What a new task's first terminal runs, with the task's prompt as
+    its argument when it has one."""
     var auto_hide_terminal: Bool
     var auto_hide_debug: Bool
     var auto_hide_test: Bool
     var auto_hide_find_results: Bool
+    var auto_hide_tasks: Bool
     # The docked side columns' widths and the top region's height, in
     # cells. Dragged at their divider; double click resets.
     var dock_left_cols: Int
@@ -417,10 +425,14 @@ struct TurbokodConfig(Copyable, Movable):
         self.dock_debug = String("bottom")
         self.dock_test = String("bottom")
         self.dock_find_results = String("bottom")
+        self.dock_tasks = String("left")
+        self.tasks_panel = False
+        self.task_command = String("claude")
         self.auto_hide_terminal = False
         self.auto_hide_debug = False
         self.auto_hide_test = False
         self.auto_hide_find_results = False
+        self.auto_hide_tasks = False
         self.dock_left_cols = DOCK_SIDE_COLS
         self.dock_right_cols = DOCK_SIDE_COLS
         self.dock_top_rows = DOCK_TOP_ROWS
@@ -592,6 +604,11 @@ def _config_from_json(root: JsonValue) raises -> TurbokodConfig:
     cfg.dock_find_results = json_get_string(
         root, String("dock_find_results"), cfg.dock_find_results,
     )
+    cfg.dock_tasks = json_get_string(root, String("dock_tasks"), cfg.dock_tasks)
+    cfg.tasks_panel = json_get_bool(root, String("tasks_panel"), cfg.tasks_panel)
+    cfg.task_command = json_get_string(
+        root, String("task_command"), cfg.task_command,
+    )
     cfg.auto_hide_terminal = json_get_bool(
         root, String("auto_hide_terminal"), cfg.auto_hide_terminal,
     )
@@ -603,6 +620,9 @@ def _config_from_json(root: JsonValue) raises -> TurbokodConfig:
     )
     cfg.auto_hide_find_results = json_get_bool(
         root, String("auto_hide_find_results"), cfg.auto_hide_find_results,
+    )
+    cfg.auto_hide_tasks = json_get_bool(
+        root, String("auto_hide_tasks"), cfg.auto_hide_tasks,
     )
     cfg.dock_left_cols = _dock_size(json_get_int(
         root, String("dock_left_cols"), cfg.dock_left_cols,
@@ -822,6 +842,9 @@ def _config_to_json(config: TurbokodConfig) -> JsonValue:
     root.put(String("dock_debug"), json_str(config.dock_debug))
     root.put(String("dock_test"), json_str(config.dock_test))
     root.put(String("dock_find_results"), json_str(config.dock_find_results))
+    root.put(String("dock_tasks"), json_str(config.dock_tasks))
+    root.put(String("tasks_panel"), json_bool(config.tasks_panel))
+    root.put(String("task_command"), json_str(config.task_command))
     root.put(
         String("auto_hide_terminal"), json_bool(config.auto_hide_terminal),
     )
@@ -831,6 +854,7 @@ def _config_to_json(config: TurbokodConfig) -> JsonValue:
         String("auto_hide_find_results"),
         json_bool(config.auto_hide_find_results),
     )
+    root.put(String("auto_hide_tasks"), json_bool(config.auto_hide_tasks))
     root.put(String("dock_left_cols"), json_int(config.dock_left_cols))
     root.put(String("dock_right_cols"), json_int(config.dock_right_cols))
     root.put(String("dock_top_rows"), json_int(config.dock_top_rows))

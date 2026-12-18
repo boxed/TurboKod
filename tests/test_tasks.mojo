@@ -1,0 +1,250 @@
+"""Tasks: git worktrees as tasks (``worktree.mojo``), the registry their
+Desktops share (``task_registry.mojo``), and the Tasks panel."""
+
+from std.testing import TestSuite, assert_equal, assert_false, assert_true
+from turbokod.desktop import Desktop
+from turbokod.file_io import join_path, stat_file, write_file
+from turbokod.geometry import Rect
+from turbokod.posix import monotonic_ms, sleep_ms
+from turbokod.lsp import capture_command
+from turbokod.posix import realpath_or_self
+from turbokod.string_utils import string_list
+from turbokod.task_registry import (
+    TaskClaude, TaskOp, TaskRegistry, TaskSummary,
+)
+from turbokod.worktree import (
+    list_worktrees, main_worktree_of, new_task_script, parse_worktree_list,
+    remove_task_argv, task_losses, task_slug, task_worktree_path,
+    tasks_dir,
+)
+from support import _ensure_dir, _rm_rf, _run_git, _temp_path, setup_test_env
+
+
+def test_parse_worktree_list() raises:
+    var text = String(
+        "worktree /src/app\nHEAD aaaa\nbranch refs/heads/master\n\n"
+        "worktree /src/app.tasks/fix-login\nHEAD bbbb\n"
+        "branch refs/heads/fix/login\n\n"
+        "worktree /src/app.tasks/old\nHEAD cccc\ndetached\n"
+        "prunable gitdir file points to non-existent location\n\n"
+    )
+    var trees = parse_worktree_list(text)
+    assert_equal(len(trees), 3)
+    assert_equal(trees[0].path, String("/src/app"))
+    assert_equal(trees[0].branch, String("master"))
+    assert_equal(trees[1].branch, String("fix/login"))
+    assert_equal(trees[1].name(), String("fix/login"))
+    assert_equal(trees[1].head, String("bbbb"))
+    assert_equal(trees[2].branch, String(""))
+    assert_equal(trees[2].name(), String("old"))
+    assert_true(trees[2].prunable)
+    assert_false(trees[0].prunable)
+
+
+def test_parse_worktree_list_without_trailing_blank_line() raises:
+    var trees = parse_worktree_list(String("worktree /a\nHEAD 1\nbare"))
+    assert_equal(len(trees), 1)
+    assert_true(trees[0].bare)
+
+
+def test_task_slug() raises:
+    assert_equal(task_slug(String("Fix the login bug")), String("fix-the-login-bug"))
+    assert_equal(task_slug(String("  PROJ-123: Crash!! ")), String("proj-123-crash"))
+    assert_equal(task_slug(String("fix/login")), String("fix/login"))
+    assert_equal(task_slug(String("..a..b//c/.")), String("a.b/c"))
+    assert_equal(task_slug(String("åäö")), String(""))
+    assert_equal(task_slug(String("v1.2 release")), String("v1.2-release"))
+
+
+def test_task_paths() raises:
+    assert_equal(tasks_dir(String("/src/app")), String("/src/app.tasks"))
+    assert_equal(
+        task_worktree_path(String("/src/app"), String("fix/login")),
+        String("/src/app.tasks/fix-login"),
+    )
+
+
+def test_registry_publish_find_forget() raises:
+    var r = TaskRegistry()
+    var a = r.new_owner()
+    var b = r.new_owner()
+    assert_true(a != b)
+    r.publish(TaskSummary(String("/x"), a, TaskClaude.working, 2, True, 0))
+    r.publish(TaskSummary(String("/y"), b, TaskClaude.none, 0, False, 1))
+    # An owner that switches projects replaces its own entry.
+    r.publish(TaskSummary(String("/z"), a, TaskClaude.idle, 0, False, 0))
+    assert_false(Bool(r.find(String("/x"))))
+    assert_true(r.find(String("/z")).value().claude == TaskClaude.idle)
+    assert_equal(r.find(String("/y")).value().unpushed, 1)
+    r.forget(b)
+    assert_false(Bool(r.find(String("/y"))))
+    assert_equal(len(r.summaries), 1)
+
+
+def test_registry_requests_and_starts() raises:
+    var r = TaskRegistry()
+    r.request(TaskOp.show, String("/a"))
+    r.request(TaskOp.show, String("/b"))
+    # A newer request for the same path replaces the older one.
+    r.request(TaskOp.close, String("/a"))
+    var first = r.take_request().value().copy()
+    assert_equal(first.path, String("/b"))
+    var second = r.take_request().value().copy()
+    assert_true(second.op == TaskOp.close)
+    assert_false(Bool(r.take_request()))
+    r.set_start(String("/a"), String("claude 'hi'"))
+    assert_equal(r.take_start(String("/b")), String(""))
+    assert_equal(r.take_start(String("/a")), String("claude 'hi'"))
+    assert_equal(r.take_start(String("/a")), String(""))
+
+
+def _make_repo(dir: String) raises:
+    _rm_rf(dir)
+    _ensure_dir(dir)
+    _ = _run_git(dir, string_list(String("init"), String("-q"), String("-b"), String("master")))
+    _ = _run_git(dir, string_list(String("config"), String("user.email"), String("t@example.com")))
+    _ = _run_git(dir, string_list(String("config"), String("user.name"), String("T")))
+    _ = write_file(join_path(dir, String("a.txt")), String("one\n"))
+    _ = _run_git(dir, string_list(String("add"), String(".")))
+    _ = _run_git(dir, string_list(String("commit"), String("-qm"), String("init")))
+
+
+def test_new_task_script_makes_worktree_and_runs_setup_hook() raises:
+    var base = _temp_path(String("_tasks"))
+    _rm_rf(base)
+    _ensure_dir(base)
+    base = realpath_or_self(base)
+    var main = join_path(base, String("app"))
+    _make_repo(main)
+    # An untracked hook in the main checkout runs in the new worktree,
+    # with the main checkout as $1.
+    _ensure_dir(join_path(main, String(".turbokod")))
+    _ = write_file(
+        join_path(main, String(".turbokod/worktree-setup.sh")),
+        String("echo \"$1\" > from-hook.txt\n"),
+    )
+    var path = task_worktree_path(main, String("fix/it's"))
+    var r = capture_command(string_list(
+        String("sh"), String("-c"),
+        new_task_script(main, path, String("fix/it's")),
+    ))
+    assert_equal(Int(r.status), 0)
+    assert_true(stat_file(join_path(path, String("a.txt"))).ok)
+    var hook_out = capture_command(string_list(
+        String("cat"), join_path(path, String("from-hook.txt")),
+    )).stdout
+    assert_equal(String(hook_out.strip()), main)
+    var trees = list_worktrees(path)
+    assert_equal(len(trees), 2)
+    assert_equal(trees[0].path, main)
+    assert_equal(trees[1].path, path)
+    assert_equal(trees[1].branch, String("fix/it's"))
+    assert_equal(main_worktree_of(path), main)
+    # A fresh task has only the hook's file to lose; then an edit and a
+    # commit.
+    var l0 = task_losses(path, String("fix/it's"))
+    assert_equal(l0.changed, 1)
+    assert_equal(l0.unpushed, 0)
+    _ = write_file(join_path(path, String("b.txt")), String("new\n"))
+    var l1 = task_losses(path, String("fix/it's"))
+    assert_equal(l1.changed, 2)  # b.txt and from-hook.txt
+    _ = _run_git(path, string_list(String("add"), String("b.txt")))
+    _ = _run_git(path, string_list(String("commit"), String("-qm"), String("b")))
+    var l2 = task_losses(path, String("fix/it's"))
+    assert_equal(l2.unpushed, 1)
+    assert_equal(l2.describe(), String("1 uncommitted change and 1 unpushed commit"))
+    # Removing it leaves the branch.
+    var rm = capture_command(remove_task_argv(main, path))
+    assert_equal(Int(rm.status), 0)
+    assert_false(stat_file(path).ok)
+    assert_equal(len(list_worktrees(main)), 1)
+    assert_equal(_run_git(main, string_list(
+        String("rev-parse"), String("--verify"), String("--quiet"),
+        String("refs/heads/fix/it's"),
+    )), 0)
+    # Making the task again checks the existing branch out.
+    var again = capture_command(string_list(
+        String("sh"), String("-c"),
+        new_task_script(main, path, String("fix/it's")),
+    ))
+    assert_equal(Int(again.status), 0)
+    assert_true(stat_file(join_path(path, String("b.txt"))).ok)
+    _rm_rf(base)
+
+
+def _tick_until_idle(mut d: Desktop) raises:
+    """Tick ``d`` until its task runner is done (20 s at most)."""
+    var screen = Rect(0, 0, 120, 40)
+    var deadline = monotonic_ms() + 20000
+    d.tasks_tick(screen)
+    while d.task_runner.is_active():
+        assert_true(monotonic_ms() < deadline)
+        sleep_ms(10)
+        d.tasks_tick(screen)
+    d.tasks_tick(screen)
+
+
+def test_desktop_makes_switches_and_removes_a_task_in_place() raises:
+    """With no host registry, a new task is made, switched to in place
+    with its first terminal running the task command and prompt, listed
+    in the Tasks panel, and removed again — which leaves it for the main
+    checkout first."""
+    var base = _temp_path(String("_desk_tasks"))
+    _rm_rf(base)
+    _ensure_dir(base)
+    base = realpath_or_self(base)
+    var main = join_path(base, String("app"))
+    _make_repo(main)
+    var d = Desktop()
+    d.config.terminal_tmux = False
+    d.config.task_command = String("true")
+    d.open_project(main)
+    d.open_new_task_dialog()
+    assert_true(d.new_task_dialog.active)
+    d.new_task_dialog.ui_set(String("name"), String("Fix it"))
+    d.new_task_dialog.ui_set(String("prompt"), String("don't panic"))
+    d.new_task_dialog.ui_act(String("ok"))
+    assert_true(d.new_task_dialog.submitted)
+    d._on_new_task_submit()
+    assert_false(d.new_task_dialog.active)
+    _tick_until_idle(d)
+    var path = join_path(base, String("app.tasks/fix-it"))
+    assert_equal(d.project.value(), path)
+    assert_equal(len(d.terminal_panes), 1)
+    assert_equal(
+        d.terminal_panes[0].startup_command, String("true 'don'\\''t panic'"),
+    )
+    assert_equal(d.task_group(), main)
+    # The panel lists both, the task as the current one.
+    d.toggle_tasks_pane()
+    assert_true(d.tasks_pane.visible)
+    assert_equal(len(d.tasks_pane.rows), 2)
+    assert_true(d.tasks_pane.rows[0].is_main)
+    assert_false(d.tasks_pane.rows[0].current)
+    assert_equal(d.tasks_pane.rows[1].name, String("fix-it"))
+    assert_true(d.tasks_pane.rows[1].current)
+    assert_true(d.tasks_pane.rows[1].live)
+    # Making the same task again is refused before anything runs.
+    d.open_new_task_dialog()
+    d.new_task_dialog.ui_set(String("name"), String("fix it"))
+    d.new_task_dialog.ui_act(String("ok"))
+    assert_false(d.new_task_dialog.submitted)
+    assert_true(d.new_task_dialog.error.endswith(String("already exists.")))
+    d.new_task_dialog.ui_act(String("cancel"))
+    # Removing the task on screen: confirm, then it goes back to main.
+    d.tasks_pane.request_remove_selected()
+    d.tasks_tick(Rect(0, 0, 120, 40))
+    assert_true(d.confirm_dialog.active)
+    d.confirm_dialog.confirmed = True
+    _ = d._on_confirm_submit()
+    assert_equal(d.project.value(), main)
+    _tick_until_idle(d)
+    assert_false(stat_file(path).ok)
+    assert_equal(len(list_worktrees(main)), 1)
+    d.shutdown()
+    _rm_rf(base)
+
+
+def main() raises:
+    setup_test_env()
+    TestSuite.discover_tests[__functions_in_module()]().run()

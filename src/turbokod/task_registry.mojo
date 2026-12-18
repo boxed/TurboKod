@@ -1,0 +1,200 @@
+"""What every open task is doing, for the Tasks panel of each of them.
+
+A task is a worktree open in a ``Desktop`` of its own (docs/tasks.md).
+Each Desktop publishes a ``TaskSummary`` of its project every frame —
+whether Claude is working in it, its unseen pings, uncommitted and
+unpushed work — and the Tasks panel of any of them reads the lot. The
+registry is shared the way the language-server pool is: the host makes
+one per process (``tk_task_registry_new``) and hands it to every
+Desktop. Hosts that hold several Desktops also drain its requests — show
+this task, close that one — and act on them. A Desktop with no host
+registry keeps a private one and switches tasks in place
+(``Desktop._task_registry``).
+"""
+
+from std.collections.list import List
+from std.collections.optional import Optional
+from std.ffi import external_call
+from std.sys import size_of
+
+
+enum TaskClaude(ImplicitlyCopyable, Equatable):
+    """What the Claude panes of a task are doing, as one word."""
+
+    case none
+    """No Claude pane is running."""
+    case idle
+    """Claude is running and waiting for the user."""
+    case working
+    """Claude is in the middle of a turn."""
+
+    def name(self) -> String:
+        match self:
+            case .none:
+                return String("none")
+            case .idle:
+                return String("idle")
+            case .working:
+                return String("working")
+
+
+@fieldwise_init
+struct TaskSummary(Copyable, Movable):
+    """One open task, as its Desktop last published it."""
+
+    var root: String
+    var owner: Int
+    """The publishing Desktop's id (``TaskRegistry.new_owner``)."""
+    var claude: TaskClaude
+    var unseen: Int
+    """Attention pings nobody has looked at yet."""
+    var dirty: Bool
+    var unpushed: Int
+
+
+enum TaskOp(ImplicitlyCopyable, Equatable):
+    """What a ``TaskRequest`` asks the host to do."""
+
+    case show
+    """Bring the task forward, opening a Desktop for it if none has it."""
+    case close
+    """Close the task's Desktop, if one has it (it is being removed)."""
+
+    def name(self) -> String:
+        match self:
+            case .show:
+                return String("show")
+            case .close:
+                return String("close")
+
+
+@fieldwise_init
+struct TaskRequest(Copyable, Movable):
+    var op: TaskOp
+    var path: String
+
+
+@fieldwise_init
+struct _PendingStart(Copyable, Movable):
+    var path: String
+    var command: String
+
+
+@fieldwise_init
+struct _PendingRemoval(Copyable, Movable):
+    var main_root: String
+    var path: String
+
+
+struct TaskRegistry(Movable):
+    var summaries: List[TaskSummary]
+    var requests: List[TaskRequest]
+    var _starts: List[_PendingStart]
+    var _removals: List[_PendingRemoval]
+    var _next_owner: Int
+
+    def __init__(out self):
+        self.summaries = List[TaskSummary]()
+        self.requests = List[TaskRequest]()
+        self._starts = List[_PendingStart]()
+        self._removals = List[_PendingRemoval]()
+        self._next_owner = 1
+
+    def new_owner(mut self) -> Int:
+        """An id for a Desktop to publish under, unique in this
+        registry."""
+        var id = self._next_owner
+        self._next_owner += 1
+        return id
+
+    def publish(mut self, var s: TaskSummary):
+        """Record ``s``, replacing what its owner published before (the
+        owner may have switched projects)."""
+        for i in range(len(self.summaries)):
+            if self.summaries[i].owner == s.owner:
+                self.summaries[i] = s^
+                return
+        self.summaries.append(s^)
+
+    def forget(mut self, owner: Int):
+        """The Desktop ``owner`` has closed, or has no project."""
+        var i = 0
+        while i < len(self.summaries):
+            if self.summaries[i].owner == owner:
+                _ = self.summaries.pop(i)
+            else:
+                i += 1
+
+    def find(self, root: String) -> Optional[TaskSummary]:
+        """The summary of the task at ``root``, when a Desktop has it
+        open."""
+        for i in range(len(self.summaries)):
+            if self.summaries[i].root == root:
+                return self.summaries[i].copy()
+        return None
+
+    def request(mut self, op: TaskOp, path: String):
+        """Ask the host to act on the task at ``path``. A repeated
+        request replaces the earlier one for the same path."""
+        var i = 0
+        while i < len(self.requests):
+            if self.requests[i].path == path:
+                _ = self.requests.pop(i)
+            else:
+                i += 1
+        self.requests.append(TaskRequest(op, path))
+
+    def take_request(mut self) -> Optional[TaskRequest]:
+        """The oldest request, removed; empty when there is none."""
+        if len(self.requests) == 0:
+            return None
+        return self.requests.pop(0)
+
+    def set_start(mut self, path: String, command: String):
+        """When a Desktop opens the task at ``path``, run ``command`` in a
+        new terminal pane of it (``take_start``) — a new task's Claude
+        session, started with the task's prompt."""
+        self._starts.append(_PendingStart(path, command))
+
+    def take_start(mut self, path: String) -> String:
+        """The command waiting for ``path`` (``set_start``), removed;
+        empty when there is none."""
+        for i in range(len(self._starts)):
+            if self._starts[i].path == path:
+                return self._starts.pop(i).command
+        return String("")
+
+
+    def queue_removal(mut self, main_root: String, path: String):
+        """Remove the worktree ``path`` of the repository ``main_root``,
+        by whichever Desktop of that repository gets to it first that
+        doesn't have ``path`` open (``take_removal``) — not the one that
+        asked, when that one is the task going away: the host closes
+        it."""
+        for i in range(len(self._removals)):
+            if self._removals[i].path == path:
+                return
+        self._removals.append(_PendingRemoval(main_root, path))
+
+    def take_removal(mut self, main_root: String, own_root: String) -> String:
+        """A removal queued for ``main_root``'s repository that a Desktop
+        on ``own_root`` can run, removed; empty when there is none."""
+        for i in range(len(self._removals)):
+            if self._removals[i].main_root == main_root \
+                    and self._removals[i].path != own_root:
+                return self._removals.pop(i).path
+        return String("")
+
+
+def registry_at(addr: Int) -> Pointer[TaskRegistry, MutUntrackedOrigin]:
+    return Pointer[TaskRegistry, MutUntrackedOrigin](unsafe_from_address=addr)
+
+
+def new_task_registry() -> Int:
+    """A process-wide registry on the heap, for the host to share between
+    its Desktops; 0 on allocation failure. Lives for the process."""
+    var addr = external_call["malloc", Int](size_of[TaskRegistry]())
+    if addr == 0:
+        return 0
+    registry_at(addr).unsafe_write(TaskRegistry())
+    return addr

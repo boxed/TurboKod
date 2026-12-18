@@ -585,6 +585,10 @@ struct Settings(Movable, UIDialog):
             String("Find Results"), String("find_results"),
             self.cfg.dock_find_results, self.cfg.auto_hide_find_results,
         ))
+        out.append((
+            String("Tasks"), String("tasks"), self.cfg.dock_tasks,
+            self.cfg.auto_hide_tasks,
+        ))
         return out^
 
     def _panels_ui(self) -> UINode:
@@ -664,6 +668,8 @@ struct Settings(Movable, UIDialog):
             cur = self.cfg.dock_test
         elif suffix == "find_results":
             cur = self.cfg.dock_find_results
+        elif suffix == "tasks":
+            cur = self.cfg.dock_tasks
         else:
             return False
         var spec = dock_spec(UInt8(e), dock_spec_home(cur))
@@ -675,6 +681,8 @@ struct Settings(Movable, UIDialog):
             self.cfg.dock_debug = spec^
         elif suffix == "test":
             self.cfg.dock_test = spec^
+        elif suffix == "tasks":
+            self.cfg.dock_tasks = spec^
         else:
             self.cfg.dock_find_results = spec^
         return True
@@ -752,6 +760,8 @@ struct Settings(Movable, UIDialog):
             self.cfg.auto_hide_test = ui_bool(value)
         elif key == String("auto_hide_find_results"):
             self.cfg.auto_hide_find_results = ui_bool(value)
+        elif key == String("auto_hide_tasks"):
+            self.cfg.auto_hide_tasks = ui_bool(value)
         elif key == String("look"):
             var i = ui_int(value)
             if i < 0 or i > 2:

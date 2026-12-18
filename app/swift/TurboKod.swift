@@ -658,6 +658,15 @@ enum SharedGrammars {
     static let store: Int64 = tk_grammar_store_new()
 }
 
+/// The process-wide task registry (`tk_task_registry_new`): every window's
+/// Desktop publishes its task there for the Tasks panels, and the app shows
+/// and closes task windows on its requests (`drainTaskRequests`). A task is
+/// a worktree in a window of its own; a repository's task windows share one
+/// frame and one of them is shown at a time. See docs/tasks.md.
+enum SharedTasks {
+    static let registry: Int64 = tk_task_registry_new()
+}
+
 final class CellView: NSView {
     var handle: Int64 = 0
     var surface: CellSurface = .main
@@ -3208,9 +3217,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                     // Per-project file wins; ``native_session.txt``'s frame
                     // is the legacy fallback for projects that haven't yet
                     // written the new file (first launch after upgrade).
-                    let frame = self.loadProjectFrame(entry.project) ?? entry.frame
+                    let frame = entry.hidden ? entry.frame
+                        : self.loadProjectFrame(entry.project) ?? entry.frame
                     let v = self.newWindow(frame: frame)
                     self.openProject(v, entry.project)
+                    if entry.hidden { self.hideTaskWindow(v) }
                 }
             }
             // From here on, drops open immediately rather than buffering.
@@ -3376,8 +3387,14 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             // a `.panels` view only re-lays-out), so the main window's tick
             // above already advanced the shared state — here we just detect
             // whether the panel surface needs a repaint.
-            for pair in self.panels.values {
+            for (key, pair) in self.panels {
                 let pv = pair.view
+                // A task window stepped out of the way takes its floating
+                // panels with it.
+                if let mv = self.mainViewByObjectId(key), self.isHiddenTask(mv) {
+                    if pair.window.isVisible { pair.window.orderOut(nil) }
+                    continue
+                }
                 // Auto-hide: with no tool panels open the floating window has
                 // nothing to show, so order it out (the Desktop stays detached
                 // — floating mode is still on). Show it again the moment a
@@ -3439,6 +3456,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                 if self.pollAttentionFlashes(v) { changed = true }
             }
             self.drainAttention()
+            if self.drainTaskRequests() { changed = true }
             self.idleTicks = changed ? 0 : self.idleTicks &+ 1
         }
         RunLoop.current.add(t, forMode: .common)
@@ -4432,6 +4450,90 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     // Pull the path the Mojo Desktop queued when the user picked a
     // recent project from the right-aligned Project menu. Returns nil
     // when no path is queued (the usual case for File ▸ New window).
+    // MARK: tasks (docs/tasks.md)
+
+    private func coreText(_ fn: (Int64, Int64) -> Int64) -> String? {
+        var buf = [UInt8](repeating: 0, count: 4096)
+        return readCoreData(&buf, fn).flatMap { String(data: $0, encoding: .utf8) }
+    }
+
+    /// The task group (main checkout) of the window's repository; nil with
+    /// no project.
+    func taskGroup(_ v: CellView) -> String? {
+        guard v.handle != 0 else { return nil }
+        return coreText { tk_desktop_task_group(v.handle, $0, $1) }
+    }
+
+    func viewForTask(_ path: String) -> CellView? {
+        views.first { v in
+            v.handle != 0 && coreText { tk_desktop_project(v.handle, $0, $1) } == path
+        }
+    }
+
+    /// Act on the task requests the Desktops queued: show a task — its
+    /// window, opened in the frame of the one on screen if it has none —
+    /// hiding the repository's other task windows; or close one being
+    /// removed.
+    func drainTaskRequests() -> Bool {
+        var changed = false
+        while let req = coreText({ tk_task_registry_take(SharedTasks.registry, $0, $1) }) {
+            guard let nl = req.firstIndex(of: "\n") else { continue }
+            let op = String(req[..<nl])
+            let path = String(req[req.index(after: nl)...])
+            if op == "show" {
+                showTask(path)
+            } else if op == "close", let v = viewForTask(path) {
+                closeWindow(v)
+            }
+            changed = true
+        }
+        return changed
+    }
+
+    func showTask(_ path: String) {
+        let from = views.first { $0.window?.isKeyWindow == true }
+            ?? views.first { $0.window?.isVisible == true }
+        let target: CellView
+        if let v = viewForTask(path) {
+            target = v
+        } else {
+            target = newWindow(frame: from?.window?.frame)
+            openProject(target, path)
+        }
+        guard let win = target.window else { return }
+        if let f = from?.window, f !== win {
+            win.setFrame(f.frame, display: false)
+        }
+        // The other task windows of the repository step out of the way.
+        if let group = taskGroup(target) {
+            for v in views where v !== target && v.window?.isVisible == true
+                && taskGroup(v) == group {
+                hideTaskWindow(v)
+            }
+        }
+        win.makeKeyAndOrderFront(nil)
+        if let pair = panels[ObjectIdentifier(target)],
+           tk_desktop_panels_visible_count(target.handle) > 0 {
+            pair.window.orderFront(nil)
+        }
+        target.redraw()
+        saveSession()
+    }
+
+    /// Order a task window out with its floating panels; it keeps ticking
+    /// (`tickOnly`), so its Claude sessions still ping.
+    func hideTaskWindow(_ v: CellView) {
+        panels[ObjectIdentifier(v)]?.window.orderOut(nil)
+        v.window?.orderOut(nil)
+    }
+
+    /// Whether a window is a task window stepped out of the way, rather
+    /// than closed or minimized.
+    func isHiddenTask(_ v: CellView) -> Bool {
+        guard let w = v.window else { return false }
+        return !w.isVisible && !w.isMiniaturized
+    }
+
     private func takePendingNewWindowProject(_ h: Int64) -> String? {
         var buf = [UInt8](repeating: 0, count: 1024)
         return readCoreData(&buf, { tk_desktop_take_pending_new_window_project(h, $0, $1) })
@@ -4480,6 +4582,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         tk_desktop_set_spell_base(h, SharedSpelling.base)
         // ...and one compiled copy of each language's grammar.
         tk_desktop_set_grammar_store(h, SharedGrammars.store)
+        // ...and one task registry, so each window's Tasks panel sees what
+        // the other tasks are doing.
+        tk_desktop_set_task_registry(h, SharedTasks.registry)
         // Tell the Desktop the host owns the menu surface — it stops painting
         // the in-grid menu bar and stops routing top-row mouse / Alt-letter
         // mnemonic events to it. We mirror the menu via tk_desktop_menu_snapshot.
@@ -4684,6 +4789,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         // before teardown so the next open restores it, then drop the panel
         // window — without double-freeing the shared Desktop handle.
         if !isTerminating { saveGeometryFor(v) }
+        // A task window closing while it's the one on screen hands the
+        // frame to another of the repository's task windows, which would
+        // otherwise stay out of sight with nothing to bring them back.
+        let group = isTerminating || isHiddenTask(v) ? nil : taskGroup(v)
         closePanelWindow(for: v, save: false)
         for d in dialogSurfaces { closeDialogWindow(d.surface, for: v, focusMain: false) }
         let h = v.handle
@@ -4712,6 +4821,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         // don't rewrite the file as windows drop one-by-one.
         if !isTerminating { saveSession() }
         sender.orderOut(nil)
+        if let g = group,
+           let next = views.first(where: { isHiddenTask($0) && taskGroup($0) == g }),
+           let nw = next.window {
+            nw.setFrame(sender.frame, display: false)
+            nw.makeKeyAndOrderFront(nil)
+            saveSession()
+        }
         return false
     }
 
@@ -4800,10 +4916,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     // Per-line format: ``project\tx\ty\tw\th`` (TSV). Lines without tabs are
     // accepted as legacy project-only entries — they restore with a default
     // frame so old sessions still work.
-    func loadSession() -> [(project: String, frame: NSRect?)] {
+    func loadSession() -> [(project: String, frame: NSRect?, hidden: Bool)] {
         guard let content = try? String(contentsOfFile: sessionPath(), encoding: .utf8)
         else { return [] }
-        var out: [(String, NSRect?)] = []
+        var out: [(String, NSRect?, Bool)] = []
         for line in content.split(separator: "\n") {
             let parts = line.split(separator: "\t", omittingEmptySubsequences: false)
             let proj = String(parts[0])
@@ -4812,9 +4928,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                let x = Double(parts[1]), let y = Double(parts[2]),
                let w = Double(parts[3]), let h = Double(parts[4]),
                w > 0, h > 0 {
-                out.append((proj, NSRect(x: x, y: y, width: w, height: h)))
+                let hidden = parts.count >= 6 && parts[5] == "hidden"
+                out.append((proj, NSRect(x: x, y: y, width: w, height: h), hidden))
             } else {
-                out.append((proj, nil))
+                out.append((proj, nil, false))
             }
         }
         return out
@@ -4828,8 +4945,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         for i in 0..<views.count {
             guard let p = views[i].project else { continue }
             let f = windows[i].frame
+            // A sixth column marks a task window stepped out of the way.
             lines.append("\(p)\t\(Int(f.origin.x))\t\(Int(f.origin.y))"
-                       + "\t\(Int(f.size.width))\t\(Int(f.size.height))")
+                       + "\t\(Int(f.size.width))\t\(Int(f.size.height))"
+                       + (isHiddenTask(views[i]) ? "\thidden" : ""))
         }
         let text = lines.isEmpty ? "" : lines.joined(separator: "\n") + "\n"
         try? text.write(toFile: sessionPath(), atomically: true, encoding: .utf8)

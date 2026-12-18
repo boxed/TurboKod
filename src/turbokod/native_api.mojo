@@ -32,6 +32,7 @@ from turbokod.events import Event, EVENT_MOUSE, MOD_CTRL, MOD_META
 from turbokod.geometry import Point, Rect
 from turbokod.local_changes import RightPanel
 from turbokod.lsp_shared import new_pool
+from turbokod.task_registry import new_task_registry, registry_at
 from turbokod.highlight import new_grammar_store
 from turbokod.spell import new_spell_base
 from turbokod.json import (
@@ -47,6 +48,7 @@ from turbokod.desktop import (
     Desktop, APP_QUIT_ACTION, EDITOR_OPEN, EDITOR_PASTE, EDITOR_QUICK_OPEN,
     PROJECT_OPEN, WINDOW_FOCUS_PREFIX, DOCK_DEBUG_PANE, DOCK_FIND_RESULTS_PANE,
     DOCK_TERMINAL, DOCK_TEST_PANE, PANEL_KIND_DEBUG, PANEL_KIND_FIND_RESULTS,
+    DOCK_TASKS_PANE, PANEL_KIND_TASKS,
     PANEL_KIND_TERMINAL, PanelSlot,
 )
 from turbokod.window import BottomDockedPanel, compute_display_titles
@@ -220,6 +222,66 @@ def tk_desktop_set_lsp_pool(h: Int, pool: Int) abi("C"):
     if h == 0:
         return
     _desk(h)[].lsp_pool = pool
+
+
+@export
+def tk_task_registry_new() abi("C") -> Int:
+    """Create the process-wide task registry (``TaskRegistry``). The host
+    makes one and hands it to every window with
+    ``tk_desktop_set_task_registry``; it then shows and closes tasks'
+    windows on the requests ``tk_task_registry_take`` hands it (see
+    docs/tasks.md). Lives for the process; 0 on allocation failure."""
+    return new_task_registry()
+
+
+@export
+def tk_desktop_set_task_registry(h: Int, reg: Int) abi("C"):
+    """Give a window the shared task registry. Call right after
+    ``tk_desktop_new``."""
+    if h == 0:
+        return
+    _desk(h)[].set_task_registry(reg)
+
+
+@export
+def tk_task_registry_take(reg: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+    """The oldest task request as ``<op>\n<path>`` — ``op`` is ``show`` or
+    ``close`` — written to ``out_ptr`` (at most ``cap`` bytes), removed
+    from the queue; 0 when there is none. Plain text so ``tk-tui`` needs
+    no JSON. ``show``: bring the window whose project
+    is ``path`` forward — open one in the frame of the current one if no
+    window has it — and hide the other windows of the same repository
+    (``tk_desktop_task_group``). ``close``: close the window that has
+    ``path`` open, if any."""
+    if reg == 0:
+        return 0
+    var r = registry_at(reg)[].take_request()
+    if not r:
+        return 0
+    return _write_out(
+        r.value().op.name() + String("\n") + r.value().path, out_ptr, cap,
+    )
+
+
+@export
+def tk_desktop_project(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+    """The window's project root; 0 bytes with none."""
+    if h == 0 or not _desk(h)[].project:
+        return 0
+    return _write_out(_desk(h)[].project.value(), out_ptr, cap)
+
+
+@export
+def tk_desktop_task_group(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+    """The main checkout of the window's repository — its windows of one
+    repository are its tasks, shown one at a time. 0 bytes with no
+    project."""
+    if h == 0:
+        return 0
+    var g = _desk(h)[].task_group()
+    if len(g.as_bytes()) == 0:
+        return 0
+    return _write_out(g, out_ptr, cap)
 
 
 @export
@@ -2266,6 +2328,11 @@ def _pane_slot_json(ref d: Desktop, s: PanelSlot) -> JsonValue:
             Int(DOCK_FIND_RESULTS_PANE), 0, s.rect,
             d.find_results_pane.header_title(), d.find_results_pane.focused,
             d.find_results_pane.dock, String(""),
+        )
+    if s.kind == PANEL_KIND_TASKS:
+        return _pane_json(
+            Int(DOCK_TASKS_PANE), 0, s.rect, d.tasks_pane.header_title(),
+            d.tasks_pane.focused, d.tasks_pane.dock, String(""),
         )
     return _pane_json(
         Int(DOCK_TEST_PANE), 0, s.rect, d.test_pane.header_title(),

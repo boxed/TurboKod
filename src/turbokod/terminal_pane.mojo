@@ -724,6 +724,10 @@ struct TerminalPane(Copyable, Movable):
             self._note_claude_state(state, now)
         self._deliver_claude_paste()
 
+    def claude_state(self) -> ClaudeState:
+        """What this pane shows of Claude Code (per the last ``tick``)."""
+        return self._claude_title_state
+
     def claude_running(self) -> Bool:
         """Claude Code is on screen in this pane (per the last ``tick``)."""
         return self._claude_title_state != CLAUDE_NONE

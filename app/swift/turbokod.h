@@ -14,6 +14,14 @@ void    tk_terminate_all(void);
 int64_t tk_desktop_new(void);
 int64_t tk_lsp_pool_new(void);
 void    tk_desktop_set_lsp_pool(int64_t h, int64_t pool);
+// Tasks (docs/tasks.md): one registry per process, shared by every window;
+// take returns "<op>\n<path>" (op: show | close), 0 bytes when idle. The
+// task group is the main checkout of a window's repository.
+int64_t tk_task_registry_new(void);
+void    tk_desktop_set_task_registry(int64_t h, int64_t reg);
+int64_t tk_task_registry_take(int64_t reg, int64_t out_ptr, int64_t cap);
+int64_t tk_desktop_project(int64_t h, int64_t out_ptr, int64_t cap);
+int64_t tk_desktop_task_group(int64_t h, int64_t out_ptr, int64_t cap);
 int64_t tk_spell_base_new(void);
 void    tk_desktop_set_spell_base(int64_t h, int64_t base);
 int64_t tk_grammar_store_new(void);

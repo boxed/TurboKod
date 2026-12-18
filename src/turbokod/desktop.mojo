@@ -192,6 +192,18 @@ from .search_options import SearchOptions
 from .project_find import ProjectFind, project_find_files
 from .git_status_poll import GitStatusPoller
 from .find_results_pane import FindResultsPane
+from .tasks_pane import (
+    TASKS_NEW, TASKS_PANE_CLOSE, TASKS_REMOVE, TaskRow, TasksPane,
+)
+from .task_registry import (
+    TaskClaude, TaskOp, TaskRegistry, TaskSummary, registry_at,
+)
+from .new_task_dialog import NewTaskDialog
+from .worktree import (
+    Worktree, list_worktrees, main_worktree_of, new_task_script,
+    remove_task_argv, task_losses,
+)
+from .claude_detect import CLAUDE_NONE, CLAUDE_WORKING
 from .project_targets import (
     ProjectTargets, RunTarget, load_project_targets, detect_project_language,
     pytest_python_files, python_venv_dir, resolve_python_interpreter,
@@ -259,7 +271,8 @@ from .terminal import beep
 from .terminal_pane import TERMINAL_PANE_CLOSE, TerminalPane
 from .tmux_session import (
     new_tmux_session_name, TESTS_RUN_TARGET, tmux_available, tmux_kind,
-    tmux_project_sessions, tmux_session_names, tmux_set_dock,
+    tmux_kill_session, tmux_project_sessions, tmux_session_names,
+    tmux_set_dock,
 )
 from .test_pane import (
     TEST_CLEAR_OUTPUT, TEST_PANE_CLOSE, TEST_RERUN, TEST_STOP, TestPane,
@@ -318,6 +331,7 @@ comptime _LSP_WATCHDOG_RETRY_MS = 10 * 60_000
 # (``_PA_REVIEW_CHECKOUT``), or — with local changes in the way — "can't;
 # review read-only instead?" (``_PA_REVIEW_READONLY``).
 comptime _PA_REVIEW_CHECKOUT  = String("review:checkout")
+comptime _PA_TASK_REMOVE      = String("tasks:remove")
 comptime _PA_REVIEW_READONLY  = String("review:readonly")
 # ``_PA_REVIEW_CHECKOUT``'s buttons: Cancel / Read-only / Edit (check out).
 comptime _REVIEW_CHOICE_READONLY = 1
@@ -637,6 +651,9 @@ comptime TERMINAL_FOCUS          = String("terminal:focus")
 # ``claude`` session instead of a bare shell prompt. Same pane
 # machinery as ``NEW``; only the spawned-shell startup command differs.
 comptime TERMINAL_CLAUDE         = String("terminal:claude")
+# The Tasks panel (``tasks_pane.mojo``) on / off; ``TASKS_NEW`` (its
+# ``[New]``) is also the New task... menu item.
+comptime TASKS_TOGGLE            = String("tasks:toggle")
 # Dynamic Window menu actions. Focus actions encode the index inline so the
 # items can be rebuilt every frame without any separate lookup table.
 # Synthetic-key actions. A menu item bound to ``SYNTH_KEY_PREFIX + "<key>:<mods>"``
@@ -715,6 +732,7 @@ comptime DOCK_DEBUG_PANE  = UInt8(2)
 comptime DOCK_TERMINAL    = UInt8(3)
 comptime DOCK_TEST_PANE   = UInt8(4)
 comptime DOCK_FIND_RESULTS_PANE = UInt8(5)
+comptime DOCK_TASKS_PANE  = UInt8(6)
 
 
 @fieldwise_init
@@ -733,7 +751,8 @@ struct KeyTarget(Copyable, Movable):
     def is_tool_pane(self) -> Bool:
         return self.kind == DOCK_TERMINAL or self.kind == DOCK_DEBUG_PANE \
             or self.kind == DOCK_TEST_PANE \
-            or self.kind == DOCK_FIND_RESULTS_PANE
+            or self.kind == DOCK_FIND_RESULTS_PANE \
+            or self.kind == DOCK_TASKS_PANE
 
 
 comptime KEYS_DROPPED = UInt8(0xFF)
@@ -1051,6 +1070,7 @@ comptime GIT_TESTS_TAG = -1
 """The results-view tag (``native_test_state``) of the git op's tests,
 shown over a native git window's content (``LocalChanges.native_tests``)."""
 comptime PANEL_KIND_FIND_RESULTS = 3
+comptime PANEL_KIND_TASKS = 4
 
 
 @fieldwise_init
@@ -1081,6 +1101,8 @@ def dock_kind_of_panel(kind: Int) -> UInt8:
         return DOCK_DEBUG_PANE
     if kind == PANEL_KIND_FIND_RESULTS:
         return DOCK_FIND_RESULTS_PANE
+    if kind == PANEL_KIND_TASKS:
+        return DOCK_TASKS_PANE
     return DOCK_TEST_PANE
 
 
@@ -1093,6 +1115,8 @@ def panel_kind_of_dock(kind: UInt8) -> Int:
         return PANEL_KIND_DEBUG
     if kind == DOCK_FIND_RESULTS_PANE:
         return PANEL_KIND_FIND_RESULTS
+    if kind == DOCK_TASKS_PANE:
+        return PANEL_KIND_TASKS
     if kind == DOCK_TEST_PANE:
         return PANEL_KIND_TEST
     return -1
@@ -1201,10 +1225,14 @@ comptime _INSTALL_DEBUGPY = 4
 """What ``Desktop.install_runner`` is installing (``_install_kind``)."""
 
 
+comptime _TASKS_POLL_MS = 2000
+"""How often an open Tasks panel re-lists the worktrees."""
+
 comptime _SLOT_TEST = 0
 comptime _SLOT_FIND = 1
-comptime _SLOT_DEBUG = 2
-comptime _SLOT_TERMINALS = 3
+comptime _SLOT_TASKS = 2
+comptime _SLOT_DEBUG = 3
+comptime _SLOT_TERMINALS = 4
 """Bottom-dock stacking order, counted up from the status / tab strip."""
 
 
@@ -2010,6 +2038,30 @@ struct Desktop(Movable):
     # Populated from the Cmd+Shift+F modal's ``[ Panel ]`` action; hidden
     # until the user sends a result set to it.
     var find_results_pane: FindResultsPane
+    # The repository's tasks (its worktrees) and what each is doing; see
+    # docs/tasks.md.
+    var tasks_pane: TasksPane
+    var task_registry: Int
+    """The host's process-wide ``TaskRegistry``, shared by its Desktops;
+    0 with none, and then ``_own_tasks`` stands in and a task switch
+    happens in place (``_switch_task_in_place``)."""
+    var _own_tasks: TaskRegistry
+    var _task_owner: Int
+    var _task_main_root: String
+    """The main checkout of the open project's repository: what its tasks
+    are grouped under. Empty with no project."""
+    var _tasks_poll_ms: Int
+    var _task_trees: List[Worktree]
+    """The repository's worktrees as last listed (every
+    ``_TASKS_POLL_MS`` while the Tasks panel is open)."""
+    var new_task_dialog: NewTaskDialog
+    # Makes or removes a task's worktree, off the UI thread; separate from
+    # ``install_runner`` so a language-server install doesn't block it.
+    var task_runner: InstallRunner
+    var _task_runner_path: String
+    """The worktree ``task_runner`` is making ("" while it's removing)."""
+    var _task_runner_start: String
+    """The command the new task's first terminal runs (its Claude)."""
     var _test_output_held: Bool
     # Each outside test report's ``version`` when ``_mirror_test_runs``
     # last looked, by report file: a git command's (its hooks), and each
@@ -2439,6 +2491,17 @@ struct Desktop(Movable):
         self.test_pane = TestPane()
         self.find_results_pane = FindResultsPane()
         self.find_results_pane.dock.close_button_id = FIND_RESULTS_PANE_CLOSE
+        self.tasks_pane = TasksPane()
+        self.task_registry = 0
+        self._own_tasks = TaskRegistry()
+        self._task_owner = self._own_tasks.new_owner()
+        self._task_main_root = String("")
+        self._tasks_poll_ms = 0
+        self._task_trees = List[Worktree]()
+        self.new_task_dialog = NewTaskDialog()
+        self.task_runner = InstallRunner()
+        self._task_runner_path = String("")
+        self._task_runner_start = String("")
         self._test_output_held = False
         self._mirror_seen = Dict[String, Int]()
         self._last_test_node_id = String("")
@@ -2627,6 +2690,15 @@ struct Desktop(Movable):
         self._bind(
             char_key("c"), MOD_META | MOD_ALT, TERMINAL_CLAUDE, HKG_FILES,
             "New Claude pane",
+        )
+        # Tasks (docs/tasks.md): the panel, and a new one.
+        self._bind(
+            char_key("t"), MOD_META | MOD_ALT, TASKS_TOGGLE, HKG_FILES,
+            "Tasks panel",
+        )
+        self._bind(
+            char_key("n"), MOD_META | MOD_ALT, TASKS_NEW, HKG_FILES,
+            "New task",
         )
         # Ctrl+G — open the diff viewer (project-wide ``git diff HEAD``).
         self._bind(
@@ -2984,6 +3056,7 @@ struct Desktop(Movable):
                 or self.lsp_status_menu.active \
                 or self.breakpoint_menu.active \
                 or self.breakpoint_error.active or self.fill_dialog.active \
+                or self.new_task_dialog.active \
                 or self.find_dialog.active \
                 or self.names_review.active \
                 or self.spelling_dialog.active:
@@ -3194,6 +3267,8 @@ struct Desktop(Movable):
             return self.debug_pane.visible
         if kind == PANEL_KIND_FIND_RESULTS:
             return self.find_results_pane.visible
+        if kind == PANEL_KIND_TASKS:
+            return self.tasks_pane.visible
         return self.test_pane.visible
 
     def _visible_panels(self) -> List[PanelSlot]:
@@ -3214,6 +3289,11 @@ struct Desktop(Movable):
             out.append(PanelSlot(
                 PANEL_KIND_FIND_RESULTS, 0, Rect.empty(),
                 self.effective_edge(self.find_results_pane.dock),
+            ))
+        if self.tasks_pane.visible:
+            out.append(PanelSlot(
+                PANEL_KIND_TASKS, 0, Rect.empty(),
+                self.effective_edge(self.tasks_pane.dock),
             ))
         if self.test_pane.visible:
             out.append(PanelSlot(
@@ -3244,6 +3324,11 @@ struct Desktop(Movable):
             n += 1
             headers += self.find_results_pane.dock.header_rows()
             open += 0 if self.find_results_pane.dock.is_minimized() else 1
+        if self.tasks_pane.visible \
+                and self.effective_edge(self.tasks_pane.dock) == edge:
+            n += 1
+            headers += self.tasks_pane.dock.header_rows()
+            open += 0 if self.tasks_pane.dock.is_minimized() else 1
         if self.test_pane.visible \
                 and self.effective_edge(self.test_pane.dock) == edge:
             n += 1
@@ -3356,6 +3441,8 @@ struct Desktop(Movable):
         if self.find_results_pane.visible \
                 and self._on_bottom(self.find_results_pane.dock):
             total += self._bottom_dock_height(self.find_results_pane.dock, avail)
+        if self.tasks_pane.visible and self._on_bottom(self.tasks_pane.dock):
+            total += self._bottom_dock_height(self.tasks_pane.dock, avail)
         if self.test_pane.visible and self._on_bottom(self.test_pane.dock):
             total += self._bottom_dock_height(self.test_pane.dock, avail)
         return total
@@ -3380,6 +3467,9 @@ struct Desktop(Movable):
                 and self._on_bottom(self.find_results_pane.dock) \
                 and not self.find_results_pane.dock.is_maximized():
             h -= self._bottom_dock_height(self.find_results_pane.dock, avail)
+        if self.tasks_pane.visible and self._on_bottom(self.tasks_pane.dock) \
+                and not self.tasks_pane.dock.is_maximized():
+            h -= self._bottom_dock_height(self.tasks_pane.dock, avail)
         if self.test_pane.visible and self._on_bottom(self.test_pane.dock) \
                 and not self.test_pane.dock.is_maximized():
             h -= self._bottom_dock_height(self.test_pane.dock, avail)
@@ -3409,6 +3499,11 @@ struct Desktop(Movable):
         if slot > _SLOT_FIND and self.find_results_pane.visible \
                 and self._on_bottom(self.find_results_pane.dock):
             bottom -= self._find_results_pane_height(screen)
+        if slot > _SLOT_TASKS and self.tasks_pane.visible \
+                and self._on_bottom(self.tasks_pane.dock):
+            bottom -= self._dock_height(
+                self.tasks_pane.dock, screen, self._bottom_chrome_height(screen),
+            )
         if slot > _SLOT_DEBUG and self.debug_pane.visible \
                 and self._on_bottom(self.debug_pane.dock):
             bottom -= self._debug_pane_height(screen)
@@ -3457,6 +3552,8 @@ struct Desktop(Movable):
         if self.find_results_pane.visible \
                 and dock_coalesces(self.find_results_pane.dock):
             pending = True
+        if self.tasks_pane.visible and dock_coalesces(self.tasks_pane.dock):
+            pending = True
         if self.test_pane.visible and dock_coalesces(self.test_pane.dock):
             pending = True
         for i in range(len(self.terminal_panes)):
@@ -3486,6 +3583,8 @@ struct Desktop(Movable):
             self.debug_pane.dock = dock^
         elif kind == PANEL_KIND_FIND_RESULTS:
             self.find_results_pane.dock = dock^
+        elif kind == PANEL_KIND_TASKS:
+            self.tasks_pane.dock = dock^
         else:
             self.test_pane.dock = dock^
 
@@ -3930,6 +4029,18 @@ struct Desktop(Movable):
                     if self.find_results_pane.visible else Rect.empty(),
                 EDGE_BOTTOM,
             ))
+        if not self.tasks_pane.visible \
+                or self._on_bottom(self.tasks_pane.dock):
+            slots.append(PanelSlot(
+                PANEL_KIND_TASKS, 0,
+                self._dock_pane_rect(
+                    screen, _SLOT_TASKS, self._dock_height(
+                        self.tasks_pane.dock, screen,
+                        self._bottom_chrome_height(screen),
+                    ),
+                ) if self.tasks_pane.visible else Rect.empty(),
+                EDGE_BOTTOM,
+            ))
         if not self.test_pane.visible or self._on_bottom(self.test_pane.dock):
             slots.append(PanelSlot(
                 PANEL_KIND_TEST, 0,
@@ -4084,6 +4195,8 @@ struct Desktop(Movable):
             return self.debug_pane.header_title()
         if kind == PANEL_KIND_FIND_RESULTS:
             return self.find_results_pane.header_title()
+        if kind == PANEL_KIND_TASKS:
+            return self.tasks_pane.header_title()
         return self.test_pane.header_title()
 
     def _sync_dock_sizes(mut self):
@@ -4174,6 +4287,8 @@ struct Desktop(Movable):
             return self.debug_pane.focused
         if kind == PANEL_KIND_FIND_RESULTS:
             return self.find_results_pane.focused
+        if kind == PANEL_KIND_TASKS:
+            return self.tasks_pane.focused
         return self.test_pane.focused
 
     def _dock_edges_mouse(mut self, event: Event, screen: Rect) -> Bool:
@@ -4374,6 +4489,9 @@ struct Desktop(Movable):
         elif kind == PANEL_KIND_FIND_RESULTS:
             self.config.dock_find_results = spec^
             self.config.auto_hide_find_results = auto
+        elif kind == PANEL_KIND_TASKS:
+            self.config.dock_tasks = spec^
+            self.config.auto_hide_tasks = auto
         else:
             self.config.dock_test = spec^
             self.config.auto_hide_test = auto
@@ -4406,6 +4524,9 @@ struct Desktop(Movable):
         elif kind == PANEL_KIND_FIND_RESULTS:
             spec = self.config.dock_find_results
             auto = self.config.auto_hide_find_results
+        elif kind == PANEL_KIND_TASKS:
+            spec = self.config.dock_tasks
+            auto = self.config.auto_hide_tasks
         else:
             spec = self.config.dock_test
             auto = self.config.auto_hide_test
@@ -4420,6 +4541,7 @@ struct Desktop(Movable):
         self._adopt_dock_default(PANEL_KIND_DEBUG, 0)
         self._adopt_dock_default(PANEL_KIND_TEST, 0)
         self._adopt_dock_default(PANEL_KIND_FIND_RESULTS, 0)
+        self._adopt_dock_default(PANEL_KIND_TASKS, 0)
         for i in range(len(self.terminal_panes)):
             self._adopt_dock_default(PANEL_KIND_TERMINAL, i)
 
@@ -4434,6 +4556,7 @@ struct Desktop(Movable):
             panels.append((PANEL_KIND_TERMINAL, i))
         panels.append((PANEL_KIND_DEBUG, 0))
         panels.append((PANEL_KIND_FIND_RESULTS, 0))
+        panels.append((PANEL_KIND_TASKS, 0))
         panels.append((PANEL_KIND_TEST, 0))
         for p in panels:
             ref dock = self._panel_dock(p[0], p[1])
@@ -4641,6 +4764,9 @@ struct Desktop(Movable):
             self.debug_pane.paint(canvas, s.rect)
         elif s.kind == PANEL_KIND_FIND_RESULTS:
             self.find_results_pane.paint(canvas, s.rect, self.grammar_registry)
+        elif s.kind == PANEL_KIND_TASKS:
+            self._refresh_task_rows()
+            self.tasks_pane.paint(canvas, s.rect)
         else:
             self.test_pane.paint(canvas, s.rect)
 
@@ -4680,6 +4806,14 @@ struct Desktop(Movable):
                     self._focus_dock(DOCK_FIND_RESULTS_PANE)
                 return True
             return False
+        if kind == PANEL_KIND_TASKS:
+            if self.tasks_pane.handle_mouse(
+                event, rect, allow_resize=allow_resize,
+            ):
+                if self.tasks_pane.focused:
+                    self._focus_dock(DOCK_TASKS_PANE)
+                return True
+            return False
         if self.test_pane.handle_mouse(event, rect, allow_resize=allow_resize):
             if self.test_pane.focused:
                 self._focus_dock(DOCK_TEST_PANE)
@@ -4700,6 +4834,7 @@ struct Desktop(Movable):
     ) -> ref[
         self.terminal_panes[0].dock, self.debug_pane.dock,
         self.find_results_pane.dock, self.test_pane.dock,
+        self.tasks_pane.dock,
     ] BottomDockedPanel:
         """The dock of the panel ``(kind, idx)`` (a ``PANEL_KIND_*``, and
         the ``terminal_panes`` index for a terminal)."""
@@ -4709,6 +4844,8 @@ struct Desktop(Movable):
             return self.debug_pane.dock
         if kind == PANEL_KIND_FIND_RESULTS:
             return self.find_results_pane.dock
+        if kind == PANEL_KIND_TASKS:
+            return self.tasks_pane.dock
         return self.test_pane.dock
 
     def _panel_splitter_upper(
@@ -4937,6 +5074,9 @@ struct Desktop(Movable):
                 and self.find_results_pane.visible \
                 and self._is_floating(self.find_results_pane.dock) == in_panels:
             return KeyTarget(DOCK_FIND_RESULTS_PANE, 0)
+        if self.tasks_pane.focused and self.tasks_pane.visible \
+                and self._is_floating(self.tasks_pane.dock) == in_panels:
+            return KeyTarget(DOCK_TASKS_PANE, 0)
         if in_panels:
             return KeyTarget(KEYS_DROPPED, 0)
         if self.file_tree.focused and self.file_tree.visible:
@@ -4954,6 +5094,8 @@ struct Desktop(Movable):
             return self.test_pane.handle_key(event)
         if t.kind == DOCK_FIND_RESULTS_PANE:
             return self.find_results_pane.handle_key(event)
+        if t.kind == DOCK_TASKS_PANE:
+            return self.tasks_pane.handle_key(event)
         if t.kind == DOCK_FILE_TREE:
             return self.file_tree.handle_key(event)
         return False
@@ -6304,6 +6446,7 @@ struct Desktop(Movable):
             # and the modal dialogs — visible while the user keeps editing,
             # but dismissed by any modal that pops over the top.
             self.install_runner.paint(canvas, screen)
+            self.task_runner.paint(canvas, screen)
         # Modal layers float above everything else. Only one is ever active
         # at a time (open_quick_open won't fire while a prompt is up, etc.),
         # so paint order doesn't matter for correctness.
@@ -7408,6 +7551,7 @@ struct Desktop(Movable):
         # never paints, so this is the only place its Project menu picks
         # up a recents change (or the host's open-project list).
         self._rebuild_project_menu()
+        self.tasks_tick(screen)
         self._close_deleted_file_windows()
         var conflicts = self.windows.check_external_changes()
         # A conflict can also be found by a *save* (``Editor.save`` re-checks
@@ -7592,6 +7736,8 @@ struct Desktop(Movable):
         self.test_pane.release()
         self.run_session.terminate()
         self.install_runner.terminate()
+        self.task_runner.terminate()
+        self._tasks_forget()
         self.quick_open.close()
         # The two ``rg`` children: Find in Project and Find Symbol both
         # stream a search subprocess, and each ``close`` cancels its
@@ -8620,6 +8766,14 @@ struct Desktop(Movable):
         # in the session.
         self._pending_restore = True
         self._attach_tmux_panes()
+        self._task_main_root = String("")
+        self._task_trees = List[Worktree]()
+        self._tasks_poll_ms = 0
+        # A task just made for this worktree: its Claude, with the
+        # task's prompt (``_on_task_runner_done``).
+        var start = self._tasks_take_start(canonical)
+        if len(start.as_bytes()) > 0:
+            self._open_terminal_pane(start)
 
     def _new_tmux_session_name(self, kind: String) -> String:
         """A free name for a new session of this project. Steers clear of
@@ -10249,6 +10403,7 @@ struct Desktop(Movable):
         window) on top."""
         return self.spell_menu.active or self.breakpoint_error.active \
             or self.breakpoint_menu.active or self.fill_dialog.active \
+            or self.new_task_dialog.active \
             or self.names_review.active \
             or self.spelling_dialog.active \
             or self.git_gutter_menu.active or self.test_gutter_menu.active \
@@ -10757,6 +10912,8 @@ struct Desktop(Movable):
             out.append(String("breakpoint"))
         elif self.fill_dialog.active:
             out.append(String("fill"))
+        if self.new_task_dialog.active:
+            out.append(String("new_task"))
         if self.find_dialog.active:
             out.append(String("find"))
         if self.spelling_dialog.active:
@@ -10811,6 +10968,8 @@ struct Desktop(Movable):
             return self.breakpoint_error.ui()
         if name == String("breakpoint"):
             return self.breakpoint_menu.ui()
+        if name == String("new_task"):
+            return self.new_task_dialog.ui()
         return self.fill_dialog.ui()
 
     def ui_apply(
@@ -10837,6 +10996,8 @@ struct Desktop(Movable):
             apply_ui_events(self.breakpoint_menu, events)
         elif name == String("fill"):
             apply_ui_events(self.fill_dialog, events)
+        elif name == String("new_task"):
+            apply_ui_events(self.new_task_dialog, events)
         elif name == String("names_review"):
             apply_ui_events(self.names_review, events)
         elif name == String("find"):
@@ -10863,6 +11024,8 @@ struct Desktop(Movable):
             self._on_breakpoint_menu_submit()
         elif name == String("fill") and self.fill_dialog.submitted:
             self._on_fill_dialog_submit()
+        elif name == String("new_task") and self.new_task_dialog.submitted:
+            self._on_new_task_submit()
         elif name == String("spelling") and self.spelling_dialog.submitted:
             self._on_spelling_dialog_submit()
         elif name == String("find"):
@@ -11290,6 +11453,8 @@ struct Desktop(Movable):
             if self._is_floating(self.test_pane.dock) else docked
         self.find_results_pane.dock.host_chrome = floating \
             if self._is_floating(self.find_results_pane.dock) else docked
+        self.tasks_pane.dock.host_chrome = floating \
+            if self._is_floating(self.tasks_pane.dock) else docked
 
     def native_pane_act(
         mut self, kind: UInt8, idx: Int, op: Int, var command_id: String,
@@ -11307,6 +11472,8 @@ struct Desktop(Movable):
             _pane_dock_act(self.test_pane.dock, op, command_id)
         elif kind == DOCK_FIND_RESULTS_PANE:
             _pane_dock_act(self.find_results_pane.dock, op, command_id)
+        elif kind == DOCK_TASKS_PANE:
+            _pane_dock_act(self.tasks_pane.dock, op, command_id)
         else:
             return
         if op != 1:
@@ -12375,6 +12542,12 @@ struct Desktop(Movable):
             return Optional[String]()
         if action == TERMINAL_CLAUDE:
             self._open_terminal_pane(String("claude"))
+            return Optional[String]()
+        if action == TASKS_TOGGLE:
+            self.toggle_tasks_pane()
+            return Optional[String]()
+        if action == TASKS_NEW:
+            self.open_new_task_dialog()
             return Optional[String]()
         if action == TERMINAL_FOCUS:
             # Land focus on the most recently created pane — the one
@@ -14370,6 +14543,7 @@ struct Desktop(Movable):
         self.debug_pane.focused = kind == DOCK_DEBUG_PANE
         self.test_pane.focused = kind == DOCK_TEST_PANE
         self.find_results_pane.focused = kind == DOCK_FIND_RESULTS_PANE
+        self.tasks_pane.focused = kind == DOCK_TASKS_PANE
         for i in range(len(self.terminal_panes)):
             self.terminal_panes[i].focused = (
                 kind == DOCK_TERMINAL and i == idx
@@ -14395,6 +14569,9 @@ struct Desktop(Movable):
         if self.find_results_pane.focused:
             self.find_results_pane.dock.request_close()
             return True
+        if self.tasks_pane.focused:
+            self.tasks_pane.dock.request_close()
+            return True
         return False
 
     def _any_dock_focused(self) -> Bool:
@@ -14415,6 +14592,9 @@ struct Desktop(Movable):
             return True
         if self.find_results_pane.focused \
                 and not self._is_floating(self.find_results_pane.dock):
+            return True
+        if self.tasks_pane.focused \
+                and not self._is_floating(self.tasks_pane.dock):
             return True
         for i in range(len(self.terminal_panes)):
             if self.terminal_panes[i].focused \
@@ -14450,6 +14630,298 @@ struct Desktop(Movable):
         if self._any_dock_focused():
             return False
         return True
+
+
+    # --- tasks: worktrees with a Desktop each (docs/tasks.md) ------------
+
+    def set_task_registry(mut self, addr: Int):
+        """Share the host's ``TaskRegistry`` (0: keep a private one). The
+        host then shows and closes tasks' Desktops on the registry's
+        requests; without one a task switch happens in place."""
+        self._tasks_forget()
+        self.task_registry = addr
+        if addr != 0:
+            self._task_owner = registry_at(addr)[].new_owner()
+        else:
+            self._task_owner = self._own_tasks.new_owner()
+
+    def _tasks_find(self, root: String) -> Optional[TaskSummary]:
+        if self.task_registry != 0:
+            return registry_at(self.task_registry)[].find(root)
+        return self._own_tasks.find(root)
+
+    def _tasks_publish(mut self, var s: TaskSummary):
+        if self.task_registry != 0:
+            registry_at(self.task_registry)[].publish(s^)
+        else:
+            self._own_tasks.publish(s^)
+
+    def _tasks_forget(mut self):
+        if self.task_registry != 0:
+            registry_at(self.task_registry)[].forget(self._task_owner)
+        else:
+            self._own_tasks.forget(self._task_owner)
+
+    def _tasks_take_start(mut self, root: String) -> String:
+        if self.task_registry != 0:
+            return registry_at(self.task_registry)[].take_start(root)
+        return self._own_tasks.take_start(root)
+
+    def _tasks_set_start(mut self, root: String, command: String):
+        if self.task_registry != 0:
+            registry_at(self.task_registry)[].set_start(root, command)
+        else:
+            self._own_tasks.set_start(root, command)
+
+    def _tasks_queue_removal(mut self, main_root: String, path: String):
+        if self.task_registry != 0:
+            registry_at(self.task_registry)[].queue_removal(main_root, path)
+        else:
+            self._own_tasks.queue_removal(main_root, path)
+
+    def _tasks_take_removal(mut self, main_root: String, own: String) -> String:
+        if self.task_registry != 0:
+            return registry_at(self.task_registry)[].take_removal(main_root, own)
+        return self._own_tasks.take_removal(main_root, own)
+
+    def task_group(mut self) -> String:
+        """The main checkout of the project's repository (looked up once
+        per project); empty with no project."""
+        if not self.project:
+            return String("")
+        if len(self._task_main_root.as_bytes()) == 0:
+            self._task_main_root = main_worktree_of(self.project.value())
+        return self._task_main_root
+
+    def task_claude(self) -> TaskClaude:
+        """What this Desktop's Claude panes are doing: working if any is
+        mid-turn, idle if any is running."""
+        var running = False
+        for i in range(len(self.terminal_panes)):
+            var st = self.terminal_panes[i].claude_state()
+            if st == CLAUDE_WORKING:
+                return TaskClaude.working
+            if st != CLAUDE_NONE:
+                running = True
+        return TaskClaude.idle if running else TaskClaude.none
+
+    def tasks_tick(mut self, screen: Rect):
+        """Per frame, hidden windows included: publish this task's state,
+        run what the Tasks panel and the task runner asked for, and keep
+        the panel's rows current."""
+        if self.project:
+            self._tasks_publish(TaskSummary(
+                self.project.value(), self._task_owner, self.task_claude(),
+                self.attention_unseen(), self._project_dirty,
+                self._project_unpushed,
+            ))
+            # A removal another Desktop of this repository asked for.
+            if not self.task_runner.is_active():
+                var main = self.task_group()
+                var own = self.project.value()
+                var gone = self._tasks_take_removal(main, own)
+                if len(gone.as_bytes()) > 0:
+                    self._start_task_removal(gone)
+        else:
+            self._tasks_forget()
+        var res = self.task_runner.tick()
+        if res:
+            self._on_task_runner_done(res.value(), screen)
+        # The panel is open in every window or none (``config.tasks_panel``).
+        if self.config.tasks_panel != self.tasks_pane.visible:
+            if self.config.tasks_panel:
+                self.tasks_pane.open()
+                self._tasks_poll_ms = 0
+            else:
+                self.tasks_pane.close()
+        var cmd = self.tasks_pane.consume_command_id()
+        if cmd == TASKS_PANE_CLOSE:
+            self._set_tasks_panel(False)
+            self._focus_dock(DOCK_NONE)
+        elif cmd == TASKS_NEW:
+            self.open_new_task_dialog()
+        elif cmd == TASKS_REMOVE:
+            self.tasks_pane.request_remove_selected()
+        if self.tasks_pane.take_new():
+            self.open_new_task_dialog()
+        var to = self.tasks_pane.take_switch()
+        if len(to.as_bytes()) > 0:
+            self.show_task(to)
+        var rm = self.tasks_pane.take_remove()
+        if len(rm.as_bytes()) > 0:
+            self._confirm_remove_task(rm)
+
+    def _refresh_task_rows(mut self):
+        """Re-list the worktrees every ``_TASKS_POLL_MS``, and annotate
+        them with what their Desktops publish. Run as the panel paints,
+        so a hidden task window (which only ticks) spawns no ``git``."""
+        if not self.project:
+            self.tasks_pane.set_rows(List[TaskRow]())
+            return
+        var now = monotonic_ms()
+        if self._tasks_poll_ms == 0 or now - self._tasks_poll_ms >= _TASKS_POLL_MS:
+            self._tasks_poll_ms = now
+            self._task_trees = list_worktrees(self.project.value())
+        var own = self.project.value()
+        var rows = List[TaskRow]()
+        for i in range(len(self._task_trees)):
+            ref t = self._task_trees[i]
+            if t.bare or t.prunable:
+                continue
+            var row = TaskRow(
+                t.path, t.name(), i == 0, t.path == own, False,
+                TaskClaude.none, 0, False, 0,
+            )
+            var s = self._tasks_find(t.path)
+            if s:
+                row.live = True
+                row.claude = s.value().claude
+                row.unseen = s.value().unseen
+                row.dirty = s.value().dirty
+                row.unpushed = s.value().unpushed
+            rows.append(row^)
+        self.tasks_pane.set_rows(rows^)
+
+    def _set_tasks_panel(mut self, on: Bool):
+        if self.config.tasks_panel == on:
+            return
+        self.config.tasks_panel = on
+        self._persist_config()
+
+    def toggle_tasks_pane(mut self):
+        """View ▸ Tasks / Cmd+Alt+T: open the panel and focus it, or
+        close it when it has the focus already."""
+        if self.tasks_pane.visible and self.tasks_pane.focused:
+            self._set_tasks_panel(False)
+            self.tasks_pane.close()
+            self._focus_dock(DOCK_NONE)
+            return
+        self._set_tasks_panel(True)
+        if not self.tasks_pane.visible:
+            self.tasks_pane.open()
+            self._tasks_poll_ms = 0
+            self._refresh_task_rows()
+        self._focus_dock(DOCK_TASKS_PANE)
+        self.panel_focus_request = True
+
+    def open_new_task_dialog(mut self):
+        if not self.project:
+            self._say_error(String("Open a project to make a task in"))
+            return
+        if self.task_runner.is_active():
+            self._say_error(String("A task is still being made or removed"))
+            return
+        self.new_task_dialog.open(self.task_group())
+
+    def _on_new_task_submit(mut self):
+        var main = self.new_task_dialog.main_root
+        var slug = self.new_task_dialog.slug()
+        var path = self.new_task_dialog.path()
+        var prompt = self.new_task_dialog.prompt
+        self.new_task_dialog.close()
+        var start = self.config.task_command
+        if len(prompt.strip().as_bytes()) > 0:
+            start += String(" ") + shell_single_quote(prompt)
+        try:
+            self.task_runner.start_argv(
+                slug, [String("sh"), String("-c"), new_task_script(main, path, slug)],
+                String("Making task "),
+            )
+        except e:
+            self._say_error(String("Can't make the task: ") + String(e))
+            return
+        self._task_runner_path = path
+        self._task_runner_start = start^
+
+    def _on_task_runner_done(mut self, result: InstallResult, screen: Rect):
+        var path = self._task_runner_path
+        self._task_runner_path = String("")
+        self._tasks_poll_ms = 0
+        if len(path.as_bytes()) == 0:
+            if result.ok():
+                self._say(String("Removed task ") + result.label)
+            else:
+                self._show_install_failure(String("Removing task"), result, screen)
+            return
+        if not result.ok():
+            self._show_install_failure(String("Making task"), result, screen)
+            return
+        var start = self._task_runner_start
+        self._task_runner_start = String("")
+        self._tasks_set_start(path, start)
+        self.show_task(path)
+
+    def show_task(mut self, path: String):
+        """Make the task at ``path`` the one on screen: the host brings
+        its Desktop forward (making one if need be), or, with no host
+        registry, this Desktop switches to it in place."""
+        if self.project and self.project.value() == path:
+            return
+        if self.task_registry != 0:
+            registry_at(self.task_registry)[].request(TaskOp.show, path)
+            return
+        self._switch_task_in_place(path)
+
+    def _switch_task_in_place(mut self, path: String):
+        """The terminal frontend's task switch: the project swaps under
+        this Desktop, as picking a recent project does there. Its panes
+        are in tmux and re-attach when the task is shown again."""
+        if self.project:
+            self.close_project()
+        self.open_project(path)
+
+    def _confirm_remove_task(mut self, path: String):
+        var main = self.task_group()
+        if path == main:
+            self._say_error(String("The main checkout isn't a task"))
+            return
+        if self.task_runner.is_active():
+            self._say_error(String("A task is still being made or removed"))
+            return
+        var branch = String("")
+        for i in range(len(self._task_trees)):
+            if self._task_trees[i].path == path:
+                branch = self._task_trees[i].branch
+        var name = branch if len(branch.as_bytes()) > 0 else basename(path)
+        var msg = String("Remove task ") + name + String("? Its worktree ") \
+            + path + String(" is deleted and its terminals closed; the branch stays.")
+        var losses = task_losses(path, branch)
+        if losses.any():
+            msg += String(" It has ") + losses.describe() + String(".")
+        self._pending_action = _PA_TASK_REMOVE
+        self._pending_arg = path
+        self.confirm_dialog.open(msg^, String("Remove"), destructive=True)
+
+    def _remove_task(mut self, path: String):
+        """Close the task's Desktop and terminals and delete its worktree.
+        The deleting is queued (``TaskRegistry.queue_removal``) for a
+        Desktop of the repository that isn't the task — this one, unless
+        it's the task going away, which then shows the main checkout and
+        is closed."""
+        var main = self.task_group()
+        for s in tmux_project_sessions(path):
+            tmux_kill_session(s.name)
+        self._tasks_queue_removal(main, path)
+        if self.project and self.project.value() == path:
+            if self.task_registry != 0:
+                registry_at(self.task_registry)[].request(TaskOp.show, main)
+                registry_at(self.task_registry)[].request(TaskOp.close, path)
+            else:
+                self._switch_task_in_place(main)
+        elif self.task_registry != 0:
+            registry_at(self.task_registry)[].request(TaskOp.close, path)
+
+    def _start_task_removal(mut self, path: String):
+        var main = self.task_group()
+        try:
+            self.task_runner.start_argv(
+                basename(path), remove_task_argv(main, path),
+                String("Removing task "),
+            )
+        except e:
+            self._say_error(String("Can't remove the task: ") + String(e))
+            return
+        self._task_runner_path = String("")
 
     def _open_terminal_pane(mut self, startup_command: String = String("")):
         """Append a fresh ``TerminalPane`` to the stack and route
@@ -19953,6 +20425,12 @@ struct Desktop(Movable):
         self.confirm_dialog.close()
         var pa = self._pending_action
         self._pending_action = String("")
+        if pa == _PA_TASK_REMOVE:
+            var path = self._pending_arg
+            self._pending_arg = String("")
+            if yes:
+                self._remove_task(path)
+            return Optional[String]()
         if pa == _PA_REVIEW_CHECKOUT or pa == _PA_REVIEW_READONLY:
             self._review_resolve_checkout(pa, yes, choice)
             return Optional[String]()
@@ -20837,7 +21315,9 @@ def _dock_settings_differ(a: TurbokodConfig, b: TurbokodConfig) -> Bool:
         or a.auto_hide_terminal != b.auto_hide_terminal \
         or a.auto_hide_debug != b.auto_hide_debug \
         or a.auto_hide_test != b.auto_hide_test \
-        or a.auto_hide_find_results != b.auto_hide_find_results
+        or a.auto_hide_find_results != b.auto_hide_find_results \
+        or a.dock_tasks != b.dock_tasks \
+        or a.auto_hide_tasks != b.auto_hide_tasks
 
 
 def _copy_dock_settings(mut to: TurbokodConfig, src: TurbokodConfig):
@@ -20850,6 +21330,8 @@ def _copy_dock_settings(mut to: TurbokodConfig, src: TurbokodConfig):
     to.auto_hide_debug = src.auto_hide_debug
     to.auto_hide_test = src.auto_hide_test
     to.auto_hide_find_results = src.auto_hide_find_results
+    to.dock_tasks = src.dock_tasks
+    to.auto_hide_tasks = src.auto_hide_tasks
     to.dock_order = src.dock_order
 
 

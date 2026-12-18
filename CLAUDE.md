@@ -133,6 +133,20 @@ on `_git_modal()` (`local_changes.active and not git_windowed()`) — don't test
 `local_changes.active` for "blocks input"; the terminal frontends keep the
 in-grid modal. Full details in [docs/native-ui.md](docs/native-ui.md).
 
+### Tasks (worktrees)
+
+A task is a git worktree in a `Desktop` of its own (File ▸ New task…,
+Cmd+Alt+N; View ▸ Tasks, Cmd+Alt+T). `git worktree list` is the record —
+nothing is stored — and worktrees go in `<parent>/<repo>.tasks/<name>`,
+made by a script that runs the project's `.turbokod/worktree-setup.sh`.
+Desktops publish their task's state into a shared `TaskRegistry` every
+frame (hidden windows included) for the Tasks panel; hosts with several
+Desktops (native: same-frame windows, one shown; `tk-tui`: one handle per
+task) drain its show / close requests, and a Desktop without a host
+registry switches in place. A removal is queued for another Desktop of the
+repository to run, never the one being closed. Full details in
+[docs/tasks.md](docs/tasks.md).
+
 ### Dock edges and auto-hide
 
 Each tool panel docks to an edge of its own (`BottomDockedPanel.edge`:

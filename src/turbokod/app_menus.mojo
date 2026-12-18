@@ -43,7 +43,7 @@ from .desktop import (
     GIT_OPEN_ALL_CHANGED, GIT_REVIEW, GIT_REVIEW_NAMES,
     HELP_HOTKEYS,
     PROJECT_FIND, PROJECT_OPEN, PROJECT_REPLACE, PROJECT_TREE_ACTION,
-    TARGET_RUN, TARGET_TEST, TERMINAL_CLAUDE, TERMINAL_NEW,
+    TARGET_RUN, TARGET_TEST, TASKS_TOGGLE, TERMINAL_CLAUDE, TERMINAL_NEW,
     WINDOW_CLOSE, WINDOW_CLOSE_ALL,
     WINDOW_ROTATE_NEXT, WINDOW_ROTATE_PREV,
     synth_key_action,
@@ -53,6 +53,7 @@ from .events import (
     MOD_SHIFT,
 )
 from .menu import Menu, MenuItem
+from .tasks_pane import TASKS_NEW
 from .window import (
     DOCK_AUTO_HIDE_ICON, EDGE_BOTTOM, EDGE_FLOAT, EDGE_LEFT, EDGE_RIGHT,
     EDGE_TOP, dock_edge_icon,
@@ -136,6 +137,7 @@ def build_menus(mut d: Desktop, native: Bool):
         f.append(MenuItem(String("New window"), NEW_WINDOW))
     f.append(MenuItem(String("New terminal pane"), TERMINAL_NEW, icon=String("terminal")))
     f.append(MenuItem(String("New Claude pane"), TERMINAL_CLAUDE))
+    f.append(MenuItem(String("New task..."), TASKS_NEW))
     f.append(MenuItem.separator())
     f.append(MenuItem(String("Open..."), EDITOR_OPEN, icon=String("folder")))
     f.append(MenuItem(String("Quick open..."), EDITOR_QUICK_OPEN))
@@ -173,6 +175,7 @@ def build_menus(mut d: Desktop, native: Bool):
         icon=String("sidebar.left"),
     ))
     v.append(MenuItem(String("Show in file tree"), FILE_TREE_REVEAL))
+    v.append(MenuItem(String("Tasks"), TASKS_TOGGLE))
     # Where the focused tool pane (or the last one focused) docks; its kind
     # follows. The same choices as a right-click on the pane's header.
     v.append(MenuItem.separator())

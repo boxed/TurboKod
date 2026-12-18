@@ -164,6 +164,91 @@ def _tk_pointer_shape(h: Int, x: Int, y: Int, cols: Int, rows: Int) -> Int32:
     return external_call["tk_desktop_pointer_shape", Int32](h, x, y, cols, rows)
 
 
+def _tk_task_registry_new() -> Int:
+    return external_call["tk_task_registry_new", Int]()
+
+
+def _tk_set_task_registry(h: Int, reg: Int):
+    external_call["tk_desktop_set_task_registry", NoneType](h, reg)
+
+
+def _read_text(fn_name: StaticString, a: Int) -> String:
+    """Call a ``(handle, out_ptr, cap) -> bytes`` text getter."""
+    var buf = List[UInt8]()
+    for _ in range(4096):
+        buf.append(0)
+    var n: Int
+    if fn_name == "tk_task_registry_take":
+        n = external_call["tk_task_registry_take", Int](
+            a, Int(buf.unsafe_ptr()), len(buf),
+        )
+    else:
+        n = external_call["tk_desktop_project", Int](
+            a, Int(buf.unsafe_ptr()), len(buf),
+        )
+    if n <= 0 or n > len(buf):
+        return String("")
+    return String(StringSpan(unsafe_from_utf8=buf[:n]))
+
+
+@fieldwise_init
+struct _Desks(Movable):
+    """The Desktops this terminal holds: one per task (docs/tasks.md), of
+    which ``cur`` is on screen. The others keep ticking, so their Claude
+    sessions keep pinging, and go on the bell. ``closing`` are winding
+    their language servers down (``tk_desktop_close_poll``)."""
+
+    var handles: List[Int]
+    var cur: Int
+    var registry: Int
+    var closing: List[Int]
+
+    def h(self) -> Int:
+        return self.handles[self.cur]
+
+    def find(self, path: String) -> Int:
+        for i in range(len(self.handles)):
+            if _read_text("tk_desktop_project", self.handles[i]) == path:
+                return i
+        return -1
+
+
+def _drain_task_requests(mut desks: _Desks, focused: Bool, cols: Int, rows: Int):
+    """Act on what the Desktops asked of the host: show a task (its own
+    Desktop, made if need be) or close one being removed."""
+    while True:
+        var req = _read_text("tk_task_registry_take", desks.registry)
+        if req.byte_length() == 0:
+            return
+        var nl = req.find("\n").or_else(-1)
+        if nl < 0:
+            continue
+        var op = String(StringSpan(unsafe_from_utf8=req.as_bytes()[:nl]))
+        var path = String(StringSpan(unsafe_from_utf8=req.as_bytes()[nl + 1:]))
+        var i = desks.find(path)
+        if op == String("show"):
+            if i < 0:
+                var h = _tk_new()
+                if h == 0:
+                    continue
+                _tk_set_task_registry(h, desks.registry)
+                _tk_open_project(h, Int(path.unsafe_ptr()), len(path.as_bytes()))
+                desks.handles.append(h)
+                i = len(desks.handles) - 1
+            if i != desks.cur:
+                _tk_focus(desks.h(), False, cols, rows)
+                desks.cur = i
+                _tk_focus(desks.h(), focused, cols, rows)
+                if focused:
+                    _tk_attention_seen(desks.h(), True)
+        elif op == String("close") and i >= 0 and i != desks.cur:
+            var h = desks.handles.pop(i)
+            if i < desks.cur:
+                desks.cur -= 1
+            _tk_begin_close(h)
+            desks.closing.append(h)
+
+
 def _abspath(path: String) -> String:
     """Resolve ``path`` to an absolute path. Uses ``realpath`` when it exists;
     for a not-yet-created file (``realpath`` fails) fall back to joining the
@@ -254,6 +339,8 @@ def main() raises:
         app.stop()
         print("tk-tui: failed to create desktop (tk_desktop_new returned 0)")
         return
+    var desks = _Desks([h], 0, _tk_task_registry_new(), List[Int]())
+    _tk_set_task_registry(h, desks.registry)
 
     # Best-effort: recover the user's login-shell PATH so spawned LSP/DAP tools
     # resolve even when launched from a minimal environment.
@@ -289,7 +376,22 @@ def main() raises:
 
         # Core housekeeping: external reload, menu visibility, file-tree opens,
         # LSP/DAP/autosave ticks — all inside the dylib, like the Swift host.
-        _tk_tick(h, cols, rows)
+        # Every task's Desktop, not just the one on screen.
+        for i in range(len(desks.handles)):
+            _tk_tick(desks.handles[i], cols, rows)
+            if i != desks.cur and _tk_take_attention(desks.handles[i]) > 0:
+                app.terminal.bell()
+        _drain_task_requests(desks, focused, cols, rows)
+        var k = 0
+        while k < len(desks.closing):
+            if _tk_close_poll(desks.closing[k]) != 0:
+                _tk_free(desks.closing.pop(k))
+            else:
+                k += 1
+        if desks.h() != h:
+            h = desks.h()
+            _push_palette(h, app)
+            last_theme_version = _tk_theme_version(h)
 
         # A ping (a Claude turn finishing, a debugger stop) the user is
         # looking at is seen at once; one that lands while the terminal
@@ -390,7 +492,10 @@ def main() raises:
             file_dialog.open_directory(_dialog_start(last_project))
             file_dialog.set_project(last_project)
 
-    _shutdown_with_notice(h, app)
+    for i in range(len(desks.handles)):
+        _shutdown_with_notice(desks.handles[i], app)
+    for i in range(len(desks.closing)):
+        _tk_free(desks.closing[i])
     app.stop()
     external_call["tk_reraise_quit_signal", NoneType]()
 
