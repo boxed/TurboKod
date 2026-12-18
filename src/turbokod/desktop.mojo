@@ -191,7 +191,7 @@ from .project import replace_in_project, walk_project_files
 from .search_options import SearchOptions
 from .project_find import ProjectFind, project_find_files
 from .git_status_poll import GitStatusPoller
-from .find_results_pane import FindResultsPane
+from .find_results_pane import FindResultsPane, PANE_UI_FIND_RESULTS
 from .tasks_pane import (
     PANE_UI_TASKS, TASKS_NEW, TASKS_PANE_CLOSE, TASKS_REMOVE, TaskRow,
     TasksPane,
@@ -16121,6 +16121,8 @@ struct Desktop(Movable):
         in its look; none for no such pane."""
         if tag == PANE_UI_TASKS:
             return self.tasks_pane.ui()
+        if tag == PANE_UI_FIND_RESULTS:
+            return self.find_results_pane.ui()
         return None
 
     def pane_ui_apply(mut self, tag: Int, events: List[UIEvent]):
@@ -16135,6 +16137,10 @@ struct Desktop(Movable):
             apply_ui_events(self.tasks_pane, events)
             if picked:
                 self._focus_dock(DOCK_TASKS_PANE)
+        elif tag == PANE_UI_FIND_RESULTS:
+            apply_ui_events(self.find_results_pane, events)
+            if picked:
+                self._focus_dock(DOCK_FIND_RESULTS_PANE)
 
     def native_test_state(self, tag: Int, generation: Int, version: Int) -> JsonValue:
         """``TestResultsView.native_state`` of the view ``tag`` names (0 the

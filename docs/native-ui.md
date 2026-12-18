@@ -467,7 +467,9 @@ cards, Modern macOS (`native_ui`), Retro and Mac OS 9 (`platinum_ui`, see
 `TK_CAPTURE_WINDOW=1` renders the whole window offscreen (titlebar, tab
 strip, an attached sheet), so it works with the display asleep, unlike
 `screencapture`. `TK_OPEN` takes a comma-separated list of files, and
-`TK_CAPTURE_PICKER_QUERY` types a query into a picker the actions opened.
+`TK_CAPTURE_PICKER_QUERY` types a query into a picker the actions opened,
+and `TK_CAPTURE_PICKER_ACT` runs one of its actions a second later (Find in
+Project's `send_to_panel` fills the Find Results pane).
 
 ## Adding a dialog
 

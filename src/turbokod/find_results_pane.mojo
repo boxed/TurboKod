@@ -17,11 +17,17 @@ It wraps a ``BottomDockedPanel`` for chrome (title row, min/max/close,
 resize) exactly like the debug / test panes, so the docking + floating
 layout machinery treats it as just another tool pane. Row rendering reuses
 ``project_find.paint_match_row`` so the list looks identical to the modal's.
+
+In the macOS-style and Mac OS 9 looks the body is the host's own list
+instead (``HOST_UI``): ``ui`` describes it as the Find in Project picker's
+list (each hit's line, the hit marked, ``path:line`` as detail), and the
+selection — marks included — comes back through ``ui_set`` (see "Tool pane
+bodies" in docs/declarative-ui.md).
 """
 
 from std.collections.list import List
 
-from .canvas import Canvas
+from .canvas import Canvas, HOST_UI, HostItem, SCALE_ONE
 from .clipboard import clipboard_copy
 from .colors import (
     Attr, BLACK, CYAN, EDITOR_BG, EDITOR_FG, RED, WHITE, YELLOW,
@@ -37,7 +43,12 @@ from .painter import Painter
 from .picker_input import picker_nav_key, picker_wheel_scroll, scroll_to_reveal
 from .posix import monotonic_ms
 from .project import ProjectMatch
-from .project_find import paint_match_row
+from .project_find import find_hit, paint_match_row
+from .ui_tree import (
+    ListWindow, UIDialog, UINode, UISpan, UI_MULTI, UI_SECONDARY, ui_dialog,
+    ui_int, ui_label, ui_list, ui_list_anchor, ui_list_row, ui_list_selected,
+    ui_list_selection,
+)
 from .text_select import PaneTextSelect
 from .window import (
     BottomDockedPanel, handle_bottom_dock_chrome_mouse,
@@ -53,8 +64,14 @@ comptime _ROW_HL_BUDGET_MS: Int = 20
 # stamps the real list height.
 comptime _DEFAULT_LIST_H: Int = 8
 
+comptime PANE_UI_FIND_RESULTS = 2
+"""The Find Results pane's ``HOST_UI`` tag (``Desktop.pane_ui_tree``)."""
 
-struct FindResultsPane(Movable):
+comptime _LIST_KEY = "results"
+comptime _OPEN = "open"
+
+
+struct FindResultsPane(Movable, UIDialog):
     var visible: Bool
     var focused: Bool
     var dock: BottomDockedPanel
@@ -80,6 +97,9 @@ struct FindResultsPane(Movable):
     # Mouse-drag text selection over the match line text — lets the user
     # highlight + Cmd+C an arbitrary span instead of only whole rows.
     var textsel: PaneTextSelect
+    # Which rows the host's list is sent (``ui``): it follows the list's
+    # view (``results@top``) and the selection.
+    var _window: ListWindow
 
     @no_inline
     def __deinit__(deinit self):
@@ -105,6 +125,7 @@ struct FindResultsPane(Movable):
         self._list_top = 0
         self._list_height = 0
         self.textsel = PaneTextSelect()
+        self._window = ListWindow()
 
     def load(
         mut self, var matches: List[ProjectMatch], var query: String,
@@ -127,6 +148,7 @@ struct FindResultsPane(Movable):
         self._row_hl_cache = List[List[Highlight]]()
         self._row_hl_cached = List[Bool]()
         self.textsel.clear()
+        self._window.reset()
         self.visible = True
 
     def close(mut self):
@@ -249,6 +271,77 @@ struct FindResultsPane(Movable):
             else _DEFAULT_LIST_H
         self.scroll = scroll_to_reveal(self.scroll, self.selected, window)
 
+    # --- the body, declaratively (the native looks) -----------------------
+
+    def _selection_value(self) -> String:
+        """The selection as a ``UI_MULTI`` list's value: the marked rows,
+        else the cursor row."""
+        var rows = List[Int]()
+        for i in range(len(self.marked)):
+            if self.marked[i]:
+                rows.append(i)
+        if len(rows) == 0:
+            return String(self.selected)
+        return ui_list_selection(self.anchor, self.selected, rows)
+
+    def ui(self) -> UINode:
+        """The hits as Find in Project's picker lists them: the line
+        (leading whitespace dropped) with the hit marked, ``path:line`` as
+        the detail. Several can be selected; Return or a double click
+        opens them."""
+        if len(self.matches) == 0:
+            return ui_dialog(String(""), String(""), ui_label(
+                String("No results."), UI_SECONDARY,
+            ))
+        var count = len(self.matches)
+        var w = self._window.copy()
+        var span = w.range(count, self.selected)
+        var rows = List[List[String]]()
+        var spans = List[UISpan]()
+        var qn = len(self.query.as_bytes())
+        for i in range(span[0], span[1]):
+            ref m = self.matches[i]
+            var text = String(m.line_text.lstrip(" \t"))
+            if qn > 0:
+                var hit = find_hit(
+                    text.as_bytes(), self.query.as_bytes(), self.whole_word,
+                )
+                if hit >= 0:
+                    spans.append(UISpan(i, 0, hit, hit + qn, Int(WHITE), Int(RED)))
+            var cells = List[String]()
+            cells.append(text^)
+            cells.append(m.rel + String(":") + String(m.line_no))
+            rows.append(cells^)
+        return ui_dialog(String(""), String(""), ui_list(
+            String(_LIST_KEY), count, span[0], rows^, self._selection_value(),
+            String(_OPEN), height=max(count, 1), flags=UI_MULTI, spans=spans^,
+        ))
+
+    def ui_set(mut self, key: String, value: String):
+        if key == String(_LIST_KEY) + String("@top"):
+            self._window.view_at(ui_int(value))
+            return
+        if key != String(_LIST_KEY):
+            return
+        var row = ui_list_row(value)
+        if row < 0 or row >= len(self.matches):
+            return
+        var picked = ui_list_selected(value)
+        var anchor = ui_list_anchor(value)
+        self.selected = row
+        self.anchor = anchor if anchor >= 0 else row
+        for k in range(len(self.marked)):
+            self.marked[k] = False
+        if len(picked) > 1:
+            for k in range(len(picked)):
+                if 0 <= picked[k] and picked[k] < len(self.marked):
+                    self.marked[picked[k]] = True
+        _ = self._window.range(len(self.matches), row)
+
+    def ui_act(mut self, id: String):
+        if id == String(_OPEN):
+            self._queue_opens()
+
     # --- paint ------------------------------------------------------------
 
     def header_title(self) -> String:
@@ -299,6 +392,15 @@ struct FindResultsPane(Movable):
             return
         self._list_top = body.a.y
         self._list_height = body.b.y - body.a.y
+        if canvas.host_widgets:
+            # The host draws the body in its look (``HOST_UI``).
+            canvas.add_host_item(HostItem(
+                HOST_UI, (body.a.x - canvas.origin.x) * SCALE_ONE,
+                (body.a.y - canvas.origin.y) * SCALE_ONE,
+                body.width() * SCALE_ONE, body.height() * SCALE_ONE,
+                False, self.focused, 0, 0, bg, PANE_UI_FIND_RESULTS, String(""),
+            ))
+            return
         if len(self.matches) == 0:
             _ = painter.put_text(
                 canvas, Point(panel.a.x + 2, body.a.y), String("No results."), dim,

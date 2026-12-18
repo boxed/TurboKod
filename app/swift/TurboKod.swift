@@ -6359,8 +6359,18 @@ extension AppController {
             }
             if name == "picker", isCapturing,
                let q = ProcessInfo.processInfo.environment["TK_CAPTURE_PICKER_QUERY"] {
-                // Scripted screenshots: show real results.
+                // Scripted screenshots: show real results, and then
+                // (TK_CAPTURE_PICKER_ACT) run an action on them, once the
+                // search has had a moment ("send_to_panel").
                 _ = sendUIEvents(v.handle, name, [[false, "query", q]])
+                if let act = ProcessInfo.processInfo.environment["TK_CAPTURE_PICKER_ACT"] {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak v] in
+                        guard let v = v, v.handle != 0 else { return }
+                        self.handleHostAction(sendUIEvents(v.handle, name, [[true, act, ""]]),
+                                              sourceHandle: v.handle, view: v)
+                        v.invalidateFrame()
+                    }
+                }
             }
             if asWindow && i == 0 {
                 _ = dc.update(tree)
@@ -12175,6 +12185,9 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
                                     embedded: embedded)
             l.set = { [weak self] k, v in self?.set(k, v) }
             l.act = { [weak self] k in self?.act(k) }
+            if embedded, let t = l.table as? PaneTable {
+                t.forward = { [weak v = self.view] e in v?.keyDown(with: e) }
+            }
             lists[path] = l
             if navList == nil && !l.code { navList = l }
             out = l.scroll
@@ -12499,10 +12512,24 @@ enum ListSelection {
     }
 }
 
+/// A tool pane's embedded table: it keeps the keys that move the
+/// selection and hands the rest (Return, Delete, Space, letters) to the
+/// core, where the pane has its own keys — the grid's routing.
+final class PaneTable: NSTableView {
+    var forward: ((NSEvent) -> Void)?
+    override func keyDown(with e: NSEvent) {
+        switch e.keyCode {
+        case 115, 116, 119, 121, 123, 124, 125, 126: super.keyDown(with: e)
+        default:
+            if let f = forward, !e.modifierFlags.contains(.command) { f(e) } else { super.keyDown(with: e) }
+        }
+    }
+}
+
 final class DeclarativeList: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     let code: Bool
     let multi: Bool
-    let table = NSTableView()
+    let table: NSTableView
     let scroll = NSScrollView()
     var set: ((String, String) -> Void)?
     var act: ((String) -> Void)?
@@ -12526,6 +12553,7 @@ final class DeclarativeList: NSObject, NSTableViewDataSource, NSTableViewDelegat
     init(_ n: [String: Any], code: Bool, multi: Bool, embedded: Bool = false) {
         self.code = code
         self.multi = multi
+        table = embedded ? PaneTable() : NSTableView()
         super.init()
         table.addTableColumn(NSTableColumn(identifier: NSUserInterfaceItemIdentifier("0")))
         if !code { table.addTableColumn(NSTableColumn(identifier: NSUserInterfaceItemIdentifier("1"))) }

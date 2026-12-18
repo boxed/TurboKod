@@ -315,9 +315,13 @@ struct TasksPane(Movable, UIDialog):
         if k == UInt32(ord("n")) and event.mods == 0:
             self._new = True
             return True
+        if k == KEY_ENTER:
+            # Straight to the action: in the native looks the host's list
+            # has the selection and hands Return on (no grid form).
+            self._activate(self._selected)
+            return True
         if k == KEY_UP or k == KEY_DOWN or k == KEY_PAGEUP \
-                or k == KEY_PAGEDOWN or k == KEY_HOME or k == KEY_END \
-                or k == KEY_ENTER:
+                or k == KEY_PAGEDOWN or k == KEY_HOME or k == KEY_END:
             var events = self.form.handle_event(self.ui(), event, self._bounds)
             apply_ui_events(self, events)
             return True

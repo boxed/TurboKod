@@ -133,7 +133,14 @@ own keys, and implements `UIDialog` for the body:
   selection or action focuses the pane, a scroll report (`key@top`)
   doesn't.
 
-The Tasks panel (`tasks_pane.mojo`) is the first.
+The Tasks panel (`tasks_pane.mojo`) draws its body through the grid
+projector too. Find Results (`find_results_pane.mojo`) keeps its own
+richer cell drawing (syntax-colored rows, drag-selecting text) and
+describes the body only for the native looks: Find in Project's list, its
+marks and cursor as a `UI_MULTI` selection. An embedded native table keeps
+the keys that move the selection and hands the rest to the core
+(`PaneTable`), so a pane's own keys — Return, Delete, Space — work as in
+the grid.
 
 ## Layout rules (grid)
 

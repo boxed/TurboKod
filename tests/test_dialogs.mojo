@@ -38,7 +38,8 @@ from turbokod.desktop import (
 from turbokod.file_io import find_git_project, join_path, read_file, stat_file, write_file
 from turbokod.menu import Menu, MenuBar, MenuItem
 from turbokod.project import ProjectMatch, find_in_project, walk_project_files
-from turbokod.find_results_pane import FindResultsPane
+from turbokod.find_results_pane import FindResultsPane, PANE_UI_FIND_RESULTS
+from turbokod.canvas import HOST_UI
 from turbokod.highlight import GrammarRegistry, Highlight
 from turbokod.rg import parse_rg_row
 from turbokod.project_find import _parse_rg_line, _project_find_argv, find_hit, paint_match_row
@@ -408,6 +409,48 @@ def test_find_results_pane_multiselect() raises:
     assert_equal(len(dbl), 1)
     assert_equal(dbl[0].line_no, 3)
 
+
+def test_find_results_pane_native_list() raises:
+    """In the native looks the body is a ``HOST_UI`` item, described as a
+    multi-select list (the line, its hit marked, ``path:line``), and the
+    list's selection maps onto the pane's cursor and marks."""
+    var matches = List[ProjectMatch]()
+    for i in range(4):
+        matches.append(ProjectMatch(
+            String("/proj/f") + String(i) + String(".txt"),
+            String("f") + String(i) + String(".txt"),
+            i + 1, String("\t  a hit ") + String(i),
+        ))
+    var pane = FindResultsPane()
+    pane.load(matches^, String("hit"), String("/proj"))
+    var canvas = Canvas(40, 8)
+    canvas.host_widgets = True
+    var registry = GrammarRegistry()
+    pane.paint(canvas, Rect(0, 0, 40, 8), registry)
+    assert_equal(len(canvas.host_items), 1)
+    assert_equal(canvas.host_items[0].kind, HOST_UI)
+    assert_equal(canvas.host_items[0].tag, PANE_UI_FIND_RESULTS)
+    var tree = pane.ui()
+    ref lst = tree.children[0]
+    assert_equal(lst.count, 4)
+    assert_equal(lst.rows[2][0], String("a hit 2"))
+    assert_equal(lst.rows[2][1], String("f2.txt:3"))
+    assert_equal(lst.spans[2].start, 2)
+    # A range from the native list marks the rows; Return opens them.
+    pane.ui_set(String("results"), String("1:3"))
+    assert_equal(pane.selected, 3)
+    assert_equal(pane._marked_count(), 3)
+    assert_equal(pane.ui().children[0].text, String("1:3"))
+    pane.ui_act(String("open"))
+    assert_equal(len(pane.take_pending_opens()), 3)
+    # One row again: no marks, the cursor row opens.
+    pane.ui_set(String("results"), String("0"))
+    assert_equal(pane._marked_count(), 0)
+    pane.ui_act(String("open"))
+    var opened = pane.take_pending_opens()
+    assert_equal(len(opened), 1)
+    assert_equal(opened[0].line_no, 1)
+    registry.release()
 
 def test_find_git_project() raises:
     """Tests run from the repo root, which has a .git folder, so opening
