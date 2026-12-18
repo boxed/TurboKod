@@ -9,6 +9,8 @@ from turbokod.posix import monotonic_ms, sleep_ms
 from turbokod.lsp import capture_command
 from turbokod.posix import realpath_or_self
 from turbokod.string_utils import string_list
+from turbokod.tasks_pane import TaskRow, TasksPane
+from turbokod.events import Event, KEY_DOWN, KEY_ENTER
 from turbokod.task_registry import (
     TaskClaude, TaskOp, TaskRegistry, TaskSummary,
 )
@@ -97,6 +99,37 @@ def test_registry_requests_and_starts() raises:
     assert_equal(r.take_start(String("/b")), String(""))
     assert_equal(r.take_start(String("/a")), String("claude 'hi'"))
     assert_equal(r.take_start(String("/a")), String(""))
+
+
+def _row(path: String, current: Bool) -> TaskRow:
+    return TaskRow(path, path, False, current, True, TaskClaude.none, 0, False, 0)
+
+
+def test_tasks_pane_selection_returns_to_own_task_after_a_switch() raises:
+    """Switching from the panel leaves this pane's selection on its own
+    task, so it doesn't show the clicked row highlighted when it's back
+    on screen; arrowing without Enter still moves it."""
+    var pane = TasksPane()
+    pane.open()
+    pane.focused = True
+    var rows = List[TaskRow]()
+    rows.append(_row(String("/a"), False))
+    rows.append(_row(String("/b"), True))
+    rows.append(_row(String("/c"), False))
+    pane.set_rows(rows^)
+    assert_equal(pane.selected, 1)
+    _ = pane.handle_key(Event.key_event(KEY_DOWN))
+    assert_equal(pane.selected, 2)
+    _ = pane.handle_key(Event.key_event(KEY_ENTER))
+    assert_equal(pane.take_switch(), String("/c"))
+    assert_equal(pane.selected, 1)
+    # Switched in place: the current task moved, and the selection with it.
+    var after = List[TaskRow]()
+    after.append(_row(String("/a"), False))
+    after.append(_row(String("/b"), False))
+    after.append(_row(String("/c"), True))
+    pane.set_rows(after^)
+    assert_equal(pane.selected, 2)
 
 
 def _make_repo(dir: String) raises:

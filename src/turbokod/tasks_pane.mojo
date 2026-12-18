@@ -73,6 +73,14 @@ struct TaskRow(Copyable, Movable):
             parts.append(String("↑") + String(self.unpushed))
         return String(" ").join(parts)
 
+def _current_path(rows: List[TaskRow]) -> String:
+    """The path of the row marked current; empty when none is."""
+    for i in range(len(rows)):
+        if rows[i].current:
+            return rows[i].path
+    return String("")
+
+
 
 struct TasksPane(Movable):
     var visible: Bool
@@ -120,17 +128,19 @@ struct TasksPane(Movable):
         self.focused = False
 
     def set_rows(mut self, var rows: List[TaskRow]):
-        """Replace the rows, keeping the selection on the same task (on
-        the current one the first time)."""
+        """Replace the rows, keeping the selection on the same task — or
+        moving it to the current one, the first time and whenever the
+        current task changes (a switch in place)."""
         var keep = String("")
         if 0 <= self.selected and self.selected < len(self.rows):
             keep = self.rows[self.selected].path
-        var first = len(self.rows) == 0
+        var was_current = _current_path(self.rows)
         self.rows = rows^
+        var follow = _current_path(self.rows) != was_current
         self.selected = 0
         for i in range(len(self.rows)):
-            if (first and self.rows[i].current) \
-                    or (not first and self.rows[i].path == keep):
+            if (follow and self.rows[i].current) \
+                    or (not follow and self.rows[i].path == keep):
                 self.selected = i
                 break
 
@@ -179,8 +189,15 @@ struct TasksPane(Movable):
         return n
 
     def _activate(mut self, i: Int):
+        """Ask for task ``i``. The selection goes back to this Desktop's
+        own task: the switch shows another Desktop (or, in place, makes
+        task ``i`` the current one), and this pane should highlight its
+        own task when it is on screen again, not the one clicked last."""
         if 0 <= i and i < len(self.rows) and not self.rows[i].current:
             self._switch = self.rows[i].path
+            for k in range(len(self.rows)):
+                if self.rows[k].current:
+                    self.selected = k
 
     # --- paint ---------------------------------------------------------
 
