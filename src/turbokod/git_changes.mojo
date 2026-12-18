@@ -18,6 +18,7 @@ from .string_utils import (
     split_lines, split_lines_no_trailing, starts_with, string_list,
 )
 from .case_fold import find_exact
+from .stable_sort import sorted_indices
 
 
 # Per-line change status for the editor's git-changes gutter.
@@ -526,13 +527,12 @@ def diff_buffer_marks(
                 scores.append(best)
                 top = max(top, best)
             # The ``pair_count`` best-scoring inserts are the modified
-            # lines, the earlier one first among equals.
-            var order = List[Int]()
-            for k in range(ni):
-                order.append((top - scores[k]) * ni + k)
-            sort(order)
+            # lines, the earlier one first among equals (a stable sort).
+            var order = sorted_indices(
+                ni, lambda (a, b) {scores}: scores[a] > scores[b]
+            )
             for r in range(pair_count):
-                out[ins_bi[order[r] % ni]] = GIT_CHANGE_MODIFIED
+                out[ins_bi[order[r]]] = GIT_CHANGE_MODIFIED
     return BufferDiffMarks(out^, deleted_below^)
 
 

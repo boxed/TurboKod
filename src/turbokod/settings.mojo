@@ -686,9 +686,7 @@ struct Settings(Movable, UIDialog):
         var j = i + delta
         if i < 0 or i >= len(order) or j < 0 or j >= len(order):
             return
-        var t = order[i]
-        order[i] = order[j]
-        order[j] = t
+        order.swap_elements(i, j)
         self.cfg.dock_order = dock_order_spec(order)
         self.dock_order_sel = j
         self.dirty = True

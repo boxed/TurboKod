@@ -33,7 +33,7 @@ def sorted_order_ci(rows: List[String]) -> List[Int]:
     var collated = _collated_order(rows, String(""))
     if collated:
         return collated.value().copy()
-    return stable_order[_less](_folded_keys(rows))
+    return stable_order(_folded_keys(rows), _less)
 
 
 def sorted_lines_collated(
@@ -71,7 +71,7 @@ def _collated_order(
 
 def sorted_lines_folded(rows: List[String]) -> List[String]:
     """``rows`` sorted by their full Unicode case fold, in codepoint order."""
-    return _permuted(rows, stable_order[_less](_folded_keys(rows)))
+    return _permuted(rows, stable_order(_folded_keys(rows), _less))
 
 
 def _folded_keys(rows: List[String]) -> List[String]:

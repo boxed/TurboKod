@@ -39,6 +39,7 @@ from .text_field import TextField
 from .case_fold import contains_ci, eq_ci, starts_with_ci
 from .line_stream import LineStream
 from .rg import parse_rg_row, rg_base_argv
+from .stable_sort import permute, sorted_indices
 
 
 comptime _ENTRIES_CAP: Int = 500
@@ -687,62 +688,19 @@ def _sort_entries_ranked(
     case-insensitive alphabetical order so the user sees a stable
     sweep regardless of which file rg happened to scan first.
 
-    Two-pass: bucket-split (preserves insertion order), then a
-    case-insensitive insertion sort inside each bucket. Bucket sizes
-    are bounded by ``_ENTRIES_CAP`` (500), so the O(N²) insertion
-    sort is comfortably under the per-frame budget.
+    Stable, so names equal ignoring case keep the order they came in.
     """
-    var b0 = List[FindSymbolMatch]()
-    var b1 = List[FindSymbolMatch]()
-    var b2 = List[FindSymbolMatch]()
-    var b3 = List[FindSymbolMatch]()
-    var b4 = List[FindSymbolMatch]()
+    var ranks = List[Int](capacity=len(entries))
     for i in range(len(entries)):
-        var r = _rank(entries[i].name, query)
-        if r == 0:
-            b0.append(entries[i])
-        elif r == 1:
-            b1.append(entries[i])
-        elif r == 2:
-            b2.append(entries[i])
-        elif r == 3:
-            b3.append(entries[i])
-        else:
-            b4.append(entries[i])
-    _sort_bucket_alpha(b0)
-    _sort_bucket_alpha(b1)
-    _sort_bucket_alpha(b2)
-    _sort_bucket_alpha(b3)
-    _sort_bucket_alpha(b4)
-    # Write back in place — reassigning ``entries`` would only rebind
-    # the local parameter and the caller's list would stay unsorted.
-    var w = 0
-    for i in range(len(b0)):
-        entries[w] = b0[i]
-        w += 1
-    for i in range(len(b1)):
-        entries[w] = b1[i]
-        w += 1
-    for i in range(len(b2)):
-        entries[w] = b2[i]
-        w += 1
-    for i in range(len(b3)):
-        entries[w] = b3[i]
-        w += 1
-    for i in range(len(b4)):
-        entries[w] = b4[i]
-        w += 1
+        ranks.append(_rank(entries[i].name, query))
 
+    def before(a: Int, b: Int) {ranks, entries} -> Bool:
+        if ranks[a] != ranks[b]:
+            return ranks[a] < ranks[b]
+        return ci_less(entries[a].name, entries[b].name)
 
-def _sort_bucket_alpha(mut bucket: List[FindSymbolMatch]):
-    """In-place case-insensitive insertion sort on entry name."""
-    for i in range(1, len(bucket)):
-        var j = i
-        while j > 0 and ci_less(bucket[j].name, bucket[j - 1].name):
-            var tmp = bucket[j]
-            bucket[j] = bucket[j - 1]
-            bucket[j - 1] = tmp
-            j -= 1
+    var order = sorted_indices(len(entries), before)
+    permute(entries, order)
 
 
 def _list_index_of(haystack: List[String], needle: String) -> Int:

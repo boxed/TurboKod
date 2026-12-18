@@ -371,7 +371,7 @@ def _larger(a: Int, b: Int) -> Bool:
 
 def _sort_by_size_desc(mut files: List[String], mut sizes: List[Int]):
     """Reorder ``files`` / ``sizes`` (parallel lists) largest first."""
-    var idx = stable_order[_larger](sizes)
+    var idx = stable_order(sizes, _larger)
     var f2 = List[String](capacity=len(idx))
     var s2 = List[Int](capacity=len(idx))
     for t in range(len(idx)):

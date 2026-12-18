@@ -26,6 +26,7 @@ from turbokod.project_grammars import GrammarOverride
 from turbokod.config import OnSaveAction, save_config
 from turbokod.events import Event, MOD_NONE
 from turbokod.geometry import Point, Rect
+from turbokod.stable_sort import stable_sort
 
 
 comptime _SCREEN = Rect(0, 0, 100, 30)
@@ -113,26 +114,15 @@ def _hl_set(hls: List[Highlight]) -> List[Highlight]:
     var sorted = List[Highlight]()
     for i in range(len(hls)):
         sorted.append(hls[i])
-    # Insertion sort — lists are small (a few thousand entries) and we
-    # don't want to pull in a generic sort dependency.
-    for i in range(1, len(sorted)):
-        var j = i
-        while j > 0:
-            var a = sorted[j - 1]
-            var b = sorted[j]
-            var swap = False
-            if a.row > b.row:
-                swap = True
-            elif a.row == b.row:
-                if a.col_start > b.col_start:
-                    swap = True
-                elif a.col_start == b.col_start and a.col_end > b.col_end:
-                    swap = True
-            if not swap:
-                break
-            sorted[j - 1] = b
-            sorted[j] = a
-            j -= 1
+
+    def before(a: Highlight, b: Highlight) -> Bool:
+        if a.row != b.row:
+            return a.row < b.row
+        if a.col_start != b.col_start:
+            return a.col_start < b.col_start
+        return a.col_end < b.col_end
+
+    stable_sort(sorted, before)
     return sorted^
 
 

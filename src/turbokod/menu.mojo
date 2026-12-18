@@ -20,6 +20,7 @@ from .events import (
 from .geometry import Point, Rect
 from .string_utils import byte_slice, char_width, codepoint_at, display_columns
 from .type_ahead import TypeAhead, is_type_ahead_key, type_ahead_pick
+from .stable_sort import stable_sort
 
 
 # ``MenuItem.mark`` codes. The mark column (see ``MenuItem.checkable``)
@@ -214,20 +215,15 @@ struct MenuBar(Movable):
     # --- layout ------------------------------------------------------------
 
     def _rank_sort(self, mut indices: List[Int]):
-        """Stable insertion-sort of menu ``indices`` by ``_menu_rank``
-        (File → Edit → other → Window → Help); rank ties keep insertion
-        order. Shared by ``_layout`` and ``_display_order_indices``."""
-        for i in range(1, len(indices)):
-            var j = i
-            while j > 0:
-                var ra = _menu_rank(self.menus[indices[j]].label)
-                var rb = _menu_rank(self.menus[indices[j - 1]].label)
-                if ra >= rb:
-                    break
-                var tmp = indices[j]
-                indices[j] = indices[j - 1]
-                indices[j - 1] = tmp
-                j -= 1
+        """Stable sort of menu ``indices`` by ``_menu_rank`` (File → Edit
+        → other → Window → Help); rank ties keep insertion order. Shared
+        by ``_layout`` and ``_display_order_indices``."""
+        ref menus = self.menus
+
+        def before(a: Int, b: Int) {menus} -> Bool:
+            return _menu_rank(menus[a].label) < _menu_rank(menus[b].label)
+
+        stable_sort(indices, before)
 
     def _layout(self, screen_width: Int) -> List[Rect]:
         """Per-menu hit-test rects. Hidden menus get an empty rect at (0,0).

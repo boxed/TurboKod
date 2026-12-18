@@ -283,7 +283,7 @@ struct SpellingDialog(Movable, UIDialog):
 
     def _resort(mut self):
         """Rebuild ``order``: count descending, then word."""
-        self.order = stable_order[_before](self.scan.words)
+        self.order = stable_order(self.scan.words, _before)
         self._sorted_version = self.scan.version
         self._selection_stale = True
 

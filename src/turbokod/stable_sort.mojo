@@ -1,14 +1,19 @@
-"""One stable sort for the places that need one."""
+"""One stable sort for the places that need one.
+
+The stdlib ``sort`` is not stable, and most orderings here are: ties keep
+the order a server, git or the user gave them. Comparators are closures,
+so they can capture what they compare by (``lambda (a, b) {ranks}:
+ranks[a] < ranks[b]``).
+"""
 
 from std.collections.list import List
 
 
-def stable_order[
-    T: Copyable, //, before: def(T, T) thin -> Bool
-](items: List[T]) -> List[Int]:
-    """The indices of ``items`` in ``before`` order — a bottom-up merge
-    sort, so items neither is ``before`` the other keep their order."""
-    var n = len(items)
+def sorted_indices[
+    F: def(Int, Int) -> Bool, //
+](n: Int, before: F) -> List[Int]:
+    """The indices ``0 ..< n`` in ``before`` order — a bottom-up merge sort,
+    so indices neither is ``before`` the other keep their order."""
     var src = List[Int](capacity=n)
     for i in range(n):
         src.append(i)
@@ -24,9 +29,7 @@ def stable_order[
             for k in range(lo, hi):
                 # Take from the right run only when strictly before, so
                 # equal items keep their original order.
-                if i < mid and (
-                    j >= hi or not before(items[src[j]], items[src[i]])
-                ):
+                if i < mid and (j >= hi or not before(src[j], src[i])):
                     dst[k] = src[i]
                     i += 1
                 else:
@@ -38,3 +41,39 @@ def stable_order[
         dst = t^
         width *= 2
     return src^
+
+
+def stable_order[
+    T: Copyable, F: def(T, T) -> Bool, //
+](items: List[T], before: F) -> List[Int]:
+    """The indices of ``items`` in ``before`` order, stably."""
+
+    def by_index(a: Int, b: Int) {items, before} -> Bool:
+        return before(items[a], items[b])
+
+    return sorted_indices(len(items), by_index)
+
+
+def permute[T: Copyable](mut items: List[T], order: List[Int]):
+    """Reorder ``items`` so that ``items[k]`` becomes the old
+    ``items[order[k]]``. By swapping along each cycle of the permutation,
+    so no item is copied (a completion item drags its edits along)."""
+    var done = List[Bool](length=len(items), fill=False)
+    for start in range(len(items)):
+        if done[start]:
+            continue
+        var j = start
+        while True:
+            done[j] = True
+            var nxt = order[j]
+            if nxt == start:
+                break
+            items.swap_elements(j, nxt)
+            j = nxt
+
+
+def stable_sort[
+    T: Copyable, F: def(T, T) -> Bool, //
+](mut items: List[T], before: F):
+    """Sort ``items`` in place by ``before``; ties keep their order."""
+    permute(items, stable_order(items, before))

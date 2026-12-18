@@ -49,6 +49,7 @@ from .file_io import basename, stat_file
 from .lsp import capture_command
 from .posix import exit_code_from_status, getenv_value, which
 from .string_utils import shell_single_quote
+from .stable_sort import stable_sort
 
 
 comptime _OPT_PROJECT = String("@tk_project")
@@ -596,14 +597,7 @@ def _list_sessions() -> List[_SessionRow]:
                 String(fields[6]), String(fields[7]),
             ),
         ))
-    # Insertion sort — a handful of sessions.
-    for i in range(1, len(out)):
-        var j = i
-        while j > 0 and _row_less(out[j], out[j - 1]):
-            var t = out[j].copy()
-            out[j] = out[j - 1].copy()
-            out[j - 1] = t^
-            j -= 1
+    stable_sort(out, _row_less)
     return out^
 
 

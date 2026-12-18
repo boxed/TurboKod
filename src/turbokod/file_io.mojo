@@ -18,6 +18,7 @@ from .case_fold import fold_byte
 from .posix import alloc_zero_buffer, realpath, realpath_or_self
 from .string_utils import byte_slice
 from .json import JsonValue, json_array, parse_json
+from .stable_sort import permute, sorted_indices
 
 
 comptime O_RDONLY: Int32 = 0
@@ -613,33 +614,19 @@ def sort_directory_listing(
     """Reorder the parallel ``names`` / ``is_dirs`` lists so directories
     come first, then files, each group sorted case-insensitively by name.
 
-    Operates in-place on both lists in lockstep via a two-key insertion
-    sort: primary key is ``is_dir`` (true before false, so dirs lead),
-    secondary key is ``ci_less(name)``. Both lists must be the same
+    Both lists are reordered in lockstep, stably, and must be the same
     length on entry. Used by both the project file tree and the
     open-file dialog so the two views show identical ordering.
     """
-    var n = len(names)
-    for i in range(1, n):
-        var j = i
-        while j > 0:
-            var swap: Bool
-            if is_dirs[j] and not is_dirs[j - 1]:
-                swap = True
-            elif is_dirs[j] == is_dirs[j - 1] \
-                    and ci_less(names[j], names[j - 1]):
-                swap = True
-            else:
-                swap = False
-            if not swap:
-                break
-            var tn = names[j]
-            names[j] = names[j - 1]
-            names[j - 1] = tn
-            var td = is_dirs[j]
-            is_dirs[j] = is_dirs[j - 1]
-            is_dirs[j - 1] = td
-            j -= 1
+
+    def before(a: Int, b: Int) {names, is_dirs} -> Bool:
+        if is_dirs[a] != is_dirs[b]:
+            return is_dirs[a]
+        return ci_less(names[a], names[b])
+
+    var order = sorted_indices(len(names), before)
+    permute(names, order)
+    permute(is_dirs, order)
 
 
 def looks_binary(b: Span[UInt8, _], sniff: Int) -> Bool:

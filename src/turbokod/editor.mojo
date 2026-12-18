@@ -97,6 +97,7 @@ from .text_view import (
 from .config import WRAP_NONE, WRAP_SMART
 from .case_fold import swap_ascii_case
 from .line_sort import sorted_order_ci
+from .stable_sort import stable_sort
 
 
 # --- Helpers ----------------------------------------------------------------
@@ -4215,19 +4216,12 @@ struct Editor(Copyable, Movable):
         applied before it. Reversing before the (stable) sort does that."""
         var m = len(edits)
         edits.reverse()
-        for ii in range(1, m):
-            var jj = ii
-            while jj > 0 and (
-                edits[jj].start_line > edits[jj - 1].start_line
-                or (
-                    edits[jj].start_line == edits[jj - 1].start_line
-                    and edits[jj].start_char > edits[jj - 1].start_char
-                )
-            ):
-                var tmp = edits[jj]
-                edits[jj] = edits[jj - 1]
-                edits[jj - 1] = tmp
-                jj -= 1
+        stable_sort(
+            edits,
+            lambda (a, b): a.start_line > b.start_line or (
+                a.start_line == b.start_line and a.start_char > b.start_char
+            ),
+        )
         for k in range(m):
             var ed = edits[k]
             var res = self._apply_buffer_edit_raw(
@@ -11345,19 +11339,12 @@ def _golden_rows_above(h: Int) -> Int:
 
 
 def _sort_carets(mut carets: List[Caret], by_range: Bool):
-    """Sort ``carets`` in place, ascending: by cursor ``(row, col)``, or
-    with ``by_range`` by where each selection starts. Insertion sort —
-    stable, and a caret list is short and nearly sorted already."""
-    for i in range(1, len(carets)):
-        var j = i
-        while j > 0 and (
-            _caret_range_less(carets[j], carets[j - 1]) if by_range
-            else _caret_less(carets[j], carets[j - 1])
-        ):
-            var tmp = carets[j]
-            carets[j] = carets[j - 1]
-            carets[j - 1] = tmp
-            j -= 1
+    """Sort ``carets`` in place, ascending and stably: by cursor
+    ``(row, col)``, or with ``by_range`` by where each selection starts."""
+    if by_range:
+        stable_sort(carets, _caret_range_less)
+    else:
+        stable_sort(carets, _caret_less)
 
 
 def _caret_less(a: Caret, b: Caret) -> Bool:

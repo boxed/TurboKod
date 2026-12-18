@@ -165,6 +165,7 @@ from .list_box import clamp_list_scroll, paint_list_rows
 from .scrollbar import ScrollBarArea
 from .split_area import SplitArea
 from .picker_input import picker_nav_key, scroll_to_reveal
+from .stable_sort import permute, stable_order
 
 
 comptime _COMMIT_LIMIT: Int = 500
@@ -396,7 +397,7 @@ def _tree_order_less(a: List[String], b: List[String]) -> Bool:
     gives the project file tree, so the two views agree. A component is
     "a directory" at level ``i`` when the path continues past it.
     Case-insensitively-equal names fall through to "not less", which
-    keeps the insertion sort stable (git's own path order breaks the
+    keeps the sort stable (git's own path order breaks the
     tie)."""
     var i = 0
     while i < len(a) and i < len(b):
@@ -424,21 +425,12 @@ def _sort_statuses_tree_order(mut statuses: List[GitFileStatus]):
     """Reorder status rows in place into tree-display order (see
     ``_tree_order_less``). The Files panel's flat ``files`` list is built
     in this order so Up/Down over file indices walks the painted tree
-    top-to-bottom without any row↔file remapping. Insertion sort — the
-    list is a worktree's dirty files, small by construction."""
+    top-to-bottom without any row↔file remapping. Stable, so git's own
+    path order breaks ties."""
     var comps = List[List[String]]()
     for i in range(len(statuses)):
         comps.append(_path_components(statuses[i].path))
-    for i in range(1, len(statuses)):
-        var j = i
-        while j > 0 and _tree_order_less(comps[j], comps[j - 1]):
-            var ts = statuses[j]
-            statuses[j] = statuses[j - 1]
-            statuses[j - 1] = ts^
-            var tc = comps[j].copy()
-            comps[j] = comps[j - 1].copy()
-            comps[j - 1] = tc^
-            j -= 1
+    permute(statuses, stable_order(comps, _tree_order_less))
 
 
 @fieldwise_init

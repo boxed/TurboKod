@@ -51,6 +51,7 @@ from .string_utils import (
 )
 from .highlight import Highlight
 from .colors import Attr, BLACK, EDITOR_BG, WHITE
+from .stable_sort import stable_sort
 
 
 def _lsp_debug_enabled() -> Bool:
@@ -5655,8 +5656,8 @@ def _parse_completion_result(v: JsonValue) -> List[CompletionItem]:
 
     Items are reordered by ``sortText`` (falling back to ``label`` when
     the server omits it, per LSP spec) so the popup respects the
-    server's preferred order rather than the wire order. Stable insertion
-    sort — ties keep the server's original relative order.
+    server's preferred order rather than the wire order. Stable: ties keep
+    the server's original relative order.
     """
     var out = List[CompletionItem]()
     # The array is borrowed, in place: copying it out of the response (and
@@ -5670,15 +5671,9 @@ def _parse_completion_result(v: JsonValue) -> List[CompletionItem]:
                 if v.obj_v[k].value.is_array():
                     _parse_completion_items(v.obj_v[k].value, out)
                 break
-    # Stable insertion sort by sort_text — typical completion lists are
-    # under ~200 items so quadratic worst-case is fine here. In place, by
-    # swapping: a swap moves two items, where building a sorted copy
-    # cloned every item (labels, aux edits and all).
-    for i in range(1, len(out)):
-        var j = i
-        while j > 0 and out[j].sort_text < out[j - 1].sort_text:
-            out.swap_elements(j, j - 1)
-            j -= 1
+    # Stable, and in place by swapping: building a sorted copy cloned
+    # every item (labels, aux edits and all).
+    stable_sort(out, lambda (a, b): a.sort_text < b.sort_text)
     return out^
 
 
