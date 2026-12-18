@@ -328,9 +328,8 @@ def compute_blame(file_path: String) raises -> List[BlameLine]:
     if len(abs_path.as_bytes()) == 0:
         abs_path = file_path
     var maybe_root = find_git_project(abs_path)
-    if not maybe_root:
+    guard case .some(root) = maybe_root else:
         return List[BlameLine]()
-    var root = maybe_root.value()
     var argv = git_base_argv(root)
     argv.append(String("blame"))
     argv.append(String("--porcelain"))

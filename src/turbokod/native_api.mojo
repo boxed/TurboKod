@@ -127,9 +127,8 @@ def _pack_surface(
 
 
 def _action_code(action: Optional[String]) -> Int32:
-    if not action:
+    guard case .some(a) = action else:
         return ACT_NONE
-    var a = action.value()
     if a == APP_QUIT_ACTION:   return ACT_QUIT
     if a == EDITOR_OPEN:       return ACT_OPEN_FILE
     if a == EDITOR_QUICK_OPEN: return ACT_QUICK_OPEN
@@ -523,9 +522,8 @@ def tk_editor_overlay_bounds(
     if h == 0 or out_ptr == 0 or cols <= 0 or rows <= 0:
         return 0
     var b = _desk(h)[].focused_overlay_bounds(Rect(0, 0, cols, rows))
-    if not b:
+    guard case .some(r) = b else:
         return 0
-    var r = b.value()
     var op = Pointer[Int32, MutUntrackedOrigin](unsafe_from_address=out_ptr)
     op[unsafe_offset=0] = Int32(r.a.x)
     op[unsafe_offset=1] = Int32(r.a.y)

@@ -8712,9 +8712,8 @@ struct Desktop(Movable):
         # the window was filtered out). Used to translate ``z_order``
         # and ``focused`` into the session's own indexing.
         var win_to_session = List[Int]()
-        if not self.project:
+        guard case .some(root) = self.project else:
             return session^
-        var root = self.project.value()
         for i in range(len(self.windows.windows)):
             # Index in directly rather than binding to a local — Window
             # carries the full Editor (buffer, undo stack, highlights),
@@ -14946,7 +14945,7 @@ struct Desktop(Movable):
         if deb_idx < 0:
             self._say_error(String("debug: no adapter registered for ") + lang_id)
             return
-        var cwd = self.project.value() if self.project else String(".")
+        var cwd = self.project.or_else(String("."))
         self._launch_debug(
             lang_id, deb_idx, python_venv_dir(cwd), path, cwd, List[String](),
             List[String](), basename(path),
@@ -15262,9 +15261,8 @@ struct Desktop(Movable):
         make Cmd+R + Cmd+D + Cmd+R produce two children for one tab.
         """
         var active = self._active_target(String("run"))
-        if not active:
+        guard case .some(target) = active else:
             return
-        var target = active.value().copy()
         # Stop any debug session — running and debugging the same
         # target are mutually exclusive by design (cmd+r kills debug,
         # cmd+d kills run).
@@ -15403,9 +15401,8 @@ struct Desktop(Movable):
         a different program / args / cwd seed.
         """
         var active = self._active_target(String("debug"))
-        if not active:
+        guard case .some(target) = active else:
             return
-        var target = active.value().copy()
         if len(target.debug_language.as_bytes()) == 0:
             self._say_error(
                 String("debug: target '") + target.name
@@ -16521,7 +16518,7 @@ struct Desktop(Movable):
     def _swap_search_memory(mut self, new_root: String):
         """The Find needle is per project: park the current project's and
         take up ``new_root``'s. Call before ``self.project`` changes."""
-        var old_root = self.project.value() if self.project else String("")
+        var old_root = self.project.or_else(String(""))
         if old_root == new_root:
             return
         self._search_memory.put(old_root, self._last_search)
@@ -17122,9 +17119,8 @@ struct Desktop(Movable):
         renamed since the last open — content changes are the sweep's
         job.
         """
-        if not self.project:
+        guard case .some(root) = self.project else:
             return
-        var root = self.project.value()
         if root != self._symbol_index_root:
             self.symbol_index.reset(root)
             self._symbol_index_root = root
@@ -17518,7 +17514,7 @@ struct Desktop(Movable):
         command, and the load — so all three agree without round-tripping
         through a registry.
         """
-        var root = self.project.value() if self.project else String(".")
+        var root = self.project.or_else(String("."))
         return join_path(
             join_path(root, String(".turbokod")),
             join_path(String("docs"), slug),
@@ -18161,9 +18157,8 @@ struct Desktop(Movable):
         var idx = self.windows.focused
         var req_opt = self.windows.windows[idx] \
             .editor.consume_test_run_request()
-        if not req_opt:
+        guard case .some(req) = req_opt else:
             return
-        var req = req_opt.value()
         self.test_gutter_menu.open(
             self._code_anchor(idx, Point(req.anchor_x, req.anchor_y)),
             test_menu_items(), req.node_id,
@@ -18183,9 +18178,8 @@ struct Desktop(Movable):
         var idx = self.windows.focused
         var req_opt = self.windows.windows[idx] \
             .editor.consume_blame_info_request()
-        if not req_opt:
+        guard case .some(req) = req_opt else:
             return
-        var req = req_opt.value()
         var message = blame_commit_message(
             self.windows.windows[idx].editor.file_path, req.blame.sha,
         )
@@ -18276,9 +18270,8 @@ struct Desktop(Movable):
         var idx = self.windows.focused
         var req_opt = self.windows.windows[idx] \
             .editor.consume_diagnostic_menu_request()
-        if not req_opt:
+        guard case .some(req) = req_opt else:
             return
-        var req = req_opt.value()
         self.diagnostic_menu.open(
             self._code_anchor(idx, Point(req.anchor_x, req.anchor_y)),
             diagnostic_menu_items(List[String](), False), req.message,
@@ -18645,9 +18638,8 @@ struct Desktop(Movable):
         tree and open the Rename/Delete popup for the clicked entry. The
         entry may be a file or a directory; the operations handle both."""
         var req = self.file_tree.consume_menu_request()
-        if not req:
+        guard case .some(r) = req else:
             return
-        var r = req.value()
         var path = r[0]
         var is_dir = r[1]
         if len(path.as_bytes()) == 0:
@@ -18965,9 +18957,8 @@ struct Desktop(Movable):
             return
         var idx = self.windows.focused
         var req_opt = self.windows.windows[idx].editor.consume_gutter_menu()
-        if not req_opt:
+        guard case .some(req) = req_opt else:
             return
-        var req = req_opt.value()
         self._ctx_menu_editor_idx = idx
         self._ctx_menu_row = req.row
         self._ctx_menu_col = 0
@@ -19100,9 +19091,8 @@ struct Desktop(Movable):
         var idx = self.windows.focused
         var req_opt = self.windows.windows[idx] \
             .editor.consume_context_menu_request()
-        if not req_opt:
+        guard case .some(req) = req_opt else:
             return
-        var req = req_opt.value()
         self._ctx_menu_editor_idx = idx
         self._ctx_menu_row = req.row
         self._ctx_menu_col = req.col
@@ -19272,9 +19262,8 @@ struct Desktop(Movable):
                 return
             var path = self.windows.windows[idx].editor.file_path
             var sw_opt = self.windows.windows[idx].editor.color_at(row, col)
-            if not sw_opt:
+            guard case .some(sw) = sw_opt else:
                 return
-            var sw = sw_opt.value()
             var rgb = sw.attr.bg_rgb
             var r = Int((rgb >> 16) & 0xFF)
             var g = Int((rgb >> 8) & 0xFF)
@@ -19292,9 +19281,8 @@ struct Desktop(Movable):
             # Fully client-side: seed the picker from the swatch color and
             # remember its range so apply can rewrite the literal in place.
             var sw_opt = self.windows.windows[idx].editor.color_at(row, col)
-            if not sw_opt:
+            guard case .some(sw) = sw_opt else:
                 return
-            var sw = sw_opt.value()
             self.color_picker.open(sw.attr.bg_rgb)
             self._color_picker_editor_idx = idx
             self._color_picker_row = sw.row
@@ -19487,9 +19475,8 @@ struct Desktop(Movable):
                 continue
             var req_opt = self.windows.windows[i] \
                 .editor.consume_breakpoint_menu()
-            if not req_opt:
+            guard case .some(req) = req_opt else:
                 continue
-            var req = req_opt.value()
             var path = self.windows.windows[i].editor.file_path
             if len(path.as_bytes()) == 0:
                 continue
@@ -19790,9 +19777,8 @@ struct Desktop(Movable):
         var idx = self.windows.focused
         var sa_opt = self.windows.windows[idx] \
             .editor.consume_spell_action_request()
-        if not sa_opt:
+        guard case .some(sa) = sa_opt else:
             return
-        var sa = sa_opt.value()
         var interior = self.windows.windows[idx].editor_view()
         # ``col_start`` / ``scroll_x`` are byte offsets, but ``sx`` is a screen
         # cell column — convert both via the row's byte→cell map so a

@@ -4456,9 +4456,8 @@ struct LspManager(Copyable, Movable):
         if len(root.as_bytes()) == 0:
             return Optional[JsonValue]()
         var src_dir_opt = _find_sphinx_source_dir(root)
-        if not src_dir_opt:
+        guard case .some(src_dir) = src_dir_opt else:
             return Optional[JsonValue]()
-        var src_dir = src_dir_opt.value()
         # Python: prefer a project-local venv (most likely to have the
         # docs' own deps + extensions installed) and fall back to the
         # interpreter that ships beside the esbonio binary so Sphinx
@@ -5375,67 +5374,69 @@ def _capability_key_for_method(method: String) -> String:
     very object ``server_supports`` reads. Returns "" for methods with no
     capabilities-object field (notifications like
     ``workspace/didChangeWatchedFiles`` carry no provider flag)."""
-    if method == String("textDocument/completion"):
-        return String("completionProvider")
-    if method == String("textDocument/hover"):
-        return String("hoverProvider")
-    if method == String("textDocument/signatureHelp"):
-        return String("signatureHelpProvider")
-    if method == String("textDocument/declaration"):
-        return String("declarationProvider")
-    if method == String("textDocument/definition"):
-        return String("definitionProvider")
-    if method == String("textDocument/typeDefinition"):
-        return String("typeDefinitionProvider")
-    if method == String("textDocument/implementation"):
-        return String("implementationProvider")
-    if method == String("textDocument/references"):
-        return String("referencesProvider")
-    if method == String("textDocument/documentHighlight"):
-        return String("documentHighlightProvider")
-    if method == String("textDocument/documentSymbol"):
-        return String("documentSymbolProvider")
-    if method == String("textDocument/codeAction"):
-        return String("codeActionProvider")
-    if method == String("textDocument/codeLens"):
-        return String("codeLensProvider")
-    if method == String("textDocument/documentLink"):
-        return String("documentLinkProvider")
-    if method == String("textDocument/documentColor"):
-        return String("colorProvider")
-    if method == String("textDocument/formatting"):
-        return String("documentFormattingProvider")
-    if method == String("textDocument/rangeFormatting"):
-        return String("documentRangeFormattingProvider")
-    if method == String("textDocument/onTypeFormatting"):
-        return String("documentOnTypeFormattingProvider")
-    if method == String("textDocument/rename"):
-        return String("renameProvider")
-    if method == String("textDocument/foldingRange"):
-        return String("foldingRangeProvider")
-    if method == String("textDocument/selectionRange"):
-        return String("selectionRangeProvider")
-    if method == String("textDocument/inlayHint"):
-        return String("inlayHintProvider")
-    if method == String("textDocument/inlineValue"):
-        return String("inlineValueProvider")
-    if method == String("textDocument/inlineCompletion"):
-        return String("inlineCompletionProvider")
-    if method == String("textDocument/linkedEditingRange"):
-        return String("linkedEditingRangeProvider")
-    if method == String("textDocument/prepareCallHierarchy"):
-        return String("callHierarchyProvider")
-    if method == String("textDocument/prepareTypeHierarchy"):
-        return String("typeHierarchyProvider")
-    if method == String("textDocument/moniker"):
-        return String("monikerProvider")
-    if method == String("textDocument/diagnostic"):
-        return String("diagnosticProvider")
-    if method == String("workspace/symbol"):
-        return String("workspaceSymbolProvider")
-    if method == String("workspace/executeCommand"):
-        return String("executeCommandProvider")
-    return String("")
+    match method:
+        case "textDocument/completion":
+            return String("completionProvider")
+        case "textDocument/hover":
+            return String("hoverProvider")
+        case "textDocument/signatureHelp":
+            return String("signatureHelpProvider")
+        case "textDocument/declaration":
+            return String("declarationProvider")
+        case "textDocument/definition":
+            return String("definitionProvider")
+        case "textDocument/typeDefinition":
+            return String("typeDefinitionProvider")
+        case "textDocument/implementation":
+            return String("implementationProvider")
+        case "textDocument/references":
+            return String("referencesProvider")
+        case "textDocument/documentHighlight":
+            return String("documentHighlightProvider")
+        case "textDocument/documentSymbol":
+            return String("documentSymbolProvider")
+        case "textDocument/codeAction":
+            return String("codeActionProvider")
+        case "textDocument/codeLens":
+            return String("codeLensProvider")
+        case "textDocument/documentLink":
+            return String("documentLinkProvider")
+        case "textDocument/documentColor":
+            return String("colorProvider")
+        case "textDocument/formatting":
+            return String("documentFormattingProvider")
+        case "textDocument/rangeFormatting":
+            return String("documentRangeFormattingProvider")
+        case "textDocument/onTypeFormatting":
+            return String("documentOnTypeFormattingProvider")
+        case "textDocument/rename":
+            return String("renameProvider")
+        case "textDocument/foldingRange":
+            return String("foldingRangeProvider")
+        case "textDocument/selectionRange":
+            return String("selectionRangeProvider")
+        case "textDocument/inlayHint":
+            return String("inlayHintProvider")
+        case "textDocument/inlineValue":
+            return String("inlineValueProvider")
+        case "textDocument/inlineCompletion":
+            return String("inlineCompletionProvider")
+        case "textDocument/linkedEditingRange":
+            return String("linkedEditingRangeProvider")
+        case "textDocument/prepareCallHierarchy":
+            return String("callHierarchyProvider")
+        case "textDocument/prepareTypeHierarchy":
+            return String("typeHierarchyProvider")
+        case "textDocument/moniker":
+            return String("monikerProvider")
+        case "textDocument/diagnostic":
+            return String("diagnosticProvider")
+        case "workspace/symbol":
+            return String("workspaceSymbolProvider")
+        case "workspace/executeCommand":
+            return String("executeCommandProvider")
+        case _:
+            return String("")
 
 
 def _parse_prepare_rename_placeholder(v: JsonValue) -> String:
@@ -6012,9 +6013,8 @@ def _parse_diagnostics_array(v: JsonValue) -> List[Diagnostic]:
         if ri < 0:
             continue
         var r = _parse_range(entry.obj_v[ri].value)
-        if not r:
+        guard case .some(rt) = r else:
             continue
-        var rt = r.value()
         var severity = json_get_int(entry, String("severity"), DIAG_SEVERITY_INFO)
         var message = json_get_string(entry, String("message"))
         var source = json_get_string(entry, String("source"))
@@ -6279,9 +6279,8 @@ def _parse_linked_ranges(v: JsonValue) -> List[TextEditEntry]:
         return out^
     for ref rng in v.obj_v[ri].value.arr_v:
         var r = _parse_range(rng)
-        if not r:
+        guard case .some(t) = r else:
             continue
-        var t = r.value()
         out.append(TextEditEntry(t[0], t[1], t[2], t[3], String("")))
     return out^
 
@@ -6304,9 +6303,8 @@ def _parse_inline_completion(v: JsonValue) -> String:
     if not first.is_object():
         return String("")
     var ins_opt = first.object_get(String("insertText"))
-    if not ins_opt:
+    guard case .some(ins) = ins_opt else:
         return String("")
-    var ins = ins_opt.value().copy()
     if ins.is_string():
         return ins.as_str()
     if ins.is_object():
@@ -6392,9 +6390,8 @@ def _parse_document_links_full(v: JsonValue) -> DocumentLinkParse:
         if not rng_opt:
             continue
         var r = _parse_range(rng_opt.value())
-        if not r:
+        guard case .some(t) = r else:
             continue
-        var t = r.value()
         var target = _document_link_target_of(e)
         if len(target.as_bytes()) == 0:
             out.unresolved_slots.append(len(out.links))
@@ -6670,9 +6667,8 @@ def _parse_document_highlights(v: JsonValue) -> List[TextEditEntry]:
         if ri < 0:
             continue
         var r = _parse_range(e.obj_v[ri].value)
-        if not r:
+        guard case .some(t) = r else:
             continue
-        var t = r.value()
         out.append(TextEditEntry(t[0], t[1], t[2], t[3], String("")))
     return out^
 
@@ -6697,9 +6693,8 @@ def _parse_text_edits(v: JsonValue) -> List[TextEditEntry]:
         if ni < 0 or not te.obj_v[ni].value.is_string() or ri < 0:
             continue
         var r = _parse_range(te.obj_v[ri].value)
-        if not r:
+        guard case .some(t) = r else:
             continue
-        var t = r.value()
         out.append(TextEditEntry(
             t[0], t[1], t[2], t[3], te.obj_v[ni].value.as_str(),
         ))

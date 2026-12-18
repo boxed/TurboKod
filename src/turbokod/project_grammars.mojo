@@ -62,9 +62,8 @@ def load_project_grammar_overrides(
     if len(path.as_bytes()) == 0:
         return out^
     var loaded = load_json_object(path)
-    if not loaded:
+    guard case .some(root) = loaded else:
         return out^
-    var root = loaded.value().copy()
     var exts_v = root.object_get(String("extensions"))
     if not exts_v or not exts_v.value().is_object():
         return out^

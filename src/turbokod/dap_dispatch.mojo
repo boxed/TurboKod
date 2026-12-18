@@ -1816,9 +1816,8 @@ struct DapManager(Copyable, Movable):
 
     def _handle_subprocess_message(mut self, msg: DapIncoming):
         if msg.kind == DAP_EVENT:
-            if not msg.event:
+            guard case .some(event) = msg.event else:
                 return
-            var event = msg.event.value()
             if event == String("initialized"):
                 self._subprocess.got_initialized_event = True
                 if self._subprocess.state == _STATE_LAUNCHING:
@@ -1850,9 +1849,8 @@ struct DapManager(Copyable, Movable):
                 return
             return
         if msg.kind == DAP_RESPONSE:
-            if not msg.request_seq:
+            guard case .some(rseq) = msg.request_seq else:
                 return
-            var rseq = msg.request_seq.value()
             if rseq == self._subprocess.inflight_initialize:
                 self._subprocess.inflight_initialize = 0
                 var sub_init_ok = msg.ok()
@@ -1955,9 +1953,8 @@ struct DapManager(Copyable, Movable):
     # --- event / response handlers ---------------------------------------
 
     def _handle_event(mut self, msg: DapIncoming):
-        if not msg.event:
+        guard case .some(event) = msg.event else:
             return
-        var event = msg.event.value()
         if event == String("initialized"):
             self._got_initialized_event = True
             self._on_initialized_event()
@@ -1987,9 +1984,8 @@ struct DapManager(Copyable, Movable):
         # ``capabilities``, ``progress*`` — unhandled, silently dropped.
 
     def _handle_response(mut self, msg: DapIncoming):
-        if not msg.request_seq:
+        guard case .some(rseq) = msg.request_seq else:
             return
-        var rseq = msg.request_seq.value()
         if rseq == self._inflight_initialize:
             self._on_initialize_response(msg)
             self._inflight_initialize = 0
@@ -2039,7 +2035,7 @@ struct DapManager(Copyable, Movable):
             succ_str = String("True") if msg.success.value() else String("False")
         else:
             succ_str = String("(missing)")
-        var msg_str = msg.message.value() if msg.message else String("")
+        var msg_str = msg.message.or_else(String(""))
         self.client.process.trace(
             String("initialize response success=") + succ_str
             + String(" message=\"") + msg_str + String("\"")

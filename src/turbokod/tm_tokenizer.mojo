@@ -660,9 +660,8 @@ def _tokenize_line_scan(
             m_opt = dyn.value().search_at(line_nl, n)
         else:
             m_opt = grammar.regex(top_pat.end_idx).search_at(line_nl, n)
-        if not m_opt:
+        guard case .some(ref m) = m_opt else:
             break
-        var m = m_opt.value().copy()
         if m.start != n:
             break
         var clamp_end = m.end
@@ -763,8 +762,7 @@ def _process_while_frames(
         var rx = grammar.regex(pat.end_idx)
         var m_opt = rx.search_at(line, pos)
         var matched = False
-        if m_opt:
-            var m = m_opt.value().copy()
+        if case .some(ref m) = m_opt:
             if m.start == pos:
                 matched = True
                 if m.end > m.start:

@@ -2963,9 +2963,8 @@ struct LocalChanges(Movable):
         """Act on the test or link the results view was asked to open: a
         URL goes to the browser, a file opens at its line."""
         var link = self.op_tests.take_link()
-        if not link:
+        guard case .some(l) = link else:
             return
-        var l = link.value()
         if l.is_url:
             self.pending_open_url = l.path
         else:

@@ -4509,9 +4509,8 @@ struct Editor(Copyable, Movable):
         ) if deletion else compute_revert_block_lines(
             self._git_head_lines, self.buffer.lines, row,
         )
-        if not block_opt:
+        guard case .some(block) = block_opt else:
             return Optional[GitRevertRequest]()
-        ref block = block_opt.value()
         var layout = self._layout_lines(view.height(), self._content_width(view))
         # A deletion's preview sits on the row below its marker — exactly
         # where the lines used to live — so it's anchored on the marker
@@ -5720,9 +5719,8 @@ struct Editor(Copyable, Movable):
         gets shown when ranges overlap. ``resolved`` is
         ``_resolve_text_area_buf_pos`` of ``pos``.
         """
-        if not resolved:
+        guard case .some(rc) = resolved else:
             return
-        var rc = resolved.value()
         var row = rc[0]
         var byte_col = rc[1]
         var seg_byte_start = rc[2]
@@ -5852,9 +5850,8 @@ struct Editor(Copyable, Movable):
         it. ``[source]`` prefix matches the tooltip label so the menu
         copies the same string the user just read."""
         var resolved = self._resolve_text_area_buf_pos(pos, view)
-        if not resolved:
+        guard case .some(rc) = resolved else:
             return False
-        var rc = resolved.value()
         var row = rc[0]
         var byte_col = rc[1]
         var best_idx = self._best_diagnostic_at(row, byte_col)
@@ -5876,9 +5873,8 @@ struct Editor(Copyable, Movable):
         (empty on blank space) decides whether the symbol actions show;
         the location actions always do."""
         var resolved = self._resolve_text_area_buf_pos(pos, view)
-        if not resolved:
+        guard case .some(rc) = resolved else:
             return
-        var rc = resolved.value()
         var row = rc[0]
         var byte_col = rc[1]
         var word = word_at(self.buffer.line(row), byte_col)
@@ -5929,9 +5925,8 @@ struct Editor(Copyable, Movable):
         var content_w = self._content_width(view)
         var layout = self._layout_lines(content_h, content_w)
         var pt = self._layout_point(layout, text_x0, view.a.y, row, col)
-        if not pt:
+        guard case .some(p) = pt else:
             return miss
-        var p = pt.value()
         if not (view.a.x <= p.x and p.x < content_right
                 and view.a.y <= p.y and p.y < content_bottom):
             return miss
@@ -5946,9 +5941,8 @@ struct Editor(Copyable, Movable):
         var col = self.selections[0].col
         var word = word_at(self.buffer.line(row), col)
         var pt_opt = self._cursor_screen_point(view)
-        if not pt_opt:
+        guard case .some(pt) = pt_opt else:
             return False
-        var pt = pt_opt.value()
         self.pending_context_menu = Optional[EditorContextMenuRequest](
             EditorContextMenuRequest(row, col, word, pt.x, pt.y),
         )
@@ -6374,9 +6368,8 @@ struct Editor(Copyable, Movable):
         so a long diagnostic message wraps inside the box instead of
         bleeding past its right edge."""
         var lay = self._minimap_tooltip_layout(view)
-        if not lay:
+        guard case .some(l) = lay else:
             return
-        var l = lay.value()
         var w = l[2]
         var h = l[3]
         var label = l[4]
@@ -6429,9 +6422,8 @@ struct Editor(Copyable, Movable):
         Anchored just below the hovered word; flips above when there's
         no room below. Soft-wrapped to ``_HOVER_POPUP_WIDTH_MAX``."""
         var lay = self._hover_popup_layout(view)
-        if not lay:
+        guard case .some(l) = lay else:
             return
-        var l = lay.value()
         var w = l[2]
         var h = l[3]
         var label = l[4]
@@ -6459,9 +6451,8 @@ struct Editor(Copyable, Movable):
         while col < len(line) and (line[col] == 0x20 or line[col] == 0x09):
             col += 1
         var pt_opt = self._screen_point_of(view, self._save_notice_row, col)
-        if not pt_opt:
+        guard case .some(pt) = pt_opt else:
             return None
-        var pt = pt_opt.value()
         # Rows under the sticky-scroll band are as good as scrolled away.
         var top = view.a.y + self.sticky_row_count(view)
         if pt.y < top:
@@ -6493,9 +6484,8 @@ struct Editor(Copyable, Movable):
         """Render the on-save notice (``show_save_notice``), if one is up
         and its line is on screen."""
         var lay = self._save_notice_layout(view)
-        if not lay:
+        guard case .some(l) = lay else:
             return
-        var l = lay.value()
         paint_tooltip_popup(
             canvas, Rect(l[0], l[1], l[0] + l[2], l[1] + l[3]), l[4],
             shadow=not self.host_owns_shadows,
@@ -6522,9 +6512,8 @@ struct Editor(Copyable, Movable):
             lay = self._hover_popup_layout(view)
         if not lay:
             lay = self._save_notice_layout(view)
-        if not lay:
+        guard case .some(l) = lay else:
             return None
-        var l = lay.value()
         if self.host_owns_shadows:
             return Rect(l[0], l[1], l[0] + l[2], l[1] + l[3])
         return Rect(l[0], l[1], l[0] + l[2] + 2, l[1] + l[3] + 1)
@@ -6761,9 +6750,8 @@ struct Editor(Copyable, Movable):
             _matching_closer(src_b) if forward else src_b,
             forward, True,
         )
-        if not partner:
+        guard case .some(p) = partner else:
             return Optional[Tuple[Int, Int, Int, Int]]()
-        var p = partner.value()
         return Optional[Tuple[Int, Int, Int, Int]]((row, src_col, p[0], p[1]))
 
     def _scan_partner(

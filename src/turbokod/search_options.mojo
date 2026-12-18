@@ -229,9 +229,8 @@ struct LineSearcher(ImplicitlyCopyable, Movable):
         if not self.rx:
             return Optional[MatchSpan]()
         var m = self.rx.value().search_at(line, start)
-        if not m:
+        guard case .some(mv) = m else:
             return Optional[MatchSpan]()
-        var mv = m.value().copy()
         if mv.start < 0 or mv.end < mv.start:
             return Optional[MatchSpan]()
         return Optional[MatchSpan](MatchSpan(mv.start, mv.end))
@@ -273,9 +272,8 @@ struct LineSearcher(ImplicitlyCopyable, Movable):
         if n == 0:
             return False
         var m = self.search(text, 0)
-        if not m:
+        guard case .some(mv) = m else:
             return False
-        var mv = m.value()
         return mv.start == 0 and mv.end == n
 
     def rsearch(self, line: String, limit: Int) -> Optional[MatchSpan]:
@@ -289,9 +287,8 @@ struct LineSearcher(ImplicitlyCopyable, Movable):
         var n = len(line.as_bytes())
         while pos <= n:
             var m = self.search(line, pos)
-            if not m:
+            guard case .some(mv) = m else:
                 break
-            var mv = m.value()
             if mv.start > limit:
                 break
             best = Optional[MatchSpan](mv)

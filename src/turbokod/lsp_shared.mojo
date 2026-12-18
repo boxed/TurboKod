@@ -473,7 +473,7 @@ struct LspChannel(Movable):
                     self._deliver(owner, msg^, False)
                     return
             return   # a reply to a session that has left
-        var method = msg.method.value() if msg.method else String("")
+        var method = msg.method.or_else(String(""))
         # Routing reads two fields; borrowed, not a copy of the params (a
         # whole diagnostics payload) per message.
         var message = String("")

@@ -748,9 +748,8 @@ def _replace_by_line(
         var pos = 0
         while pos <= len(lb):
             var m = searcher.search_span(lb, pos)
-            if not m:
+            guard case .some(mv) = m else:
                 break
-            var mv = m.value()
             var abs_start = line_start + mv.start
             if abs_start > copied_upto:
                 out += String(StringSpan(
@@ -783,9 +782,8 @@ def _regex_replace_count(
     var count = 0
     while pos <= h:
         var m = rx.search_at(text, pos)
-        if not m:
+        guard case .some(mv) = m else:
             break
-        var mv = m.value().copy()
         if mv.start < 0 or mv.end < mv.start:
             break
         if mv.start > seg_start:

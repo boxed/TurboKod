@@ -638,13 +638,21 @@ def _ensure_newline(mut out: List[UInt8]):
 
 def _heading_level(name: String) -> Int:
     """Return 1..6 for ``h1``..``h6``, or 0 if ``name`` is not a heading."""
-    if name == String("h1"): return 1
-    if name == String("h2"): return 2
-    if name == String("h3"): return 3
-    if name == String("h4"): return 4
-    if name == String("h5"): return 5
-    if name == String("h6"): return 6
-    return 0
+    match name:
+        case "h1":
+            return 1
+        case "h2":
+            return 2
+        case "h3":
+            return 3
+        case "h4":
+            return 4
+        case "h5":
+            return 5
+        case "h6":
+            return 6
+        case _:
+            return 0
 
 
 def _get_attr(tag: String, attr: String) -> String:
@@ -720,28 +728,17 @@ def _classify_tag(tag: String) -> Tuple[String, Int]:
 
 def _is_block_tag(name: String) -> Bool:
     """Tags whose presence forces a line break in the rendered output."""
-    if name == String("p"):  return True
-    if name == String("div"): return True
-    if name == String("h1"): return True
-    if name == String("h2"): return True
-    if name == String("h3"): return True
-    if name == String("h4"): return True
-    if name == String("h5"): return True
-    if name == String("h6"): return True
-    if name == String("ul"): return True
-    if name == String("ol"): return True
-    if name == String("li"): return True
-    if name == String("blockquote"): return True
-    if name == String("hr"): return True
-    if name == String("table"): return True
-    if name == String("tr"): return True
-    if name == String("dt"): return True
-    if name == String("dd"): return True
-    if name == String("section"): return True
-    if name == String("article"): return True
-    if name == String("header"): return True
-    if name == String("footer"): return True
-    return False
+    match name:
+        case "p" | "div" | "blockquote" | "hr" | "section" | "article":
+            return True
+        case "header" | "footer":
+            return True
+        case "h1" | "h2" | "h3" | "h4" | "h5" | "h6":
+            return True
+        case "ul" | "ol" | "li" | "dt" | "dd" | "table" | "tr":
+            return True
+        case _:
+            return False
 
 
 def _skip_to_close(html: String, start: Int, name: String) -> Int:

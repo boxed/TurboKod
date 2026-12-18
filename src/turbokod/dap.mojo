@@ -75,7 +75,7 @@ struct DapIncoming(Copyable, Movable):
     def ok(self) -> Bool:
         """A response's ``success``, treating an absent field as success
         (only an explicit ``false`` is a failure)."""
-        return self.success.value() if self.success else True
+        return self.success.or_else(True)
 
 
 struct DapClient(Copyable, Movable):

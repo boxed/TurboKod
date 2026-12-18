@@ -237,8 +237,8 @@ struct FillDialog(Movable, UIDialog):
             return out^
         var init_opt = _parse_signed_int(self.initial)
         var inc_opt = _parse_signed_int(self.increment)
-        var init_v = init_opt.value() if init_opt else 0
-        var inc_v = inc_opt.value() if inc_opt else 0
+        var init_v = init_opt.or_else(0)
+        var inc_v = inc_opt.or_else(0)
         var base = 10
         if self.format_ == 1:
             base = 16

@@ -1233,51 +1233,31 @@ def line_comment_for_extension(ext: String) -> String:
     config-file extensions. Empty result is a signal — callers fall
     back to a sensible default rather than producing invalid syntax.
     """
-    # `//` family — C, C++, Rust, Go, JS/TS, Zig, JVM family, Swift, etc.
-    if ext == String("rs") or ext == String("c") or ext == String("h") \
-            or ext == String("cc") or ext == String("cpp") \
-            or ext == String("cxx") or ext == String("hpp") \
-            or ext == String("hh") or ext == String("hxx") \
-            or ext == String("go") or ext == String("ts") \
-            or ext == String("tsx") or ext == String("js") \
-            or ext == String("jsx") or ext == String("mjs") \
-            or ext == String("cjs") or ext == String("zig") \
-            or ext == String("java") or ext == String("kt") \
-            or ext == String("kts") or ext == String("scala") \
-            or ext == String("swift") or ext == String("dart") \
-            or ext == String("cs") or ext == String("m") \
-            or ext == String("mm") or ext == String("php") \
-            or ext == String("jsonc") or ext == String("groovy"):
-        return String("// ")
-    # `#` family — Python, Mojo, shells, Ruby, Perl, R, YAML, TOML, configs.
-    if ext == String("py") or ext == String("mojo") \
-            or ext == String("sh") or ext == String("bash") \
-            or ext == String("zsh") or ext == String("fish") \
-            or ext == String("rb") or ext == String("pl") \
-            or ext == String("pm") or ext == String("r") \
-            or ext == String("yaml") or ext == String("yml") \
-            or ext == String("toml") or ext == String("conf") \
-            or ext == String("ini") or ext == String("cfg") \
-            or ext == String("dockerfile") or ext == String("mk") \
-            or ext == String("makefile") or ext == String("gitignore") \
-            or ext == String("ps1"):
-        return String("# ")
-    # `--` family — SQL, Lua, Haskell, Elm, Ada.
-    if ext == String("sql") or ext == String("lua") \
-            or ext == String("hs") or ext == String("elm") \
-            or ext == String("ada"):
-        return String("-- ")
-    # `;` family — Lisp dialects, Scheme, assembly.
-    if ext == String("clj") or ext == String("cljs") \
-            or ext == String("edn") or ext == String("lisp") \
-            or ext == String("scm") or ext == String("rkt") \
-            or ext == String("asm") or ext == String("s"):
-        return String("; ")
-    # `%` — TeX/LaTeX, Erlang, Prolog.
-    if ext == String("tex") or ext == String("latex") \
-            or ext == String("erl") or ext == String("prolog"):
-        return String("% ")
-    return String("")
+    match ext:
+        # `//` family — C, C++, Rust, Go, JS/TS, Zig, JVM family, Swift, etc.
+        case "rs" | "c" | "h" | "cc" | "cpp" | "cxx" | "hpp" | "hh" \
+                | "hxx" | "go" | "ts" | "tsx" | "js" | "jsx" | "mjs" \
+                | "cjs" | "zig" | "java" | "kt" | "kts" | "scala" \
+                | "swift" | "dart" | "cs" | "m" | "mm" | "php" | "jsonc" \
+                | "groovy":
+            return String("// ")
+        # `#` family — Python, Mojo, shells, Ruby, Perl, R, YAML, TOML, configs.
+        case "py" | "mojo" | "sh" | "bash" | "zsh" | "fish" | "rb" \
+                | "pl" | "pm" | "r" | "yaml" | "yml" | "toml" | "conf" \
+                | "ini" | "cfg" | "dockerfile" | "mk" | "makefile" \
+                | "gitignore" | "ps1":
+            return String("# ")
+        # `--` family — SQL, Lua, Haskell, Elm, Ada.
+        case "sql" | "lua" | "hs" | "elm" | "ada":
+            return String("-- ")
+        # `;` family — Lisp dialects, Scheme, assembly.
+        case "clj" | "cljs" | "edn" | "lisp" | "scm" | "rkt" | "asm" | "s":
+            return String("; ")
+        # `%` — TeX/LaTeX, Erlang, Prolog.
+        case "tex" | "latex" | "erl" | "prolog":
+            return String("% ")
+        case _:
+            return String("")
 
 
 def word_at(line: String, col: Int) -> String:
@@ -1472,38 +1452,34 @@ def _lang_spec_for_ext(ext: String) -> Optional[LangSpec]:
     structure (C/C++, JS/TS, etc.) reuse the same spec under different
     extensions so a fix to keywords/strings benefits all of them at once.
     """
-    # --- C-family (// + /*..*/, double + single quotes) ---------------
-    if ext == String("rs"):
-        return _spec_rust()
-    if ext == String("c") or ext == String("h") or ext == String("cc") \
-            or ext == String("cpp") or ext == String("cxx") \
-            or ext == String("hpp") or ext == String("hh") \
-            or ext == String("hxx"):
-        return _spec_c()
-    if ext == String("go"):
-        return _spec_go()
-    if ext == String("ts") or ext == String("tsx") or ext == String("js") \
-            or ext == String("jsx") or ext == String("mjs") \
-            or ext == String("cjs"):
-        return _spec_ts()
-    if ext == String("zig"):
-        return _spec_zig()
-    if ext == String("java") or ext == String("kt") or ext == String("kts") \
-            or ext == String("scala") or ext == String("swift"):
-        return _spec_jvm_like()
-    # --- shell / Ruby (# comments, single + double + backtick) -------
-    if ext == String("sh") or ext == String("bash"):
-        return _spec_bash()
-    if ext == String("rb"):
-        return _spec_ruby()
-    # --- data formats ------------------------------------------------
-    if ext == String("json") or ext == String("jsonc"):
-        return _spec_json()
-    if ext == String("yaml") or ext == String("yml"):
-        return _spec_yaml()
-    if ext == String("toml"):
-        return _spec_toml()
-    return Optional[LangSpec]()
+    match ext:
+        # --- C-family (// + /*..*/, double + single quotes) ---------------
+        case "rs":
+            return _spec_rust()
+        case "c" | "h" | "cc" | "cpp" | "cxx" | "hpp" | "hh" | "hxx":
+            return _spec_c()
+        case "go":
+            return _spec_go()
+        case "ts" | "tsx" | "js" | "jsx" | "mjs" | "cjs":
+            return _spec_ts()
+        case "zig":
+            return _spec_zig()
+        case "java" | "kt" | "kts" | "scala" | "swift":
+            return _spec_jvm_like()
+        # --- shell / Ruby (# comments, single + double + backtick) -------
+        case "sh" | "bash":
+            return _spec_bash()
+        case "rb":
+            return _spec_ruby()
+        # --- data formats ------------------------------------------------
+        case "json" | "jsonc":
+            return _spec_json()
+        case "yaml" | "yml":
+            return _spec_yaml()
+        case "toml":
+            return _spec_toml()
+        case _:
+            return Optional[LangSpec]()
 
 
 def _spec_rust() -> Optional[LangSpec]:

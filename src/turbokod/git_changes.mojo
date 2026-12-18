@@ -659,7 +659,7 @@ def _git_stdout(
     ``stdin_text`` — ``git patch-id``, which reads a diff rather than
     taking a revision."""
     var out = _git_capture(project_root, args^, stdin_text)
-    return out.value() if out else String("")
+    return out.or_else(String(""))
 
 
 def _git_ok(
