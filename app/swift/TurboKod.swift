@@ -12577,7 +12577,6 @@ final class DeclarativeList: NSObject, NSTableViewDataSource, NSTableViewDelegat
             scroll.borderType = .noBorder
             scroll.autohidesScrollers = true
             table.style = .fullWidth
-            table.usesAlternatingRowBackgroundColors = !code
         } else {
             scroll.borderType = .bezelBorder
             let h = CGFloat(max(n["h"] as? Int ?? 8, 3)) * table.rowHeight + 4
