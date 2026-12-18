@@ -12,12 +12,13 @@ The server is the user's default one (what a bare ``tmux`` talks to), so
 ``tmux attach -t turbokod-claude`` — or an iPhone SSH app's session list —
 reaches a pane from anywhere. Sharing it shapes the options:
 
-* the ones that make tmux invisible in a pane are set on turbokod's own
-  sessions only (``_session_options``, on every attach): no status line,
-  no prefix key, and mouse on — but only for a program that asks for
-  mouse reports: otherwise the pane keeps wheel and drag to itself and
-  scrolls a capture of the history (``tmux_history``), so selecting and
-  scrolling work as in any other pane and tmux's copy mode never shows;
+* the pane's client is in control mode (``tmux_control.mojo``): it
+  doesn't draw, tmux hands it the program's output for the pane's own
+  emulator, which reflows it on a resize, keeps the scrollback and sees
+  the program's mouse and keyboard modes as it would without tmux;
+* the ones that make tmux invisible to someone attaching from elsewhere
+  are set on turbokod's own sessions only (``_session_options``, on every
+  attach): no status line, no prefix key, mouse on;
 * the few that only exist server-wide (``_server_options``) are ones that
   don't change what the user's other sessions look like: zero escape-time
   (ESC reaches Claude at once), extended keys, and a ``terminal-features``
@@ -243,7 +244,8 @@ def tmux_attach_argv(
     run_target: String = String(""), env: List[String] = List[String](),
     tests: Bool = False, dock: String = String(""), auto_hide: Bool = False,
 ) -> List[String]:
-    """The client command line a pane runs on its pty.
+    """The client command line a pane runs on its pty: a control-mode
+    client (``tmux_control.mojo``).
 
     ``create`` makes the session first (in ``cwd``, tagged with the
     project and startup command) and then attaches. A terminal's startup
@@ -316,6 +318,9 @@ def tmux_attach_argv(
     # client exits and the pane sees EOF.
     _session_options(argv, name)
     _cmd(argv, [String("attach-session"), String("-t"), _target(name)])
+    # In control mode: the pane's emulator gets the program's own output
+    # (``tmux_control.mojo``).
+    argv.insert(_BASE_ARGC, String("-CC"))
     return argv^
 
 
@@ -421,79 +426,6 @@ def _simple(
         _ = capture_command(argv)
     except:
         pass
-
-
-def _query(name: String, var words: List[String]) -> String:
-    """Run one tmux command against session ``name`` (``-t`` going right
-    after the verb, ahead of any positional argument such as a format) and
-    return its stdout, "" on any failure."""
-    var tmux = tmux_binary()
-    var socket = tmux_socket_path()
-    if len(tmux.as_bytes()) == 0 or len(name.as_bytes()) == 0:
-        return String("")
-    var argv = _base_argv(tmux, socket)
-    words.insert(1, _target(name))
-    words.insert(1, String("-t"))
-    _cmd(argv, words^)
-    try:
-        var r = capture_command(argv)
-        if exit_code_from_status(Int(r.status)) != 0:
-            return String("")
-        return r.stdout
-    except:
-        return String("")
-
-
-@fieldwise_init
-struct TmuxPaneState(Copyable, Movable):
-    """What a pane can't read off its own grid, because tmux sits between:
-    whether the program asked for mouse reports (tmux itself always tracks
-    the mouse, ``mouse on``), whether it has the alternate screen up, and
-    how many rows of history tmux holds."""
-    var wants_mouse: Bool
-    var alternate: Bool
-    var history_rows: Int
-
-
-def tmux_pane_state(name: String) -> TmuxPaneState:
-    var out = _query(name, [
-        String("display-message"), String("-p"),
-        String("#{mouse_any_flag}#{alternate_on}#{history_size}"),
-    ])
-    var b = out.as_bytes()
-    if len(b) < 3:
-        return TmuxPaneState(False, False, 0)
-    var rows = 0
-    for i in range(2, len(b)):
-        if b[i] < 0x30 or b[i] > 0x39:
-            break
-        rows = rows * 10 + Int(b[i] - 0x30)
-    return TmuxPaneState(b[0] == 0x31, b[1] == 0x31, rows)
-
-
-def tmux_history(name: String, max_lines: Int) -> String:
-    """``name``'s pane — up to ``max_lines`` of history plus the screen —
-    as terminal output (colors kept, rows ended by CR LF), ready to feed a
-    ``Vt`` of the pane's size: its bottom rows are then the screen and the
-    rest its scrollback. This is how a pane scrolls without tmux's copy
-    mode (and the position indicator it draws)."""
-    var out = _query(name, [
-        String("capture-pane"), String("-p"), String("-e"),
-        String("-S"), String("-") + String(max_lines),
-    ])
-    var b = out.as_bytes()
-    var end = len(b)
-    if end > 0 and b[end - 1] == 0x0A:
-        end -= 1
-    var res = String("\x1b[0m")
-    var start = 0
-    for i in range(end):
-        if b[i] == 0x0A:
-            res += String(StringSpan(unsafe_from_utf8=b[start:i]))
-            res += String("\r\n")
-            start = i + 1
-    res += String(StringSpan(unsafe_from_utf8=b[start:end]))
-    return res^
 
 
 def prepare_tmux_socket_dir(socket: String):

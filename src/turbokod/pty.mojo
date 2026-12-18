@@ -20,6 +20,7 @@ from std.collections.list import List
 from std.ffi import external_call
 
 from .lsp import build_argv_buffer
+from .tmux_control import TmuxControl
 from .posix import (
     close_fd, kill_pid, poll_readable, reap_child, SIGTERM, untrack_child,
     waitpid_nohang,
@@ -53,18 +54,25 @@ struct PtyProcess(Copyable, Movable):
     ``flush`` (the pane's tick) rather than being dropped — dropping it
     lost a bracketed paste's closing ``ESC[201~`` and left the child
     swallowing every later key as more paste."""
+    var tmux: TmuxControl
+    """On (``tmux.on``) when the child is a tmux client in control mode
+    (``tmux_control.mojo``): what's written to the pty is then input for
+    the program in the session, sent as tmux commands, and what's read
+    from it goes through ``tmux.feed`` before the emulator sees it."""
 
     def __init__(out self):
         self.pid = -1
         self.master_fd = -1
         self.alive = False
         self.unsent = List[UInt8]()
+        self.tmux = TmuxControl()
 
     def __copyinit__(mut self, copy: Self):
         self.pid = -1
         self.master_fd = -1
         self.alive = False
         self.unsent = List[UInt8]()
+        self.tmux = TmuxControl()
 
     @staticmethod
     def spawn(
@@ -133,17 +141,49 @@ struct PtyProcess(Copyable, Movable):
         return self.alive and self.master_fd >= 0 \
             and poll_readable(self.master_fd, 0)
 
-    def set_winsize(self, cols: Int, rows: Int) -> Int:
+    def set_winsize(mut self, cols: Int, rows: Int) -> Int:
         """Re-send window size to the kernel. The child gets a
         SIGWINCH and (if it handles it) repaints at the new size.
-        Returns 0 on success, -1 on failure."""
+        Returns 0 on success, -1 on failure. A tmux client in control
+        mode sizes its session instead."""
         if self.master_fd < 0:
             return -1
+        if self.tmux.on:
+            self.tmux.resize(cols, rows)
+            self.send_tmux_commands()
+            return 0
         return Int(external_call["tk_pty_set_winsize", Int32](
             self.master_fd, Int32(cols), Int32(rows),
         ))
 
     def write_all(mut self, payload: String):
+        """Input for the child: written to the master, or — for a tmux
+        client in control mode — sent to the program in its session."""
+        if self.tmux.on:
+            self.tmux.input(payload.as_bytes())
+            self.send_tmux_commands()
+            return
+        self.write_raw(payload)
+
+    def paste(mut self, text: String, bracketed: Bool):
+        """Pasted text: wrapped in ``ESC[200~`` / ``ESC[201~`` when
+        ``bracketed`` (the program turned bracketed paste on). In a tmux
+        session tmux decides, since it saw the program ask."""
+        if self.tmux.on:
+            self.tmux.paste(text)
+            self.send_tmux_commands()
+        elif bracketed:
+            self.write_raw(String("\x1b[200~") + text + String("\x1b[201~"))
+        else:
+            self.write_raw(text)
+
+    def send_tmux_commands(mut self):
+        """Write what the control-mode protocol has queued for tmux."""
+        var cmds = self.tmux.take_commands()
+        if len(cmds) > 0:
+            self.write_raw(String(StringSpan(unsafe_from_utf8=Span(cmds))))
+
+    def write_raw(mut self, payload: String):
         """Write ``payload`` to the master, in order after anything still
         ``unsent``. What the kernel won't take now (EAGAIN: its pty input
         queue is full, which a paste over 1 KB does on macOS) is queued

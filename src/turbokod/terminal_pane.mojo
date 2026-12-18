@@ -62,18 +62,18 @@ from .test_results import (
 )
 from .tmux_session import (
     prepare_tmux_socket_dir, run_exit_line, tmux_attach_argv, tmux_binary,
-    tmux_history, tmux_kill_session, tmux_pane_state, tmux_respawn,
-    tmux_socket_path, tmux_stop,
+    tmux_kill_session, tmux_respawn, tmux_socket_path, tmux_stop,
 )
+from .tmux_control import TmuxControl
 from .terminal_view import (
     body_without_bar, drain_pty, flush_vt_side_effects, forward_key_to_grid,
     grid_size, GridSelection, cursor_keys_to_click, is_click_press, new_grid, paint_grid,
     paint_grid_links, paint_results_grid, paint_scrollback_bar, paste_to_pty,
     place_grid, results_handle_mouse,
-    scrollback_bar_delta, view_top, wheel_rows,
+    scrollback_bar_delta, wheel_rows,
 )
 
-from .vt import MOUSE_MOTION, MOUSE_PRESS, MOUSE_RELEASE, SCROLLBACK_LINES, Vt
+from .vt import MOUSE_MOTION, MOUSE_PRESS, MOUSE_RELEASE, Vt
 from .window import (
     BottomDockedPanel, TitleCommand, dock_spec,
     handle_bottom_dock_chrome_mouse,
@@ -85,12 +85,6 @@ comptime _TERMINAL_CLEAR = String("terminal:clear")
 comptime _TERMINAL_RESTART = String("terminal:restart")
 comptime _TERMINAL_STOP = String("terminal:stop")
 
-comptime _MODES_TTL_MS = 300
-"""How long a tmux pane trusts its last ``tmux_pane_state`` answer on a
-press or a wheel step, so a burst of wheel events spawns one tmux."""
-comptime _HISTORY_POLL_MS = 1000
-"""After output, how soon a tmux pane asks again how much history tmux
-holds — the scroll bar's size while the pane shows the live screen."""
 comptime _RUN_EXIT_GRACE_MS = 300
 """After a run pane (re)starts, how long its grid may still show the
 previous run's exit line before tmux redraws — not read as this run's."""
@@ -146,29 +140,6 @@ struct TerminalPane(Copyable, Movable):
 
     var scroll_bar: ScrollBarArea
     """Shown while the view is scrolled back into history."""
-    var history: Vt
-    """A tmux pane's scrollback, while it is scrolled back (``_history_on``;
-    released otherwise). tmux draws on the alternate screen, so ``vt`` has
-    no history of its own: the first step back captures tmux's
-    (``tmux_history``) into this emulator, whose bottom rows are then the
-    screen, and the pane shows, selects in and scrolls it like any other
-    scrollback. Back at the bottom it is dropped and ``vt`` is live again.
-    This keeps tmux's copy mode — its own selection that copies on release
-    and its ``[0/123]`` position indicator — out of the pane."""
-    var _history_stale: Bool
-    """Output has changed the live screen since ``history`` was captured,
-    so its bottom rows are no longer the screen."""
-    var _history_on: Bool
-    var _modes_ms: Int
-    var _child_mouse: Bool
-    var _child_alt: Bool
-    var _tmux_history_rows: Int
-    """What tmux says about a tmux pane (``tmux_pane_state``), as of
-    ``_modes_ms``. ``vt`` can't say: tmux itself always tracks the mouse,
-    and keeps the history."""
-    var _state_stale: Bool
-    """Output arrived since ``_modes_ms``: ``tick`` asks again."""
-
     # --- spawn config --------------------------------------------------
     var cwd: String
     """Working directory the shell starts in. Set by the host
@@ -292,15 +263,6 @@ struct TerminalPane(Copyable, Movable):
         self.vt = Vt(80, 24)
         self.sel = GridSelection()
         self.scroll_bar = ScrollBarArea()
-        self.history = Vt(1, 1)
-        self.history.release()
-        self._history_on = False
-        self._history_stale = False
-        self._modes_ms = -_MODES_TTL_MS
-        self._child_mouse = False
-        self._child_alt = False
-        self._tmux_history_rows = 0
-        self._state_stale = True
         self.cwd = String("")
         self.startup_command = String("")
         self.tmux_session = String("")
@@ -369,7 +331,6 @@ struct TerminalPane(Copyable, Movable):
         screen."""
         self.visible = False
         self.focused = False
-        self._leave_history()
         self.pty.terminate()
 
     def is_tmux(self) -> Bool:
@@ -388,7 +349,6 @@ struct TerminalPane(Copyable, Movable):
         """Free the emulator. ``close`` keeps it so a re-open shows the old
         screen; this is for when the pane itself goes away (its close
         button, or ``Desktop.shutdown``). Call ``close`` first."""
-        self._leave_history()
         self.vt.release()
         if not self.is_tmux():
             # A tmux shell's report stays for the re-attach, as the
@@ -430,6 +390,9 @@ struct TerminalPane(Copyable, Movable):
                 var env = self.run_env.copy()
                 if not self.is_run():
                     env = self._shell_report_env(self.tmux_create)
+                # tmux sends what is on the screen when the client
+                # attaches (``TmuxControl``), so the old screen goes.
+                self.vt.reset()
                 self.pty = PtyProcess.spawn(
                     tmux_attach_argv(
                         tmux, socket, self.tmux_session, self.tmux_create,
@@ -440,6 +403,9 @@ struct TerminalPane(Copyable, Movable):
                         self.dock.auto_hide,
                     ),
                     cwd=self.cwd, cols=self.vt.cols(), rows=self.vt.rows(),
+                )
+                self.pty.tmux = TmuxControl.attach(
+                    self.tmux_session, self.vt.cols(), self.vt.rows(),
                 )
                 self.tmux_create = False
                 return
@@ -505,6 +471,9 @@ struct TerminalPane(Copyable, Movable):
             var path = self.results.report.path
             self.results.start(path)
         tmux_respawn(self.tmux_session)
+        # tmux starts the pane over on a clear screen; so does its
+        # emulator here (only output reaches it, not tmux's screen).
+        self.vt.reset()
         self._note_run_start()
 
     def stop(mut self):
@@ -518,7 +487,6 @@ struct TerminalPane(Copyable, Movable):
         the shell ends up in a wedged state. A tmux pane gets a fresh
         session under the same name."""
         self._note_run_start()
-        self._leave_history()
         self.pty.terminate()
         if self.is_tmux():
             tmux_kill_session(self.tmux_session)
@@ -537,122 +505,24 @@ struct TerminalPane(Copyable, Movable):
     # --- scrollback ----------------------------------------------------
 
     def _view(self) -> Vt:
-        """The emulator on screen: ``history`` while a tmux pane is
-        scrolled back, else ``vt``. A handle, so scrolling the result
+        """The emulator on screen. A handle, so scrolling the result
         scrolls the pane."""
-        if self._history_on:
-            return self.history
         return self.vt
 
-    def _refresh_modes(mut self, ttl_ms: Int = _MODES_TTL_MS):
-        var now = monotonic_ms()
-        if now - self._modes_ms < ttl_ms:
-            return
-        self._modes_ms = now
-        self._state_stale = False
-        var m = tmux_pane_state(self.tmux_session)
-        self._child_mouse = m.wants_mouse
-        self._child_alt = m.alternate
-        self._tmux_history_rows = 0 if m.alternate else m.history_rows
-
     def _scrollback(self) -> Int:
-        """Rows above the screen, for the scroll bar: tmux's count while a
-        tmux pane is live (its own ``vt`` has none)."""
-        if self.is_tmux() and not self._history_on:
-            return self._tmux_history_rows
-        return self._view().scrollback_rows()
+        """Rows above the screen, for the scroll bar."""
+        return self.vt.scrollback_rows()
 
-    def _child_tracks_mouse(mut self, refresh: Bool) -> Bool:
+    def _child_tracks_mouse(self) -> Bool:
         """Whether mouse events go to the program rather than to selection
-        and scrolling. ``refresh`` asks tmux again (a press or a wheel
-        step — not every hover)."""
-        if not self.is_tmux():
-            return self.vt.tracks_mouse()
-        if self._history_on:
-            return False
-        if refresh:
-            self._refresh_modes()
-        return self._child_mouse
+        and scrolling. A tmux pane's emulator sees the program's own
+        output, mouse modes included, so this holds for it too."""
+        return self.vt.tracks_mouse()
 
     def scroll_view_by(mut self, delta: Int):
         """Scroll ``delta`` rows into history (negative: toward the live
         screen). A full-screen program's alternate screen has none."""
-        if self.is_tmux() and not self._history_on:
-            if delta <= 0:
-                return
-            self._refresh_modes()
-            if self._child_alt:
-                return
-            self._enter_history()
-            if not self._history_on:
-                return
-        var v = self._view()
-        v.scroll_view_by(delta)
-        self._settle_history()
-
-    def _enter_history(mut self):
-        var h = Vt(self.vt.cols(), self.vt.rows())
-        h.feed_string(tmux_history(self.tmux_session, SCROLLBACK_LINES))
-        if h.scrollback_rows() == 0:
-            h.release()
-            return
-        # The capture's bottom rows are the screen, so the cursor is
-        # where the live one is and what was selected (or clicked) on the
-        # screen keeps its text — a drag that scrolls up into history
-        # goes on selecting.
-        h.feed_string(
-            String("\x1b[") + String(self.vt.cursor_row() + 1) + String(";")
-            + String(self.vt.cursor_col() + 1) + String("H")
-            + (String("") if self.vt.cursor_visible() else String("\x1b[?25l")),
-        )
-        self.sel.shift_rows(h.scrollback_rows() - view_top(self.vt))
-        self.history = h
-        self._history_on = True
-        self._history_stale = False
-
-    def _settle_history(mut self):
-        """Back at the bottom (and not mid-drag on the bar): live again —
-        unless the selection still needs the capture. A drag in flight
-        does, and so does a selection that runs from the screen up into
-        history, which stays (highlighted) until it is copied or dropped.
-        One wholly above the screen, or a click up there waiting for its
-        Shift+click, is out of sight, so it holds the capture only while
-        the capture still shows what the live screen does: a pane that
-        looks live must not sit on old output."""
-        if not self._history_on or self.history.view_offset() != 0 \
-                or self.scroll_bar.dragging or self.sel.sel_dragging:
-            return
-        var top = self.history.scrollback_rows()
-        if self.sel.reaches_above(top) \
-                and (self.sel.shown_from(top) or not self._history_stale):
-            return
-        self._leave_history()
-
-    def _history_is_current(self) -> Bool:
-        """Whether the capture's screen is still the live one."""
-        var rows = self.vt.rows()
-        if rows != self.history.rows():
-            return False
-        var live = List[String]()
-        for r in range(rows):
-            live.append(self.vt.row_text(r, 0, -1, False))
-        for r in range(rows):
-            if live[r] != self.history.row_text(r, 0, -1, False):
-                return False
-        return True
-
-    def _leave_history(mut self):
-        if not self._history_on:
-            return
-        # Back in the live screen's rows, when what is held is still
-        # there to be read; the rest only the capture had.
-        var top = self.history.scrollback_rows()
-        if self._history_stale or self.sel.reaches_above(top):
-            self.sel.clear()
-        else:
-            self.sel.shift_rows(view_top(self.vt) - top)
-        self.history.release()
-        self._history_on = False
+        self.vt.scroll_view_by(delta)
 
     def _drag_scroll(mut self):
         """Scroll under a selection drag held past the top or bottom
@@ -687,10 +557,6 @@ struct TerminalPane(Copyable, Movable):
         self.pty.flush()
         var drained = drain_pty(self.pty, self.vt)
         var total = drained[0]
-        if self._history_on:
-            if total > 0 and not self._history_stale:
-                self._history_stale = not self._history_is_current()
-            self._settle_history()
         if drained[1]:
             # EOF from the slave side closing — the child is gone (the
             # user typed ``exit``, or the shell died). Tear it down here
@@ -710,11 +576,6 @@ struct TerminalPane(Copyable, Movable):
         flush_vt_side_effects(self.pty, self.vt)
         if self.is_running() and (total > 0 or self._run_rescan):
             self._scan_run_exit()
-        if self.is_tmux():
-            if total > 0:
-                self._state_stale = True
-            if self._state_stale and self.visible:
-                self._refresh_modes(_HISTORY_POLL_MS)
         # Attention detection lives here (not in ``paint``) so it keeps
         # running while the pane is minimized or the window is occluded —
         # the whole point is alerting a user who is looking elsewhere.
@@ -800,7 +661,6 @@ struct TerminalPane(Copyable, Movable):
         if not self.vt.bracketed_paste() \
                 and now - self._claude_seen_ms < _CLAUDE_READY_GRACE_MS:
             return
-        self._leave_history()
         paste_to_pty(self.pty, self.vt, self._claude_paste)
         self._claude_paste = String("")
 
@@ -982,8 +842,6 @@ struct TerminalPane(Copyable, Movable):
             self.sel._last_body = Rect.empty()
             return
         if bw != self.vt.cols() or bh != self.vt.rows():
-            # The captured history is laid out for the old width.
-            self._leave_history()
             self.vt.resize(bw, bh)
             if self.pty.alive:
                 _ = self.pty.set_winsize(bw, bh)
@@ -1049,10 +907,7 @@ struct TerminalPane(Copyable, Movable):
     def handle_mouse(
         mut self, screen_event: Event, panel: Rect, allow_resize: Bool = True,
     ) -> Bool:
-        var used = self._handle_mouse(screen_event, panel, allow_resize)
-        # A click or a finished drag may be what the capture was kept for.
-        self._settle_history()
-        return used
+        return self._handle_mouse(screen_event, panel, allow_resize)
 
     def _handle_mouse(
         mut self, screen_event: Event, panel: Rect, allow_resize: Bool,
@@ -1105,7 +960,7 @@ struct TerminalPane(Copyable, Movable):
             # A selection drag in flight is ours, so the wheel scrolls
             # under it and the selection grows past the view.
             if (event.mods & MOD_SHIFT) == 0 and not self.sel.sel_dragging \
-                    and self._child_tracks_mouse(True):
+                    and self._child_tracks_mouse():
                 self._forward_mouse_to_pty(event, MOUSE_PRESS)
                 return True
             self.scroll_view_by(wheel_rows(event))
@@ -1117,8 +972,7 @@ struct TerminalPane(Copyable, Movable):
         # universal "I want to select, ignore the child's tracking"
         # override.
         var shift_held = (event.mods & MOD_SHIFT) != 0
-        var is_press = is_click_press(event)
-        var tracked = self._child_tracks_mouse(is_press)
+        var tracked = self._child_tracks_mouse()
         var routes_to_child = not shift_held and tracked
         if event.button == MOUSE_BUTTON_LEFT and event.pressed \
                 and not event.motion:
@@ -1127,7 +981,7 @@ struct TerminalPane(Copyable, Movable):
                 self._forward_mouse_to_pty(event, MOUSE_PRESS)
                 return True
             # Option-click moves the cursor there, as in Terminal.app.
-            if event.mods == MOD_ALT and not self._history_on:
+            if event.mods == MOD_ALT:
                 var keys = cursor_keys_to_click(self.vt, self.sel, event.pos)
                 if len(keys.as_bytes()) > 0:
                     self.sel.clear()
@@ -1173,7 +1027,6 @@ struct TerminalPane(Copyable, Movable):
             # multi-line paste into shells / vim doesn't run each line
             # as a command. Without it the child sees the raw text and
             # treats embedded newlines as Enter.
-            self._leave_history()
             paste_to_pty(self.pty, self.vt, event.text)
             return True
         if event.kind != EVENT_KEY:
@@ -1196,14 +1049,6 @@ struct TerminalPane(Copyable, Movable):
             var page = self.vt.rows() - 2
             self.scroll_view_by(page if event.key == KEY_PAGEUP else -page)
             return True
-        if self._history_on:
-            if event.key == UInt32(ord("c")) and event.mods == MOD_META \
-                    and self.sel.sel_active:
-                _ = self.sel.copy_to_clipboard(self.history)
-                self.sel.clear()
-                return True
-            # Typing is for the live screen.
-            self._leave_history()
         return forward_key_to_grid(self.pty, self.vt, self.sel, event)
 
 

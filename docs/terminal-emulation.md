@@ -248,8 +248,8 @@ the pane is a plain shell as before.
   `capture_command` hands children an allowlisted environment. Sharing the
   server splits the options (`tmux_session.mojo`):
   - *per turbokod session*, re-applied on every attach: no status line, no
-    prefix key, mouse on (for programs that ask for mouse reports — see
-    below), `allow-passthrough`, `window-size latest`. The user's own sessions keep theirs.
+    prefix key, mouse on (for someone attaching from elsewhere),
+    `allow-passthrough`, `window-size latest`. The user's own sessions keep theirs.
   - *server-wide*, because tmux has no other scope for them, and harmless to
     other sessions: `escape-time 0` (ESC reaches Claude at once),
     `focus-events`, `extended-keys`, `set-clipboard`, and truecolor/CSI-u in
@@ -266,30 +266,44 @@ the pane is a plain shell as before.
   a locale get `LANG=en_US.UTF-8` for their shells.
   The client runs under `env -u TMUX`, so `tk-tui` inside the user's tmux
   doesn't trip the nesting guard.
-- **Scrolling and selection stay turbokod's, not tmux's copy mode** (which
-  copies on mouse release and draws a `[0/123]` indicator instead of a bar).
-  tmux tracks the mouse itself, so `vt.tracks_mouse()` is always true in a
-  tmux pane; the pane asks tmux whether the *program* wants the mouse
-  (`tmux_pane_modes`: `#{mouse_any_flag}` / `#{alternate_on}`, on a press or
-  wheel step, cached 300 ms) and forwards only then. Otherwise a drag is the
-  pane's own `GridSelection`, and since tmux draws on the alternate screen
-  the `Vt` has no scrollback: the first wheel step (or Shift+PgUp) captures
-  tmux's history plus screen (`tmux_history`, `capture-pane -e`) into a
-  second `Vt`, `TerminalPane.history`, whose bottom rows are the screen. The
-  pane paints, selects in and scrolls that, with a `ScrollBarArea` while
-  scrolled back (in plain panes too); back at the bottom, a key, a paste or a
-  resize drops it and the live grid returns. The capture is a snapshot —
-  output arriving meanwhile shows on return, as in a terminal's scrollback.
-  A selection crosses between the two emulators (below): the same text has
-  other absolute rows in each, so entering and leaving the capture shifts
-  what `GridSelection` holds (`shift_rows`) instead of clearing it, and
-  `_settle_history` keeps the capture at the bottom while the selection
-  still needs it — a drag in flight, or a selection that runs from the
-  screen up into the history (highlighted, so the pane visibly isn't live).
-  A selection wholly above the screen, or a click up there waiting for its
-  Shift+click, shows nothing, so it holds the capture only until the live
-  screen stops matching it (`_history_is_current`): a pane that looks live
-  must not sit on old output.
+- **The client is in control mode** (`tmux -CC`, `tmux_control.mojo`). It
+  doesn't draw: tmux sends the bytes the program writes (`%output`, octal
+  escaped) and the pane's own `Vt` lays them out, exactly as for a plain
+  shell. That is what makes a tmux pane resize like one: Ghostty reflows the
+  primary screen in the same frame, where a drawing client showed tmux's old
+  screen cut off at the new width until tmux redrew it a few frames later
+  (measured with a drag-speed resize: 60 of 86 steps showed a wrong frame,
+  settling after 34 ms p50; none now). It also means the `Vt` has a real
+  scrollback, sees the program's mouse and keyboard modes, and scrolling,
+  selection and the scroll bar work as in any pane, with tmux's copy mode
+  never involved.
+
+  `PtyProcess` carries the protocol (`PtyProcess.tmux`): `write_all`
+  becomes `set-buffer` + `paste-buffer -r` on the session's own buffer
+  (`tk-<session>`), which reaches the program byte for byte. `send-keys`
+  would re-encode its arguments as keys for the program's keyboard mode,
+  turning an arrow key's `ESC` into a key of its own under the kitty
+  protocol. A paste is `paste-buffer -p`, bracketed by tmux, which saw the
+  program ask even when a re-attached `Vt` didn't. `set_winsize` is
+  `refresh-client -C <w>x<h>`. `drain_pty` runs the stream through
+  `TmuxControl.feed`, with a bigger read budget for the escaping.
+
+  On attach the first commands the client sends set its size, ask for the
+  cursor and modes (`display-message`) and capture the screen with its
+  history (`capture-pane -e -J -S -`, and `-a` for the normal screen while a
+  full-screen program has the alternate one up). Replies to the client's
+  own commands carry flag 1 (the command line's carry 0), so they are
+  counted exactly. `%output` arriving before the captures is already in
+  them and is dropped; everything after is new. tmux has no format for
+  bracketed-paste or kitty keyboard mode, so a re-attached `Vt` doesn't
+  know those until the program sets them again (pastes don't care: tmux
+  brackets them).
+
+  tmux answers the program's queries (DA, DSR, colors) itself, so the
+  `Vt`'s replies are dropped, all but the `OSC 7501` probe tmux doesn't
+  know. And a passthrough sequence (`ESC P tmux; …`, how a Claude hook
+  reports its status from inside tmux) arrives as the program wrote it:
+  `TmuxControl` takes the wrapper off before the `Vt` sees it.
 - **tmux is the record of which pane belongs to which project.** A session is
   tagged with `@tk_project` (canonical root) and `@tk_cmd` (startup command —
   `claude` for a Claude pane, which Restart reuses). `Desktop._set_project` →

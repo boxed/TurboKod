@@ -648,6 +648,15 @@ def drain_pty(mut pty: PtyProcess, mut vt: Vt) -> Tuple[Int, Bool]:
     the rest drains next frame. EOF means the child closed its side; what
     to do about it is the pane's call."""
     var buf = List[UInt8]()
+    if pty.tmux.on:
+        # tmux escapes the program's bytes (about twice the size), so a
+        # tick takes more of it to keep up the same output rate.
+        var r = drain_fd(pty.master_fd, buf, 4 * 65536)
+        var out = List[UInt8]()
+        pty.tmux.feed(Span(buf), out)
+        pty.send_tmux_commands()
+        vt.feed(Span(out))
+        return (len(out), r[1] == DRAIN_EOF)
     var r = drain_fd(pty.master_fd, buf, 65536)
     vt.feed(Span(buf))
     return (r[0], r[1] == DRAIN_EOF)
@@ -659,6 +668,11 @@ def flush_vt_side_effects(mut pty: PtyProcess, mut vt: Vt):
     Without the replies, prompts that probe (oh-my-zsh / starship) stall;
     without the clipboard, ``vim`` / ``tmux`` yanks silently drop."""
     var reply = vt.take_reply()
+    if pty.tmux.on and not reply.startswith("\x1b]7501"):
+        # tmux is the program's terminal and answers its queries itself;
+        # a second answer would reach the program as typed input. Only
+        # the program status probe is ours to answer.
+        reply = String("")
     if len(reply.as_bytes()) > 0:
         pty.write_all(reply)
     var clip = vt.take_clipboard()
@@ -671,10 +685,7 @@ def paste_to_pty(mut pty: PtyProcess, vt: Vt, text: String):
     ``ESC[201~`` when it enabled bracketed paste (DECSET 2004), so a
     multi-line paste into a shell or vim doesn't run each line as a
     command."""
-    if vt.bracketed_paste():
-        pty.write_all(String("\x1b[200~") + text + String("\x1b[201~"))
-    else:
-        pty.write_all(text)
+    pty.paste(text, vt.bracketed_paste())
 
 
 def forward_key_to_grid(
