@@ -27,6 +27,11 @@ enum TaskClaude(ImplicitlyCopyable, Equatable):
     """Claude is running and waiting for the user."""
     case working
     """Claude is in the middle of a turn."""
+    case blocked
+    """Claude can't go on until the user answers (a permission prompt, a
+    question, a login) — only known from its status reports (OSC 7501)."""
+    case failed
+    """Claude's turn ended in an error (status reports only)."""
 
     def name(self) -> String:
         match self:
@@ -36,6 +41,25 @@ enum TaskClaude(ImplicitlyCopyable, Equatable):
                 return String("idle")
             case .working:
                 return String("working")
+            case .blocked:
+                return String("blocked")
+            case .failed:
+                return String("failed")
+
+    def urgency(self) -> Int:
+        """Which of several panes' states a task shows: the one that most
+        wants the user."""
+        match self:
+            case .none:
+                return 0
+            case .idle:
+                return 1
+            case .working:
+                return 2
+            case .failed:
+                return 3
+            case .blocked:
+                return 4
 
 
 @fieldwise_init

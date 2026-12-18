@@ -51,6 +51,50 @@ def _assert_visual_eq(a: VisualLine, b: VisualLine) raises:
     assert_equal(a.indent_cells, b.indent_cells)
 
 
+def test_terminal_pane_program_status_titles_and_pings() raises:
+    """A pane whose program reports its status (OSC 7501) shows it in
+    the header and pings when the program stops or needs the user — at
+    once, with no debounce — and the screen scrape stands aside."""
+    var pane = TerminalPane()
+    pane.vt.feed_string(String("\x1b]7501;state=working:app=claude-code\x07"))
+    pane._poll_status()
+    assert_equal(pane.take_attention(), 0)
+    assert_equal(pane.claude_state(), CLAUDE_WORKING)
+    assert_equal(pane.header_title(), String("Claude · working"))
+    pane.vt.feed_string(String(
+        "\x1b]7501;state=blocked:kind=permission:app=claude-code:msg=QXBwbHk/\x07"
+    ))
+    pane._poll_status()
+    assert_equal(pane.take_attention(), 1)
+    assert_equal(pane.claude_state(), CLAUDE_WAITING)
+    assert_equal(pane.header_title(), String("Claude · needs permission: Apply?"))
+    # The same report again isn't news.
+    pane.vt.feed_string(String(
+        "\x1b]7501;state=blocked:kind=permission:app=claude-code:msg=QXBwbHk/\x07"
+    ))
+    pane._poll_status()
+    assert_equal(pane.take_attention(), 0)
+    pane.vt.feed_string(String("\x1b]7501;state=working:app=claude-code\x07"))
+    pane._poll_status()
+    pane.vt.feed_string(String("\x1b]7501;state=done:app=claude-code\x07"))
+    pane._poll_status()
+    assert_equal(pane.take_attention(), 1)
+    assert_equal(pane.header_title(), String("Claude · done"))
+    # Seen once the pane has the focus.
+    pane.focused = True
+    pane._poll_status()
+    assert_equal(pane.header_title(), String("Claude · waiting"))
+    # Going idle without having worked isn't worth a ping.
+    pane.vt.feed_string(String("\x1b]7501;state=idle:app=claude-code\x07"))
+    pane._poll_status()
+    assert_equal(pane.take_attention(), 0)
+    # Cleared: back to the plain terminal title and the scrape.
+    pane.vt.feed_string(String("\x1b]7501;state=clear\x07"))
+    pane._poll_status()
+    assert_equal(pane.claude_state(), CLAUDE_NONE)
+    assert_equal(pane.header_title(), String("Terminal"))
+
+
 def test_terminal_pane_attention_on_working_to_waiting() raises:
     """Working → waiting fires exactly one attention event once the
     done-debounce window elapses; the intermediate ``active`` wobble

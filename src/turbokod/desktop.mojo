@@ -204,6 +204,7 @@ from .worktree import (
     project_of, remove_task_argv, task_losses,
 )
 from .claude_detect import CLAUDE_NONE, CLAUDE_WORKING
+from .program_status import ProgramState
 from .project_targets import (
     ProjectTargets, RunTarget, load_project_targets, detect_project_language,
     pytest_python_files, python_venv_dir, resolve_python_interpreter,
@@ -14705,16 +14706,30 @@ struct Desktop(Movable):
         return self._task_main_root
 
     def task_claude(self) -> TaskClaude:
-        """What this Desktop's Claude panes are doing: working if any is
-        mid-turn, idle if any is running."""
-        var running = False
+        """What this Desktop's Claude panes are doing, the most urgent
+        first: blocked (waiting on the user) if any is, then failed, then
+        working if any is mid-turn, idle if any is running."""
+        var best = TaskClaude.none
         for i in range(len(self.terminal_panes)):
-            var st = self.terminal_panes[i].claude_state()
-            if st == CLAUDE_WORKING:
-                return TaskClaude.working
-            if st != CLAUDE_NONE:
-                running = True
-        return TaskClaude.idle if running else TaskClaude.none
+            ref pane = self.terminal_panes[i]
+            var st = pane.claude_state()
+            var c = TaskClaude.none
+            if pane.status.present() and pane.status.is_claude():
+                if pane.status.state == ProgramState.blocked:
+                    c = TaskClaude.blocked
+                elif pane.status.state == ProgramState.error:
+                    c = TaskClaude.failed
+                elif pane.status.state == ProgramState.working:
+                    c = TaskClaude.working
+                else:
+                    c = TaskClaude.idle
+            elif st == CLAUDE_WORKING:
+                c = TaskClaude.working
+            elif st != CLAUDE_NONE:
+                c = TaskClaude.idle
+            if c.urgency() > best.urgency():
+                best = c
+        return best
 
     def tasks_tick(mut self, screen: Rect):
         """Per frame, hidden windows included: publish this task's state,

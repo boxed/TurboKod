@@ -17,7 +17,7 @@ from std.collections.optional import Optional
 
 from .canvas import Canvas
 from .colors import (
-    Attr, BLACK, DARK_GRAY, LIGHT_GREEN, LIGHT_YELLOW, PANE_BG, PANE_FG,
+    Attr, BLACK, DARK_GRAY, LIGHT_GREEN, LIGHT_RED, LIGHT_YELLOW, PANE_BG, PANE_FG,
     WHITE, YELLOW, CYAN,
 )
 from .events import (
@@ -65,6 +65,10 @@ struct TaskRow(Copyable, Movable):
         var parts = List[String]()
         if self.claude == TaskClaude.working:
             parts.append(String("working"))
+        elif self.claude == TaskClaude.blocked:
+            parts.append(String("needs you"))
+        elif self.claude == TaskClaude.failed:
+            parts.append(String("failed"))
         elif self.claude == TaskClaude.idle:
             parts.append(String("waiting"))
         if self.dirty:
@@ -278,6 +282,9 @@ struct TasksPane(Movable):
             if not selected:
                 if row.claude == TaskClaude.working:
                     sattr = Attr(LIGHT_GREEN, PANE_BG)
+                elif row.claude == TaskClaude.blocked \
+                        or row.claude == TaskClaude.failed:
+                    sattr = Attr(LIGHT_RED, PANE_BG)
                 elif row.claude == TaskClaude.idle:
                     sattr = Attr(YELLOW, PANE_BG)
             _ = painter.put_text(

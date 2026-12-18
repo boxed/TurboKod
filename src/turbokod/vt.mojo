@@ -43,6 +43,7 @@ from .colors import (
     Attr, STYLE_BOLD, STYLE_DIM, STYLE_ITALIC, STYLE_REVERSE, STYLE_STRIKE,
     STYLE_UNDERLINE, STYLE_UNDERLINE_CURLY,
 )
+from .program_status import ProgramStatus, program_state_from_int
 from .events import MOD_ALT, MOD_CTRL, MOD_META, MOD_SHIFT
 from .string_utils import string_from_address
 
@@ -70,12 +71,19 @@ comptime _K_BRACKETED_PASTE = 12
 comptime _K_FOCUS_EVENTS = 13
 comptime _K_PENDING_WRAP = 14
 comptime _K_MOUSE_SGR = 15
+comptime _K_STATUS_STATE = 16
+comptime _K_STATUS_KIND = 17
+comptime _K_STATUS_PROGRESS = 18
+comptime _K_STATUS_GEN = 19
 
 # ``tk_vt_peek`` channels.
 comptime _CHAN_REPLY = 0
 comptime _CHAN_CLIPBOARD = 1
 comptime _CHAN_TITLE = 2
 comptime _CHAN_SCRATCH = 3
+comptime _CHAN_STATUS_APP = 4
+comptime _CHAN_STATUS_TITLE = 5
+comptime _CHAN_STATUS_MSG = 6
 
 comptime _AREA_VIEWPORT = 0
 comptime _AREA_ACTIVE = 1
@@ -294,6 +302,24 @@ struct Vt(ImplicitlyCopyable, Movable):
         """The last OSC 0/2 window title, empty if none was set. Shown in
         the pane chrome."""
         return self._peek(_CHAN_TITLE)
+
+    def status_gen(self) -> Int:
+        """Bumped by every program status report (OSC 7501) and clear;
+        cheap enough to poll each frame."""
+        return self._get(_K_STATUS_GEN)
+
+    def program_status(self) -> ProgramStatus:
+        """The root program status record (OSC 7501); ``state`` is
+        ``none`` while the program has reported nothing."""
+        return ProgramStatus(
+            program_state_from_int(self._get(_K_STATUS_STATE)),
+            self._get(_K_STATUS_KIND),
+            self._get(_K_STATUS_PROGRESS) if self._h != 0 else -1,
+            self._peek(_CHAN_STATUS_APP),
+            self._peek(_CHAN_STATUS_TITLE),
+            self._peek(_CHAN_STATUS_MSG),
+            self._get(_K_STATUS_GEN),
+        )
 
     def scrollback_rows(self) -> Int:
         """Rows of history above the live screen."""

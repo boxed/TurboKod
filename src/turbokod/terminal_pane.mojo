@@ -47,6 +47,7 @@ from .events import (
     MOUSE_WHEEL_UP,
 )
 from .geometry import Point, Rect
+from .program_status import ProgramState, ProgramStatus
 from .output_links import LinkLatch, OutputLink
 from .painter import Painter
 from .posix import getenv_value, monotonic_ms
@@ -223,6 +224,12 @@ struct TerminalPane(Copyable, Movable):
     """A run pane's ``File "...", line N`` / ``path:N`` / URL spans on
     screen, rebuilt each paint (``output_links``)."""
     var link_click: LinkLatch   # a clicked link (file or URL) for the host
+    var status: ProgramStatus
+    """What the program in the pane last reported (OSC 7501, see
+    ``program_status.mojo``). While it has a record, it — not the screen
+    scrape below — titles the pane and fires its attention pings."""
+    var _status_gen: Int
+    """``Vt.status_gen`` when ``status`` was read."""
     var _claude_tracker: ClaudeStateTracker
     """Smooths the Claude-state classification across paints so that a
     single unrecognized spinner-glyph frame doesn't flip the title bar
@@ -310,6 +317,8 @@ struct TerminalPane(Copyable, Movable):
         self._run_rescan = True
         self._last_links = List[OutputLink]()
         self.link_click = LinkLatch()
+        self.status = ProgramStatus.empty()
+        self._status_gen = 0
         self._claude_tracker = ClaudeStateTracker()
         self._claude_title_state = CLAUDE_NONE
         self._attn_armed = False
@@ -713,7 +722,10 @@ struct TerminalPane(Copyable, Movable):
         # armed: entering ``working`` requires new output, so an idle
         # shell costs nothing; while armed we must keep polling because
         # the tracker's working-stickiness can expire with no new bytes.
-        if total > 0 or self._attn_armed:
+        self._poll_status()
+        # A program that reports its status (``_poll_status``) isn't
+        # guessed at from the screen.
+        if not self.status.present() and (total > 0 or self._attn_armed):
             var now = monotonic_ms()
             var state = self._claude_tracker.classify(self.vt.tail_rows(20), now)
             # Cache for ``paint`` to read as the title — same scan/classify
@@ -723,6 +735,35 @@ struct TerminalPane(Copyable, Movable):
             self._claude_title_state = state
             self._note_claude_state(state, now)
         self._deliver_claude_paste()
+
+    def _poll_status(mut self):
+        """Pick up a new program status report and ping the user when it
+        stops or needs them. A ``done`` that has been seen (the pane has
+        the focus) reads as waiting."""
+        var gen = self.vt.status_gen()
+        if gen != self._status_gen:
+            self._status_gen = gen
+            var prev = self.status.state
+            self.status = self.vt.program_status()
+            var now = self.status.state
+            if now != prev and self.status.wants_user() and (
+                now != ProgramState.idle or prev == ProgramState.working
+            ):
+                self.attention_events += 1
+            if self.status.present():
+                self._attn_armed = False
+                self._done_pending = False
+            else:
+                # Back to the screen scrape: re-classify from scratch.
+                self._claude_title_state = CLAUDE_NONE
+                self._claude_tracker = ClaudeStateTracker()
+        if self.focused and self.status.state == ProgramState.done:
+            self.status.state = ProgramState.idle
+        if self.status.present() and self.status.is_claude():
+            self._claude_title_state = (
+                CLAUDE_WORKING if self.status.state == ProgramState.working
+                else CLAUDE_WAITING
+            )
 
     def claude_state(self) -> ClaudeState:
         """What this pane shows of Claude Code (per the last ``tick``)."""
@@ -893,6 +934,9 @@ struct TerminalPane(Copyable, Movable):
         # loop runs before ``paint``) and cached in ``_claude_title_state``;
         # reuse it here rather than rescanning the grid tail and
         # re-classifying.
+        if self.status.present():
+            return self.status.headline(displayed_title) \
+                + self.results.title_suffix()
         var claude_state = self._claude_title_state
         if claude_state != CLAUDE_NONE:
             displayed_title = String("Claude · ") \

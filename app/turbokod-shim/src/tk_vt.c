@@ -46,6 +46,9 @@
 #define TK_CHAN_CLIPBOARD 1
 #define TK_CHAN_TITLE 2
 #define TK_CHAN_SCRATCH 3
+#define TK_CHAN_STATUS_APP 4
+#define TK_CHAN_STATUS_TITLE 5
+#define TK_CHAN_STATUS_MSG 6
 
 // Snapshot areas.
 #define TK_AREA_VIEWPORT 0
@@ -112,6 +115,16 @@ typedef struct {
   TkBuf text;
 } TkSnapshot;
 
+// The root record of the program status protocol (OSC 7501): what the
+// program in the terminal says it is doing. ``state`` is 0 while there is
+// no record, else ``GhosttyProgramStatusState`` + 1. Records with an id
+// (a program's sub-tasks) aren't kept: a pane shows one status. ``gen``
+// counts changes, so Mojo can tell a new report from the one it has.
+typedef struct {
+  int64_t state, kind, progress, gen;
+  TkBuf app, title, msg;
+} TkStatus;
+
 typedef struct TkVt {
   GhosttyTerminal term;
   GhosttyRenderState rs;
@@ -126,6 +139,7 @@ typedef struct TkVt {
   TkBuf scratch;
   TkSnapshot view;
   TkSnapshot active;
+  TkStatus status;
 } TkVt;
 
 // --- registry ------------------------------------------------------------
@@ -226,6 +240,56 @@ static bool on_size(GhosttyTerminal t, void *ud, GhosttySizeReportSize *out) {
   return true;
 }
 
+// --- program status (OSC 7501) ---------------------------------------------
+
+static void status_clear(TkStatus *s) {
+  if (s->state == 0) return;
+  s->state = 0;
+  s->kind = 0;
+  s->progress = -1;
+  s->app.len = s->title.len = s->msg.len = 0;
+  s->gen++;
+}
+
+static void status_set_text(TkBuf *b, GhosttyString t) {
+  b->len = 0;
+  buf_append(b, t.ptr, t.len);
+}
+
+// Only the root record (empty id) is kept; a clear with an empty id removes
+// every record, which is the root too. Ghostty has already validated the
+// report and decoded the base64 text.
+static void on_program_status(GhosttyTerminal t, void *ud,
+                              const GhosttyTerminalProgramStatus *r) {
+  (void)t;
+  TkStatus *s = &((TkVt *)ud)->status;
+  if (r->id.len != 0) return;
+  if (r->state == GHOSTTY_PROGRAM_STATUS_STATE_CLEAR) {
+    status_clear(s);
+    return;
+  }
+  s->state = (int64_t)r->state + 1;
+  s->kind = (int64_t)r->kind;
+  s->progress = r->progress;
+  status_set_text(&s->app, r->app);
+  status_set_text(&s->title, r->title);
+  status_set_text(&s->msg, r->message);
+  s->gen++;
+}
+
+// A new shell prompt means the program that reported ``working`` or
+// ``blocked`` is gone; ``done`` and ``error`` stay until they're seen.
+static void on_semantic_prompt(GhosttyTerminal t, void *ud,
+                               const GhosttyTerminalSemanticPrompt *e) {
+  (void)t;
+  TkStatus *s = &((TkVt *)ud)->status;
+  if (e->kind != GHOSTTY_SEMANTIC_PROMPT_PROMPT_START) return;
+  if (s->state == GHOSTTY_PROGRAM_STATUS_STATE_WORKING + 1 ||
+      s->state == GHOSTTY_PROGRAM_STATUS_STATE_BLOCKED + 1 ||
+      s->state == GHOSTTY_PROGRAM_STATUS_STATE_IDLE + 1)
+    status_clear(s);
+}
+
 // --- lifecycle -----------------------------------------------------------
 
 void *tk_vt_new(int64_t cols, int64_t rows, int64_t scrollback_lines) {
@@ -257,6 +321,12 @@ void *tk_vt_new(int64_t cols, int64_t rows, int64_t scrollback_lines) {
                        (const void *)on_device_attributes);
   ghostty_terminal_set(v->term, GHOSTTY_TERMINAL_OPT_SIZE,
                        (const void *)on_size);
+  // Also what makes Ghostty answer a program's ``OSC 7501 ; ?`` probe.
+  ghostty_terminal_set(v->term, GHOSTTY_TERMINAL_OPT_PROGRAM_STATUS,
+                       (const void *)on_program_status);
+  ghostty_terminal_set(v->term, GHOSTTY_TERMINAL_OPT_SEMANTIC_PROMPT,
+                       (const void *)on_semantic_prompt);
+  v->status.progress = -1;
   size_t lines = scrollback_lines < 0 ? 0 : (size_t)scrollback_lines;
   ghostty_terminal_set(v->term, GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_LINES,
                        &lines);
@@ -301,6 +371,9 @@ int64_t tk_vt_free(void *h) {
   buf_free(&v->reply);
   buf_free(&v->clipboard);
   buf_free(&v->scratch);
+  buf_free(&v->status.app);
+  buf_free(&v->status.title);
+  buf_free(&v->status.msg);
   free(v->view.words);
   buf_free(&v->view.text);
   free(v->active.words);
@@ -342,6 +415,7 @@ void tk_vt_resize(void *h, int64_t cols, int64_t rows) {
 void tk_vt_reset(void *h) {
   TkVt *v = h;
   ghostty_terminal_reset(v->term);
+  status_clear(&v->status);
   v->reply.len = 0;
   v->clipboard.len = 0;
   invalidate(v);
@@ -393,6 +467,10 @@ enum {
   TK_GET_FOCUS_EVENTS = 13,
   TK_GET_PENDING_WRAP = 14,
   TK_GET_MOUSE_SGR = 15,
+  TK_GET_STATUS_STATE = 16,
+  TK_GET_STATUS_KIND = 17,
+  TK_GET_STATUS_PROGRESS = 18,
+  TK_GET_STATUS_GEN = 19,
 };
 
 int64_t tk_vt_get(void *h, int64_t key) {
@@ -463,6 +541,14 @@ int64_t tk_vt_get(void *h, int64_t key) {
   }
   case TK_GET_MOUSE_SGR:
     return mode_on(v, GHOSTTY_MODE_SGR_MOUSE);
+  case TK_GET_STATUS_STATE:
+    return v->status.state;
+  case TK_GET_STATUS_KIND:
+    return v->status.kind;
+  case TK_GET_STATUS_PROGRESS:
+    return v->status.progress;
+  case TK_GET_STATUS_GEN:
+    return v->status.gen;
   }
   return 0;
 }
@@ -488,6 +574,15 @@ int64_t tk_vt_peek(void *h, int64_t chan, const uint8_t **out) {
   case TK_CHAN_SCRATCH:
     *out = v->scratch.p;
     return (int64_t)v->scratch.len;
+  case TK_CHAN_STATUS_APP:
+    *out = v->status.app.p;
+    return (int64_t)v->status.app.len;
+  case TK_CHAN_STATUS_TITLE:
+    *out = v->status.title.p;
+    return (int64_t)v->status.title.len;
+  case TK_CHAN_STATUS_MSG:
+    *out = v->status.msg.p;
+    return (int64_t)v->status.msg.len;
   }
   *out = NULL;
   return 0;

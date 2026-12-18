@@ -33,6 +33,10 @@ from turbokod.vt import (
     MOUSE_MOTION, MOUSE_PRESS, MOUSE_RELEASE, Vt, vt_live_count, xterm_256_rgb,
 )
 
+from turbokod.program_status import (
+    BLOCKED_PERMISSION, ProgramState, ProgramStatus,
+)
+
 from support import setup_test_env
 
 
@@ -362,6 +366,85 @@ def test_vt_osc_52_clipboard_write() raises:
     vt.feed_string(String("\x1b]52;c;aGVsbG8=\x07"))
     assert_equal(vt.take_clipboard(), String("hello"))
     assert_equal(vt.take_clipboard(), String(""))
+
+
+def test_vt_program_status_root_record() raises:
+    """OSC 7501: a root report is kept whole and its text decoded; a
+    report with an id (a sub-task) is not ours to show."""
+    var vt = Vt(20, 4)
+    assert_false(vt.program_status().present())
+    var g0 = vt.status_gen()
+    vt.feed_string(String(
+        "\x1b]7501;state=blocked:kind=permission:app=claude-code:msg=QXBwbHk/\x1b\\"
+    ))
+    var st = vt.program_status()
+    assert_equal(st.state, ProgramState.blocked)
+    assert_equal(st.kind, BLOCKED_PERMISSION)
+    assert_equal(st.app, String("claude-code"))
+    assert_equal(st.message, String("Apply?"))
+    assert_equal(st.progress, -1)
+    assert_true(vt.status_gen() != g0)
+    # The report replaces the record: what it leaves out is gone.
+    vt.feed_string(String("\x1b]7501;state=working:progress=40\x07"))
+    st = vt.program_status()
+    assert_equal(st.state, ProgramState.working)
+    assert_equal(st.progress, 40)
+    assert_equal(st.app, String(""))
+    assert_equal(st.message, String(""))
+    # A sub-task's report leaves the root alone.
+    vt.feed_string(String("\x1b]7501;id=build/test:state=error\x07"))
+    assert_equal(vt.program_status().state, ProgramState.working)
+    # Nothing reaches the screen.
+    assert_equal(vt.row_text(0), String(""))
+    vt.release()
+
+
+def test_vt_program_status_clear_reset_and_prompt() raises:
+    var vt = Vt(20, 4)
+    vt.feed_string(String("\x1b]7501;state=working\x07"))
+    vt.feed_string(String("\x1b]7501;state=clear\x07"))
+    assert_false(vt.program_status().present())
+    # A new shell prompt ends a working record but keeps a done one.
+    vt.feed_string(String("\x1b]7501;state=working\x07\x1b]133;A\x07"))
+    assert_false(vt.program_status().present())
+    vt.feed_string(String("\x1b]7501;state=done\x07\x1b]133;A\x07"))
+    assert_equal(vt.program_status().state, ProgramState.done)
+    # A full reset removes it.
+    vt.reset()
+    assert_false(vt.program_status().present())
+    vt.feed_string(String("\x1b]7501;state=error\x07\x1bc"))
+    assert_false(vt.program_status().present())
+    # An unknown state is ignored whole.
+    vt.feed_string(String("\x1b]7501;state=sleeping:app=x\x07"))
+    assert_false(vt.program_status().present())
+    vt.release()
+
+
+def test_vt_program_status_probe_is_answered() raises:
+    """``OSC 7501 ; ?`` gets a reply, so a program can tell we support it."""
+    var vt = Vt(20, 4)
+    vt.feed_string(String("\x1b]7501;?\x07"))
+    assert_true(vt.take_reply().startswith("\x1b]7501;?"))
+    vt.release()
+
+
+def test_program_status_headline_and_disarmed_text() raises:
+    var st = ProgramStatus(
+        ProgramState.blocked, BLOCKED_PERMISSION, -1, String("claude-code"),
+        String(""), String("Bash(rm \u202eexe.txt)"), 1,
+    )
+    assert_equal(
+        st.headline(String("Terminal")),
+        String("Claude · needs permission: Bash(rm exe.txt)"),
+    )
+    st.state = ProgramState.working
+    st.progress = 7
+    assert_equal(st.headline(String("Terminal")), String("Claude · working 7%"))
+    st.app = String("")
+    st.title = String("Deploy")
+    assert_equal(st.headline(String("Terminal")), String("Deploy · working 7%"))
+    st.title = String("")
+    assert_equal(st.headline(String("zsh")), String("zsh · working 7%"))
 
 
 def test_vt_focus_reports_only_when_enabled() raises:

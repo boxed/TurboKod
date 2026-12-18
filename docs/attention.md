@@ -2,7 +2,8 @@
 
 A **ping** is something in a tool pane that wants the user: a Claude session
 in a terminal pane finishing its turn or asking for permission
-(`TerminalPane._note_claude_state`), or the debugger stopping (`dap_tick`).
+(`TerminalPane._note_claude_state`, or `_poll_status` when the program
+reports its status over OSC 7501), or the debugger stopping (`dap_tick`).
 
 ## Unseen until its window is looked at
 

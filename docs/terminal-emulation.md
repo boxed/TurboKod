@@ -198,6 +198,39 @@ The packed layout (`host_abi.pack_canvas`) carries each cell's width in the
 top byte of word 0, so the Swift renderer and `tk-tui` never recompute it.
 The Swift copy of the emoji table (`charWidth`) is gone.
 
+## Program status (OSC 7501)
+
+A program can tell its terminal what it's doing with the Rex program
+status protocol
+([spec](https://www.superlogical.com/rex/docs/build/program-status)):
+`ESC ] 7501 ; state=blocked:kind=permission:app=claude-code:msg=<base64> ST`,
+states `idle` / `working` / `done` / `blocked` / `error` and `clear`.
+Ghostty parses and validates the reports; the shim installs
+`GHOSTTY_TERMINAL_OPT_PROGRAM_STATUS` (which also makes Ghostty answer the
+`OSC 7501 ; ?` probe) and keeps the **root record only** (`TkStatus` in
+`tk_vt.c`) — a report with an `id` is a program's sub-task, and a pane
+shows one status. A new shell prompt (OSC 133 `A`, through
+`GHOSTTY_TERMINAL_OPT_SEMANTIC_PROMPT`) drops a `working` / `blocked` /
+`idle` record, and a full reset drops any.
+
+`Vt.program_status()` reads it as a `ProgramStatus`
+(`program_status.mojo`), `Vt.status_gen()` says whether it changed. While a
+pane has a record, `TerminalPane._poll_status` makes it the authority: the
+header reads `ProgramStatus.headline` (`Claude · needs permission: Bash:
+rm -rf build`), a report that stops or needs the user pings at once (no
+debounce — the program knows), a `done` the user has seen (the pane has
+the focus) reads as waiting, and the Claude screen scrape
+(`claude_detect.mojo`) stands aside; it takes over again when the record
+is cleared. An `app=claude-code` record also feeds `claude_state()`, so the
+Tasks panel and `send_to_claude` follow it, and `blocked` / `error` reach
+the Tasks panel as `needs you` / `failed`.
+
+Claude Code doesn't emit it on its own; a user-level hook script does
+(`~/.claude/program-status.sh`, outside this repo): hooks have no
+controlling terminal, so it walks up the process tree to Claude's tty and
+writes there, wrapped in tmux's DCS passthrough when `$TMUX` is set — which
+is why `_session_options` turns `allow-passthrough` on.
+
 ## Panes in tmux (surviving a restart)
 
 With Settings ▸ General ▸ Terminal panes ("Keep running in tmux across

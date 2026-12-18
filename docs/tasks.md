@@ -35,8 +35,10 @@ you're not looking at shows up there.
 ## One Desktop per task
 
 Each Desktop publishes a `TaskSummary` of its project every frame —
-whether Claude is working or waiting (`Desktop.task_claude`, from the
-terminal panes' `ClaudeState`), unseen attention pings
+whether Claude is working, waiting, needs the user or failed
+(`Desktop.task_claude`, from the terminal panes' program status reports
+when Claude sends them — see [terminal-emulation.md](terminal-emulation.md)
+— else their `ClaudeState`), unseen attention pings
 ([attention.md](attention.md)), uncommitted work and commits ahead of the
 upstream — into a `TaskRegistry` (`task_registry.mojo`). The Tasks panel
 reads every summary for its rows; a worktree no Desktop has open is listed
