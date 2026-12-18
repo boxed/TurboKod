@@ -13,7 +13,7 @@ from turbokod.editor import Editor, TextBuffer
 from turbokod.session_store import Session, SessionWindow, save_session
 from turbokod.desktop import (
     Desktop, EDITOR_CUT, EDITOR_FIND, EDITOR_PASTE, HELP_HOTKEYS,
-    PROJECT_CLOSE_ACTION, _expand_save_placeholders, _pyenv_pins_satisfied,
+    PROJECT_CLOSE_ACTION, PROJECT_OPEN_RECENT_PREFIX, _expand_save_placeholders, _pyenv_pins_satisfied,
     ctrl_key, format_hotkey
 )
 from turbokod.file_io import (
@@ -1162,6 +1162,32 @@ def test_merge_config_keeps_every_writers_change() raises:
     disk4.recent_projects.append(String("/p/c"))
     var merged4 = merge_config(disk4, mine4, base)
     assert_equal(merged4.recent_projects, ["/p/a", "/p/b", "/p/c"])
+    # A path we dropped (it's in the baseline, gone from ours) stays
+    # dropped, though the file still has it.
+    var base5 = base.copy()
+    base5.recent_projects = ["/p/a", "/p/gone"]
+    var mine5 = base5.copy()
+    mine5.recent_projects = ["/p/a"]
+    var disk5 = base5.copy()
+    disk5.recent_projects = ["/p/new", "/p/a", "/p/gone"]
+    var merged5 = merge_config(disk5, mine5, base5)
+    assert_equal(merged5.recent_projects, ["/p/a", "/p/new"])
+
+
+def test_picking_a_deleted_project_drops_it_from_the_recents() raises:
+    """A recent project deleted since the Project menu was built isn't
+    opened when picked: it leaves the recents (so the menu), and the
+    status bar says why."""
+    var d = Desktop()
+    d.host_owns_menu = True
+    var gone = _temp_path(String("gone-project"))
+    var kept = _temp_path(String("kept-project"))
+    d.config.recent_projects = [gone, kept]
+    var r = d.dispatch_action(PROJECT_OPEN_RECENT_PREFIX + gone, _SCREEN)
+    assert_false(Bool(r))
+    assert_equal(d.config.recent_projects, [kept])
+    assert_equal(d.status_bar.message, gone + String(" no longer exists"))
+    d.shutdown()
 
 
 def _flip_json(v: JsonValue) -> JsonValue:

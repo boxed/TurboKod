@@ -1034,19 +1034,17 @@ def _merge_recents(
     Untouched by us → take the file's copy wholesale. Touched → keep our
     order (our promotion is the newest event we know of) and append the
     entries only the file has, so a path another window opened is
-    preserved rather than dropped.
+    preserved rather than dropped — except one we dropped ourselves
+    (in the baseline, gone from ours: a project that no longer exists),
+    which would otherwise come straight back from the file.
     """
     if mine == base:
         return disk.copy()
     var out = mine.copy()
     for i in range(len(disk)):
-        var seen = False
-        for k in range(len(out)):
-            if out[k] == disk[i]:
-                seen = True
-                break
-        if not seen:
-            out.append(disk[i])
+        if disk[i] in out or (disk[i] in base and disk[i] not in mine):
+            continue
+        out.append(disk[i])
     while len(out) > cap:
         _ = out.pop(len(out) - 1)
     return out^

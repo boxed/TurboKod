@@ -19279,6 +19279,26 @@ struct Desktop(Movable):
         self._refresh_file_tree()
         self._say(String("Renamed to ") + basename(new_path))
 
+    def _forget_missing_project(mut self, path: String) -> Bool:
+        """When ``path`` is no longer a directory on disk, drop it from
+        the recent projects (the Project menu lists them) and say so;
+        True then, and there's nothing to open. The menu skips a missing
+        entry when it is rebuilt, but it is only rebuilt when what it
+        lists changes, so one deleted since stays until picked."""
+        var info = stat_file(path)
+        if info.ok and info.is_dir():
+            return False
+        var kept = List[String]()
+        for i in range(len(self.config.recent_projects)):
+            var e = self.config.recent_projects[i]
+            if e != path and project_of(e) != path:
+                kept.append(e)
+        if len(kept) != len(self.config.recent_projects):
+            self.config.recent_projects = kept^
+            self._persist_config()
+        self._say_error(path + String(" no longer exists"))
+        return True
+
     def _switch_to_project(mut self, var path: String) -> Optional[String]:
         """Make ``path`` the active project: the shared tail of a recent-
         project menu pick and Quick open project. Returns the host action
@@ -19292,6 +19312,8 @@ struct Desktop(Movable):
         # task too, shown the way the Tasks panel shows one.
         if self.project and project_of(self.project.value()) == path:
             self.show_task(path)
+            return Optional[String]()
+        if self._forget_missing_project(path):
             return Optional[String]()
         # On a host frontend (Swift/macOS) that owns the menu,
         # open the picked project in a *new* window so the
