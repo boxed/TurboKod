@@ -26,7 +26,7 @@ from turbokod.desktop import (
 from turbokod.file_io import read_file, write_file
 from turbokod.file_tree import FILE_TREE_WIDTH
 from turbokod.app_menus import (
-    NEW_WINDOW, build_menus,
+    NEW_WINDOW, build_menus, refresh_menu_visibility,
 )
 from turbokod.menu import Menu, MenuBar, MenuItem
 from turbokod.buttons import (
@@ -1876,6 +1876,30 @@ def _menu_labels(d: Desktop) -> List[String]:
     for i in range(len(d.menu_bar.menus)):
         out.append(d.menu_bar.menus[i].label)
     return out^
+
+
+def _menu_visible(d: Desktop, label: String) -> Bool:
+    for i in range(len(d.menu_bar.menus)):
+        if d.menu_bar.menus[i].label == label:
+            return d.menu_bar.menus[i].visible
+    return False
+
+
+def test_edit_menu_shows_for_a_focused_terminal_with_no_editor() raises:
+    """With no file open, Edit is hidden — unless a terminal pane has the
+    keyboard: the native host mirrors only visible menus, so without Edit
+    Cmd+V in the terminal typed a "v" instead of pasting."""
+    var d = Desktop()
+    build_menus(d, native=True)
+    refresh_menu_visibility(d)
+    assert_false(_menu_visible(d, String("Edit")))
+    var pane = TerminalPane()
+    pane.visible = True
+    d.terminal_panes.append(pane^)
+    d.terminal_panes[0].focused = True
+    refresh_menu_visibility(d)
+    assert_true(_menu_visible(d, String("Edit")))
+    d.shutdown()
 
 
 def _item_checked(d: Desktop, action: String) -> Bool:

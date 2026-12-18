@@ -336,7 +336,12 @@ def refresh_menu_visibility(mut d: Desktop):
     if d._pending_restore:
         return
     var is_editor = d.windows.focused_is_editor()
-    d.menu_bar.set_visible_by_label(String("Edit"), is_editor)
+    # A tool pane with the keyboard (a terminal with no file open) needs
+    # Edit too: the native host only mirrors visible menus, so without it
+    # Cmd+V / Cmd+C have no key equivalent and arrive as a typed letter.
+    d.menu_bar.set_visible_by_label(
+        String("Edit"), is_editor or d.key_target().is_tool_pane(),
+    )
     # View stays reachable whenever a project is open (even with no
     # editor focused) — the file-tree cycle lives there now.
     var view_visible = is_editor
