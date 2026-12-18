@@ -2411,7 +2411,7 @@ def tk_desktop_debug_inspect(
         stack_section = False
         var v = json_array()
         v.append(json_int(i))
-        v.append(json_int(Int(row.kind)))
+        v.append(json_int(row.kind.wire()))
         if row.kind == PANE_ROW_HEADER:
             v.append(json_str(row.text))
             v.append(json_str(String("")))

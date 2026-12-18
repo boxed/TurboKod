@@ -39,9 +39,17 @@ from .lsp import LspProcess
 # --- DapClient -------------------------------------------------------------
 
 
-comptime DAP_RESPONSE     = UInt8(0)
-comptime DAP_EVENT        = UInt8(1)
-comptime DAP_REQUEST      = UInt8(2)
+enum DapMsgKind(ImplicitlyCopyable, Equatable, Writable):
+    """Which of DAP's three message shapes a ``DapIncoming`` is."""
+
+    case response
+    case event
+    case request
+
+
+comptime DAP_RESPONSE = DapMsgKind.response
+comptime DAP_EVENT = DapMsgKind.event
+comptime DAP_REQUEST = DapMsgKind.request
 
 
 @fieldwise_init
@@ -54,7 +62,7 @@ struct DapIncoming(Copyable, Movable):
     * ``DAP_REQUEST``: ``seq``, ``command``, optional ``arguments`` —
       reverse requests like ``runInTerminal`` / ``startDebugging``.
     """
-    var kind: UInt8
+    var kind: DapMsgKind
     var seq: Int                 # adapter's own seq for this message
     var request_seq: Optional[Int]    # for responses
     var command: Optional[String]     # for requests + responses
@@ -196,7 +204,7 @@ def classify_dap_message(var v: JsonValue) -> DapIncoming:
                 body_opt = Optional[JsonValue](take_json(m.value))
             elif m.key == "arguments":
                 arguments_opt = Optional[JsonValue](take_json(m.value))
-    var kind: UInt8
+    var kind: DapMsgKind
     if type_str == String("event"):
         kind = DAP_EVENT
     elif type_str == String("request"):

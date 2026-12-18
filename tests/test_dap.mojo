@@ -331,7 +331,7 @@ def test_dap_classify_response() raises:
         + "\"body\":{\"supportsConfigurationDoneRequest\":true}}"
     ))
     var c = classify_dap_message(resp^)
-    assert_equal(Int(c.kind), Int(DAP_RESPONSE))
+    assert_equal(c.kind, DAP_RESPONSE)
     assert_equal(c.seq, 3)
     assert_true(Bool(c.request_seq))
     assert_equal(c.request_seq.value(), 1)
@@ -348,7 +348,7 @@ def test_dap_classify_event() raises:
         + "\"allThreadsStopped\":true}}"
     ))
     var c = classify_dap_message(ev^)
-    assert_equal(Int(c.kind), Int(DAP_EVENT))
+    assert_equal(c.kind, DAP_EVENT)
     assert_equal(c.seq, 4)
     assert_equal(c.event.value(), String("stopped"))
     assert_true(Bool(c.body))
@@ -360,7 +360,7 @@ def test_dap_classify_reverse_request() raises:
         + "\"arguments\":{\"args\":[\"/usr/bin/echo\"]}}"
     ))
     var c = classify_dap_message(rq^)
-    assert_equal(Int(c.kind), Int(DAP_REQUEST))
+    assert_equal(c.kind, DAP_REQUEST)
     assert_equal(c.command.value(), String("runInTerminal"))
     assert_true(Bool(c.arguments))
 
@@ -372,7 +372,7 @@ def test_dap_classify_response_with_failure() raises:
         + "\"message\":\"file not found\"}"
     ))
     var c = classify_dap_message(resp^)
-    assert_equal(Int(c.kind), Int(DAP_RESPONSE))
+    assert_equal(c.kind, DAP_RESPONSE)
     assert_true(Bool(c.success))
     assert_false(c.success.value())
     assert_true(Bool(c.message))

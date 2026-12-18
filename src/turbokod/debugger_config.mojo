@@ -38,10 +38,17 @@ from .json import (
 
 # --- request kind ---------------------------------------------------------
 
-comptime DAP_REQUEST_LAUNCH = UInt8(0)
+enum DapRequestKind(ImplicitlyCopyable, Equatable, Writable):
+    """Whether a debug session launches its debuggee or attaches to one."""
+
+    case launch
+    case attach
+
+
+comptime DAP_REQUEST_LAUNCH = DapRequestKind.launch
 """Default: adapter spawns the debuggee."""
 
-comptime DAP_REQUEST_ATTACH = UInt8(1)
+comptime DAP_REQUEST_ATTACH = DapRequestKind.attach
 """Adapter attaches to an already-running process. Caller supplies a pid
 or host:port via the launch arguments."""
 
@@ -73,7 +80,7 @@ struct DebuggerSpec(Copyable, Movable, LanguageKeyed):
     """
     var language_id: String
     var candidates: List[AdapterCandidate]
-    var request_kind: UInt8
+    var request_kind: DapRequestKind
     var name: String  # human-readable, e.g. "debugpy"
 
 
@@ -83,7 +90,7 @@ struct DebuggerSpec(Copyable, Movable, LanguageKeyed):
     def __init__(
         out self, var language_id: String,
         var candidates: List[AdapterCandidate],
-        request_kind: UInt8, var name: String,
+        request_kind: DapRequestKind, var name: String,
     ):
         self.language_id = language_id^
         self.candidates = candidates^

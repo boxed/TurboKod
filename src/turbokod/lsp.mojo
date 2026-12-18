@@ -858,9 +858,17 @@ def _drop_prefix(var buf: List[UInt8], n: Int) -> List[UInt8]:
 # --- LspClient ------------------------------------------------------------
 
 
-comptime LSP_RESPONSE     = UInt8(0)
-comptime LSP_NOTIFICATION = UInt8(1)
-comptime LSP_REQUEST      = UInt8(2)
+enum LspMsgKind(ImplicitlyCopyable, Equatable, Writable):
+    """Which of JSON-RPC's three message shapes an ``LspIncoming`` is."""
+
+    case response
+    case notification
+    case request
+
+
+comptime LSP_RESPONSE = LspMsgKind.response
+comptime LSP_NOTIFICATION = LspMsgKind.notification
+comptime LSP_REQUEST = LspMsgKind.request
 
 
 @fieldwise_init
@@ -877,7 +885,7 @@ struct LspIncoming(Copyable, Movable):
     (``"1"``, ``"2"``, …) so every correlation site is a plain string
     compare regardless of who issued the id.
     """
-    var kind: UInt8
+    var kind: LspMsgKind
     var id: Optional[JsonValue]
     var method: Optional[String]
     var params: Optional[JsonValue]
@@ -1014,7 +1022,7 @@ def classify_message(var v: JsonValue) -> LspIncoming:
                 result_opt = Optional[JsonValue](take_json(m.value))
             elif m.key == String("error"):
                 error_opt = Optional[JsonValue](take_json(m.value))
-    var kind: UInt8
+    var kind: LspMsgKind
     if Bool(method_opt) and Bool(id_opt):
         kind = LSP_REQUEST
     elif Bool(method_opt):

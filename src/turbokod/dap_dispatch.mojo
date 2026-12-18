@@ -28,7 +28,7 @@ from .dap import (
     DAP_EVENT, DAP_RESPONSE, DapClient, DapIncoming, dap_initialize_arguments,
 )
 from .debugger_config import (
-    DAP_REQUEST_ATTACH, DAP_REQUEST_LAUNCH,
+    DAP_REQUEST_ATTACH, DAP_REQUEST_LAUNCH, DapRequestKind,
     DebuggerSpec, launch_arguments_for,
 )
 from .json import (
@@ -528,7 +528,7 @@ struct DapManager(Copyable, Movable):
     # separately from the launch response because the spec lets either
     # arrive first.
     var _got_initialized_event: Bool
-    var _launch_request_kind: UInt8
+    var _launch_request_kind: DapRequestKind
 
     # Client-side breakpoint state, in the order the user set them.
     var _bps: List[DapBreakpoint]

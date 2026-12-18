@@ -339,7 +339,7 @@ def test_lsp_classify_message() raises:
         "{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{\"ok\":true}}"
     ))
     var c = classify_message(resp^)
-    assert_equal(Int(c.kind), Int(LSP_RESPONSE))
+    assert_equal(c.kind, LSP_RESPONSE)
     assert_true(Bool(c.id))
     assert_true(c.id.value().is_int())
     assert_equal(c.id.value().as_int(), 7)
@@ -349,7 +349,7 @@ def test_lsp_classify_message() raises:
         + "\"params\":{\"type\":3,\"message\":\"hi\"}}"
     ))
     var cn = classify_message(note^)
-    assert_equal(Int(cn.kind), Int(LSP_NOTIFICATION))
+    assert_equal(cn.kind, LSP_NOTIFICATION)
     assert_equal(cn.method.value(), String("window/logMessage"))
     # esbonio sends ``workspace/configuration`` requests with a UUID
     # string id. Must classify as REQUEST (not NOTIFICATION) so the
@@ -362,7 +362,7 @@ def test_lsp_classify_message() raises:
         + "\"params\":{\"items\":[]}}"
     ))
     var cr = classify_message(str_req^)
-    assert_equal(Int(cr.kind), Int(LSP_REQUEST))
+    assert_equal(cr.kind, LSP_REQUEST)
     assert_true(Bool(cr.id))
     assert_true(cr.id.value().is_string())
     assert_equal(cr.id.value().as_str(), String("abc-123"))
@@ -2029,7 +2029,7 @@ def test_lsp_initialize_against_mojo_lsp_server() raises:
         client.terminate()
         raise Error(String("no LSP response; stderr=") + err)
     var msg = got.value().copy()
-    assert_equal(Int(msg.kind), Int(LSP_RESPONSE))
+    assert_equal(msg.kind, LSP_RESPONSE)
     assert_true(Bool(msg.id))
     assert_true(msg.id.value().is_string())
     assert_equal(msg.id.value().as_str(), req_id)
@@ -2156,7 +2156,7 @@ def test_ty_offers_quickfix_for_missing_any_import() raises:
         if not maybe:
             continue
         var msg = maybe.value().copy()
-        if Int(msg.kind) != Int(LSP_NOTIFICATION):
+        if msg.kind != LSP_NOTIFICATION:
             continue
         if not Bool(msg.method) \
                 or msg.method.value() != String("textDocument/publishDiagnostics"):
@@ -2223,7 +2223,7 @@ def test_ty_offers_quickfix_for_missing_any_import() raises:
         if not maybe:
             continue
         var msg = maybe.value().copy()
-        if Int(msg.kind) != Int(LSP_RESPONSE):
+        if msg.kind != LSP_RESPONSE:
             continue
         if not Bool(msg.id) or not msg.id.value().is_string() \
                 or msg.id.value().as_str() != ca_id:

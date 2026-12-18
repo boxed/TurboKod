@@ -90,15 +90,41 @@ from .file_io import basename
 
 # --- row kinds ------------------------------------------------------------
 
-comptime PANE_ROW_HEADER    = UInt8(0)
+enum PaneRowKind(ImplicitlyCopyable, Equatable, Writable):
+    """What a ``PaneRow`` shows (the ``PANE_ROW_*`` aliases below say
+    more)."""
+
+    case header
+    case frame
+    case variable
+    case watch
+    case blank
+
+    def wire(self) -> Int:
+        """The number the native host's debug tables know the row by
+        (``tk_desktop_debug_*``): 0 header … 4 blank."""
+        match self:
+            case .header:
+                return 0
+            case .frame:
+                return 1
+            case .variable:
+                return 2
+            case .watch:
+                return 3
+            case .blank:
+                return 4
+
+
+comptime PANE_ROW_HEADER = PaneRowKind.header
 """Section title (``Stack:``, ``Locals:``, ``Watches:``)."""
-comptime PANE_ROW_FRAME     = UInt8(1)
+comptime PANE_ROW_FRAME = PaneRowKind.frame
 """One stack frame."""
-comptime PANE_ROW_VARIABLE  = UInt8(2)
+comptime PANE_ROW_VARIABLE = PaneRowKind.variable
 """One variable (or struct field, or array element)."""
-comptime PANE_ROW_WATCH     = UInt8(3)
+comptime PANE_ROW_WATCH = PaneRowKind.watch
 """One watch expression + its current value."""
-comptime PANE_ROW_BLANK     = UInt8(4)
+comptime PANE_ROW_BLANK = PaneRowKind.blank
 """Visual spacer between sections."""
 
 enum PaneOut(ImplicitlyCopyable, Equatable, Writable):
@@ -171,7 +197,7 @@ struct PaneRow(ImplicitlyCopyable, Movable):
       ``ref`` and ``type_name`` are unused.
     * ``PANE_ROW_BLANK``: nothing — paint a blank line.
     """
-    var kind: UInt8
+    var kind: PaneRowKind
     var text: String
     var ref_id: Int    # frame_id / variables_reference / 0
     var depth: Int     # frame_index / tree depth
