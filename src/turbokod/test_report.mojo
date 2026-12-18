@@ -1,6 +1,6 @@
 """Live test reports: the protocol a test runner speaks to the test pane.
 
-When the test pane runs a command it sets ``TURBOKOD_TEST_REPORT`` to a file
+When the test pane runs a command it sets ``TEST_REPORT_URL`` to a file
 path. A runner that knows about TurboKod appends one JSON object per line to
 that file as it goes; ``TestReport`` tails the file each tick and keeps the
 running totals, the failures with their output, and the test in progress, for
@@ -46,8 +46,9 @@ from .json import json_get_int, json_get_string, parse_json
 from .posix import alloc_zero_buffer, getenv_value, monotonic_ms, realpath
 
 
-comptime TEST_REPORT_ENV = String("TURBOKOD_TEST_REPORT")
-"""The variable that hands a runner the report file's path."""
+comptime TEST_REPORT_ENV = String("TEST_REPORT_URL")
+"""The variable that names where a run reports. TurboKod sets it to a file
+path; a runner also accepts an ``http(s)://`` URL, for other receivers."""
 
 comptime PYTEST_PLUGIN_DIR = String("src/turbokod/data/pytest_plugin")
 """The bundled pytest plugin's directory, relative to the resource root

@@ -20,7 +20,7 @@ from std.collections.list import List
 from std.collections.optional import Optional
 
 from .canvas import Canvas, SCALE_ONE
-from .cell import Cell, FONT_TERMINAL
+from .cell import Cell, FONT_TERMINAL, FONT_UI
 from .clipboard import clipboard_copy
 from .colors import (
     Attr, BG_TRUECOLOR, FG_TRUECOLOR, PANE_BG, PANE_FG,
@@ -824,26 +824,27 @@ def scrollback_bar_delta(
 
 def paint_results_grid(
     mut canvas: Canvas, area: Rect, bg: Attr, mut results: TestResultsView,
-    origin: Point, running: Bool, started: Bool, exited: Bool,
-    exit_code: Int,
+    running: Bool, started: Bool, exited: Bool, exit_code: Int,
 ):
-    """Paint the test results view over ``area`` (in the terminal font's
-    cells, like the grid it replaces)."""
-    var dims = grid_size(canvas, area)
-    var rgrid = new_grid(dims[0], dims[1], bg)
-    rgrid.inherit_chrome(canvas)
-    results.paint(rgrid, origin, running, started, exited, exit_code)
-    place_grid(canvas, area, rgrid^)
+    """Paint the test results view over ``area``: its chrome in the UI's
+    cells, the detail's text in the terminal font's (like the grid it
+    replaces)."""
+    var font = canvas.font
+    canvas.font = FONT_UI
+    results.paint(
+        canvas, area, bg, FONT_TERMINAL, running, started, exited, exit_code,
+    )
+    canvas.font = font
 
 
 def results_handle_mouse(
-    mut results: TestResultsView, event: Event, origin: Point, inside: Bool,
+    mut results: TestResultsView, event: Event, inside: Bool,
     mut focused: Bool, mut link_click: LinkLatch,
 ) -> Bool:
-    """Route a grid-cell mouse event to the results view: a press focuses
-    the pane (or, unused, unfocuses it), and a clicked link goes to
-    ``link_click``. False when the view didn't use it."""
-    if not results.handle_mouse(event, origin, inside):
+    """Route a screen-cell mouse event to the results view: a press
+    focuses the pane (or, unused, unfocuses it), and a clicked link goes
+    to ``link_click``. False when the view didn't use it."""
+    if not results.handle_mouse(event, inside):
         if is_click_press(event):
             focused = False
         return False
@@ -853,14 +854,3 @@ def results_handle_mouse(
     if link:
         link_click.set(link.value())
     return True
-
-
-def results_pointer_shape(
-    sel: GridSelection, results: TestResultsView, pos: Point,
-) -> String:
-    """The results view's cursor at screen cell ``pos`` (its divider's
-    resize shape)."""
-    var e = Event.mouse_event(pos, MOUSE_BUTTON_NONE, False, True)
-    var g = sel.grid_event(e)
-    var o = sel._last_body.a
-    return results.pointer_shape(Point(g.pos.x - o.x, g.pos.y - o.y))

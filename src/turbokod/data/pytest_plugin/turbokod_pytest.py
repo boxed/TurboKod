@@ -1,44 +1,162 @@
-"""Live test reporting for TurboKod's test pane.
+"""Live test reporting for TurboKod's test pane, or any other receiver.
 
 TurboKod loads this plugin (``PYTEST_ADDOPTS=-p turbokod_pytest``, with this
-directory on ``PYTHONPATH``) when it runs pytest, and sets
-``TURBOKOD_TEST_REPORT`` to a file. The plugin appends one JSON object per line
-to that file as the run goes: the number of tests collected, each test as it
-starts, each test's outcome (with its failure output), and the end of the run.
-The protocol is runner-agnostic and documented in ``docs/test-reporting.md``.
+directory on ``PYTHONPATH``) when it runs pytest, and sets ``TEST_REPORT_URL``
+to a file. The plugin sends one JSON object per event as the run goes: the
+number of tests collected, each test as it starts, each test's outcome (with
+its failure output), and the end of the run. The protocol is runner-agnostic
+and documented in ``docs/test-reporting.md``.
 
-Without ``TURBOKOD_TEST_REPORT`` the plugin does nothing. It removes the
-variable from the environment once it has read it, so a pytest that a test
-runs in a subprocess doesn't write into this run's report.
+``TEST_REPORT_URL`` picks the transport: an ``http://`` or ``https://`` URL
+gets the events POSTed as JSON lines; a ``file://`` URL or a plain path gets
+them appended to the file. The plugin needs nothing but pytest and the
+standard library, so it can be copied anywhere (a CI job, a container).
+
+Without ``TEST_REPORT_URL`` the plugin does nothing. It removes the variable
+from the environment once it has read it, so a pytest that a test runs in a
+subprocess doesn't write into this run's report.
 
 Under pytest-xdist only the controller reports: it sees every worker's results
 through the usual hooks, and the workers never get the variable.
 """
 
+import base64
+import http.client
 import json
 import os
+import threading
+from urllib.parse import unquote, urlsplit
 
 import pytest
 
-_ENV = "TURBOKOD_TEST_REPORT"
+_ENV = "TEST_REPORT_URL"
 
 
-class _Reporter:
-    def __init__(self, config, path):
-        self.config = config
-        self.root = str(config.rootpath)
+def _open_sink(target):
+    """The transport ``target`` names: HTTP for an http(s) URL, otherwise a
+    file (a ``file://`` URL or a plain path)."""
+    if target.startswith(("http://", "https://")):
+        return _HttpSink(target)
+    if target.startswith("file://"):
+        target = unquote(urlsplit(target).path)
+    return _FileSink(target)
+
+
+class _FileSink:
+    def __init__(self, path):
         # Line-buffered append: TurboKod tails the file, and a reader that
         # sees half a line waits for the rest of it.
         self.out = open(path, "a", encoding="utf-8", errors="replace", buffering=1)
+
+    def send(self, line):
+        try:
+            self.out.write(line)
+            self.out.flush()
+        except (OSError, ValueError):
+            pass
+
+    def close(self):
+        try:
+            self.out.close()
+        except OSError:
+            pass
+
+
+class _HttpSink:
+    """POSTs events as JSON lines from a background thread, so the run never
+    waits on the network. Requests go one at a time, in order; whatever
+    queued while one was in flight goes in the next, so a slow receiver gets
+    fewer, bigger requests. Reporting is best effort: a request that fails
+    is dropped (retried once only when it went over a reused keep-alive
+    connection the server may have closed), and at the end of the run the
+    plugin waits at most ``CLOSE_WAIT`` seconds for the queue to drain."""
+
+    TIMEOUT = 5.0
+    CLOSE_WAIT = 5.0
+
+    def __init__(self, url):
+        parts = urlsplit(url)
+        self.https = parts.scheme == "https"
+        self.host = parts.hostname or "localhost"
+        self.port = parts.port
+        self.path = (parts.path or "/") + ("?" + parts.query if parts.query else "")
+        self.headers = {"Content-Type": "application/x-ndjson"}
+        if parts.username is not None:
+            cred = unquote(parts.username) + ":" + unquote(parts.password or "")
+            self.headers["Authorization"] = (
+                "Basic " + base64.b64encode(cred.encode("utf-8")).decode("ascii")
+            )
+        self.conn = None
+        self.queue = []
+        self.closed = False
+        self.cond = threading.Condition()
+        # A daemon: a receiver that hangs must never keep pytest from exiting.
+        self.thread = threading.Thread(target=self._run, name="test-report", daemon=True)
+        self.thread.start()
+
+    def send(self, line):
+        with self.cond:
+            self.queue.append(line)
+            self.cond.notify()
+
+    def close(self):
+        with self.cond:
+            self.closed = True
+            self.cond.notify()
+        self.thread.join(self.CLOSE_WAIT)
+
+    def _run(self):
+        while True:
+            with self.cond:
+                while not self.queue and not self.closed:
+                    self.cond.wait()
+                if not self.queue:
+                    break
+                batch, self.queue = self.queue, []
+            self._post("".join(batch).encode("utf-8", "replace"))
+        self._drop_connection()
+
+    def _post(self, body):
+        while True:
+            reused = self.conn is not None
+            try:
+                if self.conn is None:
+                    cls = http.client.HTTPSConnection if self.https else http.client.HTTPConnection
+                    self.conn = cls(self.host, self.port, timeout=self.TIMEOUT)
+                self.conn.request("POST", self.path, body=body, headers=self.headers)
+                response = self.conn.getresponse()
+                response.read()
+                if response.will_close:
+                    self._drop_connection()
+                return
+            except (OSError, http.client.HTTPException):
+                self._drop_connection()
+                if not reused:
+                    return
+
+    def _drop_connection(self):
+        if self.conn is not None:
+            try:
+                self.conn.close()
+            except OSError:
+                pass
+            self.conn = None
+
+
+class _Reporter:
+    def __init__(self, config, sink):
+        self.config = config
+        self.root = str(config.rootpath)
+        self.sink = sink
         self.collected_sent = False
         self.pending = {}
 
     def emit(self, **event):
         try:
-            self.out.write(json.dumps(event, ensure_ascii=False) + "\n")
-            self.out.flush()
-        except (OSError, ValueError):
-            pass
+            line = json.dumps(event, ensure_ascii=False) + "\n"
+        except (TypeError, ValueError):
+            return
+        self.sink.send(line)
 
     def location(self, report):
         loc = getattr(report, "location", None)
@@ -124,10 +242,7 @@ class _Reporter:
 
     def pytest_sessionfinish(self, session, exitstatus):
         self.emit(event="finish", exit_code=int(exitstatus))
-        try:
-            self.out.close()
-        except OSError:
-            pass
+        self.sink.close()
 
 
 def _outcome(report):
@@ -183,7 +298,11 @@ def _longrepr(report):
 def pytest_configure(config):
     if hasattr(config, "workerinput"):
         return  # an xdist worker: the controller reports
-    path = os.environ.pop(_ENV, "")
-    if not path:
+    target = os.environ.pop(_ENV, "")
+    if not target:
         return
-    config.pluginmanager.register(_Reporter(config, path), "turbokod-reporter")
+    try:
+        sink = _open_sink(target)
+    except (OSError, ValueError):
+        return  # nowhere to report to; the run goes on without it
+    config.pluginmanager.register(_Reporter(config, sink), "turbokod-reporter")

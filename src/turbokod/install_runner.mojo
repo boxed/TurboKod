@@ -154,7 +154,7 @@ struct InstallRunner(Movable):
         ``title_prefix`` is the popup title verb ("Running ", "Pushing ",
         …) — concatenated with ``label`` for the title row.
 
-        With ``report_tests`` the child gets ``TURBOKOD_TEST_REPORT`` and
+        With ``report_tests`` the child gets ``TEST_REPORT_URL`` and
         the bundled pytest plugin (``reporting_env``, through
         ``/usr/bin/env``, on top of the allowlist ``LspProcess.spawn``
         passes on), and ``tick`` follows the report into ``detail``: a

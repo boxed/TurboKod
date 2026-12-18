@@ -1,4 +1,4 @@
-"""Live test reports: the ``TURBOKOD_TEST_REPORT`` protocol, its reader
+"""Live test reports: the ``TEST_REPORT_URL`` protocol, its reader
 (``TestReport``), the results view, and the test pane's plumbing of the
 variable into the child.
 
@@ -17,7 +17,10 @@ from turbokod.canvas import (
 )
 from turbokod.json import json_get_int, json_get_string
 from turbokod.desktop import Desktop, GIT_TESTS_TAG
+from turbokod.cell import FONT_TERMINAL, FONT_UI
 from turbokod.colors import Attr, PANE_BG, WHITE
+
+comptime _BG = Attr(WHITE, PANE_BG)
 from turbokod.events import (
     Event, EVENT_MOUSE, KEY_DOWN, KEY_ENTER, KEY_TAB, KEY_UP, MOD_NONE,
     MOUSE_BUTTON_LEFT,
@@ -32,7 +35,6 @@ from turbokod.posix import getenv_value, setenv_value, sleep_ms
 from turbokod.string_utils import string_list
 from turbokod.terminal_pane import TerminalPane
 from turbokod.test_pane import TestPane
-from turbokod.test_results import TEST_TOGGLE_VIEW
 from turbokod.test_report import (
     OUTCOME_ERROR, OUTCOME_FAILED, OUTCOME_PASSED, OUTCOME_RUNNING,
     OUTCOME_SKIPPED, TEST_REPORT_ENV, reporting_env, TestReport,
@@ -275,7 +277,7 @@ def _painted_view(w: Int, h: Int) raises -> Tuple[TestResultsView, Canvas]:
     v.report = _sample_report()
     var grid = Canvas(w, h)
     grid.clear(Attr(WHITE, PANE_BG))
-    v.paint(grid, Point(0, 0), True, True, False, 0)
+    v.paint(grid, grid.bounds(), _BG, FONT_TERMINAL, True, True, False, 0)
     return (v^, grid^)
 
 
@@ -314,11 +316,11 @@ def test_results_view_click_and_keys_pick_a_test() raises:
     var vg = _painted_view(80, 12)
     var v = vg[0].copy()
     var grid = vg[1].copy()
-    # Grid at (5, 20): click the first list row.
-    var e = Event.mouse_event(Point(8, 22), MOUSE_BUTTON_LEFT, True, False)
-    assert_true(v.handle_mouse(e, Point(5, 20), True))
+    # Click the first list row.
+    var e = Event.mouse_event(Point(3, 2), MOUSE_BUTTON_LEFT, True, False)
+    assert_true(v.handle_mouse(e, True))
     assert_equal(v.selected, 0)
-    v.paint(grid, Point(5, 20), False, True, True, 1)
+    v.paint(grid, grid.bounds(), _BG, FONT_TERMINAL, False, True, True, 1)
     assert_true("✓ t.py::a" in _row(grid, 2))
     assert_true(v.handle_key(Event.key_event(KEY_DOWN)))
     assert_equal(v.selected, 1)
@@ -332,21 +334,124 @@ def test_results_view_detail_links_open_the_test() raises:
     var vg = _painted_view(80, 12)
     var v = vg[0].copy()
     var grid = vg[1].copy()
-    v.paint(grid, Point(5, 20), False, True, True, 1)
+    v.paint(grid, grid.bounds(), _BG, FONT_TERMINAL, False, True, True, 1)
     # The detail's header (x 33 = list 32 + rule) opens the test.
-    var e = Event.mouse_event(Point(5 + 35, 22), MOUSE_BUTTON_LEFT, True, False)
-    _ = v.handle_mouse(e, Point(5, 20), True)
+    var e = Event.mouse_event(Point(35, 2), MOUSE_BUTTON_LEFT, True, False)
+    _ = v.handle_mouse(e, True)
     var link = v.take_link()
     assert_true(Bool(link))
     assert_equal(link.value().path, String("/p/t.py"))
     assert_equal(link.value().line, 7)
     assert_false(Bool(v.take_link()))
     # The traceback's ``File "...", line N`` is a link too (row 7).
-    var e2 = Event.mouse_event(Point(5 + 40, 27), MOUSE_BUTTON_LEFT, True, False)
-    _ = v.handle_mouse(e2, Point(5, 20), True)
+    var e2 = Event.mouse_event(Point(40, 7), MOUSE_BUTTON_LEFT, True, False)
+    _ = v.handle_mouse(e2, True)
     var link2 = v.take_link()
     assert_true(Bool(link2))
     assert_equal(link2.value().line, 9)
+
+
+def test_results_view_list_double_click_opens_the_test() raises:
+    var vg = _painted_view(80, 12)
+    var v = vg[0].copy()
+    # The second list row (t.py::b), double-clicked: picked and opened.
+    var at = Point(4, 3)
+    _ = v.handle_mouse(
+        Event.mouse_event(at, MOUSE_BUTTON_LEFT, True, False, click_count=1),
+        True,
+    )
+    assert_false(Bool(v.take_link()))
+    _ = v.handle_mouse(
+        Event.mouse_event(at, MOUSE_BUTTON_LEFT, True, False, click_count=2),
+        True,
+    )
+    assert_equal(v.selected, 1)
+    var link = v.take_link()
+    assert_true(Bool(link))
+    assert_equal(link.value().path, String("/p/t.py"))
+    assert_equal(link.value().line, 7)
+
+
+def test_results_view_detail_text_selects() raises:
+    var vg = _painted_view(80, 12)
+    var v = vg[0].copy()
+    var grid = vg[1].copy()
+    v.paint(grid, grid.bounds(), _BG, FONT_TERMINAL, False, True, True, 1)
+    # The message "assert 1 == 2" is detail row 5, its text from x 34.
+    assert_true("assert 1 == 2" in _row(grid, 5))
+    assert_equal(grid.get(34, 5).glyph, String("a"))
+    _ = v.handle_mouse(
+        Event.mouse_event(Point(34, 5), MOUSE_BUTTON_LEFT, True, False,
+                          click_count=1), True,
+    )
+    _ = v.handle_mouse(
+        Event.mouse_event(Point(40, 5), MOUSE_BUTTON_LEFT, True, True), True,
+    )
+    # Releasing outside the pane still ends the drag.
+    _ = v.handle_mouse(
+        Event.mouse_event(Point(40, 5), MOUSE_BUTTON_LEFT, False, False), False,
+    )
+    assert_true(v.has_selection())
+    assert_equal(v.selected_text(), String("assert"))
+    assert_false(Bool(v.take_link()))
+    v.paint(grid, grid.bounds(), _BG, FONT_TERMINAL, False, True, True, 1)
+    var plain = grid.get(40, 5).attr
+    var picked = grid.get(34, 5).attr
+    assert_equal(picked.fg, plain.bg)
+    assert_equal(picked.bg, plain.fg)
+    # Double click: the word; triple click: the line.
+    _ = v.handle_mouse(
+        Event.mouse_event(Point(41, 5), MOUSE_BUTTON_LEFT, True, False,
+                          click_count=2), True,
+    )
+    _ = v.handle_mouse(
+        Event.mouse_event(Point(43, 5), MOUSE_BUTTON_LEFT, False, False), True,
+    )
+    assert_equal(v.selected_text(), String("1"))
+    _ = v.handle_mouse(
+        Event.mouse_event(Point(43, 5), MOUSE_BUTTON_LEFT, True, False,
+                          click_count=3), True,
+    )
+    _ = v.handle_mouse(
+        Event.mouse_event(Point(43, 5), MOUSE_BUTTON_LEFT, False, False), True,
+    )
+    assert_equal(v.selected_text(), String("assert 1 == 2"))
+    # Picking another test drops it.
+    _ = v.handle_key(Event.key_event(KEY_UP))
+    assert_false(v.has_selection())
+
+
+def test_results_view_chrome_is_ui_when_the_terminal_font_is_sized() raises:
+    """With the terminal font at a size of its own only the detail's text
+    is a grid of its cells; the header, list, divider and scroll bars are
+    the screen's, in the UI font — and a click on the detail maps into
+    its grid."""
+    var v = TestResultsView()
+    v.report = _sample_report()
+    var canvas = Canvas(90, 20)
+    canvas.area_scale[2 * Int(FONT_TERMINAL)] = 500
+    canvas.area_scale[2 * Int(FONT_TERMINAL) + 1] = 500
+    var area = Rect(10, 6, 90, 20)
+    v.paint(canvas, area, _BG, FONT_TERMINAL, False, True, True, 1)
+    assert_equal(len(canvas.sub_grids), 1)
+    var div = v.split_wide.divider_rect()
+    assert_false(div.is_empty())
+    assert_equal(canvas.get(div.a.x, div.a.y).font, FONT_UI)
+    assert_equal(canvas.get(div.a.x, div.a.y).glyph, String("│"))
+    assert_equal(canvas.get(11, 6).font, FONT_UI)
+    assert_equal(canvas.get(11, 8).font, FONT_UI)
+    assert_equal(canvas.get(11, 8).glyph, String("✓"))
+    assert_equal(canvas.get(89, 10).font, FONT_UI)
+    # The detail's header row opens the test: grid row 0, from its
+    # column 1, half a screen cell each — so the top of screen row 8.
+    var e = Event.mouse_event(
+        Point(div.b.x + 2, 8), MOUSE_BUTTON_LEFT, True, False,
+    )
+    e.fine = Point((div.b.x + 2) * 1000 + 200, 8 * 1000 + 200)
+    _ = v.handle_mouse(e, True)
+    var link = v.take_link()
+    assert_true(Bool(link))
+    assert_equal(link.value().line, 7)
 
 
 def test_results_view_list_follows_the_run_until_scrolled() raises:
@@ -357,12 +462,12 @@ def test_results_view_list_follows_the_run_until_scrolled() raises:
         _feed(v.report, String('{"event": "result", "id": "t') + String(i)
             + String('", "outcome": "passed"}\n'))
     var grid = Canvas(80, 8)
-    v.paint(grid, Point(0, 0), True, True, False, 0)
+    v.paint(grid, grid.bounds(), _BG, FONT_TERMINAL, True, True, False, 0)
     assert_true(_row(grid, 7).startswith(" ✓ t19"))
     var wheel = Event.mouse_event(Point(3, 4), MOUSE_WHEEL_UP, True, False)
-    _ = v.handle_mouse(wheel, Point(0, 0), True)
+    _ = v.handle_mouse(wheel, True)
     _feed(v.report, String('{"event": "start", "id": "t20"}\n'))
-    v.paint(grid, Point(0, 0), True, True, False, 0)
+    v.paint(grid, grid.bounds(), _BG, FONT_TERMINAL, True, True, False, 0)
     assert_true(_row(grid, 7).startswith(" ✓ t16"))
 
 
@@ -371,7 +476,6 @@ def test_results_split_drags_through_the_desktop() raises:
     cursor flips over it, a drag through ``Desktop.handle_event`` moves
     it, and the new position lands in the config every pane follows."""
     var d = Desktop()
-    d.config.test_results_view = True
     d.test_pane.results.report = _sample_report()
     d.test_pane.started = True
     d.test_pane.exited = True
@@ -381,11 +485,10 @@ def test_results_split_drags_through_the_desktop() raises:
     var canvas = Canvas(120, 40)
     canvas.clear(Attr(WHITE, PANE_BG))
     d.paint(canvas, screen)
-    var origin = d.test_pane.sel._last_body.a
     var div = d.test_pane.results.split_wide.divider_rect()
     assert_false(div.is_empty())
-    var x = origin.x + div.a.x
-    var y = origin.y + div.a.y + 1
+    var x = div.a.x
+    var y = div.a.y + 1
     assert_equal(d.pointer_shape_at(Point(x, y), screen), String("ew-resize"))
     assert_equal(
         d.pointer_shape_at(Point(x - 3, y), screen) == String("ew-resize"),
@@ -418,7 +521,7 @@ def test_results_view_leaves_its_regions_to_a_host_that_draws() raises:
     v.host_tag = 3
     var grid = Canvas(80, 12)
     grid.host_widgets = True
-    v.paint(grid, Point(0, 0), False, True, True, 1)
+    v.paint(grid, grid.bounds(), _BG, FONT_TERMINAL, False, True, True, 1)
     var kinds = List[String]()
     for i in range(len(grid.host_items)):
         kinds.append(grid.host_items[i].kind.name())
@@ -483,7 +586,7 @@ def test_native_detail_carries_text_and_links() raises:
 
 
 def test_test_pane_hands_the_child_the_report_file() raises:
-    """Any runner can report: the child gets ``TURBOKOD_TEST_REPORT`` and
+    """Any runner can report: the child gets ``TEST_REPORT_URL`` and
     what it appends there shows up in the pane's report."""
     var pane = TestPane()
     var args = List[String]()
@@ -491,10 +594,12 @@ def test_test_pane_hands_the_child_the_report_file() raises:
     args.append(String(
         "printf '%s\\n' '{\"event\": \"collected\", \"total\": 1}'"
         " '{\"event\": \"result\", \"id\": \"only\", \"outcome\": \"failed\","
-        " \"output\": \"why\"}' >> \"$TURBOKOD_TEST_REPORT\""
+        " \"output\": \"why\"}' >> \"$TEST_REPORT_URL\""
     ))
     var path = _temp_path(String("pane-report.jsonl"))
     pane.run(String("/bin/sh"), args, String("/"), report_path=path)
+    # The terminal output until the runner reports, the results after.
+    assert_false(pane._show_results())
     var waited = 0
     while pane.running() and waited < 5000:
         pane.tick()
@@ -505,6 +610,7 @@ def test_test_pane_hands_the_child_the_report_file() raises:
     assert_equal(pane.results.report.failed(), 1)
     assert_equal(pane.results.report.tests[0].output, String("why"))
     assert_true(pane.header_title().endswith(" · 1/1 · 1 failed"))
+    assert_true(pane._show_results())
     pane.close()
     pane.release()
     assert_false(stat_file(path).ok)
@@ -533,10 +639,10 @@ def test_install_runner_follows_a_git_hooks_test_report() raises:
     assert_true(write_file(hook, String(
         "#!/bin/sh\n"
         "printf '%s\\n' '{\"event\": \"collected\", \"total\": 2}'"
-        " >> \"$TURBOKOD_TEST_REPORT\"\n"
+        " >> \"$TEST_REPORT_URL\"\n"
         "printf '{\"event\": \"result\", \"id\": \"%s\","
         " \"outcome\": \"passed\"}\\n' \"$PYTEST_ADDOPTS\""
-        " >> \"$TURBOKOD_TEST_REPORT\"\n"
+        " >> \"$TEST_REPORT_URL\"\n"
         "i=0\n"
         "while [ ! -e '") + go + String("' ] && [ $i -lt 1000 ]; do"
         " sleep 0.01; i=$((i+1)); done\n"
@@ -586,7 +692,7 @@ def test_terminal_shell_reports_its_runs_into_the_title() raises:
         "case \"$PYTEST_ADDOPTS\" in *turbokod_pytest*)"
         " printf '%s\\n' '{\"event\": \"collected\", \"total\": 3}'"
         " '{\"event\": \"result\", \"id\": \"t\", \"outcome\": \"failed\"}'"
-        " >> \"$TURBOKOD_TEST_REPORT\";; esac"
+        " >> \"$TEST_REPORT_URL\";; esac"
     )
     pane.ensure_started()
     var path = pane.results.report.path.copy()
@@ -621,10 +727,7 @@ def test_test_pane_mirrors_a_run_from_elsewhere() raises:
         pane.header_title(),
         String("Tests — running (git commit) · 2/4 · 1 failed"),
     )
-    # No Output toggle: there's no output of the pane's own.
-    var cmds = pane.build_commands()
-    for i in range(len(cmds)):
-        assert_true(cmds[i].id != TEST_TOGGLE_VIEW)
+    assert_true(pane._show_results())
     var g = pane.results.report.generation
     _feed(r, String('{"event": "finish", "exit_code": 1}\n'))
     assert_false(pane.mirror(r.path, r.copy(), String("git commit")))

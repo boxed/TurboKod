@@ -2936,17 +2936,12 @@ struct LocalChanges(Movable):
             self._op_tests_title(running), frame, frame,
         )
         var body = Rect(rect.a.x + 1, rect.a.y + 1, rect.b.x - 1, rect.b.y - 1)
-        # In this canvas's own cells, so a click maps straight onto it.
-        var grid = Canvas(body.width(), body.height())
-        grid.font = canvas.font
-        grid.inherit_chrome(canvas)
-        grid.clear(Attr(WHITE, PANE_BG))
         var finished = self.op_tests.report.finished
         var exit_code = self.op_tests.report.exit_code
         self.op_tests.paint(
-            grid, body.a, running, True, not running and finished, exit_code,
+            canvas, body, Attr(WHITE, PANE_BG), canvas.font, running, True,
+            not running and finished, exit_code,
         )
-        canvas.place_sub_grid(canvas.font, body, grid^)
         var hint: String
         if running:
             hint = String(" git is running the hooks ")
@@ -6473,10 +6468,7 @@ struct LocalChanges(Movable):
         # that isn't a link stays swallowed like the rest of the modals.
         if self.overlay == _OVERLAY_OUTPUT and self._output_tests:
             var rect = self._output_overlay_rect(container_bounds)
-            var origin = Point(rect.a.x + 1, rect.a.y + 1)
-            if self.op_tests.handle_mouse(
-                event, origin, rect.contains(event.pos),
-            ):
+            if self.op_tests.handle_mouse(event, rect.contains(event.pos)):
                 self._open_op_test_link()
             return True
         if self.overlay == _OVERLAY_OUTPUT:

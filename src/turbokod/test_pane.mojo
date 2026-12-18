@@ -19,10 +19,9 @@ and a Stop / Re-run / Clear command strip.
 
 A run also reports into a ``TestReport`` (``test_report.mojo``) when its
 runner speaks that protocol — the bundled pytest plugin does. The title then
-shows the progress, and with ``results_view`` (the ``[☰ Results]`` /
-``[▤ Output]`` toggle) the body is a ``TestResultsView`` instead of the
-terminal grid. The child keeps running on the pty either way; the toggle
-only picks what the body shows.
+shows the progress, and the body is a ``TestResultsView`` instead of the
+terminal grid; a run whose runner doesn't report keeps the grid. The
+child keeps running on the pty either way.
 
 The pane can also show a run that reports from elsewhere — a git hook
 under the git view, a pytest in a terminal pane (``mirror``): its results,
@@ -50,14 +49,14 @@ from .posix import close_fd, exit_code_from_status, monotonic_ms, poll_exit
 from .pty import PtyProcess
 from .test_report import reporting_env, TestReport
 from .test_results import (
-    OUTPUT_LABEL, RESULTS_LABEL, TEST_TOGGLE_VIEW, TestResultsView, tests_title,
+    TestResultsView, tests_title,
 )
 from .scrollbar import ScrollBarArea
 from .terminal_view import (
     body_without_bar, drain_pty, flush_vt_side_effects, forward_key_to_grid,
     grid_size, GridSelection, is_click_press, new_grid, paint_grid, paint_grid_links,
     paint_results_grid, paint_scrollback_bar, place_grid, paste_to_pty,
-    results_handle_mouse, results_pointer_shape, scrollback_bar_delta,
+    results_handle_mouse, scrollback_bar_delta,
     wheel_rows,
 )
 from .vt import Vt
@@ -115,9 +114,6 @@ struct TestPane(Copyable, Movable):
     # --- live results ---------------------------------------------------
     var results: TestResultsView
     """The run's live report and its view."""
-    var results_view: Bool
-    """Show ``results`` instead of the terminal grid. The host sets it
-    from ``config.test_results_view`` each frame."""
     var mirror_label: String
     """What the shown run is, while it's one from elsewhere (``mirror``):
     "git commit", "Terminal". Empty while the pane shows its own."""
@@ -151,7 +147,6 @@ struct TestPane(Copyable, Movable):
         self._last_links = List[OutputLink]()
         self.link_click = LinkLatch()
         self.results = TestResultsView()
-        self.results_view = False
         self.mirror_label = String("")
         self.mirror_source = String("")
         self._mirror_generation = -1
@@ -208,9 +203,10 @@ struct TestPane(Copyable, Movable):
         return new_run
 
     def _show_results(self) -> Bool:
-        """The body is the results view: the user's choice, and always
-        for a mirrored run, which has no output of the pane's to show."""
-        return self.results_view or self.mirroring()
+        """The body is the results view once the runner reports (the
+        terminal grid until then, and for a runner that never does); and
+        always for a mirrored run, which has no output of the pane's."""
+        return self.mirroring() or self.results.report.reporting()
 
     def _end_mirror(mut self):
         self.mirror_label = String("")
@@ -228,7 +224,7 @@ struct TestPane(Copyable, Movable):
         any prior child first and resets the grid. The child sees a real
         TTY, so no ``--color=yes`` / ``COLUMNS`` plumbing is needed.
 
-        With a ``report_path`` the child gets ``TURBOKOD_TEST_REPORT``
+        With a ``report_path`` the child gets ``TEST_REPORT_URL``
         pointing at it (and, with ``pytest_plugin``, what loads the bundled
         pytest plugin — see ``reporting_env``), set through ``env`` so the
         ``$`` banner still shows just the command."""
@@ -357,12 +353,6 @@ struct TestPane(Copyable, Movable):
         nothing to stop, so Stop drops off. ``TEST_RERUN`` replays the
         last command; the host terminates any in-flight child first."""
         var out = List[TitleCommand]()
-        # A mirrored run has only the results view (``_show_results``).
-        if not self.mirroring():
-            if self.results_view:
-                out.append(TitleCommand(OUTPUT_LABEL, TEST_TOGGLE_VIEW))
-            else:
-                out.append(TitleCommand(RESULTS_LABEL, TEST_TOGGLE_VIEW))
         if self.running():
             out.append(TitleCommand(String("[■ Stop]"), TEST_STOP))
         out.append(TitleCommand(String("[↻ Re-run]"), TEST_RERUN))
@@ -425,14 +415,14 @@ struct TestPane(Copyable, Movable):
             self.scroll_bar.hide()
             ref r = self.results.report
             paint_results_grid(
-                canvas, bar_area, bg, self.results, self.sel._last_body.a,
+                canvas, bar_area, bg, self.results,
                 not r.finished, True, r.finished, r.exit_code,
             )
             return
-        if self.results_view:
+        if self._show_results():
             self.scroll_bar.hide()
             paint_results_grid(
-                canvas, bar_area, bg, self.results, self.sel._last_body.a,
+                canvas, bar_area, bg, self.results,
                 self.running(), self.started, self.exited, self.exit_code,
             )
             return
@@ -457,17 +447,23 @@ struct TestPane(Copyable, Movable):
         divider; empty elsewhere. ``pos`` is a screen cell."""
         if not self.visible or not self._show_results():
             return String("")
-        return results_pointer_shape(self.sel, self.results, pos)
+        return self.results.pointer_shape(pos)
 
     # --- copy / selection delegates ------------------------------------
 
     def has_selection(self) -> Bool:
+        if self._show_results():
+            return self.results.has_selection()
         return self.sel.has_selection()
 
     def selected_text(self) -> String:
+        if self._show_results():
+            return self.results.selected_text()
         return self.sel.selected_text(self.vt)
 
     def copy_selection_to_clipboard(self) -> Bool:
+        if self._show_results():
+            return self.results.copy_selection_to_clipboard()
         return self.sel.copy_to_clipboard(self.vt)
 
     # --- mouse ---------------------------------------------------------
@@ -494,15 +490,16 @@ struct TestPane(Copyable, Movable):
                 self.focused = True
                 self.vt.scroll_view_by(delta.value())
                 return True
+        # The results view takes screen cells (it maps its own grid).
+        if self._show_results():
+            return results_handle_mouse(
+                self.results, event, panel.contains(event.pos), self.focused,
+                self.link_click,
+            )
         # From here on positions are the grid's (``grid_event``); the
         # panel test below still uses the screen's.
         var screen_pos = event.pos
         event = self.sel.grid_event(event)
-        if self._show_results():
-            return results_handle_mouse(
-                self.results, event, self.sel._last_body.a,
-                panel.contains(screen_pos), self.focused, self.link_click,
-            )
         # In-flight drag selection keeps consuming past the body edge.
         if self.sel.continue_drag(self.vt, event):
             return True

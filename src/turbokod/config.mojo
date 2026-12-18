@@ -286,10 +286,6 @@ struct TurbokodConfig(Copyable, Movable):
     # the shell outlives the app: a restart re-attaches every pane of the
     # project. Falls back to a plain shell when tmux isn't installed.
     var terminal_tmux: Bool
-    # The test pane's ``[☰ Results]`` / ``[▤ Output]`` toggle: show a run's
-    # live report (progress bar, failures with their output) instead of its
-    # terminal output. Off by default.
-    var test_results_view: Bool
     # Where the results view's divider sits, in thousandths of the area:
     # the list's share, side by side (``test_split_wide``) and stacked
     # (``test_split_tall``). Dragged in the pane; double click resets.
@@ -415,7 +411,6 @@ struct TurbokodConfig(Copyable, Movable):
         self.compress_kwargs = False
         self.cursor_blink = True
         self.terminal_tmux = True
-        self.test_results_view = False
         self.test_split_wide = 400
         self.test_split_tall = 400
         self.dock_terminal = String("bottom")
@@ -582,9 +577,6 @@ def _config_from_json(root: JsonValue) raises -> TurbokodConfig:
     )
     cfg.terminal_tmux = json_get_bool(
         root, String("terminal_tmux"), cfg.terminal_tmux,
-    )
-    cfg.test_results_view = json_get_bool(
-        root, String("test_results_view"), cfg.test_results_view,
     )
     cfg.test_split_wide = _split_fraction(json_get_int(
         root, String("test_split_wide"), cfg.test_split_wide,
@@ -824,7 +816,6 @@ def _config_to_json(config: TurbokodConfig) -> JsonValue:
     root.put(String("compress_kwargs"), json_bool(config.compress_kwargs))
     root.put(String("cursor_blink"), json_bool(config.cursor_blink))
     root.put(String("terminal_tmux"), json_bool(config.terminal_tmux))
-    root.put(String("test_results_view"), json_bool(config.test_results_view))
     root.put(String("test_split_wide"), json_int(config.test_split_wide))
     root.put(String("test_split_tall"), json_int(config.test_split_tall))
     root.put(String("dock_terminal"), json_str(config.dock_terminal))

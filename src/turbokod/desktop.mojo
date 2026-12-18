@@ -268,7 +268,7 @@ from .test_report import (
     new_test_report_path, pytest_plugin_dir, reporting_env,
     session_test_report_path, TestReport,
 )
-from .test_results import TEST_TOGGLE_VIEW, TestResultsView
+from .test_results import TestResultsView
 from .editor import BreakpointMenuRequest, Editor, ON_SAVE_DIAGNOSTIC_CODE
 from .on_save_location import locate_on_save_error
 from .window import (
@@ -12343,9 +12343,6 @@ struct Desktop(Movable):
         if action == TEST_CLEAR_OUTPUT:
             self.test_pane.clear()
             return Optional[String]()
-        if action == TEST_TOGGLE_VIEW:
-            self._toggle_test_results_view()
-            return Optional[String]()
         if action == TEST_PANE_CLOSE:
             # Standard [■] close button on the test pane: kill the test
             # child, release the post-run hold, drop focus off the pane,
@@ -14178,7 +14175,6 @@ struct Desktop(Movable):
         # builds its own title + command strip in ``paint``, so the host
         # only drives visibility: shown while the child runs or while its
         # output is held open after exit.
-        self.test_pane.results_view = self.config.test_results_view
         if _sync_test_splits(self.config, self.test_pane.results):
             self._persist_config()
         self.test_tick()
@@ -14215,17 +14211,12 @@ struct Desktop(Movable):
             return
         var i = 0
         while i < len(self.terminal_panes):
-            self.terminal_panes[i].results_view = self.config.test_results_view
             self.terminal_panes[i].results.host_tag = i + 1
             if _sync_test_splits(self.config, self.terminal_panes[i].results):
                 self._persist_config()
             self.terminal_panes[i].tick()
             var cmd = self.terminal_panes[i].consume_command_id()
             if len(cmd.as_bytes()) > 0:
-                if cmd == TEST_TOGGLE_VIEW:
-                    self._toggle_test_results_view()
-                    i += 1
-                    continue
                 if cmd == TERMINAL_PANE_CLOSE:
                     # Tear down the shell before dropping the value —
                     # ``close`` is idempotent and the only place that
@@ -15683,15 +15674,6 @@ struct Desktop(Movable):
             self._open_pane_link(
                 (link.value().path, link.value().line), String(""), screen,
             )
-
-    def _toggle_test_results_view(mut self):
-        """The test panes' ``[☰ Results]`` / ``[▤ Output]`` toggle. A
-        setting, so every window (and the next run) follows it."""
-        self.config.test_results_view = not self.config.test_results_view
-        self.test_pane.results_view = self.config.test_results_view
-        for i in range(len(self.terminal_panes)):
-            self.terminal_panes[i].results_view = self.config.test_results_view
-        self._persist_config()
 
     def _mirror_test_runs(mut self):
         """Show test runs that report from outside the Tests panel in it:

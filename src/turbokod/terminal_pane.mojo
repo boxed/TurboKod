@@ -57,7 +57,7 @@ from .test_report import (
     session_test_report_path,
 )
 from .test_results import (
-    OUTPUT_LABEL, RESULTS_LABEL, TEST_TOGGLE_VIEW, TestResultsView, tests_title,
+    TestResultsView, tests_title,
 )
 from .tmux_session import (
     prepare_tmux_socket_dir, run_exit_line, tmux_attach_argv, tmux_binary,
@@ -68,7 +68,7 @@ from .terminal_view import (
     body_without_bar, drain_pty, flush_vt_side_effects, forward_key_to_grid,
     grid_size, GridSelection, cursor_keys_to_click, is_click_press, new_grid, paint_grid,
     paint_grid_links, paint_results_grid, paint_scrollback_bar, paste_to_pty,
-    place_grid, results_handle_mouse, results_pointer_shape,
+    place_grid, results_handle_mouse,
     scrollback_bar_delta, view_top, wheel_rows,
 )
 
@@ -211,9 +211,6 @@ struct TerminalPane(Copyable, Movable):
     """The pane's live test report (see ``test_results.mojo``). A tests
     pane's is its run's; a shell's follows every pytest run in it — by
     hand, by Claude, by a git hook — and its progress joins the title."""
-    var results_view: Bool
-    """Show ``results`` instead of the terminal (tests panes only). The
-    host sets it from ``config.test_results_view`` each frame."""
     var run_exited: Bool
     var run_exit_status: String
     """The exit status the run printed (``128+n`` for a signal)."""
@@ -306,7 +303,6 @@ struct TerminalPane(Copyable, Movable):
         self.run_env = List[String]()
         self.tests = False
         self.results = TestResultsView()
-        self.results_view = False
         self.run_exited = False
         self.run_exit_status = String("")
         self._run_exit_event = False
@@ -484,6 +480,11 @@ struct TerminalPane(Copyable, Movable):
         self._run_exit_event = False
         self._run_scan_after_ms = monotonic_ms() + _RUN_EXIT_GRACE_MS
         self._run_rescan = True
+
+    def _show_results(self) -> Bool:
+        """A tests pane's body is the results view once the runner
+        reports; the terminal until then, and for one that never does."""
+        return self.tests and self.results.report.reporting()
 
     def respawn(mut self):
         """A run pane's Restart: the same command again, in the same
@@ -834,11 +835,6 @@ struct TerminalPane(Copyable, Movable):
         ``BottomDockedPanel.close_button_id``); both routes dispatch
         through the host on ``TERMINAL_PANE_CLOSE``."""
         var out = List[TitleCommand]()
-        if self.tests:
-            out.append(TitleCommand(
-                OUTPUT_LABEL if self.results_view else RESULTS_LABEL,
-                TEST_TOGGLE_VIEW,
-            ))
         if self.is_run():
             out.append(TitleCommand(String("[■ Stop]"), _TERMINAL_STOP))
             out.append(TitleCommand(String("[↻ Restart]"), _TERMINAL_RESTART))
@@ -944,13 +940,13 @@ struct TerminalPane(Copyable, Movable):
             if self.pty.alive:
                 _ = self.pty.set_winsize(bw, bh)
         self.sel.set_frame(canvas, body, bw, bh)
-        if self.tests and self.results_view:
+        if self._show_results():
             # The results take the whole body, scroll-bar column included:
             # they bring their own bar.
             self.scroll_bar.hide()
             self._last_links = List[OutputLink]()
             paint_results_grid(
-                canvas, bar_area, bg, self.results, self.sel._last_body.a,
+                canvas, bar_area, bg, self.results,
                 self.is_running(), True, self.run_exited,
                 _status_code(self.run_exit_status),
             )
@@ -979,19 +975,25 @@ struct TerminalPane(Copyable, Movable):
     def pointer_shape(self, pos: Point) -> String:
         """The results view's resize cursor over (or while dragging) its
         divider; empty elsewhere. ``pos`` is a screen cell."""
-        if not self.visible or not (self.tests and self.results_view):
+        if not self.visible or not self._show_results():
             return String("")
-        return results_pointer_shape(self.sel, self.results, pos)
+        return self.results.pointer_shape(pos)
 
     # --- copy / selection delegates ------------------------------------
 
     def has_selection(self) -> Bool:
+        if self._show_results():
+            return self.results.has_selection()
         return self.sel.has_selection()
 
     def selected_text(self) -> String:
+        if self._show_results():
+            return self.results.selected_text()
         return self.sel.selected_text(self._view())
 
     def copy_selection_to_clipboard(self) -> Bool:
+        if self._show_results():
+            return self.results.copy_selection_to_clipboard()
         return self.sel.copy_to_clipboard(self._view())
 
     # --- mouse ---------------------------------------------------------
@@ -1028,15 +1030,16 @@ struct TerminalPane(Copyable, Movable):
             self.focused = True
             self.scroll_view_by(delta.value())
             return True
+        # The results view takes screen cells (it maps its own grid).
+        if self._show_results():
+            return results_handle_mouse(
+                self.results, event, panel.contains(event.pos), self.focused,
+                self.link_click,
+            )
         # From here on positions are the grid's (``grid_event``); the
         # panel test below still uses the screen's.
         var screen_pos = event.pos
         event = self.sel.grid_event(event)
-        if self.tests and self.results_view:
-            return results_handle_mouse(
-                self.results, event, self.sel._last_body.a,
-                panel.contains(screen_pos), self.focused, self.link_click,
-            )
         if self.sel.continue_drag(self._view(), event):
             return True
         if not panel.contains(screen_pos):
@@ -1138,7 +1141,7 @@ struct TerminalPane(Copyable, Movable):
         if event.key == KEY_ESC and event.mods == MOD_NONE:
             self.pty.write_all(String("\x1b"))
             return True
-        if self.tests and self.results_view and self.results.handle_key(event):
+        if self._show_results() and self.results.handle_key(event):
             return True
         if (event.key == KEY_PAGEUP or event.key == KEY_PAGEDOWN) \
                 and (event.mods & MOD_SHIFT) != 0:

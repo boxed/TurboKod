@@ -15,53 +15,109 @@ setting of its own (`test_split_wide` / `test_split_tall`, thousandths):
 `Desktop._sync_test_splits` saves a drag and pushes the config's positions
 into every results view each frame, so another pane or window follows. The first failure is selected as it arrives, until the user picks a
 test (click, Up / Down, Home / End); Page Up / Down scroll the detail and
-Enter opens the selected test. The
-toggle is the `[☰ Results]` / `[▤ Output]` button in the pane's title strip;
-it's a setting (`config.test_results_view`, off by default), so every window
-and every later run follows it. The run keeps going on its pty either way;
-the toggle only picks what the body shows, and the title carries the progress
-(`Tests — running · 45/120 · 3 failed`) in both.
+Enter opens the selected test.
+
+There's no switch between the two: the pane shows the results view as soon
+as the runner reports, and the terminal output until then — so a runner
+that doesn't speak the protocol (or the collection phase before the first
+event) just shows its output. The run keeps going on its pty either way, and
+the title carries the progress (`Tests — running · 45/120 · 3 failed`).
 
 TurboKod ships a pytest plugin that speaks the protocol, and loads it into
-every Cmd+T / gutter-Run pytest. Any other runner can speak it too: it's
-"append JSON lines to a file".
+every Cmd+T / gutter-Run pytest. Any other runner can speak it too, and any
+other program can receive it: the protocol is a stream of JSON events, and
+the variable that names where they go is a URL — a file to append to, or an
+HTTP endpoint to POST to.
 
 ## The protocol
 
-When the test pane runs a command it sets **`TURBOKOD_TEST_REPORT`** to a
-file path. The runner appends one JSON object per line to it (UTF-8, `\n`
-terminated). The pane tails the file each frame; a line counts once its
-newline is written, so a partial write is harmless. Lines that aren't JSON
-objects, unknown events, and unknown fields are ignored, so the protocol can
-grow without breaking older runners or older TurboKods.
+A run reports to wherever **`TEST_REPORT_URL`** points. The protocol has two
+layers: the *events* (what a runner says) and the *transport* (how they get
+there). The events are the same over every transport.
+
+### Events
+
+Each event is one JSON object with an `event` field. Every other field is
+optional. Unknown events and unknown fields are ignored, and so is anything
+that isn't a JSON object, so the protocol can grow without breaking older
+runners or older receivers.
 
 | Event | Fields | Meaning |
 |---|---|---|
 | `collected` | `total` | How many tests the run will report — the progress bar's 100%. May be sent again; the last wins. |
 | `start` | `id`, `file`, `line` | A test began. The pane shows it as "in progress" until its `result`. |
-| `result` | `id`, `outcome`, `file`, `line`, `duration_ms`, `message`, `output` | A test ended. `outcome` is `passed`, `failed`, `error`, `skipped`, `xfailed` or `xpassed`. For `failed` and `error`, `message` (one line) and `output` (traceback, captured output — anything) are shown. |
+| `result` | `id`, `outcome`, `file`, `line`, `duration_ms`, `message`, `output` | A test ended. `outcome` is `passed`, `failed`, `error`, `skipped`, `xfailed` or `xpassed`. For `failed` and `error`, `message` (one line) and `output` (traceback, captured output — anything) are shown. A second `result` for the same `id` replaces the first. |
 | `finish` | `exit_code` | The run is over. |
 
-A file can hold several runs one after another (a git hook that runs pytest
-twice, or two hooks that each do): an event after a `finish` starts the next
-run. Its `total` adds to the finished runs' (a run that never sent one counts
-the tests it finished), its tests join the same list, and the first non-zero
-`exit_code` stands. A `one_run` report — a terminal's, which lives as long as
-the shell — starts over with each run instead (`generation` moves on).
-
 `file` is absolute (or relative to the run's directory), `line` 1-based and 0
-for none. A failure's header in the results view opens `file:line`; paths in
-its `output` (`File "...", line N`, `path:N`) are links as in the terminal
-view.
+for none.
 
-A runner that doesn't report leaves the file empty, and the results view says
-so and points at the Output view.
+One stream (a file, a URL) can carry several runs one after another (a git
+hook that runs pytest twice, or two hooks that each do): an event after a
+`finish` starts the next run. In TurboKod its `total` adds to the finished
+runs' (a run that never sent one counts the tests it finished), its tests
+join the same list, and the first non-zero `exit_code` stands. A `one_run`
+report — a terminal's, which lives as long as the shell — starts over with
+each run instead (`generation` moves on). Two runners must not share a
+stream at the same time: the events don't say which runner sent them.
 
-Example, from a shell:
+### Transports
+
+The value of `TEST_REPORT_URL` picks the transport:
+
+- **A plain path, or a `file://` URL** — the runner appends one event per
+  line to the file (UTF-8, `\n` terminated). The reader tails it; a line
+  counts once its newline is written, so a partial write is harmless.
+- **An `http://` or `https://` URL** — the runner POSTs events to the URL as
+  JSON lines: `Content-Type: application/x-ndjson`, a body of one or more
+  events, each `\n` terminated. A runner sends one request at a time, in
+  order, so a receiver can apply each body as it arrives; batching is the
+  runner's choice (the pytest plugin sends whatever queued while the last
+  request was in flight). The receiver answers 2xx with any body. Credentials
+  in the URL (`https://user:token@host/…`) are sent as Basic auth. Reporting
+  is best effort: a failed request is dropped, not retried, and a runner
+  must never fail or stall a test run because the receiver is gone, slow or
+  refusing.
+
+The URL is the stream: a receiver that collects many runs gives each its own
+URL (a CI job id in the path, say) rather than telling runners apart by
+content.
+
+TurboKod itself receives over the file transport: its panes set a path
+under `~/.cache/turbokod/test-reports/`. A file outlives the editor — a test
+run in a tmux session keeps reporting while the app is closed, and the
+re-attached pane reads it — and appending can neither block nor fail a run.
+The HTTP transport is for other receivers: a CI job reporting live to a
+dashboard, a run in a container or on another machine reporting to a server
+that can reach it.
+
+A runner that doesn't report leaves the file empty, and the pane keeps showing
+its terminal output. A failure's header in the results view
+opens `file:line`; paths in its `output` (`File "...", line N`, `path:N`) are
+links as in the terminal view.
+
+Examples, from a shell:
 
 ```sh
-echo '{"event": "collected", "total": 1}' >> "$TURBOKOD_TEST_REPORT"
-echo '{"event": "result", "id": "smoke", "outcome": "failed", "output": "boom"}' >> "$TURBOKOD_TEST_REPORT"
+# file
+echo '{"event": "collected", "total": 1}' >> "$TEST_REPORT_URL"
+echo '{"event": "result", "id": "smoke", "outcome": "failed", "output": "boom"}' >> "$TEST_REPORT_URL"
+
+# HTTP
+printf '%s\n' '{"event": "collected", "total": 1}' \
+    '{"event": "result", "id": "smoke", "outcome": "passed"}' |
+  curl -sS --data-binary @- -H 'Content-Type: application/x-ndjson' "$TEST_REPORT_URL"
+```
+
+From a GitHub Actions job, with the plugin copied into the repository (it is
+one file needing only pytest and the standard library):
+
+```yaml
+- run: pytest
+  env:
+    TEST_REPORT_URL: https://ci:${{ secrets.REPORT_TOKEN }}@tests.example.com/runs/${{ github.run_id }}-${{ github.job }}
+    PYTHONPATH: ci/pytest_plugin
+    PYTEST_ADDOPTS: -p turbokod_pytest
 ```
 
 In the macOS-style and Mac OS 9 looks the view is native: the core paints
@@ -82,8 +138,15 @@ a Mac OS 9 progress bar in the Mac OS 9 one). See docs/native-ui.md,
   split (`is_landscape`: a cell is half as wide as tall), the list, and the
   selected test laid out as detail rows (escape sequences stripped, wrapped
   by cells, cached per report version, width and selection), each half with
-  its own `ScrollBarArea`; clicks map to a selection or a link. It paints into the same terminal-font grid the pane would
-  have put its `Vt` in, so its coordinates are the grid's.
+  its own `ScrollBarArea`; clicks map to a selection or a link. A double
+  click on a test opens it, and the detail's text selects (drag, double /
+  triple click, Shift+click) and copies (Cmd+C, Edit ▸ Copy through the
+  pane). It paints on the screen canvas: the chrome — header, list,
+  divider, scroll bars — in the UI's cells and font, and only the detail's
+  text in a `GridFrame` of the content font (the terminal font in the
+  panes, at its own size if it has one), so the Turbo Vision look's chrome
+  stays the VGA font. Its coordinates are the screen's, the detail's text
+  excepted (`_detail_frame.map`).
 - **`src/turbokod/data/pytest_plugin/turbokod_pytest.py`** — the pytest
   plugin. Bundled with the rest of `data/` into the app's Resources.
 
@@ -185,11 +248,19 @@ The pane copies the bundled file to `~/.cache/turbokod/pytest_plugin/`
 
 Loaded with `PYTHONPATH=<plugin dir>:$PYTHONPATH` and
 `PYTEST_ADDOPTS="$PYTEST_ADDOPTS -p turbokod_pytest"` — environment only,
-nothing on the command line. It does nothing unless `TURBOKOD_TEST_REPORT`
+nothing on the command line. It does nothing unless `TEST_REPORT_URL`
 is set, and **removes the variable** from `os.environ` in `pytest_configure`,
 so a pytest a test spawns in a subprocess (pytester, say) loads the plugin
 through the inherited `PYTEST_ADDOPTS` but doesn't write into this run's
-report.
+report (nor sees the URL's credentials). A value it can't use (an unwritable
+path, a malformed URL) turns reporting off; the run goes on.
+
+- **HTTP**: events are POSTed from a daemon thread over one keep-alive
+  connection (5 s timeout), so the run never waits on the network. A
+  request that fails is dropped — retried once only when it went over a
+  reused connection the server may have closed. At the end of the run the
+  plugin waits at most 5 s for the queue to drain; a receiver that hangs
+  costs that, nothing more.
 
 - One test produces three reports (setup, call, teardown); the plugin folds
   them into one `result`, sent with the teardown, which always comes last.
@@ -205,7 +276,7 @@ report.
   dropped from the output.
 
 If the plugin directory isn't there (a frontend running away from its
-resources), the pane still sets `TURBOKOD_TEST_REPORT` but doesn't touch
+resources), the pane still sets `TEST_REPORT_URL` but doesn't touch
 `PYTHONPATH` / `PYTEST_ADDOPTS`, so pytest isn't asked to load a plugin it
 can't import.
 

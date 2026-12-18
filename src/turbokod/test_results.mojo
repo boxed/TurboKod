@@ -2,8 +2,8 @@
 
 Shared by the two panes that run tests — ``TestPane`` (the pty-backed pane)
 and the tmux tests pane (``TerminalPane`` with ``tests``) — which own the
-child and the terminal grid and hand their body to this view when the user
-picks Results over Output (``config.test_results_view``). The view owns the
+child and the terminal grid and hand their body to this view once the
+runner reports. The view owns the
 ``TestReport`` the runner writes (see ``test_report.mojo``), and paints:
 
 * row 0, a progress bar with the counts per outcome;
@@ -22,11 +22,18 @@ picks Results over Output (``config.test_results_view``). The view owns the
 
 Until the user picks a test the first failure is selected as soon as it
 arrives. Up / Down move the selection, Page Up / Down scroll the detail,
-Home / End go to the first / last test and Enter opens the selected one.
+Home / End go to the first / last test and Enter (or a double click in the
+list) opens the selected one. The detail's text selects like the terminal
+grid's — drag, double click a word, triple click a line, Shift+click to
+extend — and Cmd+C (or Edit ▸ Copy, through the pane) copies it, a wrapped
+line joined back into one.
 
-The pane paints the view into the terminal-font grid it would have put the
-``Vt`` in, so the view's coordinates are the grid's (``origin`` is the
-grid's corner in ``GridSelection.grid_event`` coordinates).
+The view paints on the screen canvas, its chrome — the header, the list,
+the divider and the scroll bars — in the UI's cells and font like any
+other pane's, and only the detail's text in a ``GridFrame`` of the content
+font (the test panes': the terminal font, which may have a size of its
+own). Its coordinates are the screen's, but for the detail's, which are
+that grid's (``_detail_frame.map``).
 
 In the macOS-style and Mac OS 9 looks (``Canvas.host_widgets``) the view
 paints only blank cells and leaves itself to the host: three ``HostItem``s
@@ -45,7 +52,7 @@ from .canvas import (
     SCALE_ONE,
 )
 from .json import JsonValue, json_array, json_bool, json_int, json_object, json_str
-from .cell import Cell
+from .cell import Cell, FONT_TERMINAL
 from .colors import (
     Attr, BLACK, DARK_GRAY, LIGHT_CYAN, LIGHT_GRAY, LIGHT_GREEN,
     LIGHT_MAGENTA, LIGHT_RED, LIGHT_YELLOW, PANE_BG, PANE_FG, STYLE_BOLD,
@@ -53,28 +60,24 @@ from .colors import (
 )
 from .events import (
     Event, EVENT_KEY, KEY_DOWN, KEY_END, KEY_ENTER, KEY_HOME, KEY_PAGEDOWN,
-    KEY_PAGEUP, KEY_UP, MOD_NONE, MOUSE_BUTTON_LEFT, MOUSE_WHEEL_DOWN,
-    MOUSE_WHEEL_UP,
+    KEY_PAGEUP, KEY_UP, MOD_META, MOD_NONE, MOD_SHIFT, MOUSE_BUTTON_LEFT,
+    MOUSE_WHEEL_DOWN, MOUSE_WHEEL_UP,
 )
 from .geometry import Point, Rect
+from .grid_frame import GridFrame
 from .output_links import extract_all_links, link_at, OutputLink, paint_row_links
 from .scrollbar import ScrollBarArea
 from .split_area import SplitArea
-from .string_utils import char_width, codepoint_at, display_columns
+from .clipboard import clipboard_copy
+from .string_utils import (
+    byte_of_cell_in, char_width, codepoint_at, display_columns, text_cells,
+)
 from .test_report import (
     OUTCOME_ERROR, OUTCOME_FAILED, OUTCOME_PASSED, OUTCOME_RUNNING,
     OUTCOME_SKIPPED, OUTCOME_XFAILED, OUTCOME_XPASSED, TestReport,
 )
 
 
-comptime TEST_TOGGLE_VIEW = String("test:toggle_view")
-"""The title-strip command both test panes carry to switch between the
-results view and the terminal output; the host flips
-``config.test_results_view``."""
-
-comptime RESULTS_LABEL = String("[☰ Results]")
-comptime OUTPUT_LABEL = String("[▤ Output]")
-"""The title-strip toggle's two faces: what clicking it switches to."""
 
 
 def outcome_icon(outcome: UInt8) -> Tuple[String, UInt8]:
@@ -146,6 +149,10 @@ struct TestResultsView(Copyable, Movable):
     var _detail_scroll: Int
     var _detail_bar: ScrollBarArea
     var _detail_rect: Rect
+    """The detail's half of the split, scroll bar included."""
+    var _detail_frame: GridFrame
+    """The detail's text, in the content font's cells (``paint``'s
+    ``content_font``): its own size when that font has one."""
     var _rows: List[ResultRow]
     """The detail laid out for ``_rows_width`` columns from report
     ``_rows_version`` and test ``_rows_selected``; rebuilt when any
@@ -155,6 +162,16 @@ struct TestResultsView(Copyable, Movable):
     var _rows_selected: Int
     var _last_links: List[OutputLink]
     var _clicked: Optional[OutputLink]
+    var _sel_anchor: Point
+    """Where the detail's text selection starts: ``y`` a ``_rows`` index,
+    ``x`` a cell column of that row's text."""
+    var _sel_focus: Point
+    """Where it ends — the end that moves while dragging."""
+    var _sel_dragging: Bool
+    """Between a press in the detail and its release."""
+    var _sel_placed: Bool
+    """A press put the anchor down (so a Shift+click has a place to
+    extend from); dropped when the rows it points into go."""
     var host_tag: Int
     """The pane this view belongs to, on its host items (0 the test pane,
     1 + i the tmux tests pane ``terminal_panes[i]``). Set by the host."""
@@ -185,12 +202,17 @@ struct TestResultsView(Copyable, Movable):
         self._detail_scroll = 0
         self._detail_bar = ScrollBarArea()
         self._detail_rect = Rect.empty()
+        self._detail_frame = GridFrame.empty(FONT_TERMINAL)
         self._rows = List[ResultRow]()
         self._rows_version = -1
         self._rows_width = -1
         self._rows_selected = -1
         self._last_links = List[OutputLink]()
         self._clicked = Optional[OutputLink]()
+        self._sel_anchor = Point(0, 0)
+        self._sel_focus = Point(0, 0)
+        self._sel_dragging = False
+        self._sel_placed = False
         self.host_tag = 0
         self._running = False
         self._started = False
@@ -203,6 +225,7 @@ struct TestResultsView(Copyable, Movable):
         self._list_scroll = 0
         self._list_moved = False
         self._detail_scroll = 0
+        self.clear_selection()
 
     def start(mut self, report_path: String, one_run: Bool = False):
         """A new run, reporting into ``report_path`` (empty: not at all).
@@ -246,8 +269,8 @@ struct TestResultsView(Copyable, Movable):
         return a or b
 
     def pointer_shape(self, pos: Point) -> String:
-        """The resize cursor over a divider (``pos`` in grid cells from
-        the grid's corner); empty elsewhere."""
+        """The resize cursor over a divider (``pos`` a screen cell);
+        empty elsewhere."""
         var s = self.split_wide.pointer_shape(pos)
         if len(s.as_bytes()) > 0:
             return s
@@ -261,6 +284,8 @@ struct TestResultsView(Copyable, Movable):
         self._detail_bar.hide()
         self._list_rect = Rect.empty()
         self._detail_rect = Rect.empty()
+        self._detail_frame.rect = Rect.empty()
+        self._detail_frame.grid = Rect.empty()
         self._last_links = List[OutputLink]()
 
     def take_link(mut self) -> Optional[OutputLink]:
@@ -284,6 +309,7 @@ struct TestResultsView(Copyable, Movable):
         var i = max(0, min(index, n - 1))
         if i != self.selected:
             self._detail_scroll = 0
+            self.clear_selection()
         self.selected = i
         self._picked = True
         self._reveal = True
@@ -298,70 +324,85 @@ struct TestResultsView(Copyable, Movable):
                 if self.selected != i:
                     self.selected = i
                     self._detail_scroll = 0
+                    self.clear_selection()
                     self._reveal = True
                 return
 
     # --- paint ----------------------------------------------------------
 
     def paint(
-        mut self, mut grid: Canvas, origin: Point, running: Bool,
-        started: Bool, exited: Bool, exit_code: Int,
+        mut self, mut canvas: Canvas, area: Rect, bg: Attr,
+        content_font: UInt8, running: Bool, started: Bool, exited: Bool,
+        exit_code: Int,
     ):
-        var w = grid.width
-        var h = grid.height
+        """Paint the view over ``area`` of the screen ``canvas``. The
+        chrome — header, list, divider, scroll bars — is the canvas's own
+        (UI) cells; the detail's text is a grid in ``content_font``'s
+        (the test panes': the terminal font, at its own size if it has
+        one)."""
         self._last_links = List[OutputLink]()
         self._running = running
         self._started = started
         self._exited = exited
         self._exit_code = exit_code
-        if grid.host_widgets:
-            self._paint_for_host(grid)
+        canvas.fill(area, String(" "), bg)
+        if canvas.host_widgets:
+            self._paint_for_host(canvas, area)
             return
-        self._paint_progress(grid, w, running, started)
+        var w = area.width()
+        var h = area.height()
+        self._paint_progress(canvas, area, running, started)
         if h >= 2:
             var status = self._status_line(running, exited, exit_code)
-            _ = grid.put_text(Point(1, 1), status[0], status[1], max_x=w)
+            _ = canvas.put_text(
+                Point(area.a.x + 1, area.a.y + 1), status[0], status[1],
+                max_x=area.b.x,
+            )
         var top = 2 if h > 2 else h
         if h - top <= 0 or w < 4:
             self.hide()
             return
         self._follow_first_failure()
-        var body = Rect(0, top, w, h)
+        var body = Rect(area.a.x, area.a.y + top, area.b.x, area.b.y)
         var halves: Tuple[Rect, Rect]
         if is_landscape(w, h - top):
             self.split_tall.hide()
             halves = self.split_wide.layout(body, True)
-            self.split_wide.paint(grid)
+            self.split_wide.paint(canvas)
         else:
             self.split_wide.hide()
             halves = self.split_tall.layout(body, False)
-            self.split_tall.paint(grid)
+            self.split_tall.paint(canvas)
         self._list_rect = halves[0]
         self._detail_rect = halves[1]
-        self._paint_list(grid)
+        self._paint_list(canvas)
         if self._detail_rect.is_empty():
             self._detail_bar.hide()
+            self._detail_frame.rect = Rect.empty()
+            self._detail_frame.grid = Rect.empty()
         else:
-            self._paint_detail(grid, origin)
+            self._paint_detail(canvas, bg, content_font)
 
-    def _paint_for_host(mut self, mut grid: Canvas):
+    def _paint_for_host(mut self, mut grid: Canvas, area: Rect):
         """The native looks: the same layout, the regions as host items
-        over blank cells (the grid comes cleared), the divider the split's
-        own item."""
-        var w = grid.width
-        var h = grid.height
+        over blank cells, the divider the split's own item."""
+        var w = area.width()
+        var h = area.height()
         self._list_bar.hide()
         self._detail_bar.hide()
         self._follow_first_failure()
         var top = min(2, h)
-        self._host_region(grid, HOST_TEST_HEADER, Rect(0, 0, w, top))
+        self._host_region(
+            grid, HOST_TEST_HEADER,
+            Rect(area.a.x, area.a.y, area.b.x, area.a.y + top),
+        )
         if h - top <= 0 or w < 4:
             self.split_wide.hide()
             self.split_tall.hide()
             self._list_rect = Rect.empty()
             self._detail_rect = Rect.empty()
             return
-        var body = Rect(0, top, w, h)
+        var body = Rect(area.a.x, area.a.y + top, area.b.x, area.b.y)
         var halves: Tuple[Rect, Rect]
         if is_landscape(w, h - top):
             self.split_tall.hide()
@@ -544,11 +585,17 @@ struct TestResultsView(Copyable, Movable):
             grid, area, n, self._list_scroll, Attr(PANE_FG, PANE_BG),
         )
 
-    def _paint_detail(mut self, mut grid: Canvas, origin: Point):
+    def _paint_detail(mut self, mut canvas: Canvas, bg: Attr, font: UInt8):
         var area = self._detail_rect
-        var rows = area.height()
-        var x0 = area.a.x + 1
-        var right = area.b.x - grid.scroll_bar_cells
+        var text_rect = Rect(
+            area.a.x, area.a.y, area.b.x - canvas.scroll_bar_cells, area.b.y,
+        )
+        self._detail_frame.slot = font
+        var grid = self._detail_frame.begin(canvas, text_rect, bg)
+        var g = self._detail_frame.grid
+        var rows = g.height()
+        var x0 = g.a.x + 1
+        var right = g.b.x
         self._layout_detail(right - x0)
         var total = len(self._rows)
         self._detail_scroll = max(0, min(self._detail_scroll, total - rows))
@@ -557,20 +604,26 @@ struct TestResultsView(Copyable, Movable):
             if ri >= total:
                 break
             ref row = self._rows[ri]
-            var y = area.a.y + i
+            var y = g.a.y + i
             var adv = grid.put_text(Point(x0, y), row.text, row.attr, max_x=right)
+            var span = self._selected_cells(ri)
+            for x in range(x0 + span[0], min(x0 + span[1], right)):
+                var c = grid.get(x, y)
+                c.attr = Attr(c.attr.bg, c.attr.fg, c.attr.style)
+                grid.set(x, y, c^)
+            # Links are hit-tested in the grid's coordinates, which
+            # ``_detail_frame.map`` takes a click into.
             if len(row.path.as_bytes()) > 0:
                 self._last_links.append(OutputLink(
-                    origin.y + y, origin.x + x0, origin.x + x0 + adv,
-                    row.path, max(row.line, 1), False,
+                    y, x0, x0 + adv, row.path, max(row.line, 1), False,
                 ))
                 continue
             paint_row_links(
-                grid, row.text, y, x0, right, origin, self._last_links,
+                grid, row.text, y, x0, right, Point(0, 0), self._last_links,
             )
-
+        self._detail_frame.end(canvas, grid^)
         self._detail_bar.paint(
-            grid, area, total, self._detail_scroll, Attr(PANE_FG, PANE_BG),
+            canvas, area, total, self._detail_scroll, Attr(PANE_FG, PANE_BG),
         )
 
     def _layout_detail(mut self, width: Int):
@@ -580,6 +633,9 @@ struct TestResultsView(Copyable, Movable):
                 and self._rows_width == width \
                 and self._rows_selected == self.selected:
             return
+        if self._rows_width != width or self._rows_selected != self.selected:
+            # The rows the selection points into are going.
+            self.clear_selection()
         self._rows_version = self.report.version
         self._rows_width = width
         self._rows_selected = self.selected
@@ -591,36 +647,43 @@ struct TestResultsView(Copyable, Movable):
             if len(self.report.tests) > 0:
                 self._rows.append(ResultRow(
                     String("Select a test to see its output."), dim,
-                    String(""), 0,
+                    String(""), 0, False,
                 ))
             return
         ref t = self.report.tests[self.selected]
         var icon = outcome_icon(t.outcome)
         self._rows.append(ResultRow(
             icon[0] + String(" ") + t.id, Attr(icon[1], PANE_BG, STYLE_BOLD),
-            t.file, t.line,
+            t.file, t.line, False,
         ))
         var state = outcome_name(t.outcome)
         if t.outcome != OUTCOME_RUNNING:
             state = state + String(" in ") + _duration(t.duration_ms)
-        self._rows.append(ResultRow(String("  ") + state, dim, String(""), 0))
+        self._rows.append(
+            ResultRow(String("  ") + state, dim, String(""), 0, False)
+        )
         if len(t.message.as_bytes()) > 0:
-            self._rows.append(ResultRow(String(""), dim, String(""), 0))
+            self._rows.append(ResultRow(String(""), dim, String(""), 0, False))
             _append_wrapped(
                 self._rows, t.message, String(""), width, Attr(WHITE, PANE_BG),
             )
         if len(t.output.as_bytes()) > 0:
-            self._rows.append(ResultRow(String(""), dim, String(""), 0))
+            self._rows.append(ResultRow(String(""), dim, String(""), 0, False))
             _append_wrapped(self._rows, t.output, String(""), width, dim)
 
     def _paint_progress(
-        self, mut grid: Canvas, w: Int, running: Bool, started: Bool,
+        self, mut grid: Canvas, area: Rect, running: Bool, started: Bool,
     ):
-        """Row 0: ``45/120 [█████░░░░] ✓ 40  ✗ 3  ↷ 2``."""
+        """The first row: ``45/120 [█████░░░░] ✓ 40  ✗ 3  ↷ 2``."""
         ref r = self.report
+        var x0 = area.a.x
+        var y = area.a.y
+        var w = area.b.x
         if not r.reporting():
             var msg = _waiting_message(running, started)
-            _ = grid.put_text(Point(1, 0), msg, Attr(LIGHT_GRAY, PANE_BG), max_x=w)
+            _ = grid.put_text(
+                Point(x0 + 1, y), msg, Attr(LIGHT_GRAY, PANE_BG), max_x=w,
+            )
             return
         var segs = List[Tuple[String, Attr]]()
         _count_seg(segs, OUTCOME_PASSED, r.count(OUTCOME_PASSED))
@@ -637,19 +700,21 @@ struct TestResultsView(Copyable, Movable):
         if r.total >= 0:
             left = left + String("/") + String(r.total)
         left = left + String(" ")
-        var x = grid.put_text(Point(0, 0), left, Attr(WHITE, PANE_BG, STYLE_BOLD), max_x=w)
+        var x = x0 + grid.put_text(
+            Point(x0, y), left, Attr(WHITE, PANE_BG, STYLE_BOLD), max_x=w,
+        )
         var bar_w = w - x - right_w - 1
         if r.total > 0 and bar_w >= 4:
             var fill = min(done, r.total) * bar_w // r.total
             var fg = LIGHT_RED if r.failed() > 0 else LIGHT_GREEN
             for i in range(bar_w):
                 if i < fill:
-                    grid.set(x + i, 0, Cell(String("█"), Attr(fg, PANE_BG)))
+                    grid.set(x + i, y, Cell(String("█"), Attr(fg, PANE_BG)))
                 else:
-                    grid.set(x + i, 0, Cell(String("░"), Attr(DARK_GRAY, PANE_BG)))
+                    grid.set(x + i, y, Cell(String("░"), Attr(DARK_GRAY, PANE_BG)))
             x += bar_w + 1
         for i in range(len(segs)):
-            x += grid.put_text(Point(x, 0), segs[i][0], segs[i][1], max_x=w)
+            x += grid.put_text(Point(x, y), segs[i][0], segs[i][1], max_x=w)
             x += 2
 
     def _status_line(
@@ -683,51 +748,66 @@ struct TestResultsView(Copyable, Movable):
 
     # --- input ----------------------------------------------------------
 
-    def handle_mouse(
-        mut self, event: Event, origin: Point, inside: Bool,
-    ) -> Bool:
+    def handle_mouse(mut self, event: Event, inside: Bool) -> Bool:
         """The scroll bars, the wheel, picking a test in the list, and
-        clicks on the detail's links. ``event`` is in grid cells
-        (``GridSelection.grid_event``), ``origin`` the grid's corner in
-        them; ``inside`` whether the event is over the pane. False for a
-        press outside it, which takes focus away. A clicked link waits in
+        clicks on the detail's links and text. ``event`` is in screen
+        cells; ``inside`` whether it is over the pane. False for a press
+        outside it, which takes focus away. A clicked link waits in
         ``take_link``."""
-        var local = event
-        local.pos = Point(event.pos.x - origin.x, event.pos.y - origin.y)
-        if self.split_wide.handle_mouse(local) \
-                or self.split_tall.handle_mouse(local):
+        # The detail's text is in its own cells.
+        var d = self._detail_frame.map(event)
+        if self.split_wide.handle_mouse(event) \
+                or self.split_tall.handle_mouse(event):
             return True
-        var s = self._list_bar.handle_mouse(local)
+        var s = self._list_bar.handle_mouse(event)
         if s >= 0:
             self._list_scroll = s
             self._list_moved = True
             return True
-        s = self._detail_bar.handle_mouse(local)
+        s = self._detail_bar.handle_mouse(event)
         if s >= 0:
             self._detail_scroll = s
             return True
+        # A selection drag keeps going past the pane's edge.
+        if self._sel_dragging:
+            if event.button == MOUSE_BUTTON_LEFT and not event.pressed:
+                self._sel_focus = self._detail_pos(d.pos, True)
+                self._sel_dragging = False
+                return True
+            if event.motion:
+                self._sel_focus = self._detail_pos(d.pos, True)
+                return True
         if not inside:
             return False
-        var in_list = self._list_rect.contains(local.pos)
+        var in_list = self._list_rect.contains(event.pos)
         if event.button == MOUSE_WHEEL_UP or event.button == MOUSE_WHEEL_DOWN:
             if event.pressed:
-                var d = -3 if event.button == MOUSE_WHEEL_UP else 3
+                var step = -3 if event.button == MOUSE_WHEEL_UP else 3
                 if in_list:
-                    self._list_scroll = max(0, self._list_scroll + d)
+                    self._list_scroll = max(0, self._list_scroll + step)
                     self._list_moved = True
                 else:
-                    self.scroll_by(d)
+                    self.scroll_by(step)
             return True
         if event.button == MOUSE_BUTTON_LEFT and event.pressed \
                 and not event.motion:
             if in_list:
-                var row = self._list_scroll + local.pos.y - self._list_rect.a.y
+                var row = self._list_scroll + event.pos.y - self._list_rect.a.y
                 if row < len(self.report.tests):
                     self.select(row)
+                    # A double click opens the test, as Enter does.
+                    if event.click_count >= 2:
+                        _ = self._open_selected()
                 return True
-            var li = link_at(self._last_links, event.pos)
+            if not self._detail_frame.rect.contains(event.pos):
+                return True
+            var li = link_at(self._last_links, d.pos)
             if li >= 0:
                 self._clicked = Optional[OutputLink](self._last_links[li])
+                return True
+            self._detail_press(
+                d.pos, Int(event.click_count), (event.mods & MOD_SHIFT) != 0,
+            )
         return True
 
     def scroll_by(mut self, delta: Int):
@@ -737,10 +817,17 @@ struct TestResultsView(Copyable, Movable):
     def handle_key(mut self, event: Event) -> Bool:
         """Up / Down pick the previous / next test, Home / End the first /
         last, Page Up / Down scroll the detail, Enter opens the selected
-        test. False for the rest, which go to the child as usual."""
-        if event.kind != EVENT_KEY or event.mods != MOD_NONE:
+        test, Cmd+C copies the detail's selection. False for the rest, which
+        go to the child as usual."""
+        if event.kind != EVENT_KEY:
             return False
-        var page = max(self._detail_rect.height() - 1, 1)
+        if event.key == UInt32(ord("c")) and event.mods == MOD_META \
+                and self.has_selection():
+            _ = self.copy_selection_to_clipboard()
+            return True
+        if event.mods != MOD_NONE:
+            return False
+        var page = max(self._detail_frame.grid.height() - 1, 1)
         if event.key == KEY_UP:
             self.select(self.selected - 1 if self.selected > 0 else 0)
             return True
@@ -760,15 +847,133 @@ struct TestResultsView(Copyable, Movable):
             self.scroll_by(page)
             return True
         if event.key == KEY_ENTER:
-            if self.selected >= 0 and self.selected < len(self.report.tests):
-                ref t = self.report.tests[self.selected]
-                if len(t.file.as_bytes()) > 0:
-                    self._clicked = Optional[OutputLink](OutputLink(
-                        0, 0, 0, t.file, max(t.line, 1), False,
-                    ))
-                return True
-            return False
+            return self._open_selected()
         return False
+
+    def _open_selected(mut self) -> Bool:
+        """Open the selected test where it's defined (``take_link``).
+        False when nothing is selected."""
+        if self.selected < 0 or self.selected >= len(self.report.tests):
+            return False
+        ref t = self.report.tests[self.selected]
+        if len(t.file.as_bytes()) > 0:
+            self._clicked = Optional[OutputLink](OutputLink(
+                0, 0, 0, t.file, max(t.line, 1), False,
+            ))
+        return True
+
+    # --- the detail's text selection -------------------------------------
+
+    def has_selection(self) -> Bool:
+        """Some of the detail's text is selected."""
+        return self._sel_placed and not self._sel_dragging \
+            and self._sel_anchor != self._sel_focus
+
+    def clear_selection(mut self):
+        self._sel_placed = False
+        self._sel_dragging = False
+        self._sel_anchor = Point(0, 0)
+        self._sel_focus = Point(0, 0)
+
+    def _sel_ordered(self) -> Tuple[Point, Point]:
+        """The selection's ends in reading order."""
+        var a = self._sel_anchor
+        var b = self._sel_focus
+        if b.y < a.y or (b.y == a.y and b.x < a.x):
+            return (b, a)
+        return (a, b)
+
+    def _selected_cells(self, row: Int) -> Tuple[Int, Int]:
+        """The cell columns ``[lo, hi)`` of ``_rows[row]`` that are
+        selected; ``lo == hi`` for none."""
+        if not self._sel_placed or self._sel_anchor == self._sel_focus:
+            return (0, 0)
+        var ends = self._sel_ordered()
+        if row < ends[0].y or row > ends[1].y:
+            return (0, 0)
+        var cells = text_cells(self._rows[row].text)
+        var lo = ends[0].x if row == ends[0].y else 0
+        var hi = ends[1].x if row == ends[1].y else cells
+        return (min(lo, cells), min(hi, cells))
+
+    def selected_text(self) -> String:
+        """The selected text, a wrapped line joined back into one."""
+        if not self.has_selection():
+            return String("")
+        var ends = self._sel_ordered()
+        var out = String("")
+        for r in range(ends[0].y, min(ends[1].y + 1, len(self._rows))):
+            ref text = self._rows[r].text
+            if r > ends[0].y and not self._rows[r].joined:
+                out += String("\n")
+            var span = self._selected_cells(r)
+            var n = len(text.as_bytes())
+            var a = byte_of_cell_in(text, 0, n, span[0])
+            var b = byte_of_cell_in(text, 0, n, span[1])
+            out += String(StringSpan(unsafe_from_utf8=text.as_bytes()[a:b]))
+        return out^
+
+    def copy_selection_to_clipboard(self) -> Bool:
+        var text = self.selected_text()
+        if len(text.as_bytes()) == 0:
+            return False
+        clipboard_copy(text)
+        return True
+
+    def _detail_pos(mut self, p: Point, drag: Bool) -> Point:
+        """The detail position (``_rows`` index, cell column) under
+        ``p``, in the detail grid's cells (``_detail_frame.map``).
+        ``drag``: past the top or bottom edge, scroll a row that way and
+        take the row that comes in."""
+        var area = self._detail_frame.grid
+        var total = len(self._rows)
+        if total == 0 or area.is_empty():
+            return Point(0, 0)
+        var rows = area.height()
+        var y = p.y
+        var x = p.x - (area.a.x + 1)
+        if y < area.a.y:
+            if drag and self._detail_scroll > 0:
+                self._detail_scroll -= 1
+            y = area.a.y
+            x = 0
+        elif y >= area.b.y:
+            if drag and self._detail_scroll + rows < total:
+                self._detail_scroll += 1
+            y = area.b.y - 1
+            x = 1 << 30
+        var row = max(0, min(self._detail_scroll + y - area.a.y, total - 1))
+        var cells = text_cells(self._rows[row].text)
+        return Point(max(0, min(x, cells)), row)
+
+    def _detail_press(mut self, p: Point, clicks: Int, extend: Bool):
+        """A left press on the detail's text: a single click starts a
+        drag (Shift: extends from the anchor), a double click selects
+        the word, a triple click the whole (unwrapped) line."""
+        if len(self._rows) == 0:
+            return
+        var at = self._detail_pos(p, False)
+        if clicks >= 3:
+            var first = at.y
+            while first > 0 and self._rows[first].joined:
+                first -= 1
+            var last = at.y
+            while last + 1 < len(self._rows) and self._rows[last + 1].joined:
+                last += 1
+            self._sel_anchor = Point(0, first)
+            self._sel_focus = Point(text_cells(self._rows[last].text), last)
+        elif clicks == 2:
+            var w = _word_cells(self._rows[at.y].text, at.x)
+            self._sel_anchor = Point(w[0], at.y)
+            self._sel_focus = Point(w[1], at.y)
+        elif extend and self._sel_placed:
+            self._sel_focus = at
+        else:
+            self._sel_anchor = at
+            self._sel_focus = at
+        self._sel_placed = True
+        # A word or line stays as picked; the release mustn't move it.
+        self._sel_dragging = clicks < 2
 
 
 def _waiting_message(running: Bool, started: Bool) -> String:
@@ -789,6 +994,46 @@ def _duration(ms: Int) -> String:
     return String(tenths // 10) + String(".") + String(tenths % 10) + String(" s")
 
 
+def _word_cells(text: String, col: Int) -> Tuple[Int, Int]:
+    """The cell columns ``[lo, hi)`` of the word in ``text`` at cell
+    ``col`` — letters, digits and ``_`` (any non-ASCII counts as a
+    letter); just that one glyph when it isn't part of a word."""
+    var starts = List[Int]()
+    var widths = List[Int]()
+    var word = List[Bool]()
+    var b = text.as_bytes()
+    var i = 0
+    var cell = 0
+    while i < len(b):
+        var cp = codepoint_at(text, i)
+        var c = cp[0]
+        var w = char_width(c)
+        starts.append(cell)
+        widths.append(w)
+        word.append(
+            c >= 0x80 or c == 0x5F or (c >= 0x30 and c <= 0x39)
+            or (c >= 0x41 and c <= 0x5A) or (c >= 0x61 and c <= 0x7A)
+        )
+        cell += w
+        i += cp[1]
+    var k = -1
+    for j in range(len(starts)):
+        if starts[j] <= col and col < starts[j] + widths[j]:
+            k = j
+            break
+    if k < 0:
+        return (col, col)
+    if not word[k]:
+        return (starts[k], starts[k] + widths[k])
+    var lo = k
+    while lo > 0 and word[lo - 1]:
+        lo -= 1
+    var hi = k
+    while hi + 1 < len(starts) and word[hi + 1]:
+        hi += 1
+    return (starts[lo], starts[hi] + widths[hi])
+
+
 @fieldwise_init
 struct ResultRow(Copyable, Movable):
     """One row of the detail. A row with a ``path`` is the test's header
@@ -797,6 +1042,9 @@ struct ResultRow(Copyable, Movable):
     var attr: Attr
     var path: String
     var line: Int
+    var joined: Bool
+    """The row continues the one above (the rest of a wrapped line), so a
+    copy joins the two without a newline."""
 
 
 def _count_seg(mut segs: List[Tuple[String, Attr]], outcome: UInt8, n: Int):
@@ -889,6 +1137,6 @@ def _append_wrapped(
         var pieces = wrap_cells(String(lines[k]), avail)
         for p in range(len(pieces)):
             rows.append(ResultRow(
-                indent + pieces[p], attr, String(""), 0,
+                indent + pieces[p], attr, String(""), 0, p > 0,
             ))
 
