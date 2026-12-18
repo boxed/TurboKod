@@ -14,7 +14,8 @@ from std.collections.optional import Optional
 from std.ffi import external_call
 
 from .file_io import (
-    FileInfo, make_dir, move_aside, read_file, stat_file, write_file,
+    FileInfo, make_dir, move_aside, read_existing_file, read_file, stat_file,
+    write_file,
 )
 from .json import (
     JsonValue, encode_json, json_array, json_bool, json_int, json_object,
@@ -503,10 +504,11 @@ struct ConfigLoad(Copyable, Movable):
     writing defaults later is correct. The third is a trap — if the editor
     treats a failed load as "user has default settings" and then saves on
     the next file focus / theme change, the atomic write destroys whatever
-    the user actually had. So on an unreadable existing file we move it
-    aside (preserving it for manual recovery) and only set ``persistable``
-    if that succeeded; if we couldn't get it out of the way, the caller
-    must refuse to overwrite it."""
+    the user actually had. So a file that doesn't parse is moved aside
+    (preserving it for manual recovery) and ``persistable`` is set only if
+    that succeeded; if we couldn't get it out of the way, the caller must
+    refuse to overwrite it. A file that can't be *read* stays where it is,
+    never persistable: it may be fine, and the next launch reads it."""
     var config: TurbokodConfig
     var persistable: Bool
 
@@ -773,12 +775,21 @@ def load_config() -> ConfigLoad:
     if not stat_file(path).ok:
         # Fresh install — no file yet. Writing defaults later is correct.
         return ConfigLoad(TurbokodConfig(), True)
+    var text: String
     try:
-        var cfg = _config_from_json(parse_json(read_file(path)))
+        text = read_existing_file(path)
+    except e:
+        # It's there but can't be read (permissions, an I/O error): nothing
+        # says the content is bad, so leave it where it is, and don't save
+        # defaults over it this session.
+        print("config: load_config: can't read:", String(e))
+        return ConfigLoad(TurbokodConfig(), False)
+    try:
+        var cfg = _config_from_json(parse_json(text))
         return ConfigLoad(cfg^, True)
     except e:
-        # The file exists but read/parse raised. Log, move it aside, and
-        # return defaults that won't clobber the original (see ConfigLoad).
+        # It was read but doesn't parse. Log, move it aside, and return
+        # defaults that won't clobber the original (see ConfigLoad).
         print("config: load_config:", String(e))
         return _on_load_failed(path)
 

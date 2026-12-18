@@ -1056,6 +1056,27 @@ def test_corrupt_config_is_not_clobbered_with_defaults() raises:
     _ = delete_path(corrupt_glob)
 
 
+def test_an_unreadable_config_stays_put_and_is_not_saved_over() raises:
+    """A config that exists but can't be read isn't known to be corrupt:
+    it isn't moved aside, and the defaults loaded in its place must not
+    be written over it."""
+    var home = _test_home()
+    var path = home + String("/.config/turbokod/config.json")
+    _ = delete_path(path)
+    _ = delete_path(path + String(".corrupt"))
+    var cfg = TurbokodConfig()
+    cfg.theme = String("MyCustomTheme")
+    assert_true(save_config(cfg))
+    _ = capture_command([String("chmod"), String("000"), path])
+    var loaded = load_config()
+    _ = capture_command([String("chmod"), String("600"), path])
+    assert_false(loaded.persistable)
+    assert_equal(loaded.config.theme, String("Turbo C++ 3.0"))
+    assert_false(stat_file(path + String(".corrupt")).ok)
+    assert_equal(load_config().config.theme, String("MyCustomTheme"))
+    _ = delete_path(path)
+
+
 def test_a_download_is_in_place_only_once_it_is_whole() raises:
     # ``curl -o`` writes as the bytes arrive: cut off, the grammar,
     # wordlist or docset was left behind truncated, and counted installed
