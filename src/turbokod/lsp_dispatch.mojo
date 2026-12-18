@@ -29,7 +29,7 @@ from .json import (
     json_get_string, json_int, json_null, json_object, json_str, JsonValue,
     parse_json, take_json,
 )
-from .file_io import basename, join_path, parent_path, read_file, stat_file
+from .file_io import basename, join_path, parent_path, read_existing_file, stat_file
 from .lsp_position import (
     LineTable, POS_UTF8, encoding_from_name, encoding_name,
 )
@@ -621,7 +621,7 @@ struct _PositionRemapper(Copyable, Movable):
             if self.missing[i] == path:
                 return -1
         try:
-            var text = read_file(path)
+            var text = read_existing_file(path)
             self.paths.append(path)
             self.tables.append(LineTable(text^))
             self.from_disk.append(True)

@@ -53,7 +53,7 @@ from .per_user_store import (
     project_config_dir, project_config_path, write_project_config_json,
 )
 from .file_io import (
-    join_path, list_directory, load_json_object, make_dir, read_file,
+    join_path, list_directory, load_json_object, make_dir, read_existing_file, read_file,
     stat_file, write_file,
 )
 from .json import (
@@ -321,7 +321,7 @@ def save_project_targets(
     if info.ok:
         var text: String
         try:
-            text = read_file(path)
+            text = read_existing_file(path)
         except:
             # Reading the existing file failed transiently. Abort rather
             # than overwrite a file we couldn't read with an empty target

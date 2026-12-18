@@ -39,8 +39,9 @@ from turbokod.lsp_dispatch import (
     _parse_references_result, _parse_text_edits,
     _parse_workspace_edit,
     _parse_workspace_edit_changes, _path_to_uri, _uri_to_path,
-    _watched_changes_params
+    _watched_changes_params, _OpenDoc, _PositionRemapper
 )
+from turbokod.lsp_position import POS_UTF16
 from turbokod.highlight import (
     highlight_for_extension, highlight_operator_attr, highlight_string_attr
 )
@@ -2389,6 +2390,25 @@ def test_capture_command_survives_a_child_flooding_stderr() raises:
     var r = capture_command(argv)
     assert_equal(r.stdout, String("ok\n"))
     assert_equal(len(r.stderr.as_bytes()), 200000)
+
+
+def test_position_remapper_leaves_an_unreadable_files_columns_alone() raises:
+    """A location in a file that can't be read keeps its columns: there is
+    no text to convert against. It used to be read as empty text, which
+    clamped every column to 0."""
+    var rm = _PositionRemapper(POS_UTF16)
+    var v = parse_json(String(
+        "{\"uri\":\"file:///no/such/dir/x.py\",\"range\":"
+        + "{\"start\":{\"line\":3,\"character\":5},"
+        + "\"end\":{\"line\":3,\"character\":9}}}"
+    ))
+    rm.begin_walk()
+    rm.walk(v, String(""), True, List[_OpenDoc]())
+    var rng = v.object_get(String("range")).value().copy()
+    var start = rng.object_get(String("start")).value().copy()
+    var end = rng.object_get(String("end")).value().copy()
+    assert_equal(start.object_get(String("character")).value().as_int(), 5)
+    assert_equal(end.object_get(String("character")).value().as_int(), 9)
 
 
 def main() raises:
