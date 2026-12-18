@@ -17,16 +17,16 @@ from std.collections.optional import Optional
 
 from .canvas import Canvas
 from .colors import (
-    Attr, BLACK, DARK_GRAY, LIGHT_GREEN, LIGHT_RED, LIGHT_YELLOW, PANE_BG, PANE_FG,
-    WHITE, YELLOW, CYAN,
+    Attr, DARK_GRAY, LIGHT_GREEN, LIGHT_RED, LIGHT_YELLOW, PANE_BG, PANE_FG,
+    YELLOW,
 )
 from .events import (
     Event, EVENT_KEY, EVENT_MOUSE, KEY_BACKSPACE, KEY_DELETE, KEY_ENTER,
     MOUSE_BUTTON_LEFT, MOUSE_BUTTON_NONE,
 )
 from .geometry import Point, Rect
+from .list_box import ListBox
 from .painter import Painter
-from .picker_input import picker_nav_key, picker_wheel_scroll, scroll_to_reveal
 from .scrollbar import ScrollBarArea
 from .string_utils import display_columns, truncate_to_columns
 from .task_registry import TaskClaude
@@ -40,7 +40,8 @@ comptime TASKS_PANE_CLOSE = String("tasks:pane_close")
 comptime TASKS_NEW = String("tasks:new")
 comptime TASKS_REMOVE = String("tasks:remove")
 
-comptime _DEFAULT_LIST_H: Int = 6
+comptime _INDENT = 1
+"""The left margin ``ListBox`` puts before a row's text."""
 
 
 @fieldwise_init
@@ -91,11 +92,14 @@ struct TasksPane(Movable):
     var focused: Bool
     var dock: BottomDockedPanel
     var rows: List[TaskRow]
-    var selected: Int
-    var scroll: Int
-    var _bar: ScrollBarArea
-    var _list_top: Int
-    var _list_height: Int
+    var list: ListBox
+    """The framework's list control: selection, scroll, keys, mouse and
+    the scroll bar, in the theme's list colors."""
+    var _bounds: Rect
+    """The list's rect at the last paint (where clicks land)."""
+    var _rows_right: Int
+    """The right edge of the rows at the last paint: the scroll bar, when
+    there is one, starts here."""
     var _switch: String
     var _remove: String
     var _new: Bool
@@ -115,11 +119,9 @@ struct TasksPane(Movable):
         cmds.append(TitleCommand(String("[Remove]"), TASKS_REMOVE))
         self.dock.commands = cmds^
         self.rows = List[TaskRow]()
-        self.selected = 0
-        self.scroll = 0
-        self._bar = ScrollBarArea()
-        self._list_top = 0
-        self._list_height = 0
+        self.list = ListBox()
+        self._bounds = Rect(0, 0, 0, 0)
+        self._rows_right = 0
         self._switch = String("")
         self._remove = String("")
         self._new = False
@@ -136,17 +138,19 @@ struct TasksPane(Movable):
         moving it to the current one, the first time and whenever the
         current task changes (a switch in place)."""
         var keep = String("")
-        if 0 <= self.selected and self.selected < len(self.rows):
-            keep = self.rows[self.selected].path
+        var sel = self.list.selected
+        if 0 <= sel and sel < len(self.rows):
+            keep = self.rows[sel].path
         var was_current = _current_path(self.rows)
         self.rows = rows^
         var follow = _current_path(self.rows) != was_current
-        self.selected = 0
+        var pick = 0 if len(self.rows) > 0 else -1
         for i in range(len(self.rows)):
             if (follow and self.rows[i].current) \
                     or (not follow and self.rows[i].path == keep):
-                self.selected = i
+                pick = i
                 break
+        self.list.set_selected(pick)
 
     def unseen_total(self) -> Int:
         """Pings waiting in the tasks this Desktop doesn't have open."""
@@ -166,16 +170,22 @@ struct TasksPane(Movable):
     def consume_command_id(mut self) -> String:
         return self.dock.consume_command_id()
 
+    def selected(self) -> Int:
+        """The selected row's index, -1 for none."""
+        return self.list.selected
+
     def selected_row(self) -> Optional[TaskRow]:
-        if 0 <= self.selected and self.selected < len(self.rows):
-            return self.rows[self.selected].copy()
+        var sel = self.list.selected
+        if 0 <= sel and sel < len(self.rows):
+            return self.rows[sel].copy()
         return None
 
     # --- what the user asked for ---------------------------------------
 
     def request_remove_selected(mut self):
-        if 0 <= self.selected and self.selected < len(self.rows):
-            self._remove = self.rows[self.selected].path
+        var sel = self.list.selected
+        if 0 <= sel and sel < len(self.rows):
+            self._remove = self.rows[sel].path
 
     def take_switch(mut self) -> String:
         var p = self._switch
@@ -201,95 +211,83 @@ struct TasksPane(Movable):
             self._switch = self.rows[i].path
             for k in range(len(self.rows)):
                 if self.rows[k].current:
-                    self.selected = k
+                    self.list.set_selected(k)
 
     # --- paint ---------------------------------------------------------
 
     def paint(mut self, mut canvas: Canvas, panel: Rect):
-        self._bar.hide()
         if not self.visible or panel.is_empty():
+            self._bounds = Rect(0, 0, 0, 0)
             return
         var bg = Attr(PANE_FG, PANE_BG)
-        var dim = Attr(DARK_GRAY, PANE_BG)
         var painter = Painter(panel)
         painter.fill(canvas, panel, String(" "), bg)
         var body = paint_bottom_dock_chrome(
             canvas, painter, panel, self.header_title(), self.focused,
             self.dock, hotkey_label=String(""),
         )
+        self._bounds = body
         if body.is_empty():
-            self._list_top = panel.a.y + self.dock.header_rows()
-            self._list_height = 0
             return
-        self._list_top = body.a.y
-        self._list_height = body.b.y - body.a.y
         if len(self.rows) == 0:
-            _ = painter.put_text(
-                canvas, Point(body.a.x + 1, body.a.y),
-                String("Not a git repository."), dim,
+            self.list.paint_empty_hint(
+                canvas, body, String("Not a git repository."),
+                Attr(DARK_GRAY, PANE_BG),
             )
             return
-        var max_scroll = max(0, len(self.rows) - self._list_height)
-        self.scroll = min(max(self.scroll, 0), max_scroll)
-        var right = body.b.x - (
-            canvas.scroll_bar_cells if len(self.rows) > self._list_height else 0
+        var n = len(self.rows)
+        self._rows_right = body.b.x - (
+            canvas.scroll_bar_cells if ScrollBarArea.overflows(body, n) else 0
         )
-        for i in range(self._list_height):
-            var idx = self.scroll + i
-            if idx >= len(self.rows):
-                break
-            self._paint_row(
-                canvas, painter, self.rows[idx], body.a.x, right,
-                body.a.y + i, idx == self.selected,
+        var width = self._rows_right - body.a.x - _INDENT
+        var first = self.list.prepare(body, n)
+        var end = min(first + body.height(), n)
+        var texts = List[String]()
+        for i in range(first, end):
+            texts.append(_row_text(self.rows[i], width))
+        self.list.paint_rows(canvas, body, texts, self.focused, bg)
+        # Color what isn't the selection bar: the ping dot, a task no
+        # window has open, and the state of its Claude.
+        var rows_painter = Painter(Rect(body.a.x, body.a.y, self._rows_right, body.b.y))
+        for i in range(first, end):
+            if i == self.list.selected:
+                continue
+            self._tint_row(
+                canvas, rows_painter, self.rows[i], body.a.x + _INDENT,
+                self._rows_right, body.a.y + i - first,
             )
-        self._bar.paint(
-            canvas, Rect(body.a.x, body.a.y, body.b.x, body.b.y),
-            len(self.rows), self.scroll, bg,
-        )
 
-    def _paint_row(
+    def _tint_row(
         self, mut canvas: Canvas, painter: Painter, row: TaskRow,
-        x0: Int, x1: Int, y: Int, selected: Bool,
+        x0: Int, x1: Int, y: Int,
     ):
-        var base = Attr(PANE_FG, PANE_BG)
-        if selected:
-            base = Attr(BLACK, CYAN) if self.focused else Attr(BLACK, DARK_GRAY)
-        painter.fill(canvas, Rect(x0, y, x1, y + 1), String(" "), base)
-        var x = x0
-        # The mark column: ▶ for this Desktop's task, a dot for pings.
-        if row.current:
-            _ = painter.put_text(canvas, Point(x, y), String("▶"), base)
-        elif row.unseen > 0:
-            var ping = base if selected else Attr(LIGHT_YELLOW, PANE_BG)
-            _ = painter.put_text(canvas, Point(x, y), String("●"), ping)
-        x += 2
+        if not row.current and row.unseen > 0:
+            _ = painter.put_text(
+                canvas, Point(x0, y), String("●"), Attr(LIGHT_YELLOW, PANE_BG),
+            )
         var status = row.status()
         var status_cols = display_columns(status)
-        var name_room = x1 - x - (status_cols + 1 if status_cols > 0 else 0)
-        var name = row.name
-        if row.is_main:
-            name += String(" (main)")
-        var name_attr = base
-        if not row.live and not selected:
-            name_attr = Attr(DARK_GRAY, PANE_BG)
-        if name_room > 0:
-            _ = painter.put_text(
-                canvas, Point(x, y), truncate_to_columns(name, name_room),
-                name_attr,
-            )
-        if status_cols > 0 and x1 - status_cols > x:
-            var sattr = base
-            if not selected:
-                if row.claude == TaskClaude.working:
-                    sattr = Attr(LIGHT_GREEN, PANE_BG)
-                elif row.claude == TaskClaude.blocked \
-                        or row.claude == TaskClaude.failed:
-                    sattr = Attr(LIGHT_RED, PANE_BG)
-                elif row.claude == TaskClaude.idle:
-                    sattr = Attr(YELLOW, PANE_BG)
-            _ = painter.put_text(
-                canvas, Point(x1 - status_cols, y), status, sattr,
-            )
+        if not row.live:
+            var name_room = x1 - x0 - 2 - (status_cols + 1 if status_cols > 0 else 0)
+            if name_room > 0:
+                _ = painter.put_text(
+                    canvas, Point(x0 + 2, y),
+                    truncate_to_columns(_row_name(row), name_room),
+                    Attr(DARK_GRAY, PANE_BG),
+                )
+        if status_cols == 0 or x1 - status_cols <= x0 + 2:
+            return
+        var fg = PANE_FG
+        if row.claude == TaskClaude.working:
+            fg = LIGHT_GREEN
+        elif row.claude == TaskClaude.blocked \
+                or row.claude == TaskClaude.failed:
+            fg = LIGHT_RED
+        elif row.claude == TaskClaude.idle:
+            fg = YELLOW
+        _ = painter.put_text(
+            canvas, Point(x1 - status_cols, y), status, Attr(fg, PANE_BG),
+        )
 
     # --- events --------------------------------------------------------
 
@@ -297,13 +295,12 @@ struct TasksPane(Movable):
         if not self.focused or not self.visible or event.kind != EVENT_KEY:
             return False
         var k = event.key
-        if picker_nav_key(k, len(self.rows), self.selected):
-            var window = self._list_height if self._list_height > 0 \
-                else _DEFAULT_LIST_H
-            self.scroll = scroll_to_reveal(self.scroll, self.selected, window)
+        if self.list.handle_nav_key(
+            event, len(self.rows), max(self._bounds.height() - 1, 1),
+        ):
             return True
         if k == KEY_ENTER:
-            self._activate(self.selected)
+            self._activate(self.list.selected)
             return True
         if k == KEY_DELETE or k == KEY_BACKSPACE:
             self.request_remove_selected()
@@ -325,32 +322,49 @@ struct TasksPane(Movable):
             if cr.focus_request:
                 self.focused = True
             return True
-        var sb = self._bar.handle_mouse(event)
-        if sb >= 0:
-            self.scroll = sb
-            self.focused = True
+        var n = len(self.rows)
+        if self.list.handle_mouse_drag(event, self._bounds, n):
             return True
         if not panel.contains(event.pos):
             if event.button != MOUSE_BUTTON_NONE and event.pressed \
                     and not event.motion:
                 self.focused = False
             return False
-        if event.pressed and not event.motion:
-            if picker_wheel_scroll(
-                event.button, self.scroll, len(self.rows), self._list_height,
-            ):
-                self.focused = True
-                return True
-        if event.button != MOUSE_BUTTON_LEFT or not event.pressed \
-                or event.motion:
+        var on_row = event.button == MOUSE_BUTTON_LEFT and event.pressed \
+            and not event.motion and self._bounds.contains(event.pos) \
+            and event.pos.x < self._rows_right
+        if self.list.handle_mouse_press(event, self._bounds, n):
+            self.focused = True
+            if on_row and self.list.selected >= 0:
+                # One click switches: the list is a switcher, not a document.
+                self._activate(self.list.selected)
             return True
-        self.focused = True
-        if self._list_height <= 0 or event.pos.y < self._list_top \
-                or event.pos.y >= self._list_top + self._list_height:
-            return True
-        var idx = self.scroll + (event.pos.y - self._list_top)
-        if 0 <= idx and idx < len(self.rows):
-            self.selected = idx
-            # One click switches: the list is a switcher, not a document.
-            self._activate(idx)
+        if event.pressed and not event.motion \
+                and event.button != MOUSE_BUTTON_NONE:
+            self.focused = True
         return True
+
+
+def _row_name(row: TaskRow) -> String:
+    if row.is_main:
+        return row.name + String(" (main)")
+    return row.name
+
+
+def _row_text(row: TaskRow, width: Int) -> String:
+    """A row as one line of ``width`` columns: the mark (``▶`` for this
+    Desktop's task, ``●`` for unseen pings), the name, and the status
+    right-aligned."""
+    var mark = String("  ")
+    if row.current:
+        mark = String("▶ ")
+    elif row.unseen > 0:
+        mark = String("● ")
+    var status = row.status()
+    var status_cols = display_columns(status)
+    var room = width - 2 - (status_cols + 1 if status_cols > 0 else 0)
+    if room <= 0:
+        return truncate_to_columns(mark + _row_name(row), max(width, 0))
+    var name = truncate_to_columns(_row_name(row), room)
+    var pad = width - 2 - display_columns(name) - status_cols
+    return mark + name + String(" ") * max(pad, 0) + status

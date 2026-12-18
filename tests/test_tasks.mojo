@@ -4,13 +4,16 @@ Desktops share (``task_registry.mojo``), and the Tasks panel."""
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
 from turbokod.desktop import Desktop
 from turbokod.file_io import join_path, stat_file, write_file
-from turbokod.geometry import Rect
+from turbokod.canvas import Canvas
+from turbokod.colors import Attr, PANE_BG, PANE_FG
+from turbokod.geometry import Point, Rect
+from turbokod.list_box import list_row_attr
 from turbokod.posix import monotonic_ms, sleep_ms
 from turbokod.lsp import capture_command
 from turbokod.posix import realpath_or_self
 from turbokod.string_utils import string_list
 from turbokod.tasks_pane import TaskRow, TasksPane
-from turbokod.events import Event, KEY_DOWN, KEY_ENTER
+from turbokod.events import Event, KEY_DOWN, KEY_ENTER, MOUSE_BUTTON_LEFT
 from turbokod.task_registry import (
     TaskClaude, TaskOp, TaskRegistry, TaskSummary,
 )
@@ -117,19 +120,55 @@ def test_tasks_pane_selection_returns_to_own_task_after_a_switch() raises:
     rows.append(_row(String("/b"), True))
     rows.append(_row(String("/c"), False))
     pane.set_rows(rows^)
-    assert_equal(pane.selected, 1)
+    assert_equal(pane.selected(), 1)
     _ = pane.handle_key(Event.key_event(KEY_DOWN))
-    assert_equal(pane.selected, 2)
+    assert_equal(pane.selected(), 2)
     _ = pane.handle_key(Event.key_event(KEY_ENTER))
     assert_equal(pane.take_switch(), String("/c"))
-    assert_equal(pane.selected, 1)
+    assert_equal(pane.selected(), 1)
     # Switched in place: the current task moved, and the selection with it.
     var after = List[TaskRow]()
     after.append(_row(String("/a"), False))
     after.append(_row(String("/b"), False))
     after.append(_row(String("/c"), True))
     pane.set_rows(after^)
-    assert_equal(pane.selected, 2)
+    assert_equal(pane.selected(), 2)
+
+
+def test_tasks_pane_is_a_list_box() raises:
+    """The rows are the framework list's: its selection bar, the status
+    right-aligned in the row, and one click on a row switches to it."""
+    var pane = TasksPane()
+    pane.open()
+    pane.focused = True
+    var rows = List[TaskRow]()
+    rows.append(TaskRow(
+        String("/a"), String("app"), True, False, True, TaskClaude.working,
+        0, False, 0,
+    ))
+    rows.append(_row(String("/b"), True))
+    pane.set_rows(rows^)
+    var canvas = Canvas(30, 6)
+    var panel = Rect(0, 0, 30, 6)
+    pane.paint(canvas, panel)
+    var body = pane._bounds
+    assert_false(body.is_empty())
+    var y = body.a.y
+    var line = String("")
+    for x in range(body.a.x, body.b.x):
+        line += canvas.get(x, y).glyph
+    assert_true(line.startswith("   app (main)"))
+    assert_true(String(line.rstrip()).endswith("working"))
+    # Row 1 is this Desktop's task, selected: the list's selection bar.
+    var sel = canvas.get(body.b.x - 1, y + 1).attr
+    var want = list_row_attr(True, True, Attr(PANE_FG, PANE_BG))
+    assert_equal(sel.fg, want.fg)
+    assert_equal(sel.bg, want.bg)
+    _ = pane.handle_mouse(
+        Event.mouse_event(Point(body.a.x + 3, y), MOUSE_BUTTON_LEFT), panel,
+    )
+    assert_equal(pane.take_switch(), String("/a"))
+    assert_equal(pane.selected(), 1)
 
 
 def _make_repo(dir: String) raises:
