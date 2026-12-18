@@ -13,7 +13,7 @@ We reach for this hand-written module instead of the third-party
 that were removed in the Mojo version this project pins to.
 
 The data model uses the same tagged-union shape as ``Event`` in
-``events.mojo`` (one struct, ``kind: UInt8`` discriminant, lazy
+``events.mojo`` (one struct, a ``JsonKind`` discriminant, lazy
 field access).  Objects keep their insertion order so canonical
 encodings stay stable in tests.
 """
@@ -27,13 +27,23 @@ from .string_utils import append_utf8, hex_digit_byte, hex_digit_value
 
 # --- JsonValue -------------------------------------------------------------
 
-comptime JSON_NULL   = UInt8(0)
-comptime JSON_BOOL   = UInt8(1)
-comptime JSON_INT    = UInt8(2)
-comptime JSON_FLOAT  = UInt8(3)   # stored as raw text on parse, no encode path
-comptime JSON_STRING = UInt8(4)
-comptime JSON_ARRAY  = UInt8(5)
-comptime JSON_OBJECT = UInt8(6)
+enum JsonKind(ImplicitlyCopyable, Equatable, Writable):
+    case null
+    case bool
+    case int
+    case float  # stored as raw text on parse, no encode path
+    case string
+    case array
+    case object
+
+
+comptime JSON_NULL = JsonKind.null
+comptime JSON_BOOL = JsonKind.bool
+comptime JSON_INT = JsonKind.int
+comptime JSON_FLOAT = JsonKind.float
+comptime JSON_STRING = JsonKind.string
+comptime JSON_ARRAY = JsonKind.array
+comptime JSON_OBJECT = JsonKind.object
 
 
 @fieldwise_init
@@ -46,7 +56,7 @@ struct JsonMember(Copyable, Movable, Deinitable):
 struct JsonValue(Copyable, Movable, Deinitable):
     """Tagged-union JSON node. Construct via the ``json_*`` factory
     functions and inspect via ``is_*`` predicates + ``as_*`` accessors."""
-    var kind: UInt8
+    var kind: JsonKind
     var bool_v: Bool
     var int_v: Int
     var str_v: String
