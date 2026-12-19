@@ -59,8 +59,10 @@ final class TerminalCanvas: UIView, UIKeyInput {
     private static let faceKey = "terminalCellPx"
     private var scrollCarry: CGFloat = 0
     private var lastTitle = ""
-    fileprivate var ctrlLatched = false { didSet { onCtrl(ctrlLatched) } }
-    fileprivate var onCtrl: (Bool) -> Void = { _ in }
+    /// Ctrl and Alt from the key bar: on for the next key, or locked on.
+    var ctrl = Latch.off { didSet { onLatch() } }
+    var alt = Latch.off { didSet { onLatch() } }
+    var onLatch: () -> Void = {}
     /// The key bar, shown above the keyboard while the canvas has it.
     var keyBar: UIView?
     override var inputAccessoryView: UIView? { keyBar }
@@ -158,9 +160,7 @@ final class TerminalCanvas: UIView, UIKeyInput {
             if scalar == "\n" || scalar == "\r" {
                 key(.enter)
             } else {
-                var mods: Vt.Mods = []
-                if ctrlLatched { mods.insert(.ctrl); ctrlLatched = false }
-                type(Int64(scalar.value), mods)
+                type(Int64(scalar.value), [])
             }
         }
     }
@@ -171,7 +171,19 @@ final class TerminalCanvas: UIView, UIKeyInput {
 
     private func type(_ code: Int64, _ mods: Vt.Mods) {
         if vt.viewOffset != 0 { vt.scrollToBottom(); setNeedsDisplay() }
+        var mods = mods
+        if ctrl != .off { mods.insert(.ctrl) }
+        if alt != .off { mods.insert(.alt) }
+        if ctrl == .once { ctrl = .off }
+        if alt == .once { alt = .off }
         send(vt.encode(key: code, mods: mods))
+    }
+
+    /// Text typed as is, the key bar's modifiers left alone (a command).
+    func typeText(_ text: String, run: Bool) {
+        if vt.viewOffset != 0 { vt.scrollToBottom(); setNeedsDisplay() }
+        send(Array(text.utf8))
+        if run { send(vt.encode(key: Vt.Key.enter.rawValue, mods: [])) }
     }
 
     func paste(_ text: String) {
@@ -253,51 +265,147 @@ final class TerminalCanvas: UIView, UIKeyInput {
 }
 
 /// The keys a phone keyboard lacks, above it.
+/// A key bar modifier: off, on for the next key, or locked on.
+enum Latch {
+    case off, once, locked
+
+    /// The next state for a tap: off → once → locked → off.
+    var tapped: Latch {
+        switch self {
+        case .off: return .once
+        case .once: return .locked
+        case .locked: return .off
+        }
+    }
+}
+
+/// A strip to drag on for arrow keys: one arrow for every `step` points
+/// moved, as fast as the finger goes, either axis.
+final class ArrowPad: UIView {
+    var send: (Vt.Key) -> Void = { _ in }
+    static let step: CGFloat = 14
+    private var carry = CGPoint.zero
+    private let label = UILabel()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .tertiarySystemFill
+        layer.cornerRadius = 17
+        label.text = "◂ ▴  drag for arrows  ▾ ▸"
+        label.font = .preferredFont(forTextStyle: .caption1)
+        label.textColor = .secondaryLabel
+        label.textAlignment = .center
+        label.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(label)
+        NSLayoutConstraint.activate([
+            label.centerXAnchor.constraint(equalTo: centerXAnchor),
+            label.centerYAnchor.constraint(equalTo: centerYAnchor),
+            widthAnchor.constraint(equalToConstant: 170),
+        ])
+        addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(panned(_:))))
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    @objc private func panned(_ g: UIPanGestureRecognizer) {
+        switch g.state {
+        case .began:
+            carry = .zero
+            backgroundColor = .systemFill
+        case .changed:
+            let t = g.translation(in: self)
+            g.setTranslation(.zero, in: self)
+            moved(dx: t.x, dy: t.y)
+        default:
+            backgroundColor = .tertiarySystemFill
+        }
+    }
+
+    /// The finger moved by (dx, dy): the arrows that makes.
+    func moved(dx: CGFloat, dy: CGFloat) {
+        carry.x += dx
+        carry.y += dy
+        while abs(carry.x) >= Self.step || abs(carry.y) >= Self.step {
+            if abs(carry.x) >= abs(carry.y) {
+                send(carry.x > 0 ? .right : .left)
+                carry.x -= carry.x > 0 ? Self.step : -Self.step
+            } else {
+                send(carry.y > 0 ? .down : .up)
+                carry.y -= carry.y > 0 ? Self.step : -Self.step
+            }
+        }
+    }
+}
+
+/// Commands sent often, per Mac (`UserDefaults`, by host id).
+enum Snippets {
+    static let initial = ["git status", "git diff --stat", "clear"]
+
+    static func load(_ key: String) -> [String] {
+        UserDefaults.standard.stringArray(forKey: "snippets." + key) ?? initial
+    }
+
+    static func save(_ key: String, _ list: [String]) {
+        UserDefaults.standard.set(list, forKey: "snippets." + key)
+    }
+}
+
+/// Over the keyboard: the keys it lacks, sticky Ctrl and Alt, a drag strip
+/// for the arrows, and a row of commands sent often.
 final class KeyBar: UIInputView {
     private weak var canvas: TerminalCanvas?
     private var ctrlButton: UIButton!
+    private var altButton: UIButton!
+    private let snippetKey: String
+    private let snippetRow = UIStackView()
+    /// Shows an alert for editing a command.
+    var present: (UIViewController) -> Void = { _ in }
+    let pad = ArrowPad()
 
-    init(canvas: TerminalCanvas) {
+    init(canvas: TerminalCanvas, snippetKey: String) {
         self.canvas = canvas
-        super.init(frame: CGRect(x: 0, y: 0, width: 320, height: 44), inputViewStyle: .keyboard)
+        self.snippetKey = snippetKey
+        super.init(frame: CGRect(x: 0, y: 0, width: 320, height: 88), inputViewStyle: .keyboard)
         autoresizingMask = .flexibleWidth
-        let stack = UIStackView()
-        stack.axis = .horizontal
-        stack.spacing = 6
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        let scroll = UIScrollView()
-        scroll.showsHorizontalScrollIndicator = false
-        scroll.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(scroll)
-        scroll.addSubview(stack)
+        let keys = UIStackView()
+        keys.axis = .horizontal
+        keys.spacing = 6
+        let top = row(keys)
+        snippetRow.axis = .horizontal
+        snippetRow.spacing = 6
+        let bottom = row(snippetRow)
+        let rows = UIStackView(arrangedSubviews: [top, bottom])
+        rows.axis = .vertical
+        rows.spacing = 4
+        rows.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(rows)
         NSLayoutConstraint.activate([
-            scroll.leadingAnchor.constraint(equalTo: leadingAnchor),
-            scroll.trailingAnchor.constraint(equalTo: trailingAnchor),
-            scroll.topAnchor.constraint(equalTo: topAnchor),
-            scroll.bottomAnchor.constraint(equalTo: bottomAnchor),
-            stack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: 6),
-            stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -6),
-            stack.centerYAnchor.constraint(equalTo: scroll.centerYAnchor),
-            stack.heightAnchor.constraint(equalToConstant: 34),
+            rows.leadingAnchor.constraint(equalTo: leadingAnchor),
+            rows.trailingAnchor.constraint(equalTo: trailingAnchor),
+            rows.topAnchor.constraint(equalTo: topAnchor, constant: 4),
+            rows.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -4),
+            top.heightAnchor.constraint(equalToConstant: 38),
         ])
         func button(_ title: String, _ action: @escaping () -> Void) -> UIButton {
             var cfg = UIButton.Configuration.gray()
             cfg.title = title
             cfg.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 10, bottom: 4, trailing: 10)
             let b = UIButton(configuration: cfg, primaryAction: UIAction { _ in action() })
-            stack.addArrangedSubview(b)
+            keys.addArrangedSubview(b)
             return b
         }
         _ = button("esc") { [weak self] in self?.canvas?.key(.escape) }
         ctrlButton = button("ctrl") { [weak self] in
             guard let c = self?.canvas else { return }
-            c.ctrlLatched.toggle()
+            c.ctrl = c.ctrl.tapped
+        }
+        altButton = button("alt") { [weak self] in
+            guard let c = self?.canvas else { return }
+            c.alt = c.alt.tapped
         }
         _ = button("tab") { [weak self] in self?.canvas?.key(.tab) }
-        _ = button("←") { [weak self] in self?.canvas?.key(.left) }
-        _ = button("↑") { [weak self] in self?.canvas?.key(.up) }
-        _ = button("↓") { [weak self] in self?.canvas?.key(.down) }
-        _ = button("→") { [weak self] in self?.canvas?.key(.right) }
+        pad.send = { [weak self] k in self?.canvas?.key(k) }
+        keys.addArrangedSubview(pad)
         for s in ["|", "~", "/", "-", "`"] {
             _ = button(s) { [weak self] in self?.canvas?.insertText(s) }
         }
@@ -305,13 +413,114 @@ final class KeyBar: UIInputView {
             if let s = UIPasteboard.general.string { self?.canvas?.paste(s) }
         }
         _ = button("⌄") { [weak self] in _ = self?.canvas?.resignFirstResponder() }
-        canvas.onCtrl = { [weak self] on in
-            self?.ctrlButton.configuration = on ? .filled() : .gray()
-            self?.ctrlButton.configuration?.title = "ctrl"
-        }
+        canvas.onLatch = { [weak self] in self?.showLatches() }
+        showLatches()
+        buildSnippets()
     }
 
     required init?(coder: NSCoder) { fatalError() }
+
+    /// A row that scrolls sideways when it doesn't fit.
+    private func row(_ stack: UIStackView) -> UIScrollView {
+        let scroll = UIScrollView()
+        scroll.showsHorizontalScrollIndicator = false
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        scroll.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: 6),
+            stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -6),
+            stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
+            stack.heightAnchor.constraint(equalTo: scroll.frameLayoutGuide.heightAnchor),
+        ])
+        return scroll
+    }
+
+    private func showLatches() {
+        guard let c = canvas else { return }
+        for (b, latch, title) in [(ctrlButton!, c.ctrl, "ctrl"), (altButton!, c.alt, "alt")] {
+            var cfg: UIButton.Configuration
+            switch latch {
+            case .off: cfg = .gray()
+            case .once: cfg = .tinted()
+            case .locked: cfg = .filled()
+            }
+            cfg.title = title
+            if latch == .locked {
+                cfg.image = UIImage(systemName: "lock.fill",
+                                    withConfiguration: UIImage.SymbolConfiguration(scale: .small))
+                cfg.imagePlacement = .trailing
+                cfg.imagePadding = 4
+            }
+            cfg.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 10, bottom: 4, trailing: 10)
+            b.configuration = cfg
+        }
+    }
+
+    private func buildSnippets() {
+        for v in snippetRow.arrangedSubviews { v.removeFromSuperview() }
+        let list = Snippets.load(snippetKey)
+        for (i, text) in list.enumerated() {
+            var cfg = UIButton.Configuration.bordered()
+            cfg.title = text
+            cfg.cornerStyle = .capsule
+            cfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { a in
+                var a = a
+                a.font = UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)
+                return a
+            }
+            cfg.contentInsets = NSDirectionalEdgeInsets(top: 3, leading: 10, bottom: 3, trailing: 10)
+            let b = UIButton(configuration: cfg, primaryAction: UIAction { [weak self] _ in
+                self?.canvas?.typeText(text, run: true)
+            })
+            // A long press: the other things to do with it.
+            b.menu = UIMenu(title: text, children: [
+                UIAction(title: "Type without running", image: UIImage(systemName: "text.cursor")) { [weak self] _ in
+                    self?.canvas?.typeText(text, run: false)
+                },
+                UIAction(title: "Edit", image: UIImage(systemName: "pencil")) { [weak self] _ in
+                    self?.edit(at: i)
+                },
+                UIAction(title: "Delete", image: UIImage(systemName: "trash"), attributes: .destructive) { [weak self] _ in
+                    guard let self else { return }
+                    var l = Snippets.load(snippetKey)
+                    l.remove(at: i)
+                    Snippets.save(snippetKey, l)
+                    buildSnippets()
+                },
+            ])
+            snippetRow.addArrangedSubview(b)
+        }
+        var add = UIButton.Configuration.borderless()
+        add.image = UIImage(systemName: "plus")
+        snippetRow.addArrangedSubview(UIButton(configuration: add, primaryAction: UIAction { [weak self] _ in
+            self?.edit(at: nil)
+        }))
+    }
+
+    /// Edit command `at`, or add one (nil).
+    private func edit(at index: Int?) {
+        var list = Snippets.load(snippetKey)
+        let alert = UIAlertController(title: index == nil ? "New command" : "Edit command",
+                                      message: "Sent to the terminal with Return.", preferredStyle: .alert)
+        alert.addTextField { f in
+            f.text = index.map { list[$0] }
+            f.font = .monospacedSystemFont(ofSize: 15, weight: .regular)
+            f.autocapitalizationType = .none
+            f.autocorrectionType = .no
+            f.spellCheckingType = .no
+            f.smartQuotesType = .no
+            f.smartDashesType = .no
+        }
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Save", style: .default) { [weak self, weak alert] _ in
+            guard let self, let text = alert?.textFields?.first?.text, !text.isEmpty else { return }
+            if let index { list[index] = text } else { list.append(text) }
+            Snippets.save(snippetKey, list)
+            buildSnippets()
+        })
+        present(alert)
+    }
 }
 
 final class TerminalController: UIViewController {
@@ -353,7 +562,8 @@ final class TerminalController: UIViewController {
             status.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             status.centerYAnchor.constraint(equalTo: view.centerYAnchor),
         ])
-        bar = KeyBar(canvas: canvas)
+        bar = KeyBar(canvas: canvas, snippetKey: conn.host.id.uuidString)
+        bar?.present = { [weak self] vc in self?.present(vc, animated: true) }
         canvas.keyBar = bar
         canvas.send = { [weak self] bytes in self?.session?.write(bytes) }
         canvas.onResize = { [weak self] cols, rows in self?.session?.resize(cols: cols, rows: rows) }
