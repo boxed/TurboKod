@@ -12,7 +12,9 @@ struct CodeScreen: View {
     let project: String
     /// The file to show first, project-relative or absolute.
     let path: String
-    let row: Int
+    /// Its line to show (0-based); nil: the Mac's cursor if the Mac has
+    /// the file open, else the top.
+    var row: Int?
     @State private var shown: String?
     @State private var file: FileText?
     @State private var doc: EditorDoc?
@@ -45,7 +47,7 @@ struct CodeScreen: View {
             ZStack(alignment: .bottom) {
                 if let doc, let file {
                     CodeGrid(doc: doc, view: file.view, wrap: wrap ?? true,
-                             line: file.open ? file.row : (shown == nil ? row : 0),
+                             line: shown == nil ? (row ?? (file.open ? file.row : 0)) : (file.open ? file.row : 0),
                              jumpTo: jump == 0 ? nil : (jump, macCursor ?? 0),
                              bg: conn.editorBg, swipe: { step($0) })
                         .ignoresSafeArea(edges: .bottom)

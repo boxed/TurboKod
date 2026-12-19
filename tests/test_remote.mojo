@@ -277,3 +277,28 @@ def test_open_project_queues_it_for_the_host() raises:
     assert_equal(Int(external_call["tk_rsock_take_open", Int](buf.unsafe_ptr(), 4096)), -1)
     var bad = _ask(desks, String("{\"id\": 2, \"op\": \"open_project\", \"path\": \"/nope/missing\"}"))
     assert_false(json_get_bool(bad, String("ok"), True))
+
+
+def test_symbols_build_the_index_across_requests() raises:
+    var root = _project(String("remote_symbols"))
+    var h = _heap_desktop()
+    _desk(h)[].open_project(root)
+    var desks = List[Int]()
+    desks.append(h)
+    var req = (
+        String("{\"id\": 1, \"op\": \"symbols\", \"fresh\": true, \"query\": \"gree\", \"project\": ")
+        + _q(root) + String("}")
+    )
+    var r = _result(desks, req)
+    var tries = 0
+    while not json_get_bool(r, String("ready"), False) and tries < 100:
+        r = _result(desks, req.replace(String("true"), String("false")))
+        tries += 1
+    assert_true(json_get_bool(r, String("ready"), False))
+    var hits = r.object_get(String("hits")).value().copy()
+    assert_equal(hits.array_len(), 1)
+    var hit = hits.array_at(0)
+    assert_equal(json_get_string(hit, String("name")), String("greet"))
+    assert_equal(json_get_string(hit, String("path")), join_path(root, String("app.py")))
+    assert_equal(json_get_int(hit, String("line"), 0), 1)
+    _free_desktop(h)

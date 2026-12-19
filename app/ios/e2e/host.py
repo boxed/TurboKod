@@ -55,6 +55,9 @@ open(os.path.join(repo, "hello.py"), "w").write(HELLO)
 # Two more files, open on the scratch Mac (hello.py stays closed).
 open(os.path.join(repo, "util.py"), "w").write("def double(x):\n    return 2 * x\n")
 open(os.path.join(repo, "notes.md"), "w").write("# Notes\n\nNothing yet.\n")
+os.makedirs(os.path.join(repo, "src", "greeter"))
+open(os.path.join(repo, "src", "greeter", "greetings.py"), "w").write(
+    "def greeting_for(name, word, punctuation):\n    return f\"{word} {name}{punctuation}\"\n")
 git("add", "."); git("commit", "-qm", "init")
 repo = os.path.realpath(repo)
 # Another checkout, not open: the phone finds it with `browse` and opens it.

@@ -100,6 +100,20 @@ final class RemoteE2ETests: XCTestCase {
         try await screen(NavigationStack {
             CodeScreen(conn: conn, project: project, path: "util.py", row: 0)
         }, "code-open-file", seconds: 4)
+        // Go to: files by Quick Open's matching, the Mac's symbol index,
+        // and text through rg.
+        try await screen(NavigationStack {
+            GoToView(conn: conn, project: project, query: "gr/py")
+        }, "goto-files", seconds: 3)
+        try await screen(NavigationStack {
+            GoToView(conn: conn, project: project, query: "greet", kind: .symbols)
+        }, "goto-symbols", seconds: 4)
+        try await screen(NavigationStack {
+            GoToView(conn: conn, project: project, query: "name", kind: .text)
+        }, "goto-text", seconds: 4)
+        let symbols = try await conn.remote!.symbols(project: project, query: "greeting_f", fresh: false)
+        XCTAssertTrue(symbols.ready)
+        XCTAssertEqual(symbols.hits.map(\.name), ["greeting_for"])
     }
 
     func testAgainstScratchMac() async throws {
@@ -133,7 +147,7 @@ final class RemoteE2ETests: XCTestCase {
         async let entries = remote.ls(project: project, dir: "")
         async let text = remote.read(project: project, path: "hello.py")
         let (ls, file) = try await (entries, text)
-        XCTAssertEqual(ls.map(\.name), ["hello.py", "notes.md", "util.py"])
+        XCTAssertEqual(ls.map(\.name), ["src", "hello.py", "notes.md", "util.py"])
         XCTAssertTrue(file.text.hasPrefix("def hi(name):\n"), file.text)
         XCTAssertTrue(file.text.contains("# ä ✓"))
         XCTAssertFalse(file.open)

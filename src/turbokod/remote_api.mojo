@@ -36,10 +36,13 @@ from .file_io import (
 from .file_tree import list_project_dir
 from .json import (
     JsonObjectWriter, JsonValue, encode_json, json_array, json_bool,
-    json_get_int, json_get_string, json_int, json_object, json_str,
+    json_get_bool, json_get_int, json_get_string, json_int, json_object,
+    json_str,
     parse_json,
 )
-from .posix import getenv_value, realpath_or_self, user_config_path
+from .posix import (
+    getenv_value, monotonic_ms, realpath_or_self, user_config_path, which,
+)
 from .project import load_project_gitignore
 from .stable_sort import stable_sort
 from .string_utils import starts_with
@@ -53,6 +56,14 @@ from .worktree import list_worktrees
 comptime REMOTE_PROTOCOL = 2
 """Bumped when an answer changes shape in a way an older client would
 misread. Additions don't bump it: clients ignore keys they don't know."""
+
+comptime _SYMBOL_SLICE_MS = 40
+"""How long one ``symbols`` request may spend building the project's
+identifier index. The Mac builds it frame by frame while its own picker is
+open; for the phone the requests are the frames, and the phone asks again
+until the index is ready."""
+
+comptime _SYMBOL_CAP = 60
 
 comptime _MAX_READ_BYTES = 8_000_000
 """A file bigger than this isn't sent: a phone has no use for it, and the
@@ -336,6 +347,47 @@ def _hello() -> JsonValue:
     o.put(String("protocol"), json_int(REMOTE_PROTOCOL))
     o.put(String("tmux"), json_str(tmux_binary()))
     o.put(String("tmux_socket"), json_str(tmux_socket_path()))
+    # For the phone's text search, which runs it over SSH itself; empty
+    # when the app found none.
+    o.put(String("rg"), json_str(which(String("rg"))))
+    return o^
+
+
+def _symbols(mut d: Desktop, query: String, fresh: Bool) -> JsonValue:
+    """Identifiers in the project containing ``query``, from the same index
+    as Find Symbol (``symbol_index.mojo``), each at its best-ranked
+    occurrence. ``fresh`` (a new search on the phone) refreshes the index's
+    file list and starts its staleness sweep, as opening the picker does.
+    While the index is building, each request builds a slice of it and
+    answers ``ready: false``: the phone asks again."""
+    var o = json_object()
+    if not d.project:
+        o.put_owned(String("ready"), json_bool(True))
+        o.put_owned(String("hits"), json_array())
+        return o^
+    if fresh or d._symbol_index_root != d.project.value():
+        d._prepare_symbol_index()
+    var was_ready = d.symbol_index.is_ready()
+    var deadline = monotonic_ms() + _SYMBOL_SLICE_MS
+    while not d.symbol_index.is_ready() and monotonic_ms() < deadline:
+        if not d.symbol_index.build_step(256 * 1024):
+            _ = d.symbol_index.revalidate_step(256)
+    var ready = d.symbol_index.is_ready()
+    if ready and not was_ready:
+        # After the build and sweep, never before: both read from disk.
+        d._overlay_dirty_buffers()
+    var hits = json_array()
+    if ready and len(query.as_bytes()) > 0:
+        var found = d.symbol_index.search(query, _SYMBOL_CAP)
+        for i in range(len(found)):
+            var h = json_object()
+            h.put(String("name"), json_str(found[i].name))
+            h.put(String("path"), json_str(found[i].path))
+            h.put(String("line"), json_int(found[i].line))
+            h.put(String("column"), json_int(found[i].column))
+            hits.append_owned(h^)
+    o.put_owned(String("ready"), json_bool(ready))
+    o.put_owned(String("hits"), hits^)
     return o^
 
 
@@ -398,6 +450,12 @@ def _answer(desks: List[Int], req: JsonValue) raises -> JsonValue:
         return _ls(
             _desk(h)[].project.value(),
             json_get_string(req, String("dir"), String("")),
+        )
+    if op == String("symbols"):
+        return _symbols(
+            _desk(_project_desk(desks, req))[],
+            json_get_string(req, String("query"), String("")),
+            json_get_bool(req, String("fresh"), False),
         )
     if op == String("read"):
         return _read(

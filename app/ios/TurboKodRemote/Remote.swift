@@ -8,6 +8,8 @@ struct Hello: Decodable {
     var `protocol`: Int
     var tmux: String
     var tmuxSocket: String
+    /// The Mac app's `rg`, for text search; nil from an older app.
+    var rg: String?
 }
 
 struct ProjectInfo: Decodable, Identifiable, Hashable {
@@ -52,6 +54,20 @@ struct EditorInfo: Decodable, Identifiable, Hashable {
     var col: Int
     var focused: Bool
     var id: String { path }
+}
+
+/// Identifiers from the Mac's Find Symbol index (`symbols`).
+struct SymbolResults: Decodable {
+    var ready: Bool
+    var hits: [SymbolHit]
+}
+
+struct SymbolHit: Decodable, Hashable {
+    var name: String
+    var path: String
+    /// 1-based, as are the columns, in bytes.
+    var line: Int
+    var column: Int
 }
 
 /// A row of the Mac's Project menu (`recent_projects`).
@@ -204,6 +220,11 @@ final class RemoteClient {
     /// Ask the Mac to open `path` as a project; the path it opens, resolved.
     func openProject(_ path: String) async throws -> String {
         try await request("open_project", ["path": path], as: Opened.self).root
+    }
+    /// `fresh`: a new search, which refreshes the index's file list.
+    func symbols(project: String, query: String, fresh: Bool) async throws -> SymbolResults {
+        try await request("symbols", ["project": project, "query": query, "fresh": fresh],
+                          as: SymbolResults.self)
     }
     func ls(project: String, dir: String) async throws -> [Entry] {
         try await request("ls", ["project": project, "dir": dir], as: [Entry].self)

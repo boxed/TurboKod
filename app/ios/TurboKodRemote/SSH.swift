@@ -271,3 +271,66 @@ private final class SessionHandler: ChannelInboundHandler {
         context.close(promise: nil)
     }
 }
+
+/// Collects one command's output for `SSHConnection.output`.
+@MainActor
+private final class OutputBox {
+    let limit: Int
+    var bytes: [UInt8] = []
+    var session: SSHSession?
+    var finished = false
+    var cont: CheckedContinuation<(out: [UInt8], status: Int?), Error>?
+
+    init(limit: Int) { self.limit = limit }
+
+    func add(_ b: [UInt8]) {
+        guard !finished else { return }
+        bytes += b
+        if bytes.count >= limit {
+            bytes.removeSubrange(limit...)
+            finish(nil)
+        }
+    }
+
+    func finish(_ status: Int?) {
+        guard !finished else { return }
+        finished = true
+        session?.close()
+        cont?.resume(returning: (bytes, status))
+        cont = nil
+    }
+
+    func fail(_ e: Error) {
+        guard !finished else { return }
+        finished = true
+        cont?.resume(throwing: e)
+        cont = nil
+    }
+}
+
+extension SSHConnection {
+    /// Run `command` on the Mac and collect what it prints, up to `limit`
+    /// bytes (the rest is cut off and the command hung up on), and its
+    /// exit status. Cancelling the task hangs up on it too.
+    @MainActor
+    func output(_ command: String, limit: Int = 4 << 20) async throws -> (out: [UInt8], status: Int?) {
+        let box = OutputBox(limit: limit)
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { cont in
+                box.cont = cont
+                Task { @MainActor in
+                    do {
+                        let s = try await self.exec(command, pty: nil,
+                                                    onData: { box.add($0) }, onExit: { box.finish($0) })
+                        box.session = s
+                        if box.finished { s.close() }
+                    } catch {
+                        box.fail(error)
+                    }
+                }
+            }
+        } onCancel: {
+            Task { @MainActor in box.finish(nil) }
+        }
+    }
+}

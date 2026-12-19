@@ -387,8 +387,15 @@ struct ProjectView: View {
                         }
                     }
                 }
-                NavigationLink("Browse…") {
+                NavigationLink {
+                    GoToView(conn: conn, project: project.root)
+                } label: {
+                    Label("Go to file, symbol or text…", systemImage: "magnifyingglass")
+                }
+                NavigationLink {
                     DirectoryView(conn: conn, project: project.root, dir: "")
+                } label: {
+                    Label("Browse…", systemImage: "folder")
                 }
             }
             if tasks.count > 1 {
@@ -445,7 +452,7 @@ struct DirectoryView: View {
                     if e.dir {
                         DirectoryView(conn: conn, project: project, dir: path)
                     } else {
-                        CodeScreen(conn: conn, project: project, path: path, row: 0)
+                        CodeScreen(conn: conn, project: project, path: path)
                     }
                 } label: {
                     Label(e.name, systemImage: e.dir ? "folder" : "doc.text")
