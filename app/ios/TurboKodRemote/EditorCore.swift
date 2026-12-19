@@ -88,6 +88,13 @@ final class EditorDoc: @unchecked Sendable {
         tk_ios_doc_set_cursor(handle, Int64(row), Int64(col))
     }
 
+    /// Show the Mac's selection (anchor to cursor) and its caret.
+    func follow(anchorRow: Int, anchorCol: Int, row: Int, col: Int) {
+        core.lock.lock()
+        defer { core.lock.unlock() }
+        tk_ios_doc_follow(handle, Int64(anchorRow), Int64(anchorCol), Int64(row), Int64(col))
+    }
+
     func layout(cols: Int) {
         core.lock.lock()
         defer { core.lock.unlock() }

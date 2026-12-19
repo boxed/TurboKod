@@ -12,6 +12,7 @@ void tk_ios_doc_set_view(int64_t doc, int64_t wrap_mode, int64_t line_numbers,
                          int64_t comma_threshold, int64_t compress_kwargs,
                          int64_t indent_size);
 void tk_ios_doc_set_cursor(int64_t doc, int64_t row, int64_t col);
+void tk_ios_doc_follow(int64_t doc, int64_t anchor_row, int64_t anchor_col, int64_t row, int64_t col);
 int64_t tk_ios_doc_layout(int64_t doc, int64_t cols);
 int64_t tk_ios_doc_width(int64_t doc);
 int64_t tk_ios_doc_row_of_line(int64_t doc, int64_t line);

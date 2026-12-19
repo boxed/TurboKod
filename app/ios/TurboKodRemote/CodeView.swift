@@ -15,6 +15,8 @@ struct CodeScreen: View {
     /// Its line to show (0-based); nil: the Mac's cursor if the Mac has
     /// the file open, else the top.
     var row: Int?
+    /// Start out following the Mac.
+    var startFollowing = false
     @State private var shown: String?
     @State private var file: FileText?
     @State private var doc: EditorDoc?
@@ -25,6 +27,13 @@ struct CodeScreen: View {
     @State private var jump = 0
     /// Files already read, for going back to one at once.
     @State private var cache: [String: (FileText, EditorDoc)] = [:]
+    /// Following the Mac: its focused file, its edits, selection and scroll.
+    @State private var following = false
+    /// The Mac's copy the doc shown is of: path and change count.
+    @State private var have = ("", -1)
+    @State private var macTop: Int?
+    /// Bumped to redraw after the doc's selection changed under the view.
+    @State private var redraw = 0
 
     private var current: String { shown ?? path }
 
@@ -47,8 +56,10 @@ struct CodeScreen: View {
             ZStack(alignment: .bottom) {
                 if let doc, let file {
                     CodeGrid(doc: doc, view: file.view, wrap: wrap ?? true,
-                             line: shown == nil ? (row ?? (file.open ? file.row : 0)) : (file.open ? file.row : 0),
-                             jumpTo: jump == 0 ? nil : (jump, macCursor ?? 0),
+                             line: following ? (macTop ?? 0)
+                                : shown == nil ? (row ?? (file.open ? file.row : 0)) : (file.open ? file.row : 0),
+                             jumpTo: following ? macTop.map { (jump, $0) } : jump == 0 ? nil : (jump, macCursor ?? 0),
+                             atTop: following, redraw: redraw,
                              bg: conn.editorBg, swipe: { step($0) })
                         .ignoresSafeArea(edges: .bottom)
                 } else if let error {
@@ -56,7 +67,16 @@ struct CodeScreen: View {
                 } else {
                     ProgressView().frame(maxHeight: .infinity)
                 }
-                if let line = macCursor {
+                if following {
+                    Button { following = false } label: {
+                        Label("Following the Mac", systemImage: "dot.radiowaves.left.and.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.black)
+                            .padding(.horizontal, 14).padding(.vertical, 8)
+                            .background(.green, in: Capsule())
+                    }
+                    .padding(.bottom, 24)
+                } else if let line = macCursor {
                     Button { jump += 1 } label: {
                         Label("Mac's cursor · line \(line + 1)", systemImage: "scope")
                             .font(.footnote)
@@ -71,13 +91,21 @@ struct CodeScreen: View {
         .navigationTitle((current as NSString).lastPathComponent + (file?.dirty == true ? " *" : ""))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            Button { following.toggle() } label: {
+                Image(systemName: following ? "dot.radiowaves.left.and.right" : "dot.radiowaves.left.and.right.slash")
+            }
+            .tint(following ? .green : nil)
             Button { wrap = !(wrap ?? true) } label: {
                 Image(systemName: wrap ?? true ? "text.alignleft" : "arrow.left.and.right.text.vertical")
             }
             Button { Task { await load(fresh: true) } } label: { Image(systemName: "arrow.clockwise") }
         }
-        .task { await load(fresh: false) }
+        .task {
+            if startFollowing { following = true }
+            await load(fresh: false)
+        }
         .task { await poll(every: 3) { await loadEditors() } }
+        .task(id: following) { if following { await follow() } }
     }
 
     private var tabStrip: some View {
@@ -120,12 +148,48 @@ struct CodeScreen: View {
 
     private func show(_ p: String) {
         guard p != file?.path else { return }
+        following = false
         shown = p
         if let (f, d) = cache[p] {
             file = f
             doc = d
         }
         Task { await load(fresh: cache[p] == nil) }
+    }
+
+    /// Keep up with the Mac's focused editor until `following` goes off:
+    /// a new file or an edit brings the text (`follow` sends it only then),
+    /// otherwise just the selection and the scroll move.
+    private func follow() async {
+        have = ("", -1)
+        while following && !Task.isCancelled {
+            if let remote = conn.remote,
+               let f = try? await remote.follow(project: project, path: have.0, change: have.1),
+               following, !f.path.isEmpty {
+                if let text = f.file {
+                    let d = await Task.detached(priority: .userInitiated) {
+                        EditorDoc(text: text.text, path: text.path)
+                    }.value
+                    guard following else { return }
+                    d.follow(anchorRow: f.anchorRow ?? 0, anchorCol: f.anchorCol ?? 0, row: f.row ?? 0, col: f.col ?? 0)
+                    if wrap == nil { wrap = text.view.wrapMode != 0 }
+                    have = (f.path, f.change ?? -1)
+                    cache[f.path] = (text, d)
+                    shown = f.path
+                    macTop = f.top
+                    file = text
+                    doc = d
+                } else if let doc {
+                    doc.follow(anchorRow: f.anchorRow ?? 0, anchorCol: f.anchorCol ?? 0, row: f.row ?? 0, col: f.col ?? 0)
+                    redraw += 1
+                    if f.top != macTop {
+                        macTop = f.top
+                        jump += 1
+                    }
+                }
+            }
+            try? await Task.sleep(for: .milliseconds(400))
+        }
     }
 
     private func loadEditors() async {
@@ -165,6 +229,11 @@ struct CodeGrid: UIViewRepresentable {
     let line: Int
     /// A request (numbered, so each is done once) to show a line there.
     let jumpTo: (Int, Int)?
+    /// Put lines at the top rather than the golden-ratio line (following
+    /// the Mac's scroll).
+    var atTop = false
+    /// Bumped when the doc changed under the view (its selection).
+    var redraw = 0
     let bg: UInt32
     /// A sideways swipe: 1 for the next file, -1 for the previous.
     var swipe: (Int) -> Void = { _ in }
@@ -174,7 +243,12 @@ struct CodeGrid: UIViewRepresentable {
     func updateUIView(_ v: CodeGridView, context: Context) {
         v.backgroundColor = UIColor(rgb: bg)
         v.onSwipe = swipe
+        v.atTop = atTop
         v.show(doc, view: view, wrap: wrap, line: line)
+        if redraw != v.redrawn {
+            v.redrawn = redraw
+            v.repaint()
+        }
         if let (n, line) = jumpTo, n != v.jumped {
             v.jumped = n
             v.reveal(line: line, animated: true)
@@ -197,6 +271,11 @@ final class CodeGridView: UIScrollView {
     var onSwipe: (Int) -> Void = { _ in }
     /// The last `CodeGrid.jumpTo` done.
     var jumped = 0
+    var redrawn = 0
+    /// `reveal` puts its line at the top, not the golden-ratio line.
+    var atTop = false
+
+    func repaint() { canvas.setNeedsDisplay() }
 
     init() {
         super.init(frame: .zero)
@@ -239,7 +318,7 @@ final class CodeGridView: UIScrollView {
         guard let doc, doc.rows > 0 else { return }
         let row = max(doc.row(ofLine: line), 0)
         let visible = bounds.height - adjustedContentInset.top - adjustedContentInset.bottom
-        let y = CGFloat(row) * canvas.cell.height - visible * 0.382 - adjustedContentInset.top
+        let y = CGFloat(row) * canvas.cell.height - (atTop ? 0 : visible * 0.382) - adjustedContentInset.top
         setContentOffset(CGPoint(x: -adjustedContentInset.left, y: clampY(y)), animated: animated)
     }
 

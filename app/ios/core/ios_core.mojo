@@ -164,6 +164,22 @@ def tk_ios_doc_set_cursor(doc: Int, row: Int, col: Int) abi("C"):
 
 
 @export
+def tk_ios_doc_follow(
+    doc: Int, anchor_row: Int, anchor_col: Int, row: Int, col: Int,
+) abi("C"):
+    """The Mac's selection and caret, shown: the phone follows the Mac."""
+    if doc == 0:
+        return
+    ref ed = _doc(doc)[].ed
+    var last = ed.buffer.line_count() - 1
+    var ar = max(0, min(anchor_row, last))
+    var r = max(0, min(row, last))
+    ed.move_to(ar, max(0, min(anchor_col, ed.buffer.line_length(ar))), False)
+    ed.move_to(r, max(0, min(col, ed.buffer.line_length(r))), True)
+    ed.caret_visible = True
+
+
+@export
 def tk_ios_doc_layout(doc: Int, cols: Int) abi("C") -> Int:
     """Lay the file out ``cols`` cells wide; the number of visual rows."""
     if doc == 0:

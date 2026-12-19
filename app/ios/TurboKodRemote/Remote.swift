@@ -56,6 +56,21 @@ struct EditorInfo: Decodable, Identifiable, Hashable {
     var id: String { path }
 }
 
+/// Where the project's focused editor is on the Mac (`follow`).
+struct FollowState: Decodable {
+    /// Empty while no editor has the focus.
+    var path: String
+    var change: Int?
+    var row: Int?
+    var col: Int?
+    var anchorRow: Int?
+    var anchorCol: Int?
+    /// The buffer line at the top of the Mac's view.
+    var top: Int?
+    /// The text, when the copy asked about is out of date.
+    var file: FileText?
+}
+
 /// A Claude pane on the Mac (`claude_sessions`).
 struct ClaudeSession: Decodable, Hashable {
     var root: String
@@ -230,6 +245,10 @@ final class RemoteClient {
     /// Ask the Mac to open `path` as a project; the path it opens, resolved.
     func openProject(_ path: String) async throws -> String {
         try await request("open_project", ["path": path], as: Opened.self).root
+    }
+    /// The focused editor; its text unless `path` at `change` is current.
+    func follow(project: String, path: String, change: Int) async throws -> FollowState {
+        try await request("follow", ["project": project, "path": path, "change": change], as: FollowState.self)
     }
     func claudeSessions() async throws -> [ClaudeSession] {
         try await request("claude_sessions", as: [ClaudeSession].self)

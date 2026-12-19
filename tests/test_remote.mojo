@@ -314,3 +314,33 @@ def test_claude_sessions_lists_none_without_claude_panes() raises:
     assert_true(r.is_array())
     assert_equal(r.array_len(), 0)
     _free_desktop(h)
+
+
+def test_follow_sends_the_focused_editor_and_its_text_when_changed() raises:
+    var root = _project(String("remote_follow"))
+    var h = _heap_desktop()
+    _desk(h)[].open_project(root)
+    var desks = List[Int]()
+    desks.append(h)
+    var req = String("{\"id\": 1, \"op\": \"follow\", \"project\": ") + _q(root) + String("}")
+    var none = _result(desks, req)
+    assert_equal(json_get_string(none, String("path")), String(""))
+    var app = join_path(root, String("app.py"))
+    _desk(h)[].open_file(app, Rect(0, 0, 120, 40))
+    var first = _result(desks, req)
+    assert_equal(json_get_string(first, String("path")), app)
+    var change = json_get_int(first, String("change"), -1)
+    var file = first.object_get(String("file")).value().copy()
+    assert_true(starts_with(json_get_string(file, String("text")), String("def greet")))
+    # Up to date: no text again.
+    var same = _result(desks, String("{\"id\": 2, \"op\": \"follow\", \"project\": ") + _q(root)
+        + String(", \"path\": ") + _q(app) + String(", \"change\": ") + String(change) + String("}"))
+    assert_true(same.object_index(String("file")) < 0)
+    # An edit: the text comes again.
+    _desk(h)[].windows.windows[_desk(h)[].windows.focused].editor.paste_text(String("# edited\n"))
+    var after = _result(desks, String("{\"id\": 3, \"op\": \"follow\", \"project\": ") + _q(root)
+        + String(", \"path\": ") + _q(app) + String(", \"change\": ") + String(change) + String("}"))
+    assert_true(json_get_int(after, String("change"), -1) != change)
+    var edited = after.object_get(String("file")).value().copy()
+    assert_true(starts_with(json_get_string(edited, String("text")), String("# edited")))
+    _free_desktop(h)

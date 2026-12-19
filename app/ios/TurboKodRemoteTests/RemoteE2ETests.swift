@@ -100,6 +100,17 @@ final class RemoteE2ETests: XCTestCase {
         try await screen(NavigationStack {
             CodeScreen(conn: conn, project: project, path: "util.py", row: 0)
         }, "code-open-file", seconds: 4)
+        // Following the Mac: its focused editor (notes.md, opened last),
+        // with the text since the phone has none.
+        let follow = try await conn.remote!.follow(project: project, path: "", change: -1)
+        XCTAssertEqual((follow.path as NSString).lastPathComponent, "notes.md")
+        XCTAssertEqual(follow.file?.text.hasPrefix("# Notes"), true)
+        let again = try await conn.remote!.follow(project: project, path: follow.path, change: follow.change ?? -1)
+        XCTAssertNil(again.file, "up to date: no text")
+        try await screen(NavigationStack {
+            CodeScreen(conn: conn, project: project, path: "hello.py", startFollowing: true)
+        }, "code-follow", seconds: 4)
+
         // Go to: files by Quick Open's matching, the Mac's symbol index,
         // and text through rg.
         try await screen(NavigationStack {

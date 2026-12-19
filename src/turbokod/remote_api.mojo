@@ -351,6 +351,33 @@ def _text_json(
     return o^
 
 
+def _follow(mut d: Desktop, have_path: String, have_change: Int) -> JsonValue:
+    """Where the project's focused editor is, for the phone to follow: its
+    file, the buffer's ``change`` count (bumped by every edit), the cursor
+    and the selection's anchor, and the line at the top of the Mac's view.
+    ``file`` (``read``'s answer) only when the phone's copy, ``have_path``
+    at ``have_change``, is out of date; else null. ``path`` is empty while
+    no editor has the focus."""
+    var o = json_object()
+    var focused = d.windows.focused
+    if focused < 0 or focused >= len(d.windows.windows) or not d.windows.windows[focused].is_editor:
+        o.put(String("path"), json_str(String("")))
+        return o^
+    ref ed = d.windows.windows[focused].editor
+    var path = ed.file_path
+    o.put(String("path"), json_str(path))
+    o.put(String("change"), json_int(ed.change_count))
+    o.put(String("dirty"), json_bool(ed.dirty))
+    o.put(String("row"), json_int(ed.selections[0].row))
+    o.put(String("col"), json_int(ed.selections[0].col))
+    o.put(String("anchor_row"), json_int(ed.selections[0].anchor_row))
+    o.put(String("anchor_col"), json_int(ed.selections[0].anchor_col))
+    o.put(String("top"), json_int(ed.scroll_y))
+    if path != have_path or ed.change_count != have_change:
+        o.put_owned(String("file"), _text_json(ed, d, path, True))
+    return o^
+
+
 def _read(mut d: Desktop, path_arg: String) raises -> JsonValue:
     """A file's text: the open buffer when an editor has it (unsaved
     changes included), else the file on disk."""
@@ -479,6 +506,12 @@ def _answer(desks: List[Int], req: JsonValue) raises -> JsonValue:
         return _ls(
             _desk(h)[].project.value(),
             json_get_string(req, String("dir"), String("")),
+        )
+    if op == String("follow"):
+        return _follow(
+            _desk(_project_desk(desks, req))[],
+            json_get_string(req, String("path"), String("")),
+            json_get_int(req, String("change"), -1),
         )
     if op == String("symbols"):
         return _symbols(
