@@ -105,7 +105,7 @@ final class RemoteE2ETests: XCTestCase {
         for _ in 0..<2 {
             let registered = try await conn.remote!.registerPush([
                 "phone": "e2e-phone", "device": "00ff", "start": "", "activity": "", "env": "sandbox",
-                "topic": "net.kodare.turbokod.remote",
+                "topic": "net.kodare.turbokod.ios",
             ])
             XCTAssertEqual(registered.phones, 1)
         }

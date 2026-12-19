@@ -45,7 +45,7 @@ targets:
         buildPhase: resources
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: net.kodare.turbokod.remote
+        PRODUCT_BUNDLE_IDENTIFIER: net.kodare.turbokod.ios
         PRODUCT_NAME: TurboKod
         MARKETING_VERSION: "0.1"
         CURRENT_PROJECT_VERSION: "1"
@@ -92,7 +92,7 @@ targets:
       - path: TurboKodRemote/ClaudeActivity.swift
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: net.kodare.turbokod.remote.widget
+        PRODUCT_BUNDLE_IDENTIFIER: net.kodare.turbokod.ios.widget
         PRODUCT_NAME: TurboKodWidget
         MARKETING_VERSION: "0.1"
         CURRENT_PROJECT_VERSION: "1"
@@ -110,7 +110,7 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: net.kodare.turbokod.remote.tests
+        PRODUCT_BUNDLE_IDENTIFIER: net.kodare.turbokod.ios.tests
         TEST_HOST: $(BUILT_PRODUCTS_DIR)/TurboKod.app/TurboKod
         BUNDLE_LOADER: $(TEST_HOST)
     dependencies:
