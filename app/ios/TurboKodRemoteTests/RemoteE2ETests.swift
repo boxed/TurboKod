@@ -111,6 +111,16 @@ final class RemoteE2ETests: XCTestCase {
         try await screen(NavigationStack {
             GoToView(conn: conn, project: project, query: "name", kind: .text)
         }, "goto-text", seconds: 4)
+        // Local changes: a modified file, a staged one, an untracked one.
+        let ssh = conn.ssh!
+        _ = try await ssh.output("cd \(shq(project)) && printf 'def triple(x):\\n    return 3 * x\\n' >> util.py"
+            + " && printf 'Staged.\\n' >> notes.md && git add notes.md && echo new > scratch.txt")
+        try await screen(NavigationStack { GitView(conn: conn, project: project) }, "git-changes", seconds: 3)
+        try await screen(NavigationStack {
+            DiffScreen(conn: conn, title: "util.py", command: "cd \(shq(project)) && git diff -- util.py")
+        }, "git-diff", seconds: 3)
+        _ = try await ssh.output("cd \(shq(project)) && git reset -q && git checkout -q -- util.py notes.md && rm scratch.txt")
+
         // "Needs you" answers through tmux: type into a pane, read it back.
         let claude = try await conn.remote!.claudeSessions()
         XCTAssertEqual(claude, [])
@@ -171,6 +181,24 @@ final class RemoteE2ETests: XCTestCase {
             }
             .navigationTitle("TurboKod")
         }, "inbox", seconds: 1)
+    }
+
+    func testGitStatusParsing() {
+        let out = "\u{1E}S\n M util.py\nM  notes.md\nMM both.py\n?? new.txt\nR  old.py -> src/moved.py\n"
+            + " M \"caf\\303\\251.txt\"\n"
+            + "\u{1E}U\n1\t0\tutil.py\n3\t2\tboth.py\n0\t1\t\"caf\\303\\251.txt\"\n"
+            + "\u{1E}C\n2\t2\tnotes.md\n1\t1\tboth.py\n0\t0\tsrc/moved.py\n"
+        let c = GitChanges.parse(out)
+        XCTAssertEqual(c.unstaged.map(\.path), ["util.py", "both.py", "new.txt", "café.txt"])
+        XCTAssertEqual(c.unstaged.map(\.status), ["M", "M", "?", "M"])
+        XCTAssertEqual(c.unstaged[1].added, 3)
+        XCTAssertEqual(c.unstaged[3].deleted, 1)
+        XCTAssertEqual(c.staged.map(\.path), ["notes.md", "both.py", "src/moved.py"])
+        XCTAssertEqual(c.staged.map(\.status), ["M", "M", "R"])
+        XCTAssertEqual(c.staged[0].added, 2)
+        let log = GitChanges.parseLog("abc1234\u{1F}T\u{1F}2 hours ago\u{1F}init\u{1F}HEAD -> main\n")
+        XCTAssertEqual(log, [GitCommit(hash: "abc1234", author: "T", when: "2 hours ago", subject: "init",
+                                       refs: "HEAD -> main")])
     }
 
     func testAgainstScratchMac() async throws {

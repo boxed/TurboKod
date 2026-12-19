@@ -58,6 +58,13 @@ final class EditorDoc: @unchecked Sendable {
         core.lock.unlock()
     }
 
+    /// No spelling squiggles: for a diff or a log, which isn't prose.
+    func noSpelling() {
+        core.lock.lock()
+        defer { core.lock.unlock() }
+        tk_ios_doc_no_spelling(handle)
+    }
+
     /// The Mac's settings; `wrap` off overrides its wrap mode with none,
     /// on with its mode (soft if the Mac doesn't wrap).
     func setView(_ v: ViewSettings, wrap: Bool) {

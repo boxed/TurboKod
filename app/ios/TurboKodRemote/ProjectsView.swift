@@ -398,6 +398,11 @@ struct ProjectView: View {
                 } label: {
                     Label("Browse…", systemImage: "folder")
                 }
+                NavigationLink {
+                    GitView(conn: conn, project: project.root)
+                } label: {
+                    Label("Local changes", systemImage: "arrow.triangle.branch")
+                }
             }
             if tasks.count > 1 {
                 Section("Tasks") {

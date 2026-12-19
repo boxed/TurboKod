@@ -117,6 +117,17 @@ def tk_ios_doc_new(
 
 
 @export
+def tk_ios_doc_no_spelling(doc: Int) abi("C"):
+    """Drop the spelling overlay: a diff or a log isn't prose, and its
+    paths and hashes would all be flagged."""
+    if doc == 0:
+        return
+    ref ed = _doc(doc)[].ed
+    ed.spell_highlights.clear()
+    ed.spell_lines.clear()
+
+
+@export
 def tk_ios_doc_free(doc: Int) abi("C"):
     if doc == 0:
         return

@@ -7,6 +7,7 @@ int64_t tk_ios_doc_new(int64_t core, const char *text, int64_t text_len,
                        const char *path, int64_t path_len);
 void tk_ios_doc_free(int64_t doc);
 int64_t tk_ios_doc_highlights(int64_t doc);
+void tk_ios_doc_no_spelling(int64_t doc);
 void tk_ios_doc_set_view(int64_t doc, int64_t wrap_mode, int64_t line_numbers,
                          int64_t comma_threshold, int64_t compress_kwargs,
                          int64_t indent_size);
