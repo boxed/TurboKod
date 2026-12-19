@@ -3,6 +3,7 @@ import UIKit
 
 @main
 struct TurboKodRemoteApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var hosts = HostStore()
     /// A file handed off from a Mac, shown over everything.
     @State private var handoff: HandoffRequest?
@@ -161,6 +162,7 @@ final class Connection: ObservableObject {
         link = .up
         generation += 1
         startHeartbeat()
+        PushRegistry.shared.connected(self)
     }
 
     /// The link went down: start retrying, unless that's under way.

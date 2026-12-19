@@ -7,13 +7,13 @@ from std.sys import size_of
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
 
 from turbokod.desktop import Desktop
-from turbokod.file_io import join_path, parent_path, write_file
+from turbokod.file_io import delete_path, join_path, parent_path, read_file, write_file
 from turbokod.geometry import Rect
 from turbokod.json import (
     JsonValue, json_get_bool, json_get_int, json_get_string, parse_json,
 )
 from turbokod.posix import realpath_or_self
-from turbokod.remote_api import REMOTE_PROTOCOL, remote_respond
+from turbokod.remote_api import REMOTE_PROTOCOL, push_registry_path, remote_respond
 from turbokod.string_utils import starts_with, string_list
 from support import _ensure_dir, _rm_rf, _run_git, _temp_path, setup_test_env
 
@@ -345,3 +345,24 @@ def test_follow_sends_the_focused_editor_and_its_text_when_changed() raises:
     var edited = after.object_get(String("file")).value().copy()
     assert_true(starts_with(json_get_string(edited, String("text")), String("# edited")))
     _free_desktop(h)
+
+
+def test_register_push_keeps_one_entry_per_phone() raises:
+    _ = delete_path(push_registry_path())
+    var desks = List[Int]()
+    var first = _result(desks, String(
+        "{\"id\": 1, \"op\": \"register_push\", \"phone\": \"A\", \"device\": \"d1\", \"env\": \"sandbox\"}"
+    ))
+    assert_equal(json_get_int(first, String("phones"), -1), 1)
+    _ = _result(desks, String("{\"id\": 2, \"op\": \"register_push\", \"phone\": \"B\", \"device\": \"d2\"}"))
+    # A again, now with its Live Activity's token: replaced, not added.
+    var again = _result(desks, String(
+        "{\"id\": 3, \"op\": \"register_push\", \"phone\": \"A\", \"device\": \"d1\", \"activity\": \"t1\"}"
+    ))
+    assert_equal(json_get_int(again, String("phones"), -1), 2)
+    var saved = parse_json(read_file(push_registry_path())).object_get(String("phones")).value().copy()
+    assert_equal(saved.array_len(), 2)
+    assert_equal(json_get_string(saved.array_at(0), String("phone")), String("B"))
+    assert_equal(json_get_string(saved.array_at(1), String("activity")), String("t1"))
+    var bad = _ask(desks, String("{\"id\": 4, \"op\": \"register_push\"}"))
+    assert_false(json_get_bool(bad, String("ok"), True))

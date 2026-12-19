@@ -14,6 +14,14 @@ final class Connections {
         return c
     }
 
+    /// Every connection that's up.
+    func live() -> [Connection] {
+        byHost.values.filter { c in
+            if case .ready = c.state, c.link == .up { return true }
+            return false
+        }
+    }
+
     /// Use `c` for its Mac (tests: one logging in with a key of its own).
     func adopt(_ c: Connection) { byHost[c.host.id] = c }
 

@@ -1,6 +1,8 @@
 import AppKit
 import CoreText
 import CoreGraphics
+import CryptoKit
+import SystemConfiguration
 
 /// Call ``body`` with ``s`` as a C-ABI ``(ptr, len)`` UTF-8 argument pair —
 /// the shape every ``tk_*`` entry point that takes a string expects. The
@@ -2829,6 +2831,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     private var handoffActivity: NSUserActivity?
     private var handoffShown: (path: String, row: Int)?
     private var handoffBuf = [UInt8](repeating: 0, count: 4096)
+    private let claudePush = ClaudePush()
     // Debouncer for windowDidResize/windowDidMove — AppKit fires these every
     // frame during a live resize; debouncing keeps us from rewriting the
     // per-project JSON hundreds of times per drag. Keyed by NSWindow identity
@@ -3296,6 +3299,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             for u in lateURLs { self.openTurbokodURL(u) }
             Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
                 self?.updateHandoff()
+                self?.pushClaude()
             }
             // The project window now exists — update the menu to reflect it
             // (in-place submenu swap when titles match; a full rebuild when the
@@ -4458,6 +4462,26 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         a.addUserInfoEntries(from: ["file": shown.path, "line": shown.row + 1, "host": Handoff.hostname])
         a.becomeCurrent()
         a.needsSave = true
+    }
+
+    /// Tell the phones when a Claude session starts waiting (`ClaudePush`).
+    func pushClaude() {
+        var handles = views.map { $0.handle }.filter { $0 != 0 }
+        if chromeDesktop != 0 { handles.append(chromeDesktop) }
+        claudePush.tick { request in
+            var req = Array(request.utf8)
+            var out = [UInt8](repeating: 0, count: 1 << 16)
+            let n = handles.withUnsafeBufferPointer { hb in
+                req.withUnsafeMutableBufferPointer { rb in
+                    out.withUnsafeMutableBufferPointer { ob in
+                        tk_remote_ask(Int64(Int(bitPattern: hb.baseAddress)), Int64(hb.count),
+                                      Int64(Int(bitPattern: rb.baseAddress)), Int64(rb.count),
+                                      Int64(Int(bitPattern: ob.baseAddress)), Int64(ob.count))
+                    }
+                }
+            }
+            return n > 0 && Int(n) <= out.count ? Data(out[0..<Int(n)]) : nil
+        }
     }
 
     func application(_ application: NSApplication, willContinueUserActivityWithType type: String) -> Bool {
@@ -17674,4 +17698,195 @@ enum Handoff {
         guard gethostname(&buf, buf.count) == 0 else { return "" }
         return String(cString: buf)
     }()
+}
+
+/// Claude's "needs you", pushed to the phone app (docs/remote.md): when a
+/// Claude session in any window starts waiting, an alert to every phone
+/// that registered (`register_push`, kept in
+/// `~/.config/turbokod/remote/push.json`), and the phones' Live Activity
+/// started, kept up to date and ended over APNs. Nothing without an APNs
+/// key: `~/.config/turbokod/apns.json`, `{"team_id": …, "key_id": …,
+/// "key": "<path to the AuthKey_….p8>"}`.
+final class ClaudePush {
+    struct Phone: Decodable {
+        var phone: String
+        var device: String
+        var start: String
+        var activity: String
+        var env: String
+        var topic: String
+    }
+
+    private struct Key {
+        var team: String
+        var id: String
+        var key: P256.Signing.PrivateKey
+    }
+
+    /// `~/.config/turbokod`; elsewhere for `scripts/claude_push_check.sh`,
+    /// which also gives the session a protocol that catches the requests.
+    let home: String
+    private let session: URLSession
+
+    init(home: String = NSHomeDirectory() + "/.config/turbokod",
+         configuration: URLSessionConfiguration = .ephemeral) {
+        self.home = home
+        session = URLSession(configuration: configuration)
+    }
+
+    private var key: Key?
+    private var keyStamp: Date?
+    private var phones: [Phone] = []
+    private var phonesStamp: Date?
+    private var jwt: (token: String, made: Date)?
+    /// Sessions waiting at the last look, to tell the new ones; none told
+    /// at the first look (the app starting up isn't news).
+    private var waiting: Set<String> = []
+    private var primed = false
+    /// The Live Activity's content as last sent, to send only a change.
+    private var sent: [String: Any]?
+    /// Phones whose activity was started, by push, and not yet ended.
+    private var started: Set<String> = []
+    /// Activity tokens of activities ended: a phone may not have said so yet.
+    private var ended: Set<String> = []
+
+    /// Look at the Claude sessions (`ask` answers a remote request, as
+    /// `tk_remote_ask` does) and push what changed.
+    func tick(ask: (String) -> Data?) {
+        reload()
+        guard key != nil, !phones.isEmpty,
+              let data = ask(#"{"id": 0, "op": "claude_sessions"}"#),
+              let answer = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let sessions = answer["result"] as? [[String: Any]]
+        else { return }
+        let blocked = sessions.filter { $0["claude"] as? String == "blocked" }
+        let now = Set(blocked.compactMap { $0["session"] as? String })
+        for s in blocked where !waiting.contains(s["session"] as? String ?? "") {
+            guard primed else { break }
+            let name = s["name"] as? String ?? "Claude", project = Self.base(s["root"])
+            let body = name == project ? name : "\(name) · \(project)"
+            for p in phones where !p.device.isEmpty {
+                send(p, token: p.device, type: "alert", topic: p.topic, payload: ["aps": [
+                    "alert": ["title": "Claude needs you", "body": body],
+                    "sound": "default", "thread-id": "claude",
+                ]])
+            }
+        }
+        waiting = now
+        primed = true
+        let content: [String: Any] = [
+            "waiting": blocked.count,
+            "sessions": blocked.prefix(3).map {
+                ["name": $0["name"] as? String ?? "", "project": Self.base($0["root"])]
+            },
+            "mac": Self.macName,
+        ]
+        guard sent.map({ NSDictionary(dictionary: $0) != NSDictionary(dictionary: content) }) ?? true else { return }
+        sent = content
+        let stamp = Int(Date().timeIntervalSince1970)
+        for p in phones {
+            let topic = p.topic + ".push-type.liveactivity"
+            let activity = ended.contains(p.activity) ? "" : p.activity
+            if blocked.isEmpty {
+                // Nothing waits: the activity goes away.
+                if !activity.isEmpty {
+                    send(p, token: activity, type: "liveactivity", topic: topic, payload: ["aps": [
+                        "timestamp": stamp, "event": "end", "content-state": content, "dismissal-date": stamp,
+                    ]])
+                    ended.insert(activity)
+                }
+                started.remove(p.phone)
+            } else if !activity.isEmpty {
+                send(p, token: activity, type: "liveactivity", topic: topic, payload: ["aps": [
+                    "timestamp": stamp, "event": "update", "content-state": content,
+                ]])
+            } else if !started.contains(p.phone), !p.start.isEmpty {
+                send(p, token: p.start, type: "liveactivity", topic: topic, payload: ["aps": [
+                    "timestamp": stamp, "event": "start", "content-state": content,
+                    "attributes-type": "ClaudeAttributes", "attributes": ["mac": Self.macName],
+                    "alert": ["title": "Claude needs you", "body": "\(blocked.count) waiting on \(Self.macName)"],
+                ]])
+                started.insert(p.phone)
+            }
+        }
+    }
+
+    private static func base(_ path: Any?) -> String {
+        ((path as? String ?? "") as NSString).lastPathComponent
+    }
+
+    /// The Mac's name, as the phone's Live Activity shows it.
+    static let macName: String = {
+        (SCDynamicStoreCopyComputerName(nil, nil) as String?) ?? Handoff.hostname
+    }()
+
+    private static func modified(_ path: String) -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
+    }
+
+    /// The key and the phones, read again when their files change.
+    private func reload() {
+        let keyPath = home + "/apns.json"
+        let ks = Self.modified(keyPath)
+        if ks != keyStamp {
+            keyStamp = ks
+            key = nil
+            jwt = nil
+            if let data = FileManager.default.contents(atPath: keyPath),
+               let o = try? JSONSerialization.jsonObject(with: data) as? [String: String],
+               let team = o["team_id"], let id = o["key_id"], let path = o["key"],
+               let pem = try? String(contentsOfFile: (path as NSString).expandingTildeInPath, encoding: .utf8) {
+                do {
+                    key = Key(team: team, id: id, key: try P256.Signing.PrivateKey(pemRepresentation: pem))
+                } catch {
+                    print("apns: can't read the key \(path): \(error)")
+                }
+            }
+        }
+        let phonesPath = home + "/remote/push.json"
+        let ps = Self.modified(phonesPath)
+        if ps != phonesStamp {
+            phonesStamp = ps
+            struct File: Decodable { var phones: [Phone] }
+            phones = FileManager.default.contents(atPath: phonesPath)
+                .flatMap { try? JSONDecoder().decode(File.self, from: $0) }?.phones ?? []
+        }
+    }
+
+    /// The provider token: an ES256 JWT, good for an hour; made anew after 50 minutes.
+    private func token() -> String? {
+        guard let key else { return nil }
+        if let jwt, Date().timeIntervalSince(jwt.made) < 50 * 60 { return jwt.token }
+        func b64(_ d: Data) -> String {
+            d.base64EncodedString().replacingOccurrences(of: "+", with: "-")
+                .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+        }
+        let head = b64(Data(#"{"alg":"ES256","kid":"\#(key.id)"}"#.utf8))
+        let claims = b64(Data(#"{"iss":"\#(key.team)","iat":\#(Int(Date().timeIntervalSince1970))}"#.utf8))
+        guard let sig = try? key.key.signature(for: Data("\(head).\(claims)".utf8)) else { return nil }
+        let t = "\(head).\(claims).\(b64(sig.rawRepresentation))"
+        jwt = (t, Date())
+        return t
+    }
+
+    private func send(_ phone: Phone, token device: String, type: String, topic: String, payload: [String: Any]) {
+        guard let bearer = token(),
+              let body = try? JSONSerialization.data(withJSONObject: payload),
+              let url = URL(string: "https://api\(phone.env == "production" ? "" : ".sandbox").push.apple.com/3/device/\(device)")
+        else { return }
+        var r = URLRequest(url: url)
+        r.httpMethod = "POST"
+        r.httpBody = body
+        r.setValue("bearer \(bearer)", forHTTPHeaderField: "authorization")
+        r.setValue(topic, forHTTPHeaderField: "apns-topic")
+        r.setValue(type, forHTTPHeaderField: "apns-push-type")
+        r.setValue("10", forHTTPHeaderField: "apns-priority")
+        session.dataTask(with: r) { data, response, error in
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if status != 200 {
+                let why = data.map { String(decoding: $0, as: UTF8.self) } ?? error?.localizedDescription ?? ""
+                print("apns: \(type) to \(phone.phone): \(status) \(why)")
+            }
+        }.resume()
+    }
 }

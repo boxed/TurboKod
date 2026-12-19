@@ -59,6 +59,9 @@ targets:
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: "TurboKod connects to your Mac over SSH."
+        # Claude's "needs you" from the Mac app: alerts and a Live Activity.
+        INFOPLIST_KEY_NSSupportsLiveActivities: YES
+        CODE_SIGN_ENTITLEMENTS: TurboKodRemote.entitlements
         SWIFT_OBJC_BRIDGING_HEADER: TurboKodRemote/Bridging.h
         HEADER_SEARCH_PATHS: "$(SRCROOT)/../../.build/ghostty-ios/include $(SRCROOT)/../../.build/ios-core/include"
         GCC_PREPROCESSOR_DEFINITIONS: GHOSTTY_STATIC=1
@@ -76,6 +79,27 @@ targets:
       # scripts/build_ios_core.sh).
       - framework: ../../.build/ios-core/TurboKodCore.xcframework
         embed: false
+      - target: TurboKodWidget
+  # The Live Activity (TurboKodWidget/, and the app's ClaudeActivity.swift).
+  TurboKodWidget:
+    type: app-extension
+    platform: iOS
+    configFiles:
+      Debug: Config.xcconfig
+      Release: Config.xcconfig
+    sources:
+      - path: TurboKodWidget
+      - path: TurboKodRemote/ClaudeActivity.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.kodare.turbokod.remote.widget
+        PRODUCT_NAME: TurboKodWidget
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: TurboKodWidget-Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: TurboKod
+        TARGETED_DEVICE_FAMILY: "1,2"
   # End-to-end against a scratch Mac (tmp/ios_e2e): skipped unless its
   # TK_E2E_* variables are set (xcodebuild passes TEST_RUNNER_TK_E2E_*).
   TurboKodRemoteTests:

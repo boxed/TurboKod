@@ -56,7 +56,7 @@ from turbokod.debug_pane import (
     PANE_ROW_BLANK, PANE_ROW_FRAME, PANE_ROW_HEADER, PANE_ROW_VARIABLE,
 )
 from turbokod.file_tree import FileTree
-from turbokod.remote_api import remote_close, remote_listen, remote_poll
+from turbokod.remote_api import remote_close, remote_listen, remote_poll, remote_respond
 from turbokod.colors import (
     Attr, BG_TRUECOLOR, EDITOR_BG, EDITOR_FG, FG_TRUECOLOR,
 )
@@ -468,6 +468,24 @@ def tk_remote_poll(handles_ptr: Int, n: Int) abi("C") -> Int:
         if h != 0:
             desks.append(h)
     return remote_poll(desks)
+
+
+@export
+def tk_remote_ask(
+    handles_ptr: Int, n: Int, req_ptr: Int, req_len: Int, out_ptr: Int, cap: Int,
+) abi("C") -> Int:
+    """Answer one remote request in-process, as a client on the socket
+    would be: the host asks ``claude_sessions`` itself, to push Claude's
+    "needs you" to the phones. The answer line into ``out_ptr`` (the
+    buffer contract of every JSON call)."""
+    var desks = List[Int]()
+    var hp = Pointer[Int, MutUntrackedOrigin](unsafe_from_address=handles_ptr)
+    for i in range(n):
+        var h = hp[unsafe_offset=i]
+        if h != 0:
+            desks.append(h)
+    var answer = remote_respond(desks, string_from_address(req_ptr, req_len))
+    return _write_out(answer, out_ptr, cap)
 
 
 @export

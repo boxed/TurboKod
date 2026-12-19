@@ -252,6 +252,11 @@ final class RemoteClient {
     func follow(project: String, path: String, change: Int) async throws -> FollowState {
         try await request("follow", ["project": project, "path": path, "change": change], as: FollowState.self)
     }
+    struct PushRegistered: Decodable { var phones: Int }
+    /// Give the Mac this phone's push tokens (`PushRegistry`).
+    func registerPush(_ tokens: [String: Any]) async throws -> PushRegistered {
+        try await request("register_push", tokens, as: PushRegistered.self)
+    }
     func claudeSessions() async throws -> [ClaudeSession] {
         try await request("claude_sessions", as: [ClaudeSession].self)
     }

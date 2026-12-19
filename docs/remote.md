@@ -79,6 +79,7 @@ they don't know.
 | `ls` | `project`, `dir` (optional, relative or absolute) | `[{name, dir}]`, listed the way the file tree lists (`list_project_dir`): `.git` and `.gitignore`d entries dropped, directories first |
 | `read` | `project`, `path` | `{path, open, dirty, text, row, col, view}` |
 | `symbols` | `project`, `query`, `fresh` | `{ready, hits: [{name, path, line, column}]}`: identifiers containing `query` from Find Symbol's index (`symbol_index.mojo`), each at its best-ranked occurrence. While the index builds, each request builds 40 ms of it and answers `ready: false`; `fresh` refreshes its file list, as opening the picker does |
+| `register_push` | `phone`, `device`, `start`, `activity`, `env`, `topic` | `{phones}`: keeps a phone's APNs tokens (the device's, the one that starts its Live Activity, the running activity's; empty for none) in `~/.config/turbokod/remote/push.json`, replacing what that phone registered before |
 | `follow` | `project`, `path`, `change` | `{path, change, dirty, row, col, anchor_row, anchor_col, top, file?}`: the focused editor (`path` empty when none), its buffer's change count, selection and top line; `file` (as `read` answers) only when `path` at `change` isn't its current state |
 | `claude_sessions` | | `[{root, name, group, session, claude}]`: every tmux-backed Claude pane in every window, with what it's doing (`idle`, `working`, `blocked`, `failed`) |
 | `recent_projects` | | `[{root, name, open}]`: what the Project menu lists (`Desktop._project_menu_paths`) |
@@ -189,6 +190,26 @@ innermost open project holding it. Handoff only passes between apps
 signed by the same team: the phone app and a release (Developer ID) build
 of the Mac app, not the ad-hoc signed one `run_swift.sh` makes.
 
+Claude's "needs you" reaches a phone that isn't looking: when a Claude
+session in any window starts waiting, the Mac app pushes an alert ("Claude
+needs you", the session) and starts, updates and ends a Live Activity
+listing what waits. The phone registers its tokens with every Mac it
+connects to (`PushRegistry`, `Push.swift`: the device token from
+`registerForRemoteNotifications`, ActivityKit's push-to-start token, and
+the running activity's update token, sent again whenever one changes or a
+connection comes up). The Mac app (`ClaudePush` in `TurboKod.swift`) asks
+its own Desktops `claude_sessions` once a second through `tk_remote_ask`
+(a remote request answered in-process) and talks to APNs itself (HTTP/2,
+an ES256 provider token signed with CryptoKit). Sessions already waiting
+when the app starts aren't alerted. The activity is drawn by the widget
+extension (`app/ios/TurboKodWidget`, compiling the app's
+`ClaudeActivity.swift`, whose `ContentState` is what the Mac sends). It
+needs an APNs auth key, which only its owner can make (developer account ▸
+Keys, with Apple Push Notifications service), given to the Mac app as
+`~/.config/turbokod/apns.json`: `{"team_id": …, "key_id": …, "key": "<path
+to AuthKey_….p8>"}`; without it nothing is sent. A debug build of the phone
+app registers for the sandbox APNs, a release one for production.
+
 The home-screen icon is one of ten, picked in the app's Settings (the gear
 on the Macs list; `setAlternateIconName`). They're drawn in the cell font by
 `app/ios/icons/make_icons.py` (Pillow), which writes `AppIcon` (the default),
@@ -222,6 +243,13 @@ then runs in the simulator:
 - `hello`, `projects`, `ls` and `read` (concurrently), the text laid out
   by the phone's editor in the Mac's theme
 - a missing project's error
+- the Live Activity's content as the Mac sends it, rendered
+  (`live-activity.png`), and `register_push` keeping one entry per phone;
+  the Mac's side, `ClaudePush`, is checked by `scripts/claude_push_check.sh`,
+  which cuts it out of `TurboKod.swift`, feeds it Claude sessions and
+  catches its APNs requests (a `URLProtocol`; none leave the machine):
+  the provider token verifies, and start, alert, update and end go to the
+  right tokens
 - Handoff: matching a Mac and a project (`testHandoffFindsTheMacAndTheProject`),
   and a handed-off file opened from the scratch Mac by its `hello`
   hostname; the host script checks `tk_desktop_focused_file`

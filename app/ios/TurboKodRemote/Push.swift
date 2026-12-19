@@ -1,0 +1,119 @@
+import ActivityKit
+import SwiftUI
+import UIKit
+import UserNotifications
+
+/// The phone's push tokens, registered with every Mac it's connected to
+/// (`register_push`), for the Mac app to tell it when Claude needs it
+/// (`ClaudePush` in app/swift): the device token, for alerts; the token
+/// that starts the Live Activity (`ClaudeAttributes`); and the running
+/// activity's own, for its updates.
+@MainActor
+final class PushRegistry {
+    static let shared = PushRegistry()
+    var device = ""
+    var start = ""
+    var activity = ""
+    /// What each Mac (by host id) was last sent, so a change goes out once.
+    private var sent: [UUID: [String]] = [:]
+
+    /// The phone, as the Mac keeps its tokens.
+    static let phone = UIDevice.current.identifierForVendor?.uuidString ?? "phone"
+    #if DEBUG
+    static let env = "sandbox"
+    #else
+    static let env = "production"
+    #endif
+
+    /// Ask to notify, get the tokens, and keep watching for new ones.
+    func start(app: UIApplication) {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+            guard granted else { return }
+            Task { @MainActor in app.registerForRemoteNotifications() }
+        }
+        if #available(iOS 17.2, *) {
+            Task {
+                for await data in Activity<ClaudeAttributes>.pushToStartTokenUpdates {
+                    start = data.hex
+                    sync()
+                }
+            }
+        }
+        Task {
+            for activity in Activity<ClaudeAttributes>.activities { watch(activity) }
+            for await activity in Activity<ClaudeAttributes>.activityUpdates { watch(activity) }
+        }
+    }
+
+    /// A Live Activity (one the Mac started): its token, and when it ends.
+    private func watch(_ a: Activity<ClaudeAttributes>) {
+        Task {
+            for await data in a.pushTokenUpdates {
+                activity = data.hex
+                sync()
+            }
+        }
+        Task {
+            for await state in a.activityStateUpdates where state == .ended || state == .dismissed {
+                if activity == a.pushToken?.hex || a.pushToken == nil {
+                    activity = ""
+                    sync()
+                }
+            }
+        }
+    }
+
+    /// Send the tokens to every Mac connected that hasn't got them.
+    func sync() {
+        for c in Connections.shared.live() { Task { await send(to: c) } }
+    }
+
+    func send(to c: Connection) async {
+        let tokens = [device, start, activity]
+        guard tokens.contains(where: { !$0.isEmpty }), sent[c.host.id] != tokens, let remote = c.remote else { return }
+        sent[c.host.id] = tokens
+        do {
+            _ = try await remote.registerPush([
+                "phone": Self.phone, "device": device, "start": start, "activity": activity,
+                "env": Self.env, "topic": Bundle.main.bundleIdentifier ?? "",
+            ])
+        } catch {
+            sent[c.host.id] = nil
+        }
+    }
+
+    /// A new connection (or a reconnect) to `c`: send it the tokens again.
+    func connected(_ c: Connection) {
+        sent[c.host.id] = nil
+        Task { await send(to: c) }
+    }
+}
+
+/// The device token and notifications shown while the app is open.
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    func application(_ app: UIApplication,
+                     didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        // Not under the tests: no prompt over the test host.
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+            MainActor.assumeIsolated { PushRegistry.shared.start(app: app) }
+        }
+        return true
+    }
+
+    func application(_ app: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
+        MainActor.assumeIsolated {
+            PushRegistry.shared.device = token.hex
+            PushRegistry.shared.sync()
+        }
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification)
+        async -> UNNotificationPresentationOptions {
+        [.banner, .list, .sound]
+    }
+}
+
+extension Data {
+    var hex: String { map { String(format: "%02x", $0) }.joined() }
+}

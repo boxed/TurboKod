@@ -100,6 +100,16 @@ final class RemoteE2ETests: XCTestCase {
         try await screen(NavigationStack {
             CodeScreen(conn: conn, project: project, path: "util.py", row: 0)
         }, "code-open-file", seconds: 4)
+        // Push tokens: kept by the Mac (in its scratch home), one entry
+        // per phone however often it registers.
+        for _ in 0..<2 {
+            let registered = try await conn.remote!.registerPush([
+                "phone": "e2e-phone", "device": "00ff", "start": "", "activity": "", "env": "sandbox",
+                "topic": "net.kodare.turbokod.remote",
+            ])
+            XCTAssertEqual(registered.phones, 1)
+        }
+
         // A Handoff from the Mac: found by the hostname `hello` gave, the
         // file shown at its line in the project holding it.
         let hostname = try XCTUnwrap(conn.hello?.hostname)
@@ -182,6 +192,26 @@ final class RemoteE2ETests: XCTestCase {
                        ["Yes", "Yes, allow all edits during this session", "No, and tell Claude what to do"])
         XCTAssertEqual(title(s), "dryft · sentry")
         XCTAssertTrue(ClaudeCard(host: "x", session: s, lines: ["Shall I commit?", "> "]).options.isEmpty)
+    }
+
+    /// The Live Activity's content as the Mac's `ClaudePush` sends it.
+    func testLiveActivityStateDecodesWhatTheMacSends() async throws {
+        let json = #"{"waiting": 4, "sessions": [{"name": "sentry", "project": "sentry"},"#
+            + #" {"name": "turbokod", "project": "turbokod"}, {"name": "api", "project": "dryft"}], "mac": "Sangha"}"#
+        let state = try JSONDecoder().decode(ClaudeAttributes.ContentState.self, from: Data(json.utf8))
+        XCTAssertEqual(state.waiting, 4)
+        XCTAssertEqual(state.sessions.map(\.name), ["sentry", "turbokod", "api"])
+        let attributes = try JSONDecoder().decode(ClaudeAttributes.self, from: Data(#"{"mac": "Sangha"}"#.utf8))
+        XCTAssertEqual(attributes.mac, "Sangha")
+        try await screen(VStack {
+            ClaudeActivityView(state: state)
+                .background(Color.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 22))
+                .padding(.horizontal, 10)
+            Spacer()
+        }
+        .padding(.top, 120)
+        .background(LinearGradient(colors: [.indigo, .purple], startPoint: .top, endPoint: .bottom)),
+        "live-activity", seconds: 1)
     }
 
     func testRenderTheInbox() async throws {

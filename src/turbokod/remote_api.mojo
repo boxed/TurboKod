@@ -31,7 +31,8 @@ from .colors import (
 from .desktop import Desktop
 from .editor import Editor
 from .file_io import (
-    basename, join_path, list_directory_typed, parent_path, stat_file,
+    basename, join_path, list_directory_typed, make_parent_dirs, parent_path,
+    read_file, stat_file, write_file,
 )
 from .file_tree import list_project_dir
 from .json import (
@@ -79,6 +80,55 @@ def remote_socket_path() -> String:
     if len(dir.as_bytes()) == 0:
         return String("")
     return dir + String("/remote.sock")
+
+
+def push_registry_path() -> String:
+    """``~/.config/turbokod/remote/push.json``: the phones' push tokens
+    (``register_push``), which the native app sends Claude's "needs you"
+    to; empty without ``$HOME``."""
+    var dir = user_config_path(String("remote"))
+    if len(dir.as_bytes()) == 0:
+        return String("")
+    return dir + String("/push.json")
+
+
+def _register_push(req: JsonValue) raises -> JsonValue:
+    """Keep a phone's push tokens, replacing what it registered before:
+    ``device`` (alerts), ``start`` (starts its Live Activity),
+    ``activity`` (updates the one running; empty when none), with the
+    APNs ``env`` (``sandbox`` / ``production``) and ``topic`` (its bundle
+    id). ``{"phones": n}``, how many are registered."""
+    var phone = json_get_string(req, String("phone"), String(""))
+    if len(phone.as_bytes()) == 0:
+        raise Error("register_push: no phone")
+    var path = push_registry_path()
+    if len(path.as_bytes()) == 0:
+        raise Error("register_push: no home directory")
+    var phones = json_array()
+    try:
+        var old = parse_json(read_file(path))
+        var list = old.object_get(String("phones"))
+        if list and list.value().is_array():
+            for i in range(list.value().array_len()):
+                var p = list.value().array_at(i)
+                if json_get_string(p, String("phone"), String("")) != phone:
+                    phones.append(p)
+    except:
+        pass
+    var entry = json_object()
+    entry.put(String("phone"), json_str(phone))
+    for key in [String("device"), String("start"), String("activity"), String("env"), String("topic")]:
+        entry.put(key, json_str(json_get_string(req, key, String(""))))
+    phones.append(entry)
+    var n = phones.array_len()
+    var o = json_object()
+    o.put_owned(String("phones"), phones^)
+    make_parent_dirs(path)
+    if not write_file(path, encode_json(o)):
+        raise Error("register_push: can't write " + path)
+    var r = json_object()
+    r.put(String("phones"), json_int(n))
+    return r^
 
 
 def _desk(h: Int) -> Pointer[Desktop, MutUntrackedOrigin]:
@@ -520,6 +570,8 @@ def _answer(desks: List[Int], req: JsonValue) raises -> JsonValue:
             _desk(h)[].project.value(),
             json_get_string(req, String("dir"), String("")),
         )
+    if op == String("register_push"):
+        return _register_push(req)
     if op == String("follow"):
         return _follow(
             _desk(_project_desk(desks, req))[],
