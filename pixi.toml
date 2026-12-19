@@ -7,7 +7,7 @@ platforms = ["osx-arm64", "linux-64"]
 
 [dependencies]
 # Pinned to one nightly: bump deliberately (scripts/mojo_nightly.py).
-mojo = "==1.4.0.dev2026121718"
+mojo = "==1.4.0.dev2026121809"
 oniguruma = ">=6.9.10,<7"
 zig = "==0.17.0"
 
