@@ -66,7 +66,10 @@ struct DrawCell {
 }
 
 /// Draws a grid of cells in a `CellFace`, for the terminal and the code view
-/// alike.
+/// alike. Every glyph is put at its own cell, never laid out as a string: a
+/// cell left empty (tmux moves the cursor over blank cells rather than
+/// writing spaces) or a glyph from another font (Claude's ❯ ⏺ ╭) would
+/// otherwise move everything after it on the row.
 enum CellPainter {
     /// Draw `rows` × `cols` cells, `cell(r, c)`, with the top-left cell's
     /// corner at `origin` (points, in `ctx`'s coordinates). `background`
@@ -76,13 +79,20 @@ enum CellPainter {
         guard rows > 0, cols > 0 else { return }
         let scale = CellFace.scale
         let o = CGPoint(x: (origin.x * scale).rounded() / scale, y: (origin.y * scale).rounded() / scale)
-        let k = face.upscale
-        if k == 0 {
+        let grid = (0..<rows).map { r in
+            (0..<cols).map { c -> DrawCell in
+                var d = cell(r, c)
+                d.scalar = shown(d.scalar)
+                return d
+            }
+        }
+        let font = CellFace.font(points: face.cell.height)
+        if face.upscale == 0 {
             ctx.saveGState()
             ctx.setShouldAntialias(false)
             ctx.setAllowsAntialiasing(false)
-            draw(ctx, size: face.cell, font: CellFace.font(points: face.cell.height), origin: o,
-                 rows: rows, cols: cols, background: background, cell: cell)
+            draw(ctx, size: face.cell, font: font, origin: o, grid: grid, background: background,
+                 backgrounds: true, glyphs: .all)
             ctx.restoreGState()
             return
         }
@@ -100,82 +110,146 @@ enum CellPainter {
             c.fill(r.format.bounds)
             c.setShouldAntialias(false)
             c.setAllowsAntialiasing(false)
-            draw(c, size: base, font: CellFace.font(points: 16), origin: .zero,
-                 rows: rows, cols: cols, background: background, cell: cell, wide: false)
+            draw(c, size: base, font: CellFace.font(points: 16), origin: .zero, grid: grid,
+                 background: background, backgrounds: true, glyphs: .font)
         }
         ctx.saveGState()
         ctx.interpolationQuality = .none
         image.draw(in: CGRect(x: o.x, y: o.y, width: CGFloat(cols) * face.cell.width,
                               height: CGFloat(rows) * face.cell.height))
         ctx.restoreGState()
-        // Wide glyphs (CJK, emoji) aren't the VGA font's: the system's, at
-        // full resolution, over their cells.
-        UIGraphicsPushContext(ctx)
-        defer { UIGraphicsPopContext() }
-        let font = CellFace.font(points: face.cell.height)
-        for r in 0..<rows {
-            for c in 0..<cols {
-                let d = cell(r, c)
-                guard d.width == 2, d.scalar != 0, let u = Unicode.Scalar(d.scalar) else { continue }
-                (String(u) as NSString).draw(
-                    at: CGPoint(x: o.x + CGFloat(c) * face.cell.width, y: o.y + CGFloat(r) * face.cell.height),
-                    withAttributes: [.font: font, .foregroundColor: UIColor(rgb: d.fg)])
+        // What the VGA font hasn't got (wide glyphs, Claude's symbols): the
+        // system's, at full resolution, over their cells.
+        draw(ctx, size: face.cell, font: font, origin: o, grid: grid, background: background,
+             backgrounds: false, glyphs: .fallback)
+    }
+
+    /// What a scalar is drawn as: the VGA font's square corners for the
+    /// rounded ones (Claude's boxes), which then join its lines, as the
+    /// Mac's Turbo Vision look draws them; Claude's ⎿ as a corner too, and
+    /// its ⏺ as a dot rather than the emoji it has a form of.
+    static func shown(_ scalar: UInt32) -> UInt32 {
+        switch scalar {
+        case 0x256D: return 0x250C  // ╭ ┌
+        case 0x256E: return 0x2510  // ╮ ┐
+        case 0x256F: return 0x2518  // ╯ ┘
+        case 0x2570: return 0x2514  // ╰ └
+        case 0x23BF: return 0x2514  // ⎿ └
+        case 0x23FA: return 0x25CF  // ⏺ ●
+        default: return scalar
+        }
+    }
+
+    /// Which glyphs a pass draws: the cell font's, the ones it hasn't got
+    /// (another font's, smoothed), or both.
+    private enum Glyphs { case font, fallback, all }
+
+    private static func draw(_ ctx: CGContext, size: CGSize, font: UIFont, origin: CGPoint, grid: [[DrawCell]],
+                             background: UInt32, backgrounds: Bool, glyphs: Glyphs) {
+        let ct = font as CTFont
+        var lookup: [UInt32: CGGlyph] = [:]
+        func glyph(_ scalar: UInt32) -> CGGlyph {
+            if let g = lookup[scalar] { return g }
+            var g: CGGlyph = 0
+            if scalar <= 0xFFFF {
+                var unit = UniChar(scalar)
+                if !CTFontGetGlyphsForCharacters(ct, &unit, &g, 1) { g = 0 }
+            }
+            lookup[scalar] = g
+            return g
+        }
+        let line = max(size.height / 16, 1 / CellFace.scale)
+        for (r, cells) in grid.enumerated() {
+            let top = origin.y + CGFloat(r) * size.height
+            let cols = cells.count
+            if backgrounds {
+                // A run of one color at a time.
+                var x = 0
+                while x < cols {
+                    let bg = cells[x].bg
+                    var e = x + 1
+                    while e < cols && cells[e].bg == bg { e += 1 }
+                    if bg != background {
+                        ctx.setFillColor(UIColor(rgb: bg).cgColor)
+                        ctx.fill(CGRect(x: origin.x + CGFloat(x) * size.width, y: top,
+                                        width: CGFloat(e - x) * size.width, height: size.height))
+                    }
+                    x = e
+                }
+            }
+            // The cell font's glyphs, a run of one color at a time, each at
+            // its cell; the rest one by one.
+            var x = 0
+            while x < cols {
+                let c = cells[x]
+                if c.width == 0 || c.scalar == 0 || c.scalar == 32 { x += 1; continue }
+                let g = c.width == 1 ? glyph(c.scalar) : 0
+                if g == 0 {
+                    if glyphs != .font { drawFallback(ctx, c, font: font, at: CGPoint(x: origin.x + CGFloat(x) * size.width, y: top), size: size) }
+                    x += max(c.width, 1)
+                    continue
+                }
+                var run: [CGGlyph] = []
+                var positions: [CGPoint] = []
+                var e = x
+                while e < cols {
+                    let d = cells[e]
+                    if d.width == 1, d.scalar != 0, d.scalar != 32, d.fg == c.fg, d.dim == c.dim {
+                        let dg = glyph(d.scalar)
+                        if dg == 0 { break }
+                        run.append(dg)
+                        positions.append(CGPoint(x: origin.x + CGFloat(e) * size.width, y: 0))
+                    } else if d.scalar != 0 && d.scalar != 32 || d.width != 1 {
+                        break
+                    }
+                    e += 1
+                }
+                if glyphs != .fallback {
+                    ctx.saveGState()
+                    ctx.setFillColor(UIColor(rgb: c.fg).withAlphaComponent(c.dim ? 0.6 : 1).cgColor)
+                    ctx.translateBy(x: 0, y: top + font.ascender)
+                    ctx.scaleBy(x: 1, y: -1)
+                    ctx.textMatrix = .identity
+                    CTFontDrawGlyphs(ct, run, positions, run.count, ctx)
+                    ctx.restoreGState()
+                }
+                x = max(e, x + 1)
+            }
+            // Underlines and strikes, per cell, in the pass with backgrounds.
+            if backgrounds {
+                for (x, c) in cells.enumerated() where (c.underline || c.strike) && c.width != 0 {
+                    ctx.setFillColor(UIColor(rgb: c.fg).cgColor)
+                    let left = origin.x + CGFloat(x) * size.width
+                    let w = CGFloat(max(c.width, 1)) * size.width
+                    if c.underline { ctx.fill(CGRect(x: left, y: top + size.height - 2 * line, width: w, height: line)) }
+                    if c.strike { ctx.fill(CGRect(x: left, y: top + (size.height - line) / 2, width: w, height: line)) }
+                }
             }
         }
     }
 
-    /// `wide` false leaves wide glyphs out (their backgrounds stay).
-    private static func draw(_ ctx: CGContext, size: CGSize, font: UIFont, origin: CGPoint,
-                             rows: Int, cols: Int, background: UInt32, cell: (Int, Int) -> DrawCell,
-                             wide: Bool = true) {
-        UIGraphicsPushContext(ctx)
-        defer { UIGraphicsPopContext() }
-        for r in 0..<rows {
-            let y = origin.y + CGFloat(r) * size.height
-            let cells = (0..<cols).map { cell(r, $0) }
-            // Backgrounds, a run of one color at a time.
-            var x = 0
-            while x < cols {
-                let bg = cells[x].bg
-                var e = x + 1
-                while e < cols && cells[e].bg == bg { e += 1 }
-                if bg != background {
-                    ctx.setFillColor(UIColor(rgb: bg).cgColor)
-                    ctx.fill(CGRect(x: origin.x + CGFloat(x) * size.width, y: y,
-                                    width: CGFloat(e - x) * size.width, height: size.height))
-                }
-                x = e
-            }
-            // Text, a run of one look at a time; a wide glyph on its own.
-            x = 0
-            while x < cols {
-                let c = cells[x]
-                if c.width == 0 || c.scalar == 0 || c.scalar == 32 { x += 1; continue }
-                var scalars = String.UnicodeScalarView()
-                var e = x
-                if c.width == 2 {
-                    if !wide { x += 2; continue }
-                    scalars.append(Unicode.Scalar(c.scalar) ?? " ")
-                    e = x + 2
-                } else {
-                    while e < cols {
-                        let d = cells[e]
-                        if d.width != 1 || d.fg != c.fg || d.underline != c.underline
-                            || d.strike != c.strike || d.dim != c.dim { break }
-                        scalars.append(Unicode.Scalar(d.scalar) ?? " ")
-                        e += 1
-                    }
-                }
-                var attrs: [NSAttributedString.Key: Any] = [
-                    .font: font,
-                    .foregroundColor: UIColor(rgb: c.fg).withAlphaComponent(c.dim ? 0.6 : 1),
-                ]
-                if c.underline { attrs[.underlineStyle] = NSUnderlineStyle.single.rawValue }
-                if c.strike { attrs[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
-                (String(scalars) as NSString).draw(
-                    at: CGPoint(x: origin.x + CGFloat(x) * size.width, y: y), withAttributes: attrs)
-                x = e
-            }
+    /// A glyph the cell font hasn't got, from the font the system picks for
+    /// it, smoothed, centered in its cell(s) and made smaller to fit them.
+    private static func drawFallback(_ ctx: CGContext, _ c: DrawCell, font: UIFont, at p: CGPoint, size: CGSize) {
+        guard let u = Unicode.Scalar(c.scalar) else { return }
+        let w = CGFloat(max(c.width, 1)) * size.width
+        // In one cell, a symbol's text form: not the emoji some have.
+        let s = (c.width == 2 ? String(u) : String(u) + "\u{FE0E}") as NSString
+        var f = font
+        let color = UIColor(rgb: c.fg).withAlphaComponent(c.dim ? 0.6 : 1)
+        var width = s.size(withAttributes: [.font: f]).width
+        if width > w, width > 0 {
+            f = f.withSize(f.pointSize * w / width)
+            width = s.size(withAttributes: [.font: f]).width
         }
+        ctx.saveGState()
+        ctx.setShouldAntialias(true)
+        ctx.setAllowsAntialiasing(true)
+        UIGraphicsPushContext(ctx)
+        // On the cell font's baseline, so a symbol lines up with the text.
+        s.draw(at: CGPoint(x: p.x + (w - width) / 2, y: p.y + font.ascender - f.ascender),
+               withAttributes: [.font: f, .foregroundColor: color])
+        UIGraphicsPopContext()
+        ctx.restoreGState()
     }
 }
