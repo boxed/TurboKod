@@ -4,50 +4,148 @@ import UIKit
 /// A file as the Mac has it — the open buffer, unsaved changes included,
 /// or the file on disk — shown by the Mac's own editor, compiled for the
 /// phone (`EditorDoc`): the text comes over, the rest happens here.
+///
+/// Over it, the files open on the Mac as tabs in its window order: tap
+/// one or swipe sideways to go through them, as on the Mac's tab bar.
 struct CodeScreen: View {
     @ObservedObject var conn: Connection
     let project: String
+    /// The file to show first, project-relative or absolute.
     let path: String
     let row: Int
+    @State private var shown: String?
     @State private var file: FileText?
     @State private var doc: EditorDoc?
     @State private var error: String?
-    @State private var wrap = true
+    @State private var wrap: Bool?
+    @State private var editors: [EditorInfo] = []
+    /// Bumped to put the Mac's cursor at the golden-ratio line again.
+    @State private var jump = 0
+    /// Files already read, for going back to one at once.
+    @State private var cache: [String: (FileText, EditorDoc)] = [:]
+
+    private var current: String { shown ?? path }
+
+    /// The tabs: the Mac's open files, and the one shown if it isn't one.
+    private var tabs: [String] {
+        var t = editors.map(\.path)
+        if let f = file, !t.contains(f.path) { t.insert(f.path, at: 0) }
+        return t
+    }
+
+    /// The Mac's cursor in the file shown, when the Mac has it open.
+    private var macCursor: Int? {
+        guard let f = file, f.open else { return nil }
+        return editors.first { $0.path == f.path }?.row ?? f.row
+    }
 
     var body: some View {
-        Group {
-            if let doc, let file {
-                CodeGrid(doc: doc, view: file.view, wrap: wrap, line: file.open ? file.row : row,
-                         bg: conn.editorBg)
-                    .ignoresSafeArea(edges: .bottom)
-            } else if let error {
-                Text(error).foregroundStyle(.red).padding()
-            } else {
-                ProgressView()
+        VStack(spacing: 0) {
+            if tabs.count > 1 { tabStrip }
+            ZStack(alignment: .bottom) {
+                if let doc, let file {
+                    CodeGrid(doc: doc, view: file.view, wrap: wrap ?? true,
+                             line: file.open ? file.row : (shown == nil ? row : 0),
+                             jumpTo: jump == 0 ? nil : (jump, macCursor ?? 0),
+                             bg: conn.editorBg, swipe: { step($0) })
+                        .ignoresSafeArea(edges: .bottom)
+                } else if let error {
+                    Text(error).foregroundStyle(.red).padding().frame(maxHeight: .infinity)
+                } else {
+                    ProgressView().frame(maxHeight: .infinity)
+                }
+                if let line = macCursor {
+                    Button { jump += 1 } label: {
+                        Label("Mac's cursor · line \(line + 1)", systemImage: "scope")
+                            .font(.footnote)
+                            .padding(.horizontal, 14).padding(.vertical, 8)
+                            .background(.ultraThinMaterial, in: Capsule())
+                    }
+                    .padding(.bottom, 24)
+                }
             }
         }
         .linkBanner(conn)
-        .navigationTitle((path as NSString).lastPathComponent + (file?.dirty == true ? " *" : ""))
+        .navigationTitle((current as NSString).lastPathComponent + (file?.dirty == true ? " *" : ""))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            Button { wrap.toggle() } label: {
-                Image(systemName: wrap ? "text.alignleft" : "arrow.left.and.right.text.vertical")
+            Button { wrap = !(wrap ?? true) } label: {
+                Image(systemName: wrap ?? true ? "text.alignleft" : "arrow.left.and.right.text.vertical")
             }
-            Button { Task { await load() } } label: { Image(systemName: "arrow.clockwise") }
+            Button { Task { await load(fresh: true) } } label: { Image(systemName: "arrow.clockwise") }
         }
-        .task { await load() }
+        .task { await load(fresh: false) }
+        .task { await poll(every: 3) { await loadEditors() } }
     }
 
-    private func load() async {
+    private var tabStrip: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(tabs, id: \.self) { t in
+                        let on = t == file?.path
+                        let info = editors.first { $0.path == t }
+                        Button { show(t) } label: {
+                            HStack(spacing: 4) {
+                                if info?.dirty == true { Circle().fill(.orange).frame(width: 7, height: 7) }
+                                Text((t as NSString).lastPathComponent)
+                                    .italic(info == nil)
+                            }
+                            .font(.footnote.weight(on ? .semibold : .regular))
+                            .padding(.horizontal, 10).padding(.vertical, 6)
+                            .foregroundStyle(on ? .white : .secondary)
+                            .background(on ? Color.accentColor : Color(.secondarySystemBackground),
+                                        in: RoundedRectangle(cornerRadius: 8))
+                        }
+                        .id(t)
+                    }
+                }
+                .padding(.horizontal, 10).padding(.vertical, 6)
+            }
+            .onChange(of: file?.path) { _, p in
+                if let p { withAnimation { proxy.scrollTo(p, anchor: .center) } }
+            }
+        }
+    }
+
+    /// The next (`by` 1) or previous (-1) tab.
+    private func step(_ by: Int) {
+        let t = tabs
+        guard let f = file, let i = t.firstIndex(of: f.path) else { return }
+        let n = i + by
+        if t.indices.contains(n) { show(t[n]) }
+    }
+
+    private func show(_ p: String) {
+        guard p != file?.path else { return }
+        shown = p
+        if let (f, d) = cache[p] {
+            file = f
+            doc = d
+        }
+        Task { await load(fresh: cache[p] == nil) }
+    }
+
+    private func loadEditors() async {
         guard let remote = conn.remote else { return }
+        if let e = try? await remote.editors(project: project) { editors = e }
+    }
+
+    /// Read the file shown; `fresh`: drop the shown copy while it comes.
+    private func load(fresh: Bool) async {
+        guard let remote = conn.remote else { return }
+        let want = current
         do {
-            let f = try await remote.read(project: project, path: path)
+            let f = try await remote.read(project: project, path: want)
             let d = await Task.detached(priority: .userInitiated) {
                 let d = EditorDoc(text: f.text, path: f.path)
                 if f.open { d.setCursor(row: f.row, col: f.col) }
                 return d
             }.value
-            if file == nil { wrap = f.view.wrapMode != 0 }
+            guard want == current else { return }  // another tab meanwhile
+            if wrap == nil { wrap = f.view.wrapMode != 0 }
+            cache[f.path] = (f, d)
+            if shown != nil { shown = f.path }
             file = f
             doc = d
             error = nil
@@ -63,13 +161,22 @@ struct CodeGrid: UIViewRepresentable {
     let wrap: Bool
     /// The buffer line to show at the golden-ratio line when `doc` arrives.
     let line: Int
+    /// A request (numbered, so each is done once) to show a line there.
+    let jumpTo: (Int, Int)?
     let bg: UInt32
+    /// A sideways swipe: 1 for the next file, -1 for the previous.
+    var swipe: (Int) -> Void = { _ in }
 
     func makeUIView(context: Context) -> CodeGridView { CodeGridView() }
 
     func updateUIView(_ v: CodeGridView, context: Context) {
         v.backgroundColor = UIColor(rgb: bg)
+        v.onSwipe = swipe
         v.show(doc, view: view, wrap: wrap, line: line)
+        if let (n, line) = jumpTo, n != v.jumped {
+            v.jumped = n
+            v.reveal(line: line, animated: true)
+        }
     }
 }
 
@@ -85,6 +192,9 @@ final class CodeGridView: UIScrollView {
     private var pendingLine: Int?
     private var pinchStart = 0
     private static let faceKey = "codeCellPx"
+    var onSwipe: (Int) -> Void = { _ in }
+    /// The last `CodeGrid.jumpTo` done.
+    var jumped = 0
 
     init() {
         super.init(frame: .zero)
@@ -110,6 +220,25 @@ final class CodeGridView: UIScrollView {
         single.require(toFail: double)
         for g in [triple, double, single] { addGestureRecognizer(g) }
         addInteraction(editMenu)
+        for dir in [UISwipeGestureRecognizer.Direction.left, .right] {
+            let swipe = UISwipeGestureRecognizer(target: self, action: #selector(swiped(_:)))
+            swipe.direction = dir
+            swipe.delegate = self
+            addGestureRecognizer(swipe)
+        }
+    }
+
+    @objc private func swiped(_ g: UISwipeGestureRecognizer) {
+        onSwipe(g.direction == .left ? 1 : -1)
+    }
+
+    /// `line` at the golden-ratio line, where the Mac's jumps put it.
+    func reveal(line: Int, animated: Bool) {
+        guard let doc, doc.rows > 0 else { return }
+        let row = max(doc.row(ofLine: line), 0)
+        let visible = bounds.height - adjustedContentInset.top - adjustedContentInset.bottom
+        let y = CGFloat(row) * canvas.cell.height - visible * 0.382 - adjustedContentInset.top
+        setContentOffset(CGPoint(x: -adjustedContentInset.left, y: clampY(y)), animated: animated)
     }
 
     private lazy var editMenu = UIEditMenuInteraction(delegate: nil)
@@ -246,11 +375,7 @@ final class CodeGridView: UIScrollView {
         }
         if let line = pendingLine, let doc, doc.rows > 0, bounds.height > 0 {
             pendingLine = nil
-            // The Mac's jumps put their target at the golden-ratio line.
-            let row = max(doc.row(ofLine: line), 0)
-            let visible = bounds.height - adjustedContentInset.top - adjustedContentInset.bottom
-            let y = CGFloat(row) * canvas.cell.height - visible * 0.382 - adjustedContentInset.top
-            contentOffset = CGPoint(x: -adjustedContentInset.left, y: clampY(y))
+            reveal(line: line, animated: false)
         }
         canvas.frame = CGRect(origin: contentOffset, size: bounds.size)
         canvas.backgroundColor = backgroundColor
@@ -273,6 +398,17 @@ final class CodeGridView: UIScrollView {
         default:
             break
         }
+    }
+}
+
+extension CodeGridView: UIGestureRecognizerDelegate {
+    /// Sideways swipes change files only while nothing scrolls sideways:
+    /// with long lines unwrapped, a sideways drag is for scrolling.
+    override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+        if g is UISwipeGestureRecognizer {
+            return contentSize.width <= bounds.width - adjustedContentInset.left - adjustedContentInset.right + 1
+        }
+        return super.gestureRecognizerShouldBegin(g)
     }
 }
 

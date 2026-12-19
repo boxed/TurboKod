@@ -33,7 +33,7 @@ private struct WorkBadges: View {
 
 /// Refresh `body` every few seconds while on screen: what Claude is doing
 /// changes under us.
-private func poll(every seconds: Double, _ body: @escaping () async -> Void) async {
+func poll(every seconds: Double, _ body: @escaping () async -> Void) async {
     while !Task.isCancelled {
         await body()
         try? await Task.sleep(for: .seconds(seconds))

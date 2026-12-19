@@ -1,3 +1,4 @@
+import SwiftUI
 import UIKit
 import XCTest
 import CryptoKit
@@ -33,6 +34,74 @@ final class RemoteE2ETests: XCTestCase {
         print("SNAPSHOT \(url.path)")
     }
 
+    /// The scratch Mac's details, or a skip.
+    func scratch() throws -> (host: MacHost, pem: String, hostKey: String, project: String) {
+        let env = ProcessInfo.processInfo.environment
+        guard let pem = env["TK_E2E_KEY"], let hostKey = env["TK_E2E_HOSTKEY"],
+              let project = env["TK_E2E_PROJECT"], let user = env["TK_E2E_USER"] else {
+            throw XCTSkip("no scratch Mac (TK_E2E_* unset)")
+        }
+        return (MacHost(name: "e2e", hostname: "127.0.0.1", port: 2222, user: user), pem, hostKey, project)
+    }
+
+    /// A `Connection` to the scratch Mac, as the app makes one.
+    func connected() async throws -> (Connection, project: String) {
+        let s = try scratch()
+        KnownHosts.set(s.host.hostPort, s.hostKey)
+        let conn = Connection(host: s.host)
+        conn.softwareKeyPEM = s.pem
+        await conn.connect()
+        guard case .ready = conn.state else { throw XCTSkip("not connected: \(conn.state)") }
+        return (conn, s.project)
+    }
+
+    /// Show `view` in a phone-sized window for `seconds`, then save what's
+    /// on screen (`snapshot`): the app's real screens, fed by the scratch Mac.
+    func screen<V: SwiftUI.View>(_ view: V, _ name: String, seconds: Double = 2,
+                                 then act: ((UIWindow) async throws -> Void)? = nil) async throws {
+        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene else {
+            throw XCTSkip("no window scene in the test host")
+        }
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        window.overrideUserInterfaceStyle = .dark
+        window.rootViewController = UIHostingController(rootView: view)
+        window.makeKeyAndVisible()
+        try await Task.sleep(for: .seconds(seconds))
+        if let act {
+            try await act(window)
+            try await Task.sleep(for: .seconds(1))
+        }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tk-e2e")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = dir.appendingPathComponent(name + ".png")
+        try image.pngData()!.write(to: url)
+        print("SNAPSHOT \(url.path)")
+        window.isHidden = true
+    }
+
+    /// The app's screens against the scratch Mac, saved for a person to
+    /// look at (tmp/ios_e2e/shots).
+    func testScreens() async throws {
+        let (conn, project) = try await connected()
+        // The code view: the file shown first is one the Mac doesn't have
+        // open; its two open files follow as tabs.
+        let editors = try await conn.remote!.editors(project: project)
+        XCTAssertEqual(editors.map { ($0.path as NSString).lastPathComponent }, ["util.py", "notes.md"])
+        try await screen(NavigationStack {
+            CodeScreen(conn: conn, project: project, path: "hello.py", row: 0)
+        }, "code-tabs", seconds: 4)
+        // A file the Mac has open: the button to its cursor.
+        try await screen(NavigationStack {
+            CodeScreen(conn: conn, project: project, path: "util.py", row: 0)
+        }, "code-open-file", seconds: 4)
+    }
+
     func testAgainstScratchMac() async throws {
         let env = ProcessInfo.processInfo.environment
         guard let pem = env["TK_E2E_KEY"], let hostKey = env["TK_E2E_HOSTKEY"],
@@ -64,7 +133,7 @@ final class RemoteE2ETests: XCTestCase {
         async let entries = remote.ls(project: project, dir: "")
         async let text = remote.read(project: project, path: "hello.py")
         let (ls, file) = try await (entries, text)
-        XCTAssertEqual(ls.map(\.name), ["hello.py"])
+        XCTAssertEqual(ls.map(\.name), ["hello.py", "notes.md", "util.py"])
         XCTAssertTrue(file.text.hasPrefix("def hi(name):\n"), file.text)
         XCTAssertTrue(file.text.contains("# ä ✓"))
         XCTAssertFalse(file.open)

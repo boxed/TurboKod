@@ -52,6 +52,9 @@ def git(*a): subprocess.run(["git", "-C", repo, *a], check=True, capture_output=
 git("init", "-q", "-b", "main")
 git("config", "user.email", "t@example.com"); git("config", "user.name", "T")
 open(os.path.join(repo, "hello.py"), "w").write(HELLO)
+# Two more files, open on the scratch Mac (hello.py stays closed).
+open(os.path.join(repo, "util.py"), "w").write("def double(x):\n    return 2 * x\n")
+open(os.path.join(repo, "notes.md"), "w").write("# Notes\n\nNothing yet.\n")
 git("add", "."); git("commit", "-qm", "init")
 repo = os.path.realpath(repo)
 # Another checkout, not open: the phone finds it with `browse` and opens it.
@@ -119,6 +122,7 @@ I = ctypes.c_int64
 WAKE = ctypes.CFUNCTYPE(None)
 for name, args, res in [
     ("tk_desktop_new", [], I), ("tk_desktop_open_project", [I, I, I], None),
+    ("tk_desktop_open_file", [I, I, I, I, I], None),
     ("tk_desktop_tick", [I, I, I], None), ("tk_remote_listen", [WAKE], ctypes.c_int32),
     ("tk_remote_poll", [I, I], I), ("tk_remote_close", [], None),
     ("tk_remote_take_open", [ctypes.c_void_p, I], I),
@@ -127,6 +131,9 @@ for name, args, res in [
 h = lib.tk_desktop_new()
 b = repo.encode()
 lib.tk_desktop_open_project(h, ctypes.cast(ctypes.c_char_p(b), ctypes.c_void_p).value, len(b))
+for name in ("util.py", "notes.md"):
+    f = os.path.join(repo, name).encode()
+    lib.tk_desktop_open_file(h, ctypes.cast(ctypes.c_char_p(f), ctypes.c_void_p).value, len(f), 120, 40)
 desks = [h]
 woken = threading.Event()
 @WAKE
