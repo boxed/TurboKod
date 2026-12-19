@@ -404,7 +404,20 @@ def _hello() -> JsonValue:
     # For the phone's text search, which runs it over SSH itself; empty
     # when the app found none.
     o.put(String("rg"), json_str(which(String("rg"))))
+    # The Mac's name, to know it by in a Handoff from it.
+    o.put(String("hostname"), json_str(_hostname()))
     return o^
+
+
+def _hostname() -> String:
+    """``gethostname``: what the native app puts in its Handoff activity."""
+    var buf = List[UInt8](length=256, fill=0)
+    if external_call["gethostname", Int32](buf.unsafe_ptr(), Int(len(buf))) != 0:
+        return String("")
+    var n = 0
+    while n < len(buf) and buf[n] != 0:
+        n += 1
+    return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=buf.unsafe_ptr(), length=n)))
 
 
 def _symbols(mut d: Desktop, query: String, fresh: Bool) -> JsonValue:

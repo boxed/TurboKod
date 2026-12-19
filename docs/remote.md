@@ -70,7 +70,7 @@ they don't know.
 
 | op | arguments | result |
 |---|---|---|
-| `hello` | | `{app: "turbokod", protocol, tmux, tmux_socket, rg}`: the tmux binary and socket the terminals live on; `rg`, the app's `rg` (empty without one), for the phone's text search |
+| `hello` | | `{app: "turbokod", protocol, tmux, tmux_socket, rg, hostname}`: the tmux binary and socket the terminals live on; `rg`, the app's `rg` (empty without one), for the phone's text search; `hostname`, the Mac's `gethostname`, which its Handoff activity carries |
 | `theme` | | `{name, ansi, pane_fg, pane_bg, editor_fg, editor_bg, palette}`: the colors to draw with, `0xRRGGBB`; terminals use `ansi` for 0–15 and the xterm cube above, as `vt.mojo` does; the phone's editor paints in palette indices and resolves them through `palette` (all 256) |
 | `projects` | | `[{root, name, group, claude, unseen, dirty, unpushed, editors}]`, one per open project; `group` is the repository's main checkout (its tasks), `claude` one of `none idle working blocked failed` (`TaskClaude.name`) |
 | `tasks` | `group` | `[{path, name, main, live, claude?, unseen?, dirty?, unpushed?}]`: the repository's worktrees; the state is there when `live` (a window has it open) |
@@ -174,6 +174,21 @@ for arm64 only, as libghostty-vt is built for arm64 only. Regenerating the
 project (any `make ios`) changes the `.xcodeproj` under an open Xcode: let it
 revert to the version on disk.
 
+Handoff goes both ways with one activity type, `net.kodare.turbokod.file`
+(`NSUserActivityTypes` in both Info.plists; the phone's is
+`app/ios/Info.plist`, merged into the generated one), carrying `file`
+(absolute, on the Mac), `line` (1-based) and `host` (`gethostname`). The
+Mac app offers its key window's focused file and cursor line
+(`tk_desktop_focused_file`, looked at once a second: `updateHandoff`), and
+opens one the phone offers as a `turbokod://open` link, if the file is on
+that Mac. The phone's code view offers its file and the line at its
+golden-ratio line as it scrolls (`HandoffOffer`), and a file from a Mac
+opens in a sheet (`HandoffScreen`) on the Mac whose `hello` gave that
+hostname (else the saved Mac by that name, else the only one), in the
+innermost open project holding it. Handoff only passes between apps
+signed by the same team: the phone app and a release (Developer ID) build
+of the Mac app, not the ad-hoc signed one `run_swift.sh` makes.
+
 The home-screen icon is one of ten, picked in the app's Settings (the gear
 on the Macs list; `setAlternateIconName`). They're drawn in the cell font by
 `app/ios/icons/make_icons.py` (Pillow), which writes `AppIcon` (the default),
@@ -207,6 +222,9 @@ then runs in the simulator:
 - `hello`, `projects`, `ls` and `read` (concurrently), the text laid out
   by the phone's editor in the Mac's theme
 - a missing project's error
+- Handoff: matching a Mac and a project (`testHandoffFindsTheMacAndTheProject`),
+  and a handed-off file opened from the scratch Mac by its `hello`
+  hostname; the host script checks `tk_desktop_focused_file`
 - `follow`: the focused editor and its text, then no text while the
   phone's copy is current
 - local changes: a modified, a staged and an untracked file, made over

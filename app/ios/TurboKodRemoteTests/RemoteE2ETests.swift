@@ -100,6 +100,16 @@ final class RemoteE2ETests: XCTestCase {
         try await screen(NavigationStack {
             CodeScreen(conn: conn, project: project, path: "util.py", row: 0)
         }, "code-open-file", seconds: 4)
+        // A Handoff from the Mac: found by the hostname `hello` gave, the
+        // file shown at its line in the project holding it.
+        let hostname = try XCTUnwrap(conn.hello?.hostname)
+        XCTAssertFalse(hostname.isEmpty)
+        Connections.shared.adopt(conn)
+        let handoff = NSUserActivity(activityType: Handoff.type)
+        handoff.addUserInfoEntries(from: ["file": project + "/util.py", "line": 2, "host": hostname])
+        try await screen(HandoffScreen(request: try XCTUnwrap(HandoffRequest(handoff)))
+            .environmentObject(HostStore(hosts: [conn.host])), "handoff", seconds: 3)
+
         // Following the Mac: its focused editor (notes.md, opened last),
         // with the text since the phone has none.
         let follow = try await conn.remote!.follow(project: project, path: "", change: -1)
@@ -210,6 +220,26 @@ final class RemoteE2ETests: XCTestCase {
         let log = GitChanges.parseLog("abc1234\u{1F}T\u{1F}2 hours ago\u{1F}init\u{1F}HEAD -> main\n")
         XCTAssertEqual(log, [GitCommit(hash: "abc1234", author: "T", when: "2 hours ago", subject: "init",
                                        refs: "HEAD -> main")])
+    }
+
+    func testHandoffFindsTheMacAndTheProject() {
+        let a = MacHost(name: "Studio", hostname: "studio.local", user: "u")
+        let b = MacHost(name: "Laptop", hostname: "192.168.1.7", user: "u")
+        // By what a connected Mac said in `hello`, by the saved name, by
+        // being the only one.
+        XCTAssertEqual(Handoff.mac(named: "Boxeds-MBP.local", hosts: [a, b], hellos: [b.id: "Boxeds-MBP.local"]), b)
+        XCTAssertEqual(Handoff.mac(named: "Studio", hosts: [a, b], hellos: [:]), a)
+        XCTAssertEqual(Handoff.mac(named: "STUDIO.local.", hosts: [a, b], hellos: [:]), a)
+        XCTAssertNil(Handoff.mac(named: "elsewhere", hosts: [a, b], hellos: [:]))
+        XCTAssertEqual(Handoff.mac(named: "elsewhere", hosts: [b], hellos: [:]), b)
+        XCTAssertEqual(Handoff.project(of: "/p/app/src/x.py", in: ["/p", "/p/app", "/p/ap"]), "/p/app")
+        XCTAssertEqual(Handoff.project(of: "/p/application/x.py", in: ["/p/app"]), nil)
+        let act = NSUserActivity(activityType: Handoff.type)
+        act.addUserInfoEntries(from: ["file": "/p/x.py", "line": 12, "host": "studio"])
+        let r = HandoffRequest(act)
+        XCTAssertEqual(r?.file, "/p/x.py")
+        XCTAssertEqual(r?.line, 12)
+        XCTAssertNil(HandoffRequest(NSUserActivity(activityType: "other")))
     }
 
     func testAgainstScratchMac() async throws {

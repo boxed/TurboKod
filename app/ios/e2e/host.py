@@ -7,7 +7,7 @@ and a tmux session tagged as the project's. Everything under this directory.
 Writes tmp/ios_e2e/env.sh (TK_E2E_* for the test) and serves until
 tmp/ios_e2e/stop appears or the deadline passes. RSS + time capped. Run by
 scripts/ios_e2e.sh (`make ios-e2e`)."""
-import ctypes, os, re, resource, shutil, signal, subprocess, sys, threading, time
+import ctypes, json, os, re, resource, shutil, signal, subprocess, sys, threading, time
 
 # The test checks this text and renders it: a long line, to wrap.
 HELLO = ('def hi(name):\n'
@@ -129,6 +129,7 @@ for name, args, res in [
     ("tk_desktop_tick", [I, I, I], None), ("tk_remote_listen", [WAKE], ctypes.c_int32),
     ("tk_remote_poll", [I, I], I), ("tk_remote_close", [], None),
     ("tk_remote_take_open", [ctypes.c_void_p, I], I),
+    ("tk_desktop_focused_file", [I, I, I], I),
 ]:
     f = getattr(lib, name); f.argtypes = args; f.restype = res
 h = lib.tk_desktop_new()
@@ -137,6 +138,11 @@ lib.tk_desktop_open_project(h, ctypes.cast(ctypes.c_char_p(b), ctypes.c_void_p).
 for name in ("util.py", "notes.md"):
     f = os.path.join(repo, name).encode()
     lib.tk_desktop_open_file(h, ctypes.cast(ctypes.c_char_p(f), ctypes.c_void_p).value, len(f), 120, 40)
+# What the native app's Handoff offers: the focused file, notes.md.
+fbuf = ctypes.create_string_buffer(4096)
+n = lib.tk_desktop_focused_file(h, ctypes.addressof(fbuf), 4096)
+focused = json.loads(fbuf.raw[:n])
+assert focused == {"path": os.path.join(repo, "notes.md"), "row": 0}, focused
 desks = [h]
 woken = threading.Event()
 @WAKE

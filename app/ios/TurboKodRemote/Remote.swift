@@ -10,6 +10,8 @@ struct Hello: Decodable {
     var tmuxSocket: String
     /// The Mac app's `rg`, for text search; nil from an older app.
     var rg: String?
+    /// The Mac's `gethostname`, which its Handoff activity names it by.
+    var hostname: String?
 }
 
 struct ProjectInfo: Decodable, Identifiable, Hashable {

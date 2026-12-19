@@ -14,6 +14,9 @@ final class Connections {
         return c
     }
 
+    /// Use `c` for its Mac (tests: one logging in with a key of its own).
+    func adopt(_ c: Connection) { byHost[c.host.id] = c }
+
     /// The connections of `hosts` that are up, in `hosts` order.
     func ready(_ hosts: [MacHost]) -> [Connection] {
         hosts.compactMap { byHost[$0.id] }.filter { c in

@@ -56,5 +56,9 @@
 	<true/>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>net.kodare.turbokod.file</string>
+	</array>
 </dict>
 </plist>

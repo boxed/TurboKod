@@ -2825,6 +2825,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     // route into the right one. Drained after restore in didFinishLaunching.
     private var pendingOpenURLs: [URL] = []
     private var didFinishLaunchingDone = false
+    /// The focused file offered to the phone (`Handoff`), and what it says.
+    private var handoffActivity: NSUserActivity?
+    private var handoffShown: (path: String, row: Int)?
+    private var handoffBuf = [UInt8](repeating: 0, count: 4096)
     // Debouncer for windowDidResize/windowDidMove — AppKit fires these every
     // frame during a live resize; debouncing keeps us from rewriting the
     // per-project JSON hundreds of times per drag. Keyed by NSWindow identity
@@ -3290,6 +3294,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             let lateURLs = self.pendingOpenURLs
             self.pendingOpenURLs.removeAll()
             for u in lateURLs { self.openTurbokodURL(u) }
+            Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+                self?.updateHandoff()
+            }
             // The project window now exists — update the menu to reflect it
             // (in-place submenu swap when titles match; a full rebuild when the
             // editor-dependent Edit/View/Git/Debug menus appear).
@@ -4414,6 +4421,66 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                 else { pendingOpenURLs.append(url) }
             }
         }
+    }
+
+    // Handoff, both ways (`Handoff.type`; the phone app, app/ios, offers
+    // and takes the same activity). It needs both apps signed by the same
+    // team: a release build, not the ad-hoc signed one run_swift.sh makes.
+
+    /// Offer the key window's focused file and line to the phone, kept up
+    /// to date once a second; nothing while no editor has a file.
+    func updateHandoff() {
+        let v = NSApp.keyWindow?.cellView
+        var shown: (path: String, row: Int)?
+        if let h = v?.handle,
+           let data = readCoreData(&handoffBuf, { tk_desktop_focused_file(h, $0, $1) }),
+           let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let path = o["path"] as? String {
+            shown = (path, o["row"] as? Int ?? 0)
+        }
+        guard shown?.path != handoffShown?.path || shown?.row != handoffShown?.row else { return }
+        handoffShown = shown
+        guard let shown else {
+            handoffActivity?.invalidate()
+            handoffActivity = nil
+            return
+        }
+        let a: NSUserActivity
+        if let existing = handoffActivity, existing.title == (shown.path as NSString).lastPathComponent {
+            a = existing
+        } else {
+            handoffActivity?.invalidate()
+            a = NSUserActivity(activityType: Handoff.type)
+            a.title = (shown.path as NSString).lastPathComponent
+            a.isEligibleForHandoff = true
+            handoffActivity = a
+        }
+        a.addUserInfoEntries(from: ["file": shown.path, "line": shown.row + 1, "host": Handoff.hostname])
+        a.becomeCurrent()
+        a.needsSave = true
+    }
+
+    func application(_ application: NSApplication, willContinueUserActivityWithType type: String) -> Bool {
+        type == Handoff.type
+    }
+
+    /// The phone's file and line: opened as a `turbokod://open` link is,
+    /// if the file is on this Mac (another Mac on the account may be the
+    /// one the phone is reading from).
+    func application(_ application: NSApplication, continue userActivity: NSUserActivity,
+                     restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void) -> Bool {
+        guard userActivity.activityType == Handoff.type,
+              let file = userActivity.userInfo?["file"] as? String,
+              FileManager.default.fileExists(atPath: file),
+              var comps = URLComponents(string: "turbokod://open")
+        else { return false }
+        comps.queryItems = [URLQueryItem(name: "file", value: file)]
+        if let line = userActivity.userInfo?["line"] as? Int {
+            comps.queryItems?.append(URLQueryItem(name: "line", value: String(line)))
+        }
+        guard let url = comps.url else { return false }
+        if didFinishLaunchingDone { openTurbokodURL(url) } else { pendingOpenURLs.append(url) }
+        return true
     }
 
     // Handle a turbokod://open?file=X&line=N URL: open the file (1-based
@@ -17594,4 +17661,17 @@ enum PlatinumCheckArt {
         [0x88, 0xE3, 0xE3, 0xE3, 0xE3, 0xE3, 0xE3, 0xE3, 0xE3, 0xE3, 0xE3, 0x88, T, T],
         [0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, T, T]
     ]
+}
+
+/// Handoff between the Mac and the phone app: one activity type, with
+/// `file` (absolute, on the Mac), `line` (1-based) and `host`, the Mac's
+/// `gethostname` (which the remote `hello` reports too), so the phone
+/// knows which of its Macs the file is on.
+enum Handoff {
+    static let type = "net.kodare.turbokod.file"
+    static let hostname: String = {
+        var buf = [CChar](repeating: 0, count: 256)
+        guard gethostname(&buf, buf.count) == 0 else { return "" }
+        return String(cString: buf)
+    }()
 }

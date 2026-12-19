@@ -179,6 +179,7 @@ void tk_desktop_native_color_answer(int64_t h, int64_t rgb, int64_t mode, int64_
 // {"focused": i, "tabs": [{"title", "path", "dirty"}]} (same buffer contract
 // as _native_dialog); _tab_select / _tab_close act on a window index.
 int32_t tk_desktop_native_ui(int64_t h);
+int64_t tk_desktop_focused_file(int64_t h, int64_t out_ptr, int64_t cap);
 int32_t tk_desktop_platinum_ui(int64_t h);
 // The Turbo Vision look's project frame (see Desktop.tv_frame): whether it's
 // on, its ring painted on the window's whole grid (cell format as

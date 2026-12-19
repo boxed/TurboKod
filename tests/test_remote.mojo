@@ -90,6 +90,7 @@ def test_hello_names_the_protocol_and_echoes_the_id() raises:
     var r = a.object_get(String("result")).value().copy()
     assert_equal(json_get_string(r, String("app")), String("turbokod"))
     assert_equal(json_get_int(r, String("protocol"), 0), REMOTE_PROTOCOL)
+    assert_true(len(json_get_string(r, String("hostname")).as_bytes()) > 0)
 
 
 def test_bad_requests_are_answered_with_an_error() raises:

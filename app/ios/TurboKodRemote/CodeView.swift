@@ -34,6 +34,8 @@ struct CodeScreen: View {
     @State private var macTop: Int?
     /// Bumped to redraw after the doc's selection changed under the view.
     @State private var redraw = 0
+    /// The file shown, offered to the Mac (Handoff).
+    @State private var offer = HandoffOffer()
 
     private var current: String { shown ?? path }
 
@@ -60,7 +62,7 @@ struct CodeScreen: View {
                                 : shown == nil ? (row ?? (file.open ? file.row : 0)) : (file.open ? file.row : 0),
                              jumpTo: following ? macTop.map { (jump, $0) } : jump == 0 ? nil : (jump, macCursor ?? 0),
                              atTop: following, redraw: redraw,
-                             bg: conn.editorBg, swipe: { step($0) })
+                             bg: conn.editorBg, swipe: { step($0) }, onLine: { offer.line($0) })
                         .ignoresSafeArea(edges: .bottom)
                 } else if let error {
                     Text(error).foregroundStyle(.red).padding().frame(maxHeight: .infinity)
@@ -92,9 +94,10 @@ struct CodeScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             Button { following.toggle() } label: {
-                Image(systemName: following ? "dot.radiowaves.left.and.right" : "dot.radiowaves.left.and.right.slash")
+                Image(systemName: "dot.radiowaves.left.and.right")
+                    .foregroundStyle(following ? Color.green : Color.primary)
             }
-            .tint(following ? .green : nil)
+            .accessibilityLabel(following ? "Stop following the Mac" : "Follow the Mac")
             Button { wrap = !(wrap ?? true) } label: {
                 Image(systemName: wrap ?? true ? "text.alignleft" : "arrow.left.and.right.text.vertical")
             }
@@ -106,6 +109,11 @@ struct CodeScreen: View {
         }
         .task { await poll(every: 3) { await loadEditors() } }
         .task(id: following) { if following { await follow() } }
+        .onChange(of: file?.path, initial: true) { _, p in
+            guard let p, let file else { return }
+            offer.show(file: p, line: file.open ? file.row : 0, host: conn.hello?.hostname ?? conn.host.hostname)
+        }
+        .onDisappear { offer.stop() }
     }
 
     private var tabStrip: some View {
@@ -237,12 +245,15 @@ struct CodeGrid: UIViewRepresentable {
     let bg: UInt32
     /// A sideways swipe: 1 for the next file, -1 for the previous.
     var swipe: (Int) -> Void = { _ in }
+    /// The buffer line at the golden-ratio line, as the view scrolls.
+    var onLine: (Int) -> Void = { _ in }
 
     func makeUIView(context: Context) -> CodeGridView { CodeGridView() }
 
     func updateUIView(_ v: CodeGridView, context: Context) {
         v.backgroundColor = UIColor(rgb: bg)
         v.onSwipe = swipe
+        v.onLine = onLine
         v.atTop = atTop
         v.show(doc, view: view, wrap: wrap, line: line)
         if redraw != v.redrawn {
@@ -269,6 +280,8 @@ final class CodeGridView: UIScrollView {
     private var pinchStart = 0
     private static let faceKey = "codeCellPx"
     var onSwipe: (Int) -> Void = { _ in }
+    var onLine: (Int) -> Void = { _ in }
+    private var lineReported = -1
     /// The last `CodeGrid.jumpTo` done.
     var jumped = 0
     var redrawn = 0
@@ -461,6 +474,15 @@ final class CodeGridView: UIScrollView {
         canvas.frame = CGRect(origin: contentOffset, size: bounds.size)
         canvas.backgroundColor = backgroundColor
         canvas.setNeedsDisplay()
+        if let doc, doc.rows > 0, canvas.cell.height > 0 {
+            let visible = bounds.height - adjustedContentInset.top - adjustedContentInset.bottom
+            let y = contentOffset.y + adjustedContentInset.top + visible * 0.382
+            let line = doc.line(ofRow: min(max(Int(y / canvas.cell.height), 0), doc.rows - 1))
+            if line != lineReported {
+                lineReported = line
+                onLine(line)
+            }
+        }
     }
 
     @objc private func pinched(_ g: UIPinchGestureRecognizer) {

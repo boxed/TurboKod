@@ -1717,6 +1717,26 @@ def tk_desktop_native_ui(h: Int) abi("C") -> Int32:
 
 
 @export
+def tk_desktop_focused_file(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+    """The focused editor's file and cursor line (0-based), for the host's
+    Handoff activity: ``{"path": …, "row": n}``; 0 while no editor with a
+    file has the focus."""
+    if h == 0:
+        return 0
+    ref d = _desk(h)[]
+    var f = d.windows.focused
+    if f < 0 or f >= len(d.windows.windows) or not d.windows.windows[f].is_editor:
+        return 0
+    ref ed = d.windows.windows[f].editor
+    if len(ed.file_path.as_bytes()) == 0:
+        return 0
+    var o = json_object()
+    o.put(String("path"), json_str(ed.file_path))
+    o.put(String("row"), json_int(ed.selections[0].row))
+    return _write_out(encode_json(o), out_ptr, cap)
+
+
+@export
 def tk_desktop_platinum_ui(h: Int) abi("C") -> Int32:
     """1 while the Mac OS 9 look is on for this window's Desktop — the host
     then draws the declarative dialogs, the confirms, the window chrome,

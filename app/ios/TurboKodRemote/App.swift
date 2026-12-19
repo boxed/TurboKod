@@ -4,6 +4,8 @@ import UIKit
 @main
 struct TurboKodRemoteApp: App {
     @StateObject private var hosts = HostStore()
+    /// A file handed off from a Mac, shown over everything.
+    @State private var handoff: HandoffRequest?
 
     var body: some Scene {
         WindowGroup {
@@ -11,6 +13,8 @@ struct TurboKodRemoteApp: App {
                 HostsView()
             }
             .environmentObject(hosts)
+            .onContinueUserActivity(Handoff.type) { handoff = HandoffRequest($0) }
+            .sheet(item: $handoff) { HandoffScreen(request: $0).environmentObject(hosts) }
         }
     }
 }
@@ -20,6 +24,9 @@ struct TurboKodRemoteApp: App {
 final class HostStore: ObservableObject {
     @Published var hosts: [MacHost] = [] { didSet { save() } }
     private let key = "hosts"
+
+    /// These, not saved (tests).
+    init(hosts: [MacHost]) { self.hosts = hosts }
 
     init() {
         if let data = UserDefaults.standard.data(forKey: key),

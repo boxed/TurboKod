@@ -50,6 +50,8 @@ targets:
         MARKETING_VERSION: "0.1"
         CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
+        # What the generated one can't say: the Handoff activity type.
+        INFOPLIST_FILE: Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: TurboKod
         # The Mac app's icon (app/macos/icon.icns), one 1024 px image.
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
