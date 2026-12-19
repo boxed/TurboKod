@@ -309,11 +309,25 @@ private final class OutputBox {
 }
 
 extension SSHConnection {
+    /// `command` for any login shell to hand to `/bin/sh`: in base64, in
+    /// an environment variable `env` sets, and decoded by sh itself, so the
+    /// login shell sees only plain words and a single-quoted string with no
+    /// backslash or quote in it, which every shell (fish before 3.4, with no
+    /// `$(…)`, included) passes on as it is.
+    nonisolated static func underSh(_ command: String) -> String {
+        "env TK_CMD=\(Data(command.utf8).base64EncodedString()) /bin/sh -c "
+            + #"'eval "$(echo "$TK_CMD" | /usr/bin/base64 --decode)"'"#
+    }
+
     /// Run `command` on the Mac and collect what it prints, up to `limit`
     /// bytes (the rest is cut off and the command hung up on), and its
     /// exit status. Cancelling the task hangs up on it too.
+    ///
+    /// `command` is sh, whatever the user's login shell (which is what sshd
+    /// runs it with): fish, say, has no `{ …; }` or `for …; do`.
     @MainActor
     func output(_ command: String, limit: Int = 4 << 20) async throws -> (out: [UInt8], status: Int?) {
+        let command = Self.underSh(command)
         let box = OutputBox(limit: limit)
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { cont in

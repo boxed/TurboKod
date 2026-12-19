@@ -7,7 +7,7 @@ and a tmux session tagged as the project's. Everything under this directory.
 Writes tmp/ios_e2e/env.sh (TK_E2E_* for the test) and serves until
 tmp/ios_e2e/stop appears or the deadline passes. RSS + time capped. Run by
 scripts/ios_e2e.sh (`make ios-e2e`)."""
-import ctypes, json, os, re, resource, shutil, signal, subprocess, sys, threading, time
+import ctypes, json, os, pwd, re, resource, shutil, signal, subprocess, sys, threading, time
 
 # The test checks this text and renders it: a long line, to wrap.
 HELLO = ('def hi(name):\n'
@@ -84,11 +84,14 @@ os.makedirs(keys)
 subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", f"{keys}/host"], check=True)
 subprocess.run(["ssh-keygen", "-q", "-t", "ecdsa", "-b", "256", "-m", "PKCS8", "-N", "", "-f", f"{keys}/client"], check=True)
 shutil.copy(f"{keys}/client.pub", f"{keys}/authorized_keys")
+# The command goes to the user's login shell, as sshd itself does: the
+# phone's commands must work under fish or zsh, not only sh.
+login_shell = pwd.getpwuid(os.getuid()).pw_shell
 wrapper = os.path.join(work, "session.sh")
 open(wrapper, "w").write(f"""#!/bin/sh
 export HOME='{home}' TMUX_TMPDIR='{tmux_tmp}'
 cd "$HOME"
-exec /bin/sh -c "$SSH_ORIGINAL_COMMAND"
+exec {login_shell} -c "$SSH_ORIGINAL_COMMAND"
 """)
 os.chmod(wrapper, 0o755)
 conf = os.path.join(work, "sshd_config")
