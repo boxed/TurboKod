@@ -56,6 +56,16 @@ struct EditorInfo: Decodable, Identifiable, Hashable {
     var id: String { path }
 }
 
+/// A Claude pane on the Mac (`claude_sessions`).
+struct ClaudeSession: Decodable, Hashable {
+    var root: String
+    var name: String
+    var group: String
+    var session: String
+    /// `idle`, `working`, `blocked` or `failed`.
+    var claude: String
+}
+
 /// Identifiers from the Mac's Find Symbol index (`symbols`).
 struct SymbolResults: Decodable {
     var ready: Bool
@@ -220,6 +230,9 @@ final class RemoteClient {
     /// Ask the Mac to open `path` as a project; the path it opens, resolved.
     func openProject(_ path: String) async throws -> String {
         try await request("open_project", ["path": path], as: Opened.self).root
+    }
+    func claudeSessions() async throws -> [ClaudeSession] {
+        try await request("claude_sessions", as: [ClaudeSession].self)
     }
     /// `fresh`: a new search, which refreshes the index's file list.
     func symbols(project: String, query: String, fresh: Bool) async throws -> SymbolResults {

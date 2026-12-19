@@ -111,9 +111,66 @@ final class RemoteE2ETests: XCTestCase {
         try await screen(NavigationStack {
             GoToView(conn: conn, project: project, query: "name", kind: .text)
         }, "goto-text", seconds: 4)
+        // "Needs you" answers through tmux: type into a pane, read it back.
+        let claude = try await conn.remote!.claudeSessions()
+        XCTAssertEqual(claude, [])
+        let n = Int.random(in: 100...999)
+        await ClaudePanes.send(conn, "proj-shell", text: "echo inbox-$((\(n)+1))", keys: ["Enter"])
+        var seen = false
+        var panes: [String: [String]] = [:]
+        for _ in 0..<30 where !seen {
+            try await Task.sleep(for: .milliseconds(200))
+            panes = await ClaudePanes.capture(conn, ["proj-shell"])
+            seen = panes["proj-shell"]?.contains("inbox-\(n + 1)") == true
+        }
+        XCTAssertTrue(seen, "the pane ran what was sent: \(panes)")
         let symbols = try await conn.remote!.symbols(project: project, query: "greeting_f", fresh: false)
         XCTAssertTrue(symbols.ready)
         XCTAssertEqual(symbols.hits.map(\.name), ["greeting_for"])
+    }
+
+    static let claudePrompt = [
+        "⏺ Update(settings/base.py)",
+        "  ⎿  Updated settings/base.py with 1 addition and 1 removal",
+        "       12 - SENTRY_TRACES_SAMPLE_RATE = 1.0",
+        "       12 + SENTRY_TRACES_SAMPLE_RATE = 0.2",
+        "",
+        "╭──────────────────────────────────────────────╮",
+        "│ Do you want to make this edit to base.py?    │",
+        "│ ❯ 1. Yes                                     │",
+        "│   2. Yes, allow all edits during this session│",
+        "│   3. No, and tell Claude what to do          │",
+        "╰──────────────────────────────────────────────╯",
+    ]
+
+    func testClaudePromptOptions() {
+        let s = ClaudeSession(root: "/r/sentry", name: "sentry", group: "/r/dryft", session: "dryft-claude", claude: "blocked")
+        let card = ClaudeCard(host: "Sangha", session: s, lines: Self.claudePrompt)
+        XCTAssertEqual(card.options.map(\.n), ["1", "2", "3"])
+        XCTAssertEqual(card.options.map(\.label),
+                       ["Yes", "Yes, allow all edits during this session", "No, and tell Claude what to do"])
+        XCTAssertEqual(title(s), "dryft · sentry")
+        XCTAssertTrue(ClaudeCard(host: "x", session: s, lines: ["Shall I commit?", "> "]).options.isEmpty)
+    }
+
+    func testRenderTheInbox() async throws {
+        let conn = Connection(host: MacHost(name: "Sangha", hostname: "sangha.local", user: "u"))
+        let blocked = ClaudeCard(host: "Sangha", session: ClaudeSession(
+            root: "/r/sentry", name: "sentry", group: "/r/dryft", session: "a", claude: "blocked"),
+            lines: Self.claudePrompt)
+        let idle = ClaudeCard(host: "Sangha", session: ClaudeSession(
+            root: "/r/turbokod", name: "turbokod", group: "/r/turbokod", session: "b", claude: "idle"),
+            lines: ["⏺ All 14 suites pass. Shall I also run make ios-e2e", "  before committing?", "",
+                    "> ", "  ? for shortcuts"])
+        try await screen(NavigationStack {
+            List {
+                Section("Needs you") {
+                    ClaudeCardView(conn: conn, card: blocked, showHost: true) {}
+                    ClaudeCardView(conn: conn, card: idle, showHost: true) {}
+                }
+            }
+            .navigationTitle("TurboKod")
+        }, "inbox", seconds: 1)
     }
 
     func testAgainstScratchMac() async throws {

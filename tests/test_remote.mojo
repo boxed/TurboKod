@@ -302,3 +302,15 @@ def test_symbols_build_the_index_across_requests() raises:
     assert_equal(json_get_string(hit, String("path")), join_path(root, String("app.py")))
     assert_equal(json_get_int(hit, String("line"), 0), 1)
     _free_desktop(h)
+
+
+def test_claude_sessions_lists_none_without_claude_panes() raises:
+    var root = _project(String("remote_claude"))
+    var h = _heap_desktop()
+    _desk(h)[].open_project(root)
+    var desks = List[Int]()
+    desks.append(h)
+    var r = _result(desks, String("{\"id\": 1, \"op\": \"claude_sessions\"}"))
+    assert_true(r.is_array())
+    assert_equal(r.array_len(), 0)
+    _free_desktop(h)

@@ -112,6 +112,7 @@ struct ProjectsView: View {
     var body: some View {
         List {
             if let error { Text(error).foregroundStyle(.red) }
+            InboxSection(conns: [conn], showHost: false)
             Section("Open") {
                 if projects.isEmpty && error == nil {
                     Text("No project is open in TurboKod.").foregroundStyle(.secondary)

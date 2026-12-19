@@ -4,9 +4,15 @@ struct HostsView: View {
     @EnvironmentObject var store: HostStore
     @State private var editing: MacHost?
     @State private var showKey = false
+    /// The Macs connected, for "Needs you".
+    @State private var live: [UUID] = []
 
     var body: some View {
         List {
+            // What Claude needs, on every Mac this phone is connected to.
+            if !live.isEmpty {
+                InboxSection(conns: Connections.shared.ready(store.hosts), showHost: store.hosts.count > 1)
+            }
             if store.hosts.isEmpty {
                 Text("Add your Mac: its name or address, and your user on it. The Mac needs Remote Login on (System Settings ▸ General ▸ Sharing), TurboKod running, and this phone's key in ~/.ssh/authorized_keys.")
                     .foregroundStyle(.secondary)
@@ -29,6 +35,9 @@ struct HostsView: View {
         }
         .navigationTitle("TurboKod")
         .navigationDestination(for: MacHost.self) { ConnectionView(host: $0) }
+        .task { Connections.shared.connectKnown(store.hosts) }
+        // Which Macs are up isn't observed: look again while on screen.
+        .task { await poll(every: 2) { live = Connections.shared.ready(store.hosts).map(\.host.id) } }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Button { showKey = true } label: { Label("This phone's key", systemImage: "key") }
@@ -106,9 +115,9 @@ struct KeyView: View {
 
 /// A connected Mac: its open projects.
 struct ConnectionView: View {
-    @StateObject private var conn: Connection
+    @ObservedObject private var conn: Connection
 
-    init(host: MacHost) { _conn = StateObject(wrappedValue: Connection(host: host)) }
+    init(host: MacHost) { conn = Connections.shared.connection(for: host) }
 
     var body: some View {
         Group {
@@ -141,7 +150,7 @@ struct ConnectionView: View {
         // connection fails, and a pushed project must keep its destination.
         .navigationDestination(for: ProjectInfo.self) { ProjectView(conn: conn, project: $0) }
         .navigationDestination(for: RepoInfo.self) { RepoView(conn: conn, repo: $0) }
-        .task { if case .connecting = conn.state { await conn.connect() } }
+        .task { await conn.start() }
         // No disconnect on disappear: pushing a project hides this view too.
         // The connection closes when this view's `Connection` goes away.
     }

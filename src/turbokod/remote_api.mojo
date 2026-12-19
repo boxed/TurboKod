@@ -182,6 +182,33 @@ def _terminals(mut d: Desktop) -> JsonValue:
     return out^
 
 
+def _claude_sessions(desks: List[Int]) -> JsonValue:
+    """Every Claude pane in every window, wherever it is in the project:
+    the phone's "Needs you" list. Only tmux-backed panes, which are the
+    ones a client can answer through (``tmux send-keys``)."""
+    var out = json_array()
+    for i in range(len(desks)):
+        ref d = _desk(desks[i])[]
+        if not d.project:
+            continue
+        var root = d.project.value()
+        for j in range(len(d.terminal_panes)):
+            ref pane = d.terminal_panes[j]
+            if len(pane.tmux_session.as_bytes()) == 0:
+                continue
+            var claude = pane.task_claude()
+            if claude == TaskClaude.none:
+                continue
+            var o = json_object()
+            o.put(String("root"), json_str(root))
+            o.put(String("name"), json_str(basename(root)))
+            o.put(String("group"), json_str(d.task_group()))
+            o.put(String("session"), json_str(pane.tmux_session))
+            o.put(String("claude"), json_str(claude.name()))
+            out.append_owned(o^)
+    return out^
+
+
 def _editors(mut d: Desktop) -> JsonValue:
     """The open files, in window order, the focused one marked."""
     var out = json_array()
@@ -439,6 +466,8 @@ def _answer(desks: List[Int], req: JsonValue) raises -> JsonValue:
         return _browse(json_get_string(req, String("dir"), String("")))
     if op == String("open_project"):
         return _open_project(json_get_string(req, String("path"), String("")))
+    if op == String("claude_sessions"):
+        return _claude_sessions(desks)
     if op == String("tasks"):
         return _tasks(desks, json_get_string(req, String("group"), String("")))
     if op == String("terminals"):

@@ -94,7 +94,17 @@ final class Connection: ObservableObject {
         }
     }
 
+    private var started = false
+
+    /// Connect, unless that's been started (by a screen or `Connections`).
+    func start() async {
+        guard !started else { return }
+        started = true
+        await connect()
+    }
+
     func connect() async {
+        started = true
         state = .connecting
         do {
             try await open()
