@@ -54,6 +54,33 @@ container_bounds. Keeps the user from accidentally dragging the tree across
 the whole window."""
 
 
+def list_project_dir(
+    root: String, gitignore: GitignoreMatcher, path: String,
+    mut names: List[String], mut is_dirs: List[Bool],
+):
+    """The children of ``path`` (a directory of the project at ``root``)
+    as the file tree lists them: ``.git`` and ``.gitignore``-matched
+    entries dropped, directories first, each group sorted
+    case-insensitively (``sort_directory_listing``)."""
+    var raw = list_directory(path)
+    var rel_prefix = project_relative(root, path, empty_on_exact=True)
+    for i in range(len(raw)):
+        var name = raw[i]
+        if name == String(".") or name == String("..") \
+                or name == String(".git"):
+            continue
+        var full = join_path(path, name)
+        var info = stat_file(full)
+        var is_dir = info.is_dir() if info.ok else False
+        var rel = name if len(rel_prefix.as_bytes()) == 0 \
+            else join_path(rel_prefix, name)
+        if gitignore.ignored(rel, is_dir):
+            continue
+        names.append(name)
+        is_dirs.append(is_dir)
+    sort_directory_listing(names, is_dirs)
+
+
 @fieldwise_init
 struct FileTreeEntry(ImplicitlyCopyable, Movable):
     var name: String
@@ -253,25 +280,9 @@ struct FileTree(Movable):
         """
         if self._fixed:
             return self._list_fixed(path, depth)
-        var raw = list_directory(path)
         var names = List[String]()
         var is_dirs = List[Bool]()
-        var rel_prefix = project_relative(self.root, path, empty_on_exact=True)
-        for i in range(len(raw)):
-            var name = raw[i]
-            if name == String(".") or name == String("..") \
-                    or name == String(".git"):
-                continue
-            var full = join_path(path, name)
-            var info = stat_file(full)
-            var is_dir = info.is_dir() if info.ok else False
-            var rel = name if len(rel_prefix.as_bytes()) == 0 \
-                else join_path(rel_prefix, name)
-            if self._gitignore.ignored(rel, is_dir):
-                continue
-            names.append(name)
-            is_dirs.append(is_dir)
-        sort_directory_listing(names, is_dirs)
+        list_project_dir(self.root, self._gitignore, path, names, is_dirs)
         var out = List[FileTreeEntry]()
         for i in range(len(names)):
             out.append(FileTreeEntry(

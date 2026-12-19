@@ -1,0 +1,148 @@
+import SwiftUI
+
+struct HostsView: View {
+    @EnvironmentObject var store: HostStore
+    @State private var editing: MacHost?
+    @State private var showKey = false
+
+    var body: some View {
+        List {
+            if store.hosts.isEmpty {
+                Text("Add your Mac: its name or address, and your user on it. The Mac needs Remote Login on (System Settings ▸ General ▸ Sharing), TurboKod running, and this phone's key in ~/.ssh/authorized_keys.")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(store.hosts) { host in
+                NavigationLink(value: host) {
+                    VStack(alignment: .leading) {
+                        Text(host.name.isEmpty ? host.hostname : host.name)
+                        Text("\(host.user)@\(host.hostname)")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .swipeActions {
+                    Button("Delete", role: .destructive) {
+                        store.hosts.removeAll { $0.id == host.id }
+                    }
+                    Button("Edit") { editing = host }
+                }
+            }
+        }
+        .navigationTitle("TurboKod")
+        .navigationDestination(for: MacHost.self) { ConnectionView(host: $0) }
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button { showKey = true } label: { Label("This phone's key", systemImage: "key") }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { editing = MacHost(name: "", hostname: "", user: "") } label: {
+                    Label("Add Mac", systemImage: "plus")
+                }
+            }
+        }
+        .sheet(item: $editing) { host in
+            NavigationStack { HostEditView(host: host) }
+        }
+        .sheet(isPresented: $showKey) {
+            NavigationStack { KeyView() }
+        }
+    }
+}
+
+struct HostEditView: View {
+    @EnvironmentObject var store: HostStore
+    @Environment(\.dismiss) private var dismiss
+    @State var host: MacHost
+
+    var body: some View {
+        Form {
+            TextField("Name", text: $host.name)
+            TextField("Host name or address", text: $host.hostname)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                .keyboardType(.URL)
+            TextField("User", text: $host.user)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+            TextField("Port", value: $host.port, format: .number.grouping(.never))
+                .keyboardType(.numberPad)
+        }
+        .navigationTitle(host.hostname.isEmpty ? "Add Mac" : host.hostname)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Save") {
+                    if let i = store.hosts.firstIndex(where: { $0.id == host.id }) {
+                        store.hosts[i] = host
+                    } else {
+                        store.hosts.append(host)
+                    }
+                    dismiss()
+                }
+                .disabled(host.hostname.isEmpty || host.user.isEmpty)
+            }
+        }
+    }
+}
+
+struct KeyView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var line = ""
+
+    var body: some View {
+        Form {
+            Section {
+                Text(line).font(.system(.footnote, design: .monospaced)).textSelection(.enabled)
+            } footer: {
+                Text("Append this line to ~/.ssh/authorized_keys on the Mac. The private key stays in this phone's Secure Enclave and can't be copied.")
+            }
+            Section {
+                Button("Copy") { UIPasteboard.general.string = line }
+                ShareLink(item: line)
+            }
+        }
+        .navigationTitle("This phone's key")
+        .toolbar { Button("Done") { dismiss() } }
+        .task { line = Identity.publicKeyLine() }
+    }
+}
+
+/// A connected Mac: its open projects.
+struct ConnectionView: View {
+    @StateObject private var conn: Connection
+
+    init(host: MacHost) { _conn = StateObject(wrappedValue: Connection(host: host)) }
+
+    var body: some View {
+        Group {
+            switch conn.state {
+            case .connecting:
+                ProgressView("Connecting to \(conn.host.hostname)…")
+            case .trust(let key):
+                VStack(spacing: 16) {
+                    Text("First connection to \(conn.host.hostname)").font(.headline)
+                    Text("Its host key is\n\(KnownHosts.fingerprint(key))")
+                        .font(.system(.footnote, design: .monospaced)).multilineTextAlignment(.center)
+                    Text("Compare with `ssh-keygen -lf /etc/ssh/ssh_host_ecdsa_key.pub` (or the ed25519 one) on the Mac.")
+                        .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    Button("Trust and connect") { Task { await conn.trust(key) } }
+                        .buttonStyle(.borderedProminent)
+                }
+                .padding()
+            case .failed(let message):
+                VStack(spacing: 16) {
+                    Text(message).multilineTextAlignment(.center)
+                    Button("Retry") { Task { await conn.connect() } }
+                }
+                .padding()
+            case .ready:
+                ProjectsView(conn: conn)
+            }
+        }
+        .navigationTitle(conn.host.name.isEmpty ? conn.host.hostname : conn.host.name)
+        // Here, not on the project list: the list is replaced when the
+        // connection fails, and a pushed project must keep its destination.
+        .navigationDestination(for: ProjectInfo.self) { ProjectView(conn: conn, project: $0) }
+        .navigationDestination(for: RepoInfo.self) { RepoView(conn: conn, repo: $0) }
+        .task { if case .connecting = conn.state { await conn.connect() } }
+        // No disconnect on disappear: pushing a project hides this view too.
+        // The connection closes when this view's `Connection` goes away.
+    }
+}

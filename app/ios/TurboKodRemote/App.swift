@@ -1,0 +1,242 @@
+import SwiftUI
+import UIKit
+
+@main
+struct TurboKodRemoteApp: App {
+    @StateObject private var hosts = HostStore()
+
+    var body: some Scene {
+        WindowGroup {
+            NavigationStack {
+                HostsView()
+            }
+            .environmentObject(hosts)
+        }
+    }
+}
+
+/// The saved Macs, in UserDefaults.
+@MainActor
+final class HostStore: ObservableObject {
+    @Published var hosts: [MacHost] = [] { didSet { save() } }
+    private let key = "hosts"
+
+    init() {
+        if let data = UserDefaults.standard.data(forKey: key),
+           let list = try? JSONDecoder().decode([MacHost].self, from: data) {
+            hosts = list
+        }
+    }
+
+    private func save() {
+        if let data = try? JSONEncoder().encode(hosts) {
+            UserDefaults.standard.set(data, forKey: key)
+        }
+    }
+}
+
+/// A connection to one Mac's TurboKod: the SSH connection, the `tk --remote`
+/// channel over it, and what the app said about itself.
+@MainActor
+final class Connection: ObservableObject {
+    enum State {
+        case connecting
+        case ready
+        /// First contact: the user decides whether to trust this host key.
+        case trust(String)
+        case failed(String)
+    }
+
+    let host: MacHost
+    @Published var state: State = .connecting
+    private(set) var ssh: SSHConnection?
+    private(set) var remote: RemoteClient?
+    private(set) var hello: Hello?
+    private(set) var palette = TermPalette.fallback
+    /// The theme's editor background, for what's around the code.
+    private(set) var editorBg: UInt32 = 0x0000AA
+
+    /// The link once connected: a drop is retried on `backoff`, then given
+    /// up on until the user asks (`LinkBanner` shows it).
+    enum Link: Equatable {
+        case up
+        /// Attempt `attempt` of `backoff.count`, `wait` seconds away (0:
+        /// under way), after `reason`.
+        case retrying(attempt: Int, wait: Int, reason: String)
+        case down(String)
+    }
+
+    /// Seconds before each reconnect attempt.
+    var backoff = [0, 1, 4, 10]
+    /// A key in PEM to log in with instead of the phone's (tests).
+    var softwareKeyPEM: String?
+    @Published private(set) var link: Link = .up
+    /// Bumped by every connect, so what holds a channel of its own (a
+    /// terminal) opens it again on the new connection.
+    @Published private(set) var generation = 0
+    private var retry: Task<Void, Never>?
+    private var heartbeat: Task<Void, Never>?
+    private var lastReason = ""
+
+    private enum OpenError: LocalizedError {
+        case version(String)
+        var errorDescription: String? { if case .version(let s) = self { return s }; return nil }
+    }
+
+    init(host: MacHost) {
+        self.host = host
+        NotificationCenter.default.addObserver(
+            forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            // Back from the background, the connection may well be gone:
+            // find out now rather than at the next heartbeat.
+            Task { @MainActor in self?.check() }
+        }
+    }
+
+    func connect() async {
+        state = .connecting
+        do {
+            try await open()
+            state = .ready
+        } catch SSHError.unknownHostKey(let key) {
+            state = .trust(key)
+        } catch {
+            state = .failed(error.localizedDescription)
+        }
+    }
+
+    /// An SSH connection and `tk --remote` on it, made the current ones.
+    private func open() async throws {
+        let ssh = try await SSHConnection.connect(host, softwareKeyPEM: softwareKeyPEM)
+        let remote: RemoteClient
+        let hello: Hello
+        do {
+            remote = try await RemoteClient.open(ssh)
+            hello = try await remote.hello()
+        } catch {
+            ssh.close()
+            throw error
+        }
+        guard hello.protocol == RemoteClient.protocolVersion else {
+            remote.close()
+            ssh.close()
+            throw OpenError.version(hello.protocol < RemoteClient.protocolVersion
+                ? "TurboKod on the Mac is older than this app: update it and relaunch it."
+                : "TurboKod on the Mac is newer than this app: update the app.")
+        }
+        if let t = try? await remote.request("theme", as: Theme.self), let ansi = t.ansi, ansi.count == 16 {
+            palette = TermPalette(ansi: ansi.map { UInt32($0) }, fg: UInt32(t.paneFg ?? 0xAAAAAA),
+                                  bg: UInt32(t.paneBg ?? 0))
+            if let all = t.palette, all.count == 256 {
+                EditorCore.shared.setPalette(all.map { UInt32($0) })
+            }
+            editorBg = UInt32(t.editorBg ?? 0x0000AA)
+        }
+        remote.onClose = { [weak self, weak remote] in
+            guard let self, let remote, self.remote === remote else { return }
+            self.dropped(remote.closeReason)
+        }
+        self.ssh?.close()
+        self.ssh = ssh
+        self.remote = remote
+        self.hello = hello
+        link = .up
+        generation += 1
+        startHeartbeat()
+    }
+
+    /// The link went down: start retrying, unless that's under way.
+    private func dropped(_ reason: String) {
+        guard case .ready = state, retry == nil else { return }
+        heartbeat?.cancel()
+        heartbeat = nil
+        let r = remote
+        remote = nil
+        r?.close()
+        ssh?.close()
+        ssh = nil
+        retry = Task { await retryLoop(reason) }
+    }
+
+    /// Try again after giving up (the banner's button).
+    func reconnect() {
+        guard retry == nil, case .down = link else { return }
+        retry = Task { await retryLoop(lastReason) }
+    }
+
+    private func retryLoop(_ first: String) async {
+        var reason = first
+        defer { retry = nil }
+        for (i, delay) in backoff.enumerated() {
+            for left in stride(from: delay, to: 0, by: -1) {
+                link = .retrying(attempt: i + 1, wait: left, reason: reason)
+                try? await Task.sleep(for: .seconds(1))
+            }
+            link = .retrying(attempt: i + 1, wait: 0, reason: reason)
+            do {
+                try await open()
+                return
+            } catch SSHError.hostKeyChanged(let key) {
+                // Not something to retry past.
+                reason = SSHError.hostKeyChanged(key).localizedDescription
+                break
+            } catch {
+                reason = error.localizedDescription
+            }
+        }
+        lastReason = reason
+        link = .down(reason)
+    }
+
+    /// A `hello` every 10 s: a network that went away silently leaves
+    /// requests hanging rather than failing, so silence is a drop too.
+    private func startHeartbeat() {
+        heartbeat?.cancel()
+        heartbeat = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(10))
+                guard !Task.isCancelled else { return }
+                self?.check()
+            }
+        }
+    }
+
+    /// Whether the Mac still answers, within 5 s; a drop if not.
+    private func check() {
+        guard case .ready = state, link == .up, let remote else { return }
+        Task {
+            let ok = await Self.answers(remote, within: 5)
+            if !ok && self.remote === remote { dropped("The Mac stopped answering.") }
+        }
+    }
+
+    private static func answers(_ remote: RemoteClient, within seconds: Double) async -> Bool {
+        await withCheckedContinuation { cont in
+            var done = false
+            func finish(_ ok: Bool) {
+                if done { return }
+                done = true
+                cont.resume(returning: ok)
+            }
+            Task { @MainActor in finish((try? await remote.hello()) != nil) }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(seconds))
+                finish(false)
+            }
+        }
+    }
+
+    func trust(_ key: String) async {
+        KnownHosts.set(host.hostPort, key)
+        await connect()
+    }
+
+    private struct Theme: Decodable {
+        var ansi: [Int]?
+        var paneFg: Int?
+        var paneBg: Int?
+        var editorBg: Int?
+        var palette: [Int]?
+    }
+}

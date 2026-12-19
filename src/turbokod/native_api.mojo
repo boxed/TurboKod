@@ -56,6 +56,7 @@ from turbokod.debug_pane import (
     PANE_ROW_BLANK, PANE_ROW_FRAME, PANE_ROW_HEADER, PANE_ROW_VARIABLE,
 )
 from turbokod.file_tree import FileTree
+from turbokod.remote_api import remote_close, remote_listen, remote_poll
 from turbokod.colors import (
     Attr, BG_TRUECOLOR, EDITOR_BG, EDITOR_FG, FG_TRUECOLOR,
 )
@@ -441,6 +442,47 @@ def tk_pty_wake_install(callback: Int) abi("C"):
 def tk_pty_wake_ack() abi("C"):
     """The host is about to tick: the next output wakes it again."""
     _ = external_call["tk_pty_ack_wake", Int32]()
+
+
+@export
+def tk_remote_listen(callback: Int) abi("C") -> Int32:
+    """Start answering remote clients (``tk --remote``, the iOS app; see
+    docs/remote.md) on ``~/.config/turbokod/remote/remote.sock``. The
+    shim calls ``callback`` (a ``void (*)(void)``, on a thread of its own)
+    when a request arrives; the host then calls ``tk_remote_poll`` on its
+    own thread. 0 when listening, -2 when another TurboKod already
+    answers there, -1 on failure."""
+    return Int32(remote_listen(callback))
+
+
+@export
+def tk_remote_poll(handles_ptr: Int, n: Int) abi("C") -> Int:
+    """Answer every queued remote request. ``handles_ptr`` points at the
+    ``n`` Desktop handles the host holds — every window, hidden task
+    windows included — since the answers are about all of them. Returns
+    how many requests were answered."""
+    var desks = List[Int]()
+    var hp = Pointer[Int, MutUntrackedOrigin](unsafe_from_address=handles_ptr)
+    for i in range(n):
+        var h = hp[unsafe_offset=i]
+        if h != 0:
+            desks.append(h)
+    return remote_poll(desks)
+
+
+@export
+def tk_remote_close() abi("C"):
+    """The host is quitting: remove the socket, so ``tk --remote`` says
+    TurboKod isn't running instead of hanging on a dead listener."""
+    remote_close()
+
+
+@export
+def tk_remote_take_open(buf: Int, cap: Int) abi("C") -> Int:
+    """The next path a remote client asked to open (``open_project``) into
+    ``buf``: its length, or -1 when there is none. The host calls it after
+    ``tk_remote_poll`` and opens each one as it opens ``tk <path>``."""
+    return external_call["tk_rsock_take_open", Int](buf, cap)
 
 
 @export

@@ -48,6 +48,7 @@ from .events import (
 )
 from .geometry import Point, Rect
 from .program_status import ProgramState, ProgramStatus
+from .task_registry import TaskClaude
 from .output_links import LinkLatch, OutputLink
 from .painter import Painter
 from .posix import getenv_value, monotonic_ms
@@ -631,6 +632,25 @@ struct TerminalPane(Copyable, Movable):
     def claude_state(self) -> ClaudeState:
         """What this pane shows of Claude Code (per the last ``tick``)."""
         return self._claude_title_state
+
+    def task_claude(self) -> TaskClaude:
+        """What this pane's Claude is doing, for a task's state: from its
+        status reports (OSC 7501) when it sends them — which tell blocked
+        and failed apart — else from its title."""
+        if self.status.present() and self.status.is_claude():
+            if self.status.state == ProgramState.blocked:
+                return TaskClaude.blocked
+            if self.status.state == ProgramState.error:
+                return TaskClaude.failed
+            if self.status.state == ProgramState.working:
+                return TaskClaude.working
+            return TaskClaude.idle
+        var st = self._claude_title_state
+        if st == CLAUDE_WORKING:
+            return TaskClaude.working
+        if st != CLAUDE_NONE:
+            return TaskClaude.idle
+        return TaskClaude.none
 
     def claude_running(self) -> Bool:
         """Claude Code is on screen in this pane (per the last ``tick``)."""

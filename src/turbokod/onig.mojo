@@ -10,9 +10,11 @@ Linker-side, ``run.sh`` passes ``-Xlinker -lonig`` and the matching
 ``-L`` (the pixi env's ``lib/`` directory). At runtime, the same
 script exports ``DYLD/LD_LIBRARY_PATH`` so the dylib resolves. The
 two libonig globals we need (``OnigEncodingUTF8`` and
-``OnigSyntaxRuby``) are fetched via ``dlsym(RTLD_DEFAULT, ...)``
-because ``external_call`` only addresses *functions* — it can't take
-the address of an external variable directly.
+``OnigSyntaxRuby``) come from the shim (``tk_onig_encoding_utf8`` /
+``tk_onig_syntax_ruby``) because ``external_call`` only addresses
+*functions* — it can't take the address of an external variable
+directly. Not ``dlsym``: a statically linked libonig (the iOS app's,
+``app/ios/core``) keeps only the globals something references.
 
 Lifecycle:
 * ``OnigRegex(pattern)`` calls ``onig_init`` lazily (idempotent in
@@ -25,15 +27,11 @@ What this *doesn't* do (deliberately, for now):
 * Expose match captures past group 0. The TextMate runtime will
   need them; we'll add a ``match.group(i)`` API when we get there.
 * Support encodings other than UTF-8.
-* Cache the dlsym lookups in a module-level var — Mojo doesn't yet
-  permit module-level mutable globals. The lookups are cheap (one
-  hash probe each) and only fire once per ``OnigRegex`` construction.
 """
 
 from std.collections.list import List
 from std.collections.optional import Optional
 from std.ffi import external_call
-from std.sys.info import CompilationTarget
 
 
 # Option flags for ``onig_search``. Values mirror the chain of
@@ -50,51 +48,24 @@ comptime ONIG_OPTION_NONE: Int = 0
 comptime ONIG_OPTION_NOT_BEGIN_POSITION: Int = 1 << 24
 
 
-def _rtld_default() -> Int:
-    """``RTLD_DEFAULT`` is one of those values the C preprocessor hides
-    behind a cast. macOS defines it as ``((void*)-2)``; Linux as
-    ``((void*)0)``. We pass it as a plain ``Int`` to ``dlsym``; the
-    kernel doesn't care about the type, just the bit pattern."""
-    comptime if CompilationTarget.is_macos():
-        return -2
-    else:
-        return 0
-
-
 def _resolve_enc() raises -> Int:
-    """Resolve ``OnigEncodingUTF8`` via ``dlsym``. Also runs
-    ``onig_init`` (documented as idempotent in libonig) so callers
-    don't have to remember a separate init step.
-
-    Two single-return functions instead of one ``Tuple``-returning
-    one because the per-call cost is two cheap dlsym hash probes,
-    so the abstraction isn't worth carrying.
-    """
+    """``ONIG_ENCODING_UTF8``. Also runs ``onig_init`` (documented as
+    idempotent in libonig) so callers don't have to remember a separate
+    init step."""
     var rc = external_call["onig_init", Int32]()
     if rc != 0:
         raise Error("onig_init failed: " + String(rc))
-    var name_enc = String("OnigEncodingUTF8\0")
-    var enc = external_call["dlsym", Int](
-        _rtld_default(), name_enc.unsafe_ptr(),
-    )
-    if enc == 0:
-        raise Error("dlsym failed for OnigEncodingUTF8")
-    return enc
+    return external_call["tk_onig_encoding_utf8", Int]()
 
 
 def _resolve_syntax() raises -> Int:
-    var name_syn = String("OnigSyntaxRuby\0")
-    var syn = external_call["dlsym", Int](
-        _rtld_default(), name_syn.unsafe_ptr(),
-    )
-    if syn == 0:
-        raise Error("dlsym failed for OnigSyntaxRuby")
-    return syn
+    """``ONIG_SYNTAX_RUBY``."""
+    return external_call["tk_onig_syntax_ruby", Int]()
 
 
 def onig_global_init() raises:
     """Eagerly resolve libonig globals. Optional — ``OnigRegex.__init__``
-    calls this lazily — but exposed for callers that want the dlsym
+    calls this lazily — but exposed for callers that want an init
     error to surface at startup rather than the first regex compile."""
     _ = _resolve_enc()
     _ = _resolve_syntax()

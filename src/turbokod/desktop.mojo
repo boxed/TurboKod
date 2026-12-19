@@ -14724,22 +14724,7 @@ struct Desktop(Movable):
         working if any is mid-turn, idle if any is running."""
         var best = TaskClaude.none
         for i in range(len(self.terminal_panes)):
-            ref pane = self.terminal_panes[i]
-            var st = pane.claude_state()
-            var c = TaskClaude.none
-            if pane.status.present() and pane.status.is_claude():
-                if pane.status.state == ProgramState.blocked:
-                    c = TaskClaude.blocked
-                elif pane.status.state == ProgramState.error:
-                    c = TaskClaude.failed
-                elif pane.status.state == ProgramState.working:
-                    c = TaskClaude.working
-                else:
-                    c = TaskClaude.idle
-            elif st == CLAUDE_WORKING:
-                c = TaskClaude.working
-            elif st != CLAUDE_NONE:
-                c = TaskClaude.idle
+            var c = self.terminal_panes[i].task_claude()
             if c.urgency() > best.urgency():
                 best = c
         return best

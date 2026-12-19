@@ -22,6 +22,8 @@ use std::ffi::{c_char, c_int, c_long, c_uint, c_void, CStr};
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 
+mod remote;
+
 // --- Non-blocking write ---------------------------------------------------
 
 /// ``write(2)`` that returns 0 on EAGAIN/EWOULDBLOCK/EINTR instead of
@@ -770,6 +772,24 @@ pub extern "C" fn tk_listdir_done() {
 extern "C" {
     fn onig_free(reg: *mut c_void) -> c_int;
     fn onig_region_free(region: *mut c_void, free_self: c_int);
+    // Structs in libonig; only their addresses are wanted.
+    static OnigEncodingUTF8: u8;
+    static OnigSyntaxRuby: u8;
+}
+
+/// ``ONIG_ENCODING_UTF8``: the address of a libonig global, which Mojo's
+/// ``external_call`` can't take. A function rather than ``dlsym``, because
+/// a statically linked libonig (the iOS app's) only keeps the globals
+/// something references, and ``dlsym`` doesn't count.
+#[no_mangle]
+pub extern "C" fn tk_onig_encoding_utf8() -> *const c_void {
+    std::ptr::addr_of!(OnigEncodingUTF8) as *const c_void
+}
+
+/// ``ONIG_SYNTAX_RUBY``, as ``tk_onig_encoding_utf8``.
+#[no_mangle]
+pub extern "C" fn tk_onig_syntax_ruby() -> *const c_void {
+    std::ptr::addr_of!(OnigSyntaxRuby) as *const c_void
 }
 
 #[derive(Clone, Copy)]

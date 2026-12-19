@@ -3016,6 +3016,25 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
 
     /// A pty has output (main queue, from the wake callback), or the last
     /// tick left some behind.
+    /// A remote client asked something: answer from every window's Desktop,
+    /// ordered-out task windows included (docs/remote.md).
+    func remoteWake() {
+        // The windows' Desktops, then the menu bar's: with no window open
+        // it still answers what the Project menu lists.
+        var handles = views.map { $0.handle }.filter { $0 != 0 }
+        if chromeDesktop != 0 { handles.append(chromeDesktop) }
+        handles.withUnsafeBufferPointer { buf in
+            _ = tk_remote_poll(Int64(Int(bitPattern: buf.baseAddress)), Int64(buf.count))
+        }
+        // Projects a client asked to open, as `tk <path>` opens them.
+        var buf = [UInt8](repeating: 0, count: 4096)
+        while true {
+            let n = buf.withUnsafeMutableBufferPointer { tk_remote_take_open($0.baseAddress, 4096) }
+            if n < 0 { break }
+            openDroppedPath(String(decoding: buf[0..<Int(n)], as: UTF8.self))
+        }
+    }
+
     func ptyWake() {
         if ptyPollQueued { return }
         let frame = ptyBehind >= Self.ptyFloodTicks ? Self.ptyFloodFrame : Self.ptyFrame
@@ -3184,6 +3203,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         // callback runs on the core's watcher thread, so it only hands off.
         tk_pty_wake_install {
             DispatchQueue.main.async { AppController.shared?.ptyWake() }
+        }
+        // Remote clients (docs/remote.md): `tk --remote`, which the iOS app
+        // runs over SSH. Same hand-off as the pty wake.
+        if tk_remote_listen({
+            DispatchQueue.main.async { AppController.shared?.remoteWake() }
+        }) == -2 {
+            NSLog("[remote] another TurboKod already answers remote clients")
         }
         // Initialize the chrome Desktop before any session restore so its
         // menu snapshot is ready to drive NSApp.mainMenu the moment we
@@ -4105,11 +4131,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                 log("\(tkPath) exists and is not ours; leaving it alone")
                 return
             }
-            // Ours already — only rewrite if the bundle moved since last install.
-            let stored = (try? String(contentsOfFile: markerPath, encoding: .utf8))?
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            if stored == bundlePath { return }
-            log("bundle path changed (\(stored ?? "?") -> \(bundlePath)); re-pointing tk")
+            // Ours already — rewrite it when this version generates something
+            // else: the bundle moved, or the script learned something new
+            // (`--remote`).
+            if existing == Self.tkScript(bundlePath: bundlePath) { return }
+            log("tk is out of date; rewriting it for \(bundlePath)")
         }
 
         do {
@@ -4161,6 +4187,17 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             APP_BUNDLE="$found"
             TUI="$APP_BUNDLE/Contents/MacOS/tk-tui"
           fi
+        fi
+
+        # `tk --remote`: relay stdin / stdout to the running app's remote
+        # socket (docs/remote.md) — how the iOS app talks to it over SSH.
+        if [ "${1:-}" = "--remote" ]; then
+          sock="$HOME/.config/turbokod/remote/remote.sock"
+          if [ -S "$sock" ] && /usr/bin/nc -U "$sock"; then
+            exit 0
+          fi
+          echo '{"id":-1,"ok":false,"error":"TurboKod is not running"}'
+          exit 3
         fi
 
         # Strip a --tui flag (force the terminal frontend); collect the rest.
@@ -4936,6 +4973,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         // static terminators — without this explicit call a process
         // running in the Run pane would survive Cmd+Q.
         tk_terminate_all()
+        tk_remote_close()
     }
 
     // MARK: app-level session (which windows + their projects)

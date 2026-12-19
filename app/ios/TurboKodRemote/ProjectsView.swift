@@ -1,0 +1,464 @@
+import SwiftUI
+
+/// What a task's Claude is doing, as the Mac's Tasks panel says it.
+struct ClaudeBadge: View {
+    let claude: String?
+
+    var body: some View {
+        switch claude {
+        case "working": Label("working", systemImage: "ellipsis").foregroundStyle(.blue)
+        case "blocked": Label("needs you", systemImage: "exclamationmark.circle.fill").foregroundStyle(.red)
+        case "failed": Label("failed", systemImage: "xmark.octagon").foregroundStyle(.orange)
+        case "idle": Label("waiting", systemImage: "checkmark.circle").foregroundStyle(.green)
+        default: EmptyView()
+        }
+    }
+}
+
+private struct WorkBadges: View {
+    let dirty: Bool
+    let unpushed: Int
+    let unseen: Int
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if unseen > 0 { Image(systemName: "bell.fill").foregroundStyle(.yellow) }
+            if dirty { Text("*").bold() }
+            if unpushed > 0 { Text("↑\(unpushed)") }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+    }
+}
+
+/// Refresh `body` every few seconds while on screen: what Claude is doing
+/// changes under us.
+private func poll(every seconds: Double, _ body: @escaping () async -> Void) async {
+    while !Task.isCancelled {
+        await body()
+        try? await Task.sleep(for: .seconds(seconds))
+    }
+}
+
+/// A repository: its main checkout is the `group` every task of it names.
+struct RepoInfo: Hashable {
+    var group: String
+    var name: String { (group as NSString).lastPathComponent }
+}
+
+/// Which of several Claude states a repository shows: the one that most
+/// wants the user (`TaskClaude.urgency` on the Mac).
+func mostUrgent(_ states: [String?]) -> String? {
+    let order = ["none", "idle", "working", "failed", "blocked"]
+    return states.compactMap { $0 }.max { (order.firstIndex(of: $0) ?? 0) < (order.firstIndex(of: $1) ?? 0) }
+}
+
+extension TaskInfo {
+    /// The task as a project to open, when a window has it (`live`).
+    func project(group: String) -> ProjectInfo {
+        ProjectInfo(root: path, name: name, group: group, claude: claude ?? "none",
+                    unseen: unseen ?? 0, dirty: dirty ?? false, unpushed: unpushed ?? 0, editors: 0)
+    }
+}
+
+/// The task's row: its name, what its Claude is doing and its unsaved /
+/// unpushed work; a task no window has open is grayed out and can't be
+/// opened from here.
+private struct TaskRow: View {
+    let task: TaskInfo
+    let current: Bool
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(task.name).foregroundStyle(task.live ? .primary : .secondary)
+                if task.main || !task.live {
+                    Text([task.main ? "main checkout" : nil, task.live ? nil : "not open"]
+                        .compactMap { $0 }.joined(separator: " · "))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            if current { Image(systemName: "checkmark").foregroundStyle(.secondary) }
+            Spacer()
+            ClaudeBadge(claude: task.claude).font(.caption)
+            WorkBadges(dirty: task.dirty ?? false, unpushed: task.unpushed ?? 0, unseen: task.unseen ?? 0)
+        }
+    }
+}
+
+/// The first screen: one row per repository, however many of its tasks
+/// are open (in the Mac app each open task is a window of its own).
+struct ProjectsView: View {
+    @ObservedObject var conn: Connection
+    @State private var projects: [ProjectInfo] = []
+    @State private var recent: [RecentProject] = []
+    @State private var error: String?
+    @State private var browsing = false
+    /// A project being opened on the Mac, until it shows up.
+    @State private var opening: String?
+    @State private var opened: ProjectInfo?
+
+    /// The open projects by repository, in the Mac's window order.
+    private var repos: [(repo: RepoInfo, open: [ProjectInfo])] {
+        var order: [String] = []
+        var by: [String: [ProjectInfo]] = [:]
+        for p in projects {
+            if by[p.group] == nil { order.append(p.group) }
+            by[p.group, default: []].append(p)
+        }
+        return order.map { (RepoInfo(group: $0), by[$0]!) }
+    }
+
+    var body: some View {
+        List {
+            if let error { Text(error).foregroundStyle(.red) }
+            Section("Open") {
+                if projects.isEmpty && error == nil {
+                    Text("No project is open in TurboKod.").foregroundStyle(.secondary)
+                }
+                ForEach(repos, id: \.repo) { entry in
+                    let open = entry.open
+                    let row = HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(entry.repo.name)
+                            let tasks = open.filter { $0.root != $0.group }.count
+                            if tasks > 0 {
+                                Text(tasks == 1 ? "1 task open" : "\(tasks) tasks open")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer()
+                        ClaudeBadge(claude: mostUrgent(open.map(\.claude))).font(.caption)
+                        WorkBadges(dirty: false, unpushed: 0, unseen: open.map(\.unseen).reduce(0, +))
+                    }
+                    // Only the main checkout open: straight to it.
+                    if open.count == 1, open[0].root == open[0].group {
+                        NavigationLink(value: open[0]) { row }
+                    } else {
+                        NavigationLink(value: entry.repo) { row }
+                    }
+                }
+            }
+            // The Mac's Project menu: what isn't open already opens there.
+            let closed = recent.filter { !$0.open }
+            if !closed.isEmpty {
+                Section("Recent") {
+                    ForEach(closed) { r in
+                        Button { open(r.root) } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(r.name).foregroundStyle(.primary)
+                                    Text(abbreviated(r.root)).font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if opening == r.root { ProgressView() }
+                            }
+                        }
+                        .disabled(opening != nil)
+                    }
+                }
+            }
+            Section {
+                Button { browsing = true } label: {
+                    Label("Open Project…", systemImage: "folder.badge.plus")
+                }
+                .disabled(opening != nil)
+                if let opening, !recent.contains(where: { $0.root == opening }) {
+                    HStack {
+                        Text("Opening \((opening as NSString).lastPathComponent)…")
+                        Spacer()
+                        ProgressView()
+                    }
+                }
+            }
+        }
+        .linkBanner(conn)
+        .refreshable { await load() }
+        .task { await poll(every: 3) { await load() } }
+        .sheet(isPresented: $browsing) {
+            FolderPicker(conn: conn) { path in
+                browsing = false
+                open(path)
+            }
+        }
+        .navigationDestination(item: $opened) { ProjectView(conn: conn, project: $0) }
+    }
+
+    /// `~/x` for a path in the home folder the Mac's projects share.
+    private func abbreviated(_ path: String) -> String {
+        let parts = path.split(separator: "/", omittingEmptySubsequences: false)
+        if parts.count > 3, parts[1] == "Users" {
+            return "~/" + parts[3...].joined(separator: "/")
+        }
+        return path
+    }
+
+    /// Open `path` on the Mac, wait for its window, and go to it.
+    private func open(_ path: String) {
+        guard let remote = conn.remote else { return }
+        opening = path
+        Task {
+            defer { opening = nil }
+            do {
+                let root = try await remote.openProject(path)
+                opening = root
+                for _ in 0..<40 {
+                    let list = try await remote.projects()
+                    projects = list
+                    if let p = list.first(where: { $0.root == root }) {
+                        opened = p
+                        return
+                    }
+                    try await Task.sleep(for: .milliseconds(250))
+                }
+                error = "TurboKod didn't open \((root as NSString).lastPathComponent)."
+            } catch {
+                if conn.link == .up { self.error = error.localizedDescription }
+            }
+        }
+    }
+
+    private func load() async {
+        guard let remote = conn.remote else { return }
+        do {
+            async let p = remote.projects()
+            async let r = remote.recentProjects()
+            (projects, recent) = try await (p, r)
+            error = nil
+        } catch {
+            if conn.link == .up { self.error = error.localizedDescription }
+        }
+    }
+}
+
+/// Folders on the Mac, from its home folder, to open one as a project.
+struct FolderPicker: View {
+    @ObservedObject var conn: Connection
+    let pick: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            FolderView(conn: conn, dir: "", pick: pick)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                }
+                .navigationDestination(for: String.self) { FolderView(conn: conn, dir: $0, pick: pick) }
+        }
+    }
+}
+
+struct FolderView: View {
+    @ObservedObject var conn: Connection
+    /// Empty: the home folder.
+    let dir: String
+    let pick: (String) -> Void
+    @State private var folder: Folder?
+    @State private var error: String?
+
+    var body: some View {
+        List {
+            if let error { Text(error).foregroundStyle(.red) }
+            if let folder {
+                if folder.entries.isEmpty {
+                    Text("No folders here.").foregroundStyle(.secondary)
+                }
+                ForEach(folder.entries) { e in
+                    let path = (folder.dir as NSString).appendingPathComponent(e.name)
+                    NavigationLink(value: path) {
+                        HStack {
+                            Label(e.name, systemImage: e.git ? "folder.fill.badge.gearshape" : "folder")
+                            Spacer()
+                            // A checkout is most likely what's wanted: open
+                            // it from the row.
+                            if e.git {
+                                Button("Open") { pick(path) }
+                                    .buttonStyle(.borderless)
+                            }
+                        }
+                    }
+                }
+            } else if error == nil {
+                ProgressView()
+            }
+        }
+        .linkBanner(conn)
+        .navigationTitle(folder.map { ($0.dir as NSString).lastPathComponent } ?? "")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if let folder {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Open") { pick(folder.dir) }
+                }
+            }
+        }
+        .task {
+            guard let remote = conn.remote else { return }
+            do {
+                folder = try await remote.browse(dir)
+            } catch {
+                if conn.link == .up { self.error = error.localizedDescription }
+            }
+        }
+    }
+}
+
+/// A repository's tasks: the main checkout and every worktree.
+struct RepoView: View {
+    @ObservedObject var conn: Connection
+    let repo: RepoInfo
+    @State private var tasks: [TaskInfo] = []
+    @State private var error: String?
+
+    var body: some View {
+        List {
+            if let error { Text(error).foregroundStyle(.red) }
+            ForEach(tasks) { t in
+                if t.live {
+                    NavigationLink(value: t.project(group: repo.group)) { TaskRow(task: t, current: false) }
+                } else {
+                    TaskRow(task: t, current: false)
+                }
+            }
+        }
+        .linkBanner(conn)
+        .navigationTitle(repo.name)
+        .refreshable { await load() }
+        .task { await poll(every: 3) { await load() } }
+    }
+
+    private func load() async {
+        guard let remote = conn.remote else { return }
+        do {
+            tasks = try await remote.tasks(group: repo.group)
+            error = nil
+        } catch {
+            if conn.link == .up { self.error = error.localizedDescription }
+        }
+    }
+}
+
+struct ProjectView: View {
+    @ObservedObject var conn: Connection
+    let project: ProjectInfo
+    @State private var terminals: [TerminalInfo] = []
+    @State private var editors: [EditorInfo] = []
+    @State private var tasks: [TaskInfo] = []
+    @State private var error: String?
+
+    var body: some View {
+        List {
+            if let error { Text(error).foregroundStyle(.red) }
+            Section("Terminals") {
+                if terminals.isEmpty {
+                    Text("No terminals. Only tmux-backed panes can be reached (Settings ▸ Terminal ▸ tmux on the Mac).")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                ForEach(terminals) { t in
+                    NavigationLink {
+                        TerminalScreen(conn: conn, terminal: t)
+                            .ignoresSafeArea(.keyboard)
+                            .linkBanner(conn)
+                            .navigationTitle(t.kind)
+                            .navigationBarTitleDisplayMode(.inline)
+                    } label: {
+                        HStack {
+                            Image(systemName: t.kind == "claude" ? "sparkles" : "terminal")
+                            VStack(alignment: .leading) {
+                                Text(t.kind)
+                                Text(t.session).font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            ClaudeBadge(claude: t.claude).font(.caption)
+                        }
+                    }
+                }
+            }
+            Section("Open files") {
+                ForEach(editors) { e in
+                    NavigationLink {
+                        CodeScreen(conn: conn, project: project.root, path: e.path, row: e.row)
+                    } label: {
+                        HStack {
+                            Text(relative(e.path))
+                            if e.dirty { Text("*").bold() }
+                            Spacer()
+                            if e.focused { Image(systemName: "eye").foregroundStyle(.secondary) }
+                        }
+                    }
+                }
+                NavigationLink("Browse…") {
+                    DirectoryView(conn: conn, project: project.root, dir: "")
+                }
+            }
+            if tasks.count > 1 {
+                Section("Tasks") {
+                    ForEach(tasks) { t in
+                        if t.live && t.path != project.root {
+                            NavigationLink(value: t.project(group: project.group)) {
+                                TaskRow(task: t, current: false)
+                            }
+                        } else {
+                            TaskRow(task: t, current: t.path == project.root)
+                        }
+                    }
+                }
+            }
+        }
+        .linkBanner(conn)
+        .navigationTitle(project.name)
+        .refreshable { await load() }
+        .task { await poll(every: 3) { await load() } }
+    }
+
+    private func relative(_ path: String) -> String {
+        path.hasPrefix(project.root + "/") ? String(path.dropFirst(project.root.count + 1)) : path
+    }
+
+    private func load() async {
+        guard let remote = conn.remote else { return }
+        do {
+            async let t = remote.terminals(project: project.root)
+            async let e = remote.editors(project: project.root)
+            async let k = remote.tasks(group: project.group)
+            (terminals, editors, tasks) = try await (t, e, k)
+            error = nil
+        } catch {
+            if conn.link == .up { self.error = error.localizedDescription }
+        }
+    }
+}
+
+struct DirectoryView: View {
+    @ObservedObject var conn: Connection
+    let project: String
+    let dir: String
+    @State private var entries: [Entry] = []
+    @State private var error: String?
+
+    var body: some View {
+        List {
+            if let error { Text(error).foregroundStyle(.red) }
+            ForEach(entries) { e in
+                let path = dir.isEmpty ? e.name : dir + "/" + e.name
+                NavigationLink {
+                    if e.dir {
+                        DirectoryView(conn: conn, project: project, dir: path)
+                    } else {
+                        CodeScreen(conn: conn, project: project, path: path, row: 0)
+                    }
+                } label: {
+                    Label(e.name, systemImage: e.dir ? "folder" : "doc.text")
+                }
+            }
+        }
+        .linkBanner(conn)
+        .navigationTitle(dir.isEmpty ? (project as NSString).lastPathComponent : (dir as NSString).lastPathComponent)
+        .task {
+            guard let remote = conn.remote else { return }
+            do { entries = try await remote.ls(project: project, dir: dir) } catch {
+                if conn.link == .up { self.error = error.localizedDescription }
+            }
+        }
+    }
+}

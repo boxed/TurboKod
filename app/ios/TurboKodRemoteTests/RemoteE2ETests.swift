@@ -1,0 +1,220 @@
+import UIKit
+import XCTest
+import CryptoKit
+@testable import TurboKod
+
+/// The phone's whole stack against a scratch Mac (tmp/ios_e2e/host.py): a
+/// user-level sshd, `tk --remote` in a scratch HOME, a headless TurboKod
+/// answering it and a tmux session tagged as the project's.
+@MainActor
+final class RemoteE2ETests: XCTestCase {
+    struct ThemeColors: Decodable {
+        var ansi: [Int]
+        var paneFg: Int
+        var paneBg: Int
+        var editorBg: Int
+        var palette: [Int]
+    }
+
+    func palette(_ t: ThemeColors) -> TermPalette {
+        TermPalette(ansi: t.ansi.map { UInt32($0) }, fg: UInt32(t.paneFg), bg: UInt32(t.paneBg))
+    }
+
+    /// Render `view` to a PNG in the simulator's temp dir, for a person to
+    /// look at; its path goes to the log.
+    func snapshot(_ view: UIView, _ name: String) throws {
+        let image = UIGraphicsImageRenderer(bounds: view.bounds).image { ctx in
+            view.layer.render(in: ctx.cgContext)
+        }
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tk-e2e")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = dir.appendingPathComponent(name + ".png")
+        try image.pngData()!.write(to: url)
+        print("SNAPSHOT \(url.path)")
+    }
+
+    func testAgainstScratchMac() async throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let pem = env["TK_E2E_KEY"], let hostKey = env["TK_E2E_HOSTKEY"],
+              let project = env["TK_E2E_PROJECT"], let user = env["TK_E2E_USER"] else {
+            throw XCTSkip("no scratch Mac (TK_E2E_* unset)")
+        }
+        let host = MacHost(name: "e2e", hostname: "127.0.0.1", port: 2222, user: user)
+
+        // An unknown host key is refused by name, for the user to decide.
+        UserDefaults.standard.removeObject(forKey: "knownHosts")
+        do {
+            _ = try await SSHConnection.connect(host, softwareKeyPEM: pem)
+            XCTFail("connected to an unknown host")
+        } catch SSHError.unknownHostKey(let presented) {
+            XCTAssertEqual(presented.split(separator: " ").prefix(2), hostKey.split(separator: " ").prefix(2))
+        }
+        KnownHosts.set(host.hostPort, hostKey)
+
+        let ssh = try await SSHConnection.connect(host, softwareKeyPEM: pem)
+        let remote = try await RemoteClient.open(ssh)
+        let hello = try await remote.hello()
+        XCTAssertEqual(hello.app, "turbokod")
+        XCTAssertEqual(hello.protocol, 2)
+
+        let projects = try await remote.projects()
+        XCTAssertEqual(projects.map(\.root), [project])
+
+        // Requests in flight together are answered each to its own.
+        async let entries = remote.ls(project: project, dir: "")
+        async let text = remote.read(project: project, path: "hello.py")
+        let (ls, file) = try await (entries, text)
+        XCTAssertEqual(ls.map(\.name), ["hello.py"])
+        XCTAssertTrue(file.text.hasPrefix("def hi(name):\n"), file.text)
+        XCTAssertTrue(file.text.contains("# ä ✓"))
+        XCTAssertFalse(file.open)
+        // The phone's own editor shows it, in the Mac's theme (as
+        // `Connection.connect` sets it).
+        let theme = try await remote.request("theme", as: ThemeColors.self)
+        XCTAssertEqual(theme.palette.count, 256)
+        EditorCore.shared.setPalette(theme.palette.map { UInt32($0) })
+        let doc = EditorDoc(text: file.text, path: file.path)
+        doc.setView(file.view, wrap: true)
+        doc.layout(cols: 40)
+        XCTAssertGreaterThanOrEqual(doc.rows, 2)
+
+        // The Mac's Project menu, its folders, and opening a project there.
+        let recent = try await remote.recentProjects()
+        XCTAssertTrue(recent.contains { $0.root == project && $0.open }, "\(recent)")
+        let other = env["TK_E2E_OTHER"]!
+        let home = try await remote.browse("")
+        XCTAssertTrue(home.entries.contains { $0.name == "Code" }, "\(home.entries)")
+        let code = try await remote.browse((home.dir as NSString).appendingPathComponent("Code"))
+        XCTAssertEqual(code.entries.map(\.name), ["other"])
+        XCTAssertTrue(code.entries[0].git)
+        let openedRoot = try await remote.openProject(other)
+        XCTAssertEqual(openedRoot, other)
+        var openedOther = false
+        for _ in 0..<40 where !openedOther {
+            openedOther = try await remote.projects().contains { $0.root == other }
+            if !openedOther { try await Task.sleep(for: .milliseconds(100)) }
+        }
+        XCTAssertTrue(openedOther, "the Mac opened the project")
+
+        do {
+            _ = try await remote.read(project: "/nope", path: "x")
+            XCTFail("read of a project that isn't open")
+        } catch RemoteError.answer(let message) {
+            XCTAssertTrue(message.contains("not open"), message)
+        }
+
+        let terms = try await remote.terminals(project: project)
+        XCTAssertEqual(terms.map(\.session), ["proj-shell"])
+
+        // The terminal: a tmux client on a pty, through the Mac's emulator,
+        // drawn by the canvas the app shows it in.
+        let canvas = TerminalCanvas(frame: CGRect(x: 0, y: 0, width: 390, height: 300))
+        canvas.palette = palette(try await remote.request("theme", as: ThemeColors.self))
+        canvas.layoutIfNeeded()
+        let vt = canvas.vt
+        var session: SSHSession?
+        session = try await ssh.exec(
+            "exec \(shq(hello.tmux)) -u -S \(shq(hello.tmuxSocket)) attach -t \(shq("=proj-shell"))",
+            pty: .init(cols: vt.cols, rows: vt.rows),
+            onData: { bytes in canvas.feed(bytes) },
+            onExit: { _ in })
+        canvas.send = { session?.write($0) }
+        func screen() -> String {
+            let (cols, _, cells) = vt.cells()
+            return stride(from: 0, to: cells.count, by: cols).map { start in
+                cells[start..<start + cols].map { $0.text.isEmpty ? " " : $0.text }.joined()
+            }.joined(separator: "\n")
+        }
+        func waitFor(_ needle: String, count: Int = 1) async throws {
+            for _ in 0..<100 {
+                if screen().components(separatedBy: needle).count - 1 >= count { return }
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            XCTFail("never saw \(needle) ×\(count) on:\n\(screen())")
+        }
+        try await Task.sleep(for: .milliseconds(500))
+        // Output that only the program can produce (the typed line has the
+        // sum, not its value), and that differs per run: tmux keeps the
+        // screen of the last one.
+        let n = Int.random(in: 100_000...999_999)
+        canvas.insertText("clear; printf '\\033[1;31mred\\033[0m ä ✓ 漢字 v%s\\n' $((\(n)+1))\n")
+        try await waitFor("v\(n + 1)")
+        try await Task.sleep(for: .milliseconds(200))
+        try snapshot(canvas, "terminal")
+        // A resize reaches tmux (it redraws at the new width).
+        canvas.frame = CGRect(x: 0, y: 0, width: 300, height: 240)
+        canvas.layoutIfNeeded()
+        session?.resize(cols: vt.cols, rows: vt.rows)
+        try await Task.sleep(for: .milliseconds(500))
+        try await waitFor("v\(n + 1)")
+
+        // The code view, drawn.
+        let grid = CodeGridView()
+        grid.frame = CGRect(x: 0, y: 0, width: 390, height: 160)
+        grid.backgroundColor = UIColor(rgb: UInt32(theme.editorBg))
+        grid.show(doc, view: file.view, wrap: true, line: 0)
+        grid.layoutIfNeeded()
+        try snapshot(grid, "code")
+
+        session?.close()
+        remote.close()
+        ssh.close()
+    }
+
+    /// The link's reconnects: a dropped connection is retried on the
+    /// backoff and comes back; attempts that keep failing give up with the
+    /// reason; a changed host key gives up at once; Reconnect tries again.
+    func testReconnectsThenGivesUp() async throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let pem = env["TK_E2E_KEY"], let hostKey = env["TK_E2E_HOSTKEY"],
+              let user = env["TK_E2E_USER"] else {
+            throw XCTSkip("no scratch Mac (TK_E2E_* unset)")
+        }
+        let host = MacHost(name: "e2e", hostname: "127.0.0.1", port: 2222, user: user)
+        KnownHosts.set(host.hostPort, hostKey)
+        let conn = Connection(host: host)
+        conn.softwareKeyPEM = pem
+        conn.backoff = [0, 0, 0, 0]
+        await conn.connect()
+        guard case .ready = conn.state else { return XCTFail("\(conn.state)") }
+        XCTAssertEqual(conn.link, .up)
+        XCTAssertEqual(conn.generation, 1)
+        var seen: [Connection.Link] = []
+        let watch = conn.$link.sink { seen.append($0) }
+        defer { watch.cancel() }
+
+        func waitFor(_ what: String, _ done: () -> Bool) async throws {
+            for _ in 0..<100 where !done() { try await Task.sleep(for: .milliseconds(100)) }
+            XCTAssertTrue(done(), what)
+        }
+
+        // The connection drops under it: back on the first attempt.
+        conn.ssh?.close()
+        try await waitFor("reconnected") { conn.generation == 2 && conn.link == .up }
+        XCTAssertTrue(seen.contains { if case .retrying(1, 0, _) = $0 { return true }; return false }, "\(seen)")
+        _ = try await conn.remote?.projects()
+
+        // A key the Mac refuses: every attempt fails, then it gives up.
+        seen = []
+        conn.softwareKeyPEM = P256.Signing.PrivateKey().pemRepresentation
+        conn.ssh?.close()
+        try await waitFor("gave up") { if case .down = conn.link { return true }; return false }
+        let attempts = Set(seen.compactMap { if case .retrying(let a, _, _) = $0 { return a }; return nil })
+        XCTAssertEqual(attempts, [1, 2, 3, 4])
+        if case .down(let reason) = conn.link { XCTAssertTrue(reason.contains("refused"), reason) }
+
+        // Reconnect, with the right key: up again.
+        conn.softwareKeyPEM = pem
+        conn.reconnect()
+        try await waitFor("reconnected by hand") { conn.link == .up && conn.generation == 3 }
+
+        // A changed host key isn't retried past.
+        seen = []
+        KnownHosts.set(host.hostPort, "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEXAMPLE")
+        conn.ssh?.close()
+        try await waitFor("gave up on the host key") { if case .down = conn.link { return true }; return false }
+        let tried = Set(seen.compactMap { if case .retrying(let a, _, _) = $0 { return a }; return nil })
+        XCTAssertEqual(tried, [1])
+        KnownHosts.set(host.hostPort, hostKey)
+    }
+}

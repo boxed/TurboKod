@@ -1,0 +1,474 @@
+"""What the running app tells a remote client (docs/remote.md).
+
+The iOS app reaches a Mac over SSH and runs ``tk --remote`` there, which
+relays its stdin / stdout to a unix socket the host listens on (the shim's
+``tk_rsock_*``). Each line it sends is a request, a JSON object with an
+``id`` and an ``op``; each line back is the answer, ``{"id", "ok",
+"result"}`` or ``{"id", "ok": false, "error"}``. The host hands the
+request to ``remote_respond`` together with every Desktop it holds (one
+per window, hidden task windows included), because the answers are about
+all of them: which projects are open, what their Claude sessions are
+doing, which tmux sessions their terminals are, what an open buffer
+holds right now.
+
+Terminals aren't relayed: tmux is already where they live, so the client
+attaches to the session itself over a second SSH channel. This only says
+which sessions are the project's.
+
+Read-only but for one thing: ``open_project`` asks the host to open a
+project window, as ``tk <path>`` does. Nothing here changes a Desktop. A
+file goes out as text; the phone highlights, wraps and paints it with its
+own build of the editor.
+"""
+
+from std.collections.list import List
+from std.collections.optional import Optional
+from std.ffi import external_call
+
+from .colors import (
+    EDITOR_BG, EDITOR_FG, PANE_BG, PANE_FG,
+)
+from .desktop import Desktop
+from .editor import Editor
+from .file_io import (
+    basename, join_path, list_directory_typed, parent_path, stat_file,
+)
+from .file_tree import list_project_dir
+from .json import (
+    JsonObjectWriter, JsonValue, encode_json, json_array, json_bool,
+    json_get_int, json_get_string, json_int, json_object, json_str,
+    parse_json,
+)
+from .posix import getenv_value, realpath_or_self, user_config_path
+from .project import load_project_gitignore
+from .stable_sort import stable_sort
+from .string_utils import starts_with
+from .task_registry import TaskClaude
+from .tmux_session import (
+    tmux_binary, tmux_kind, tmux_project_sessions, tmux_socket_path,
+)
+from .worktree import list_worktrees
+
+
+comptime REMOTE_PROTOCOL = 2
+"""Bumped when an answer changes shape in a way an older client would
+misread. Additions don't bump it: clients ignore keys they don't know."""
+
+comptime _MAX_READ_BYTES = 8_000_000
+"""A file bigger than this isn't sent: a phone has no use for it, and the
+host builds the answer on its main thread."""
+
+
+def remote_socket_path() -> String:
+    """``~/.config/turbokod/remote/remote.sock``; empty without ``$HOME``.
+    The directory is the user's alone (the shim makes it 0700), which is
+    what keeps anyone else off the socket. ``tk --remote`` finds it the
+    same way."""
+    var dir = user_config_path(String("remote"))
+    if len(dir.as_bytes()) == 0:
+        return String("")
+    return dir + String("/remote.sock")
+
+
+def _desk(h: Int) -> Pointer[Desktop, MutUntrackedOrigin]:
+    return Pointer[Desktop, MutUntrackedOrigin](unsafe_from_address=h)
+
+
+def _rgb(palette: List[UInt32], index: UInt8) -> Int:
+    return Int(palette[Int(index)])
+
+
+def _find_project(desks: List[Int], root: String) -> Int:
+    """The Desktop that has ``root`` open; 0 when none has."""
+    for i in range(len(desks)):
+        ref d = _desk(desks[i])[]
+        if d.project and d.project.value() == root:
+            return desks[i]
+    return 0
+
+
+def _summary(mut d: Desktop) -> JsonValue:
+    var root = d.project.value()
+    var o = json_object()
+    o.put(String("root"), json_str(root))
+    o.put(String("name"), json_str(basename(root)))
+    o.put(String("group"), json_str(d.task_group()))
+    o.put(String("claude"), json_str(d.task_claude().name()))
+    o.put(String("unseen"), json_int(d.attention_unseen()))
+    o.put(String("dirty"), json_bool(d._project_dirty))
+    o.put(String("unpushed"), json_int(d._project_unpushed))
+    var editors = 0
+    for i in range(len(d.windows.windows)):
+        if d.windows.windows[i].is_editor:
+            editors += 1
+    o.put(String("editors"), json_int(editors))
+    return o^
+
+
+def _projects(desks: List[Int]) -> JsonValue:
+    """Every open project, in the host's window order."""
+    var out = json_array()
+    for i in range(len(desks)):
+        ref d = _desk(desks[i])[]
+        if not d.project:
+            continue
+        out.append_owned(_summary(d))
+    return out^
+
+
+def _tasks(desks: List[Int], group: String) raises -> JsonValue:
+    """The worktrees of the repository whose main checkout is ``group``,
+    with what their Desktops publish when one has them open."""
+    var out = json_array()
+    var trees = list_worktrees(group)
+    for i in range(len(trees)):
+        ref t = trees[i]
+        if t.bare or t.prunable:
+            continue
+        var o = json_object()
+        o.put(String("path"), json_str(t.path))
+        o.put(String("name"), json_str(t.name()))
+        o.put(String("main"), json_bool(i == 0))
+        var h = _find_project(desks, t.path)
+        o.put(String("live"), json_bool(h != 0))
+        if h != 0:
+            ref d = _desk(h)[]
+            o.put(String("claude"), json_str(d.task_claude().name()))
+            o.put(String("unseen"), json_int(d.attention_unseen()))
+            o.put(String("dirty"), json_bool(d._project_dirty))
+            o.put(String("unpushed"), json_int(d._project_unpushed))
+        out.append_owned(o^)
+    return out^
+
+
+def _terminals(mut d: Desktop) -> JsonValue:
+    """The project's tmux sessions — what a client can attach to — with
+    what the pane showing each is doing, when one is."""
+    var root = d.project.value()
+    var out = json_array()
+    var sessions = tmux_project_sessions(root)
+    for i in range(len(sessions)):
+        ref s = sessions[i]
+        var o = json_object()
+        o.put(String("session"), json_str(s.name))
+        o.put(String("kind"), json_str(
+            tmux_kind(s.startup_command, s.run_target, s.tests),
+        ))
+        o.put(String("command"), json_str(s.startup_command))
+        o.put(String("run_target"), json_str(s.run_target))
+        o.put(String("tests"), json_bool(s.tests))
+        var claude = TaskClaude.none
+        var shown = False
+        for j in range(len(d.terminal_panes)):
+            ref pane = d.terminal_panes[j]
+            if pane.tmux_session == s.name:
+                shown = pane.visible
+                claude = pane.task_claude()
+                break
+        o.put(String("shown"), json_bool(shown))
+        o.put(String("claude"), json_str(claude.name()))
+        out.append_owned(o^)
+    return out^
+
+
+def _editors(mut d: Desktop) -> JsonValue:
+    """The open files, in window order, the focused one marked."""
+    var out = json_array()
+    for i in range(len(d.windows.windows)):
+        ref w = d.windows.windows[i]
+        if not w.is_editor:
+            continue
+        var o = json_object()
+        o.put(String("path"), json_str(w.editor.file_path))
+        o.put(String("dirty"), json_bool(w.editor.dirty))
+        o.put(String("row"), json_int(w.editor.selections[0].row))
+        o.put(String("col"), json_int(w.editor.selections[0].col))
+        o.put(String("focused"), json_bool(i == d.windows.focused))
+        out.append_owned(o^)
+    return out^
+
+
+def _resolve(root: String, path: String) -> String:
+    """``path`` made absolute against the project root."""
+    if len(path.as_bytes()) == 0:
+        return root
+    if starts_with(path, String("/")):
+        return path
+    return join_path(root, path)
+
+
+def _ls(root: String, dir: String) raises -> JsonValue:
+    """A directory of the project, as the file tree lists it."""
+    var path = _resolve(root, dir)
+    if not stat_file(path).is_dir():
+        raise Error("not a directory: " + path)
+    var names = List[String]()
+    var is_dirs = List[Bool]()
+    list_project_dir(root, load_project_gitignore(root), path, names, is_dirs)
+    var out = json_array()
+    for i in range(len(names)):
+        var o = json_object()
+        o.put(String("name"), json_str(names[i]))
+        o.put(String("dir"), json_bool(is_dirs[i]))
+        out.append_owned(o^)
+    return out^
+
+
+def _recent_projects(desks: List[Int]) -> JsonValue:
+    """What the Project menu lists (``Desktop._project_menu_paths``):
+    recent projects that still exist and every open one, each with
+    whether a window has it."""
+    var out = json_array()
+    if len(desks) == 0:
+        return out^
+    var paths = _desk(desks[0])[]._project_menu_paths()
+    for i in range(len(paths)):
+        var o = json_object()
+        o.put(String("root"), json_str(paths[i]))
+        o.put(String("name"), json_str(basename(paths[i])))
+        o.put(String("open"), json_bool(_find_project(desks, paths[i]) != 0))
+        out.append_owned(o^)
+    return out^
+
+
+def _browse(dir_arg: String) raises -> JsonValue:
+    """The folders in ``dir`` (``$HOME`` when empty), anywhere on the Mac,
+    for picking a project to open: ``{dir, parent, entries: [{name,
+    git}]}``, dotfolders left out, ``git`` when the folder is a checkout."""
+    var dir = dir_arg
+    if len(dir.as_bytes()) == 0:
+        dir = getenv_value(String("HOME"))
+    dir = realpath_or_self(dir)
+    if not stat_file(dir).is_dir():
+        raise Error("not a directory: " + dir)
+    var names = List[String]()
+    for entry in list_directory_typed(dir):
+        if entry[1] and not starts_with(entry[0], String(".")):
+            names.append(entry[0])
+    stable_sort(names, lambda (a, b): a.lower() < b.lower())
+    var entries = json_array()
+    for i in range(len(names)):
+        var o = json_object()
+        o.put(String("name"), json_str(names[i]))
+        o.put(String("git"), json_bool(
+            stat_file(join_path(join_path(dir, names[i]), String(".git"))).ok
+        ))
+        entries.append_owned(o^)
+    var o = json_object()
+    o.put(String("dir"), json_str(dir))
+    o.put(String("parent"), json_str(parent_path(dir)))
+    o.put_owned(String("entries"), entries^)
+    return o^
+
+
+def _open_project(path_arg: String) raises -> JsonValue:
+    """Ask the host to open ``path`` as a project: a window of its own, or
+    the one that has it, brought forward. The host does it after this
+    answer (``tk_rsock_request_open``), so the answer only says it's
+    asked; the client sees the project in ``projects`` once it's open."""
+    var path = realpath_or_self(path_arg)
+    if not stat_file(path).is_dir():
+        raise Error("not a directory: " + path)
+    var rc = external_call["tk_rsock_request_open", Int32](
+        path.unsafe_ptr(), len(path.as_bytes()),
+    )
+    if rc != 0:
+        raise Error("can't open: " + path)
+    var o = json_object()
+    o.put(String("root"), json_str(path))
+    return o^
+
+
+def _text_json(
+    ed: Editor, d: Desktop, path: String, open: Bool,
+) -> JsonValue:
+    """An editor's text, where its cursor is, and the view settings the
+    phone's own copy of the editor (``app/ios/core``) lays it out with:
+    the phone highlights, wraps and paints it itself."""
+    var o = json_object()
+    o.put(String("path"), json_str(path))
+    o.put(String("open"), json_bool(open))
+    o.put(String("dirty"), json_bool(ed.dirty))
+    var text = String("")
+    for i in range(ed.buffer.line_count()):
+        if i > 0:
+            text += "\n"
+        text += ed.buffer.lines[i]
+    o.put(String("text"), json_str(text))
+    o.put(String("row"), json_int(ed.selections[0].row if open else 0))
+    o.put(String("col"), json_int(ed.selections[0].col if open else 0))
+    var view = json_object()
+    view.put(String("wrap_mode"), json_int(d.config.wrap_mode))
+    view.put(String("line_numbers"), json_bool(d.config.line_numbers))
+    view.put(
+        String("smart_wrap_comma_threshold"),
+        json_int(d.config.smart_wrap_comma_threshold),
+    )
+    view.put(String("compress_kwargs"), json_bool(d.config.compress_kwargs))
+    view.put(
+        String("indent_size"),
+        json_int(ed.editorconfig.effective_indent_size()),
+    )
+    o.put_owned(String("view"), view^)
+    return o^
+
+
+def _read(mut d: Desktop, path_arg: String) raises -> JsonValue:
+    """A file's text: the open buffer when an editor has it (unsaved
+    changes included), else the file on disk."""
+    var path = _resolve(d.project.value(), path_arg)
+    for i in range(len(d.windows.windows)):
+        ref w = d.windows.windows[i]
+        if w.is_editor and w.editor.file_path == path:
+            return _text_json(w.editor, d, path, True)
+    var info = stat_file(path)
+    if not info.ok or not info.is_file():
+        raise Error("no such file: " + path)
+    if Int(info.size) > _MAX_READ_BYTES:
+        raise Error("too big to send: " + path)
+    var ed = Editor.from_file(path)
+    return _text_json(ed, d, path, False)
+
+
+def _hello() -> JsonValue:
+    var o = json_object()
+    o.put(String("app"), json_str(String("turbokod")))
+    o.put(String("protocol"), json_int(REMOTE_PROTOCOL))
+    o.put(String("tmux"), json_str(tmux_binary()))
+    o.put(String("tmux_socket"), json_str(tmux_socket_path()))
+    return o^
+
+
+def _theme(desks: List[Int]) -> JsonValue:
+    """The theme's colors a client draws with, as ``0xRRGGBB``: the 16
+    ANSI colors and the panes' default fg / bg for terminals (above 15 a
+    terminal uses the xterm cube, as ``vt.mojo`` does), the editor's for
+    code. Settings are global, so any window's theme is the theme."""
+    var o = json_object()
+    if len(desks) == 0:
+        return o^
+    ref t = _desk(desks[0])[].active_theme
+    o.put(String("name"), json_str(t.name))
+    var ansi = json_array()
+    for i in range(16):
+        ansi.append_owned(json_int(Int(t.palette[i])))
+    o.put_owned(String("ansi"), ansi^)
+    o.put(String("pane_fg"), json_int(_rgb(t.palette, PANE_FG)))
+    o.put(String("pane_bg"), json_int(_rgb(t.palette, PANE_BG)))
+    o.put(String("editor_fg"), json_int(_rgb(t.palette, EDITOR_FG)))
+    o.put(String("editor_bg"), json_int(_rgb(t.palette, EDITOR_BG)))
+    # All of it, for the phone's editor, which paints in palette indices.
+    var palette = json_array()
+    for i in range(len(t.palette)):
+        palette.append_owned(json_int(Int(t.palette[i])))
+    o.put_owned(String("palette"), palette^)
+    return o^
+
+
+def _project_desk(desks: List[Int], req: JsonValue) raises -> Int:
+    var root = json_get_string(req, String("project"), String(""))
+    var h = _find_project(desks, root)
+    if h == 0:
+        raise Error("project not open: " + root)
+    return h
+
+
+def _answer(desks: List[Int], req: JsonValue) raises -> JsonValue:
+    var op = json_get_string(req, String("op"), String(""))
+    if op == String("hello"):
+        return _hello()
+    if op == String("projects"):
+        return _projects(desks)
+    if op == String("theme"):
+        return _theme(desks)
+    if op == String("recent_projects"):
+        return _recent_projects(desks)
+    if op == String("browse"):
+        return _browse(json_get_string(req, String("dir"), String("")))
+    if op == String("open_project"):
+        return _open_project(json_get_string(req, String("path"), String("")))
+    if op == String("tasks"):
+        return _tasks(desks, json_get_string(req, String("group"), String("")))
+    if op == String("terminals"):
+        return _terminals(_desk(_project_desk(desks, req))[])
+    if op == String("editors"):
+        return _editors(_desk(_project_desk(desks, req))[])
+    if op == String("ls"):
+        var h = _project_desk(desks, req)
+        return _ls(
+            _desk(h)[].project.value(),
+            json_get_string(req, String("dir"), String("")),
+        )
+    if op == String("read"):
+        return _read(
+            _desk(_project_desk(desks, req))[],
+            json_get_string(req, String("path"), String("")),
+        )
+    raise Error("unknown op: " + op)
+
+
+def remote_respond(desks: List[Int], line: String) -> String:
+    """The answer line to the request ``line``, given the addresses of
+    every Desktop the host holds. Never raises: a bad request is answered
+    with an error."""
+    var id = -1
+    var w = JsonObjectWriter()
+    try:
+        var req = parse_json(line)
+        id = json_get_int(req, String("id"), -1)
+        var result = _answer(desks, req)
+        w.put_int("id", id)
+        w.put_bool("ok", True)
+        w.put_value("result", result)
+    except e:
+        w = JsonObjectWriter()
+        w.put_int("id", id)
+        w.put_bool("ok", False)
+        w.put_str("error", String(e))
+    var bytes = w^.finish()
+    return String(StringSpan(
+        unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr(), length=len(bytes)),
+    ))
+
+
+def remote_poll(desks: List[Int]) -> Int:
+    """Answer every request the socket has queued; how many there were.
+    The host calls this when the shim wakes it (and may on a timer)."""
+    _ = external_call["tk_rsock_ack_wake", Int32]()
+    var done = 0
+    while True:
+        var n = external_call["tk_rsock_peek", Int]()
+        if n < 0:
+            return done
+        var buf = List[UInt8](length=n + 1, fill=0)
+        var conn = List[UInt64](length=1, fill=0)
+        var got = external_call["tk_rsock_take", Int](
+            conn.unsafe_ptr(), buf.unsafe_ptr(), n,
+        )
+        if got < 0:
+            return done
+        var line = String(StringSpan(
+            unsafe_from_utf8=Span(unsafe_ptr=buf.unsafe_ptr(), length=got),
+        ))
+        var answer = remote_respond(desks, line)
+        _ = external_call["tk_rsock_reply", Int32](
+            conn[0], answer.unsafe_ptr(), len(answer.as_bytes()),
+        )
+        done += 1
+
+
+def remote_listen(callback: Int) -> Int:
+    """Listen on ``remote_socket_path``, calling ``callback`` (from a
+    thread of the shim's) when a request arrives — see ``tk_rsock_listen``
+    for the result. 0 for ``callback`` means the host polls."""
+    var path = remote_socket_path()
+    if len(path.as_bytes()) == 0:
+        return -1
+    _ = external_call["tk_rsock_set_wake", Int32](callback)
+    var c = path + String("\0")
+    return Int(external_call["tk_rsock_listen", Int32](c.unsafe_ptr()))
+
+
+def remote_close():
+    """The host is quitting: remove the socket."""
+    _ = external_call["tk_rsock_close", Int32]()

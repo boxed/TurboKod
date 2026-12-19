@@ -147,6 +147,25 @@ registry switches in place. A removal is queued for another Desktop of the
 repository to run, never the one being closed. Full details in
 [docs/tasks.md](docs/tasks.md).
 
+### Remote access (iOS app)
+
+The native app answers remote clients on a unix socket,
+`~/.config/turbokod/remote/remote.sock` (user-only, never a network port).
+`tk --remote` relays it over SSH for the iOS app (`app/ios/`): JSON lines
+answered by `remote_respond` (`remote_api.mojo`) from every Desktop the host
+holds. The socket threads are in the shim (`remote.rs`). Terminals aren't
+relayed: the phone attaches to their tmux sessions itself. It's read-only
+but for opening a project (`open_project`, which the Swift host carries
+out), and the app must be running. The phone app is Swift plus the Mac's own
+`Editor` compiled for iOS (`app/ios/core`: `mojo build --target-triple
+arm64-apple-ios…`), which highlights, wraps and paints the text `read`
+sends, and the Mac's `tk_vt.c` over an iOS build of libghostty-vt. A core
+change that calls something new outside libc (the shim, a dylib) breaks
+the iOS link until `app/ios/core/ios_shim.c` supplies it. `make ios` builds
+it, `make ios-e2e` runs it in the simulator against a scratch sshd +
+headless TurboKod. Full details in
+[docs/remote.md](docs/remote.md).
+
 ### Dock edges and auto-hide
 
 Each tool panel docks to an edge of its own (`BottomDockedPanel.edge`:

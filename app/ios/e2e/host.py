@@ -1,0 +1,165 @@
+"""A scratch Mac for the iOS end-to-end test: a user-level sshd on
+127.0.0.1:2222 (scratch host key, scratch authorized key, ForceCommand
+putting sessions in a scratch HOME), the real `tk` script in that HOME, a
+headless TurboKod (libturbokod.dylib via ctypes) answering its remote socket,
+and a tmux session tagged as the project's. Everything under this directory.
+
+Writes tmp/ios_e2e/env.sh (TK_E2E_* for the test) and serves until
+tmp/ios_e2e/stop appears or the deadline passes. RSS + time capped. Run by
+scripts/ios_e2e.sh (`make ios-e2e`)."""
+import ctypes, os, re, resource, shutil, signal, subprocess, sys, threading, time
+
+# The test checks this text and renders it: a long line, to wrap.
+HELLO = ('def hi(name):\n'
+         '    return greeting_for(name, "hi", punctuation="!", language="sv")  # ä ✓\n')
+root_repo = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../.."))
+# Scratch state goes under the checkout's tmp/, like every scratch dir here.
+here = os.path.join(root_repo, "tmp", "ios_e2e")
+os.makedirs(here, exist_ok=True)
+work = os.path.join(here, "work")
+shutil.rmtree(work, ignore_errors=True)
+home = os.path.join(work, "home")
+os.makedirs(home)
+tmux_tmp = os.path.join(work, "tmux")
+os.makedirs(tmux_tmp)
+os.environ["HOME"] = home
+os.environ["TMUX_TMPDIR"] = tmux_tmp
+stop_file = os.path.join(here, "stop")
+if os.path.exists(stop_file):
+    os.remove(stop_file)
+
+DEADLINE = time.time() + float(os.environ.get("E2E_SECONDS", "600"))
+children = []
+def cleanup():
+    for p in children:
+        p.terminate()
+    if shutil.which("tmux"):
+        subprocess.run(["tmux", "-S", tsock, "kill-server"], capture_output=True)
+def watchdog():
+    while True:
+        rss_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (1 << 20)
+        if rss_mb > 200 or time.time() > DEADLINE:
+            print(f"WATCHDOG: rss={rss_mb:.0f}MB, stopping", flush=True)
+            cleanup()
+            os._exit(9)
+        time.sleep(0.5)
+threading.Thread(target=watchdog, daemon=True).start()
+
+# The project.
+repo = os.path.join(work, "proj")
+os.makedirs(repo)
+def git(*a): subprocess.run(["git", "-C", repo, *a], check=True, capture_output=True)
+git("init", "-q", "-b", "main")
+git("config", "user.email", "t@example.com"); git("config", "user.name", "T")
+open(os.path.join(repo, "hello.py"), "w").write(HELLO)
+git("add", "."); git("commit", "-qm", "init")
+repo = os.path.realpath(repo)
+# Another checkout, not open: the phone finds it with `browse` and opens it.
+other = os.path.join(home, "Code", "other")
+os.makedirs(other)
+subprocess.run(["git", "-C", other, "init", "-q", "-b", "main"], check=True, capture_output=True)
+other = os.path.realpath(other)
+
+# The real `tk` script, as the app generates it.
+swift = open(os.path.join(root_repo, "app/swift/TurboKod.swift")).read()
+m = re.search(r'private static func tkScript\(bundlePath: String\) -> String \{.*?return """\n(.*?)\n\s*"""', swift, re.S)
+body = m.group(1)
+indent = min(len(l) - len(l.lstrip()) for l in body.splitlines() if l.strip())
+script = "\n".join(l[indent:] for l in body.splitlines()).replace("\\(q)", "/nonexistent") + "\n"
+script = script.replace("\\\\", "\\")
+os.makedirs(os.path.join(home, ".local/bin"))
+tk = os.path.join(home, ".local/bin/tk")
+open(tk, "w").write(script)
+os.chmod(tk, 0o755)
+
+# sshd.
+keys = os.path.join(work, "keys")
+os.makedirs(keys)
+subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", f"{keys}/host"], check=True)
+subprocess.run(["ssh-keygen", "-q", "-t", "ecdsa", "-b", "256", "-m", "PKCS8", "-N", "", "-f", f"{keys}/client"], check=True)
+shutil.copy(f"{keys}/client.pub", f"{keys}/authorized_keys")
+wrapper = os.path.join(work, "session.sh")
+open(wrapper, "w").write(f"""#!/bin/sh
+export HOME='{home}' TMUX_TMPDIR='{tmux_tmp}'
+cd "$HOME"
+exec /bin/sh -c "$SSH_ORIGINAL_COMMAND"
+""")
+os.chmod(wrapper, 0o755)
+conf = os.path.join(work, "sshd_config")
+open(conf, "w").write(f"""Port 2222
+ListenAddress 127.0.0.1
+HostKey {keys}/host
+AuthorizedKeysFile {keys}/authorized_keys
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+UsePAM no
+StrictModes no
+PidFile {work}/sshd.pid
+ForceCommand {wrapper}
+LogLevel VERBOSE
+# The reconnect test logs in with a wrong key on purpose; OpenSSH 9.8+
+# would then refuse 127.0.0.1 for a while.
+PerSourcePenalties no
+""")
+sshd = subprocess.Popen(["/usr/sbin/sshd", "-D", "-e", "-f", conf],
+                        stderr=open(os.path.join(work, "sshd.log"), "w"))
+children.append(sshd)
+
+# tmux: a project's terminal session, as a terminal pane makes it.
+tsock = os.path.join(tmux_tmp, f"tmux-{os.getuid()}", "default")
+os.makedirs(os.path.dirname(tsock), mode=0o700)
+subprocess.run(["tmux", "-S", tsock, "new-session", "-d", "-s", "proj-shell", "-x", "80", "-y", "24",
+                "-e", "PS1=$ ", "/bin/sh"], check=True)
+for opt, val in [("@tk_project", repo), ("@tk_cmd", ""), ("status", "off"), ("window-size", "latest")]:
+    subprocess.run(["tmux", "-S", tsock, "set-option", "-t", "proj-shell", opt, val], check=True)
+
+# The headless TurboKod.
+lib = ctypes.CDLL(os.path.join(root_repo, ".build/TurboKod.app/Contents/Frameworks/libturbokod.dylib"))
+I = ctypes.c_int64
+WAKE = ctypes.CFUNCTYPE(None)
+for name, args, res in [
+    ("tk_desktop_new", [], I), ("tk_desktop_open_project", [I, I, I], None),
+    ("tk_desktop_tick", [I, I, I], None), ("tk_remote_listen", [WAKE], ctypes.c_int32),
+    ("tk_remote_poll", [I, I], I), ("tk_remote_close", [], None),
+    ("tk_remote_take_open", [ctypes.c_void_p, I], I),
+]:
+    f = getattr(lib, name); f.argtypes = args; f.restype = res
+h = lib.tk_desktop_new()
+b = repo.encode()
+lib.tk_desktop_open_project(h, ctypes.cast(ctypes.c_char_p(b), ctypes.c_void_p).value, len(b))
+desks = [h]
+woken = threading.Event()
+@WAKE
+def on_wake():
+    woken.set()
+assert lib.tk_remote_listen(on_wake) == 0
+
+pub_host = open(f"{keys}/host.pub").read().strip()
+pem = open(f"{keys}/client").read()
+with open(os.path.join(here, "env.sh"), "w") as f:
+    q = lambda s: "'" + s.replace("'", "'\\''") + "'"
+    f.write(f"export TEST_RUNNER_TK_E2E_KEY={q(pem)}\n")
+    f.write(f"export TEST_RUNNER_TK_E2E_HOSTKEY={q(pub_host)}\n")
+    f.write(f"export TEST_RUNNER_TK_E2E_PROJECT={q(repo)}\n")
+    f.write(f"export TEST_RUNNER_TK_E2E_OTHER={q(other)}\n")
+    f.write(f"export TEST_RUNNER_TK_E2E_USER={q(os.environ.get('USER', ''))}\n")
+print("READY", flush=True)
+
+served = 0
+while not os.path.exists(stop_file):
+    if woken.wait(0.05):
+        woken.clear()
+        handles = (I * len(desks))(*desks)
+        served += lib.tk_remote_poll(ctypes.addressof(handles), len(desks))
+        # What the app does with `open_project`: a window, here a Desktop.
+        buf = ctypes.create_string_buffer(4096)
+        while (n := lib.tk_remote_take_open(buf, 4096)) >= 0:
+            d = lib.tk_desktop_new()
+            lib.tk_desktop_open_project(d, ctypes.addressof(buf), n)
+            desks.append(d)
+    for d in desks:
+        lib.tk_desktop_tick(d, 120, 40)
+print("served", served, "requests", flush=True)
+lib.tk_remote_close()
+cleanup()
+os._exit(0)

@@ -1,4 +1,4 @@
-.PHONY: build shim app tui test check release screenshots update-lsp-list \
+.PHONY: build shim app tui ios ios-e2e test check release screenshots update-lsp-list \
 	lsp-coverage lsp-coverage-check lsp-coverage-update update-lsp-metamodel
 .DEFAULT_GOAL := build
 
@@ -41,6 +41,27 @@ app:
 # ``./run.sh examples/desktop.mojo`` for that, or ``pixi run desktop``).
 tui:
 	TURBOKOD_BUILD_ONLY=1 ./run.sh examples/desktop.mojo
+
+# The iOS remote (app/ios, docs/remote.md): libghostty-vt cross-compiled for
+# iOS, the Xcode project generated from app/ios/project.yml (XcodeGen), and a
+# simulator build. A device build needs DEVELOPMENT_TEAM in
+# app/ios/Local.xcconfig; open app/ios/TurboKodRemote.xcodeproj to install it.
+ios:
+	@scripts/build_ghostty_ios.sh
+	@scripts/build_ios_core.sh
+	@cd app/ios && xcodegen generate --quiet
+	@cd app/ios && xcodebuild -quiet -project TurboKodRemote.xcodeproj \
+		-scheme TurboKodRemote -sdk iphonesimulator \
+		-destination 'generic/platform=iOS Simulator' \
+		-derivedDataPath build -clonedSourcePackagesDirPath build/packages build
+
+# The iOS app's whole stack against a scratch Mac on this one: a user-level
+# sshd on 127.0.0.1:2222, `tk --remote` in a scratch HOME, a headless
+# TurboKod and a tmux session (tmp/ios_e2e/host.py), driven by the XCTest in
+# app/ios/TurboKodRemoteTests in the simulator ($(IOS_SIM), a device id).
+IOS_SIM ?= iPhone 17 Pro
+ios-e2e: ios app
+	@scripts/ios_e2e.sh "$(IOS_SIM)"
 
 # Build + run the headless unit tests. Same as ``pixi run test``.
 # Doesn't fit the "build only" pattern of ``build`` because a test binary has

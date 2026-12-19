@@ -47,6 +47,15 @@ void    tk_desktop_tick(int64_t h, int64_t cols, int64_t rows);
 // has output waiting (a zero-timeout poll per pane).
 void    tk_pty_wake_install(void (*callback)(void));
 void    tk_pty_wake_ack(void);
+// Remote access (docs/remote.md): answer `tk --remote` (the iOS app, over
+// SSH) on ~/.config/turbokod/remote/remote.sock. The core calls `callback`
+// (on a thread of its own) when a request arrives; the host then calls
+// tk_remote_poll with every Desktop handle it holds (`handles` points at `n`
+// int64_t). listen: 0 ok, -2 another TurboKod answers there, -1 failed.
+int32_t tk_remote_listen(void (*callback)(void));
+int64_t tk_remote_poll(int64_t handles, int64_t n);
+void    tk_remote_close(void);
+int64_t tk_remote_take_open(uint8_t *buf, int64_t cap);
 int32_t tk_desktop_pty_pending(int64_t h);
 // 1 while the Desktop has frame-sliced work under way that the user is
 // waiting on (a big file's syntax coloring below the first screen, the

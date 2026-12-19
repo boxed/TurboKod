@@ -1,0 +1,208 @@
+# Remote access: the iOS app's way into a running TurboKod
+
+The iOS app (`app/ios/`) is a remote for a TurboKod running on a Mac. It
+reaches the Mac over **SSH**, and from there talks to the running app: which
+projects are open, what each task's Claude is doing, which terminals there
+are and what the files say. The Mac answers the questions; a file comes over
+as text, and the phone shows it with its own copy of the Mac's `Editor`
+(Mojo compiled for iOS, below), so highlighting, wrapping and scrolling
+happen on the phone.
+
+```
+iPhone                         Mac
+──────                         ───
+SSH exec channel ─────────────▶ ~/.local/bin/tk --remote
+  (JSON lines)                    └─ nc -U ~/.config/turbokod/remote/remote.sock
+                                        └─ TurboKod.app: shim thread queues the line,
+                                           wakes the host, remote_respond answers
+SSH exec channel + pty ───────▶ tmux attach -t <session>   (terminals)
+```
+
+## No port of its own
+
+The app listens on a **unix socket**, never on the network:
+`~/.config/turbokod/remote/remote.sock`. Its directory is mode 0700 and the
+socket 0600, so only processes running as the user can connect. SSH has
+already authenticated whoever gets that far, so the protocol does no
+authentication of its own. What a remote client can do is a subset of what an
+SSH login could already do.
+
+`tk --remote` (in the CLI helper the app installs, `installCliHelperIfNeeded`)
+relays stdin / stdout to the socket with `nc -U`. When the app isn't running,
+or a dead app's socket file is all that's left, it prints one error line,
+`{"id":-1,"ok":false,"error":"TurboKod is not running"}`, and exits 3. The app
+has to be running: there is deliberately no fallback that answers from disk.
+
+Apple's `nc` quits as soon as its stdin ends, without waiting for the answers.
+An SSH channel's stdin stays open for the session, so this only matters when
+scripting it: keep stdin open until the answers are in.
+
+The helper rewrites itself whenever the app generates a different script, not
+only when the bundle moves, so an existing install learns `--remote` on the
+next launch.
+
+## Layers
+
+| where | what |
+|---|---|
+| `app/turbokod-shim/src/remote.rs` | The socket: an accept thread, a reader + writer thread per connection, a queue of `(connection, line)`. The wake callback is one call per `tk_rsock_ack_wake`, as for the pty wake. Request lines are capped at 1 MB. The sockets set `SO_NOSIGPIPE`, so a client that vanishes mid-answer can't kill the app. |
+| `src/turbokod/remote_api.mojo` | `remote_respond(desks, line)`: the answers, from the Desktops' state. `remote_poll` drains the queue and replies. |
+| `src/turbokod/native_api.mojo` | `tk_remote_listen(callback)`, `tk_remote_poll(handles, n)`, `tk_remote_close()`. |
+| `app/swift/TurboKod.swift` | Listens at launch, hops the wake to the main queue (`remoteWake`), passes every view's Desktop handle (ordered-out task windows included), closes the socket in `applicationWillTerminate`. |
+
+A second TurboKod that finds someone already answering on the socket leaves
+it alone (`tk_remote_listen` returns -2). A socket file nobody answers on is
+replaced.
+
+`tk-tui` doesn't serve the socket: the user wanted the native app as the one
+host the phone talks to. Its Desktops answer the same way, so serving from it
+would only take wiring `remote_listen` / `remote_poll` into its loop.
+
+## Protocol
+
+One JSON object per line each way. A request has an `id` (echoed back) and an
+`op`; the answer is `{"id", "ok": true, "result"}` or
+`{"id", "ok": false, "error": "<message>"}`. A request that can't be parsed is
+answered with `id` -1. Answers come back in request order on a connection.
+`REMOTE_PROTOCOL` (now 2: `read` sends text, not highlights) goes up only when an answer changes shape in a way
+an older client would misread; new keys don't bump it, and clients ignore keys
+they don't know.
+
+| op | arguments | result |
+|---|---|---|
+| `hello` | | `{app: "turbokod", protocol, tmux, tmux_socket}`: the tmux binary and socket the terminals live on |
+| `theme` | | `{name, ansi, pane_fg, pane_bg, editor_fg, editor_bg, palette}`: the colors to draw with, `0xRRGGBB`; terminals use `ansi` for 0–15 and the xterm cube above, as `vt.mojo` does; the phone's editor paints in palette indices and resolves them through `palette` (all 256) |
+| `projects` | | `[{root, name, group, claude, unseen, dirty, unpushed, editors}]`, one per open project; `group` is the repository's main checkout (its tasks), `claude` one of `none idle working blocked failed` (`TaskClaude.name`) |
+| `tasks` | `group` | `[{path, name, main, live, claude?, unseen?, dirty?, unpushed?}]`: the repository's worktrees; the state is there when `live` (a window has it open) |
+| `terminals` | `project` | `[{session, kind, command, run_target, tests, shown, claude}]`: the project's tmux sessions (`tmux_project_sessions`), with the pane showing each, if any |
+| `editors` | `project` | `[{path, dirty, row, col, focused}]`: the open files in window order |
+| `ls` | `project`, `dir` (optional, relative or absolute) | `[{name, dir}]`, listed the way the file tree lists (`list_project_dir`): `.git` and `.gitignore`d entries dropped, directories first |
+| `read` | `project`, `path` | `{path, open, dirty, text, row, col, view}` |
+| `recent_projects` | | `[{root, name, open}]`: what the Project menu lists (`Desktop._project_menu_paths`) |
+| `browse` | `dir` (optional: `$HOME`) | `{dir, parent, entries: [{name, git}]}`: the folders anywhere on the Mac, dotfolders left out, `git` for a checkout |
+| `open_project` | `path` | `{root}`: asks the app to open it, as `tk <path>` does |
+
+`read` sends the open buffer, unsaved changes included, when an editor has the
+file open (with its cursor, `row` / `col`, the column in bytes); otherwise the
+file on disk. `view` is what the phone's editor needs to lay the text out the
+way the Mac does: `{wrap_mode, line_numbers, smart_wrap_comma_threshold,
+compress_kwargs, indent_size}`, the settings plus the file's `.editorconfig`
+indent. A file over 8 MB is refused, since the answer is built on the host's
+main thread.
+
+`open_project` is the one request that changes anything. A window can only
+be made by the host, so the answer just queues the path in the shim
+(`tk_rsock_request_open`); the Swift host takes the queue right after
+`tk_remote_poll` (`tk_remote_take_open`) and opens each path through
+`openDroppedPath`, the `tk <path>` entry: the project's window comes
+forward if it's open, else a new one opens at its remembered frame. The
+client sees it in `projects` once it's there. The host also passes the menu
+bar's Desktop to `tk_remote_poll`, after the windows', so the Project menu
+answers with no window open.
+
+## Terminals go to tmux directly
+
+Terminal panes already live in tmux sessions tagged with their project
+(`@tk_project`, see [terminal-emulation.md](terminal-emulation.md)), with the
+session options that make tmux invisible: no status line, no prefix key,
+mouse on. So the phone doesn't relay terminal bytes through the app. It asks
+`terminals` for the session names and opens a second SSH channel with a pty
+running `tmux -S <tmux_socket> attach -t <session>`. The phone's emulator is
+the same libghostty-vt as the Mac's, cross-compiled for iOS. The sessions use
+`window-size latest`, so typing on the phone resizes the Mac's pane to the
+phone's size until the Mac is used again.
+
+## The iOS app
+
+`app/ios/` is a SwiftUI app plus, for code, the Mac's editor compiled for
+iOS. Its pieces:
+
+| file | what |
+|---|---|
+| `SSH.swift` | SSH on Apple's swift-nio-ssh: a connection per Mac, a session channel per command (`exec`, optionally with a pty, resize by window-change). The host key is trusted on first use (`KnownHosts`, compared without the `.pub` comment) and a changed one is refused. |
+| `Identity.swift` | The phone's key: P-256 in the Secure Enclave (a keychain software key on the simulator). The Keys screen shows the `authorized_keys` line. |
+| `Remote.swift` | `RemoteClient`: `tk --remote` on an exec channel, requests matched to answers by id, the models. `tk --remote`'s own error line (id -1) fails every request with its message. |
+| `Vt.swift` + `Bridging.h` | The Mac's emulator: `app/turbokod-shim/src/tk_vt.c` compiled into the app, over libghostty-vt cross-compiled for iOS (`scripts/build_ghostty_ios.sh`, the same pinned commit, as an xcframework). |
+| `TerminalView.swift` | `TerminalCanvas` draws the Vt's cells (wide glyphs over two cells, the theme's ANSI colors from `theme`). The software keyboard goes through `insertText` / `deleteBackward`, a hardware one through `pressesBegan`, and both are encoded by Ghostty. A key bar adds esc, a latching ctrl, tab, arrows, a few symbols and paste. Drag scrolls: the program's wheel when it tracks the mouse (tmux does), else the history. Pinch steps through the `CellFace` sizes. |
+| `core/ios_core.mojo` + `EditorCore.swift` | The Mac's `Editor`, compiled for iOS: a doc per file, highlighted by the bundled grammars, laid out at the screen's width in cells (`tk_ios_doc_layout`: the wrap rules, gutters, folds), and painted a window of rows at a time by `Editor.paint` (`tk_ios_doc_paint`, cells with resolved colors). The core isn't reentrant: every call holds one lock. |
+| `CellFont.swift` | The Mac's VGA cell font (`app/assets/TurboKodVGA16x32.ttf`, bundled) for the terminal and the code: `CellFace` sizes are cell heights in device pixels, all sharp. A multiple of 32 draws the 16×32 outlines unsmoothed, as on a Retina Mac; an odd multiple of 16 draws the font's original 8×16 bitmap strike at 16 px and scales it up by a whole number with no interpolation. Wide glyphs, which the font lacks, are drawn at full resolution. `CellPainter` paints a grid of cells either way. |
+| `CodeView.swift` | `CodeGridView` scrolls a doc: the content is as tall as the layout, and a screen-sized `CodeCanvas` follows the offset and paints the rows under it. Pinch sets the font size, which re-lays the file out at the new width with the top line kept. An open file's cursor line is put at the golden-ratio line. The wrap toggle switches between the Mac's wrap mode and none. |
+| `App.swift` + `LinkBanner.swift` | `Connection`: the first connect (host-key trust, version check), then the link. A drop — the `tk --remote` channel closing, or a `hello` heartbeat (every 10 s, and on coming back to the foreground) not answered in 5 s — is retried at 0, 1, 4 and 10 s, then given up on until the user presses Reconnect; a changed host key gives up at once. `LinkBanner` shows the countdown or the reason on top of every screen under the Mac (`.linkBanner(conn)`), and lists keep what they last showed meanwhile. Each connect bumps `generation`, on which an open terminal attaches again. |
+| `ProjectsView.swift` | The open projects by repository, with Claude badges, then the Mac's Project menu (Recent: a tap opens it on the Mac and goes to it once its window is up) and Open Project…, a browser of the Mac's folders from its home (a checkout opens from its row). Per repository its tasks; per project the terminals, open files and a file browser. Polls every 3 s while on screen. |
+
+Setting it up: turn on Remote Login on the Mac (System Settings ▸ General ▸
+Sharing), add the phone's key line to `~/.ssh/authorized_keys`, and launch
+TurboKod once with this version so it listens and rewrites `tk`.
+
+### Mojo on iOS
+
+`scripts/build_ios_core.sh` compiles `app/ios/core/ios_core.mojo` with
+`mojo build --target-triple arm64-apple-ios17.0[-simulator] --emit object`
+and archives it with libonig (built from source with CMake for each
+platform) and `app/ios/core/ios_shim.c` into `TurboKodCore.xcframework`.
+The object leaves undefined only libc, libonig, Ghostty's
+`ghostty_unicode_codepoint_width` (already in the iOS libghostty-vt) and a
+few functions `ios_shim.c` supplies:
+- the Mojo runtime's `KGEN_CompilerRT_*` (aligned allocation, `fprintf`, a
+  stack trace that's empty),
+- what the Mac gets from the Rust shim: `tk_listdir*`, the libonig handle
+  registry (nothing is tracked: the phone keeps its grammars) and
+  `tk_onig_encoding_utf8` / `tk_onig_syntax_ruby`.
+
+That last pair replaced a `dlsym` of libonig's two globals. Statically
+linked, libonig keeps only the globals something references, so `dlsym`
+found nothing and every grammar regex failed to compile.
+
+The grammars are loaded by relative path (`src/turbokod/grammars/…`), so
+the app bundles that tree and `EditorCore` makes the resources directory
+the working directory. Nothing async may be used, as in the dylib (no
+`TaskGroup`). Anything the core
+newly calls outside libc shows up as an undefined symbol at the app's link.
+
+Building: `make ios` builds both xcframeworks, generates the Xcode project
+from `app/ios/project.yml` (XcodeGen; the `.xcodeproj` isn't checked in) and
+does a simulator build. For a device, put `DEVELOPMENT_TEAM = <team id>` in
+`app/ios/Local.xcconfig` (not checked in) and install from Xcode. It builds
+for arm64 only, as libghostty-vt is built for arm64 only. Regenerating the
+project (any `make ios`) changes the `.xcodeproj` under an open Xcode: let it
+revert to the version on disk.
+
+## Testing
+
+`tests/test_remote.mojo` drives `remote_respond` over heap Desktops, the way
+the hosts hold them: errors, theme, projects and tasks, `ls` filtering, `read`
+from disk and from an open, edited buffer.
+
+`EditorCoreTests` (no Mac needed) checks the core on iOS: a keyword's color,
+wrapping with a hanging indent, line numbers, no-wrap width and wide
+glyphs.
+
+`make ios-e2e` runs the phone's stack against a scratch Mac on this one
+(`scripts/ios_e2e.sh`). `app/ios/e2e/host.py` starts:
+- a user-level `sshd` on `127.0.0.1:2222` with scratch keys and a
+  `ForceCommand` that puts sessions in a scratch HOME,
+- the real `tk` script, cut out of `TurboKod.swift`,
+- a headless TurboKod (the dylib through `ctypes`) answering the socket,
+- a tmux session tagged as the project's.
+
+Everything lives under `tmp/ios_e2e/`, with RSS and time capped. The XCTest
+then runs in the simulator:
+- an unknown host key is refused, by name
+- a known one connects
+- `hello`, `projects`, `ls` and `read` (concurrently), the text laid out
+  by the phone's editor in the Mac's theme
+- a missing project's error
+- `recent_projects`, `browse` from the home folder, and `open_project` of
+  another checkout, which the scratch Mac opens as the app would
+- `terminals`
+- (a second test) reconnecting: a dropped connection comes back on the
+  first attempt, a refused key spends all four and gives up with the
+  reason, Reconnect works, a changed host key gives up at once. The
+  scratch sshd has `PerSourcePenalties no`, since OpenSSH 9.8+ otherwise
+  shuts out 127.0.0.1 after the deliberately failed logins.
+- a tmux attach over a pty through `TerminalCanvas`: typed input, its output,
+  a resize
+
+It writes renders of the terminal and the code view to `tmp/ios_e2e/shots/`.
+The test skips without `TK_E2E_*`, so a plain `xcodebuild test` passes
+anywhere.

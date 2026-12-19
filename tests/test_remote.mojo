@@ -1,0 +1,279 @@
+"""Remote access: what ``remote_respond`` answers a client about the
+Desktops a host holds (``remote_api.mojo``, docs/remote.md). The socket
+itself is the shim's and is driven from a ``ctypes`` host instead."""
+
+from std.ffi import external_call
+from std.sys import size_of
+from std.testing import TestSuite, assert_equal, assert_false, assert_true
+
+from turbokod.desktop import Desktop
+from turbokod.file_io import join_path, parent_path, write_file
+from turbokod.geometry import Rect
+from turbokod.json import (
+    JsonValue, json_get_bool, json_get_int, json_get_string, parse_json,
+)
+from turbokod.posix import realpath_or_self
+from turbokod.remote_api import REMOTE_PROTOCOL, remote_respond
+from turbokod.string_utils import starts_with, string_list
+from support import _ensure_dir, _rm_rf, _run_git, _temp_path, setup_test_env
+
+
+def _heap_desktop() -> Int:
+    """A Desktop on the heap, as the hosts hold them: ``remote_respond``
+    takes their addresses."""
+    var addr = external_call["malloc", Int](size_of[Desktop]())
+    var p = Pointer[Desktop, MutUntrackedOrigin](unsafe_from_address=addr)
+    p.unsafe_write(Desktop())
+    p[].config.terminal_tmux = False
+    return addr
+
+
+def _desk(h: Int) -> Pointer[Desktop, MutUntrackedOrigin]:
+    return Pointer[Desktop, MutUntrackedOrigin](unsafe_from_address=h)
+
+
+def _free_desktop(h: Int):
+    _desk(h)[].shutdown()
+    _desk(h).unsafe_deinit_pointee()
+    _ = external_call["free", Int](h)
+
+
+def _make_repo(dir: String) raises:
+    _rm_rf(dir)
+    _ensure_dir(dir)
+    _ = _run_git(dir, string_list(String("init"), String("-q"), String("-b"), String("main")))
+    _ = _run_git(dir, string_list(String("config"), String("user.email"), String("t@example.com")))
+    _ = _run_git(dir, string_list(String("config"), String("user.name"), String("T")))
+    _ = write_file(join_path(dir, String(".gitignore")), String("build/\n"))
+    _ = write_file(
+        join_path(dir, String("app.py")),
+        String("def greet(name):\n    return \"hi \" + name\n"),
+    )
+    _ensure_dir(join_path(dir, String("src")))
+    _ensure_dir(join_path(dir, String("build")))
+    _ = write_file(join_path(dir, String("src/x.txt")), String("x\n"))
+    _ = _run_git(dir, string_list(String("add"), String(".")))
+    _ = _run_git(dir, string_list(String("commit"), String("-qm"), String("init")))
+
+
+def _project(name: String) raises -> String:
+    var base = _temp_path(name)
+    _rm_rf(base)
+    _ensure_dir(base)
+    base = realpath_or_self(base)
+    var root = join_path(base, String("app"))
+    _make_repo(root)
+    return root
+
+
+def _ask(desks: List[Int], req: String) raises -> JsonValue:
+    return parse_json(remote_respond(desks, req))
+
+
+def _result(desks: List[Int], req: String) raises -> JsonValue:
+    """The result of a request that must succeed."""
+    var a = _ask(desks, req)
+    if not json_get_bool(a, String("ok"), False):
+        raise Error("request failed: " + json_get_string(a, String("error")))
+    return a.object_get(String("result")).value().copy()
+
+
+def _q(s: String) -> String:
+    """``s`` as a JSON string literal (the paths here need no escaping)."""
+    return String("\"") + s + String("\"")
+
+
+def test_hello_names_the_protocol_and_echoes_the_id() raises:
+    var a = _ask(List[Int](), String("{\"id\": 7, \"op\": \"hello\"}"))
+    assert_equal(json_get_int(a, String("id"), -1), 7)
+    assert_true(json_get_bool(a, String("ok"), False))
+    var r = a.object_get(String("result")).value().copy()
+    assert_equal(json_get_string(r, String("app")), String("turbokod"))
+    assert_equal(json_get_int(r, String("protocol"), 0), REMOTE_PROTOCOL)
+
+
+def test_bad_requests_are_answered_with_an_error() raises:
+    var a = _ask(List[Int](), String("not json"))
+    assert_false(json_get_bool(a, String("ok"), True))
+    assert_equal(json_get_int(a, String("id"), 0), -1)
+    var b = _ask(List[Int](), String("{\"id\": 3, \"op\": \"frobnicate\"}"))
+    assert_false(json_get_bool(b, String("ok"), True))
+    assert_equal(json_get_int(b, String("id"), 0), 3)
+    assert_true("frobnicate" in json_get_string(b, String("error")))
+    var c = _ask(
+        List[Int](), String("{\"id\": 4, \"op\": \"editors\", \"project\": \"/nope\"}"),
+    )
+    assert_false(json_get_bool(c, String("ok"), True))
+    assert_true("not open" in json_get_string(c, String("error")))
+
+
+def test_projects_lists_the_open_ones_and_skips_desktops_without() raises:
+    var root = _project(String("_remote_projects"))
+    var empty = _heap_desktop()
+    var h = _heap_desktop()
+    _desk(h)[].open_project(root)
+    var desks = List[Int]()
+    desks.append(empty)
+    desks.append(h)
+    var r = _result(desks, String("{\"id\": 1, \"op\": \"projects\"}"))
+    assert_equal(r.array_len(), 1)
+    var p = r.array_at(0)
+    assert_equal(json_get_string(p, String("root")), root)
+    assert_equal(json_get_string(p, String("name")), String("app"))
+    assert_equal(json_get_string(p, String("group")), root)
+    assert_equal(json_get_string(p, String("claude")), String("none"))
+    # The main checkout is the one task, live because a Desktop has it.
+    var t = _result(desks, String("{\"id\": 2, \"op\": \"tasks\", \"group\": ") + _q(root) + String("}"))
+    assert_equal(t.array_len(), 1)
+    assert_true(json_get_bool(t.array_at(0), String("main"), False))
+    assert_true(json_get_bool(t.array_at(0), String("live"), False))
+    assert_equal(json_get_string(t.array_at(0), String("name")), String("main"))
+    _free_desktop(empty)
+    _free_desktop(h)
+
+
+def test_theme_sends_the_ansi_colors_and_pane_defaults() raises:
+    var h = _heap_desktop()
+    var desks = List[Int]()
+    desks.append(h)
+    var r = _result(desks, String("{\"id\": 1, \"op\": \"theme\"}"))
+    var ansi = r.object_get(String("ansi")).value().copy()
+    assert_equal(ansi.array_len(), 16)
+    ref p = _desk(h)[].active_theme.palette
+    assert_equal(ansi.array_at(1).as_int(), Int(p[1]))
+    assert_equal(json_get_int(r, String("pane_bg"), -1), Int(p[25]))
+    assert_equal(json_get_string(r, String("name")), _desk(h)[].active_theme.name)
+    var palette = r.object_get(String("palette")).value().copy()
+    assert_equal(palette.array_len(), 256)
+    assert_equal(palette.array_at(16).as_int(), Int(p[16]))
+    _free_desktop(h)
+
+
+def test_ls_lists_like_the_file_tree() raises:
+    var root = _project(String("_remote_ls"))
+    var h = _heap_desktop()
+    _desk(h)[].open_project(root)
+    var desks = List[Int]()
+    desks.append(h)
+    var r = _result(desks, String("{\"id\": 1, \"op\": \"ls\", \"project\": ") + _q(root) + String("}"))
+    # Directories first, .git and the ignored build/ left out.
+    var names = List[String]()
+    for i in range(r.array_len()):
+        names.append(json_get_string(r.array_at(i), String("name")))
+    assert_equal(len(names), 3)
+    assert_equal(names[0], String("src"))
+    assert_true(json_get_bool(r.array_at(0), String("dir"), False))
+    assert_true(String("build") not in names)
+    assert_true(String(".git") not in names)
+    var sub = _result(desks, String("{\"id\": 2, \"op\": \"ls\", \"project\": ") + _q(root) + String(", \"dir\": \"src\"}"))
+    assert_equal(sub.array_len(), 1)
+    assert_equal(json_get_string(sub.array_at(0), String("name")), String("x.txt"))
+    _free_desktop(h)
+
+
+def test_read_a_file_on_disk_sends_its_text_and_the_view() raises:
+    var root = _project(String("_remote_read"))
+    var h = _heap_desktop()
+    _desk(h)[].open_project(root)
+    _desk(h)[].config.wrap_mode = 2
+    var desks = List[Int]()
+    desks.append(h)
+    var r = _result(desks, String("{\"id\": 1, \"op\": \"read\", \"project\": ") + _q(root) + String(", \"path\": \"app.py\"}"))
+    assert_equal(json_get_string(r, String("path")), join_path(root, String("app.py")))
+    assert_false(json_get_bool(r, String("open"), True))
+    var text = json_get_string(r, String("text"))
+    assert_true(starts_with(text, String("def greet(name):\n")))
+    assert_equal(json_get_int(r, String("row"), -1), 0)
+    var view = r.object_get(String("view")).value().copy()
+    assert_equal(json_get_int(view, String("wrap_mode"), -1), 2)
+    assert_equal(json_get_int(view, String("indent_size"), -1), 4)
+    _free_desktop(h)
+
+
+def test_read_an_open_file_sends_the_unsaved_buffer() raises:
+    var root = _project(String("_remote_read_open"))
+    var h = _heap_desktop()
+    _desk(h)[].open_project(root)
+    var path = join_path(root, String("app.py"))
+    _desk(h)[].open_file(path, Rect(0, 0, 120, 40))
+    _desk(h)[].windows.windows[_desk(h)[].windows.focused].editor.paste_text(String("# new\n"))
+    var desks = List[Int]()
+    desks.append(h)
+    var r = _result(desks, String("{\"id\": 1, \"op\": \"read\", \"project\": ") + _q(root) + String(", \"path\": ") + _q(path) + String("}"))
+    assert_true(json_get_bool(r, String("open"), False))
+    assert_true(json_get_bool(r, String("dirty"), False))
+    assert_true(starts_with(json_get_string(r, String("text")), String("# new\n")))
+    assert_equal(json_get_int(r, String("row"), -1), 1)
+    var e = _result(desks, String("{\"id\": 2, \"op\": \"editors\", \"project\": ") + _q(root) + String("}"))
+    assert_equal(e.array_len(), 1)
+    assert_equal(json_get_string(e.array_at(0), String("path")), path)
+    assert_true(json_get_bool(e.array_at(0), String("focused"), False))
+    assert_equal(json_get_int(e.array_at(0), String("row"), -1), 1)
+    _free_desktop(h)
+
+
+def test_terminals_of_a_project_without_tmux_are_none() raises:
+    var root = _project(String("_remote_terms"))
+    var h = _heap_desktop()
+    _desk(h)[].open_project(root)
+    var desks = List[Int]()
+    desks.append(h)
+    var r = _result(desks, String("{\"id\": 1, \"op\": \"terminals\", \"project\": ") + _q(root) + String("}"))
+    assert_equal(r.array_len(), 0)
+    _free_desktop(h)
+
+
+def main() raises:
+    setup_test_env()
+    TestSuite.discover_tests[__functions_in_module()]().run()
+
+
+def test_recent_projects_are_the_project_menus() raises:
+    var root = _project(String("_remote_recent"))
+    var h = _heap_desktop()
+    _desk(h)[].open_project(root)
+    var desks = List[Int]()
+    desks.append(h)
+    var r = _result(desks, String("{\"id\": 1, \"op\": \"recent_projects\"}"))
+    var found = False
+    for i in range(r.array_len()):
+        if json_get_string(r.array_at(i), String("root")) == root:
+            assert_true(json_get_bool(r.array_at(i), String("open"), False))
+            assert_equal(json_get_string(r.array_at(i), String("name")), String("app"))
+            found = True
+    assert_true(found)
+    _free_desktop(h)
+
+
+def test_browse_lists_folders_anywhere() raises:
+    var root = _project(String("_remote_browse"))
+    var base = parent_path(root)
+    _ensure_dir(join_path(base, String("Plain")))
+    _ensure_dir(join_path(base, String(".hidden")))
+    _ = write_file(join_path(base, String("file.txt")), String("x"))
+    var desks = List[Int]()
+    var r = _result(desks, String("{\"id\": 1, \"op\": \"browse\", \"dir\": ") + _q(base) + String("}"))
+    assert_equal(json_get_string(r, String("dir")), base)
+    assert_equal(json_get_string(r, String("parent")), parent_path(base))
+    var entries = r.object_get(String("entries")).value().copy()
+    # Folders only, no dotfolders, case-insensitive order; a checkout is
+    # marked.
+    assert_equal(entries.array_len(), 2)
+    assert_equal(json_get_string(entries.array_at(0), String("name")), String("app"))
+    assert_true(json_get_bool(entries.array_at(0), String("git"), False))
+    assert_equal(json_get_string(entries.array_at(1), String("name")), String("Plain"))
+    assert_false(json_get_bool(entries.array_at(1), String("git"), True))
+
+
+def test_open_project_queues_it_for_the_host() raises:
+    var root = _project(String("_remote_open"))
+    var desks = List[Int]()
+    var r = _result(desks, String("{\"id\": 1, \"op\": \"open_project\", \"path\": ") + _q(root) + String("}"))
+    assert_equal(json_get_string(r, String("root")), root)
+    var buf = List[UInt8](length=4096, fill=UInt8(0))
+    var n = Int(external_call["tk_rsock_take_open", Int](buf.unsafe_ptr(), 4096))
+    assert_equal(n, len(root.as_bytes()))
+    assert_equal(String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=buf.unsafe_ptr(), length=n))), root)
+    assert_equal(Int(external_call["tk_rsock_take_open", Int](buf.unsafe_ptr(), 4096)), -1)
+    var bad = _ask(desks, String("{\"id\": 2, \"op\": \"open_project\", \"path\": \"/nope/missing\"}"))
+    assert_false(json_get_bool(bad, String("ok"), True))

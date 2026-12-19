@@ -1,0 +1,273 @@
+import CryptoKit
+import Foundation
+import NIOCore
+import NIOPosix
+import NIOSSH
+
+/// A saved Mac.
+struct MacHost: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var name: String
+    var hostname: String
+    var port: Int = 22
+    var user: String
+
+    var hostPort: String { "\(hostname):\(port)" }
+}
+
+enum SSHError: LocalizedError {
+    /// First connection: the user has to trust this key (`KnownHosts`).
+    case unknownHostKey(String)
+    /// The Mac presents a different key than the trusted one.
+    case hostKeyChanged(String)
+    case authFailed
+    case channel(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .unknownHostKey(let k): return "Unknown host key \(KnownHosts.fingerprint(k))"
+        case .hostKeyChanged(let k):
+            return "The Mac's host key has changed (now \(KnownHosts.fingerprint(k))). Not connecting."
+        case .authFailed:
+            return "The Mac refused this phone's key. Add it to ~/.ssh/authorized_keys (Keys screen)."
+        case .channel(let s): return s
+        }
+    }
+}
+
+private final class KeyAuth: NIOSSHClientUserAuthenticationDelegate {
+    let user: String
+    let key: NIOSSHPrivateKey
+    var offered = false
+
+    init(user: String, key: NIOSSHPrivateKey) { self.user = user; self.key = key }
+
+    func nextAuthenticationType(
+        availableMethods: NIOSSHAvailableUserAuthenticationMethods,
+        nextChallengePromise: EventLoopPromise<NIOSSHUserAuthenticationOffer?>
+    ) {
+        guard availableMethods.contains(.publicKey), !offered else {
+            nextChallengePromise.fail(SSHError.authFailed)
+            return
+        }
+        offered = true
+        nextChallengePromise.succeed(NIOSSHUserAuthenticationOffer(
+            username: user, serviceName: "", offer: .privateKey(.init(privateKey: key))))
+    }
+}
+
+private final class HostKeyCheck: NIOSSHClientServerAuthenticationDelegate {
+    let hostPort: String
+    init(hostPort: String) { self.hostPort = hostPort }
+
+    func validateHostKey(hostKey: NIOSSHPublicKey, validationCompletePromise: EventLoopPromise<Void>) {
+        let presented = KnownHosts.normalized(String(openSSHPublicKey: hostKey))
+        switch KnownHosts.get(hostPort) {
+        case nil: validationCompletePromise.fail(SSHError.unknownHostKey(presented))
+        case presented: validationCompletePromise.succeed(())
+        default: validationCompletePromise.fail(SSHError.hostKeyChanged(presented))
+        }
+    }
+}
+
+private final class ErrorRecorder: ChannelInboundHandler, @unchecked Sendable {
+    typealias InboundIn = Any
+    var error: Error?
+    func errorCaught(context: ChannelHandlerContext, error: Error) {
+        self.error = error
+        context.close(promise: nil)
+    }
+}
+
+/// One SSH connection to a Mac; sessions are channels multiplexed over it.
+/// Its state never changes after `connect`; NIO channels are thread-safe.
+final class SSHConnection: @unchecked Sendable {
+    private static let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
+
+    let host: MacHost
+    private let channel: Channel
+
+    private init(host: MacHost, channel: Channel) {
+        self.host = host
+        self.channel = channel
+    }
+
+    /// The last holder let go (the connection screen was popped): hang up,
+    /// which closes every session on it too.
+    deinit { channel.close(promise: nil) }
+
+    /// `softwareKeyPEM`: authenticate with this P-256 key instead of the
+    /// phone's own (the end-to-end test's scratch key).
+    static func connect(_ host: MacHost, softwareKeyPEM: String? = nil) async throws -> SSHConnection {
+        let key = try softwareKeyPEM.map {
+            NIOSSHPrivateKey(p256Key: try P256.Signing.PrivateKey(pemRepresentation: $0))
+        } ?? Identity.privateKey()
+        let recorder = ErrorRecorder()
+        let bootstrap = ClientBootstrap(group: group)
+            .channelInitializer { ch in
+                ch.eventLoop.makeCompletedFuture {
+                    try ch.pipeline.syncOperations.addHandlers([
+                        NIOSSHHandler(
+                            role: .client(.init(
+                                userAuthDelegate: KeyAuth(user: host.user, key: key),
+                                serverAuthDelegate: HostKeyCheck(hostPort: host.hostPort))),
+                            allocator: ch.allocator, inboundChildChannelInitializer: nil),
+                        recorder,
+                    ])
+                }
+            }
+            .connectTimeout(.seconds(10))
+            .channelOption(ChannelOptions.socket(SocketOptionLevel(IPPROTO_TCP), TCP_NODELAY), value: 1)
+        let ch = try await bootstrap.connect(host: host.hostname, port: host.port).get()
+        let conn = SSHConnection(host: host, channel: ch)
+        // Authentication happens lazily, with the first channel: open a
+        // throwaway one so a bad key or host key fails here, by name.
+        do {
+            let probe = try await conn.exec("true", pty: nil, onData: { _ in }, onExit: { _ in })
+            probe.close()
+        } catch {
+            ch.close(promise: nil)
+            throw recorder.error ?? error
+        }
+        return conn
+    }
+
+    var isActive: Bool { channel.isActive }
+
+    struct Pty {
+        var cols: Int
+        var rows: Int
+    }
+
+    /// Run `command` in a session channel. `onData` and `onExit` are called
+    /// on the main queue.
+    func exec(
+        _ command: String, pty: Pty?,
+        onData: @escaping ([UInt8]) -> Void, onExit: @escaping (Int?) -> Void
+    ) async throws -> SSHSession {
+        let started = channel.eventLoop.makePromise(of: Void.self)
+        let opened = channel.pipeline.handler(type: NIOSSHHandler.self).flatMap { ssh in
+            let promise = self.channel.eventLoop.makePromise(of: Channel.self)
+            ssh.createChannel(promise) { child, type in
+                guard type == .session else {
+                    return child.eventLoop.makeFailedFuture(SSHError.channel("not a session channel"))
+                }
+                return child.eventLoop.makeCompletedFuture {
+                    try child.pipeline.syncOperations.addHandler(SessionHandler(
+                        command: command, pty: pty, started: started,
+                        onData: onData, onExit: onExit))
+                }
+            }
+            return promise.futureResult
+        }
+        // A channel that never opens (a refused key, a dead connection)
+        // never gets the handler that answers `started`.
+        opened.whenFailure { started.fail($0) }
+        let child = try await opened.get()
+        try await started.futureResult.get()
+        return SSHSession(channel: child)
+    }
+
+    func close() { channel.close(promise: nil) }
+}
+
+/// One running command (a pty for terminals).
+final class SSHSession: @unchecked Sendable {
+    private let channel: Channel
+
+    fileprivate init(channel: Channel) { self.channel = channel }
+
+    func write(_ bytes: [UInt8]) {
+        guard !bytes.isEmpty else { return }
+        let buf = channel.allocator.buffer(bytes: bytes)
+        channel.writeAndFlush(SSHChannelData(type: .channel, data: .byteBuffer(buf)), promise: nil)
+    }
+
+    func resize(cols: Int, rows: Int) {
+        channel.triggerUserOutboundEvent(SSHChannelRequestEvent.WindowChangeRequest(
+            terminalCharacterWidth: cols, terminalRowHeight: rows,
+            terminalPixelWidth: 0, terminalPixelHeight: 0), promise: nil)
+    }
+
+    func close() { channel.close(promise: nil) }
+}
+
+private final class SessionHandler: ChannelInboundHandler {
+    typealias InboundIn = SSHChannelData
+
+    let command: String
+    let pty: SSHConnection.Pty?
+    let started: EventLoopPromise<Void>
+    let onData: ([UInt8]) -> Void
+    let onExit: (Int?) -> Void
+    var exitStatus: Int?
+    var answered = false
+
+    init(command: String, pty: SSHConnection.Pty?, started: EventLoopPromise<Void>,
+         onData: @escaping ([UInt8]) -> Void, onExit: @escaping (Int?) -> Void) {
+        self.command = command
+        self.pty = pty
+        self.started = started
+        self.onData = onData
+        self.onExit = onExit
+    }
+
+    func handlerAdded(context: ChannelHandlerContext) {
+        _ = context.channel.setOption(ChannelOptions.allowRemoteHalfClosure, value: true)
+    }
+
+    func channelActive(context: ChannelHandlerContext) {
+        if let pty {
+            context.triggerUserOutboundEvent(SSHChannelRequestEvent.PseudoTerminalRequest(
+                wantReply: false, term: "xterm-256color",
+                terminalCharacterWidth: pty.cols, terminalRowHeight: pty.rows,
+                terminalPixelWidth: 0, terminalPixelHeight: 0,
+                terminalModes: SSHTerminalModes([:])), promise: nil)
+        }
+        context.triggerUserOutboundEvent(
+            SSHChannelRequestEvent.ExecRequest(command: command, wantReply: true), promise: nil)
+        context.fireChannelActive()
+    }
+
+    func channelRead(context: ChannelHandlerContext, data: NIOAny) {
+        let msg = unwrapInboundIn(data)
+        guard case .byteBuffer(let buf) = msg.data, msg.type == .channel else { return }
+        let bytes = Array(buf.readableBytesView)
+        DispatchQueue.main.async { self.onData(bytes) }
+    }
+
+    func userInboundEventTriggered(context: ChannelHandlerContext, event: Any) {
+        switch event {
+        case is ChannelSuccessEvent:
+            if !answered { answered = true; started.succeed(()) }
+        case is ChannelFailureEvent:
+            if !answered {
+                answered = true
+                started.fail(SSHError.channel("the Mac refused to run: \(command)"))
+            }
+            context.close(promise: nil)
+        case let status as SSHChannelRequestEvent.ExitStatus:
+            exitStatus = status.exitStatus
+        case ChannelEvent.inputClosed:
+            context.close(promise: nil)
+        default:
+            context.fireUserInboundEventTriggered(event)
+        }
+    }
+
+    func handlerRemoved(context: ChannelHandlerContext) {
+        if !answered { answered = true; started.fail(SSHError.channel("the channel closed")) }
+    }
+
+    func channelInactive(context: ChannelHandlerContext) {
+        if !answered { answered = true; started.fail(SSHError.channel("the channel closed")) }
+        let status = exitStatus
+        DispatchQueue.main.async { self.onExit(status) }
+        context.fireChannelInactive()
+    }
+
+    func errorCaught(context: ChannelHandlerContext, error: Error) {
+        if !answered { answered = true; started.fail(error) }
+        context.close(promise: nil)
+    }
+}

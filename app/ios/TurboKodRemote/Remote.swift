@@ -1,0 +1,248 @@
+import Foundation
+
+// What the running TurboKod answers (src/turbokod/remote_api.mojo,
+// docs/remote.md). Keys are snake_case on the wire.
+
+struct Hello: Decodable {
+    var app: String
+    var `protocol`: Int
+    var tmux: String
+    var tmuxSocket: String
+}
+
+struct ProjectInfo: Decodable, Identifiable, Hashable {
+    var root: String
+    var name: String
+    var group: String
+    var claude: String
+    var unseen: Int
+    var dirty: Bool
+    var unpushed: Int
+    var editors: Int
+    var id: String { root }
+}
+
+struct TaskInfo: Decodable, Identifiable, Hashable {
+    var path: String
+    var name: String
+    var main: Bool
+    var live: Bool
+    var claude: String?
+    var unseen: Int?
+    var dirty: Bool?
+    var unpushed: Int?
+    var id: String { path }
+}
+
+struct TerminalInfo: Decodable, Identifiable, Hashable {
+    var session: String
+    var kind: String
+    var command: String
+    var runTarget: String
+    var tests: Bool
+    var shown: Bool
+    var claude: String
+    var id: String { session }
+}
+
+struct EditorInfo: Decodable, Identifiable, Hashable {
+    var path: String
+    var dirty: Bool
+    var row: Int
+    var col: Int
+    var focused: Bool
+    var id: String { path }
+}
+
+/// A row of the Mac's Project menu (`recent_projects`).
+struct RecentProject: Decodable, Identifiable, Hashable {
+    var root: String
+    var name: String
+    var open: Bool
+    var id: String { root }
+}
+
+/// A folder on the Mac (`browse`): its subfolders, for picking a project.
+struct Folder: Decodable {
+    var dir: String
+    var parent: String
+    var entries: [FolderEntry]
+}
+
+struct FolderEntry: Decodable, Identifiable, Hashable {
+    var name: String
+    /// A git checkout: likely a project.
+    var git: Bool
+    var id: String { name }
+}
+
+struct Opened: Decodable {
+    var root: String
+}
+
+struct Entry: Decodable, Identifiable, Hashable {
+    var name: String
+    var dir: Bool
+    var id: String { name }
+}
+
+/// The Mac's view settings a file is laid out with (`read`'s `view`).
+struct ViewSettings: Decodable {
+    var wrapMode: Int
+    var lineNumbers: Bool
+    var smartWrapCommaThreshold: Int
+    var compressKwargs: Bool
+    var indentSize: Int
+}
+
+/// A file's text as the Mac has it, and where its cursor is.
+struct FileText: Decodable {
+    var path: String
+    var open: Bool
+    var dirty: Bool
+    var text: String
+    var row: Int
+    var col: Int
+    var view: ViewSettings
+}
+
+enum RemoteError: LocalizedError {
+    case answer(String)
+    case closed
+
+    var errorDescription: String? {
+        switch self {
+        case .answer(let s): return s
+        case .closed: return "The connection to TurboKod closed."
+        }
+    }
+}
+
+/// `tk --remote` on the Mac: requests out as JSON lines, answers matched by
+/// id. Main-actor only.
+@MainActor
+final class RemoteClient {
+    /// The `hello` protocol this app speaks (`REMOTE_PROTOCOL` on the Mac).
+    static let protocolVersion = 2
+
+    private let session: SSHSession
+    private var buffer: [UInt8] = []
+    private var nextID = 1
+    private var waiting: [Int: (Result<Data, Error>) -> Void] = [:]
+    private(set) var closed = false
+    /// Why the Mac end gave up (`tk --remote`'s own error line).
+    private var fatal: String?
+    var onClose: (() -> Void)?
+
+    private struct Head: Decodable {
+        var id: Int
+        var ok: Bool
+        var error: String?
+    }
+
+    private struct Envelope<T: Decodable>: Decodable {
+        var result: T
+    }
+
+    private static let decoder: JSONDecoder = {
+        let d = JSONDecoder()
+        d.keyDecodingStrategy = .convertFromSnakeCase
+        return d
+    }()
+
+    private init(session: SSHSession) { self.session = session }
+
+    static func open(_ conn: SSHConnection) async throws -> RemoteClient {
+        var client: RemoteClient?
+        var early: [[UInt8]] = []
+        let session = try await conn.exec(
+            "~/.local/bin/tk --remote", pty: nil,
+            onData: { bytes in
+                if let client { client.received(bytes) } else { early.append(bytes) }
+            },
+            onExit: { _ in client?.closeAll() })
+        let c = RemoteClient(session: session)
+        client = c
+        for b in early { c.received(b) }
+        return c
+    }
+
+    func request<T: Decodable>(_ op: String, _ args: [String: Any] = [:], as: T.Type) async throws -> T {
+        if closed { throw fatal.map { RemoteError.answer($0) } ?? RemoteError.closed }
+        let id = nextID
+        nextID += 1
+        var req = args
+        req["id"] = id
+        req["op"] = op
+        var line = try JSONSerialization.data(withJSONObject: req)
+        line.append(0x0A)
+        let data: Data = try await withCheckedThrowingContinuation { cont in
+            waiting[id] = { cont.resume(with: $0) }
+            session.write(Array(line))
+        }
+        return try Self.decoder.decode(Envelope<T>.self, from: data).result
+    }
+
+    func hello() async throws -> Hello { try await request("hello", as: Hello.self) }
+    func projects() async throws -> [ProjectInfo] { try await request("projects", as: [ProjectInfo].self) }
+    func tasks(group: String) async throws -> [TaskInfo] {
+        try await request("tasks", ["group": group], as: [TaskInfo].self)
+    }
+    func terminals(project: String) async throws -> [TerminalInfo] {
+        try await request("terminals", ["project": project], as: [TerminalInfo].self)
+    }
+    func editors(project: String) async throws -> [EditorInfo] {
+        try await request("editors", ["project": project], as: [EditorInfo].self)
+    }
+    func recentProjects() async throws -> [RecentProject] {
+        try await request("recent_projects", as: [RecentProject].self)
+    }
+    /// `dir` empty: the Mac user's home.
+    func browse(_ dir: String) async throws -> Folder {
+        try await request("browse", ["dir": dir], as: Folder.self)
+    }
+    /// Ask the Mac to open `path` as a project; the path it opens, resolved.
+    func openProject(_ path: String) async throws -> String {
+        try await request("open_project", ["path": path], as: Opened.self).root
+    }
+    func ls(project: String, dir: String) async throws -> [Entry] {
+        try await request("ls", ["project": project, "dir": dir], as: [Entry].self)
+    }
+    func read(project: String, path: String) async throws -> FileText {
+        try await request("read", ["project": project, "path": path], as: FileText.self)
+    }
+
+    func close() { session.close() }
+
+    /// Why it closed, for the user.
+    var closeReason: String { fatal ?? "The connection to the Mac closed." }
+
+    private func received(_ bytes: [UInt8]) {
+        buffer.append(contentsOf: bytes)
+        while let nl = buffer.firstIndex(of: 0x0A) {
+            let line = Data(buffer[..<nl])
+            buffer.removeSubrange(...nl)
+            guard let head = try? Self.decoder.decode(Head.self, from: line) else { continue }
+            if head.id < 0 {
+                // `tk --remote` itself: TurboKod isn't running.
+                fatal = head.error ?? "TurboKod didn't answer"
+                failAll(RemoteError.answer(fatal!))
+                continue
+            }
+            guard let done = waiting.removeValue(forKey: head.id) else { continue }
+            done(head.ok ? .success(line) : .failure(RemoteError.answer(head.error ?? "failed")))
+        }
+    }
+
+    private func failAll(_ error: Error) {
+        let all = waiting
+        waiting = [:]
+        for (_, done) in all { done(.failure(error)) }
+    }
+
+    private func closeAll() {
+        closed = true
+        failAll(fatal.map { RemoteError.answer($0) } ?? RemoteError.closed)
+        onClose?()
+    }
+}

@@ -1,0 +1,5 @@
+// Settings shared by every build of the iOS remote. A device build needs a
+// signing team: put `DEVELOPMENT_TEAM = <team id>` in Local.xcconfig next to
+// this file (not checked in).
+CODE_SIGN_STYLE = Automatic
+#include? "Local.xcconfig"

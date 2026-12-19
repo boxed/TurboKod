@@ -1,0 +1,91 @@
+# XcodeGen spec for the iOS remote (docs/remote.md). Generate the project
+# with `make ios` (or `xcodegen` in this directory); the .xcodeproj is not
+# checked in. Signing for a device build: put DEVELOPMENT_TEAM = <team id>
+# in app/ios/Local.xcconfig (not checked in).
+name: TurboKodRemote
+options:
+  bundleIdPrefix: net.kodare.turbokod
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    # libghostty-vt is built for arm64 only (device and Apple-silicon
+    # simulator).
+    ARCHS: arm64
+packages:
+  swift-nio:
+    url: https://github.com/apple/swift-nio
+    from: "2.106.0"
+  swift-nio-ssh:
+    url: https://github.com/apple/swift-nio-ssh
+    from: "0.15.5"
+targets:
+  TurboKodRemote:
+    type: application
+    platform: iOS
+    scheme:
+      testTargets:
+        - TurboKodRemoteTests
+    configFiles:
+      Debug: Config.xcconfig
+      Release: Config.xcconfig
+    sources:
+      - path: TurboKodRemote
+      # The Mac's flat C ABI over libghostty-vt, compiled as is.
+      - path: ../turbokod-shim/src/tk_vt.c
+      # The Mac's cell font (CellFace).
+      - path: ../assets/TurboKodVGA16x32.ttf
+        buildPhase: resources
+      # The grammars the editor core loads, as src/turbokod/grammars under
+      # the app's resources (the core's working directory).
+      - path: ../../.build/ios-core/resources/src
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.kodare.turbokod.remote
+        PRODUCT_NAME: TurboKod
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: TurboKod
+        # The Mac app's icon (app/macos/icon.icns), one 1024 px image.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "TurboKod connects to your Mac over SSH."
+        SWIFT_OBJC_BRIDGING_HEADER: TurboKodRemote/Bridging.h
+        HEADER_SEARCH_PATHS: "$(SRCROOT)/../../.build/ghostty-ios/include $(SRCROOT)/../../.build/ios-core/include"
+        GCC_PREPROCESSOR_DEFINITIONS: GHOSTTY_STATIC=1
+        TARGETED_DEVICE_FAMILY: "1,2"
+    dependencies:
+      - package: swift-nio
+        product: NIOCore
+      - package: swift-nio
+        product: NIOPosix
+      - package: swift-nio-ssh
+        product: NIOSSH
+      - framework: ../../.build/ghostty-ios/GhosttyVt.xcframework
+        embed: false
+      # The Mac's editor, compiled for iOS (app/ios/core,
+      # scripts/build_ios_core.sh).
+      - framework: ../../.build/ios-core/TurboKodCore.xcframework
+        embed: false
+  # End-to-end against a scratch Mac (tmp/ios_e2e): skipped unless its
+  # TK_E2E_* variables are set (xcodebuild passes TEST_RUNNER_TK_E2E_*).
+  TurboKodRemoteTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: TurboKodRemoteTests
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: net.kodare.turbokod.remote.tests
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/TurboKod.app/TurboKod
+        BUNDLE_LOADER: $(TEST_HOST)
+    dependencies:
+      - target: TurboKodRemote
