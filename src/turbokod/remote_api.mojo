@@ -15,10 +15,11 @@ Terminals aren't relayed: tmux is already where they live, so the client
 attaches to the session itself over a second SSH channel. This only says
 which sessions are the project's.
 
-Read-only but for three things: ``open_project`` asks the host to open a
-project window, as ``tk <path>`` does, ``new_task`` makes a task, as
-File ▸ New task… does, and ``new_terminal`` opens a terminal or Claude
-pane, as the Terminal menu does. Nothing else changes a Desktop. A
+Read-only but for four things: ``open_project`` asks the host to open a
+project window, as ``tk <path>`` does, ``new_project`` makes a folder and
+opens it so, ``new_task`` makes a task, as File ▸ New task… does, and
+``new_terminal`` opens a terminal or Claude pane, as the Terminal menu
+does. Nothing else changes a Desktop or the disk. A
 file goes out as text; the phone highlights, wraps and paints it with its
 own build of the editor.
 """
@@ -33,10 +34,12 @@ from .colors import (
 from .desktop import Desktop
 from .editor import Editor
 from .file_io import (
-    basename, join_path, list_directory_typed, make_parent_dirs, parent_path,
+    basename, make_dir, join_path, list_directory_typed, make_parent_dirs, parent_path,
     read_file, stat_file, write_file,
 )
 from .file_tree import list_project_dir
+from .git_changes import git_argv
+from .lsp import capture_command
 from .json import (
     JsonObjectWriter, JsonValue, encode_json, json_array, json_bool,
     json_get_bool, json_get_int, json_get_string, json_int, json_object,
@@ -48,7 +51,7 @@ from .posix import (
 )
 from .project import load_project_gitignore
 from .stable_sort import stable_sort
-from .string_utils import shell_single_quote, starts_with
+from .string_utils import shell_single_quote, starts_with, string_list
 from .task_registry import TaskClaude
 from .tmux_session import (
     tmux_available, tmux_binary, tmux_kind, tmux_project_sessions, tmux_socket_path,
@@ -421,6 +424,35 @@ def _new_terminal(mut d: Desktop, claude: Bool, prompt: String) raises -> JsonVa
     return o^
 
 
+def _new_project(dir_arg: String, name: String, git: Bool) raises -> JsonValue:
+    """Make the folder ``name`` in ``dir`` (``$HOME`` when empty), with
+    ``git``, a repository of its own, and open it as ``open_project`` does.
+    The repository is what makes it its own project: opening a folder
+    walks up to the nearest ``.git``, so a plain folder made inside a
+    checkout would open as that checkout. An existing ``name`` is refused,
+    so nothing that's there is touched."""
+    var dir = dir_arg
+    if len(dir.as_bytes()) == 0:
+        dir = getenv_value(String("HOME"))
+    dir = realpath_or_self(dir)
+    if not stat_file(dir).is_dir():
+        raise Error("not a directory: " + dir)
+    var n = String(name.strip())
+    if len(n.as_bytes()) == 0 or "/" in n or starts_with(n, String(".")):
+        raise Error("not a folder name: " + n)
+    var path = join_path(dir, n)
+    if stat_file(path).ok:
+        raise Error(path + " already exists")
+    make_dir(path)
+    if not stat_file(path).is_dir():
+        raise Error("can't make " + path)
+    if git:
+        var r = capture_command(git_argv(path, string_list(String("init"), String("-q"))))
+        if r.status != 0:
+            raise Error("git init failed: " + String(r.stderr.strip()))
+    return _open_project(path)
+
+
 def _text_json(
     ed: Editor, d: Desktop, path: String, open: Bool,
 ) -> JsonValue:
@@ -610,6 +642,12 @@ def _answer(desks: List[Int], req: JsonValue) raises -> JsonValue:
         return _browse(json_get_string(req, String("dir"), String("")))
     if op == String("open_project"):
         return _open_project(json_get_string(req, String("path"), String("")))
+    if op == String("new_project"):
+        return _new_project(
+            json_get_string(req, String("dir"), String("")),
+            json_get_string(req, String("name"), String("")),
+            json_get_bool(req, String("git"), True),
+        )
     if op == String("claude_sessions"):
         return _claude_sessions(desks)
     if op == String("new_task"):

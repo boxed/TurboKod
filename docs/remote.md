@@ -85,6 +85,7 @@ they don't know.
 | `recent_projects` | | `[{root, name, open}]`: what the Project menu lists (`Desktop._project_menu_paths`) |
 | `browse` | `dir` (optional: `$HOME`) | `{dir, parent, entries: [{name, git}]}`: the folders anywhere on the Mac, dotfolders left out, `git` for a checkout |
 | `open_project` | `path` | `{root}`: asks the app to open it, as `tk <path>` does |
+| `new_project` | `dir` (optional: `$HOME`), `name`, `git` (default true) | `{root}`: makes the folder `name` in `dir`, runs `git init` in it unless `git` is false, and opens it as `open_project` does; an existing `name` is refused. The repository is what makes it a project of its own: opening a folder walks up to the nearest `.git` |
 | `new_terminal` | `project`, `claude`, `prompt` | `{session, kind}`: opens a terminal pane in the project, or with `claude` a Claude pane started on `prompt`, as the Terminal menu does (`Desktop._open_terminal_pane`); refused unless the Mac's terminals are in tmux, since that's how the phone reaches a pane. `terminals` lists the session once the pane has started it |
 | `new_task` | `group`, `name`, `prompt` | `{path, name}`: makes a task of the repository whose main checkout is `group`, as File ▸ New task… does (`Desktop.start_task`); its window opens once the worktree is made, Claude started on `prompt` |
 
@@ -96,7 +97,7 @@ compress_kwargs, indent_size}`, the settings plus the file's `.editorconfig`
 indent. A file over 8 MB is refused, since the answer is built on the host's
 main thread.
 
-`open_project`, `new_task` and `new_terminal` are the requests that change anything. A window can only
+`open_project`, `new_project`, `new_task` and `new_terminal` are the requests that change anything. A window can only
 be made by the host, so the answer just queues the path in the shim
 (`tk_rsock_request_open`); the Swift host takes the queue right after
 `tk_remote_poll` (`tk_remote_take_open`) and opens each path through
@@ -147,7 +148,7 @@ iOS. Its pieces:
 | `GitView.swift` | Local changes, read-only, from a project: unstaged and staged files with their line counts (`git status --porcelain=v1` and both `--numstat`s in one SSH command, `GitChanges.parse`, git's octal-quoted paths unquoted), the last 60 commits, and a file's diff or a commit's `git show` in `DiffScreen`: the phone's editor in the diff grammar, as the Mac colors one, with the spelling overlay off (`tk_ios_doc_no_spelling`). Polls every 5 s. |
 | `Inbox.swift` | "Needs you": the Claude sessions waiting for the user (blocked first, then failed, then idle), on the Mac's project list and, for every connected Mac, on the hosts screen, with the ones still working below. A card shows the pane's last lines (`tmux capture-pane` over SSH, one command for all of a Mac's sessions), a prompt's numbered choices as buttons (`ClaudeCard.options`), Esc, and a reply field; answers go in with `tmux send-keys` (targets `=session:`; a bare `=session` isn't a pane). `Connections` keeps one `Connection` per Mac for the app's life, so the screens and the inbox share it, and connects every Mac whose host key is already trusted when the hosts screen shows. |
 | `GoToView.swift` | Go to file, symbol or text, from a project. Files: `git ls-files -co --exclude-standard` run over SSH once, matched on the phone by Quick Open's rule (`PathMatch`: parts in order, case ignored), a hit in the file name first. Symbols: `symbols`, asked again every 100 ms until the index is ready. Text: the Mac's `rg` (from `hello`) over SSH, smart case, fixed strings, capped. Files and text never touch the app's main thread. A hit opens `CodeScreen` at its line (`row`, which wins over the Mac's cursor). `SSHConnection.output` runs a command and collects its output, hanging up when the task is cancelled, and runs it under `/bin/sh` whatever the user's login shell is (sshd runs commands with that shell, and fish has no `{ …; }` or `for …; do`): `underSh` sends it base64 in an environment variable for sh to decode, so no shell's quoting touches it. The scratch Mac runs commands with the real login shell too, so the tests see what the phone does. |
-| `ProjectsView.swift` | The open projects by repository, with Claude badges, then the Mac's Project menu (Recent: a tap opens it on the Mac and goes to it once its window is up) and Open Project…, a browser of the Mac's folders from its home (a checkout opens from its row). Per repository its tasks and New Task… (`NewTaskView.swift`: a name and what to ask Claude; the Mac makes it); per project the terminals (with New terminal and New Claude…, which open a pane on the Mac and attach to it once its session is up), open files, a file browser and the same task list. Polls every 3 s while on screen. |
+| `ProjectsView.swift` | The open projects by repository, with Claude badges, then the Mac's Project menu (Recent: a tap opens it on the Mac and goes to it once its window is up) and Open Project…, a browser of the Mac's folders from its home (a checkout opens from its row), and New Project… (`NewProjectSheet`: a name, where — by default beside the most recent project — and git init, on by default; it goes to the project once the Mac's window is up). Per repository its tasks and New Task… (`NewTaskView.swift`: a name and what to ask Claude; the Mac makes it); per project the terminals (with New terminal and New Claude…, which open a pane on the Mac and attach to it once its session is up), open files, a file browser and the same task list. Polls every 3 s while on screen. |
 
 Setting it up: turn on Remote Login on the Mac (System Settings ▸ General ▸
 Sharing), add the phone's key line to `~/.ssh/authorized_keys`, and launch
@@ -272,6 +273,8 @@ then runs in the simulator:
   pane with `send-keys` comes back in `capture-pane`
 - `recent_projects`, `browse` from the home folder, and `open_project` of
   another checkout, which the scratch Mac opens as the app would
+- `new_project`: a folder made in the scratch home, a repository, opened;
+  the same name again is refused
 - `new_task`: the scratch Mac makes the worktree and, on its task
   registry's `show`, a Desktop for it, which `tasks` then lists as live;
   the same name again is refused

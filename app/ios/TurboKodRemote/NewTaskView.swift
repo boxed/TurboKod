@@ -137,3 +137,92 @@ struct NewClaudeSheet: View {
         .presentationDetents([.medium, .large])
     }
 }
+
+/// A new project on the Mac: a folder made in `location` (empty: the
+/// home folder), a git repository of its own unless turned off, opened in
+/// TurboKod (`new_project`). `done` gets its path.
+struct NewProjectSheet: View {
+    @ObservedObject var conn: Connection
+    @State var location: String
+    let done: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var git = true
+    @State private var picking = false
+    @State private var working = false
+    @State private var error: String?
+    @FocusState private var nameFocused: Bool
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Name") {
+                    TextField("my-project", text: $name)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .focused($nameFocused)
+                }
+                Section {
+                    Button { picking = true } label: {
+                        HStack {
+                            Text("In").foregroundStyle(.primary)
+                            Spacer()
+                            Text(location.isEmpty ? "Home folder" : shortPath(location))
+                                .foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+                        }
+                    }
+                    .tint(.primary)
+                    Toggle("Git repository", isOn: $git)
+                } footer: {
+                    Text(git ? "Runs git init, so it opens as a project of its own and can have tasks."
+                             : "Inside a git checkout, a plain folder opens as that checkout.")
+                }
+                if let error {
+                    Section { Text(error).foregroundStyle(.red) }
+                }
+            }
+            .disabled(working)
+            .navigationTitle("New Project")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    if working {
+                        ProgressView()
+                    } else {
+                        Button("Create") { create() }
+                            .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                }
+            }
+            .linkBanner(conn)
+            .onAppear { nameFocused = true }
+        }
+        .sheet(isPresented: $picking) {
+            FolderPicker(conn: conn, action: "Choose") { dir in
+                picking = false
+                location = dir
+            }
+        }
+        .interactiveDismissDisabled(working)
+    }
+
+    private func shortPath(_ path: String) -> String {
+        let parts = path.split(separator: "/", omittingEmptySubsequences: false)
+        return parts.count > 3 && parts[1] == "Users" ? "~/" + parts[3...].joined(separator: "/") : path
+    }
+
+    private func create() {
+        guard let remote = conn.remote else { return }
+        working = true
+        error = nil
+        Task {
+            defer { working = false }
+            do {
+                done(try await remote.newProject(dir: location, name: name, git: git))
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
+    }
+}

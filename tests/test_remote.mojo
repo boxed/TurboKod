@@ -7,7 +7,7 @@ from std.sys import size_of
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
 
 from turbokod.desktop import Desktop
-from turbokod.file_io import delete_path, join_path, parent_path, read_file, write_file
+from turbokod.file_io import delete_path, join_path, parent_path, read_file, stat_file, write_file
 from turbokod.geometry import Rect
 from turbokod.json import (
     JsonValue, json_get_bool, json_get_int, json_get_string, parse_json,
@@ -283,6 +283,31 @@ def test_open_project_queues_it_for_the_host() raises:
     assert_equal(Int(external_call["tk_rsock_take_open", Int](buf.unsafe_ptr(), 4096)), -1)
     var bad = _ask(desks, String("{\"id\": 2, \"op\": \"open_project\", \"path\": \"/nope/missing\"}"))
     assert_false(json_get_bool(bad, String("ok"), True))
+
+
+def test_new_project_makes_a_repository_and_queues_it() raises:
+    """``new_project`` makes the folder, a git repository by default (so
+    it opens as itself, not as a checkout it's inside), and queues it for
+    the host as ``open_project`` does. What's there is never touched."""
+    var base = parent_path(_project(String("_remote_new_project")))
+    var desks = List[Int]()
+    var req = String("{\"id\": 1, \"op\": \"new_project\", \"dir\": ") + _q(base) + String(", \"name\": \"fresh\"}")
+    var r = _result(desks, req)
+    var path = join_path(base, String("fresh"))
+    assert_equal(json_get_string(r, String("root")), path)
+    assert_true(stat_file(join_path(path, String(".git"))).ok)
+    var buf = List[UInt8](length=4096, fill=UInt8(0))
+    var n = Int(external_call["tk_rsock_take_open", Int](buf.unsafe_ptr(), 4096))
+    assert_equal(String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=buf.unsafe_ptr(), length=n))), path)
+    var again = _ask(desks, req)
+    assert_true("already exists" in json_get_string(again, String("error")))
+    var plain = _result(desks, String("{\"id\": 2, \"op\": \"new_project\", \"dir\": ") + _q(base) + String(", \"name\": \"plain\", \"git\": false}"))
+    assert_false(stat_file(join_path(json_get_string(plain, String("root")), String(".git"))).ok)
+    _ = external_call["tk_rsock_take_open", Int](buf.unsafe_ptr(), 4096)
+    for name in [String("a/b"), String(".hidden"), String("  ")]:
+        var no = _ask(desks, String("{\"id\": 3, \"op\": \"new_project\", \"dir\": ") + _q(base) + String(", \"name\": ") + _q(name) + String("}"))
+        assert_true("not a folder name" in json_get_string(no, String("error")))
+    assert_equal(Int(external_call["tk_rsock_take_open", Int](buf.unsafe_ptr(), 4096)), -1)
 
 
 def test_symbols_build_the_index_across_requests() raises:

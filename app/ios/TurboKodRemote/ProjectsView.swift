@@ -94,6 +94,7 @@ struct ProjectsView: View {
     @State private var recent: [RecentProject] = []
     @State private var error: String?
     @State private var browsing = false
+    @State private var creating = false
     /// A project being opened on the Mac, until it shows up.
     @State private var opening: String?
     @State private var opened: ProjectInfo?
@@ -161,7 +162,11 @@ struct ProjectsView: View {
             }
             Section {
                 Button { browsing = true } label: {
-                    Label("Open Project…", systemImage: "folder.badge.plus")
+                    Label("Open Project…", systemImage: "folder")
+                }
+                .disabled(opening != nil)
+                Button { creating = true } label: {
+                    Label("New Project…", systemImage: "folder.badge.plus")
                 }
                 .disabled(opening != nil)
                 if let opening, !recent.contains(where: { $0.root == opening }) {
@@ -180,6 +185,16 @@ struct ProjectsView: View {
             FolderPicker(conn: conn) { path in
                 browsing = false
                 open(path)
+            }
+        }
+        .sheet(isPresented: $creating) {
+            NewProjectSheet(conn: conn, location: defaultLocation) { root in
+                creating = false
+                opening = root
+                Task {
+                    defer { opening = nil }
+                    await waitForOpen(root)
+                }
             }
         }
         .navigationDestination(item: $opened) { ProjectView(conn: conn, project: $0) }
@@ -203,20 +218,36 @@ struct ProjectsView: View {
             do {
                 let root = try await remote.openProject(path)
                 opening = root
-                for _ in 0..<40 {
-                    let list = try await remote.projects()
-                    projects = list
-                    if let p = list.first(where: { $0.root == root }) {
-                        opened = p
-                        return
-                    }
-                    try await Task.sleep(for: .milliseconds(250))
-                }
-                error = "TurboKod didn't open \((root as NSString).lastPathComponent)."
+                await waitForOpen(root)
             } catch {
                 if conn.link == .up { self.error = error.localizedDescription }
             }
         }
+    }
+
+    /// Wait for the Mac's window on `root` and go to it.
+    private func waitForOpen(_ root: String) async {
+        guard let remote = conn.remote else { return }
+        do {
+            for _ in 0..<40 {
+                let list = try await remote.projects()
+                projects = list
+                if let p = list.first(where: { $0.root == root }) {
+                    opened = p
+                    return
+                }
+                try await Task.sleep(for: .milliseconds(250))
+            }
+            error = "TurboKod didn't open \((root as NSString).lastPathComponent)."
+        } catch {
+            if conn.link == .up { self.error = error.localizedDescription }
+        }
+    }
+
+    /// Where a new project goes unless the user picks another folder: where
+    /// the most recent project lives (empty: the home folder).
+    private var defaultLocation: String {
+        recent.first.map { ($0.root as NSString).deletingLastPathComponent } ?? ""
     }
 
     private func load() async {
@@ -235,16 +266,21 @@ struct ProjectsView: View {
 /// Folders on the Mac, from its home folder, to open one as a project.
 struct FolderPicker: View {
     @ObservedObject var conn: Connection
+    /// What picking does: opening a project ("Open", and a checkout opens
+    /// from its row), or choosing where one goes.
+    var action = "Open"
     let pick: (String) -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            FolderView(conn: conn, dir: "", pick: pick)
+            FolderView(conn: conn, dir: "", action: action, pick: pick)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 }
-                .navigationDestination(for: String.self) { FolderView(conn: conn, dir: $0, pick: pick) }
+                .navigationDestination(for: String.self) {
+                    FolderView(conn: conn, dir: $0, action: action, pick: pick)
+                }
         }
     }
 }
@@ -253,6 +289,7 @@ struct FolderView: View {
     @ObservedObject var conn: Connection
     /// Empty: the home folder.
     let dir: String
+    var action = "Open"
     let pick: (String) -> Void
     @State private var folder: Folder?
     @State private var error: String?
@@ -272,7 +309,7 @@ struct FolderView: View {
                             Spacer()
                             // A checkout is most likely what's wanted: open
                             // it from the row.
-                            if e.git {
+                            if e.git && action == "Open" {
                                 Button("Open") { pick(path) }
                                     .buttonStyle(.borderless)
                             }
@@ -289,7 +326,7 @@ struct FolderView: View {
         .toolbar {
             if let folder {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Open") { pick(folder.dir) }
+                    Button(action) { pick(folder.dir) }
                 }
             }
         }

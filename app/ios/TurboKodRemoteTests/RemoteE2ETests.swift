@@ -131,6 +131,8 @@ final class RemoteE2ETests: XCTestCase {
             CodeScreen(conn: conn, project: project, path: "hello.py", startFollowing: true)
         }, "code-follow", seconds: 4)
 
+        // New Project, from the projects screen.
+        try await screen(NewProjectSheet(conn: conn, location: "") { _ in }, "new-project", seconds: 2)
         // New Task, as the project and repository screens open it.
         try await screen(NewTaskSheet(conn: conn, repo: RepoInfo(group: project)) { _ in }, "new-task", seconds: 2)
 
@@ -337,6 +339,25 @@ final class RemoteE2ETests: XCTestCase {
             if !openedOther { try await Task.sleep(for: .milliseconds(100)) }
         }
         XCTAssertTrue(openedOther, "the Mac opened the project")
+
+        // A new project: a folder made beside it, a repository, opened.
+        let codeDir = (home.dir as NSString).appendingPathComponent("Code")
+        let fresh = try await remote.newProject(dir: codeDir, name: "fresh", git: true)
+        XCTAssertEqual(fresh, (codeDir as NSString).appendingPathComponent("fresh"))
+        var openedFresh = false
+        for _ in 0..<40 where !openedFresh {
+            openedFresh = try await remote.projects().contains { $0.root == fresh }
+            if !openedFresh { try await Task.sleep(for: .milliseconds(100)) }
+        }
+        XCTAssertTrue(openedFresh, "the Mac opened the new project")
+        let codeEntries = try await remote.browse(codeDir).entries
+        XCTAssertTrue(codeEntries.contains { $0.name == "fresh" && $0.git }, "\(codeEntries)")
+        do {
+            _ = try await remote.newProject(dir: codeDir, name: "fresh", git: true)
+            XCTFail("made the same project twice")
+        } catch RemoteError.answer(let message) {
+            XCTAssertTrue(message.contains("already exists"), message)
+        }
 
         // A new task: the Mac makes the worktree and opens a window on it
         // (here, a Desktop the scratch Mac makes on the registry's `show`).

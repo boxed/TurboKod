@@ -260,6 +260,11 @@ final class RemoteClient {
     func openProject(_ path: String) async throws -> String {
         try await request("open_project", ["path": path], as: Opened.self).root
     }
+    /// Make the folder `name` in `dir` (empty: the Mac user's home), a git
+    /// repository unless `git` is off, and open it on the Mac; its path.
+    func newProject(dir: String, name: String, git: Bool) async throws -> String {
+        try await request("new_project", ["dir": dir, "name": name, "git": git], as: Opened.self).root
+    }
     /// Make a task in the repository whose main checkout is `group`, as
     /// File ▸ New task… does on the Mac; Claude starts on `prompt`.
     func newTask(group: String, name: String, prompt: String) async throws -> NewTask {
