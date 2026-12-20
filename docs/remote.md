@@ -85,6 +85,8 @@ they don't know.
 | `recent_projects` | | `[{root, name, open}]`: what the Project menu lists (`Desktop._project_menu_paths`) |
 | `browse` | `dir` (optional: `$HOME`) | `{dir, parent, entries: [{name, git}]}`: the folders anywhere on the Mac, dotfolders left out, `git` for a checkout |
 | `open_project` | `path` | `{root}`: asks the app to open it, as `tk <path>` does |
+| `keychain` | | `{locked, known}`: whether the login keychain is locked, as the app sees it (`known` false when macOS wouldn't say) |
+| `unlock_keychain` | `password` | `{locked, known}`: unlocks the login keychain with the Mac password; `wrong password` when it isn't |
 | `new_project` | `dir` (optional: `$HOME`), `name`, `git` (default true) | `{root}`: makes the folder `name` in `dir`, runs `git init` in it unless `git` is false, and opens it as `open_project` does; an existing `name` is refused. The repository is what makes it a project of its own: opening a folder walks up to the nearest `.git` |
 | `new_terminal` | `project`, `claude`, `prompt` | `{session, kind}`: opens a terminal pane in the project, or with `claude` a Claude pane started on `prompt`, as the Terminal menu does (`Desktop._open_terminal_pane`); refused unless the Mac's terminals are in tmux, since that's how the phone reaches a pane. `terminals` lists the session once the pane has started it |
 | `new_task` | `group`, `name`, `prompt` | `{path, name}`: makes a task of the repository whose main checkout is `group`, as File ▸ New task… does (`Desktop.start_task`); its window opens once the worktree is made, Claude started on `prompt` |
@@ -97,7 +99,7 @@ compress_kwargs, indent_size}`, the settings plus the file's `.editorconfig`
 indent. A file over 8 MB is refused, since the answer is built on the host's
 main thread.
 
-`open_project`, `new_project`, `new_task` and `new_terminal` are the requests that change anything. A window can only
+`open_project`, `new_project`, `new_task`, `new_terminal` and `unlock_keychain` are the requests that change anything. A window can only
 be made by the host, so the answer just queues the path in the shim
 (`tk_rsock_request_open`); the Swift host takes the queue right after
 `tk_remote_poll` (`tk_remote_take_open`) and opens each path through
@@ -115,6 +117,29 @@ asks the task registry to show it, and the host opens the task's window as
 it does for the Tasks panel ([tasks.md](tasks.md)). The phone's New Task
 sheet (`NewTaskView.swift`) polls `tasks` until the task is `live` and goes
 to it. A worktree or setup hook that fails reports it on the Mac.
+
+## The keychain
+
+macOS can lock the login keychain with the screen, and then Claude and
+`git push` (through ssh-agent) in the Mac's terminals can't reach their
+keys. While it's locked, the phone's project screens show it with an
+Unlock Keychain… button (`KeychainView.swift`), which asks for the Mac
+password and sends `unlock_keychain`.
+
+The unlocking is done by the app, in its own process
+(`app/turbokod-shim/src/keychain.rs`: `SecKeychainGetStatus` /
+`SecKeychainUnlock` on `~/Library/Keychains/login.keychain-db`, the home
+from the password database, not `$HOME`), not by `security
+unlock-keychain` over the phone's SSH session: the app is in the GUI
+login's security session with its tmux server, Claude and the user's
+ssh-agent, and SSH is in a session of its own. Security.framework is
+`dlopen`ed on first use, so nothing linking the shim needs it. The
+password reaches the app over SSH and the user-only socket, is passed to
+the call and dropped: it's not kept or logged, on either side. A wrong
+one is `errSecAuthFailed` and never shows a dialog on the Mac.
+`scripts/keychain_check.py` checks the calls on a scratch keychain under
+`tmp/` (locked, a wrong password refused, the right one unlocking), leaving
+the keychain search list as it was; tests never unlock the user's own.
 
 ## Terminals go to tmux directly
 
@@ -278,6 +303,8 @@ then runs in the simulator:
 - `new_task`: the scratch Mac makes the worktree and, on its task
   registry's `show`, a Desktop for it, which `tasks` then lists as live;
   the same name again is refused
+- `keychain`'s state (read, never unlocked), `unlock_keychain` without a
+  password refused, and the locked banner and its sheet rendered
 - `terminals`, and `new_terminal` opening a shell pane whose session
   then shows up (not a Claude pane: that would start a real Claude)
 - (a second test) reconnecting: a dropped connection comes back on the

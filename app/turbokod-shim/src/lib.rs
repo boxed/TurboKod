@@ -22,6 +22,7 @@ use std::ffi::{c_char, c_int, c_long, c_uint, c_void, CStr};
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 
+mod keychain;
 mod remote;
 
 // --- Non-blocking write ---------------------------------------------------

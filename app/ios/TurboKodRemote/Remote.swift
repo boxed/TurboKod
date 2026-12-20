@@ -123,6 +123,13 @@ struct Opened: Decodable {
     var root: String
 }
 
+/// The Mac's login keychain (`keychain`): `known` is false when macOS
+/// wouldn't say.
+struct KeychainState: Decodable, Equatable {
+    var locked: Bool
+    var known: Bool
+}
+
 /// A pane the Mac opened (`new_terminal`): its tmux session.
 struct NewTerminal: Decodable {
     var session: String
@@ -259,6 +266,12 @@ final class RemoteClient {
     /// Ask the Mac to open `path` as a project; the path it opens, resolved.
     func openProject(_ path: String) async throws -> String {
         try await request("open_project", ["path": path], as: Opened.self).root
+    }
+    func keychain() async throws -> KeychainState { try await request("keychain", as: KeychainState.self) }
+    /// Unlock the Mac's login keychain, in the app's own session (where
+    /// Claude and ssh-agent are); throws "wrong password" for a wrong one.
+    func unlockKeychain(password: String) async throws -> KeychainState {
+        try await request("unlock_keychain", ["password": password], as: KeychainState.self)
     }
     /// Make the folder `name` in `dir` (empty: the Mac user's home), a git
     /// repository unless `git` is off, and open it on the Mac; its path.

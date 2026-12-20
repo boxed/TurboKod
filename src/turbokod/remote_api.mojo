@@ -15,11 +15,12 @@ Terminals aren't relayed: tmux is already where they live, so the client
 attaches to the session itself over a second SSH channel. This only says
 which sessions are the project's.
 
-Read-only but for four things: ``open_project`` asks the host to open a
+Read-only but for five things: ``open_project`` asks the host to open a
 project window, as ``tk <path>`` does, ``new_project`` makes a folder and
-opens it so, ``new_task`` makes a task, as File ▸ New task… does, and
+opens it so, ``new_task`` makes a task, as File ▸ New task… does,
 ``new_terminal`` opens a terminal or Claude pane, as the Terminal menu
-does. Nothing else changes a Desktop or the disk. A
+does, and ``unlock_keychain`` unlocks the login keychain. Nothing else
+changes a Desktop, the disk or the Mac. A
 file goes out as text; the phone highlights, wraps and paints it with its
 own build of the editor.
 """
@@ -453,6 +454,38 @@ def _new_project(dir_arg: String, name: String, git: Bool) raises -> JsonValue:
     return _open_project(path)
 
 
+comptime _ERR_SEC_AUTH_FAILED = -25293
+
+
+def _keychain() -> JsonValue:
+    """Whether the login keychain is locked (the shim's
+    ``tk_keychain_locked``, asked in the app's own security session):
+    ``{locked, known}``, ``known`` false when macOS wouldn't say."""
+    var rc = Int(external_call["tk_keychain_locked", Int32](Int(0), Int(0)))
+    var o = json_object()
+    o.put(String("locked"), json_bool(rc == 1))
+    o.put(String("known"), json_bool(rc == 0 or rc == 1))
+    return o^
+
+
+def _unlock_keychain(password: String) raises -> JsonValue:
+    """Unlock the login keychain with ``password``, in the app's process:
+    that's the GUI login's security session, which the app's tmux server,
+    Claude and the user's ssh-agent are in, where the phone's SSH session
+    isn't. The password goes no further than this call: it isn't kept,
+    logged or echoed back."""
+    if len(password.as_bytes()) == 0:
+        raise Error("no password")
+    var rc = Int(external_call["tk_keychain_unlock", Int32](
+        Int(0), Int(0), password.unsafe_ptr(), len(password.as_bytes()),
+    ))
+    if rc == _ERR_SEC_AUTH_FAILED:
+        raise Error("wrong password")
+    if rc != 0:
+        raise Error("can't unlock the keychain (OSStatus " + String(rc) + ")")
+    return _keychain()
+
+
 def _text_json(
     ed: Editor, d: Desktop, path: String, open: Bool,
 ) -> JsonValue:
@@ -648,6 +681,10 @@ def _answer(desks: List[Int], req: JsonValue) raises -> JsonValue:
             json_get_string(req, String("name"), String("")),
             json_get_bool(req, String("git"), True),
         )
+    if op == String("keychain"):
+        return _keychain()
+    if op == String("unlock_keychain"):
+        return _unlock_keychain(json_get_string(req, String("password"), String("")))
     if op == String("claude_sessions"):
         return _claude_sessions(desks)
     if op == String("new_task"):

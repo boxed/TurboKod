@@ -131,6 +131,11 @@ final class RemoteE2ETests: XCTestCase {
             CodeScreen(conn: conn, project: project, path: "hello.py", startFollowing: true)
         }, "code-follow", seconds: 4)
 
+        // The locked keychain's banner, and its sheet.
+        try await screen(NavigationStack {
+            List { KeychainSection(conn: conn, state: .constant(KeychainState(locked: true, known: true))) }
+        }, "keychain-locked", seconds: 1)
+        try await screen(UnlockKeychainSheet(conn: conn) { _ in }, "keychain-unlock", seconds: 1)
         // New Project, from the projects screen.
         try await screen(NewProjectSheet(conn: conn, location: "") { _ in }, "new-project", seconds: 2)
         // New Task, as the project and repository screens open it.
@@ -382,6 +387,16 @@ final class RemoteE2ETests: XCTestCase {
             XCTFail("read of a project that isn't open")
         } catch RemoteError.answer(let message) {
             XCTAssertTrue(message.contains("not open"), message)
+        }
+
+        // The keychain's state, as the Mac app sees it (never unlocked here).
+        let keychain = try await remote.keychain()
+        XCTAssertTrue(keychain.known)
+        do {
+            _ = try await remote.unlockKeychain(password: "")
+            XCTFail("unlocked without a password")
+        } catch RemoteError.answer(let message) {
+            XCTAssertEqual(message, "no password")
         }
 
         let terms = try await remote.terminals(project: project)

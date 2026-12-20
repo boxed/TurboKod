@@ -95,6 +95,7 @@ struct ProjectsView: View {
     @State private var error: String?
     @State private var browsing = false
     @State private var creating = false
+    @State private var keychain: KeychainState?
     /// A project being opened on the Mac, until it shows up.
     @State private var opening: String?
     @State private var opened: ProjectInfo?
@@ -113,6 +114,7 @@ struct ProjectsView: View {
     var body: some View {
         List {
             if let error { Text(error).foregroundStyle(.red) }
+            KeychainSection(conn: conn, state: $keychain)
             InboxSection(conns: [conn], showHost: false)
             Section("Open") {
                 if projects.isEmpty && error == nil {
@@ -256,6 +258,7 @@ struct ProjectsView: View {
             async let p = remote.projects()
             async let r = remote.recentProjects()
             (projects, recent) = try await (p, r)
+            keychain = try? await remote.keychain()
             error = nil
         } catch {
             if conn.link == .up { self.error = error.localizedDescription }
@@ -396,6 +399,7 @@ struct ProjectView: View {
     @State private var newTask = false
     @State private var created: ProjectInfo?
     @State private var claudeSheet = false
+    @State private var keychain: KeychainState?
     @State private var startingPane = false
     /// A pane opened from here, once its session is up.
     @State private var startedPane: TerminalInfo?
@@ -403,6 +407,7 @@ struct ProjectView: View {
     var body: some View {
         List {
             if let error { Text(error).foregroundStyle(.red) }
+            KeychainSection(conn: conn, state: $keychain)
             Section("Terminals") {
                 if terminals.isEmpty {
                     Text("No terminals. Only tmux-backed panes can be reached (Settings ▸ Terminal ▸ tmux on the Mac).")
@@ -546,6 +551,7 @@ struct ProjectView: View {
             async let e = remote.editors(project: project.root)
             async let k = remote.tasks(group: project.group)
             (terminals, editors, tasks) = try await (t, e, k)
+            keychain = try? await remote.keychain()
             error = nil
         } catch {
             if conn.link == .up { self.error = error.localizedDescription }

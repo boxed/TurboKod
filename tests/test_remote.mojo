@@ -440,3 +440,16 @@ def test_new_task_makes_the_worktree_in_the_repositorys_desktop() raises:
     var nowhere = _ask(desks, String("{\"id\": 4, \"op\": \"new_task\", \"group\": \"/nope\", \"name\": \"x\"}"))
     assert_true("no window" in json_get_string(nowhere, String("error")))
     _free_desktop(h)
+
+
+def test_keychain_says_whether_it_is_locked_and_wants_a_password() raises:
+    """``keychain`` answers the login keychain's state (whatever it is
+    here); ``unlock_keychain`` without a password is refused before
+    macOS is asked. A real unlock isn't tried on the user's keychain:
+    ``scripts/keychain_check.py`` checks the shim on a scratch one."""
+    var desks = List[Int]()
+    var k = _result(desks, String("{\"id\": 1, \"op\": \"keychain\"}"))
+    assert_true(json_get_bool(k, String("known"), False))
+    var no = _ask(desks, String("{\"id\": 2, \"op\": \"unlock_keychain\", \"password\": \"\"}"))
+    assert_false(json_get_bool(no, String("ok"), True))
+    assert_true("no password" in json_get_string(no, String("error")))
