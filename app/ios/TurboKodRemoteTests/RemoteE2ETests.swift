@@ -365,6 +365,17 @@ final class RemoteE2ETests: XCTestCase {
 
         let terms = try await remote.terminals(project: project)
         XCTAssertEqual(terms.map(\.session), ["proj-shell"])
+        // A new terminal pane on the Mac, reachable once its session is up.
+        // (Not a Claude pane: that would start a real Claude here.)
+        let pane = try await remote.newTerminal(project: project, claude: false)
+        XCTAssertEqual(pane.kind, "shell")
+        XCTAssertNotEqual(pane.session, "proj-shell")
+        var paneUp = false
+        for _ in 0..<50 where !paneUp {
+            paneUp = try await remote.terminals(project: project).contains { $0.session == pane.session }
+            if !paneUp { try await Task.sleep(for: .milliseconds(100)) }
+        }
+        XCTAssertTrue(paneUp, "the pane's tmux session \(pane.session) is up")
 
         // The terminal: a tmux client on a pty, through the Mac's emulator,
         // drawn by the canvas the app shows it in.

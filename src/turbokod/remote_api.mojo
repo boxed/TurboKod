@@ -15,9 +15,10 @@ Terminals aren't relayed: tmux is already where they live, so the client
 attaches to the session itself over a second SSH channel. This only says
 which sessions are the project's.
 
-Read-only but for two things: ``open_project`` asks the host to open a
-project window, as ``tk <path>`` does, and ``new_task`` makes a task, as
-File ▸ New task… does. Nothing else changes a Desktop. A
+Read-only but for three things: ``open_project`` asks the host to open a
+project window, as ``tk <path>`` does, ``new_task`` makes a task, as
+File ▸ New task… does, and ``new_terminal`` opens a terminal or Claude
+pane, as the Terminal menu does. Nothing else changes a Desktop. A
 file goes out as text; the phone highlights, wraps and paints it with its
 own build of the editor.
 """
@@ -47,10 +48,10 @@ from .posix import (
 )
 from .project import load_project_gitignore
 from .stable_sort import stable_sort
-from .string_utils import starts_with
+from .string_utils import shell_single_quote, starts_with
 from .task_registry import TaskClaude
 from .tmux_session import (
-    tmux_binary, tmux_kind, tmux_project_sessions, tmux_socket_path,
+    tmux_available, tmux_binary, tmux_kind, tmux_project_sessions, tmux_socket_path,
 )
 from .worktree import list_worktrees
 
@@ -396,6 +397,30 @@ def _new_task(desks: List[Int], req: JsonValue) raises -> JsonValue:
     return o^
 
 
+def _new_terminal(mut d: Desktop, claude: Bool, prompt: String) raises -> JsonValue:
+    """Open a terminal pane in the project, as Terminal ▸ New terminal does,
+    or a Claude pane (Terminal ▸ New Claude pane), started on ``prompt``
+    when one is given. Only in tmux, since a client reaches a pane through
+    its session: without tmux the pane would open on the Mac where the
+    phone can't get at it, so that's refused. The answer is the session's
+    name, which ``terminals`` lists once the pane has started it."""
+    if not d.config.terminal_tmux or not tmux_available():
+        raise Error(
+            "terminals aren't in tmux on the Mac (Settings ▸ Terminal ▸ tmux)"
+        )
+    var command = String("")
+    if claude:
+        command = String("claude")
+        if len(prompt.strip().as_bytes()) > 0:
+            command += String(" ") + shell_single_quote(prompt)
+    d._open_terminal_pane(command)
+    ref pane = d.terminal_panes[len(d.terminal_panes) - 1]
+    var o = json_object()
+    o.put(String("session"), json_str(pane.tmux_session))
+    o.put(String("kind"), json_str(tmux_kind(command, String(""))))
+    return o^
+
+
 def _text_json(
     ed: Editor, d: Desktop, path: String, open: Bool,
 ) -> JsonValue:
@@ -589,6 +614,12 @@ def _answer(desks: List[Int], req: JsonValue) raises -> JsonValue:
         return _claude_sessions(desks)
     if op == String("new_task"):
         return _new_task(desks, req)
+    if op == String("new_terminal"):
+        return _new_terminal(
+            _desk(_project_desk(desks, req))[],
+            json_get_bool(req, String("claude"), False),
+            json_get_string(req, String("prompt"), String("")),
+        )
     if op == String("tasks"):
         return _tasks(desks, json_get_string(req, String("group"), String("")))
     if op == String("terminals"):

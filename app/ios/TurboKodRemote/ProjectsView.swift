@@ -358,6 +358,10 @@ struct ProjectView: View {
     @State private var error: String?
     @State private var newTask = false
     @State private var created: ProjectInfo?
+    @State private var claudeSheet = false
+    @State private var startingPane = false
+    /// A pane opened from here, once its session is up.
+    @State private var startedPane: TerminalInfo?
 
     var body: some View {
         List {
@@ -369,11 +373,7 @@ struct ProjectView: View {
                 }
                 ForEach(terminals) { t in
                     NavigationLink {
-                        TerminalScreen(conn: conn, terminal: t)
-                            .ignoresSafeArea(.keyboard)
-                            .linkBanner(conn)
-                            .navigationTitle(t.kind)
-                            .navigationBarTitleDisplayMode(.inline)
+                        terminalScreen(t)
                     } label: {
                         HStack {
                             Image(systemName: t.kind == "claude" ? "sparkles" : "terminal")
@@ -386,6 +386,19 @@ struct ProjectView: View {
                         }
                     }
                 }
+                HStack {
+                    Button { startPane(claude: false) } label: {
+                        Label("New terminal", systemImage: "terminal")
+                    }
+                    .buttonStyle(.borderless)
+                    Spacer()
+                    Button { claudeSheet = true } label: {
+                        Label("New Claude…", systemImage: "sparkles")
+                    }
+                    .buttonStyle(.borderless)
+                    if startingPane { ProgressView().padding(.leading, 8) }
+                }
+                .disabled(startingPane)
             }
             Section("Open files") {
                 ForEach(editors) { e in
@@ -440,8 +453,49 @@ struct ProjectView: View {
             }
         }
         .navigationDestination(item: $created) { ProjectView(conn: conn, project: $0) }
+        .sheet(isPresented: $claudeSheet) {
+            NewClaudeSheet { prompt in
+                claudeSheet = false
+                startPane(claude: true, prompt: prompt)
+            }
+        }
+        .navigationDestination(item: $startedPane) { terminalScreen($0) }
         .refreshable { await load() }
         .task { await poll(every: 3) { await load() } }
+    }
+
+    private func terminalScreen(_ t: TerminalInfo) -> some View {
+        TerminalScreen(conn: conn, terminal: t)
+            .ignoresSafeArea(.keyboard)
+            .linkBanner(conn)
+            .navigationTitle(t.kind)
+            .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// Open a pane on the Mac (`new_terminal`) and go to it once its tmux
+    /// session is up.
+    private func startPane(claude: Bool, prompt: String = "") {
+        guard let remote = conn.remote else { return }
+        startingPane = true
+        error = nil
+        Task {
+            defer { startingPane = false }
+            do {
+                let pane = try await remote.newTerminal(project: project.root, claude: claude, prompt: prompt)
+                for _ in 0..<50 {
+                    let list = try await remote.terminals(project: project.root)
+                    terminals = list
+                    if let t = list.first(where: { $0.session == pane.session }) {
+                        startedPane = t
+                        return
+                    }
+                    try await Task.sleep(for: .milliseconds(200))
+                }
+                error = "The Mac opened the pane, but its tmux session \(pane.session) never came up."
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
     }
 
     private func relative(_ path: String) -> String {

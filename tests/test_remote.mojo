@@ -221,6 +221,11 @@ def test_terminals_of_a_project_without_tmux_are_none() raises:
     desks.append(h)
     var r = _result(desks, String("{\"id\": 1, \"op\": \"terminals\", \"project\": ") + _q(root) + String("}"))
     assert_equal(r.array_len(), 0)
+    # A pane the phone couldn't reach isn't opened for it.
+    var n = _ask(desks, String("{\"id\": 2, \"op\": \"new_terminal\", \"claude\": true, \"project\": ") + _q(root) + String("}"))
+    assert_false(json_get_bool(n, String("ok"), True))
+    assert_true("tmux" in json_get_string(n, String("error")))
+    assert_equal(len(_desk(h)[].terminal_panes), 0)
     _free_desktop(h)
 
 

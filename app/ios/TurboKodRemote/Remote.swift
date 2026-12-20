@@ -123,6 +123,12 @@ struct Opened: Decodable {
     var root: String
 }
 
+/// A pane the Mac opened (`new_terminal`): its tmux session.
+struct NewTerminal: Decodable {
+    var session: String
+    var kind: String
+}
+
 /// A task the Mac started making (`new_task`): its worktree, once made.
 struct NewTask: Decodable {
     var path: String
@@ -258,6 +264,12 @@ final class RemoteClient {
     /// File ▸ New task… does on the Mac; Claude starts on `prompt`.
     func newTask(group: String, name: String, prompt: String) async throws -> NewTask {
         try await request("new_task", ["group": group, "name": name, "prompt": prompt], as: NewTask.self)
+    }
+    /// Open a terminal pane in `project` on the Mac, or a Claude pane
+    /// started on `prompt`, as the Terminal menu does; only in tmux.
+    func newTerminal(project: String, claude: Bool, prompt: String = "") async throws -> NewTerminal {
+        try await request("new_terminal", ["project": project, "claude": claude, "prompt": prompt],
+                          as: NewTerminal.self)
     }
     /// The focused editor; its text unless `path` at `change` is current.
     func follow(project: String, path: String, change: Int) async throws -> FollowState {

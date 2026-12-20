@@ -103,3 +103,37 @@ struct NewTaskButton: View {
         }
     }
 }
+
+/// Terminal ▸ New Claude pane from the phone: what to ask Claude first,
+/// if anything. The Mac opens the pane (`new_terminal`); `start` gets the
+/// prompt.
+struct NewClaudeSheet: View {
+    let start: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var prompt = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("optional first message", text: $prompt, axis: .vertical)
+                        .lineLimit(4...12)
+                        .focused($focused)
+                } header: {
+                    Text("Ask Claude")
+                } footer: {
+                    Text("Opens a Claude pane in the project on the Mac.")
+                }
+            }
+            .navigationTitle("New Claude")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Start") { start(prompt) } }
+            }
+            .onAppear { focused = true }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
