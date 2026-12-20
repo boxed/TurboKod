@@ -126,6 +126,17 @@ keys. While it's locked, the phone's project screens show it with an
 Unlock Keychain… button (`KeychainView.swift`), which asks for the Mac
 password and sends `unlock_keychain`.
 
+The phone can keep that password (Remember with Face ID, on by default
+where there's Face ID or Touch ID): `MacPasswords` stores it in the iOS
+keychain, one item per Mac (by host id), only once the Mac has taken it.
+The item is `WhenPasscodeSetThisDeviceOnly` (never synced or backed up)
+with `biometryCurrentSet` access control, so reading it takes Face ID of
+the faces enrolled now, and re-enrolling makes it unreadable. With one
+kept, the banner's button is Unlock with Face ID; a kept password the Mac
+turns down (changed since) is forgotten and the sheet asks again.
+`MacPasswordsTests` checks the store without the biometric requirement,
+since the simulator has no passcode.
+
 The unlocking is done by the app, in its own process
 (`app/turbokod-shim/src/keychain.rs`: `SecKeychainGetStatus` /
 `SecKeychainUnlock` on `~/Library/Keychains/login.keychain-db`, the home
