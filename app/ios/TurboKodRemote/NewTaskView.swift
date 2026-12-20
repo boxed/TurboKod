@@ -1,0 +1,105 @@
+import SwiftUI
+
+/// File ▸ New task… from the phone: a name (the branch) and what to tell
+/// Claude first. The Mac makes the worktree (`new_task`, the same path as
+/// its New Task dialog), runs the project's setup hook and opens the task
+/// in a window of its own with Claude started on the prompt; the sheet
+/// waits for that window and hands the task to `done`.
+struct NewTaskSheet: View {
+    @ObservedObject var conn: Connection
+    let repo: RepoInfo
+    let done: (ProjectInfo) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var prompt = ""
+    @State private var error: String?
+    /// The task being made, by its worktree's name.
+    @State private var making: String?
+    @FocusState private var nameFocused: Bool
+
+    /// The worktree, its setup hook and the window take a while; a setup
+    /// hook installing dependencies longer still.
+    private static let patience: Duration = .seconds(180)
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("fix-login-redirect", text: $name)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .focused($nameFocused)
+                        .submitLabel(.next)
+                } header: {
+                    Text("Name")
+                } footer: {
+                    Text("Names the branch and its worktree, made off \(repo.name)'s default branch.")
+                }
+                Section("Ask Claude") {
+                    TextField("optional first message", text: $prompt, axis: .vertical)
+                        .lineLimit(4...12)
+                }
+                if let error {
+                    Section { Text(error).foregroundStyle(.red) }
+                }
+                if let making {
+                    Section {
+                        HStack {
+                            Text("Making \(making)…")
+                            Spacer()
+                            ProgressView()
+                        }
+                    }
+                }
+            }
+            .disabled(making != nil)
+            .navigationTitle("New Task")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Create") { create() }
+                        .disabled(making != nil || name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+            .linkBanner(conn)
+            .onAppear { nameFocused = true }
+        }
+        .interactiveDismissDisabled(making != nil)
+    }
+
+    private func create() {
+        guard let remote = conn.remote else { return }
+        error = nil
+        Task {
+            do {
+                let task = try await remote.newTask(group: repo.group, name: name, prompt: prompt)
+                making = task.name
+                defer { making = nil }
+                let deadline = ContinuousClock.now + Self.patience
+                while ContinuousClock.now < deadline {
+                    try await Task.sleep(for: .milliseconds(500))
+                    let tasks = try await remote.tasks(group: repo.group)
+                    if let t = tasks.first(where: { $0.path == task.path }), t.live {
+                        done(t.project(group: repo.group))
+                        return
+                    }
+                }
+                error = "\(task.name) isn't open on the Mac yet: the worktree or its setup hook may have failed (the Mac says why)."
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
+    }
+}
+
+/// The row that opens it, at the end of a repository's task list.
+struct NewTaskButton: View {
+    @Binding var presented: Bool
+
+    var body: some View {
+        Button { presented = true } label: {
+            Label("New Task…", systemImage: "plus")
+        }
+    }
+}

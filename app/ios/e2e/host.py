@@ -66,6 +66,10 @@ os.makedirs(other)
 subprocess.run(["git", "-C", other, "init", "-q", "-b", "main"], check=True, capture_output=True)
 other = os.path.realpath(other)
 
+# A task's first terminal runs `true`, not a real Claude.
+os.makedirs(os.path.join(home, ".config/turbokod"))
+json.dump({"task_command": "true"}, open(os.path.join(home, ".config/turbokod/config.json"), "w"))
+
 # The real `tk` script, as the app generates it.
 swift = open(os.path.join(root_repo, "app/swift/TurboKod.swift")).read()
 m = re.search(r'private static func tkScript\(bundlePath: String\) -> String \{.*?return """\n(.*?)\n\s*"""', swift, re.S)
@@ -133,9 +137,22 @@ for name, args, res in [
     ("tk_remote_poll", [I, I], I), ("tk_remote_close", [], None),
     ("tk_remote_take_open", [ctypes.c_void_p, I], I),
     ("tk_desktop_focused_file", [I, I, I], I),
+    ("tk_task_registry_new", [], I), ("tk_desktop_set_task_registry", [I, I], None),
+    ("tk_task_registry_take", [I, I, I], I), ("tk_desktop_project", [I, I, I], I),
 ]:
     f = getattr(lib, name); f.argtypes = args; f.restype = res
+# The tasks' registry, as the app shares one among its windows.
+registry = lib.tk_task_registry_new()
+def new_desktop(path_buf, n):
+    d = lib.tk_desktop_new()
+    lib.tk_desktop_set_task_registry(d, registry)
+    lib.tk_desktop_open_project(d, path_buf, n)
+    return d
+def project_of(d):
+    pbuf = ctypes.create_string_buffer(4096)
+    return pbuf.raw[:lib.tk_desktop_project(d, ctypes.addressof(pbuf), 4096)].decode()
 h = lib.tk_desktop_new()
+lib.tk_desktop_set_task_registry(h, registry)
 b = repo.encode()
 lib.tk_desktop_open_project(h, ctypes.cast(ctypes.c_char_p(b), ctypes.c_void_p).value, len(b))
 for name in ("util.py", "notes.md"):
@@ -173,9 +190,15 @@ while not os.path.exists(stop_file):
         # What the app does with `open_project`: a window, here a Desktop.
         buf = ctypes.create_string_buffer(4096)
         while (n := lib.tk_remote_take_open(buf, 4096)) >= 0:
-            d = lib.tk_desktop_new()
-            lib.tk_desktop_open_project(d, ctypes.addressof(buf), n)
-            desks.append(d)
+            desks.append(new_desktop(ctypes.addressof(buf), n))
+    # What the app does with a task's `show` (a phone's `new_task` ends
+    # in one): a window for the task, unless one has it.
+    tbuf = ctypes.create_string_buffer(4096)
+    while (n := lib.tk_task_registry_take(registry, ctypes.addressof(tbuf), 4096)) > 0:
+        op, _, path = tbuf.raw[:n].decode().partition("\n")
+        if op == "show" and not any(project_of(d) == path for d in desks):
+            b = path.encode()
+            desks.append(new_desktop(ctypes.cast(ctypes.c_char_p(b), ctypes.c_void_p).value, len(b)))
     for d in desks:
         lib.tk_desktop_tick(d, 120, 40)
 print("served", served, "requests", flush=True)

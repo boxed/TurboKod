@@ -12,7 +12,7 @@ from turbokod.geometry import Rect
 from turbokod.json import (
     JsonValue, json_get_bool, json_get_int, json_get_string, parse_json,
 )
-from turbokod.posix import realpath_or_self
+from turbokod.posix import monotonic_ms, realpath_or_self, sleep_ms
 from turbokod.remote_api import REMOTE_PROTOCOL, push_registry_path, remote_respond
 from turbokod.string_utils import starts_with, string_list
 from support import _ensure_dir, _rm_rf, _run_git, _temp_path, setup_test_env
@@ -366,3 +366,47 @@ def test_register_push_keeps_one_entry_per_phone() raises:
     assert_equal(json_get_string(saved.array_at(1), String("activity")), String("t1"))
     var bad = _ask(desks, String("{\"id\": 4, \"op\": \"register_push\"}"))
     assert_false(json_get_bool(bad, String("ok"), True))
+
+
+def test_new_task_makes_the_worktree_in_the_repositorys_desktop() raises:
+    """``new_task`` makes a task as the New Task dialog does: the worktree
+    off the UI thread, then the task with Claude (here ``true``) started
+    on the prompt. A name that gives no branch, an existing one and a
+    repository with no window are refused."""
+    var root = _project(String("_remote_new_task"))
+    var h = _heap_desktop()
+    _desk(h)[].config.task_command = String("true")
+    _desk(h)[].open_project(root)
+    var desks = List[Int]()
+    desks.append(h)
+    var req = String("{\"id\": 1, \"op\": \"new_task\", \"group\": ") + _q(root) \
+        + String(", \"name\": \"Fix it\", \"prompt\": \"go\"}")
+    var r = _result(desks, req)
+    var path = join_path(parent_path(root), String("app.tasks/fix-it"))
+    assert_equal(json_get_string(r, String("path")), path)
+    assert_equal(json_get_string(r, String("name")), String("fix-it"))
+    # One at a time, as in the dialog.
+    var busy = _ask(desks, req)
+    assert_false(json_get_bool(busy, String("ok"), True))
+    var screen = Rect(0, 0, 120, 40)
+    var deadline = monotonic_ms() + 20000
+    _desk(h)[].tasks_tick(screen)
+    while _desk(h)[].task_runner.is_active():
+        assert_true(monotonic_ms() < deadline)
+        sleep_ms(10)
+        _desk(h)[].tasks_tick(screen)
+    # No host registry here, so the Desktop switched to it in place.
+    assert_equal(_desk(h)[].project.value(), path)
+    assert_equal(_desk(h)[].terminal_panes[0].startup_command, String("true 'go'"))
+    var t = _result(desks, String("{\"id\": 2, \"op\": \"tasks\", \"group\": ") + _q(root) + String("}"))
+    assert_equal(t.array_len(), 2)
+    assert_equal(json_get_string(t.array_at(1), String("name")), String("fix-it"))
+    assert_true(json_get_bool(t.array_at(1), String("live"), False))
+    # The task's own Desktop answers for its repository too.
+    var again = _ask(desks, req)
+    assert_true("already exists" in json_get_string(again, String("error")))
+    var blank = _ask(desks, String("{\"id\": 3, \"op\": \"new_task\", \"group\": ") + _q(root) + String(", \"name\": \"--\"}"))
+    assert_true("name" in json_get_string(blank, String("error")))
+    var nowhere = _ask(desks, String("{\"id\": 4, \"op\": \"new_task\", \"group\": \"/nope\", \"name\": \"x\"}"))
+    assert_true("no window" in json_get_string(nowhere, String("error")))
+    _free_desktop(h)

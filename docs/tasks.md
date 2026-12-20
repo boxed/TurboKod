@@ -4,7 +4,8 @@ A **task** is a git worktree of the project's repository, open in a
 `Desktop` of its own. Making one (File ▸ New task…, Cmd+Alt+N, or the Tasks
 panel's `[New]`) branches off a fresh `origin/<default>`, adds the worktree,
 runs the project's setup hook in it and opens it with its first terminal
-running `claude` (with the task's prompt, when given). Switching tasks
+running `claude` (with the task's prompt, when given). The phone app makes one
+the same way, through the remote API's `new_task` ([remote.md](remote.md)). Switching tasks
 switches everything a project carries — git, the open files, the language
 servers, the terminal / Claude / run / debug panes — because each task *is*
 a project. The Tasks panel (View ▸ Tasks, Cmd+Alt+T) lists the repository's

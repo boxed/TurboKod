@@ -131,6 +131,9 @@ final class RemoteE2ETests: XCTestCase {
             CodeScreen(conn: conn, project: project, path: "hello.py", startFollowing: true)
         }, "code-follow", seconds: 4)
 
+        // New Task, as the project and repository screens open it.
+        try await screen(NewTaskSheet(conn: conn, repo: RepoInfo(group: project)) { _ in }, "new-task", seconds: 2)
+
         // Go to: files by Quick Open's matching, the Mac's symbol index,
         // and text through rg.
         try await screen(NavigationStack {
@@ -334,6 +337,24 @@ final class RemoteE2ETests: XCTestCase {
             if !openedOther { try await Task.sleep(for: .milliseconds(100)) }
         }
         XCTAssertTrue(openedOther, "the Mac opened the project")
+
+        // A new task: the Mac makes the worktree and opens a window on it
+        // (here, a Desktop the scratch Mac makes on the registry's `show`).
+        let made = try await remote.newTask(group: project, name: "Phone task", prompt: "hi")
+        XCTAssertEqual(made.name, "phone-task")
+        XCTAssertTrue(made.path.hasSuffix("/proj.tasks/phone-task"), made.path)
+        var live = false
+        for _ in 0..<100 where !live {
+            live = try await remote.tasks(group: project).contains { $0.path == made.path && $0.live }
+            if !live { try await Task.sleep(for: .milliseconds(100)) }
+        }
+        XCTAssertTrue(live, "the task's window is open")
+        do {
+            _ = try await remote.newTask(group: project, name: "phone task", prompt: "")
+            XCTFail("made the same task twice")
+        } catch RemoteError.answer(let message) {
+            XCTAssertTrue(message.contains("already exists"), message)
+        }
 
         do {
             _ = try await remote.read(project: "/nope", path: "x")

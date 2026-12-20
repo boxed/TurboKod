@@ -202,7 +202,7 @@ from .task_registry import (
 from .new_task_dialog import NewTaskDialog
 from .worktree import (
     Worktree, list_worktrees, main_worktree_of, new_task_script,
-    project_of, remove_task_argv, task_losses,
+    project_of, remove_task_argv, task_losses, task_slug, task_worktree_path,
 )
 from .claude_detect import CLAUDE_NONE, CLAUDE_WORKING
 from .program_status import ProgramState
@@ -14839,23 +14839,42 @@ struct Desktop(Movable):
 
     def _on_new_task_submit(mut self):
         var main = self.new_task_dialog.main_root
-        var slug = self.new_task_dialog.slug()
-        var path = self.new_task_dialog.path()
+        var name = self.new_task_dialog.name
         var prompt = self.new_task_dialog.prompt
         self.new_task_dialog.close()
+        try:
+            _ = self.start_task(main, name, prompt)
+        except e:
+            self._say_error(String("Can't make the task: ") + String(e))
+
+    def start_task(
+        mut self, main: String, name: String, prompt: String,
+    ) raises -> String:
+        """Make a task of the repository whose main checkout is ``main``:
+        the worktree, made off the UI thread by ``task_runner``, then shown
+        with its first terminal running ``config.task_command`` (given
+        ``prompt``). Returns the worktree's path; raises when ``name``
+        gives no branch, the worktree exists or a task is still being
+        made or removed. The New Task dialog and the phone
+        (``remote_api``'s ``new_task``) both come here."""
+        var slug = task_slug(name)
+        if len(slug.as_bytes()) == 0:
+            raise Error("Give the task a name (letters or digits).")
+        var path = task_worktree_path(main, slug)
+        if stat_file(path).ok:
+            raise Error(path + " already exists.")
+        if self.task_runner.is_active():
+            raise Error("A task is still being made or removed")
         var start = self.config.task_command
         if len(prompt.strip().as_bytes()) > 0:
             start += String(" ") + shell_single_quote(prompt)
-        try:
-            self.task_runner.start_argv(
-                slug, [String("sh"), String("-c"), new_task_script(main, path, slug)],
-                String("Making task "),
-            )
-        except e:
-            self._say_error(String("Can't make the task: ") + String(e))
-            return
+        self.task_runner.start_argv(
+            slug, [String("sh"), String("-c"), new_task_script(main, path, slug)],
+            String("Making task "),
+        )
         self._task_runner_path = path
         self._task_runner_start = start^
+        return path
 
     def _on_task_runner_done(mut self, result: InstallResult, screen: Rect):
         var path = self._task_runner_path

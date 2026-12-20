@@ -15,8 +15,9 @@ Terminals aren't relayed: tmux is already where they live, so the client
 attaches to the session itself over a second SSH channel. This only says
 which sessions are the project's.
 
-Read-only but for one thing: ``open_project`` asks the host to open a
-project window, as ``tk <path>`` does. Nothing here changes a Desktop. A
+Read-only but for two things: ``open_project`` asks the host to open a
+project window, as ``tk <path>`` does, and ``new_task`` makes a task, as
+File ▸ New task… does. Nothing else changes a Desktop. A
 file goes out as text; the phone highlights, wraps and paints it with its
 own build of the editor.
 """
@@ -367,6 +368,34 @@ def _open_project(path_arg: String) raises -> JsonValue:
     return o^
 
 
+def _new_task(desks: List[Int], req: JsonValue) raises -> JsonValue:
+    """Make a task in the repository whose main checkout is ``group``, as
+    the New Task dialog does (``Desktop.start_task``), in a Desktop of that
+    repository: the main checkout's if it's open, else any of its tasks'.
+    The worktree is made off the UI thread; the task's window opens when
+    it's done, with Claude started on ``prompt``. The answer is its path,
+    which ``tasks`` lists once the worktree exists."""
+    var group = json_get_string(req, String("group"), String(""))
+    var h = _find_project(desks, group)
+    if h == 0:
+        for i in range(len(desks)):
+            ref d = _desk(desks[i])[]
+            if d.project and d.task_group() == group:
+                h = desks[i]
+                break
+    if h == 0:
+        raise Error("no window of the repository is open: " + group)
+    var path = _desk(h)[].start_task(
+        group,
+        json_get_string(req, String("name"), String("")),
+        json_get_string(req, String("prompt"), String("")),
+    )
+    var o = json_object()
+    o.put(String("path"), json_str(path))
+    o.put(String("name"), json_str(basename(path)))
+    return o^
+
+
 def _text_json(
     ed: Editor, d: Desktop, path: String, open: Bool,
 ) -> JsonValue:
@@ -558,6 +587,8 @@ def _answer(desks: List[Int], req: JsonValue) raises -> JsonValue:
         return _open_project(json_get_string(req, String("path"), String("")))
     if op == String("claude_sessions"):
         return _claude_sessions(desks)
+    if op == String("new_task"):
+        return _new_task(desks, req)
     if op == String("tasks"):
         return _tasks(desks, json_get_string(req, String("group"), String("")))
     if op == String("terminals"):

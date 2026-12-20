@@ -310,6 +310,8 @@ struct RepoView: View {
     let repo: RepoInfo
     @State private var tasks: [TaskInfo] = []
     @State private var error: String?
+    @State private var newTask = false
+    @State private var created: ProjectInfo?
 
     var body: some View {
         List {
@@ -321,9 +323,17 @@ struct RepoView: View {
                     TaskRow(task: t, current: false)
                 }
             }
+            NewTaskButton(presented: $newTask)
         }
         .linkBanner(conn)
         .navigationTitle(repo.name)
+        .sheet(isPresented: $newTask) {
+            NewTaskSheet(conn: conn, repo: repo) { p in
+                newTask = false
+                created = p
+            }
+        }
+        .navigationDestination(item: $created) { ProjectView(conn: conn, project: $0) }
         .refreshable { await load() }
         .task { await poll(every: 3) { await load() } }
     }
@@ -346,6 +356,8 @@ struct ProjectView: View {
     @State private var editors: [EditorInfo] = []
     @State private var tasks: [TaskInfo] = []
     @State private var error: String?
+    @State private var newTask = false
+    @State private var created: ProjectInfo?
 
     var body: some View {
         List {
@@ -404,8 +416,8 @@ struct ProjectView: View {
                     Label("Local changes", systemImage: "arrow.triangle.branch")
                 }
             }
-            if tasks.count > 1 {
-                Section("Tasks") {
+            Section("Tasks") {
+                if tasks.count > 1 {
                     ForEach(tasks) { t in
                         if t.live && t.path != project.root {
                             NavigationLink(value: t.project(group: project.group)) {
@@ -416,10 +428,18 @@ struct ProjectView: View {
                         }
                     }
                 }
+                NewTaskButton(presented: $newTask)
             }
         }
         .linkBanner(conn)
         .navigationTitle(project.name)
+        .sheet(isPresented: $newTask) {
+            NewTaskSheet(conn: conn, repo: RepoInfo(group: project.group)) { p in
+                newTask = false
+                created = p
+            }
+        }
+        .navigationDestination(item: $created) { ProjectView(conn: conn, project: $0) }
         .refreshable { await load() }
         .task { await poll(every: 3) { await load() } }
     }

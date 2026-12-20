@@ -123,6 +123,12 @@ struct Opened: Decodable {
     var root: String
 }
 
+/// A task the Mac started making (`new_task`): its worktree, once made.
+struct NewTask: Decodable {
+    var path: String
+    var name: String
+}
+
 struct Entry: Decodable, Identifiable, Hashable {
     var name: String
     var dir: Bool
@@ -247,6 +253,11 @@ final class RemoteClient {
     /// Ask the Mac to open `path` as a project; the path it opens, resolved.
     func openProject(_ path: String) async throws -> String {
         try await request("open_project", ["path": path], as: Opened.self).root
+    }
+    /// Make a task in the repository whose main checkout is `group`, as
+    /// File ▸ New task… does on the Mac; Claude starts on `prompt`.
+    func newTask(group: String, name: String, prompt: String) async throws -> NewTask {
+        try await request("new_task", ["group": group, "name": name, "prompt": prompt], as: NewTask.self)
     }
     /// The focused editor; its text unless `path` at `change` is current.
     func follow(project: String, path: String, change: Int) async throws -> FollowState {
