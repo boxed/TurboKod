@@ -1,7 +1,5 @@
 """Smoke test for the bundled rST TextMate grammar: one line per construct,
-checked against the attr each should paint with. Broader than
-``test_highlight_rst_grammar_paints_common_constructs`` in
-``test_highlight.mojo``.
+checked against the attr each should paint with.
 
 Also smoke-tests the pyenv-shim resolver predicate that the rST LSP spawn
 relies on.
