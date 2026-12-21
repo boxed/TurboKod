@@ -9847,7 +9847,6 @@ final class HistoryController: NSObject, NSTableViewDataSource, NSTableViewDeleg
 // / Edit. Choices go to `tk_desktop_merge_choose`; Apply / Postpone run the
 // core's own merge-done / merge-cancel handlers.
 
-final class FlippedStack: NSView { override var isFlipped: Bool { true } }
 
 final class MergeController: NSObject, NSTextViewDelegate {
     weak var view: CellView?
@@ -9881,7 +9880,7 @@ final class MergeController: NSObject, NSTextViewDelegate {
         cards.alignment = .leading
         cards.spacing = 18
         cards.edgeInsets = NSEdgeInsets(top: 8, left: 8, bottom: 8, right: 8)
-        let doc = FlippedStack()
+        let doc = FlippedView()
         cards.translatesAutoresizingMaskIntoConstraints = false
         doc.addSubview(cards)
         let scroll = NSScrollView()
