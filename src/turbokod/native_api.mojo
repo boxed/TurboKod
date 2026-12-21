@@ -1193,9 +1193,10 @@ def tk_desktop_take_attention(h: Int) abi("C") -> Int32:
     """Drain and return the count of attention events (a Claude session
     in a terminal pane finishing its turn, the debugger hitting a stop)
     since the last call. The host polls this every tick and, when the
-    app isn't frontmost, bounces the Dock icon and adds the count to
-    the badge number. Draining while frontmost discards the events —
-    the user is already looking."""
+    app isn't frontmost, bounces the Dock icon (``tk-tui`` rings the
+    bell). Each event also stays unseen on the pane it came from, and so
+    on the Dock badge (``tk_desktop_attention_unseen``), until the host
+    calls ``tk_desktop_attention_seen``."""
     if h == 0:
         return Int32(0)
     return Int32(_desk(h)[].take_attention_events())
