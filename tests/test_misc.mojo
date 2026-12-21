@@ -1018,12 +1018,12 @@ def test_corrupt_config_is_not_clobbered_with_defaults() raises:
     var home = _test_home()
     var dir = home + String("/.config/turbokod")
     var path = dir + String("/config.json")
-    var corrupt_glob = path + String(".corrupt")
+    var corrupt_path = path + String(".corrupt")
 
     # Clean any leftovers from a prior run so the aside-move lands on the
     # canonical ``.corrupt`` name (not ``.corrupt.1``).
     _ = delete_path(path)
-    _ = delete_path(corrupt_glob)
+    _ = delete_path(corrupt_path)
 
     # 1. A clean save round-trips and is persistable.
     var cfg = TurbokodConfig()
@@ -1045,15 +1045,15 @@ def test_corrupt_config_is_not_clobbered_with_defaults() raises:
     assert_equal(recovered.config.theme, String("Turbo C++ 3.0"))
     assert_true(recovered.persistable)
     # The unreadable bytes are preserved under ``.corrupt`` for recovery...
-    var aside = stat_file(corrupt_glob)
+    var aside = stat_file(corrupt_path)
     assert_true(aside.ok)
     assert_equal(
-        read_file(corrupt_glob), String("{ this is not valid json ]}"),
+        read_file(corrupt_path), String("{ this is not valid json ]}"),
     )
     # ...and the canonical path no longer holds the garbage.
     assert_false(stat_file(path).ok)
 
-    _ = delete_path(corrupt_glob)
+    _ = delete_path(corrupt_path)
 
 
 def test_an_unreadable_config_stays_put_and_is_not_saved_over() raises:
