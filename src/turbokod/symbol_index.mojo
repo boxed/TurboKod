@@ -54,7 +54,7 @@ touched. The extra 2 MB costs ~0.5 ms a keystroke, against the
 Segments are append-only. Re-indexing a file appends a fresh segment
 and marks the old one dead; dead bytes are still swept by the SIMD pass
 (harmless — hits landing in a dead segment are dropped) until
-``compact`` reclaims them once they cross ``_COMPACT_DEAD_FRACTION``.
+``compact`` reclaims them once they cross ``_COMPACT_DEAD_PERCENT``.
 
 ## Staleness
 
@@ -133,12 +133,13 @@ comptime _BINARY_SNIFF_BYTES: Int = 1024
 binary. Same heuristic ``rg`` uses, and for the same reason: a NUL in
 the first block is a near-perfect binary tell and costs nothing."""
 
-comptime _COMPACT_DEAD_FRACTION: Int = 50
+comptime _COMPACT_DEAD_PERCENT: Int = 50
+"""Percent of ``blob`` that must be dead segments before ``compact``
+bothers rewriting it."""
+
 # The most files the build reserves room for ahead of time (see where
 # ``pending`` is filled); past it the lists grow as they go.
 comptime _RESERVE_MAX_FILES = 50000
-"""Percent of ``blob`` that must be dead segments before ``compact``
-bothers rewriting it."""
 
 
 def _starts_with_digit(b: Span[UInt8, _]) -> Bool:
@@ -655,7 +656,7 @@ struct SymbolIndex(Movable):
 
     def compact(mut self):
         """Rewrite ``blob`` without dead segments, once they are more
-        than ``_COMPACT_DEAD_FRACTION`` percent of it.
+        than ``_COMPACT_DEAD_PERCENT`` percent of it.
 
         Every offset in ``ent_off`` and ``segments`` is rebuilt, so this
         must not run while a query is mid-scan — it is called from the
@@ -663,7 +664,7 @@ struct SymbolIndex(Movable):
         """
         if len(self.blob) <= 1:
             return
-        if self.dead_bytes * 100 < len(self.blob) * _COMPACT_DEAD_FRACTION:
+        if self.dead_bytes * 100 < len(self.blob) * _COMPACT_DEAD_PERCENT:
             return
         var new_blob = List[UInt8](capacity=len(self.blob) - self.dead_bytes)
         new_blob.append(0)
