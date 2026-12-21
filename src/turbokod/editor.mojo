@@ -8099,10 +8099,11 @@ struct Editor(Copyable, Movable):
         # practice the overdraw path only ever suppresses the transient
         # hover / minimap tooltips.)
         if not self._suppress_overlays:
-            # Paint the right-side minimap tooltip last so it overlays
-            # everything else in the editor's view. The hover state is set
-            # by ``_update_tooltip`` on bare-hover events; when no
-            # mark is hovered this is a no-op.
+            # The hover tooltip (minimap mark, spell flag or diagnostic
+            # underline) first, over the text; the LSP hover popup, the
+            # save notice and the completion popup follow. The hover state
+            # is set by ``_update_tooltip`` on bare-hover events; when
+            # nothing is hovered this is a no-op.
             self.paint_minimap_tooltip(canvas, view)
             # LSP hover popup (mouse-dwell type info). Painted right after
             # the minimap tooltip so it overlays the same way; the popup
