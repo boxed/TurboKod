@@ -48,7 +48,7 @@ comptime FILE_TREE_WIDTH: Int = 28
 comptime FILE_TREE_MIN_WIDTH: Int = 10
 """Lower bound for resize drags: enough to keep a usable filename
 column once the indent + marker glyphs are accounted for."""
-comptime FILE_TREE_RIGHT_RESERVE: Int = 20
+comptime FILE_TREE_EDITOR_RESERVE: Int = 20
 """Min editor columns left after the tree eats its share of the
 container_bounds. Keeps the user from accidentally dragging the tree across
 the whole window."""
@@ -592,13 +592,13 @@ struct FileTree(Movable):
 
     def _clamp_width(self, want: Int, container_bounds: Rect) -> Int:
         """Pin a proposed width to ``[FILE_TREE_MIN_WIDTH, container_bounds.b.x -
-        FILE_TREE_RIGHT_RESERVE]`` so a runaway drag can't shrink the
+        FILE_TREE_EDITOR_RESERVE]`` so a runaway drag can't shrink the
         editor area below something usable. Order of clamps matters on
         very narrow terminals: when the upper bound would fall below the
         lower, the lower wins (we'd rather have an unusable workspace
         for one frame than a 0-column tree)."""
         var w = want
-        var hi = container_bounds.b.x - FILE_TREE_RIGHT_RESERVE
+        var hi = container_bounds.b.x - FILE_TREE_EDITOR_RESERVE
         if w > hi:
             w = hi
         if w < FILE_TREE_MIN_WIDTH:
