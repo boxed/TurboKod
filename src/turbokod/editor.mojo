@@ -284,7 +284,7 @@ def _diag_covers_byte(diag: Diagnostic, row: Int, byte_col: Int) -> Bool:
     Continuation rows (rows strictly between start and end) are treated
     as fully covered — that mirrors how the underline pass paints them.
     Zero-width single-row diagnostics ("missing semicolon at end of
-    line") cover the one cell at ``start_col`` so the user can still
+    line") cover the one byte at ``start_col`` so the user can still
     hover them."""
     if not _diag_intersects_row(diag, row):
         return False
