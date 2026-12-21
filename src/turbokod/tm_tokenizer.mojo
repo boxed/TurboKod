@@ -841,11 +841,9 @@ def _emit_capture_subtokens(
     are shifted by ``sub_start`` so they're absolute within
     ``line``.
 
-    No scope stack is carried — capture-group ``patterns`` are
-    documented as flat-only (they re-tokenize the inner text), so
-    we don't push begin/end frames here. A ``begin`` pattern listed
-    inside a capture's ``patterns`` would still match its own
-    range, but its end would have to be on the same line.
+    No scope stack is carried, and only ``match`` patterns run: a
+    ``begin``/``end``, ``while`` or ``include`` pattern listed in a
+    capture's ``patterns`` is skipped.
     """
     var sub = byte_slice(line, sub_start, sub_end)
     var sb = sub.as_bytes()
