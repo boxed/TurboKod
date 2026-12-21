@@ -35,7 +35,8 @@ from .diff import (
 from .events import (
     Event, EVENT_KEY, EVENT_MOD_KEY, EVENT_MOUSE,
     KEY_BACKSPACE, KEY_DELETE, KEY_DOWN, KEY_END, KEY_ENTER, KEY_ESC, KEY_HOME,
-    KEY_LEFT, KEY_PAGEDOWN, KEY_PAGEUP, KEY_RIGHT, KEY_SPACE, KEY_TAB, KEY_UP,
+    KEY_LEFT, KEY_NONE, KEY_PAGEDOWN, KEY_PAGEUP, KEY_RIGHT, KEY_SPACE, KEY_TAB,
+    KEY_UP,
     MOD_ALT, MOD_CTRL, MOD_KEY_ALT, MOD_META, MOD_NONE, MOD_SHIFT,
     ClickCycle, MOUSE_BUTTON_LEFT, MOUSE_BUTTON_NONE, MOUSE_BUTTON_RIGHT,
     MOUSE_WHEEL_DOWN, MOUSE_WHEEL_UP,
@@ -8992,7 +8993,7 @@ struct Editor(Copyable, Movable):
         # send for Ctrl+Space arrives as ``KEY_NONE`` with no mods,
         # so accept that too.
         if (event.mods == MOD_CTRL and event.key == KEY_SPACE) \
-                or (event.mods == MOD_NONE and event.key == UInt32(0)):
+                or (event.mods == MOD_NONE and event.key == KEY_NONE):
             self._stamp_completion_request(manual=True)
             return True
         # Capture the typing-group flag before any branch touches it, then
