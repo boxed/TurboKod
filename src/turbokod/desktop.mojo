@@ -1502,9 +1502,9 @@ struct Desktop(Movable):
     # the terminal frontend, which is one project per process.
     var open_projects: List[String]
     var _project_menu_idx: Int       # index into menu_bar.menus, or -1
-    # Signature (active project + open projects + recents) the Project
-    # menu was last built from, so the per-frame rebuild is a string
-    # compare in the steady state.
+    # Fingerprint (``_project_menu_signature``: active project + open
+    # projects + recents) the Project menu was last built from, so the
+    # per-frame rebuild is an integer compare in the steady state.
     var _project_menu_sig: UInt64
     var _window_menu_idx: Int        # framework-managed Window menu, or -1
     # Snapshots for skipping per-frame menu rebuilds when nothing changed.
