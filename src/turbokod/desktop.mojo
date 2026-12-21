@@ -2051,7 +2051,7 @@ struct Desktop(Movable):
     var _task_main_root: String
     """The main checkout of the open project's repository: what its tasks
     are grouped under. Empty with no project."""
-    var _tasks_poll_ms: Int
+    var _last_tasks_poll_ms: Int
     var _task_trees: List[Worktree]
     """The repository's worktrees as last listed (every
     ``_TASKS_POLL_MS`` while the Tasks panel is open)."""
@@ -2497,7 +2497,7 @@ struct Desktop(Movable):
         self._own_tasks = TaskRegistry()
         self._task_owner = self._own_tasks.new_owner()
         self._task_main_root = String("")
-        self._tasks_poll_ms = 0
+        self._last_tasks_poll_ms = 0
         self._task_trees = List[Worktree]()
         self.new_task_dialog = NewTaskDialog()
         self.task_runner = InstallRunner()
@@ -8780,7 +8780,7 @@ struct Desktop(Movable):
         self._attach_tmux_panes()
         self._task_main_root = String("")
         self._task_trees = List[Worktree]()
-        self._tasks_poll_ms = 0
+        self._last_tasks_poll_ms = 0
         # A task just made for this worktree: its Claude, with the
         # task's prompt (``_on_task_runner_done``).
         var start = self._tasks_take_start(canonical)
@@ -14755,7 +14755,7 @@ struct Desktop(Movable):
         if self.config.tasks_panel != self.tasks_pane.visible:
             if self.config.tasks_panel:
                 self.tasks_pane.open()
-                self._tasks_poll_ms = 0
+                self._last_tasks_poll_ms = 0
             else:
                 self.tasks_pane.close()
         var cmd = self.tasks_pane.consume_command_id()
@@ -14783,8 +14783,8 @@ struct Desktop(Movable):
             self.tasks_pane.set_rows(List[TaskRow]())
             return
         var now = monotonic_ms()
-        if self._tasks_poll_ms == 0 or now - self._tasks_poll_ms >= _TASKS_POLL_MS:
-            self._tasks_poll_ms = now
+        if self._last_tasks_poll_ms == 0 or now - self._last_tasks_poll_ms >= _TASKS_POLL_MS:
+            self._last_tasks_poll_ms = now
             self._task_trees = list_worktrees(self.project.value())
         var own = self.project.value()
         var rows = List[TaskRow]()
@@ -14823,7 +14823,7 @@ struct Desktop(Movable):
         self._set_tasks_panel(True)
         if not self.tasks_pane.visible:
             self.tasks_pane.open()
-            self._tasks_poll_ms = 0
+            self._last_tasks_poll_ms = 0
             self._refresh_task_rows()
         self._focus_dock(DOCK_TASKS_PANE)
         self._key_window_for_pane(self._is_floating(self.tasks_pane.dock))
@@ -14879,7 +14879,7 @@ struct Desktop(Movable):
     def _on_task_runner_done(mut self, result: InstallResult, screen: Rect):
         var path = self._task_runner_path
         self._task_runner_path = String("")
-        self._tasks_poll_ms = 0
+        self._last_tasks_poll_ms = 0
         if len(path.as_bytes()) == 0:
             if result.ok():
                 self._say(String("Removed task ") + result.label)
