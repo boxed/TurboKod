@@ -21343,7 +21343,7 @@ def _refresh_status_for(
     mut sb: StatusBar, prefix: String, m: LspManager, inflight_ms: Int,
 ):
     """Free function so the caller can pass ``self.status_bar`` and one
-    of ``self.lsp_*`` without tripping Mojo's exclusivity check (a
+    of ``self.lsp_managers`` without tripping Mojo's exclusivity check (a
     method receiver implicitly aliases the whole struct, which conflicts
     with passing one of its fields as a separate argument).
 
@@ -21356,8 +21356,8 @@ def _refresh_status_for(
     to surface an "analyzing
     edits…" spinner while the server hasn't yet published fresh
     diagnostics for the latest didChange. Without that signal a slow
-    type-checker (pyright on a Django settings module, ty on a large
-    Mojo file) just feels broken — the user types, nothing visibly
+    type-checker (pyright on a Django settings module, mojo-lsp-server
+    on a large Mojo file) just feels broken — the user types, nothing visibly
     updates, and there's no indication anything is happening."""
     if m.is_failed():
         sb.set_message(
@@ -21436,8 +21436,8 @@ def _refresh_status_for(
                     "after your recent edits. Diagnostics on screen "
                     "may be stale until the response arrives — "
                     "long waits usually mean a slow type-checker "
-                    "(pyright on a large project, ty on a big "
-                    "Mojo file, etc.)."
+                    "(pyright on a large project, mojo-lsp-server on a "
+                    "big Mojo file, etc.)."
                 ),
                 owner=String("lsp"),
             )
