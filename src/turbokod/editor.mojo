@@ -1780,7 +1780,7 @@ struct Editor(Copyable, Movable):
     # (hanging-indent included) carried across visual rows, so repeated
     # up/down keeps the cursor under the same screen x even across short
     # wrapped rows. Reset to ``False`` by any horizontal/positional move
-    # (``move_to(sticky_col=True)``) and by paging; the next vertical move
+    # (``move_to(set_desired_col=True)``) and by paging; the next vertical move
     # then re-derives the screen column from the caret's actual position.
     # Only consulted by the wrapped (``WRAP_SOFT``/``WRAP_SMART``) path;
     # ``WRAP_NONE`` keeps ``desired_col`` as a logical cell column.
@@ -5219,14 +5219,14 @@ struct Editor(Copyable, Movable):
         )
         self._buffer_edited(pre_dirty_row, er)
 
-    def move_to(mut self, row: Int, col: Int, extend: Bool = False, sticky_col: Bool = True):
+    def move_to(mut self, row: Int, col: Int, extend: Bool = False, set_desired_col: Bool = True):
         """Place the cursor at ``(row, col)`` (``col`` is a byte offset, must
         sit on a codepoint boundary).
 
-        ``sticky_col=True`` (the default) updates ``desired_col`` to the cell
+        ``set_desired_col=True`` (the default) updates ``desired_col`` to the cell
         column of ``col`` — any movement that the user perceives as horizontal
         (click, type, arrow-left/right, Home/End, ...) should use this.
-        Vertical-only moves (up/down/PgUp/PgDn) pass ``sticky_col=False`` so
+        Vertical-only moves (up/down/PgUp/PgDn) pass ``set_desired_col=False`` so
         the remembered column survives a hop through a short line. The
         cell-column representation is what makes this survive lines whose
         byte and visual widths disagree (multi-byte UTF-8 characters).
@@ -5247,7 +5247,7 @@ struct Editor(Copyable, Movable):
                 tcol = tl
         self.selections[0].row = trow
         self.selections[0].col = tcol
-        if sticky_col:
+        if set_desired_col:
             self.selections[0].desired_col = utf8_cell_of_byte(self.buffer.line(trow), tcol)
             # A horizontal/positional move ends any vertical streak, so the
             # next up/down re-derives its screen column from here.
@@ -10875,7 +10875,7 @@ struct Editor(Copyable, Movable):
         if tbyte >= tseg.byte_end and not is_last_seg \
                 and tseg.byte_end > tseg.byte_start:
             tbyte = prev_codepoint_start(tline, tseg.byte_end)
-        self.move_to(trow, tbyte, extend, sticky_col=False)
+        self.move_to(trow, tbyte, extend, set_desired_col=False)
         self.selections[0].desired_col = vcol
         self._vmove_streak = True
 
