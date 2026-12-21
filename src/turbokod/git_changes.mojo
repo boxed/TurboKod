@@ -188,7 +188,7 @@ struct ChangedFile(ImplicitlyCopyable, Movable):
     var diff: String
 
 
-def _strip_prefix_b(line: String) -> String:
+def _diff_header_path(line: String) -> String:
     """Strip the leading ``+++ b/`` (or ``--- a/``) marker from a path
     header, leaving the bare relative path. The ``a/`` and ``b/``
     pseudo-roots are git's convention; not all renderers emit them, but
@@ -325,7 +325,7 @@ def parse_unified_diff_files(diff: String) -> List[ChangedFile]:
                 le += 1
             if _line_starts_with(chunk, ls, le, String("+++ ")):
                 if not _line_is(chunk, ls, le, String("+++ /dev/null")):
-                    path = _strip_prefix_b(
+                    path = _diff_header_path(
                         String(StringSpan(unsafe_from_utf8=cb[ls:le])),
                     )
                     break
@@ -335,7 +335,7 @@ def parse_unified_diff_files(diff: String) -> List[ChangedFile]:
             elif _line_starts_with(chunk, ls, le, String("--- ")) \
                     and len(path.as_bytes()) == 0 \
                     and not _line_is(chunk, ls, le, String("--- /dev/null")):
-                path = _strip_prefix_b(
+                path = _diff_header_path(
                     String(StringSpan(unsafe_from_utf8=cb[ls:le])),
                 )
             ls = le + 1
