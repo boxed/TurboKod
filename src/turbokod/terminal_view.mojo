@@ -491,7 +491,8 @@ struct GridSelection(Copyable, Movable):
     def encode_mouse_forward(
         self, vt: Vt, event: Event, action: Int,
     ) -> String:
-        """Convert a panel-relative ``Event`` to the mouse report the child
+        """Convert a mouse ``Event`` in grid cells (from ``grid_event``,
+        the frame ``_last_body`` is in) to the mouse report the child
         asked for (``action`` is a ``vt.MOUSE_*`` value). Returns empty
         outside the body, or when the child enabled no report for it. The
         caller writes the bytes to the pty."""

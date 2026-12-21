@@ -1032,8 +1032,9 @@ struct TerminalPane(Copyable, Movable):
         return True
 
     def _forward_mouse_to_pty(mut self, event: Event, action: Int):
-        """Encode a panel-relative mouse ``Event`` (``action`` a
-        ``MOUSE_*``) via the shared view and write it to the pty master.
+        """Encode a mouse ``Event`` in grid cells
+        (``GridSelection.grid_event``; ``action`` a ``MOUSE_*``) via the
+        shared view and write it to the pty master.
         No-op outside the body or when the child asked for no report."""
         var encoded = self.sel.encode_mouse_forward(self.vt, event, action)
         if len(encoded.as_bytes()) > 0:
