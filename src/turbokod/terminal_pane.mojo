@@ -67,7 +67,7 @@ from .tmux_session import (
 )
 from .tmux_control import TmuxControl
 from .terminal_view import (
-    body_without_bar, drain_pty, flush_vt_side_effects, forward_key_to_grid,
+    body_without_bar, drain_pty, flush_vt_side_effects, forward_key_to_pty,
     grid_size, GridSelection, cursor_keys_to_click, is_click_press, new_grid, paint_grid,
     paint_grid_links, paint_results_grid, paint_scrollback_bar, paste_to_pty,
     place_grid, results_handle_mouse,
@@ -1071,7 +1071,7 @@ struct TerminalPane(Copyable, Movable):
             var page = self.vt.rows() - 2
             self.scroll_view_by(page if event.key == KEY_PAGEUP else -page)
             return True
-        return forward_key_to_grid(self.pty, self.vt, self.sel, event)
+        return forward_key_to_pty(self.pty, self.vt, self.sel, event)
 
 
 comptime _CLAUDE_CLASSIC_ENV = "CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN"

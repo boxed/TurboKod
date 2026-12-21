@@ -688,7 +688,7 @@ def paste_to_pty(mut pty: PtyProcess, vt: Vt, text: String):
     pty.paste(text, vt.bracketed_paste())
 
 
-def forward_key_to_grid(
+def forward_key_to_pty(
     mut pty: PtyProcess, mut vt: Vt, mut sel: GridSelection, event: Event,
 ) -> Bool:
     """The key handling a pty pane shares once its own chrome keys (Cmd+W,

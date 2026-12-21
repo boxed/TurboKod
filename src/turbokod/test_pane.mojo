@@ -53,7 +53,7 @@ from .test_results import (
 )
 from .scrollbar import ScrollBarArea
 from .terminal_view import (
-    body_without_bar, drain_pty, flush_vt_side_effects, forward_key_to_grid,
+    body_without_bar, drain_pty, flush_vt_side_effects, forward_key_to_pty,
     grid_size, GridSelection, is_click_press, new_grid, paint_grid, paint_grid_links,
     paint_results_grid, paint_scrollback_bar, place_grid, paste_to_pty,
     results_handle_mouse, scrollback_bar_delta,
@@ -557,7 +557,7 @@ struct TestPane(Copyable, Movable):
             return True
         # Everything else — scrollback, copy, and the keystroke itself
         # (Ctrl+C, ``q`` to quit a pager pytest spawned, pdb input, …).
-        return forward_key_to_grid(self.pty, self.vt, self.sel, event)
+        return forward_key_to_pty(self.pty, self.vt, self.sel, event)
 
 
     # --- output ---------------------------------------------------------
