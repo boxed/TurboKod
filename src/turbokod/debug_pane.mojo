@@ -338,7 +338,8 @@ struct DebugPane(Copyable, Movable):
     (Locals / Watches) column, in paint order."""
     var _last_links: List[OutputLink]
     """Clickable file:line spans painted by the last ``paint`` call,
-    in absolute screen coordinates. Rebuilt on every paint so the
+    in the output log's grid cells (``_out_frame``; a click is
+    ``map``ped into them). Rebuilt on every paint so the
     set always reflects what the user can currently see — scrolled-off
     lines drop out automatically."""
     var _output_bar: ScrollBarArea
