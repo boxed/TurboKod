@@ -3173,7 +3173,7 @@ struct LocalChanges(Movable):
         """Body of the commit-message editor: a multi-row input strip with
         a Save button under it.
 
-        The button carries its own shortcut (``Save  ⌘↵``) because a
+        The button carries its own shortcut (``Save  ⌘/Ctrl+↵``) because a
         multi-line editor takes Enter for newlines — so the one key the
         user would reach for first isn't the one that submits, and a hint
         row alone is easy to miss. Cancel isn't a button: ESC already
