@@ -164,9 +164,12 @@ struct HostItem(Copyable, Movable):
     var h: Int
     var side_by_side: Bool
     """For ``HOST_SPLIT``: the halves are left / right (the divider a
-    column), else top / bottom."""
+    column), else top / bottom. For ``HOST_DOCK_TAB``: the tab is on the
+    left edge (see ``HOST_DOCK_TAB``)."""
     var active: Bool
-    """Being dragged."""
+    """Lit: a ``HOST_SPLIT`` divider being dragged, or a ``HOST_DOCK_TAB``'s
+    panel / a ``HOST_UI`` pane having the focus; False for the other
+    kinds."""
     var knob_a: Int
     var knob_b: Int
     """For a scroll bar: the thumb's span along the bar (``y`` for a
@@ -177,7 +180,8 @@ struct HostItem(Copyable, Movable):
     contrasting ink from the background."""
     var tag: Int
     """Which instance an item belongs to, where the host needs to ask the
-    core about it (the test results views); 0 otherwise."""
+    core about it: a test results view's ``host_tag``, a ``HOST_UI``
+    pane's ``PANE_UI_*``, a ``HOST_DOCK_TAB``'s panel; 0 otherwise."""
     var label: String
     """Text the host draws on it: a ``HOST_DOCK_TAB``'s panel title;
     empty otherwise."""
