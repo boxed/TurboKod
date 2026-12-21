@@ -20512,7 +20512,7 @@ struct Desktop(Movable):
         dictionary and force every editor to recompute its spell
         overlay so the underline disappears on this same frame.
 
-        On ``SPELLING_ADD_USER`` we tolerate the persist-to-disk step failing
+        On ``SPELL_ACTION_ADD_USER`` we tolerate the persist-to-disk step failing
         (e.g. ``$HOME`` unset, no write permission): the word still
         sticks for the rest of the session via the in-memory bucket
         update, just not across restarts. We surface that via the
