@@ -3510,7 +3510,7 @@ struct Desktop(Movable):
             bottom -= self._debug_pane_height(screen)
         return bottom
 
-    def _dock_pane_rect(self, screen: Rect, slot: Int, height: Int) -> Rect:
+    def _bottom_slot_rect(self, screen: Rect, slot: Int, height: Int) -> Rect:
         """The rect of the bottom-docked pane in ``slot``, ``height`` rows
         tall above whatever is docked below it."""
         var bottom = self._dock_slot_bottom(screen, slot)
@@ -3537,7 +3537,7 @@ struct Desktop(Movable):
         return self._slot_rect(screen, PANEL_KIND_DEBUG, 0)
 
     def _bottom_debug_rect(self, screen: Rect) -> Rect:
-        return self._dock_pane_rect(
+        return self._bottom_slot_rect(
             screen, _SLOT_DEBUG, self._debug_pane_height(screen),
         )
 
@@ -3631,7 +3631,7 @@ struct Desktop(Movable):
         return self._slot_rect(screen, PANEL_KIND_TEST, 0)
 
     def _bottom_test_rect(self, screen: Rect) -> Rect:
-        return self._dock_pane_rect(
+        return self._bottom_slot_rect(
             screen, _SLOT_TEST, self._test_pane_height(screen),
         )
 
@@ -3691,7 +3691,7 @@ struct Desktop(Movable):
         return self._slot_rect(screen, PANEL_KIND_FIND_RESULTS, 0)
 
     def _bottom_find_rect(self, screen: Rect) -> Rect:
-        return self._dock_pane_rect(
+        return self._bottom_slot_rect(
             screen, _SLOT_FIND, self._find_results_pane_height(screen),
         )
 
@@ -4034,7 +4034,7 @@ struct Desktop(Movable):
                 or self._on_bottom(self.tasks_pane.dock):
             slots.append(PanelSlot(
                 PANEL_KIND_TASKS, 0,
-                self._dock_pane_rect(
+                self._bottom_slot_rect(
                     screen, _SLOT_TASKS, self._dock_height(
                         self.tasks_pane.dock, screen,
                         self._bottom_chrome_height(screen),
