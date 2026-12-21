@@ -36,7 +36,7 @@ from turbokod.menu import MENU_MARK_NONE, MENU_MARK_OPEN
 from turbokod.onig import onig_global_init, onig_tracked_count
 from turbokod.project_targets import (
     ProjectTargets, RunTarget, join_env_field, load_project_targets,
-    resolved_cwd, resolved_program, save_project_targets, split_env_entry,
+    resolved_cwd, resolved_program, save_active_target, split_env_entry,
     split_env_field, write_all_targets,
 )
 from turbokod.project_settings import ProjectSettings
@@ -2224,7 +2224,7 @@ def test_project_targets_env_roundtrips_through_disk() raises:
 
 
 def test_project_targets_save_roundtrips_active() raises:
-    """``save_project_targets`` must rewrite the ``active`` pointer
+    """``save_active_target`` must rewrite the ``active`` pointer
     so the next ``load_project_targets`` returns the new selection."""
     var root = _temp_path(String("_targets_save"))
     _ = external_call["mkdir", Int32](
@@ -2248,7 +2248,7 @@ def test_project_targets_save_roundtrips_active() raises:
     var t = load_project_targets(root)
     assert_equal(t.active, 0)
     assert_true(t.set_active_by_name(String("b")))
-    assert_true(save_project_targets(root, t))
+    assert_true(save_active_target(root, t))
     var t2 = load_project_targets(root)
     assert_equal(t2.active, 1)
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())

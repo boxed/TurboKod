@@ -213,7 +213,7 @@ from .program_status import ProgramState
 from .project_targets import (
     ProjectTargets, RunTarget, load_project_targets, detect_project_language,
     pytest_python_files, python_venv_dir, resolve_python_interpreter,
-    resolved_cwd, resolved_program, save_project_targets, write_all_targets,
+    resolved_cwd, resolved_program, save_active_target, write_all_targets,
 )
 from .project_grammars import (
     GrammarOverride, load_project_grammar_overrides, write_grammar_overrides,
@@ -12625,7 +12625,7 @@ struct Desktop(Movable):
             )
             if idx >= 0 and self.targets.set_active_index(idx):
                 if self.project:
-                    _ = save_project_targets(self.project.value(), self.targets)
+                    _ = save_active_target(self.project.value(), self.targets)
             return Optional[String]()
         return Optional[String](action)
 

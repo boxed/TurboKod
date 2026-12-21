@@ -296,7 +296,7 @@ def write_all_targets(
     return write_project_config_json(project_root, TARGETS_FILE, root)
 
 
-def save_project_targets(
+def save_active_target(
     project_root: String, targets: ProjectTargets,
 ) -> Bool:
     """Persist the currently active selection to disk. Creates the
