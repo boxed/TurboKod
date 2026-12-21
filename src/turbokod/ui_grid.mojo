@@ -590,7 +590,7 @@ struct GridForm(Movable):
         self._drops.append(Dropdown(n.options.copy(), n.number))
         return len(self._drops) - 1
 
-    def _list(mut self, n: UINode) -> Int:
+    def _table_list(mut self, n: UINode) -> Int:
         for i in range(len(self._list_keys)):
             if self._list_keys[i] == n.key:
                 if self._lists[i].selected != n.number:
@@ -684,7 +684,7 @@ struct GridForm(Movable):
             elif p.node.kind == UI_CHOICE:
                 _ = self._drop(p.node)
             elif p.node.kind == UI_TABLE:
-                _ = self._list(p.node)
+                _ = self._table_list(p.node)
             elif p.node.kind == UI_LIST:
                 _ = self._vlist(p.node)
             elif p.node.kind == UI_BUTTON:
@@ -842,7 +842,7 @@ struct GridForm(Movable):
             )
             x += (widths[c] if c < len(widths) else 0) + 2
         var body = Rect(r.a.x, r.a.y + 1, r.b.x, r.b.y)
-        var li = self._list(n)
+        var li = self._table_list(n)
         # Labels for the visible rows only, from the scroll offset.
         var first = self._lists[li].prepare(body, len(n.rows))
         var labels = List[String]()
@@ -1210,7 +1210,7 @@ struct GridForm(Movable):
                 if hit >= 0 and hit != n.number:
                     out.append(ui_set(n.key, String(hit)))
                 return
-            var i = self._list(n)
+            var i = self._table_list(n)
             var page = max(self._placed[fi].rect.height() - 2, 1)
             _ = self._lists[i].handle_nav_key(event, len(n.rows), page)
             if self._lists[i].selected != n.number:
@@ -1291,7 +1291,7 @@ struct GridForm(Movable):
             if kind == UI_TABLE:
                 # Wheel or click: the list scrolls / selects itself.
                 var body = Rect(p.rect.a.x, p.rect.a.y + 1, p.rect.b.x, p.rect.b.y)
-                var li = self._list(p.node)
+                var li = self._table_list(p.node)
                 if press:
                     self.focus_key = p.node.key
                 if self._lists[li].handle_mouse_press(event, body, len(p.node.rows)):
