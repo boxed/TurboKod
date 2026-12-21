@@ -339,7 +339,7 @@ def _diag_underline_color(severity: Int) -> UInt8:
 # Review context-dimming: how far an unchanged line's foreground is mixed
 # toward its (already darkened) background, and how far its background is
 # darkened toward black. Blending toward black darkens dark themes and turns
-# light themes greyish — both make changed lines pop against the receding
+# light themes grayish — both make changed lines pop against the receding
 # context, which is the whole point.
 comptime _REVIEW_DIM_FG: Int = 38
 comptime _REVIEW_DIM_BG: Int = 30
@@ -349,7 +349,7 @@ def _review_dim_attr(attr: Attr, palette: List[UInt32]) -> Attr:
     """Dim one unchanged-context cell: darken its background toward black,
     then mix its foreground toward that darkened background so the text
     recedes. Blends off the resolved palette RGB, so it works for any
-    theme — dark surfaces get darker, light ones turn greyish."""
+    theme — dark surfaces get darker, light ones turn grayish."""
     var black = UInt32(0)
     var bg: UInt32
     if (attr.color_mode & BG_TRUECOLOR) != 0:
@@ -1413,7 +1413,7 @@ struct Editor(Copyable, Movable):
     pre-multi-cursor code. Bindings: Alt+click adds a caret, Ctrl+Alt+
     Up/Down stamps a caret one row above the topmost / below the
     bottommost existing caret, plain click drops back to a single caret.
-    Edits that don't generalise cleanly across rows (Enter, cut,
+    Edits that don't generalize cleanly across rows (Enter, cut,
     comment toggle, replace-all, …) collapse the extras first. Paste
     does not — it broadcasts to every caret (``_multi_paste``).
     """
@@ -1654,7 +1654,7 @@ struct Editor(Copyable, Movable):
     # the active ``DapManager`` — the editor itself owns no DAP state.
     var debug_gutter_width: Int
     var breakpoint_lines: List[Int]
-    # Parallel to ``breakpoint_lines``. Drives gutter colour:
+    # Parallel to ``breakpoint_lines``. Drives gutter color:
     # disabled → gray, conditional → yellow, otherwise red. Both lists
     # populated together by Desktop's ``dap_tick`` so the entries
     # always line up; a length mismatch is treated as "render plain
@@ -3422,7 +3422,7 @@ struct Editor(Copyable, Movable):
     def _collapse_extras_with_undo(mut self):
         """When extras are present, push an undo snapshot capturing
         them and then drop them — so undo restores the multi-caret
-        state. Used by ops that don't generalise to multi-caret
+        state. Used by ops that don't generalize to multi-caret
         (Enter, cut, comment toggle, …): each falls through
         to the original single-caret code paths after this call,
         and those may push their own further undo steps. The user
@@ -3516,7 +3516,7 @@ struct Editor(Copyable, Movable):
         self.selections = deduped^
 
     def _add_caret(mut self, c: Caret):
-        """Append a caret and renormalise. Public-facing convenience for
+        """Append a caret and renormalize. Public-facing convenience for
         the host (Alt+click, Ctrl+Alt+Up/Down, …)."""
         var all_c = self._all_carets_asc()
         all_c.append(c)
@@ -6195,7 +6195,7 @@ struct Editor(Copyable, Movable):
         var sel_attr = Attr(BLACK, LIGHT_GREEN)
         # The right-edge kind column gets its own background so the
         # kind name doesn't visually merge with the label text. It
-        # stays the same colour across all rows (including the
+        # stays the same color across all rows (including the
         # selected one), forming a continuous stripe down the popup.
         var kind_attr = Attr(WHITE, DARK_GRAY)
         var pop_painter = Painter(rect)
@@ -6965,7 +6965,7 @@ struct Editor(Copyable, Movable):
         (``)]}``) — skipping anything inside single/double-quoted strings
         and after a ``#`` or ``//`` line comment. Used to find multi-line
         logical lines (an unbalanced opener continues onto the next row).
-        Triple-quoted strings aren't modelled, but logical-line edges are
+        Triple-quoted strings aren't modeled, but logical-line edges are
         only probed on dedented structural rows, never docstring bodies."""
         var b = self.buffer.line(row).as_bytes()
         var n = len(b)
@@ -7136,7 +7136,7 @@ struct Editor(Copyable, Movable):
         ``diff_phantom_text`` / ``diff_phantom_hl``.
 
         When ``sel_active``, a phantom row that falls inside the primary
-        selection is recoloured with ``sel_attr`` so it reads as selected —
+        selection is recolored with ``sel_attr`` so it reads as selected —
         the same rows ``_diff_selection_text`` splices into the copy. A
         phantom block ``diff_phantom_buckets[a]`` renders just before row
         ``a``; the anchoring row is the first real row at or below it in the
@@ -7221,7 +7221,7 @@ struct Editor(Copyable, Movable):
                         var cur = canvas.attr_at(sx, y)
                         canvas.set_attr(sx, y, cur.with_bg(DIFF_REM_EMPH))
             # Selection wash: when this phantom row is inside the primary
-            # selection, recolour it like a selected line (same rule as
+            # selection, recolor it like a selected line (same rule as
             # ``_diff_selection_text``). A trailing marker cell shows the
             # removed line's newline is part of the selection too.
             if sel_active:
@@ -7274,7 +7274,7 @@ struct Editor(Copyable, Movable):
         # Single Painter for the entire editor view. Every gutter,
         # text, caret, and overlay write below routes through it so an
         # over-long highlight or a stray cell write at the right edge
-        # can't bleed into the neighbouring window's chrome.
+        # can't bleed into the neighboring window's chrome.
         var painter = Painter(view)
         painter.fill(canvas, view, String(" "), attr)
         # Stacked left gutters: line-number gutter sits at the very
@@ -7353,7 +7353,7 @@ struct Editor(Copyable, Movable):
                 if dap_gutter > 0 and is_first_seg:
                     for k in range(len(self.breakpoint_lines)):
                         if self.breakpoint_lines[k] == buf_row:
-                            # Per-row colour:
+                            # Per-row color:
                             #   * disabled BP   → DARK_GRAY (parked)
                             #   * conditional   → LIGHT_YELLOW (gates on expression)
                             #   * otherwise     → LIGHT_RED (default firing BP)
@@ -7561,7 +7561,7 @@ struct Editor(Copyable, Movable):
         # Match-highlight setup: when a non-trivial single-line
         # selection is active (and there are no multi-carets in
         # play), every byte-equal occurrence of the selected text in
-        # the visible rows gets recoloured below — same idea as
+        # the visible rows gets recolored below — same idea as
         # VSCode's "highlight matches of selection". Multi-line
         # selections and very short / all-whitespace selections are
         # excluded because the noise would outweigh the help.
@@ -7623,7 +7623,7 @@ struct Editor(Copyable, Movable):
                 if hl_cells[0] >= hl_cells[1]:
                     continue
                 # Walk by codepoint via the cell map: each new cell column
-                # we hit gets recoloured exactly once even though several
+                # we hit gets recolored exactly once even though several
                 # bytes feed into it.
                 _paint_attr_span(
                     canvas, painter, seg_x0, content_right, sy_hl, hl_cells,
@@ -7903,7 +7903,7 @@ struct Editor(Copyable, Movable):
                     extend_past_eol=False,
                 )
         # Bracket-match overlay: when the primary caret sits on / right
-        # after a bracket and the matching one exists, recolour both
+        # after a bracket and the matching one exists, recolor both
         # with ``bracket_attr``. White-on-magenta + bold is distinct
         # from the cursor (the theme caret block), selection (LIGHT_GREEN on
         # CYAN), and search-match (LIGHT_GREEN on MAGENTA — same bg
@@ -8002,7 +8002,7 @@ struct Editor(Copyable, Movable):
                         canvas, Point(text_x0, sy), line, base_attr,
                     )
                     # Re-apply this row's syntax highlights so the sticky
-                    # header is coloured exactly like the real line.
+                    # header is colored exactly like the real line.
                     var cmap = List[Int]()
                     var ncells = utf8_cell_map(line, cmap)
                     var hspan = self._hl_rows(brow)
@@ -8016,7 +8016,7 @@ struct Editor(Copyable, Movable):
                             hl.attr,
                         )
                 # Divider under the band: underline every cell of the
-                # bottom sticky row (glyphs + syntax colours survive; both
+                # bottom sticky row (glyphs + syntax colors survive; both
                 # frontends render underline).
                 var div_y = view.a.y + (n_sticky - 1)
                 for gx in range(view.a.x, view.b.x):
@@ -8028,9 +8028,9 @@ struct Editor(Copyable, Movable):
         # green (added) / red (modified) wash so they stand out, while every
         # unchanged context line is *dimmed* (fg + bg blended toward a
         # contrast target) so the changes pop against a receding backdrop —
-        # darker on dark themes, greyer on light ones. Only touches cells
+        # darker on dark themes, grayer on light ones. Only touches cells
         # still on the default editor background, so selection, the caret
-        # block, and search highlights keep their own colour. Painted after
+        # block, and search highlights keep their own color. Painted after
         # the text + selection passes, before the overlay popups.
         if self.review_mode and self.git_changes_visible \
                 and len(self.git_change_lines) > 0:
@@ -10830,7 +10830,7 @@ struct Editor(Copyable, Movable):
             )
         # Resolve the target visual row: the adjacent segment of this line
         # when there is one, otherwise the first/last segment of the
-        # neighbouring logical line.
+        # neighboring logical line.
         var trow = row
         var tsegs = segs^
         var tci: Int

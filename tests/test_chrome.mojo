@@ -205,7 +205,7 @@ def test_paint_title_commands_renders_separator_and_labels() raises:
     given start point, returning one hit rect per fully-painted
     label (with x_end exclusive). The body-bg rule from
     ``paint_window_title`` applies here too — we don't assert
-    colours but the basic glyph layout is enough to catch
+    colors but the basic glyph layout is enough to catch
     regressions."""
     var c = Canvas(40, 1)
     var commands = List[TitleCommand]()
@@ -681,8 +681,8 @@ def test_painter_clips_text_at_right_edge() raises:
     # right keep their sentinel.
     assert_equal(canvas.get(2, 1).glyph, String("A"))
     assert_equal(canvas.get(7, 1).glyph, String("F"))
-    assert_equal(canvas.get(8, 1).glyph, String("·"))   # right neighbour intact
-    assert_equal(canvas.get(1, 1).glyph, String("·"))   # left neighbour intact
+    assert_equal(canvas.get(8, 1).glyph, String("·"))   # right neighbor intact
+    assert_equal(canvas.get(1, 1).glyph, String("·"))   # left neighbor intact
     # Drawing on a row outside the clip is a no-op.
     _ = painter.put_text(
         canvas, Point(2, 0),

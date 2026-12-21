@@ -1201,7 +1201,7 @@ def test_gitignore_matches_directory_pattern() raises:
 
 def test_gitignore_matches_glob_and_negate() raises:
     var m = GitignoreMatcher.from_text(
-        String("# build artefacts\n*.o\n!keep.o\nbuild/\n")
+        String("# build artifacts\n*.o\n!keep.o\nbuild/\n")
     )
     assert_true(m.ignored(String("foo.o"), False))
     assert_true(m.ignored(String("a/b/c.o"), False))
@@ -1553,7 +1553,7 @@ def test_diff_modified_line_keeps_inserted_block_added() raises:
 
 def test_diff_buffer_marks_flags_pure_deletion_above() raises:
     """A pure deletion (HEAD lines removed with no replacement) leaves no
-    buffer row to colour, so ``deleted_below`` flags the row immediately
+    buffer row to color, so ``deleted_below`` flags the row immediately
     above the removed run — and that row's change status stays NONE."""
     var head = (
         String("alpha\n")
@@ -1743,13 +1743,13 @@ def test_diff_view_modified_line_shows_old_removed_and_new_added() raises:
 
 def test_diff_view_phantom_syntax_overlay() raises:
     """A removed (phantom) row carries its own before-file syntax: setting a
-    keyword span on the phantom recolours those cells while keeping the red
+    keyword span on the phantom recolors those cells while keeping the red
     wash background."""
     var ed = _diff_editor(
         _slist(String("keep"), String("keyword gone")),
         _slist(String("keep")),
     )
-    # The single phantom is "keyword gone"; colour its first 7 bytes as keyword.
+    # The single phantom is "keyword gone"; color its first 7 bytes as keyword.
     var hl = List[Highlight]()
     hl.append(Highlight(0, 0, 7, Attr(SYN_KEYWORD, EDITOR_BG)))
     ed.diff_phantom_hl = List[List[Highlight]]()
@@ -1827,7 +1827,7 @@ def test_diff_view_unhighlighted_text_uses_identifier_color() raises:
 
 def test_diff_view_dims_unchanged_context_lines() raises:
     """Unchanged context rows are faded (fg+bg blended toward black) so the
-    changed rows pop — turning their colours truecolor. Regression guard."""
+    changed rows pop — turning their colors truecolor. Regression guard."""
     var ed = _diff_editor(
         _slist(String("ctx"), String("old")),
         _slist(String("ctx"), String("new")),
@@ -2044,7 +2044,7 @@ def test_diff_row_partner_big_run_pairs_reindented_lines() raises:
 
 
 def test_diff_view_intraline_emphasis_render() raises:
-    """The rendered diff emphasises the changed characters: a stronger green
+    """The rendered diff emphasizes the changed characters: a stronger green
     on the new line's changed bytes and a stronger red on the old (phantom)
     line's, while the unchanged parts keep the faint wash."""
     var ed = _diff_editor(_slist(String("foo bar")), _slist(String("foo baz")))
@@ -2210,7 +2210,7 @@ def test_local_changes_space_on_current_branch_is_a_noop() raises:
 def test_local_changes_commit_message_url_is_underlined() raises:
     """A URL in a commit message paints as an underlined blue link so it
     reads as clickable. The rest of the message row keeps the plain info
-    colour."""
+    color."""
     var lc = _local_changes_with_commit_url()
     var registry = GrammarRegistry()
     var screen = Rect(0, 0, 200, 40)
@@ -4366,10 +4366,10 @@ def test_diff_panel_highlights_a_file_too_big_to_tokenize_whole() raises:
 
 
 def test_commit_info_diff_is_syntax_highlighted() raises:
-    """Clicking a commit used to show its diff uncoloured: the panel
+    """Clicking a commit used to show its diff uncolored: the panel
     skipped highlighting rather than fetch both blobs per file. It now
     tokenizes the lines the diff carries, so both an added and a removed
-    row get colour."""
+    row get color."""
     var lc = LocalChanges()
     lc.open(_not_a_repo())
     var registry = GrammarRegistry()

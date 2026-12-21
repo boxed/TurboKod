@@ -72,7 +72,7 @@ struct RunTarget(Copyable, Movable):
 
     ``name`` doubles as the identity key — list lookups and the
     ``active`` field both compare on it. Two targets with the same
-    name in one config is undefined behaviour; we don't validate.
+    name in one config is undefined behavior; we don't validate.
 
     ``program`` + ``args`` are shared between Cmd+R (run) and Cmd+D
     (debug). The same binary is invoked both ways; only the

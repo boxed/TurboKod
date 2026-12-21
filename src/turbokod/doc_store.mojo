@@ -15,7 +15,7 @@ Lifecycle:
 5. ``store.html_for(entry_idx)`` — read the raw HTML for one entry from
    ``db.json``. The bodies are not kept in memory: a docset's are 5 to
    45 MB (Python 18, C++ 45), and a session reads a handful of pages.
-6. ``html_to_text(html)`` — render HTML to a markdown-flavoured plain
+6. ``html_to_text(html)`` — render HTML to a markdown-flavored plain
    text body shaped for an editor pane: ``<h1>``..``<h6>`` become
    ``#``..``######``, paragraphs and other block elements are
    separated by blank lines, ``<pre>`` blocks are wrapped in fenced
@@ -344,7 +344,7 @@ def _split_at_hash(path: String) -> Tuple[String, String]:
 
 
 def html_to_text(html: String) -> String:
-    """Render HTML to markdown-flavoured plain text.
+    """Render HTML to markdown-flavored plain text.
 
     Block tags (``<p>``, ``<div>``, ``<section>``, …) are separated by
     a blank line; ``<h1>``..``<h6>`` emit ``#``..``######`` prefixes;

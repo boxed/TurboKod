@@ -594,7 +594,7 @@ def paint_drop_shadow(mut canvas: Canvas, rect: Rect):
 
     This is a *compositing* operation, not an overpaint: the shadow
     cells keep whatever glyph was already underneath the dialog and
-    only get their colours swapped to dim-on-black via
+    only get their colors swapped to dim-on-black via
     ``Canvas.darken_rect``. Callers therefore must invoke this
     after the workspace and any other widgets the dialog is meant
     to "float above" have been painted, and before drawing the
@@ -661,7 +661,7 @@ def wrap_to_width(text: String, width: Int) -> List[String]:
     instead of producing stray cells. Empty input returns an empty
     list.
 
-    The framework primitive that lets popups and dialogs honour the
+    The framework primitive that lets popups and dialogs honor the
     "don't paint outside your area" rule: a dialog can either size
     itself to fit the wrapped output, or hand the wrapped lines to
     ``Canvas.put_wrapped_text`` to render inside a bounded rect.

@@ -341,7 +341,7 @@ def intraline_ranges(
 ):
     """Character-level diff of two lines. Appends the changed *byte* ranges
     (``[lo, hi)``) on the old side to ``old_out`` and on the new side to
-    ``new_out`` — the spans an inline diff should emphasise within a modified
+    ``new_out`` — the spans an inline diff should emphasize within a modified
     line. Contiguous edits merge into one range."""
     var ao = _codepoints_with_offsets(old)
     ref a_cp = ao[0]

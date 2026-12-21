@@ -206,7 +206,7 @@ struct Dropdown(Copyable, Movable):
         """Render the collapsed strip into ``rect`` (one row tall).
 
         ``focused_attr`` / ``blurred_attr`` let the caller match the
-        surrounding dialog's focus colours. ``empty_label`` is the
+        surrounding dialog's focus colors. ``empty_label`` is the
         placeholder shown when the selected value is the empty string
         — useful when empty has a domain meaning ("disabled", "auto",
         "none") and a literal blank cell would look like a paint bug.

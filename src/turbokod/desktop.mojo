@@ -881,7 +881,7 @@ struct Hotkey(ImplicitlyCopyable, Movable):
     ``_hotkeys_help_text`` just groups and loops over the registry, so a
     binding can never be in the app yet missing from its own docs. A
     binding with empty ``help`` is intentionally undocumented (e.g. the
-    per-window ``Ctrl+1..9`` aliases, summarised by one ``doc_only`` row).
+    per-window ``Ctrl+1..9`` aliases, summarized by one ``doc_only`` row).
 
     ``doc_shortcut`` overrides the rendered key combo for entries that
     don't map to a single ``(key, mods)`` — ranges (``Ctrl+1 .. Ctrl+9``)
@@ -2565,7 +2565,7 @@ struct Desktop(Movable):
         # ``_rebuild_window_menu`` repopulates its items every paint.
         self.menu_bar.add(Menu(_WINDOW_MENU_LABEL, List[MenuItem]()))
         self._window_menu_idx = len(self.menu_bar.menus) - 1
-        # Right-aligned project menu. Always visible and always labelled
+        # Right-aligned project menu. Always visible and always labeled
         # "Project". In the no-project state the only entries are the
         # recent projects from ``config.recent_projects``; once a project
         # is opened ``_set_project`` rebuilds the list with
@@ -2584,7 +2584,7 @@ struct Desktop(Movable):
         # ``help`` is what the Help ▸ Keyboard Shortcuts page renders — so
         # adding a binding here is all it takes to document it. Bindings
         # left without ``help`` are intentionally undocumented (aliases
-        # summarised by a single ``doc_only`` row). ``doc_only`` rows are
+        # summarized by a single ``doc_only`` row). ``doc_only`` rows are
         # never dispatched — they document a key the editor (or another
         # layer) handles directly, or fold a range/informational binding
         # into one readable line. ``register_hotkey`` order is the
@@ -4383,7 +4383,7 @@ struct Desktop(Movable):
         mut self, kind: Int, idx: Int, anchor: Point, on_panels: Bool = False,
     ):
         """The dock menu for panel ``(kind, idx)``: the edges it can move
-        to (the one it's on greyed), floating (in the native app) and
+        to (the one it's on grayed), floating (in the native app) and
         auto-hide. Answered by ``_on_dock_menu_submit``. ``anchor`` is in
         the cells of the main window, or of the floating panels' window
         when ``on_panels``."""
@@ -18763,7 +18763,7 @@ struct Desktop(Movable):
         window.
 
         The window title carries the entry name + docset; the body is
-        markdown-flavoured plain text from ``html_to_text``. The
+        markdown-flavored plain text from ``html_to_text``. The
         editor's ``read_only`` flag suppresses every mutating
         operation (typing, paste, undo, …) so the user can scroll and
         copy without accidentally typing into the rendered page.
@@ -20531,7 +20531,7 @@ struct Desktop(Movable):
                 )
         elif act == SPELL_ACTION_ADD_PROJECT:
             if not self.project:
-                # Defensive: the menu greys this row out, but a stray
+                # Defensive: the menu grays this row out, but a stray
                 # mouse click on the disabled label could still get
                 # here on a future change. Leave the in-memory state
                 # alone and tell the user.
@@ -20931,7 +20931,7 @@ def _find_doc_entry_for_word(
 def _expand_save_placeholders(arg: String, saved_path: String) -> String:
     """Replace every literal ``$FilePath$`` in ``arg`` with ``saved_path``.
 
-    Only one placeholder is recognised today; this is the entry point
+    Only one placeholder is recognized today; this is the entry point
     for adding more later (``$FileDir$``, ``$ProjectDir$``, …) without
     touching the call site.
     """

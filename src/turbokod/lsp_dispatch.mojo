@@ -1178,7 +1178,7 @@ struct LspManager(Copyable, Movable):
     # Multiple pulls can be in flight at once — on session restore the host
     # opens N buffers and fires one pull per file in a single frame, so a
     # single slot would let all but the last response go unmatched (their
-    # "analysing edits…" spinners then stick until the inflight timeout, and
+    # "analyzing edits…" spinners then stick until the inflight timeout, and
     # their diagnostics never land). We track every outstanding request as an
     # index-aligned (id, path) pair; the parsed items land in the same
     # ``_diagnostic_buckets`` the push path uses. ``_pulled_paths`` records
@@ -4474,7 +4474,7 @@ struct LspManager(Copyable, Movable):
         build_arr.append(json_str(String("dirhtml")))
         build_arr.append(json_str(src_dir))
         # Output dir in the user's temp folder so we don't pollute the
-        # project tree with build artefacts. esbonio uses this for
+        # project tree with build artifacts. esbonio uses this for
         # diagnostics, not for actually serving HTML.
         var out_dir = debug_log_path(
             String("turbokod-esbonio-") + basename(src_dir) + String("-build"),

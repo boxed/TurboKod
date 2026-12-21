@@ -434,7 +434,7 @@ def diff_buffer_marks(
     change-bar convention.
 
     A non-equal run that consists *only* of deletes (no inserts) is a
-    pure deletion: there's no buffer row to colour, so we instead set
+    pure deletion: there's no buffer row to color, so we instead set
     ``deleted_below`` on the buffer row immediately preceding the run.
     """
     return diff_buffer_marks(split_lines(head_text), buffer_lines)

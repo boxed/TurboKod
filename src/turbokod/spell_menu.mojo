@@ -1,7 +1,7 @@
 """The menu that opens on Alt+Enter over a misspelled word: add it to the
 user-wide dictionary, or to the current project's. The latter is disabled
-(still listed, greyed) when no project is open — making the option
-disappear would be more confusing than greying it out. An
+(still listed, grayed) when no project is open — making the option
+disappear would be more confusing than graying it out. An
 ``AnchoredMenu`` the host opens with ``spell_menu_items``, the word as its
 ``subject``.
 """

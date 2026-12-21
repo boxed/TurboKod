@@ -90,7 +90,7 @@ def test_fold_byte_covers_exactly_the_ascii_upper_range() raises:
         var got = Int(fold_byte(UInt8(c)))
         var want = c + 0x20 if (0x41 <= c and c <= 0x5A) else c
         assert_equal(got, want)
-    # The neighbours of the range, spelled out for a readable failure.
+    # The neighbors of the range, spelled out for a readable failure.
     assert_equal(Int(fold_byte(UInt8(0x40))), 0x40)   # '@'
     assert_equal(Int(fold_byte(UInt8(0x41))), 0x61)   # 'A' -> 'a'
     assert_equal(Int(fold_byte(UInt8(0x5A))), 0x7A)   # 'Z' -> 'z'
@@ -648,7 +648,7 @@ def test_project_search_does_not_strand_its_regex() raises:
     assert_true(write_file(
         root + String("/a.txt"), String("alpha\nbeta\ngamma\n"),
     ))
-    # Warm: the first call may pull in lazily-initialised libonig state.
+    # Warm: the first call may pull in lazily-initialized libonig state.
     _ = find_in_project(root, String("alpha"))
     var live = onig_tracked_count()
     for i in range(5):

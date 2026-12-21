@@ -69,7 +69,7 @@ A confirm raised while a dialog is up goes on top of its sheet
 | `ui_form(rows)` / `ui_row(label, control)` | Labels in one column, controls in the next. |
 | `ui_tabs(key, selected, pages)` / `ui_page(label, body)` | Tabbed pages. |
 | `ui_label(text, flags)` | `UI_SECONDARY` / `UI_HEADING` styles. |
-| `ui_text` / `ui_check` / `ui_choice` | Bound to a `key`; `enabled=False` greys them. `ui_text(width=n)` sizes a field for `n` characters instead of stretching it. |
+| `ui_text` / `ui_check` / `ui_choice` | Bound to a `key`; `enabled=False` grays them. `ui_text(width=n)` sizes a field for `n` characters instead of stretching it. |
 | `ui_path(key, value, placeholder, enabled)` | A text field with a Browse button: the grid's file dialog, natively an open panel. |
 | `ui_table(key, columns, rows, selected, activate, height, checkable)` | Rows of cells. |
 | `ui_button(id, label, flags)` | `UI_DEFAULT` answers Return, `UI_CANCEL` Esc; also `UI_DESTRUCTIVE`, `UI_HOTKEY`. |

@@ -637,7 +637,7 @@ static LISTDIR: Mutex<Option<ListdirState>> = Mutex::new(None);
 /// Implemented via raw ``opendir`` / ``readdir`` rather than
 /// ``std::fs::read_dir`` because the latter has crashed under the
 /// macOS .app bundle launch context. The Rust std path goes through
-/// allocator hooks at directory open time; bypassing them in favour
+/// allocator hooks at directory open time; bypassing them in favor
 /// of a thin libc wrapper avoids whatever interaction was breaking
 /// the bundle launch.
 #[no_mangle]
@@ -801,7 +801,7 @@ struct OnigHandle {
 
 // Raw pointers aren't Send by default; the registry is only mutated
 // from the Mojo thread and read from process-exit context where Mojo
-// has stopped. The Mutex serialises both; manually asserting Send
+// has stopped. The Mutex serializes both; manually asserting Send
 // just informs the compiler of the invariant we already enforce.
 unsafe impl Send for OnigHandle {}
 

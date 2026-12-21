@@ -639,7 +639,7 @@ def test_is_type_ahead_key_accepts_shifted_typing() raises:
 
 def test_expand_save_placeholders_substitutes_filepath() raises:
     """``$FilePath$`` in an arg is replaced by the saved file path at
-    spawn time. This is the only placeholder we recognise today."""
+    spawn time. This is the only placeholder we recognize today."""
     var got = _expand_save_placeholders(
         String("$FilePath$"), String("/work/main.py"),
     )

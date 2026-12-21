@@ -175,7 +175,7 @@ struct FileDialog(Movable):
             return
         # Turbo Vision palette: the dialog body sits on a light-gray
         # field with a bright double-line frame; the title chunk
-        # paints over the top edge in the same body colours so it
+        # paints over the top edge in the same body colors so it
         # reads as a label set into the border.
         var bg = Attr(BLACK, LIGHT_GRAY)
         var border = Attr(BORDER_FOCUS, LIGHT_GRAY)
@@ -200,7 +200,7 @@ struct FileDialog(Movable):
         self._list_h = max(1, layout.list_rect.height())
         self.browser.paint(canvas, layout.list_rect, True)
         # Desktop / Home / Root quick-jump strip just above the hint
-        # — green TV-style buttons with shadows; colours are owned
+        # — green TV-style buttons with shadows; colors are owned
         # by ``paint_jump_buttons`` so all dialogs stay consistent.
         self.browser.paint_jump_buttons(canvas, layout.buttons_rect)
         # Directory-pick mode adds a right-aligned " Open <X> " button
@@ -246,7 +246,7 @@ struct FileDialog(Movable):
             return True
         # Type-to-search: printable ASCII jumps the selection to the
         # first entry whose name starts with the accumulated buffer
-        # (case-insensitive). Standard fast-search behaviour from
+        # (case-insensitive). Standard fast-search behavior from
         # Finder / Explorer / GNOME Files. Anything non-printable
         # (control chars, function keys, etc.) is just swallowed
         # by the trailing ``return True`` below.
@@ -285,7 +285,7 @@ struct FileDialog(Movable):
         # --- title-bar drag: start / continue / end ---------------
         # Resolved before any other mouse handling so a click that
         # *starts* on the title row never also triggers list / button
-        # behaviour even if the cursor crosses into them mid-drag.
+        # behavior even if the cursor crosses into them mid-drag.
         if self._dlg.handle_drag_continue(event):
             return True
         # Close button [■] dismisses the dialog. Checked before the

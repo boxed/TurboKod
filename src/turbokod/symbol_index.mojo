@@ -22,7 +22,7 @@ that (numbers from a 10,844-file / 82 MB checkout):
 3. **``--smart-case`` was inert.** The ``A-Z`` inside the character
    class trips rg's uppercase detection, so every search ran
    case-sensitive no matter what the user typed. Case-sensitive is the
-   behaviour we want, but it should be chosen, not an accident — see
+   behavior we want, but it should be chosen, not an accident — see
    ``SYMBOL_SEARCH_CASE_SENSITIVE``.
 
 So the win was never a faster matcher: it was not re-reading the whole

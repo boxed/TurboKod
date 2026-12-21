@@ -58,7 +58,7 @@ what the user typed:
 | `--case-sensitive` | 71,052 |
 | `-i` | 82,594 |
 
-Case-sensitive is the behaviour we want for a symbol picker, but it was
+Case-sensitive is the behavior we want for a symbol picker, but it was
 an accident, not a choice. It is now the explicit
 `SYMBOL_SEARCH_CASE_SENSITIVE`.
 

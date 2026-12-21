@@ -689,7 +689,7 @@ struct FileTree(Movable):
         if not event.pressed or event.motion:
             return True
         # Any click inside the panel takes keyboard focus, mirroring
-        # the debug pane's click-to-focus behaviour.
+        # the debug pane's click-to-focus behavior.
         self.focused = True
         var idx = self.scroll + (event.pos.y - area.a.y)
         if idx < 0 or idx >= len(self.entries):

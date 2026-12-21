@@ -168,7 +168,7 @@ struct RowCursor(Copyable, Movable):
 
     Dialogs that hand-code Y offsets routinely end up gluing controls
     together — the next placement is `y + height`, with no breathing
-    room — and the bug surfaces as a labelled field sitting directly on
+    room — and the bug surfaces as a labeled field sitting directly on
     top of the list below it. ``RowCursor`` makes the gap the default:
     every ``place()`` after the first reserves ``gap`` rows of vertical
     whitespace *before* the new control's start. Callers get correct

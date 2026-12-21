@@ -175,7 +175,7 @@ struct AnchoredMenu(Movable):
     enabled), routes keys and mouse to it while ``active``, and once
     ``submitted`` reads ``action`` (0 = dismissed) and ``subject`` (what
     it was opened over: the word, the test's node id), then ``close``s it.
-    A disabled row is drawn greyed and a separator as a rule; neither can
+    A disabled row is drawn grayed and a separator as a rule; neither can
     be picked, and the selection steps over both."""
     var active: Bool
     var submitted: Bool

@@ -1230,7 +1230,7 @@ def _tooltip_interior(canvas: Canvas) raises -> Rect:
 def test_editor_multiline_diagnostic_tooltip_renders_each_line() raises:
     """Pyright (and other LSPs) often emit diagnostics with literal
     newlines inside the message — an explanation block, an offending
-    snippet, then a conclusion. Rendering must honour those breaks
+    snippet, then a conclusion. Rendering must honor those breaks
     rather than writing the ``\\n`` as a cell glyph and leaving holes
     of editor blue inside the popup."""
     var ed = Editor(String("alpha beta gamma\nlambda omega\n"))

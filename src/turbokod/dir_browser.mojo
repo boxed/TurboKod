@@ -394,7 +394,7 @@ struct DirBrowser(Movable):
 
         ``focused=False`` dims the selection highlight so the listing
         looks inactive when keyboard focus is elsewhere (e.g. the
-        filename input in Save-As). Directories get a distinct colour
+        filename input in Save-As). Directories get a distinct color
         in either mode.
 
         Drawing flows through a ``Painter`` clipped to ``list_rect`` so a

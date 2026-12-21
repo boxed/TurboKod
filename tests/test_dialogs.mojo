@@ -1151,7 +1151,7 @@ def test_list_box_paint_never_overflows_bounds() raises:
     """Framework guarantee: a ``ListBox`` whose item text is wider than
     its rect must clip at the rect boundary on every side. No paint
     pixel may land outside the list's ``bounds`` — that's what saves
-    the surrounding dialog chrome (frame, padding, neighbour controls)
+    the surrounding dialog chrome (frame, padding, neighbor controls)
     from being damaged by a too-long entry.
 
     The test paints into a canvas pre-filled with a sentinel glyph,

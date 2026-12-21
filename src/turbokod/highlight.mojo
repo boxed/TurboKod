@@ -354,7 +354,7 @@ struct _ResolvedGrammar(Copyable, Movable):
 def _resolve_grammar_path(
     ext: String, registry: GrammarRegistry,
 ) -> _ResolvedGrammar:
-    """Pick the grammar JSON path for ``ext``, honouring per-project
+    """Pick the grammar JSON path for ``ext``, honoring per-project
     overrides held on ``registry``."""
     var lang = registry.lookup_override(ext)
     if len(lang.as_bytes()) > 0:
@@ -2214,18 +2214,18 @@ def _bytes_match_at(line: String, i: Int, needle: List[UInt8]) -> Bool:
 #
 # The django-html grammar (vscode-django) threads its template tags
 # (``{{ }}`` / ``{% %}`` / ``{# #}``) through the HTML structure by hand,
-# so they colour correctly in markup, attributes, and text nodes. But it
+# so they color correctly in markup, attributes, and text nodes. But it
 # embeds ``<style>`` / ``<script>`` bodies via ``source.css.django`` /
 # ``source.js`` — and once the CSS (or JS) grammar's own ``{ }`` context
 # opens, no root-level django pattern can fire inside it (we don't
 # implement TextMate injection grammars). So a tag like
-# ``color: {{ theme }}`` inside a style block gets no django colour from
+# ``color: {{ theme }}`` inside a style block gets no django color from
 # the grammar.
 #
 # This post-tokenize pass fills that gap: for django-language buffers it
-# scans every line for the three tag forms and overlays a colour on any
-# tag the grammar left untinted. Tags the grammar already coloured (the
-# whole HTML surface) are skipped, so its finer per-token colouring
+# scans every line for the three tag forms and overlays a color on any
+# tag the grammar left untinted. Tags the grammar already colored (the
+# whole HTML surface) are skipped, so its finer per-token coloring
 # (tag-name vs. filter vs. variable) is preserved — the overlay only
 # reaches the embedded CSS/JS regions, which would otherwise be plain.
 
@@ -2233,8 +2233,8 @@ def _bytes_match_at(line: String, i: Int, needle: List[UInt8]) -> Bool:
 @fieldwise_init
 struct _DjangoTag(ImplicitlyCopyable, Movable):
     """An opener/closer byte-pair for one Django template-tag form.
-    ``comment`` selects the comment colour (for ``{# #}``) over the
-    keyword colour (for ``{{ }}`` / ``{% %}``)."""
+    ``comment`` selects the comment color (for ``{# #}``) over the
+    keyword color (for ``{{ }}`` / ``{% %}``)."""
     var open1: UInt8
     var close1: UInt8
     var comment: Bool
@@ -2243,13 +2243,13 @@ struct _DjangoTag(ImplicitlyCopyable, Movable):
 def _apply_django_template_overlay(
     lang_key: String, lines: List[String], mut hls: HighlightList,
 ):
-    """Overlay Django template-tag colours on ``hls`` for django-language
+    """Overlay Django template-tag colors on ``hls`` for django-language
     buffers (``lang_key`` like ``"django-html"``). No-op for any other
-    language. Only tags the base grammar left uncoloured are painted, so
+    language. Only tags the base grammar left uncolored are painted, so
     the django-html grammar's own (finer) tinting in the HTML surface is
     untouched and only embedded CSS/JS regions get filled in.
 
-    Single-line tags are handled fully; an unterminated opener colours to
+    Single-line tags are handled fully; an unterminated opener colors to
     end-of-line (rare for the embedded case this targets, and never worse
     than the plain text it replaces)."""
     if not starts_with(lang_key, String("django")):
@@ -2303,9 +2303,9 @@ def _apply_django_template_overlay(
                     break
                 j += 1
             var span_end = end if end >= 0 else L
-            # Skip if the grammar already coloured this tag (its opener
+            # Skip if the grammar already colored this tag (its opener
             # cell carries the same django attr) — preserves the markup
-            # surface's finer per-token colouring.
+            # surface's finer per-token coloring.
             var want = cm if form.comment else kw
             var already = False
             for hi in range(len(row_hls)):
@@ -2317,7 +2317,7 @@ def _apply_django_template_overlay(
                 # Appended at the end of ``hls`` (after every grammar
                 # span) so the editor's per-cell overlay — which applies
                 # highlights in list order, later winning — paints the
-                # django colour over whatever CSS/JS left underneath.
+                # django color over whatever CSS/JS left underneath.
                 # Consumers bucket by row, so the non-monotonic append is
                 # fine; the overlay is re-derived each paint and never
                 # enters the incremental cache.

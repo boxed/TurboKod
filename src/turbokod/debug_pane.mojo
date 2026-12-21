@@ -993,7 +993,7 @@ struct DebugPane(Copyable, Movable):
         All writes are routed through a ``Painter(panel)`` so an
         over-long status string, traceback link, or local-variable
         name can't bleed onto the editor stack below or into a
-        neighbouring pane on either side."""
+        neighboring pane on either side."""
         if not self.visible or panel.is_empty():
             return
         var bg = Attr(WHITE, PANE_BG)

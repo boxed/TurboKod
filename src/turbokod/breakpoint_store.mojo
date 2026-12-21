@@ -92,7 +92,7 @@ def load_breakpoints(project_root: String) -> List[StoredBreakpoint]:
         var resolved = project_absolute(project_root, raw_path)
         var cond = json_get_string(node, String("condition"))
         # Missing ``enabled`` (older files, or hand-edited JSON) defaults
-        # to True — preserves prior behaviour of always-firing BPs.
+        # to True — preserves prior behavior of always-firing BPs.
         var en = json_get_bool(node, String("enabled"), True)
         # Missing ``wait_for`` defaults to empty (no dependency) so
         # files written by older builds round-trip without surprising

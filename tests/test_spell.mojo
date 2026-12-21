@@ -542,7 +542,7 @@ def test_spell_menu_enter_on_user_resolves_with_add_user() raises:
 
 
 def test_spell_menu_skips_disabled_project_row() raises:
-    """When ``has_project=False`` the arrows step over the greyed project
+    """When ``has_project=False`` the arrows step over the grayed project
     row, as a native menu does, and a press on it picks nothing — the
     menu stays open on the user-dict row."""
     var m = AnchoredMenu()

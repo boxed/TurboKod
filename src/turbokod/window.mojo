@@ -136,7 +136,7 @@ def paint_close_button(mut canvas: Canvas, top_left: Point, border: Attr):
     starts one column in. ``border`` is the frame's existing border
     attr; the brackets reuse it so they blend into the title bar,
     and the green ■ glyph reuses ``border.bg`` so the same helper
-    works on any frame colour (blue editor windows, light-gray
+    works on any frame color (blue editor windows, light-gray
     dialogs, …) without the caller having to thread a separate
     glyph attr through.
 
@@ -202,11 +202,11 @@ def paint_window_title(
     """Paint a centered title on the top border row of ``rect``.
 
     Framework rule: a window's title shares the body's background
-    colour, so the label blends into the rest of the window instead
-    of appearing as a separately-coloured bar. The helper composes
+    color, so the label blends into the rest of the window instead
+    of appearing as a separately-colored bar. The helper composes
     ``Attr(title_attr.fg, body_bg.bg, title_attr.style)`` — callers
     pass whatever foreground/style they want (focus tinting, brighter
-    headline colour, …) and the framework picks up the bg, so the
+    headline color, …) and the framework picks up the bg, so the
     rule can't drift even if a caller's ``title_attr`` carries a stale
     bg from copy-paste.
     """
@@ -222,10 +222,10 @@ def paint_window_title_at(
     mut canvas: Canvas, p: Point, title: String,
     title_attr: Attr, body_bg: Attr,
 ):
-    """Paint a title at ``p`` instead of centred on a row.
+    """Paint a title at ``p`` instead of centered on a row.
 
     Same framework rule as ``paint_window_title``: the title's bg is
-    forced to ``body_bg.bg``. For windows whose title isn't centred
+    forced to ``body_bg.bg``. For windows whose title isn't centered
     on the top edge (e.g. ``InstallRunner``'s left-aligned banner
     paired with a right-aligned spinner).
     """
@@ -519,7 +519,7 @@ def paint_panel_button(
     row. Mirrors ``paint_close_button`` but with a caller-supplied glyph
     so the same helper renders min, max, and restore buttons. Routed
     through ``painter`` so a button drawn near the panel edge clips
-    against the panel bounds rather than leaking onto a neighbouring
+    against the panel bounds rather than leaking onto a neighboring
     widget."""
     var glyph_attr = Attr(LIGHT_YELLOW, border.bg, border.style)
     painter.set(canvas, top_left.x, top_left.y, Cell(String("["), border, 1))
@@ -1128,8 +1128,8 @@ def paint_dock_chrome(
     for x in range(panel.a.x, panel.b.x):
         painter.set(canvas, x, top, Cell(top_glyph, border, 1))
     # Optional window-style ``[■]`` close button at the top-LEFT — same
-    # affordance as ``Window``'s close button so a user that recognises
-    # it on one will recognise it on the other. Painted only when the
+    # affordance as ``Window``'s close button so a user that recognizes
+    # it on one will recognize it on the other. Painted only when the
     # caller opted in (``dock.close_button_id`` non-empty); without
     # opt-in the title text starts where it always has.
     var title_x = panel.a.x + 2
@@ -2125,7 +2125,7 @@ struct Window(Copyable, Movable):
         """Whether ``p`` lands on the painted title label itself (the
         filename), not just anywhere on the top border row. Mirrors the
         centering math and width gate used to paint the editor title
-        (``" " + display_title + " "`` centred via ``paint_window_title``,
+        (``" " + display_title + " "`` centered via ``paint_window_title``,
         gated by ``rect.width() >= padded_len + 6``) and excludes the one
         cell of padding on each side, so the full-path tooltip arms only
         over the name the user is pointing at."""

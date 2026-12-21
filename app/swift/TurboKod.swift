@@ -11362,7 +11362,7 @@ extension Platinum {
     }
 }
 
-/// A split's divider in the Mac OS 9 look: a bevelled Platinum bar with a
+/// A split's divider in the Mac OS 9 look: a beveled Platinum bar with a
 /// grip of ridges at its middle, darkened while it's dragged.
 final class PlatinumSplitDivider: HostItemBase {
     private var side = true, active = false

@@ -59,7 +59,7 @@ comptime SEQ_MOUSE_ON  = String("\x1b[?1002h\x1b[?1003h\x1b[?1006h")
 comptime SEQ_MOUSE_OFF = String("\x1b[?1006l\x1b[?1003l\x1b[?1002l")
 # xterm focus reporting (DECSET 1004): the terminal emits ``ESC[I``
 # when its window gains focus and ``ESC[O`` when it loses focus.
-# Honoured by xterm, iTerm2, Alacritty, Kitty, WezTerm, Windows
+# Honored by xterm, iTerm2, Alacritty, Kitty, WezTerm, Windows
 # Terminal, and Apple Terminal.app. tmux passes them through with
 # ``set -g focus-events on``. Terminals that don't support 1004
 # silently ignore the enable, so leaving it on by default is safe.
@@ -71,7 +71,7 @@ comptime SEQ_FOCUS_OFF = String("\x1b[?1004l")
 comptime SEQ_MODIFY_KEYS_ON  = String("\x1b[>1;2m\x1b[>2;2m\x1b[>4;2m")
 comptime SEQ_MODIFY_KEYS_OFF = String("\x1b[>1m\x1b[>2m\x1b[>4m")
 # Mouse-pointer shape is signalled by piggy-backing on OSC 2 (window
-# title). The native turbokod host recognises titles starting with
+# title). The native turbokod host recognizes titles starting with
 # ``__mvc_cursor:`` as a private cursor-shape command and routes them
 # to the platform cursor instead of the title bar; generic terminals
 # either ignore the prefix or briefly flash it as a title — the trade-
@@ -80,7 +80,7 @@ comptime SEQ_MODIFY_KEYS_OFF = String("\x1b[>1m\x1b[>2m\x1b[>4m")
 comptime POINTER_SHAPE_PREFIX = String("\x1b]2;__mvc_cursor:")
 comptime POINTER_SHAPE_SUFFIX = String("\x07")
 # C0 BEL — emitted as feedback for an unhandled chord (Ctrl+/Cmd+letter
-# that isn't bound to anything). Real terminals honour their user's
+# that isn't bound to anything). Real terminals honor their user's
 # bell preference (audible / visible / off); the native host wrapper
 # eats the byte without effect today but does no harm.
 comptime SEQ_BELL = String("\x07")
@@ -120,7 +120,7 @@ def terminal_supports_extended_underline() -> Bool:
                              underlines, so we want the extended
                              path even though the inherited
                              ``TERM_PROGRAM`` may not name a
-                             terminal we'd otherwise recognise.
+                             terminal we'd otherwise recognize.
     * ``WT_SESSION``       — Windows Terminal sets this on every
                              session; full support.
     * ``KITTY_WINDOW_ID``  — kitty.
@@ -1058,7 +1058,7 @@ def _parse_osc(data: String) -> Tuple[Event, Int]:
     → host; we don't normally see them inbound. The native turbokod
     wrapper, however, uses a private ``OSC 2 ; __mvc_open:<path> BEL``
     channel to forward command-line args from a second invocation, so the
-    inbound parser has to recognise it and emit an ``EVENT_OPEN_PATH``.
+    inbound parser has to recognize it and emit an ``EVENT_OPEN_PATH``.
     Any other OSC is consumed silently — without this branch the bytes
     would leak as an ``Alt+]`` keypress through the generic ESC handler.
 
@@ -1089,7 +1089,7 @@ def _parse_osc(data: String) -> Tuple[Event, Int]:
     var consumed = i + term_len
     var body_start = 2
     var body_end = i
-    # Recognise ``Ps;__mvc_open:<path>``. ``Ps`` is decimal digits ended
+    # Recognize ``Ps;__mvc_open:<path>``. ``Ps`` is decimal digits ended
     # by ``;``; we don't actually care which OSC code the host picked
     # (we tolerate 2 / 0 / 9 / private codes equally), only that the
     # text after the first ``;`` starts with the magic prefix.

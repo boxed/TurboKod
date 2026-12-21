@@ -232,7 +232,7 @@ docs/native-ui.md, "Framework chrome") are two cells wide in this look
 (`Canvas.scroll_bar_cells`, so views reserve both columns) and drawn by
 `PlatinumHostScrollBar` with this same `Platinum.scrollBar` art, the thumb
 where the core hit-tests it; a horizontal one is the vertical art through
-a transpose. Split dividers are `PlatinumSplitDivider` (a bevelled bar with
+a transpose. Split dividers are `PlatinumSplitDivider` (a beveled bar with
 a grip). The test results view is `PlatinumTestHeader` (a Mac OS 9
 progress bar in a well), `PlatinumTestList` and `PlatinumTestDetail` — the
 git view's `PGitRows` list wells.

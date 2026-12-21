@@ -67,7 +67,7 @@ struct FindSymbolMatch(ImplicitlyCopyable, Movable):
     ``container`` is set only on rows answering a ``Class.member``
     query from that class's body (``container_members_matching``): the
     location is then the member's definition itself, so the row is
-    labelled ``Class.member`` and submit jumps straight to it."""
+    labeled ``Class.member`` and submit jumps straight to it."""
     var name: String
     var path: String        # absolute path
     var line: Int           # 1-based, as rg reports

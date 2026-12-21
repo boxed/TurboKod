@@ -223,7 +223,7 @@ def paint_shadow_button(
     mut canvas: Canvas, button: ShadowButton, face: Attr, shadow_bg: UInt8,
     max_x: Int = -1,
 ):
-    """Render ``button`` with ``face`` colours.
+    """Render ``button`` with ``face`` colors.
 
     ``shadow_bg`` is the *background* color of the dialog surface
     underneath the button — the shadow itself is BLACK on that
@@ -493,7 +493,7 @@ def shadow_button_hit(button: ShadowButton, event: Event) -> Bool:
     geometry (e.g. cursor-shape hinting). Anything that runs an
     action in response to a click should call ``handle_mouse``
     instead — that's what gives press / drag-cancel / release-fire
-    behaviour."""
+    behavior."""
     if event.kind != EVENT_MOUSE:
         return False
     if event.button != MOUSE_BUTTON_LEFT or not event.pressed:

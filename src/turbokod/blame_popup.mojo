@@ -2,7 +2,7 @@
 details for that line: short SHA, author + mail, authored time, and the
 commit message.
 
-Purely informational, which is what makes it different from its neighbours
+Purely informational, which is what makes it different from its neighbors
 (``GitGutterMenu`` / ``AnchoredMenu``): there is no row to select and no
 action to fire, so it has no ``submitted`` / ``action`` protocol. Any key or
 any mouse press dismisses it, and while it's up it swallows input like the
@@ -52,7 +52,7 @@ struct BlamePopup(Movable):
     var anchor_x: Int
     var anchor_y: Int
     var head_rows: List[String]
-    """SHA / author / timestamp lines — painted in the accent colours."""
+    """SHA / author / timestamp lines — painted in the accent colors."""
     var body_rows: List[String]
     """Wrapped commit message, blank-separated from ``head_rows``. Empty
     when the commit has no message (or git couldn't be asked)."""
@@ -145,7 +145,7 @@ struct BlamePopup(Movable):
         var rect = self._rect(container_bounds)
         var attr = Attr(BLACK, LIGHT_GRAY)
         # The SHA is the identity of the thing, so it gets the accent
-        # colour dialogs use for a distinguished value; author, time and
+        # color dialogs use for a distinguished value; author, time and
         # message are all plain dialog text. (Deliberately *not*
         # ``DARK_GRAY`` for the metadata — on ``LIGHT_GRAY`` that pairing
         # means "disabled" everywhere else in this codebase.)

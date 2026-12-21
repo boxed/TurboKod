@@ -657,7 +657,7 @@ def test_dap_manager_breakpoint_enabled_default_and_toggle() raises:
 
 def test_dap_manager_fill_breakpoints_info() raises:
     """``fill_breakpoints_info`` returns parallel lines / enabled /
-    conditional lists for one path. The editor uses these to colour
+    conditional lists for one path. The editor uses these to color
     the gutter dot per-row."""
     var mgr = DapManager()
     mgr.toggle_breakpoint(String("/tmp/a.py"), 1)
@@ -687,7 +687,7 @@ def test_dap_manager_breakpoint_wait_for_arms_on_trigger() raises:
     ``"path:line"`` key; hitting an unrelated location doesn't arm it.
     Setting a new wait-for disarms it again, clearing it re-arms it.
     Default (``toggle_breakpoint`` without a wait-for) is empty + armed,
-    matching pre-feature behaviour. The parent session and a forked
+    matching pre-feature behavior. The parent session and a forked
     subprocess both send ``_set_breakpoints_args``, so a waiting BP
     held back here is held back in both (the subprocess used to get it
     live)."""
@@ -964,7 +964,7 @@ def test_test_pane_detects_traceback_link() raises:
 
 def test_debug_pane_default_title_is_debug() raises:
     """``DebugPane`` defaults to DEBUG mode — the pane's top border
-    paints ``Debug`` so existing callers see no behavioural change.
+    paints ``Debug`` so existing callers see no behavioral change.
 
     The pane also paints a standard ``[■]`` close button at the
     top-LEFT (cells 1..3); the title's leading space therefore lands
@@ -1001,7 +1001,7 @@ def test_debug_pane_run_mode_hides_inspect_divider() raises:
     """RUN mode collapses Stack/Locals (always empty there) so Output
     fills the pane. The ``─ Output ─`` divider row that DEBUG paints
     between the two sections must NOT be drawn — a row of ``─``
-    glyphs in the inspect area would confirm the pre-fix behaviour."""
+    glyphs in the inspect area would confirm the pre-fix behavior."""
     var pane = DebugPane()
     pane.visible = True
     pane.set_mode(PANE_MODE_RUN)
@@ -1236,7 +1236,7 @@ def test_debug_pane_click_on_traceback_link_sets_pending_open() raises:
     assert_equal(req2[1], 0)
     # A click outside the link span (well past the digits) must NOT
     # set a pending open request — that path's reserved for the
-    # autoscroll-toggle behaviour.
+    # autoscroll-toggle behavior.
     _ = pane.handle_mouse(
         Event.mouse_event(
             Point(50, link_y), MOUSE_BUTTON_LEFT, True, False,

@@ -167,7 +167,7 @@ def main() raises:
             if left > 0: sleep_ms(left)
         print(
             "notch every ", interval, " ms -> frame avg ", total // reps,
-            " ms  worst ", worst, " ms  travelled ",
+            " ms  worst ", worst, " ms  traveled ",
             d.local_changes.scroll_files - start_scroll, " rows in ", reps,
             " notches", sep="",
         )

@@ -25,7 +25,7 @@ make update-lsp-metamodel  # refresh the vendored spec
 
 Current state: **76 of 95 methods implemented**, 21 covered by a scenario
 fixture, and **zero untriaged** — every unimplemented method sits in one of
-two labelled buckets:
+two labeled buckets:
 
 * **Declined** (12) — out of scope by design: semantic tokens (we have our own
   TextMate highlighter, and don't advertise it), notebooks (no notebook

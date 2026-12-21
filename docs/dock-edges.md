@@ -166,7 +166,7 @@ A top region whose panels are all rolled up is just their header rows.
 
 - **A right-click on a pane's header** (in the grid, or on a native header,
   which passes non-control clicks to the cells) or on a strip tab opens the
-  dock menu: Dock Left / Right / Top / Bottom (the current edge greyed out),
+  dock menu: Dock Left / Right / Top / Bottom (the current edge grayed out),
   Float (native app only), and Auto-hide / Stop Auto-hiding. It shares the
   `tab_context_menu` popup (`_dock_menu_kind` marks it), so it's an `NSMenu`
   in the native looks.

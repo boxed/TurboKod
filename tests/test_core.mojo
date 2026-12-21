@@ -1061,7 +1061,7 @@ def test_parse_csi_unknown_sequence_is_consumed_whole() raises:
 
 def test_parse_osc_open_path_emits_event_open_path() raises:
     """The native wrapper forwards a second-instance argv as ``OSC 2;
-    __mvc_open:<path> BEL``. The terminal parser must recognise it, emit
+    __mvc_open:<path> BEL``. The terminal parser must recognize it, emit
     EVENT_OPEN_PATH carrying the path, and consume the entire sequence.
     """
     var s = String("\x1b]2;__mvc_open:/Users/me/foo.txt\x07")
@@ -1348,7 +1348,7 @@ def test_file_indexer_returns_its_pipes_on_every_path() raises:
     assert_equal(Int(cap.status), 0)
     assert_true(write_file(join_path(root, String("a.txt")), String("hi\n")))
 
-    # Warm once: the first spawn can open lazily-initialised state.
+    # Warm once: the first spawn can open lazily-initialized state.
     _ = _drain_indexer(root)
     var base = len(list_directory(String("/dev/fd")))
     for _ in range(5):
@@ -2510,7 +2510,7 @@ def test_build_minimal_patch_drops_other_hunks() raises:
 
 def test_canvas_put_wrapped_text_paints_inside_rect_only() raises:
     """Framework primitive: long text rendered through
-    ``put_wrapped_text`` must wrap inside the rect and never colour a
+    ``put_wrapped_text`` must wrap inside the rect and never color a
     cell outside it. The Prompt overflow fix relies on this contract,
     and any future popup with variable text content should too."""
     var canvas = Canvas(40, 10)

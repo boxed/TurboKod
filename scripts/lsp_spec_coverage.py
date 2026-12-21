@@ -159,7 +159,7 @@ def _handled_methods(src: str) -> set[str]:
     out = set()
     # ``String(`` may be followed by a newline + indent when the line was
     # wrapped, which is how ``workspace/textDocumentContent/refresh`` read as
-    # unimplemented while being handled three lines above its neighbours.
+    # unimplemented while being handled three lines above its neighbors.
     for m in re.finditer(r'method\s*==\s*String\(\s*"([^"]+)"\s*,?\s*\)',
                          _strip_capability_map(src)):
         out.add(m.group(1))

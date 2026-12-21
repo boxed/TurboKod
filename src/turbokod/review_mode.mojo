@@ -1017,7 +1017,7 @@ struct ReviewMode(Movable):
             enabled if have_next else disabled,
         )
         # Progress bar fills the gap between the two buttons (no padding),
-        # with the counter centred on top.
+        # with the counter centered on top.
         var mid_lo = self.tb_prev_hi
         var mid_hi = self.tb_next_lo
         if mid_hi <= mid_lo:

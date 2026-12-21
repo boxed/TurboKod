@@ -253,7 +253,7 @@ def test_desktop_project_lifecycle() raises:
     var d = Desktop()
     assert_false(d.project)
     # The Project menu is created at construction time and is always
-    # labelled "Project" — both in the no-project state and once a
+    # labeled "Project" — both in the no-project state and once a
     # project is loaded. Right-aligned so it lives on the far right
     # of the menu bar. The empty default config has no recents to
     # show, so the initial item list is empty.
@@ -369,7 +369,7 @@ def _project_menu_row(imm d: Desktop, path: String) -> Int:
 def test_project_menu_marks_active_and_open_projects() raises:
     """The Project menu is a list of recent projects that also says which
     of them are open: the window's own project is checked, one open in
-    another window is labelled "(open)". Both used to be invisible — the
+    another window is labeled "(open)". Both used to be invisible — the
     active project was skipped outright, and a sibling window's project
     was indistinguishable from a plain recent."""
     var d = Desktop()

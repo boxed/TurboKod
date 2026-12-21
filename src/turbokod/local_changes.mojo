@@ -321,7 +321,7 @@ comptime _SETTLE_MARGIN_MS: Int = 40
 # Hard caps on the inputs we'll feed to the TextMate tokenizer for the
 # diff side panels in one go. A file above either bound is tokenized in
 # windows around its hunks instead, and a window above them is left
-# with gutter colour only — a 200 KB minified JS file
+# with gutter color only — a 200 KB minified JS file
 # can take several seconds to tokenize with the JavaScript grammar
 # (every regex walks every char of every long line), and that stalls
 # the UI thread because tokenization is synchronous. The user can
@@ -335,7 +335,7 @@ comptime _HL_LONG_LINE:   Int = 2000
 # common case, cheap enough to do per hunk.
 comptime _HL_WINDOW_CONTEXT: Int = 60
 
-# Right-pane line kinds — drives the gutter glyph + colouring strategy
+# Right-pane line kinds — drives the gutter glyph + coloring strategy
 # in ``_paint_panel_body``. ``CTX`` / ``ADD`` / ``REM`` lines have had
 # the unified-diff prefix byte stripped; the prefix character lives in
 # the gutter column instead.
@@ -491,7 +491,7 @@ struct RightPanel(Movable):
     aren't part of any patch.
 
     ``kind`` parallels ``lines`` and tags each row's render style — see
-    the ``_LINE_*`` constants above. ``highlights`` is a syntax-colour
+    the ``_LINE_*`` constants above. ``highlights`` is a syntax-color
     overlay produced from the per-file diff body content; ``row``
     indexes into ``lines`` directly.
 
@@ -1091,7 +1091,7 @@ def _underline_row_links(
     """Stamp ``attr`` over every URL span of ``row``, which is painted at
     screen row ``y`` starting at column ``body_x`` (exclusive right edge
     ``x_max``). Attr-only writes, so the glyphs the row already painted
-    stay put and only their colour + underline change."""
+    stay put and only their color + underline change."""
     for i in range(len(panel.links)):
         var l = panel.links[i]
         if l.row != row:
@@ -1212,7 +1212,7 @@ def _emit_panel_highlights(
     ordinary. The price is that a scope opened more than
     ``_HL_WINDOW_CONTEXT`` lines above a hunk isn't seen. Each window
     stays within ``_HL_SIZE_CAP``; over-long lines (minified code) are
-    left uncoloured."""
+    left uncolored."""
     if len(side_text.as_bytes()) == 0:
         return
     var side_lines = split_lines_no_trailing(side_text)
@@ -1308,9 +1308,9 @@ def _emit_window_highlights(
     window (if any) and aren't emitted twice.
 
     A line longer than ``_HL_LONG_LINE`` is tokenized as empty and left
-    uncoloured rather than disqualifying the window: one long string
+    uncolored rather than disqualifying the window: one long string
     table entry (an i18n file) shouldn't cost every line around it its
-    colour."""
+    color."""
     var lines = List[String]()
     for i in range(begin, end):
         if len(side_lines[i].as_bytes()) > _HL_LONG_LINE:
@@ -1414,7 +1414,7 @@ def _populate_diff_panel(
     var old_line: Int = -1
     var seen_hunk = False
     # Context rows map to the before side only when there's no after
-    # text to colour them from — see the docstring.
+    # text to color them from — see the docstring.
     var ctx_uses_before = (
         len(after_text.as_bytes()) == 0 and not sides_from_diff
     )
@@ -2368,7 +2368,7 @@ struct LocalChanges(Movable):
         explicitly reset ``_right_key`` to force a rebuild.
 
         ``registry`` is the process-wide grammar cache used by
-        ``_populate_diff_panel`` to syntax-colour the diff body lines.
+        ``_populate_diff_panel`` to syntax-color the diff body lines.
 
         ``defer_while_moving`` is set by the paint path only. A build is
         expensive — a ``git show`` spawn per side plus a full-file
@@ -2984,7 +2984,7 @@ struct LocalChanges(Movable):
             return
         var border = Attr(BLACK, LIGHT_GRAY)
         var body   = Attr(BLACK, LIGHT_GRAY)
-        # No success colour here: the only status box this paints is a
+        # No success color here: the only status box this paints is a
         # failure (successes flash on the sub-title row instead).
         var err_attr  = Attr(WHITE, LIGHT_RED)
         # Box geometry — 64 cols wide, 5 rows tall by default; clamps
@@ -2993,7 +2993,7 @@ struct LocalChanges(Movable):
         var box_w = 64 if max_w >= 64 else max_w
         if box_w < 24:
             box_w = 24
-        # The merge-style choice needs room for two labelled options with a
+        # The merge-style choice needs room for two labeled options with a
         # consequence line each — a bare ``[m] / [r]`` hint row would put
         # the whole point of asking (what each answer does to the history)
         # off screen. Clamped so a short terminal still gets a box that
@@ -3607,7 +3607,7 @@ struct LocalChanges(Movable):
                     name_attr,
                 )
                 continue
-            # ``*`` in the row's own colour (it's identity); the age dim,
+            # ``*`` in the row's own color (it's identity); the age dim,
             # since it's context — except on the selected row, where it
             # takes the selection bar so the bar reads as one block.
             var gutter = String("*")
@@ -3656,7 +3656,7 @@ struct LocalChanges(Movable):
         var sha_pushed   = Attr(LIGHT_GREEN, EDITOR_BG)
         var sha_local    = Attr(LIGHT_RED, EDITOR_BG)
         var subject_attr = Attr(EDITOR_FG, EDITOR_BG)
-        # Tags get their own colour, sitting between the SHA and the
+        # Tags get their own color, sitting between the SHA and the
         # author — yellow, matching git's default tag decoration.
         var tag_attr     = Attr(LIGHT_YELLOW, EDITOR_BG)
         for i in range(height):
@@ -3715,7 +3715,7 @@ struct LocalChanges(Movable):
                 Point(x, y), _author_abbrev(co.author), seg_author, stop,
             )
             if x >= stop: continue
-            # Tags, in their own colour, between the author and the subject.
+            # Tags, in their own color, between the author and the subject.
             if len(co.tags.as_bytes()) > 0:
                 x += canvas.put_text(Point(x, y), String(" "), row_attr, stop)
                 if x >= stop: continue
@@ -3790,7 +3790,7 @@ struct LocalChanges(Movable):
         ctx_attr: Attr, header_attr: Attr,
     ):
         # Bind every write to ``area`` via a Painter — a long diff line
-        # or an over-wide title can't bleed into the neighbour panel,
+        # or an over-wide title can't bleed into the neighbor panel,
         # the splitter row, or off-screen. Children paint without
         # needing to thread a clip arg through every primitive call.
         if area.width() < 1 or area.height() < 1:
@@ -3825,14 +3825,14 @@ struct LocalChanges(Movable):
             return
         var painter = Painter(area)
         var cursor_active = Attr(BLACK, YELLOW)
-        # Base text colour for diff body rows: ``SYN_IDENT``, the editor's
+        # Base text color for diff body rows: ``SYN_IDENT``, the editor's
         # untokenised baseline (``editor.mojo`` paint), so the overlay
-        # colours exactly the scopes the editor would and plain text
+        # colors exactly the scopes the editor would and plain text
         # matches the editor under every theme. (A fixed ANSI slot only
         # happened to match under the default theme.)
         var body_bg = Attr(SYN_IDENT, EDITOR_BG)
         # Add/remove gutter cells. Saturated bg + black fg gives a
-        # solid coloured block on the left edge that reads as a status
+        # solid colored block on the left edge that reads as a status
         # band even at a glance — easier to spot than a fg-only glyph
         # against the panel's blue background.
         var add_gutter_attr = Attr(BLACK, LIGHT_GREEN)
@@ -3915,9 +3915,9 @@ struct LocalChanges(Movable):
                 has_gutter = True
             var body_x = area.a.x + 2 if has_gutter else area.a.x
             # Cursor row: paint the whole row in cursor_active and write
-            # the line content on top — overrides the per-kind colouring
+            # the line content on top — overrides the per-kind coloring
             # below. Skip the syntax overlay for this row so the YELLOW
-            # background isn't recoloured back to the editor background.
+            # background isn't recolored back to the editor background.
             if is_cursor:
                 painter.fill(
                     canvas,
@@ -3937,7 +3937,7 @@ struct LocalChanges(Movable):
                     canvas, Point(body_x, y), line, cursor_active,
                 )
                 # Keep URLs marked on the cursor row too, but as an
-                # underline over the selection colours rather than the
+                # underline over the selection colors rather than the
                 # blue link attr — recolouring would swallow the cursor.
                 if len(panel.links) > 0:
                     _underline_row_links(
@@ -3995,7 +3995,7 @@ struct LocalChanges(Movable):
                         painter.set_attr(canvas, sx, y, hl.attr)
             # URL spans in info rows (commit message / branch log) paint
             # as underlined links last, so they win over the base kind
-            # colour. Only info rows ever carry links — see ``_emit_info``.
+            # color. Only info rows ever carry links — see ``_emit_info``.
             if len(panel.links) > 0:
                 _underline_row_links(
                     canvas, painter, panel, idx, y, body_x, area.b.x,
@@ -5928,7 +5928,7 @@ struct LocalChanges(Movable):
             #
             # Both modifiers are accepted so one binding covers the native
             # host (⌘) and the terminal (Ctrl). The terminal only sees the
-            # modifier on Enter when its emulator honours the
+            # modifier on Enter when its emulator honors the
             # modifyOtherKeys=2 / kitty request ``Terminal.start`` sends —
             # true for xterm, kitty, iTerm2, WezTerm, Alacritty, but *not*
             # macOS Terminal.app, which delivers Ctrl+Enter as a bare CR.

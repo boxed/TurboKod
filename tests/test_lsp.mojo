@@ -1016,7 +1016,7 @@ def test_lsp_pull_diagnostics_multi_inflight() raises:
     """Several pull requests can be in flight at once — on session restore
     the host opens N buffers and fires one pull per file in a single frame.
     Each is tracked by (id, path) so every response matches its own request;
-    a single slot would strand all but the last (their "analysing edits…"
+    a single slot would strand all but the last (their "analyzing edits…"
     spinners stuck until the 8 s inflight timeout, diagnostics dropped)."""
     var mgr = LspManager()
     var caps = parse_json(String("{\"diagnosticProvider\":{}}"))

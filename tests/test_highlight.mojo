@@ -165,7 +165,7 @@ def test_highlight_for_extension_does_not_strand_its_grammar() raises:
     var ts = List[String]()
     ts.append(String("interface Foo { bar: string }"))
     ts.append(String("const x: Foo = { bar: 'hi' };"))
-    # Warm: the first call also initialises process-wide libonig state.
+    # Warm: the first call also initializes process-wide libonig state.
     assert_true(len(highlight_for_extension(String("ts"), ts)) > 0)
     var live = onig_tracked_count()
     for _ in range(3):
@@ -386,7 +386,7 @@ def test_language_editor_built_in_keeps_its_id() raises:
 
 
 def test_language_editor_move_candidate_reorders() raises:
-    """Move Up / Down swap the selected server with its neighbour, keeping
+    """Move Up / Down swap the selected server with its neighbor, keeping
     the selection on it; past either end it's a no-op."""
     var ed = LanguageEditor()
     var argvs = List[String]()
@@ -1114,12 +1114,12 @@ def test_textmate_html_embeds_css_inside_style_block() raises:
 
 def test_django_template_overlay_fills_embedded_tags() raises:
     """``_apply_django_template_overlay`` paints Django template tags
-    (``{{ }}`` / ``{% %}`` / ``{# #}``) the base grammar left uncoloured.
+    (``{{ }}`` / ``{% %}`` / ``{# #}``) the base grammar left uncolored.
     This is what gives ``<style>`` / ``<script>`` blocks in Django
     templates their template-tag tinting: the CSS/JS grammar embedded
     under ``source.css.django`` / ``source.js`` can't reach a tag once
     its own ``{ }`` context is open (we don't do TextMate injection), so
-    the overlay fills the gap. Tags the grammar already coloured (the
+    the overlay fills the gap. Tags the grammar already colored (the
     HTML surface) are skipped so its finer per-token tinting survives.
     """
     var lines = List[String]()
@@ -1144,7 +1144,7 @@ def test_django_template_overlay_fills_embedded_tags() raises:
         if h.row == 0 and h.attr == highlight_keyword_attr() \
                 and h.col_start == 14 and h.col_end == 25:
             saw_var = True
-        # The CSS block-open ``{`` at byte 5 must not be coloured.
+        # The CSS block-open ``{`` at byte 5 must not be colored.
         if h.row == 0 and h.col_start == 5:
             saw_block_open = True
         if h.row == 1 and h.attr == highlight_keyword_attr() \
@@ -1157,7 +1157,7 @@ def test_django_template_overlay_fills_embedded_tags() raises:
     assert_true(saw_comment)
     assert_true(not saw_block_open)
 
-    # A tag the grammar already coloured (keyword on its opener) is left
+    # A tag the grammar already colored (keyword on its opener) is left
     # alone — the overlay appends nothing, preserving the grammar's tint.
     var html_lines = List[String]()
     html_lines.append(String("<a>{{ x }}</a>"))      # ``{{`` at byte 3

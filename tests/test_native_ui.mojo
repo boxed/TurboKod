@@ -416,7 +416,7 @@ def test_native_popup_lists_rows_and_dismisses_through_its_handler() raises:
     var items = d.native_popup_items()
     assert_equal(len(items), 2)
     assert_true(items[0].enabled)
-    assert_false(items[1].enabled)   # no project: project dictionary greyed
+    assert_false(items[1].enabled)   # no project: project dictionary grayed
     var at = d.native_popup_anchor()
     assert_equal(at.x, 4)
     assert_equal(at.y, 6)
