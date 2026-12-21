@@ -10952,7 +10952,7 @@ struct Desktop(Movable):
             out.extend(self.settings_surfaces())
         if self.project_settings.active:
             out.append(String("project_settings"))
-            if self.project_settings.editor.active:
+            if self.project_settings.action_editor.active:
                 out.append(String("action_editor"))
         if self.breakpoint_error.active:
             out.append(String("breakpoint_error"))
@@ -11011,7 +11011,7 @@ struct Desktop(Movable):
         if name == String("project_settings"):
             return self.project_settings.ui()
         if name == String("action_editor"):
-            return self.project_settings.editor.ui()
+            return self.project_settings.action_editor.ui()
         if name == String("breakpoint_error"):
             return self.breakpoint_error.ui()
         if name == String("breakpoint"):
@@ -11037,7 +11037,7 @@ struct Desktop(Movable):
         elif name == String("project_settings"):
             apply_ui_events(self.project_settings, events)
         elif name == String("action_editor"):
-            apply_ui_events(self.project_settings.editor, events)
+            apply_ui_events(self.project_settings.action_editor, events)
         elif name == String("breakpoint_error"):
             apply_ui_events(self.breakpoint_error, events)
         elif name == String("breakpoint"):
@@ -11061,7 +11061,7 @@ struct Desktop(Movable):
             if self.settings.close_requested:
                 self.close_settings()
         elif name == String("project_settings") or name == String("action_editor"):
-            self.project_settings.consume_editor()
+            self.project_settings.consume_action_editor()
             # Persist before a Close resets the working state.
             self._sync_project_settings()
             if self.project_settings.close_requested:

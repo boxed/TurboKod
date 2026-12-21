@@ -124,7 +124,7 @@ struct ProjectSettings(Movable, UIDialog):
     """Working copy of the project's frozen enabled set (on_save.json)."""
     var selected_os: Int
     """Row in the union(library, project_actions) display list."""
-    var editor: ActionEditor
+    var action_editor: ActionEditor
     var _os_edit_is_add: Bool
     var _os_edit_orig: OnSaveAction
     """The row being edited, so an Edit replaces the matching library
@@ -160,7 +160,7 @@ struct ProjectSettings(Movable, UIDialog):
         self.library = List[OnSaveAction]()
         self.project_actions = List[OnSaveAction]()
         self.selected_os = -1
-        self.editor = ActionEditor()
+        self.action_editor = ActionEditor()
         self._os_edit_is_add = False
         self._os_edit_orig = OnSaveAction()
         self.targets = ProjectTargets()
@@ -479,7 +479,7 @@ struct ProjectSettings(Movable, UIDialog):
     def _os_add(mut self):
         self._os_edit_is_add = True
         self._os_edit_orig = OnSaveAction()
-        self.editor.open(OnSaveAction(), -1)
+        self.action_editor.open(OnSaveAction(), -1)
 
     def _os_edit(mut self):
         var rows = self._os_union()
@@ -487,7 +487,7 @@ struct ProjectSettings(Movable, UIDialog):
             return
         self._os_edit_is_add = False
         self._os_edit_orig = rows[self.selected_os].copy()
-        self.editor.open(rows[self.selected_os], self.selected_os)
+        self.action_editor.open(rows[self.selected_os], self.selected_os)
 
     def _os_remove(mut self):
         var rows = self._os_union()
@@ -513,12 +513,12 @@ struct ProjectSettings(Movable, UIDialog):
         elif self.selected_os >= n:
             self.selected_os = n - 1
 
-    def consume_editor(mut self):
+    def consume_action_editor(mut self):
         """Store the action editor's result once it was saved."""
-        if not self.editor.submitted:
+        if not self.action_editor.submitted:
             return
-        var entry = self.editor.value()
-        self.editor.close()
+        var entry = self.action_editor.value()
+        self.action_editor.close()
         if self._os_edit_is_add:
             self.library.append(entry.copy())
             self.project_actions.append(entry.copy())
