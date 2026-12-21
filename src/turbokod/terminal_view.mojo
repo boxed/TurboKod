@@ -527,8 +527,8 @@ def paint_grid_links(
     on-screen rows in ``grid`` and append them to ``links`` for click
     hit-testing, in the coordinates ``grid_event`` maps clicks into
     (``origin`` is ``GridSelection._last_body.a``). Cell offsets from the
-    scanners are codepoint columns, matching the grid's one cell per
-    column (link text is ASCII). Shared by the pty panes."""
+    scanners are cell columns, matching the grid (a wide glyph takes two
+    cells in both). Shared by the pty panes."""
     var cells = v.grid()
     for r in range(cells.rows):
         var line = cells.row_text(r)

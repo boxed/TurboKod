@@ -8,8 +8,9 @@ navigable spans — Python tracebacks (``File "<path>", line N``), the bare
 with no rendering dependency, so they live here and both panes overlay the
 results onto whatever grid they paint into.
 
-``cell_start`` / ``cell_end`` are codepoint counts from the start of the
-line, matching how ``Canvas.put_text`` advances columns — callers convert
+``cell_start`` / ``cell_end`` are cell counts (``char_width`` per codepoint)
+from the start of the line, matching how ``Canvas.put_text`` advances
+columns — callers convert
 directly to screen X without redoing the UTF-8 walk.
 """
 
@@ -116,7 +117,7 @@ def extract_python_traceback_links(line: String) -> List[LinkHit]:
     var out = List[LinkHit]()
     var bytes = line.as_bytes()
     var n = len(bytes)
-    # Walk byte-by-byte, tracking the parallel codepoint count so we
+    # Walk byte-by-byte, tracking the parallel cell count so we
     # can hand callers cell offsets directly. Continuation bytes
     # (10xx_xxxx) don't bump the cell counter.
     var i = 0
@@ -451,8 +452,8 @@ def paint_row_links(
     ``x0`` of row ``y`` and clipped at ``x_max``; a wrapped segment shows
     only the line's cells ``[seg_lo, seg_hi)``. Links are recorded at
     ``origin`` plus their canvas cell — the coordinates the pane maps its
-    clicks into. Cell offsets from the scanners are codepoint columns
-    (link text is ASCII). Shared by every pane that shows output."""
+    clicks into. Cell offsets from the scanners are cell columns
+    (``char_width`` per codepoint). Shared by every pane that shows output."""
     var link_attr = Attr(LIGHT_BLUE, PANE_BG, STYLE_UNDERLINE)
     var hits = extract_all_links(text)
     for h in range(len(hits)):

@@ -481,7 +481,7 @@ struct TestResultsView(Copyable, Movable):
         file, line, state, text, links: [[line, start, end, path, n,
         url]]}`` — ``text`` the message and output (escape sequences
         removed), ``links`` the spans in it to make clickable (0-based
-        line, codepoint columns, the target's 1-based line ``n``).
+        line, cell columns, the target's 1-based line ``n``).
         ``index`` -1 when nothing is selected."""
         var o = json_object()
         ref tests = self.report.tests
