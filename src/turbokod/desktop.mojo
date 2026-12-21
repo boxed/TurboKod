@@ -11186,8 +11186,9 @@ struct Desktop(Movable):
         self._close_if_saved_as()
 
     def _after_quick_open(mut self, screen: Rect) raises -> Optional[String]:
-        """Act on a submitted Quick Open (in-grid Enter or the native
-        panel): open the picks, switch project, or open a file history."""
+        """Act on a submitted Quick Open (in-grid Enter or the picker
+        dialog's Open, ``picker_apply``): open the picks, switch project,
+        or open a file history."""
         var primary = self.quick_open.selected_path
         var paths = self.quick_open.selected_paths.copy()
         var to_project = self.quick_open.picks_project
@@ -11224,8 +11225,8 @@ struct Desktop(Movable):
 
     def _after_project_find(mut self, screen: Rect) raises:
         """Act on a Find in Project outcome — open a match, dock the
-        results, or Replace All — whichever the in-grid keys or the native
-        panel set."""
+        results, or Replace All — whichever the in-grid keys or the picker
+        dialog's buttons (``picker_apply``) set."""
         if self.project_find.submitted:
             var path = self.project_find.selected_path
             var line_no = self.project_find.selected_line
@@ -11277,14 +11278,6 @@ struct Desktop(Movable):
                     ))
                 except e:
                     print("desktop: replace_in_project:", String(e))
-
-    # --- macOS-style UI: native pickers ---------------------------------
-    #
-    # Quick Open, Find Symbol and Find in Project keep their state machines
-    # (indexers, rg runners, the symbol index) in the core; the host shows
-    # them as a native panel, pushes the search field's text in and reads
-    # rows back (``tk_desktop_picker*``). Activating a row runs the same
-    # ``_after_*`` handler the in-grid Enter does.
 
     # --- macOS-style UI: popup menus as NSMenu ---------------------------
 
