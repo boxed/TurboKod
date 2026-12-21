@@ -39,11 +39,9 @@ polls each frame:
   — the user clicked a variable's chevron; fetch its children and
   splice them after the row.
 
-Pane fields that drive this back-and-forth are deliberately concrete
-(``Int``, ``String``) rather than typed enums — Mojo's enum support is
-thin enough that ``UInt8`` discriminants paired with ``comptime``
-constants is the smoothest pattern available, and matches what
-``LspIncoming``/``DapIncoming`` already do upstream.
+The ``pending_*`` fields are plain ``Int`` / ``String`` latches (``-1``
+or empty while nothing is pending) that the host reads and clears each
+frame through the ``consume_*`` accessors.
 """
 
 from std.collections.list import List
