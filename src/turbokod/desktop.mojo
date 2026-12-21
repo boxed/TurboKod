@@ -5617,8 +5617,9 @@ struct Desktop(Movable):
                 self.windows.windows[i].editor.scroll_x = 0
             # Git-changes column. Read-only editors (the docs viewer)
             # always skip it. When the toggle's on and we haven't
-            # cached lines yet, spawn ``git diff HEAD -- <file>`` once
-            # — subsequent paints reuse the cache. ``invalidate_git_changes``
+            # cached HEAD's text yet, fetch it once with ``git show
+            # HEAD:<path>`` (``fetch_head_text``) and diff in-process —
+            # subsequent paints reuse the cache. ``invalidate_git_changes``
             # on save / reload gets the next paint to refresh.
             # Review-hosted windows keep the changeset gutter on even when
             # read-only (staged/commit reviews are read-only), and re-diff
