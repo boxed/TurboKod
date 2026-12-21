@@ -1,0 +1,142 @@
+"""View ▸ Projects as Tabs: the project tab row (docs/project-tabs.md).
+
+In the native app every project window can share one frame, one on
+screen, with a row of tabs to switch between them. The tabs come from the
+``TaskRegistry`` every Desktop already publishes into each frame: one tab
+per repository (its tasks share it, and the Tasks panel switches between
+those), one per project outside a repository, and one per window with no
+project. A click asks the host to show the tab's Desktop — the member that
+was last in front — through the registry's ``show`` request, as a task
+switch does.
+"""
+
+from std.collections.list import List
+
+from .file_io import basename
+from .task_registry import TaskClaude, TaskSummary
+
+
+comptime NO_PROJECT_PREFIX = String("#")
+"""A ``show`` path naming a Desktop with no project by its owner id:
+``#<owner>``."""
+
+
+@fieldwise_init
+struct ProjectTab(Copyable, Movable):
+    var key: String
+    """What the tab stands for: the repository's main checkout, the
+    project, or ``#<owner>`` for a window with no project."""
+    var title: String
+    var show: String
+    """The ``show`` request's path for a click: the member last in
+    front (its project, or ``#<owner>``)."""
+    var attention: Bool
+    """A member wants the user: an unseen ping, or Claude blocked or
+    failed."""
+    var current: Bool
+    """The asking Desktop is a member."""
+    var _seq: Int
+
+
+def summary_tab_key(s: TaskSummary) -> String:
+    """The tab a Desktop's summary belongs to."""
+    if len(s.group.as_bytes()) > 0:
+        return s.group
+    if len(s.root.as_bytes()) > 0:
+        return s.root
+    return NO_PROJECT_PREFIX + String(s.owner)
+
+
+def _show_path(s: TaskSummary) -> String:
+    if len(s.root.as_bytes()) > 0:
+        return s.root
+    return NO_PROJECT_PREFIX + String(s.owner)
+
+
+def _wants_user(s: TaskSummary) -> Bool:
+    return s.unseen > 0 or s.claude == TaskClaude.blocked \
+        or s.claude == TaskClaude.failed
+
+
+def _parent_name(path: String) -> String:
+    var b = path.as_bytes()
+    var n = len(b)
+    while n > 1 and b[n - 1] == 0x2F:
+        n -= 1
+    var i = n - 1
+    while i >= 0 and b[i] != 0x2F:
+        i -= 1
+    if i <= 0:
+        return String("")
+    return basename(String(StringSpan(unsafe_from_utf8=b[:i])))
+
+
+def project_tabs(summaries: List[TaskSummary], own: Int) -> List[ProjectTab]:
+    """The tabs, in the order their first member was opened. ``own`` is
+    the asking Desktop's owner id: its tab is ``current`` and shows it."""
+    var tabs = List[ProjectTab]()
+    for i in range(len(summaries)):
+        ref s = summaries[i]
+        var key = summary_tab_key(s)
+        var at = -1
+        for j in range(len(tabs)):
+            if tabs[j].key == key:
+                at = j
+                break
+        if at < 0:
+            tabs.append(ProjectTab(
+                key, String(""), _show_path(s), False, False, -1,
+            ))
+            at = len(tabs) - 1
+        if _wants_user(s):
+            tabs[at].attention = True
+        if s.owner == own:
+            tabs[at].current = True
+            tabs[at].show = _show_path(s)
+            tabs[at]._seq = s.focus_seq
+        elif not tabs[at].current and s.focus_seq > tabs[at]._seq:
+            tabs[at].show = _show_path(s)
+            tabs[at]._seq = s.focus_seq
+    # Titles: the repository's (or project's) folder, then the task on
+    # show when it isn't the main checkout; a window with no project goes
+    # by its focused file.
+    for j in range(len(tabs)):
+        ref t = tabs[j]
+        if t.key.startswith(NO_PROJECT_PREFIX):
+            var label = String("Untitled")
+            for i in range(len(summaries)):
+                if _show_path(summaries[i]) == t.key:
+                    if len(summaries[i].label.as_bytes()) > 0:
+                        label = summaries[i].label
+                    break
+            t.title = label
+        else:
+            t.title = basename(t.key)
+    # Two folders of one name: tell them apart by their parents.
+    var dup = List[Bool]()
+    for j in range(len(tabs)):
+        var d = False
+        for k in range(len(tabs)):
+            if k != j and tabs[k].title == tabs[j].title \
+                    and not tabs[j].key.startswith(NO_PROJECT_PREFIX):
+                d = True
+        dup.append(d)
+    for j in range(len(tabs)):
+        if dup[j]:
+            var parent = _parent_name(tabs[j].key)
+            if len(parent.as_bytes()) > 0:
+                tabs[j].title = tabs[j].title + String(" (") + parent \
+                    + String(")")
+        if not tabs[j].key.startswith(NO_PROJECT_PREFIX) \
+                and tabs[j].show != tabs[j].key \
+                and len(tabs[j].show.as_bytes()) > 0:
+            tabs[j].title = tabs[j].title + String(" · ") \
+                + basename(tabs[j].show)
+    return tabs^
+
+
+def current_project_tab(tabs: List[ProjectTab]) -> Int:
+    for j in range(len(tabs)):
+        if tabs[j].current:
+            return j
+    return -1

@@ -286,6 +286,66 @@ def tk_desktop_task_group(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
 
 
 @export
+def tk_desktop_project_tabs_on(h: Int) abi("C") -> Int32:
+    """1 while View ▸ Projects as Tabs is on: the host keeps one project
+    window on screen, every other one ordered out in its frame
+    (docs/project-tabs.md)."""
+    if h == 0:
+        return 0
+    return 1 if _desk(h)[].project_tabs_on() else 0
+
+
+@export
+def tk_desktop_project_tabs(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+    """The project tabs for the host's own tab strip, shaped like
+    ``tk_desktop_tabs``: ``{"focused": i, "tabs": [{"title", "path",
+    "dirty", "key"}, …]}`` — ``path`` is the ``show`` request's path a
+    click makes, ``dirty`` that a member wants the user, ``key`` what
+    ``tk_desktop_project_tab_key`` gives its windows. 0 while the mode is
+    off, and in the Turbo Vision look, whose row is cells on the grid."""
+    if h == 0:
+        return 0
+    ref d = _desk(h)[]
+    if not d.project_tabs_on() or d.tv_frame():
+        return 0
+    var list = d.project_tab_list()
+    var tabs = json_array()
+    var focused = -1
+    for i in range(len(list)):
+        var t = json_object()
+        t.put(String("title"), json_str(list[i].title))
+        t.put(String("path"), json_str(list[i].show))
+        t.put(String("dirty"), json_bool(list[i].attention))
+        t.put(String("key"), json_str(list[i].key))
+        tabs.append(t)
+        if list[i].current:
+            focused = i
+    var o = json_object()
+    o.put(String("focused"), json_int(focused))
+    o.put(String("tabs"), tabs)
+    return _write_out(encode_json(o), out_ptr, cap)
+
+
+@export
+def tk_desktop_project_tab_select(h: Int, idx: Int) abi("C"):
+    """A click on project tab ``idx``: queues the registry's ``show``
+    request for the Desktop it stands for."""
+    if h == 0:
+        return
+    _desk(h)[].select_project_tab(idx)
+
+
+@export
+def tk_desktop_project_tab_key(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+    """The project tab the window is on (``ProjectTab.key``): its
+    repository's main checkout, its project, or ``#<owner>`` with no
+    project — which is also the ``show`` path naming it."""
+    if h == 0:
+        return 0
+    return _write_out(_desk(h)[].project_tab_key(), out_ptr, cap)
+
+
+@export
 def tk_spell_base_new() abi("C") -> Int:
     """Create the process-wide main spelling word set (``SpellBase``). The
     host makes one and hands it to every window with

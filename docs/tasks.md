@@ -60,6 +60,11 @@ Desktop (`tk_desktop_set_task_registry`). They also drain its requests
 - **close** `path`: close the Desktop that has `path` open (it is being
   removed).
 
+The same summaries feed View ▸ Projects as Tabs
+([project-tabs.md](project-tabs.md)), which is why a Desktop with no project
+publishes one too (empty root, not a task), with its repository
+(`group`) and when it was last in front (`focus_seq`).
+
 A Desktop with no host registry keeps a private one and switches in place
 (`_switch_task_in_place`: `close_project` + `open_project`, as picking a
 recent project does in the terminal) — that's the `run.sh` terminal build

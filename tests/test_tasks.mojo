@@ -17,8 +17,11 @@ from turbokod.canvas import HOST_UI
 from turbokod.ui_grid import UIEvent
 from turbokod.events import Event, KEY_DOWN, KEY_ENTER, MOUSE_BUTTON_LEFT
 from turbokod.task_registry import (
-    TaskClaude, TaskOp, TaskRegistry, TaskSummary,
+    TaskClaude, TaskOp, TaskRegistry, TaskSummary, new_task_registry,
+    registry_at,
 )
+from turbokod.project_tabs import current_project_tab, project_tabs
+from support import _canvas_row
 from turbokod.worktree import (
     list_worktrees, main_worktree_of, new_task_script, parse_worktree_list,
     project_of, remove_task_argv, task_losses, task_main_of, task_slug,
@@ -373,6 +376,136 @@ def test_desktop_makes_switches_and_removes_a_task_in_place() raises:
     assert_false(stat_file(path).ok)
     assert_equal(len(list_worktrees(main)), 1)
     d.shutdown()
+    _rm_rf(base)
+
+
+def test_project_tabs_group_a_repository_and_name_the_task_on_show() raises:
+    """One tab per repository (its tasks share it, showing the one last in
+    front), one per project outside one, one per window with no project;
+    folders of one name told apart by their parents."""
+    var s = List[TaskSummary]()
+    s.append(TaskSummary(
+        String("/src/r"), 1, TaskClaude.none, 0, False, 0, String("/src/r"),
+        String(""), 5,
+    ))
+    s.append(TaskSummary(
+        String("/src/r.tasks/fix"), 2, TaskClaude.blocked, 0, False, 0,
+        String("/src/r"), String(""), 9,
+    ))
+    s.append(TaskSummary(
+        String("/src/p"), 3, TaskClaude.none, 0, False, 0, String(""),
+        String(""), 1,
+    ))
+    s.append(TaskSummary(
+        String(""), 4, TaskClaude.none, 1, False, 0, String(""),
+        String("notes.txt"), 0,
+    ))
+    s.append(TaskSummary(
+        String("/a/app"), 5, TaskClaude.none, 0, False, 0, String("/a/app"),
+    ))
+    s.append(TaskSummary(
+        String("/b/app"), 6, TaskClaude.none, 0, False, 0, String("/b/app"),
+    ))
+    var tabs = project_tabs(s, 3)
+    assert_equal(len(tabs), 5)
+    assert_equal(tabs[0].key, String("/src/r"))
+    assert_equal(tabs[0].show, String("/src/r.tasks/fix"))
+    assert_equal(tabs[0].title, String("r · fix"))
+    assert_true(tabs[0].attention)
+    assert_equal(tabs[1].title, String("p"))
+    assert_true(tabs[1].current)
+    assert_false(tabs[1].attention)
+    assert_equal(current_project_tab(tabs), 1)
+    assert_equal(tabs[2].title, String("notes.txt"))
+    assert_equal(tabs[2].show, String("#4"))
+    assert_true(tabs[2].attention)
+    assert_equal(tabs[3].title, String("app (a)"))
+    assert_equal(tabs[4].title, String("app (b)"))
+    # Asked from the main checkout, its tab shows the main checkout.
+    var from_main = project_tabs(s, 1)
+    assert_equal(from_main[0].show, String("/src/r"))
+    assert_equal(from_main[0].title, String("r"))
+    assert_true(from_main[0].current)
+    # A blank no-project window is Untitled.
+    var blank = List[TaskSummary]()
+    blank.append(TaskSummary(String(""), 7, TaskClaude.none, 0, False, 0))
+    assert_equal(project_tabs(blank, 7)[0].title, String("Untitled"))
+
+
+def test_project_tabs_row_shows_and_switches_through_the_registry() raises:
+    """In the Turbo Vision look the project tabs are cells on the grid's
+    top row; a click asks the host, through the shared registry, to show
+    the tab's Desktop. Off, or without a host registry, there is no row."""
+    var base = _temp_path(String("_ptabs"))
+    _rm_rf(base)
+    _ensure_dir(base)
+    base = realpath_or_self(base)
+    var pa = join_path(base, String("alpha"))
+    var pb = join_path(base, String("beta"))
+    _ensure_dir(pa)
+    _ensure_dir(pb)
+    var screen = Rect(0, 0, 80, 24)
+    var lone = Desktop()
+    lone.host_owns_menu = True
+    lone.config.project_tabs = True
+    # No host registry: one project per process, no tabs.
+    assert_false(lone.project_tabs_on())
+    assert_equal(lone._top_rows(), 0)
+    lone.shutdown()
+    var reg = new_task_registry()
+    var a = Desktop()
+    var b = Desktop()
+    a.config.terminal_tmux = False
+    b.config.terminal_tmux = False
+    a.set_task_registry(reg)
+    b.set_task_registry(reg)
+    a.host_owns_menu = True
+    b.host_owns_menu = True
+    a.open_project(pa)
+    b.open_project(pb)
+    a.tasks_tick(screen)
+    b.tasks_tick(screen)
+    assert_false(a.project_tabs_on())
+    assert_equal(len(a.project_tab_list()), 0)
+    a.config.project_tabs = True
+    assert_true(a.project_tabs_on())
+    assert_true(a.tv_frame())
+    assert_equal(a._top_rows(), 1)
+    var tabs = a.project_tab_list()
+    assert_equal(len(tabs), 2)
+    assert_equal(tabs[0].title, String("alpha"))
+    assert_true(tabs[0].current)
+    assert_equal(tabs[1].title, String("beta"))
+    assert_equal(a.project_tab_key(), pa)
+    var canvas = Canvas(screen.width(), screen.height())
+    a.paint(canvas, screen)
+    var row = _canvas_row(canvas, 0, 0, 20)
+    assert_true(String(" alpha ") in row)
+    assert_true(String(" beta ") in row)
+    # A click on the current tab does nothing; on the other, the host is
+    # asked to show it.
+    _ = a.handle_event(Event.mouse_event(
+        Point(3, 0), MOUSE_BUTTON_LEFT, pressed=True, motion=False,
+    ), screen)
+    assert_false(Bool(registry_at(reg)[].take_request()))
+    var x = row.find(String("beta")).or_else(-1)
+    assert_true(x > 0)
+    _ = a.handle_event(Event.mouse_event(
+        Point(x, 0), MOUSE_BUTTON_LEFT, pressed=True, motion=False,
+    ), screen)
+    var req = registry_at(reg)[].take_request()
+    assert_true(Bool(req))
+    assert_true(req.value().op == TaskOp.show)
+    assert_equal(req.value().path, pb)
+    # A window with no project is a tab of its own, named by its owner.
+    b.close_project()
+    b.tasks_tick(screen)
+    tabs = a.project_tab_list()
+    assert_equal(len(tabs), 2)
+    assert_true(tabs[1].show.startswith(String("#")))
+    assert_equal(tabs[1].show, b.project_tab_key())
+    a.shutdown()
+    b.shutdown()
     _rm_rf(base)
 
 

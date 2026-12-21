@@ -62,9 +62,11 @@ enum TaskClaude(ImplicitlyCopyable, Equatable):
                 return 4
 
 
-@fieldwise_init
 struct TaskSummary(Copyable, Movable):
-    """One open task, as its Desktop last published it."""
+    """One open task, as its Desktop last published it. A Desktop with no
+    project publishes too, with an empty ``root``: it is a project tab of
+    its own in View ▸ Projects as Tabs (``project_tabs.mojo``), and no
+    task."""
 
     var root: String
     var owner: Int
@@ -74,6 +76,38 @@ struct TaskSummary(Copyable, Movable):
     """Attention pings nobody has looked at yet."""
     var dirty: Bool
     var unpushed: Int
+    var group: String
+    """The repository's main checkout (``Desktop.task_group``); empty with
+    no project, or outside a repository."""
+    var label: String
+    """What a project tab calls a Desktop with no project: its focused
+    file's name."""
+    var focus_seq: Int
+    """When the Desktop's window was last the key window
+    (``TaskRegistry.next_seq``); 0 for never. A project tab shows the
+    member most recently in front."""
+
+    def __init__(
+        out self,
+        root: String,
+        owner: Int,
+        claude: TaskClaude,
+        unseen: Int,
+        dirty: Bool,
+        unpushed: Int,
+        group: String = String(""),
+        label: String = String(""),
+        focus_seq: Int = 0,
+    ):
+        self.root = root
+        self.owner = owner
+        self.claude = claude
+        self.unseen = unseen
+        self.dirty = dirty
+        self.unpushed = unpushed
+        self.group = group
+        self.label = label
+        self.focus_seq = focus_seq
 
 
 enum TaskOp(ImplicitlyCopyable, Equatable):
@@ -116,6 +150,7 @@ struct TaskRegistry(Movable):
     var _starts: List[_PendingStart]
     var _removals: List[_PendingRemoval]
     var _next_owner: Int
+    var _seq: Int
 
     def __init__(out self):
         self.summaries = List[TaskSummary]()
@@ -123,6 +158,13 @@ struct TaskRegistry(Movable):
         self._starts = List[_PendingStart]()
         self._removals = List[_PendingRemoval]()
         self._next_owner = 1
+        self._seq = 0
+
+    def next_seq(mut self) -> Int:
+        """A stamp later than every one handed out before: what a Desktop
+        publishes as its ``focus_seq`` while its window is key."""
+        self._seq += 1
+        return self._seq
 
     def new_owner(mut self) -> Int:
         """An id for a Desktop to publish under, unique in this
@@ -152,6 +194,8 @@ struct TaskRegistry(Movable):
     def find(self, root: String) -> Optional[TaskSummary]:
         """The summary of the task at ``root``, when a Desktop has it
         open."""
+        if len(root.as_bytes()) == 0:
+            return None
         for i in range(len(self.summaries)):
             if self.summaries[i].root == root:
                 return self.summaries[i].copy()

@@ -2723,6 +2723,9 @@ final class ViewChrome {
     var nativeSheet: NSWindow?
     /// macOS-style UI: the native tab strip (a titlebar accessory).
     var tabStrip: (accessory: NSTitlebarAccessoryViewController, strip: TabStripView)?
+    /// macOS-style UI with View ▸ Projects as Tabs: the project tab strip,
+    /// a titlebar accessory over the file tabs (docs/project-tabs.md).
+    var projectStrip: (accessory: NSTitlebarAccessoryViewController, strip: TabStripView)?
     /// Mac OS 9 look: the Platinum frame (with its tab strip) and the
     /// editor's scroll bar; a floating-panels window's frame.
     var platinumFrame: PlatinumMainFrame?
@@ -2876,6 +2879,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     }
     var nativeDialogBuf = [UInt8](repeating: 0, count: 4096)
     var tabsBuf = [UInt8](repeating: 0, count: 4096)
+    var projectTabsBuf = [UInt8](repeating: 0, count: 4096)
+    /// Projects as tabs: whether the last tick had the mode on, and the
+    /// tick each project window was last key in — which one comes forward
+    /// when the one on screen closes.
+    var projectTabsWasOn = false
+    var lastKeyTick: [ObjectIdentifier: Int] = [:]
     var tvDialogBuf = [UInt8](repeating: 0, count: 1024)
     var frameInfoBuf = [UInt8](repeating: 0, count: 1024)
     var welcome: WelcomeController?
@@ -3387,6 +3396,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             let keyWin = NSApp.isActive ? NSApp.keyWindow : nil
             for v in self.views where v.handle != 0 {
                 tk_desktop_set_host_focused(v.handle, (v.window === keyWin) ? 1 : 0)
+                if v.window === keyWin { self.lastKeyTick[ObjectIdentifier(v)] = self.tickSeq }
                 let panelWin = self.panels[ObjectIdentifier(v)]?.window
                 tk_desktop_set_panels_focused(v.handle, (panelWin != nil && panelWin === keyWin) ? 1 : 0)
                 let req = tk_desktop_take_window_requests(
@@ -3508,6 +3518,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                 if self.pollTVDialog(v) { changed = true }
                 if self.pollPlatinumChrome(v) { changed = true }
                 if self.pollTabStrip(v) { changed = true }
+                if self.pollProjectStrip(v) { changed = true }
                 if self.pollPopup(v) { changed = true }
                 if self.pollGit(v) { changed = true }
                 if self.pollFindBar(v) { changed = true }
@@ -3523,6 +3534,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             }
             self.drainAttention()
             if self.drainTaskRequests() { changed = true }
+            if self.pollProjectTabsMode() { changed = true }
             self.idleTicks = changed ? 0 : self.idleTicks &+ 1
         }
         RunLoop.current.add(t, forMode: .common)
@@ -3617,8 +3629,14 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     //                              indexers, LSP, etc.).
     //   TK_QUIT_VIA=close          quit via red-button close instead of
     //                              NSApp.terminate.
+    //   TK_CAPTURE_PROJECTS="a,b"  open these projects in windows of their
+    //                              own first (tabs, with View ▸ Projects
+    //                              as Tabs); never saved to the session.
     private func runCaptureScene(to cap: String) {
         let env = ProcessInfo.processInfo.environment
+        for p in (env["TK_CAPTURE_PROJECTS"] ?? "").split(separator: ",").map(String.init) {
+            openProject(newWindow(), p)
+        }
         // TK_OPEN takes a comma-separated list; the last one ends up focused.
         for spec in (env["TK_OPEN"] ?? "").split(separator: ",").map(String.init) {
             guard let v = views.first else { break }
@@ -3662,10 +3680,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                         captureWindowPNG(w, to: cap)
                     } else if env["TK_WELCOME"] != nil, let w = self.welcome?.window {
                         captureWindowPNG(w, to: cap)
-                    } else if env["TK_CAPTURE_WINDOW"] != nil, let w = self.windows.first {
+                    } else if env["TK_CAPTURE_WINDOW"] != nil,
+                              let w = self.frontProjectView()?.window ?? self.windows.first {
                         captureWindowPNG(w, to: cap)
                     } else {
-                        self.views.first?.capturePNG(to: cap)
+                        (self.frontProjectView() ?? self.views.first)?.capturePNG(to: cap)
                     }
                     print("captured to \(cap)")
                     // TK_QUIT_VIA=close simulates the red-button close on the
@@ -4622,7 +4641,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     }
 
     func viewForTask(_ path: String) -> CellView? {
-        views.first { v in
+        // A window with no project, named by its project tab (`#<owner>`).
+        if path.hasPrefix("#") {
+            return views.first { $0.handle != 0 && projectTabKey($0) == path }
+        }
+        return views.first { v in
             v.handle != 0 && coreText { tk_desktop_project(v.handle, $0, $1) } == path
         }
     }
@@ -4649,11 +4672,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
 
     func showTask(_ path: String) {
         let from = views.first { $0.window?.isKeyWindow == true }
-            ?? views.first { $0.window?.isVisible == true }
+            ?? frontProjectView()
         let target: CellView
         if let v = viewForTask(path) {
             target = v
         } else {
+            // A window with no project that has closed since: nothing to show.
+            guard !path.hasPrefix("#") else { return }
             target = newWindow(frame: from?.window?.frame)
             openProject(target, path)
         }
@@ -4661,12 +4686,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         if let f = from?.window, f !== win {
             win.setFrame(f.frame, display: false)
         }
-        // The other task windows of the repository step out of the way.
-        if let group = taskGroup(target) {
-            for v in views where v !== target && v.window?.isVisible == true
-                && taskGroup(v) == group {
-                hideTaskWindow(v)
-            }
+        // The other task windows of the repository step out of the way —
+        // with projects as tabs, every other project window.
+        let unified = projectTabsOn
+        let group = taskGroup(target)
+        for v in views where v !== target && v.window?.isVisible == true
+            && (unified || (group != nil && taskGroup(v) == group)) {
+            hideTaskWindow(v)
         }
         win.makeKeyAndOrderFront(nil)
         if let pair = panels[ObjectIdentifier(target)],
@@ -4675,6 +4701,134 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         }
         target.redraw()
         saveSession()
+    }
+
+    // MARK: projects as tabs (docs/project-tabs.md)
+
+    /// View ▸ Projects as Tabs. The setting is global, so any window's
+    /// Desktop answers.
+    var projectTabsOn: Bool {
+        guard let v = views.first(where: { $0.handle != 0 }) else { return false }
+        return tk_desktop_project_tabs_on(v.handle) != 0
+    }
+
+    /// The project tab `v` is on: its repository, its project, or
+    /// `#<owner>` with no project.
+    func projectTabKey(_ v: CellView) -> String? {
+        guard v.handle != 0 else { return nil }
+        return coreText { tk_desktop_project_tab_key(v.handle, $0, $1) }
+    }
+
+    /// The frontmost project window on screen.
+    func frontProjectView() -> CellView? {
+        for w in NSApp.orderedWindows where w.isVisible {
+            if let i = windows.firstIndex(of: w), views[i].handle != 0 { return views[i] }
+        }
+        return nil
+    }
+
+    /// The window stepped out of the way that should come forward: one on
+    /// tab `key` if any, else the one most recently key.
+    func mostRecentHidden(preferring key: String?) -> CellView? {
+        let hidden = views.filter { $0.handle != 0 && isHiddenTask($0) }
+        let recency = { (v: CellView) in self.lastKeyTick[ObjectIdentifier(v)] ?? -1 }
+        if let key = key {
+            let same = hidden.filter { projectTabKey($0) == key }
+            if let v = same.max(by: { recency($0) < recency($1) }) { return v }
+        }
+        return hidden.max(by: { recency($0) < recency($1) })
+    }
+
+    /// Keep the mode's one rule each tick: while it's on, one project
+    /// window on screen — the frontmost — and the others ordered out in its
+    /// frame (a new one, or one brought back from the Dock, takes over).
+    /// Turned off, the windows come back, one per repository (its tasks
+    /// still share one), cascaded from the one on screen. True when
+    /// anything changed.
+    func pollProjectTabsMode() -> Bool {
+        let on = projectTabsOn
+        let was = projectTabsWasOn
+        projectTabsWasOn = on
+        if on {
+            let shown = views.filter { $0.handle != 0 && $0.window?.isVisible == true }
+            guard shown.count > 1, let keep = frontProjectView(),
+                  let f = keep.window?.frame else { return false }
+            for v in shown where v !== keep {
+                v.window?.setFrame(f, display: false)
+                hideTaskWindow(v)
+            }
+            saveSession()
+            return true
+        }
+        guard was else { return false }
+        let groupOf = { (v: CellView) in self.taskGroup(v) ?? self.projectTabKey(v) ?? "" }
+        var groups = Set(views.filter { $0.handle != 0 && $0.window?.isVisible == true }.map(groupOf))
+        let front = frontProjectView()?.window?.frame
+        var topLeft = front.map { NSPoint(x: $0.minX, y: $0.maxY) } ?? NSPoint(x: 40, y: 40)
+        let recency = { (v: CellView) in self.lastKeyTick[ObjectIdentifier(v)] ?? -1 }
+        var changed = false
+        for v in views.filter({ $0.handle != 0 && isHiddenTask($0) }).sorted(by: { recency($0) > recency($1) }) {
+            let g = groupOf(v)
+            guard !groups.contains(g), let w = v.window else { continue }
+            groups.insert(g)
+            topLeft = w.cascadeTopLeft(from: topLeft)
+            w.orderFront(nil)
+            fitWindowToScreen(w)
+            changed = true
+        }
+        if changed { saveSession() }
+        return changed
+    }
+
+    /// A click on one of `v`'s project tabs (native or Platinum).
+    func selectProjectTab(_ v: CellView, _ i: Int) {
+        guard v.handle != 0 else { return }
+        tk_desktop_project_tab_select(v.handle, Int64(i))
+        _ = drainTaskRequests()
+    }
+
+    /// A project tab's close button: close every window on that tab — the
+    /// ones out of sight first, so the one on screen hands the frame on
+    /// to another tab's as it goes.
+    func closeProjectTab(_ path: String) {
+        guard let v = viewForTask(path), let key = projectTabKey(v) else { return }
+        let members = views.filter { $0.handle != 0 && projectTabKey($0) == key }
+        for m in members.filter({ isHiddenTask($0) }) + members.filter({ !isHiddenTask($0) }) {
+            if let w = m.window { _ = windowShouldClose(w) }
+        }
+    }
+
+    /// Show / hide / refresh `v`'s project tab strip in the macOS-style
+    /// look: a titlebar accessory over the file tabs. True when it changed.
+    func pollProjectStrip(_ v: CellView) -> Bool {
+        guard let win = v.window else { return false }
+        let id = ObjectIdentifier(v)
+        let data = tk_desktop_native_ui(v.handle) != 0
+            ? readCoreData(&projectTabsBuf, { tk_desktop_project_tabs(v.handle, $0, $1) }) : nil
+        if chromes[id]?.projectStrip == nil {
+            guard data != nil else { return false }
+            let strip = TabStripView(frame: NSRect(x: 0, y: 0, width: 400, height: TabStripView.height))
+            let acc = NSTitlebarAccessoryViewController()
+            acc.layoutAttribute = .bottom
+            acc.view = strip
+            strip.onSelect = { [weak self, weak v] i in if let v = v { self?.selectProjectTab(v, i) } }
+            strip.onClose = { [weak self, weak strip] i in
+                guard let strip = strip, i < strip.tabs.count else { return }
+                self?.closeProjectTab(strip.tabs[i].path)
+            }
+            // Above the file tabs.
+            win.insertTitlebarAccessoryViewController(acc, at: 0)
+            chrome(id).projectStrip = (acc, strip)
+        }
+        guard let entry = chromes[id]?.projectStrip else { return false }
+        var changed = false
+        if let data = data { changed = entry.strip.update(from: data) }
+        let hidden = data == nil || entry.strip.tabs.isEmpty
+        if entry.accessory.isHidden != hidden {
+            entry.accessory.isHidden = hidden
+            changed = true
+        }
+        return changed
     }
 
     /// Order a task window out with its floating panels; it keeps ticking
@@ -4769,6 +4923,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         if fontOptionsReady { applyFontOptions(to: h) }
         let view = CellView()
         view.handle = h
+        // With projects as tabs a new project opens in the frame of the
+        // one on screen, as a tab of it.
+        var frame = frame
+        if projectTabsOn, let f = frontProjectView()?.window?.frame { frame = f }
         let initial = frame ?? NSRect(x: 0, y: 0, width: 1000, height: 640)
         let win = MainWindow(contentRect: initial,
                              styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -4801,6 +4959,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         print("window opened — total open: \(views.count)"
             + " frame: \(Int(f.origin.x)),\(Int(f.origin.y))"
             + " \(Int(f.size.width))x\(Int(f.size.height))")
+        // With projects as tabs the next tick orders the others out: not
+        // here, where a session restore is still putting windows back.
         return view
     }
 
@@ -4950,6 +5110,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         // frame to another of the repository's task windows, which would
         // otherwise stay out of sight with nothing to bring them back.
         let group = isTerminating || isHiddenTask(v) ? nil : taskGroup(v)
+        // With projects as tabs, any project window takes over the frame:
+        // the closing tab's next, else the one most recently in front.
+        let unified = !isTerminating && !isHiddenTask(v) && projectTabsOn
+        let tabKey = unified ? projectTabKey(v) : nil
+        lastKeyTick[ObjectIdentifier(v)] = nil
         closePanelWindow(for: v, save: false)
         for d in dialogSurfaces { closeDialogWindow(d.surface, for: v, focusMain: false) }
         let h = v.handle
@@ -4978,9 +5143,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         // don't rewrite the file as windows drop one-by-one.
         if !isTerminating { saveSession() }
         sender.orderOut(nil)
-        if let g = group,
-           let next = views.first(where: { isHiddenTask($0) && taskGroup($0) == g }),
-           let nw = next.window {
+        let next = unified
+            ? mostRecentHidden(preferring: tabKey)
+            : group.flatMap { g in views.first(where: { isHiddenTask($0) && taskGroup($0) == g }) }
+        if let next = next, let nw = next.window {
             nw.setFrame(sender.frame, display: false)
             nw.makeKeyAndOrderFront(nil)
             saveSession()
@@ -6174,6 +6340,9 @@ extension AppController {
             var changed = data.map { pf.tabs.update(from: $0) } ?? false
             // No payload means "no strip" (e.g. during review).
             if pf.showTabs(data != nil && !pf.tabs.tabs.isEmpty) { changed = true }
+            let projects = readCoreData(&projectTabsBuf, { tk_desktop_project_tabs(v.handle, $0, $1) })
+            if let p = projects, pf.projectTabs.update(from: p) { changed = true }
+            if pf.showProjectTabs(projects != nil && !pf.projectTabs.tabs.isEmpty) { changed = true }
             return changed
         }
         // Wait for the Turbo Vision frame to come off first.
@@ -6186,6 +6355,11 @@ extension AppController {
         pf.onCollapse = { [weak pf] in pf?.toggleShade() }
         pf.tabs.onSelect = { [weak self, weak v] i in if let v = v { self?.selectTab(v, i) } }
         pf.tabs.onClose = { [weak self, weak v] i in if let v = v { self?.closeTab(v, i) } }
+        pf.projectTabs.onSelect = { [weak self, weak v] i in if let v = v { self?.selectProjectTab(v, i) } }
+        pf.projectTabs.onClose = { [weak self, weak pf] i in
+            guard let pf = pf, i < pf.projectTabs.tabs.count else { return }
+            self?.closeProjectTab(pf.projectTabs.tabs[i].path)
+        }
         installLookFrame(win, pf, cell: v, at: f, background: Platinum.face,
                          shadow: Platinum.castShadow(under:))
         chrome(id).platinumFrame = pf
@@ -15694,6 +15868,8 @@ final class TVProxyIcon: NSImageView {
 final class PlatinumMainFrame: PlatinumFrameView {
     let cell: CellView
     let tabs = PlatinumTabStrip()
+    /// View ▸ Projects as Tabs: the project tabs, over the file tabs.
+    let projectTabs = PlatinumTabStrip()
     var retroShadow: RetroShadow?
     private let grow = PlatinumGrowBox()
     private var observers: [NSObjectProtocol] = []
@@ -15704,6 +15880,8 @@ final class PlatinumMainFrame: PlatinumFrameView {
         closable = true
         zoomable = true
         tabs.isHidden = true
+        projectTabs.isHidden = true
+        addSubview(projectTabs)
         addSubview(tabs)
         addSubview(cell)
         addSubview(grow)
@@ -15732,9 +15910,22 @@ final class PlatinumMainFrame: PlatinumFrameView {
         return true
     }
 
+    /// Show or hide the project tab strip; true when that changed.
+    func showProjectTabs(_ on: Bool) -> Bool {
+        if projectTabs.isHidden != on { return false }
+        projectTabs.isHidden = !on
+        layoutChrome()
+        return true
+    }
+
+    /// The tab strips' height together.
+    private var stripsH: CGFloat {
+        (tabs.isHidden ? 0 : PlatinumTabStrip.height) + (projectTabs.isHidden ? 0 : PlatinumTabStrip.height)
+    }
+
     /// The window frame and the grid's size differ by this.
     var chrome: NSSize {
-        NSSize(width: 2 * side, height: topInset + side + (tabs.isHidden ? 0 : PlatinumTabStrip.height))
+        NSSize(width: 2 * side, height: topInset + side + stripsH)
     }
 
     override func resizeSubviews(withOldSize oldSize: NSSize) { layoutChrome() }
@@ -15776,8 +15967,11 @@ final class PlatinumMainFrame: PlatinumFrameView {
     func layoutChrome() {
         guard unrolledSize == nil else { return }
         let c = content
-        let th = tabs.isHidden ? 0 : PlatinumTabStrip.height
-        tabs.frame = NSRect(x: c.minX, y: c.minY, width: c.width, height: th)
+        let ph = projectTabs.isHidden ? 0 : PlatinumTabStrip.height
+        projectTabs.frame = NSRect(x: c.minX, y: c.minY, width: c.width, height: ph)
+        let fh = tabs.isHidden ? 0 : PlatinumTabStrip.height
+        tabs.frame = NSRect(x: c.minX, y: c.minY + ph, width: c.width, height: fh)
+        let th = ph + fh
         // Whole cells only; a leftover strip stays the frame's gray.
         let w = max(CELL_W, floor(c.width / CELL_W) * CELL_W)
         let h = max(CELL_H, floor((c.height - th) / CELL_H) * CELL_H)

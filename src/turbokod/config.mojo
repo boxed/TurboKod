@@ -304,6 +304,10 @@ struct TurbokodConfig(Copyable, Movable):
     var tasks_panel: Bool
     """The Tasks panel is open — in every window, so switching tasks
     keeps it in view (docs/tasks.md)."""
+    var project_tabs: Bool
+    """View ▸ Projects as Tabs (native app): every project window shares
+    one frame, one on screen, with a row of project tabs to switch them
+    (docs/project-tabs.md)."""
     var task_command: String
     """What a new task's first terminal runs, with the task's prompt as
     its argument when it has one."""
@@ -427,6 +431,7 @@ struct TurbokodConfig(Copyable, Movable):
         self.dock_find_results = String("bottom")
         self.dock_tasks = String("left")
         self.tasks_panel = False
+        self.project_tabs = False
         self.task_command = String("claude")
         self.auto_hide_terminal = False
         self.auto_hide_debug = False
@@ -606,6 +611,9 @@ def _config_from_json(root: JsonValue) raises -> TurbokodConfig:
     )
     cfg.dock_tasks = json_get_string(root, String("dock_tasks"), cfg.dock_tasks)
     cfg.tasks_panel = json_get_bool(root, String("tasks_panel"), cfg.tasks_panel)
+    cfg.project_tabs = json_get_bool(
+        root, String("project_tabs"), cfg.project_tabs,
+    )
     cfg.task_command = json_get_string(
         root, String("task_command"), cfg.task_command,
     )
@@ -844,6 +852,7 @@ def _config_to_json(config: TurbokodConfig) -> JsonValue:
     root.put(String("dock_find_results"), json_str(config.dock_find_results))
     root.put(String("dock_tasks"), json_str(config.dock_tasks))
     root.put(String("tasks_panel"), json_bool(config.tasks_panel))
+    root.put(String("project_tabs"), json_bool(config.project_tabs))
     root.put(String("task_command"), json_str(config.task_command))
     root.put(
         String("auto_hide_terminal"), json_bool(config.auto_hide_terminal),

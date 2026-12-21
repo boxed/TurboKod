@@ -147,6 +147,19 @@ registry switches in place. A removal is queued for another Desktop of the
 repository to run, never the one being closed. Full details in
 [docs/tasks.md](docs/tasks.md).
 
+### Projects as tabs (native macOS)
+
+View ▸ Projects as Tabs (`config.project_tabs`) is the tasks machinery
+widened from one repository to every project: windows stay one per
+`Desktop`, one is on screen, and the others are ordered out in its frame and
+keep ticking. The tabs (one per repository, its tasks sharing it) come
+from the `TaskRegistry` summaries (`project_tabs.mojo`), and a click is the
+registry's `show` request. Turbo Vision paints them on the grid's top row
+(`_top_rows()`, never `0 if host_owns_menu else 1`). The other looks' hosts
+draw a second tab strip from `tk_desktop_project_tabs`. The rule that one
+project window is on screen lives in `pollProjectTabsMode`. Full details in
+[docs/project-tabs.md](docs/project-tabs.md).
+
 ### Remote access (iOS app)
 
 The native app answers remote clients on a unix socket,

@@ -199,10 +199,14 @@ from .tasks_pane import (
 from .task_registry import (
     TaskClaude, TaskOp, TaskRegistry, TaskSummary, registry_at,
 )
+from .project_tabs import (
+    NO_PROJECT_PREFIX, ProjectTab, current_project_tab, project_tabs,
+)
 from .new_task_dialog import NewTaskDialog
 from .worktree import (
     Worktree, list_worktrees, main_worktree_of, new_task_script,
-    project_of, remove_task_argv, task_losses, task_slug, task_worktree_path,
+    project_of, remove_task_argv, task_losses, task_main_of, task_slug,
+    task_worktree_path,
 )
 from .claude_detect import CLAUDE_NONE, CLAUDE_WORKING
 from .program_status import ProgramState
@@ -469,6 +473,7 @@ comptime EDITOR_TOGGLE_TAB_BAR      = String("view:tab_bar")
 comptime VIEW_CLASSIC_UI           = String("view:classic_ui")
 comptime VIEW_NATIVE_UI            = String("view:native_ui")
 comptime VIEW_PLATINUM_UI          = String("view:platinum_ui")
+comptime VIEW_PROJECT_TABS         = String("view:project_tabs")
 # View ▸ Dock Panel …: move the focused (or last focused) tool pane to an
 # edge, float it, or toggle its auto-hide. See docs/dock-edges.md.
 comptime VIEW_DOCK_LEFT            = String("view:dock_left")
@@ -1305,6 +1310,10 @@ struct Desktop(Movable):
     var windows: WindowManager
     var status_bar: StatusBar
     var tab_bar: TabBar
+    var project_tab_bar: TabBar
+    """View ▸ Projects as Tabs' row, in cells in the Turbo Vision look
+    (the other looks' hosts draw it themselves); see
+    ``_project_tab_row``."""
     var file_tree: FileTree
     var prompt: Prompt
     var confirm_dialog: ConfirmDialog
@@ -2052,6 +2061,12 @@ struct Desktop(Movable):
     var _task_main_root: String
     """The main checkout of the open project's repository: what its tasks
     are grouped under. Empty with no project."""
+    var _tab_group: String
+    var _tab_group_known: Bool
+    """``_tab_group`` is the repository whose project tab this Desktop
+    shares (``project_tab_group``), worked out once per project."""
+    var _focus_seq: Int
+    """The registry's stamp from the last frame this window was key."""
     var _last_tasks_poll_ms: Int
     var _worktrees: List[Worktree]
     """The repository's worktrees as last listed (every
@@ -2265,6 +2280,7 @@ struct Desktop(Movable):
         self.windows = WindowManager()
         self.status_bar = StatusBar()
         self.tab_bar = TabBar()
+        self.project_tab_bar = TabBar()
         self.file_tree = FileTree()
         self.prompt = Prompt()
         self.confirm_dialog = ConfirmDialog()
@@ -2498,6 +2514,9 @@ struct Desktop(Movable):
         self._own_tasks = TaskRegistry()
         self._task_owner = self._own_tasks.new_owner()
         self._task_main_root = String("")
+        self._tab_group = String("")
+        self._tab_group_known = False
+        self._focus_seq = 0
         self._last_tasks_poll_ms = 0
         self._worktrees = List[Worktree]()
         self.new_task_dialog = NewTaskDialog()
@@ -3341,7 +3360,7 @@ struct Desktop(Movable):
     def _dock_layout(self, screen: Rect) -> DockLayout:
         """Lay the docked edges out in the project window: see
         ``DockLayout``."""
-        var top = 0 if self.host_owns_menu else 1
+        var top = self._top_rows()
         var bottom = screen.b.y - self._bottom_chrome_height(screen)
         if bottom < top:
             bottom = top
@@ -5420,6 +5439,7 @@ struct Desktop(Movable):
         mk = fnv_int(mk, 1 if self.config.tab_bar else 0)
         mk = fnv_int(mk, 1 if self.config.native_ui else 0)
         mk = fnv_int(mk, 1 if self.config.platinum_ui else 0)
+        mk = fnv_int(mk, 1 if self.config.project_tabs else 0)
         mk = fnv_int(mk, 1 if self.config.minimap else 0)
         mk = fnv_int(mk, 1 if self.config.sticky_scroll else 0)
         mk = fnv_int(mk, 1 if self.config.compress_kwargs else 0)
@@ -5440,6 +5460,9 @@ struct Desktop(Movable):
                 not self.config.native_ui and not self.config.platinum_ui,
             )
             self.menu_bar.set_item_checked(VIEW_NATIVE_UI, self.config.native_ui)
+            self.menu_bar.set_item_checked(
+                VIEW_PROJECT_TABS, self.config.project_tabs,
+            )
             self.menu_bar.set_item_checked(
                 VIEW_PLATINUM_UI,
                 self.config.platinum_ui and not self.config.native_ui,
@@ -5857,7 +5880,7 @@ struct Desktop(Movable):
     def _review_body_rect(self, screen: Rect) -> Rect:
         """The hosted editor's rect: review's body, less the review file
         tree on its docked side when that's shown."""
-        var top_y = 0 if self.host_owns_menu else 1
+        var top_y = self._top_rows()
         var r = self.review.body_rect(screen, top_y)
         # The native review bar (macOS-style UI) needs two rows' height
         # for real controls: keep the editor off the row above the toolbar.
@@ -5878,7 +5901,7 @@ struct Desktop(Movable):
             if self.review_tree.visible:
                 self.review_tree.close()
             return
-        self.review_tree.top = 0 if self.host_owns_menu else 1
+        self.review_tree.top = self._top_rows()
         var root = self.project.value()
         if not self.review_tree.visible \
                 or self._review_tree_gen != self.review.model_gen:
@@ -6407,7 +6430,7 @@ struct Desktop(Movable):
         # Row 0 hosts the in-grid menu bar only when we own the menu;
         # under a host-owned menu the panel starts at the top edge so it
         # doesn't show a blank row above its title.
-        self.file_tree.top = 0 if self.host_owns_menu else 1
+        self.file_tree.top = self._top_rows()
         self.file_tree.bottom = 3 if self._has_frame_bottom(screen) else 1
         # Sync which files carry uncommitted changes so the tree can
         # tint their rows with the tab bar's dirty colors.
@@ -6441,6 +6464,7 @@ struct Desktop(Movable):
             if not self.host_owns_menu:
                 self.menu_bar.paint(canvas, screen)
             self._paint_tab_bar(canvas, screen)
+            self._paint_project_tab_bar(canvas, screen)
             if self._has_frame_bottom(screen):
                 self._paint_frame_bottom(canvas, screen)
             self.status_bar.paint(canvas, screen)
@@ -6515,7 +6539,7 @@ struct Desktop(Movable):
         # review (not picker) the body is the hosted editor window, painted
         # here (last, over the docks) into the review body rect; ReviewMode
         # then paints its bottom navigation toolbar over the bottom row.
-        var review_top_y = 0 if self.host_owns_menu else 1
+        var review_top_y = self._top_rows()
         if self.review.is_reviewing():
             var ridx = self._review_win_idx
             if ridx >= 0 and ridx < len(self.windows.windows):
@@ -8780,6 +8804,7 @@ struct Desktop(Movable):
         self._pending_restore = True
         self._attach_tmux_panes()
         self._task_main_root = String("")
+        self._tab_group_known = False
         self._worktrees = List[Worktree]()
         self._last_tasks_poll_ms = 0
         # A task just made for this worktree: its Claude, with the
@@ -9850,11 +9875,11 @@ struct Desktop(Movable):
             return self.ui_apply(surface, evs)
         if self.history.active:
             # Fully modal: it swallows every event, like the review picker.
-            var hist_top_y = 0 if self.host_owns_menu else 1
+            var hist_top_y = self._top_rows()
             _ = self.history.handle_event(event, screen, hist_top_y)
             return Optional[String]()
         if self.review.active:
-            var review_top_y = 0 if self.host_owns_menu else 1
+            var review_top_y = self._top_rows()
             if not self.review.is_reviewing():
                 # Picker — fully modal.
                 _ = self.review.handle_event(event, screen, review_top_y)
@@ -10040,6 +10065,15 @@ struct Desktop(Movable):
             )
         if win_tab == TAB_BAR_CONSUMED:
             return Optional[String]()
+        if self._project_tab_row():
+            var pt = self.project_tab_bar.handle_mouse(
+                event, Rect(0, 0, screen.b.x, 1),
+            )
+            if pt >= 0:
+                self.select_project_tab(pt)
+                return Optional[String]()
+            if pt == TAB_BAR_CONSUMED:
+                return Optional[String]()
         # Pane routing: each pane's ``handle_mouse`` flips its own
         # ``focused`` flag when a click lands inside its rect; we then
         # rebroadcast through ``_focus_dock`` so every other dock drops
@@ -12249,6 +12283,11 @@ struct Desktop(Movable):
             # An open Settings shows it, and writes it back with its edits
             self.settings.cfg.native_ui = self.config.native_ui
             self.settings.cfg.platinum_ui = self.config.platinum_ui
+            self._view_config_changed()
+            return Optional[String]()
+        if action == VIEW_PROJECT_TABS:
+            self.config.project_tabs = not self.config.project_tabs
+            self.settings.cfg.project_tabs = self.config.project_tabs
             self._view_config_changed()
             return Optional[String]()
         if action == EDITOR_TOGGLE_MINIMAP:
@@ -14719,6 +14758,103 @@ struct Desktop(Movable):
             self._task_main_root = main_worktree_of(self.project.value())
         return self._task_main_root
 
+    def project_tab_group(mut self) -> String:
+        """The repository whose project tab this Desktop shares: the main
+        checkout, when the project is it or one of its tasks. Empty
+        otherwise — a folder inside a repository is a tab of its own, or
+        it couldn't be reached from the tabs while the repository is."""
+        if not self.project:
+            return String("")
+        if not self._tab_group_known:
+            self._tab_group_known = True
+            var root = self.project.value()
+            var main = self.task_group()
+            self._tab_group = String("")
+            if main == root:
+                self._tab_group = main
+            else:
+                var of = task_main_of(root)
+                if of and of.value() == main:
+                    self._tab_group = main
+        return self._tab_group
+
+    def _no_project_label(self) -> String:
+        """A window with no project, on its project tab: the focused
+        file's name."""
+        var fe = self._focused_editor_idx()
+        if fe >= 0:
+            var path = self.windows.windows[fe].editor.file_path
+            if len(path.as_bytes()) > 0:
+                return basename(path)
+        return String("")
+
+    def _tasks_next_seq(mut self) -> Int:
+        if self.task_registry != 0:
+            return registry_at(self.task_registry)[].next_seq()
+        return self._own_tasks.next_seq()
+
+    # --- View ▸ Projects as Tabs (docs/project-tabs.md) -------------------
+
+    def project_tabs_on(self) -> Bool:
+        """Projects as tabs: on, in a host that holds a Desktop per
+        project and shares one registry between them (the native app).
+        The terminal frontends keep one project per process."""
+        return self.config.project_tabs and self.host_owns_menu \
+            and self.task_registry != 0
+
+    def _project_tab_row(self) -> Bool:
+        """The project tabs are cells on the grid's top row: the Turbo
+        Vision look's. The other looks' hosts draw them as chrome of
+        their own (``tk_desktop_project_tabs``)."""
+        return self.project_tabs_on() and self.tv_frame()
+
+    def _top_rows(self) -> Int:
+        """Rows above the workspace: the in-grid menu bar, or under a
+        host-owned menu the project tab row when there is one."""
+        if not self.host_owns_menu:
+            return 1
+        return 1 if self._project_tab_row() else 0
+
+    def project_tab_list(self) -> List[ProjectTab]:
+        """Every Desktop the host holds, as project tabs (empty while the
+        mode is off)."""
+        if not self.project_tabs_on():
+            return List[ProjectTab]()
+        return project_tabs(
+            registry_at(self.task_registry)[].summaries, self._task_owner,
+        )
+
+    def project_tab_key(mut self) -> String:
+        """The tab this Desktop is on (``ProjectTab.key``): what the host
+        groups windows by when a tab is closed, and how it finds a window
+        with no project from a ``show`` request (``#<owner>``)."""
+        var g = self.project_tab_group()
+        if len(g.as_bytes()) > 0:
+            return g
+        if self.project:
+            return self.project.value()
+        return NO_PROJECT_PREFIX + String(self._task_owner)
+
+    def select_project_tab(mut self, idx: Int):
+        """A click on project tab ``idx``: the host shows the Desktop it
+        stands for."""
+        var tabs = self.project_tab_list()
+        if idx < 0 or idx >= len(tabs) or tabs[idx].current:
+            return
+        registry_at(self.task_registry)[].request(TaskOp.show, tabs[idx].show)
+
+    def _paint_project_tab_bar(mut self, mut canvas: Canvas, screen: Rect):
+        if not self._project_tab_row():
+            return
+        var tabs = self.project_tab_list()
+        var items = List[TabBarItem]()
+        for i in range(len(tabs)):
+            items.append(TabBarItem(tabs[i].title, i, tabs[i].attention))
+        self.project_tab_bar.paint(
+            canvas, Rect(0, 0, screen.b.x, 1), items,
+            current_project_tab(tabs),
+        )
+
     def task_claude(self) -> TaskClaude:
         """What this Desktop's Claude panes are doing, the most urgent
         first: blocked (waiting on the user) if any is, then failed, then
@@ -14734,11 +14870,15 @@ struct Desktop(Movable):
         """Per frame, hidden windows included: publish this task's state,
         run what the Tasks panel and the task runner asked for, and keep
         the panel's rows current."""
+        if self.host_focused:
+            self._focus_seq = self._tasks_next_seq()
         if self.project:
+            var tab_group = self.project_tab_group()
             self._tasks_publish(TaskSummary(
                 self.project.value(), self._task_owner, self.task_claude(),
                 self.attention_unseen(), self._project_dirty,
-                self._project_unpushed,
+                self._project_unpushed, tab_group, String(""),
+                self._focus_seq,
             ))
             # A removal another Desktop of this repository asked for.
             if not self.task_runner.is_active():
@@ -14748,7 +14888,12 @@ struct Desktop(Movable):
                 if len(gone.as_bytes()) > 0:
                     self._start_task_removal(gone)
         else:
-            self._tasks_forget()
+            # No project: no task, but a project tab of its own.
+            self._tasks_publish(TaskSummary(
+                String(""), self._task_owner, self.task_claude(),
+                self.attention_unseen(), False, 0, String(""),
+                self._no_project_label(), self._focus_seq,
+            ))
         var res = self.task_runner.tick()
         if res:
             self._on_task_runner_done(res.value(), screen)
@@ -21189,7 +21334,7 @@ def _lsp_status_key(m: LspManager, inflight_ms: Int) -> UInt64:
         h = fnv_str(h, m.failure_reason)
     h = fnv_str(h, m.inflight_word())
     h = fnv_int(h, inflight_ms // 100 if inflight_ms >= 200 else -1)
-    h = fnv_int(h, 1 if m.last_empty() else 0)
+    h = fnv_int(h, 1 if m.definition_not_found() else 0)
     h = fnv_int(h, m.unresponsive_secs())
     return h
 
@@ -21297,7 +21442,7 @@ def _refresh_status_for(
                 owner=String("lsp"),
             )
             return
-        if m.last_empty():
+        if m.definition_not_found():
             sb.set_message(
                 prefix + String("no definition found"),
                 status_error_attr(),

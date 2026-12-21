@@ -20,7 +20,8 @@ from turbokod.desktop import (
     DEBUG_CLEAR_OUTPUT, DEBUG_START_OR_CONTINUE, EDITOR_TOGGLE_LINE_NUMBERS,
     APP_QUIT_ACTION, Desktop, EDITOR_FIND, EDITOR_OPEN, EDITOR_QUICK_OPEN,
     EDITOR_FIND_SYMBOL, GIT_REVIEW, TARGET_TEST,
-    EDITOR_SAVE, VIEW_CLASSIC_UI, VIEW_NATIVE_UI, VIEW_PLATINUM_UI, WINDOW_CLOSE, ctrl_key,
+    EDITOR_SAVE, VIEW_CLASSIC_UI, VIEW_NATIVE_UI, VIEW_PLATINUM_UI, VIEW_PROJECT_TABS,
+    WINDOW_CLOSE, ctrl_key,
     VIEW_DOCK_FLOAT, VIEW_DOCK_LEFT,
 )
 from turbokod.file_io import read_file, write_file
@@ -2011,7 +2012,7 @@ def test_debug_pane_commands_follow_the_session_state() raises:
 def test_both_frontends_share_one_menu_definition() raises:
     """The terminal and native frontends build the same menus; only the
     host-only items (New window, Float Panel, Floating git window,
-    macOS-style UI, Mac OS 9-style UI) differ. The terminal
+    macOS-style UI, Mac OS 9-style UI, Projects as Tabs) differ. The terminal
     demo used to carry its own copy, which had silently lost the whole
     Navigation menu, Debug ▸ Test and Git ▸ Review."""
     var tui = Desktop()
@@ -2034,9 +2035,11 @@ def test_both_frontends_share_one_menu_definition() raises:
     assert_true(VIEW_PLATINUM_UI in native_actions)
     assert_false(VIEW_CLASSIC_UI in tui_actions)
     assert_true(VIEW_CLASSIC_UI in native_actions)
+    assert_false(VIEW_PROJECT_TABS in tui_actions)
+    assert_true(VIEW_PROJECT_TABS in native_actions)
     # New window, Float Panel, the floating git window and its separator,
-    # and the three looks with theirs.
-    assert_equal(len(native_actions), len(tui_actions) + 8)
+    # the three looks with theirs, and Projects as Tabs with its.
+    assert_equal(len(native_actions), len(tui_actions) + 10)
 
 
 def test_opening_a_picker_over_another_hands_it_the_keyboard() raises:

@@ -36,6 +36,7 @@ from .desktop import (
     EDITOR_TOGGLE_LINE_NUMBERS, EDITOR_TOGGLE_MINIMAP,
     EDITOR_TOGGLE_STICKY_SCROLL,
     EDITOR_TOGGLE_TAB_BAR, EDITOR_UNDO, VIEW_CLASSIC_UI, VIEW_NATIVE_UI, VIEW_PLATINUM_UI,
+    VIEW_PROJECT_TABS,
     VIEW_DOCK_AUTO_HIDE, VIEW_DOCK_BOTTOM, VIEW_DOCK_FLOAT, VIEW_DOCK_LEFT,
     VIEW_DOCK_RIGHT, VIEW_DOCK_TOP,
     FILE_TREE_FOCUS, FILE_TREE_REVEAL,
@@ -221,6 +222,11 @@ def build_menus(mut d: Desktop, native: Bool):
         ))
         v.append(MenuItem(
             String("Mac OS 9-style UI"), VIEW_PLATINUM_UI, checkable=True,
+        ))
+        # Every project in one window, as tabs (docs/project-tabs.md).
+        v.append(MenuItem.separator())
+        v.append(MenuItem(
+            String("Projects as Tabs"), VIEW_PROJECT_TABS, checkable=True,
         ))
     d.menu_bar.add(Menu(String("View"), v^))
     # Navigation — surfaces the cursor / window / symbol navigation hotkeys.
