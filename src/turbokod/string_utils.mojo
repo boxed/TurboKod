@@ -821,7 +821,7 @@ def prev_codepoint_start(s: String, col: Int) -> Int:
     return c
 
 
-comptime _CELL_W: Int = 32
+comptime _SIMD_W: Int = 32
 """Bytes per SIMD step of ``_one_cell_run`` (as ``case_fold.FOLD_W``)."""
 
 
@@ -836,17 +836,17 @@ def _one_cell_run(
     (1160 us to 173 for ``display_columns``, which decoded every
     codepoint)."""
     var p = b.unsafe_ptr()
-    var high = SIMD[DType.uint8, _CELL_W](0x80)
-    var tab = SIMD[DType.uint8, _CELL_W](0x09)
+    var high = SIMD[DType.uint8, _SIMD_W](0x80)
+    var tab = SIMD[DType.uint8, _SIMD_W](0x09)
     var i = lo
-    while i + _CELL_W <= hi:
-        var v = p.unsafe_offset(i).unsafe_load[width=_CELL_W]()
+    while i + _SIMD_W <= hi:
+        var v = p.unsafe_offset(i).unsafe_load[width=_SIMD_W]()
         var odd = v.ge(high)
         if tabs_expand:
             odd = odd | v.eq(tab)
         if odd.reduce_or():
             break  # the loop below finds which of these 32 it is
-        i += _CELL_W
+        i += _SIMD_W
     while i < hi:
         var c = p[unsafe_offset=i]
         if c >= 0x80 or (tabs_expand and c == 0x09):
