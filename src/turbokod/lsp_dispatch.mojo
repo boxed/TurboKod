@@ -1104,7 +1104,7 @@ struct LspManager(Copyable, Movable):
     # debug frame. We render the ``InlineValueText`` variant (server gives
     # the text directly) as end-of-line annotations, parked here as (row,
     # text) carriers. (The variable-lookup / evaluable-expression variants
-    # would need a DAP ``evaluate`` round-trip — not wired yet.)
+    # go to ``_inlineval_exprs`` for a DAP ``evaluate``.)
     var _inlineval: _EditSlot
     # The variable-lookup / evaluable-expression inline values: (row, expr)
     # carriers the host evaluates via DAP, then renders as ``expr = value``.
@@ -1137,9 +1137,9 @@ struct LspManager(Copyable, Movable):
     var _codelens_resolve_row: Int
     var _codelens_accum: List[TextEditEntry]
     # ``textDocument/documentLink`` — clickable links (range + target uri),
-    # parked as range carriers with ``new_text`` = the target. Only links
-    # the server returned with an inline ``target`` are kept (we don't
-    # round-trip ``documentLink/resolve`` for deferred targets).
+    # parked as range carriers with ``new_text`` = the target. Links
+    # without a ``target`` are held back until ``documentLink/resolve``
+    # fills it in (``_dl_resolve`` below).
     var _doclinks: _EditSlot
     # ``documentLink/resolve`` fan-out. Unlike the code-action one this does
     # *not* gate publication: links are decorative, so the list is published
