@@ -2987,7 +2987,7 @@ struct LocalChanges(Movable):
         # No success colour here: the only status box this paints is a
         # failure (successes flash on the sub-title row instead).
         var err_attr  = Attr(WHITE, LIGHT_RED)
-        # Box geometry — 60 cols wide, 5 rows tall by default; clamps
+        # Box geometry — 64 cols wide, 5 rows tall by default; clamps
         # to the modal area on tiny terminals.
         var max_w = container_bounds.width() - 4
         var box_w = 64 if max_w >= 64 else max_w
