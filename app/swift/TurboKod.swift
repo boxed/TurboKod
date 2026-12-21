@@ -16164,7 +16164,7 @@ final class PlatinumTabStrip: NSView {
 }
 
 /// The Mac OS 9 look's scroll bar for the focused editor, in the two cells
-/// the core leaves clear at the editor's right (`Window.gutter`).
+/// the core leaves clear at the editor's right (`Window.scroll_gutter`).
 final class PlatinumScroller: NSView {
     private weak var cellView: CellView?
     private var windowIndex = 0
