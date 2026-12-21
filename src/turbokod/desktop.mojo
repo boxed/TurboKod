@@ -21273,7 +21273,7 @@ def _mojo_include_dirs(root: String) -> List[String]:
     Without these the server can resolve ``from sys import ...`` but not
     ``from <project> import ...`` — every Cmd+click on a project symbol
     comes back empty. The ``src/`` subdirectory is a near-universal Mojo
-    project convention (matches ``mojo run -I src ...`` in this repo's
+    project convention (matches ``mojo build -I src ...`` in this repo's
     own ``run.sh``); covering it plus the root keeps both flat and
     src-style layouts working without any per-project configuration.
     """
