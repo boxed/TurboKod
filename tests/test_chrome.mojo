@@ -2013,8 +2013,9 @@ def test_debug_pane_commands_follow_the_session_state() raises:
 
 def test_both_frontends_share_one_menu_definition() raises:
     """The terminal and native frontends build the same menus; only the
-    host-only items (New window, Float Panel, Floating git window,
-    macOS-style UI, Mac OS 9-style UI, Projects as Tabs) differ. The terminal
+    host-only items (New window, Float Panel, Floating git window, the
+    three looks — Turbo Vision-style, macOS-style and Mac OS 9-style UI —
+    and Projects as Tabs) differ. The terminal
     demo used to carry its own copy, which had silently lost the whole
     Navigation menu, Debug ▸ Test and Git ▸ Review."""
     var tui = Desktop()
