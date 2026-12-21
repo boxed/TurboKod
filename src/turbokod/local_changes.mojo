@@ -3455,7 +3455,7 @@ struct LocalChanges(Movable):
         self, mut canvas: Canvas, x: Int, y: Int, right_excl: Int,
         text: String, attr: Attr,
     ):
-        """Right-truncate ``text`` so it fits in ``[x, right_excl)``,
+        """Left-truncate ``text`` so it fits in ``[x, right_excl)``,
         marking truncation with a leading ``…`` so the basename / sha
         / subject end stays visible."""
         var avail = right_excl - x
