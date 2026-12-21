@@ -171,7 +171,7 @@ install_name_tool -delete_rpath "$prefix/lib" "$contents/MacOS/TurboKod" 2>/dev/
 # ---------------------------------------------------------------------------
 # 5. Sign: Developer ID + hardened runtime (identity resolved in pre-flight).
 # ---------------------------------------------------------------------------
-sign_dylib() {
+sign_binary() {
   codesign --force --options runtime --timestamp --sign "$identity" "$1"
 }
 
@@ -181,9 +181,9 @@ note "signing with: $identity"
 # CFBundleExecutable — the terminal-frontend helper in MacOS/ is a separate
 # Mach-O that notarization rejects unless it's hardened-runtime signed too.
 find "$fwk" -name '*.dylib' -print0 | while IFS= read -r -d '' lib; do
-  sign_dylib "$lib"
+  sign_binary "$lib"
 done
-[ -f "$contents/MacOS/tk-tui" ] && sign_dylib "$contents/MacOS/tk-tui"
+[ -f "$contents/MacOS/tk-tui" ] && sign_binary "$contents/MacOS/tk-tui"
 # ...then the bundle (which signs the main executable), with entitlements +
 # hardened runtime.
 codesign --force --options runtime --timestamp \
