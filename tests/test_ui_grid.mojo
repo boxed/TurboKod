@@ -34,12 +34,15 @@ def _row_text(c: Canvas, y: Int) -> String:
 
 
 def _find(c: Canvas, needle: String) -> Tuple[Int, Int]:
-    """(x, y) of ``needle``'s first cell, or (-1, -1)."""
+    """(byte offset in the row's glyphs, y) of ``needle``'s first
+    occurrence, or (-1, -1)."""
     for y in range(c.height):
         var row = _row_text(c, y)
         var at = row.find(needle).or_else(-1)
         if at >= 0:
-            # ``find`` is a byte offset; rows here are ASCII up to the needle.
+            # A byte offset, not a cell: the frame's ``│`` before it is 3
+            # bytes, so only compare it with another row behind the same
+            # border.
             return (at, y)
     return (-1, -1)
 
