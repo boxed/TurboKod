@@ -924,8 +924,8 @@ def test_project_settings_on_save_editor_submit_replaces_existing_entry() raises
 
 
 def test_settings_save_behavior_choice() raises:
-    """Saving: the choice seeds from ``auto_save`` and picking Automatic
-    commits it and raises dirty; re-picking the same one doesn't."""
+    """Saving: the choice seeds from ``auto_save``; picking Automatic
+    commits it and raises dirty, and picking Manual commits that back."""
     var s = Settings()
     s.open(TurbokodConfig())
     assert_true(s.cfg.auto_save)
