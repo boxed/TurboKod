@@ -105,7 +105,7 @@ def test_cmd_up_skips_brackets_inside_strings() raises:
     assert_equal(s[1], 2); assert_equal(s[3], 8)  # the call's arguments
 
 
-def test_cmd_up_grows_to_indent_block_and_file() raises:
+def test_cmd_up_grows_to_indent_block_and_parent_block() raises:
     var ed = Editor(String("def f():\n    x = 1\n    y = 2\n\nz = 3\n"))
     _set_caret(ed, 1, 4)  # on "x"
     # word
