@@ -594,9 +594,8 @@ def paint_match_row(
     locate + highlight the hit. ``row_hl_cache`` / ``row_hl_cached`` are the
     caller's per-row highlight cache (kept aligned 1:1 with its result list);
     a non-empty ``mark`` is painted in the row's left-margin cell (the Find
-    Results pane uses it for the multi-select tick). Shared verbatim by the
-    Find-in-Project modal and the Find Results pane so the two surfaces
-    render identical rows."""
+    Results pane uses it for the multi-select tick). The Find Results pane
+    is the one caller."""
     var row_attr = sel_line if is_sel else line_attr
     var row_path = sel_path if is_sel else path_attr
     var row_hit_attr = sel_hit_attr if is_sel else hit_attr

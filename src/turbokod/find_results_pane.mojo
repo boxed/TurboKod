@@ -56,9 +56,9 @@ from .window import (
 )
 
 
-# Per-paint-frame budget for *fresh* row tokenization — same rationale as
-# ``ProjectFind`` (cached rows are free; cache misses are gated so a result
-# set that lands on a minified bundle can't freeze arrow navigation).
+# Per-paint-frame budget for *fresh* row tokenization: cached rows are
+# free; cache misses are gated so a result set that lands on a minified
+# bundle can't freeze arrow navigation.
 comptime _ROW_HL_BUDGET_MS: Int = 20
 # Fallback visible-row count for scroll-reveal before the first paint
 # stamps the real list height.
@@ -87,8 +87,8 @@ struct FindResultsPane(Movable, UIDialog):
     # Output queue: matches the user asked to open this frame. The host
     # drains it via ``take_pending_opens`` and opens each in its own editor.
     var pending_opens: List[ProjectMatch]
-    # Per-row syntax-highlight cache (aligned 1:1 with ``matches``), same
-    # shape ``ProjectFind`` keeps so ``paint_match_row`` can reuse it.
+    # Per-row syntax-highlight cache (aligned 1:1 with ``matches``), the
+    # shape ``paint_match_row`` takes.
     var _row_hl_cache: List[List[Highlight]]
     var _row_hl_cached: List[Bool]
     # Stamped each paint so ``handle_mouse`` maps clicks back to rows.
