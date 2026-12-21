@@ -1149,12 +1149,12 @@ def _row_is_expanded(
 
 
 @fieldwise_init
-struct BreakpointMenuRequest(ImplicitlyCopyable, Movable):
-    """Set by ``handle_mouse`` when the user right-clicks a breakpoint
-    dot in the gutter. ``row`` is the buffer row the BP sits on (so
-    Desktop can look up its current condition + enabled state from the
-    DAP manager); ``anchor_x``/``anchor_y`` are the clicked screen
-    cell so the menu can open under the cursor."""
+struct GutterMenuRequest(ImplicitlyCopyable, Movable):
+    """A request to open something for a gutter row: the gutter menu
+    (``handle_mouse``, on a right-click in the gutter) or the breakpoint
+    dialog (the host, from the menu's Edit Breakpoint row). ``row`` is
+    the buffer row; ``anchor_x``/``anchor_y`` are the clicked screen
+    cell so it can open under the cursor."""
     var row: Int
     var anchor_x: Int
     var anchor_y: Int
@@ -1666,15 +1666,15 @@ struct Editor(Copyable, Movable):
     # ``DapManager.toggle_breakpoint``; the editor itself owns no DAP
     # state, so the toggle has to round-trip through Desktop.
     var pending_breakpoint_toggle: Optional[Int]
-    # Right-click on a breakpoint dot in the gutter sets this — the
+    # The gutter menu's Edit Breakpoint row sets this — the
     # host opens the breakpoint-context dialog. ``anchor_*`` is the
     # clicked cell so the dialog opens near the click; ``row`` is the
     # buffer row the BP sits on.
-    var pending_breakpoint_menu: Optional[BreakpointMenuRequest]
+    var pending_breakpoint_menu: Optional[GutterMenuRequest]
     # Right-click anywhere in the gutter sets this — the host opens the
     # gutter menu (Toggle Blame / Copy Location / Toggle Bookmark /
     # Toggle Breakpoint) for ``row``, anchored at the clicked cell.
-    var pending_gutter_menu: Optional[BreakpointMenuRequest]
+    var pending_gutter_menu: Optional[GutterMenuRequest]
     # Set by ``handle_mouse`` when the user left-clicks the per-line
     # change-bar in the git-changes gutter. The host polls
     # ``consume_git_revert_request``, opens its revert popup anchored at
@@ -2182,8 +2182,8 @@ struct Editor(Copyable, Movable):
         self.breakpoint_conditional = List[Bool]()
         self.exec_line = -1
         self.pending_breakpoint_toggle = Optional[Int]()
-        self.pending_breakpoint_menu = Optional[BreakpointMenuRequest]()
-        self.pending_gutter_menu = Optional[BreakpointMenuRequest]()
+        self.pending_breakpoint_menu = Optional[GutterMenuRequest]()
+        self.pending_gutter_menu = Optional[GutterMenuRequest]()
         self.pending_git_revert = Optional[GitRevertRequest]()
         self.pending_blame_info = Optional[BlameInfoRequest]()
         self.pending_diagnostic_menu = Optional[DiagnosticMenuRequest]()
@@ -4377,19 +4377,19 @@ struct Editor(Copyable, Movable):
 
     def consume_breakpoint_menu(
         mut self,
-    ) -> Optional[BreakpointMenuRequest]:
+    ) -> Optional[GutterMenuRequest]:
         """Return any pending breakpoint-dialog request (the gutter
         menu's Edit Breakpoint row) and clear the slot. The host opens
         the breakpoint-context dialog anchored at the request's screen
         cell."""
         var req = self.pending_breakpoint_menu
-        self.pending_breakpoint_menu = Optional[BreakpointMenuRequest]()
+        self.pending_breakpoint_menu = Optional[GutterMenuRequest]()
         return req
 
-    def consume_gutter_menu(mut self) -> Optional[BreakpointMenuRequest]:
+    def consume_gutter_menu(mut self) -> Optional[GutterMenuRequest]:
         """Return any pending gutter right-click and clear the slot."""
         var req = self.pending_gutter_menu
-        self.pending_gutter_menu = Optional[BreakpointMenuRequest]()
+        self.pending_gutter_menu = Optional[GutterMenuRequest]()
         return req
 
     def consume_git_revert_request(mut self) -> Optional[GitRevertRequest]:
@@ -10343,8 +10343,8 @@ struct Editor(Copyable, Movable):
                     if screen_row >= 0 and screen_row < len(layout) \
                             and layout[screen_row].line_idx >= 0:
                         self.pending_gutter_menu = \
-                            Optional[BreakpointMenuRequest](
-                                BreakpointMenuRequest(
+                            Optional[GutterMenuRequest](
+                                GutterMenuRequest(
                                     layout[screen_row].line_idx,
                                     event.pos.x, event.pos.y,
                                 ),

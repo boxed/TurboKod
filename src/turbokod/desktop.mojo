@@ -288,7 +288,7 @@ from .test_report import (
     session_test_report_path, TestReport,
 )
 from .test_results import TestResultsView
-from .editor import BreakpointMenuRequest, Editor, ON_SAVE_DIAGNOSTIC_CODE
+from .editor import GutterMenuRequest, Editor, ON_SAVE_DIAGNOSTIC_CODE
 from .on_save_location import locate_on_save_error
 from .window import (
     BottomDockedPanel, DOCK_MIN_HEIGHT, MIN_WIN_H, MIN_WIN_W,
@@ -19776,8 +19776,8 @@ struct Desktop(Movable):
             self.dap.toggle_breakpoint(path, row)
         elif act == CTX_MENU_ACTION_EDIT_BREAKPOINT:
             self.windows.windows[idx].editor.pending_breakpoint_menu = \
-                Optional[BreakpointMenuRequest](
-                    BreakpointMenuRequest(row, anchor.x, anchor.y),
+                Optional[GutterMenuRequest](
+                    GutterMenuRequest(row, anchor.x, anchor.y),
                 )
             self._maybe_open_breakpoint_menu()
 
