@@ -7,9 +7,8 @@ search (``project_find.ProjectFind`` and ``project.find_in_project`` /
 three toggle buttons on the Find prompt and the Find-in-Project
 dialog (``Cc`` / ``W`` / ``.*``).
 
-Default-constructed ``SearchOptions`` is "no flags" — case-sensitive,
-literal substring match, no word boundary — which preserves the
-behavior the codebase had before toggles existed.
+Default-constructed ``SearchOptions`` is all toggles off: case-insensitive
+(``Cc`` off), literal substring match, no word boundary.
 
 ``LineSearcher`` is the matcher every find/replace site goes through.
 It picks between a branchless SIMD byte scan and libonig per *line*,
@@ -48,8 +47,7 @@ def default_search_options() -> SearchOptions:
     """Factory for the all-flags-off default. Used as the default
     argument value for ``find_next`` / ``find_prev`` / ``replace_all``
     and the project-wide variants so callers that don't care about
-    toggles keep the literal, case-sensitive substring behavior the
-    codebase had before search options existed."""
+    toggles get a literal, case-insensitive substring search."""
     return SearchOptions()
 
 
