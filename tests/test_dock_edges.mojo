@@ -478,7 +478,7 @@ def test_closing_the_panel_window_closes_its_panels() raises:
 
 def test_floating_a_panel_asks_the_host_for_a_window() raises:
     var d = _two_panes()
-    d._dock_panel(PANEL_KIND_TEST, 0, EDGE_FLOAT)
+    d._move_panel_to_edge(PANEL_KIND_TEST, 0, EDGE_FLOAT)
     assert_true(d.take_panels_float_request())
     assert_false(d.take_panels_float_request())
     assert_equal(d.config.dock_test, String("float:bottom"))

@@ -4416,15 +4416,15 @@ struct Desktop(Movable):
         if act == _DOCK_MENU_AUTO_HIDE:
             self._toggle_auto_hide(kind, idx)
         elif act == _DOCK_MENU_LEFT:
-            self._dock_panel(kind, idx, EDGE_LEFT)
+            self._move_panel_to_edge(kind, idx, EDGE_LEFT)
         elif act == _DOCK_MENU_RIGHT:
-            self._dock_panel(kind, idx, EDGE_RIGHT)
+            self._move_panel_to_edge(kind, idx, EDGE_RIGHT)
         elif act == _DOCK_MENU_TOP:
-            self._dock_panel(kind, idx, EDGE_TOP)
+            self._move_panel_to_edge(kind, idx, EDGE_TOP)
         elif act == _DOCK_MENU_BOTTOM:
-            self._dock_panel(kind, idx, EDGE_BOTTOM)
+            self._move_panel_to_edge(kind, idx, EDGE_BOTTOM)
         elif act == _DOCK_MENU_FLOAT:
-            self._dock_panel(kind, idx, EDGE_FLOAT)
+            self._move_panel_to_edge(kind, idx, EDGE_FLOAT)
 
     def _menu_panel(self) -> Tuple[Int, Int]:
         """The panel the View menu's Dock items act on: the focused tool
@@ -4447,7 +4447,7 @@ struct Desktop(Movable):
         ref dock = self._panel_dock(mp[0], mp[1])
         return (Int(dock.edge), dock.auto_hide)
 
-    def _dock_panel(mut self, kind: Int, idx: Int, edge: UInt8):
+    def _move_panel_to_edge(mut self, kind: Int, idx: Int, edge: UInt8):
         """Move panel ``(kind, idx)`` to ``edge`` and focus it; its kind
         docks there from now on. Floating asks the host for the panel
         window when there isn't one (``panels_float_request``)."""
@@ -12227,15 +12227,15 @@ struct Desktop(Movable):
             if action == VIEW_DOCK_AUTO_HIDE:
                 self._toggle_auto_hide(mp[0], mp[1])
             elif action == VIEW_DOCK_LEFT:
-                self._dock_panel(mp[0], mp[1], EDGE_LEFT)
+                self._move_panel_to_edge(mp[0], mp[1], EDGE_LEFT)
             elif action == VIEW_DOCK_RIGHT:
-                self._dock_panel(mp[0], mp[1], EDGE_RIGHT)
+                self._move_panel_to_edge(mp[0], mp[1], EDGE_RIGHT)
             elif action == VIEW_DOCK_TOP:
-                self._dock_panel(mp[0], mp[1], EDGE_TOP)
+                self._move_panel_to_edge(mp[0], mp[1], EDGE_TOP)
             elif action == VIEW_DOCK_BOTTOM:
-                self._dock_panel(mp[0], mp[1], EDGE_BOTTOM)
+                self._move_panel_to_edge(mp[0], mp[1], EDGE_BOTTOM)
             elif action == VIEW_DOCK_FLOAT:
-                self._dock_panel(mp[0], mp[1], EDGE_FLOAT)
+                self._move_panel_to_edge(mp[0], mp[1], EDGE_FLOAT)
             return Optional[String]()
         if (
             action == VIEW_CLASSIC_UI or action == VIEW_NATIVE_UI

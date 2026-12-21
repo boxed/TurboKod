@@ -168,12 +168,12 @@ def test_tmux_panes_reattach_where_they_docked() raises:
     var canonical = d.project.value()
     d._open_terminal_pane()
     assert_equal(_tmux_sessions_settle(d, canonical, 1), 1)
-    d._dock_panel(PANEL_KIND_TERMINAL, 0, EDGE_LEFT)
+    d._move_panel_to_edge(PANEL_KIND_TERMINAL, 0, EDGE_LEFT)
     d._toggle_auto_hide(PANEL_KIND_TERMINAL, 0)
     d._open_terminal_pane()
     # Created while the kind docked left: the session records that at once.
     assert_equal(_tmux_sessions_settle(d, canonical, 2), 2)
-    d._dock_panel(PANEL_KIND_TERMINAL, 1, EDGE_FLOAT)
+    d._move_panel_to_edge(PANEL_KIND_TERMINAL, 1, EDGE_FLOAT)
     var first = d.terminal_panes[0].tmux_session
     var second = d.terminal_panes[1].tmux_session
 
@@ -196,7 +196,7 @@ def test_tmux_panes_reattach_where_they_docked() raises:
 
     # A move between restarts is recorded too.
     var at = 0 if d.terminal_panes[0].tmux_session == second else 1
-    d._dock_panel(PANEL_KIND_TERMINAL, at, EDGE_RIGHT)
+    d._move_panel_to_edge(PANEL_KIND_TERMINAL, at, EDGE_RIGHT)
     var sessions = tmux_project_sessions(canonical)
     for i in range(len(sessions)):
         if sessions[i].name == second:
