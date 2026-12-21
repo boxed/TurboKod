@@ -17,10 +17,10 @@ disk in one step (the host does the buffer swap + save).
 It's an in-grid modal — modeled on ``ConfirmDialog`` — painted into the
 Desktop ``Canvas`` and routed through ``Desktop.handle_event``, so it
 works identically under the terminal and native-macOS frontends with no
-frontend-specific code. Resolving every conflict to ``Disk`` is "reload
-from disk"; resolving every conflict to ``Local`` is "keep my edits";
-anything in between is a real merge — which is why no separate
-load/keep/merge choice dialog is needed.
+frontend-specific code. The text between conflicts is already merged —
+it keeps the changes only one side made — so resolving every conflict
+to ``Disk`` still keeps your non-conflicting edits, and every conflict
+to ``Local`` still takes the disk's non-conflicting changes.
 """
 
 from .buttons import (
