@@ -1081,21 +1081,21 @@ struct LspManager(Copyable, Movable):
     var _moniker: _Slot[String]
     # ``textDocument/colorPresentation`` — given a color + its range, the
     # server returns alternate textual forms (hex / rgb() / named). Parked
-    # as parallel ``_colorpres`` (the labels) / ``_colorpres_edits`` (label[i] ↔
-    # the TextEdit that rewrites the literal to that form). ``_colorpres_*``
+    # as parallel ``_color_presentation`` (the labels) / ``_color_presentation_edits`` (label[i] ↔
+    # the TextEdit that rewrites the literal to that form). ``_color_presentation_*``
     # range fields remember the requested span so a label-only presentation
     # (no textEdit) can synthesize one.
-    var _colorpres: _Slot[List[String]]
-    var _colorpres_edits: List[TextEditEntry]
-    var _colorpres_sl: Int
-    var _colorpres_sc: Int
-    var _colorpres_el: Int
-    var _colorpres_ec: Int
+    var _color_presentation: _Slot[List[String]]
+    var _color_presentation_edits: List[TextEditEntry]
+    var _color_presentation_start_line: Int
+    var _color_presentation_start_char: Int
+    var _color_presentation_end_line: Int
+    var _color_presentation_end_char: Int
     # ``textDocument/inlineCompletion`` — ghost-text suggestion. Parked text
     # + the request position (so the editor anchors the ghost there).
-    var _inlinecomp: _Slot[String]
-    var _inlinecomp_row: Int
-    var _inlinecomp_col: Int
+    var _inline_completion: _Slot[String]
+    var _inline_completion_row: Int
+    var _inline_completion_col: Int
     # ``textDocument/linkedEditingRange`` — the set of ranges that should be
     # edited together (e.g. an HTML open/close tag pair). Parked as range
     # carriers; the host places synchronized carets at them for co-editing.
@@ -1158,7 +1158,7 @@ struct LspManager(Copyable, Movable):
     var _has_server_message: Bool
     # ``textDocument/selectionRange`` — the cursor's range hierarchy
     # (innermost→outermost), parked for the editor's smart-select grow.
-    var _selrange: _EditSlot
+    var _selection_range: _EditSlot
     # Call / type hierarchy: a two-step flow (prepare → incomingCalls /
     # supertypes) auto-chained in ``tick``. ``_hierarchy_followup`` is the
     # method to fire on the prepared item; the final locations are parked
@@ -1194,10 +1194,10 @@ struct LspManager(Copyable, Movable):
     # client replies with the chosen ``MessageActionItem`` (or null). We
     # park the message + action titles + the request id, surface a modal,
     # and reply via ``respond_message_request`` once the user picks.
-    var _msgreq_pending: Bool
-    var _msgreq_id: Optional[JsonValue]
-    var _msgreq_message: String
-    var _msgreq_actions: List[String]
+    var _message_request_pending: Bool
+    var _message_request_id: Optional[JsonValue]
+    var _message_request_message: String
+    var _message_request_actions: List[String]
     # ``window/showDocument`` — the server asks us to open a file (in an
     # editor, optionally at a selection) or an external URL. Parked for the
     # host to act on next frame; we reply ``success: true`` optimistically.
@@ -1327,15 +1327,15 @@ struct LspManager(Copyable, Movable):
         self._formatting = _EditSlot()
         self._ontype = _EditSlot()
         self._moniker = _Slot[String]()
-        self._colorpres = _Slot[List[String]]()
-        self._colorpres_edits = List[TextEditEntry]()
-        self._colorpres_sl = 0
-        self._colorpres_sc = 0
-        self._colorpres_el = 0
-        self._colorpres_ec = 0
-        self._inlinecomp = _Slot[String]()
-        self._inlinecomp_row = 0
-        self._inlinecomp_col = 0
+        self._color_presentation = _Slot[List[String]]()
+        self._color_presentation_edits = List[TextEditEntry]()
+        self._color_presentation_start_line = 0
+        self._color_presentation_start_char = 0
+        self._color_presentation_end_line = 0
+        self._color_presentation_end_char = 0
+        self._inline_completion = _Slot[String]()
+        self._inline_completion_row = 0
+        self._inline_completion_col = 0
         self._linked = _EditSlot()
         self._inlineval = _EditSlot()
         self._inlineval_exprs = List[TextEditEntry]()
@@ -1355,7 +1355,7 @@ struct LspManager(Copyable, Movable):
         self._has_progress_note = False
         self._server_message = String("")
         self._has_server_message = False
-        self._selrange = _EditSlot()
+        self._selection_range = _EditSlot()
         self._hierarchy = _Slot[List[FileLocation]]()
         self._inflight_hier_followup_id = String("")
         self._hierarchy_followup = String("")
@@ -1364,10 +1364,10 @@ struct LspManager(Copyable, Movable):
         self._pull_diags = List[_IdText]()
         self._pulled_paths = List[String]()
         self._willsave = _EditSlot()
-        self._msgreq_pending = False
-        self._msgreq_id = Optional[JsonValue]()
-        self._msgreq_message = String("")
-        self._msgreq_actions = List[String]()
+        self._message_request_pending = False
+        self._message_request_id = Optional[JsonValue]()
+        self._message_request_message = String("")
+        self._message_request_actions = List[String]()
         self._show_doc_pending = False
         self._show_doc_uri = String("")
         self._show_doc_external = False
@@ -3395,23 +3395,23 @@ struct LspManager(Copyable, Movable):
         params.put(String("color"), color)
         params.put(String("range"), rng)
         var sent = self._request_replacing(
-            self._colorpres.id.copy(),
+            self._color_presentation.id.copy(),
             String("textDocument/colorPresentation"), params,
         )
-        if not self._colorpres.start(sent):
+        if not self._color_presentation.start(sent):
             return False
-        self._colorpres_sl = start_line
-        self._colorpres_sc = start_char
-        self._colorpres_el = end_line
-        self._colorpres_ec = end_char
-        self._colorpres_edits = List[TextEditEntry]()
+        self._color_presentation_start_line = start_line
+        self._color_presentation_start_char = start_char
+        self._color_presentation_end_line = end_line
+        self._color_presentation_end_char = end_char
+        self._color_presentation_edits = List[TextEditEntry]()
         return True
 
     def has_color_presentations(self) -> Bool:
-        return self._colorpres.ready
+        return self._color_presentation.ready
 
     def color_presentation_labels(self) -> List[String]:
-        return self._colorpres.value.copy()
+        return self._color_presentation.value.copy()
 
     def take_color_presentation_edit(
         mut self, index: Int,
@@ -3420,10 +3420,10 @@ struct LspManager(Copyable, Movable):
         clear all parked presentations. Empty list for an out-of-range
         index."""
         var out = List[TextEditEntry]()
-        if 0 <= index and index < len(self._colorpres_edits):
-            out.append(self._colorpres_edits[index])
-        _ = self._colorpres.take()
-        self._colorpres_edits = List[TextEditEntry]()
+        if 0 <= index and index < len(self._color_presentation_edits):
+            out.append(self._color_presentation_edits[index])
+        _ = self._color_presentation.take()
+        self._color_presentation_edits = List[TextEditEntry]()
         return out^
 
     def request_inline_completion(
@@ -3439,29 +3439,29 @@ struct LspManager(Copyable, Movable):
         ctx.put(String("triggerKind"), json_int(1))  # Invoked
         params.put(String("context"), ctx)
         var sent = self._request_replacing(
-            self._inlinecomp.id.copy(),
+            self._inline_completion.id.copy(),
             String("textDocument/inlineCompletion"), params,
         )
-        if not self._inlinecomp.start(sent):
+        if not self._inline_completion.start(sent):
             return False
-        self._inlinecomp_row = line
-        self._inlinecomp_col = character
+        self._inline_completion_row = line
+        self._inline_completion_col = character
         return True
 
     def has_inline_completion(self) -> Bool:
-        return self._inlinecomp.ready
+        return self._inline_completion.ready
 
     def inline_completion_text(self) -> String:
-        return self._inlinecomp.value
+        return self._inline_completion.value
 
     def inline_completion_row(self) -> Int:
-        return self._inlinecomp_row
+        return self._inline_completion_row
 
     def inline_completion_col(self) -> Int:
-        return self._inlinecomp_col
+        return self._inline_completion_col
 
     def clear_inline_completion(mut self):
-        _ = self._inlinecomp.take()
+        _ = self._inline_completion.take()
 
     def request_linked_editing(
         mut self, path: String, line: Int, character: Int, var text: String,
@@ -3781,19 +3781,19 @@ struct LspManager(Copyable, Movable):
         var positions = json_array()
         positions.append(_lsp_position(line, character))
         params.put(String("positions"), positions)
-        return self._selrange.start(
+        return self._selection_range.start(
             self._request_replacing(
-                self._selrange.id.copy(), String("textDocument/selectionRange"), params), path,
+                self._selection_range.id.copy(), String("textDocument/selectionRange"), params), path,
         )
 
-    def has_pending_selrange(self) -> Bool:
-        return self._selrange.ready
+    def has_pending_selection_range(self) -> Bool:
+        return self._selection_range.ready
 
-    def pending_selrange_path(self) -> String:
-        return self._selrange.path
+    def pending_selection_range_path(self) -> String:
+        return self._selection_range.path
 
-    def take_selrange(mut self) -> List[TextEditEntry]:
-        return self._selrange.take()
+    def take_selection_range(mut self) -> List[TextEditEntry]:
+        return self._selection_range.take()
 
     # --- call / type hierarchy -------------------------------------------
 
@@ -4265,7 +4265,7 @@ struct LspManager(Copyable, Movable):
             if self._moniker.owns(id):
                 self._moniker.settle[_parse_monikers](msg.result)
                 continue
-            if self._colorpres.owns(id):
+            if self._color_presentation.owns(id):
                 var cp_labels = List[String]()
                 var cp_edits = List[TextEditEntry]()
                 if msg.result and msg.result.value().is_array():
@@ -4282,14 +4282,14 @@ struct LspManager(Copyable, Movable):
                         # literals the server's textEdit range matches the
                         # requested span and its text is the label.)
                         cp_edits.append(TextEditEntry(
-                            self._colorpres_sl, self._colorpres_sc,
-                            self._colorpres_el, self._colorpres_ec, label,
+                            self._color_presentation_start_line, self._color_presentation_start_char,
+                            self._color_presentation_end_line, self._color_presentation_end_char, label,
                         ))
-                self._colorpres_edits = cp_edits^
-                self._colorpres.finish(cp_labels^)
+                self._color_presentation_edits = cp_edits^
+                self._color_presentation.finish(cp_labels^)
                 continue
-            if self._inlinecomp.owns(id):
-                self._inlinecomp.settle[_parse_inline_completion](msg.result)
+            if self._inline_completion.owns(id):
+                self._inline_completion.settle[_parse_inline_completion](msg.result)
                 continue
             if self._linked.owns(id):
                 self._linked.settle[_parse_linked_ranges](msg.result)
@@ -4358,8 +4358,8 @@ struct LspManager(Copyable, Movable):
                 # Re-publish the whole list, not just this link.
                 self._publish_document_links()
                 continue
-            if self._selrange.owns(id):
-                self._selrange.settle[_parse_selection_ranges](msg.result)
+            if self._selection_range.owns(id):
+                self._selection_range.settle[_parse_selection_ranges](msg.result)
                 continue
             if self._hierarchy.owns(id):
                 # Prepare done → fire the follow-up (incomingCalls /
@@ -4710,38 +4710,38 @@ struct LspManager(Copyable, Movable):
         return out^
 
     def has_message_request(self) -> Bool:
-        return self._msgreq_pending
+        return self._message_request_pending
 
     def message_request_text(self) -> String:
-        return self._msgreq_message
+        return self._message_request_message
 
     def message_request_actions(self) -> List[String]:
-        return self._msgreq_actions.copy()
+        return self._message_request_actions.copy()
 
     def respond_message_request(mut self, action_index: Int):
         """Reply to the parked ``window/showMessageRequest`` with the chosen
         ``MessageActionItem`` (``action_index`` into
         ``message_request_actions``) or null when ``action_index < 0``
         (the user dismissed)."""
-        if not self._msgreq_pending or not self._msgreq_id:
+        if not self._message_request_pending or not self._message_request_id:
             return
-        var id = self._msgreq_id.value().copy()
+        var id = self._message_request_id.value().copy()
         var result = json_null()
-        if 0 <= action_index and action_index < len(self._msgreq_actions):
+        if 0 <= action_index and action_index < len(self._message_request_actions):
             var item = json_object()
             item.put(
                 String("title"),
-                json_str(self._msgreq_actions[action_index]),
+                json_str(self._message_request_actions[action_index]),
             )
             result = item^
         try:
             self._reply(id, result)
         except e:
             print("lsp: showMessageRequest response:", String(e))
-        self._msgreq_pending = False
-        self._msgreq_id = Optional[JsonValue]()
-        self._msgreq_message = String("")
-        self._msgreq_actions = List[String]()
+        self._message_request_pending = False
+        self._message_request_id = Optional[JsonValue]()
+        self._message_request_message = String("")
+        self._message_request_actions = List[String]()
 
     def has_show_document(self) -> Bool:
         return self._show_doc_pending
@@ -4982,19 +4982,19 @@ struct LspManager(Copyable, Movable):
                                 var t_opt = item.object_get(String("title"))
                                 if t_opt and t_opt.value().is_string():
                                     ractions.append(t_opt.value().as_str())
-                if self._msgreq_pending or len(ractions) == 0:
-                    if not self._msgreq_pending and len(rmsg.as_bytes()) > 0:
+                if self._message_request_pending or len(ractions) == 0:
+                    if not self._message_request_pending and len(rmsg.as_bytes()) > 0:
                         self._server_message = self._language_id \
                             + String(": ") + rmsg
                         self._has_server_message = True
                     self._reply(id, json_null())
                     return
-                self._msgreq_id = Optional[JsonValue](id.copy())
-                self._msgreq_message = rmsg^
-                self._msgreq_actions = ractions^
-                self._msgreq_pending = True
+                self._message_request_id = Optional[JsonValue](id.copy())
+                self._message_request_message = rmsg^
+                self._message_request_actions = ractions^
+                self._message_request_pending = True
                 self._log_server_request(
-                    method, id_label, String(" actions=") + String(len(self._msgreq_actions)),
+                    method, id_label, String(" actions=") + String(len(self._message_request_actions)),
                 )
                 return
             if method == String("workspace/workspaceFolders"):

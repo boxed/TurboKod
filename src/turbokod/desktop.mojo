@@ -1322,17 +1322,17 @@ struct Desktop(Movable):
     # Modal for a server-driven window/showMessageRequest, plus the index
     # of the lsp_managers entry awaiting the reply (-1 when none).
     var message_request_dialog: MessageRequestDialog
-    var _msgreq_mgr_idx: Int
+    var _message_request_manager_index: Int
     # When a colorPresentation picker is showing in message_request_dialog,
     # this is the lsp_managers index holding the parked edits (-1 = the
     # dialog, if open, is a real showMessageRequest, not a color picker).
-    var _colorpres_mgr_idx: Int
+    var _color_presentation_manager_index: Int
     # The editor window the colorPresentation request was issued on. Latched
     # separately from ``_ctx_menu_editor_idx`` because the context-menu submit
     # handler clears that the moment it dispatches, but the colorPresentation
     # round-trip is async — we need the window index to still be valid when the
     # picker resolves later.
-    var _colorpres_editor_idx: Int
+    var _color_presentation_editor_index: Int
     # Interactive color picker (Color Picker… on a documentColor swatch).
     # Unlike colorPresentation it's fully client-side: it opens synchronously
     # from the menu dispatch, so it only needs the editor + swatch range to
@@ -1727,7 +1727,7 @@ struct Desktop(Movable):
     # most edits); same-line edits refresh on the next line-count change.
     var _document_features_key: UInt64
     # Debounce latch for selectionRange requests (``(path, row, col)``).
-    var _selrange_pos: UInt64
+    var _selection_range_position: UInt64
     # Debounce latch for foldingRange requests (``(path, linecount)``).
     var _fold_key: UInt64
     # Fingerprints of what the LSP / DAP status-bar indicators were last
@@ -2291,9 +2291,9 @@ struct Desktop(Movable):
         self.prompt = Prompt()
         self.confirm_dialog = ConfirmDialog()
         self.message_request_dialog = MessageRequestDialog()
-        self._msgreq_mgr_idx = -1
-        self._colorpres_mgr_idx = -1
-        self._colorpres_editor_idx = -1
+        self._message_request_manager_index = -1
+        self._color_presentation_manager_index = -1
+        self._color_presentation_editor_index = -1
         self.color_picker = ColorPickerDialog()
         self._color_picker_editor_idx = -1
         self._color_picker_row = 0
@@ -2428,7 +2428,7 @@ struct Desktop(Movable):
         self._pending_resolve_label = String("")
         self._doc_hl_pos = 0
         self._document_features_key = 0
-        self._selrange_pos = 0
+        self._selection_range_position = 0
         self._fold_key = 0
         self._lsp_status_key = 0
         self._subdued = List[Bool]()
@@ -7432,7 +7432,7 @@ struct Desktop(Movable):
     def _retire_lsp_in_place(mut self, idx: Int):
         """``retire_lsp_manager`` for the manager at ``idx``, leaving an
         unstarted one in its slot so no other manager's index moves —
-        ``_msgreq_mgr_idx``, ``_find_symbol_pending_lsps`` and friends
+        ``_message_request_manager_index``, ``_find_symbol_pending_lsps`` and friends
         hold indices."""
         self.lsp_managers.append(LspManager())
         var last = len(self.lsp_managers) - 1
@@ -10928,7 +10928,7 @@ struct Desktop(Movable):
     def _after_message_request(mut self):
         """The message-request list was answered: it either picked a color
         presentation or answers an LSP ``window/showMessageRequest``."""
-        if self._colorpres_mgr_idx >= 0:
+        if self._color_presentation_manager_index >= 0:
             self._on_colorpres_submit()
         else:
             self._on_message_request_submit()
@@ -12736,24 +12736,24 @@ struct Desktop(Movable):
             # its manager until the first is answered.
             if self.lsp_managers[i].has_message_request() \
                     and not self.message_request_dialog.active \
-                    and self._msgreq_mgr_idx < 0:
+                    and self._message_request_manager_index < 0:
                 self.message_request_dialog.open(
                     self.lsp_managers[i].message_request_text(),
                     self.lsp_managers[i].message_request_actions(),
                 )
-                self._msgreq_mgr_idx = i
+                self._message_request_manager_index = i
             # colorPresentation response → reuse the action picker to choose
             # a color format; the chosen edit rewrites the literal.
             if self.lsp_managers[i].has_color_presentations() \
                     and not self.message_request_dialog.active \
-                    and self._msgreq_mgr_idx < 0 \
-                    and self._colorpres_mgr_idx < 0:
+                    and self._message_request_manager_index < 0 \
+                    and self._color_presentation_manager_index < 0:
                 var cp_labels = self.lsp_managers[i].color_presentation_labels()
                 if len(cp_labels) > 0:
                     self.message_request_dialog.open(
                         String("Change color format:"), cp_labels^,
                     )
-                    self._colorpres_mgr_idx = i
+                    self._color_presentation_manager_index = i
             # Server-driven window/showDocument → open a file (optionally at
             # a selection) or surface an external URL on the status bar (we
             # don't launch a browser from the core).
@@ -12933,9 +12933,9 @@ struct Desktop(Movable):
                         String("hover"),
                     )
             # selectionRange → cache the hierarchy on the matching editor.
-            if self.lsp_managers[i].has_pending_selrange():
-                var rp = self.lsp_managers[i].pending_selrange_path()
-                var rngs = self.lsp_managers[i].take_selrange()
+            if self.lsp_managers[i].has_pending_selection_range():
+                var rp = self.lsp_managers[i].pending_selection_range_path()
+                var rngs = self.lsp_managers[i].take_selection_range()
                 var rw = self._find_window_for_path(rp)
                 if rw >= 0:
                     self.windows.windows[rw].editor.set_selection_ranges(rngs^)
@@ -13234,12 +13234,12 @@ struct Desktop(Movable):
         var row = self.windows.windows[win_idx].editor.selections[0].row
         var col = self.windows.windows[win_idx].editor.selections[0].col
         var key = fnv_int(fnv_int(fnv_str(fnv_start(), path), row), col)
-        if key == self._selrange_pos:
+        if key == self._selection_range_position:
             return
         var li = self._ready_lsp_for_path(path, String("selectionRangeProvider"))
         if li < 0:
             return
-        self._selrange_pos = key
+        self._selection_range_position = key
         var text = self.windows.windows[win_idx].editor.lsp_text()
         _ = self.lsp_managers[li].request_selection_range(path, row, col, text^)
 
@@ -19978,7 +19978,7 @@ struct Desktop(Movable):
             var text = self.windows.windows[idx].editor.lsp_text()
             # Remember the target editor — ``_ctx_menu_editor_idx`` is already
             # cleared by the time the async response opens the picker.
-            self._colorpres_editor_idx = idx
+            self._color_presentation_editor_index = idx
             _ = self.lsp_managers[lsp_idx].request_color_presentation(
                 path, r, g, b, sw.row, sw.col_start, sw.row, sw.col_end,
                 text^,
@@ -20618,10 +20618,10 @@ struct Desktop(Movable):
         """Apply the colorPresentation the user picked (rewriting the color
         literal in the buffer the context menu was opened on) and reset the
         picker latch."""
-        var idx = self._colorpres_mgr_idx
+        var idx = self._color_presentation_manager_index
         var choice = self.message_request_dialog.selected_index
         self.message_request_dialog.close()
-        self._colorpres_mgr_idx = -1
+        self._color_presentation_manager_index = -1
         if idx < 0 or idx >= len(self.lsp_managers):
             return
         # Always drain the parked presentations — even on a cancel
@@ -20629,8 +20629,8 @@ struct Desktop(Movable):
         # ``has_color_presentations()``; skipping it on cancel leaves the
         # latch set and ``lsp_tick`` re-opens the picker every tick.
         var edits = self.lsp_managers[idx].take_color_presentation_edit(choice)
-        var w = self._colorpres_editor_idx
-        self._colorpres_editor_idx = -1
+        var w = self._color_presentation_editor_index
+        self._color_presentation_editor_index = -1
         if len(edits) == 0:
             return
         if 0 <= w and w < len(self.windows.windows) \
@@ -20660,10 +20660,10 @@ struct Desktop(Movable):
     def _on_message_request_submit(mut self):
         """Relay the user's showMessageRequest choice back to the server
         (action index, or -1 = dismissed) and reset the modal latch."""
-        var idx = self._msgreq_mgr_idx
+        var idx = self._message_request_manager_index
         var choice = self.message_request_dialog.selected_index
         self.message_request_dialog.close()
-        self._msgreq_mgr_idx = -1
+        self._message_request_manager_index = -1
         if 0 <= idx and idx < len(self.lsp_managers):
             self.lsp_managers[idx].respond_message_request(choice)
 
