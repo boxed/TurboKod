@@ -946,9 +946,6 @@ struct TerminalPane(Copyable, Movable):
             if cr.focus_request:
                 self.focused = True
             return True
-        # In-flight drag selection keeps consuming events even past
-        # the body edge so the user can drag-select fast without the
-        # selection cutting off when they overshoot.
         var delta = scrollback_bar_delta(
             self.scroll_bar, event, self._view(), self._scrollback(),
         )
@@ -966,6 +963,9 @@ struct TerminalPane(Copyable, Movable):
         # panel test below still uses the screen's.
         var screen_pos = event.pos
         event = self.sel.grid_event(event)
+        # In-flight drag selection keeps consuming events even past
+        # the body edge so the user can drag-select fast without the
+        # selection cutting off when they overshoot.
         if self.sel.continue_drag(self._view(), event):
             return True
         if not panel.contains(screen_pos):
