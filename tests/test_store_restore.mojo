@@ -51,7 +51,7 @@ def test_a_draft_comes_back_as_it_was_saved() raises:
     d.content = String("line \"one\"\n\ttwo\r\n😀")
     d.win.rect = Rect(1, 2, 3, 4)
     d.win.maximized = True
-    d.win.restore = Rect(5, 6, 7, 8)
+    d.win.restore_rect = Rect(5, 6, 7, 8)
     d.win.cursor_row = 9
     d.win.cursor_col = 10
     d.win.scroll_x = 11
@@ -66,7 +66,7 @@ def test_a_draft_comes_back_as_it_was_saved() raises:
     assert_equal(b.seq, 3)
     assert_equal(b.content, d.content)
     assert_equal(b.win.rect == Rect(1, 2, 3, 4), True)
-    assert_equal(b.win.restore == Rect(5, 6, 7, 8), True)
+    assert_equal(b.win.restore_rect == Rect(5, 6, 7, 8), True)
     assert_equal(
         [b.win.cursor_row, b.win.cursor_col, b.win.scroll_x, b.win.scroll_y,
          b.win.last_focus_ms],

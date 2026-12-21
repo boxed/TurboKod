@@ -2213,7 +2213,7 @@ def test_drafts_store_round_trip() raises:
     d0.seq = 1
     d0.content = String("hello\nworld")
     d0.win.rect = Rect(4, 2, 50, 18)
-    d0.win.restore = Rect(4, 2, 50, 18)
+    d0.win.restore_rect = Rect(4, 2, 50, 18)
     d0.win.cursor_row = 1
     d0.win.cursor_col = 3
     d0.win.scroll_y = 7

@@ -48,10 +48,10 @@ comptime SESSION_FILE = String("session.json")
 struct StoredWindow(ImplicitlyCopyable, Movable):
     """An editor window's restorable geometry and view, as both the session
     and the drafts store keep it: its ``rect``, whether it's maximized, the
-    ``restore`` rect it un-maximizes to (equal to ``rect`` for a window
+    ``restore_rect`` it un-maximizes to (equal to ``rect`` for a window
     that isn't), the caret and scroll, and when it was last focused."""
     var rect: Rect
-    var restore: Rect
+    var restore_rect: Rect
     var maximized: Bool
     var cursor_row: Int
     var cursor_col: Int
@@ -64,7 +64,7 @@ struct StoredWindow(ImplicitlyCopyable, Movable):
 
     def __init__(out self):
         self.rect = Rect(0, 0, 0, 0)
-        self.restore = Rect(0, 0, 0, 0)
+        self.restore_rect = Rect(0, 0, 0, 0)
         self.maximized = False
         self.cursor_row = 0
         self.cursor_col = 0
@@ -83,7 +83,7 @@ struct StoredWindow(ImplicitlyCopyable, Movable):
         var q = read_int_quad(
             node, String("restore_rect"), r[0], r[1], r[2], r[3],
         )
-        w.restore = Rect(q[0], q[1], q[2], q[3])
+        w.restore_rect = Rect(q[0], q[1], q[2], q[3])
         var cursor = read_int_pair(node, String("cursor"), 0, 0)
         w.cursor_row = cursor[0]
         w.cursor_col = cursor[1]
@@ -96,7 +96,7 @@ struct StoredWindow(ImplicitlyCopyable, Movable):
     def put_json(self, mut obj: JsonValue):
         obj.put(String("rect"), _encode_rect(self.rect))
         obj.put(String("maximized"), json_bool(self.maximized))
-        obj.put(String("restore_rect"), _encode_rect(self.restore))
+        obj.put(String("restore_rect"), _encode_rect(self.restore_rect))
         obj.put(
             String("cursor"), encode_int_pair(self.cursor_row, self.cursor_col),
         )

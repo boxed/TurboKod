@@ -2404,7 +2404,7 @@ def test_session_round_trip() raises:
     w0.path = String("src/turbokod/desktop.mojo")
     w0.win.rect = Rect(5, 3, 75, 28)
     w0.win.maximized = False
-    w0.win.restore = Rect(5, 3, 75, 28)
+    w0.win.restore_rect = Rect(5, 3, 75, 28)
     w0.win.cursor_row = 42
     w0.win.cursor_col = 7
     w0.win.scroll_x = 0
@@ -2415,7 +2415,7 @@ def test_session_round_trip() raises:
     w1.path = String("/abs/somewhere/else.txt")
     w1.win.rect = Rect(0, 0, 40, 20)
     w1.win.maximized = True
-    w1.win.restore = Rect(10, 4, 60, 22)
+    w1.win.restore_rect = Rect(10, 4, 60, 22)
     w1.win.cursor_row = 0
     w1.win.cursor_col = 12
     w1.win.scroll_x = 5
@@ -2437,7 +2437,7 @@ def test_session_round_trip() raises:
     assert_equal(loaded.windows[1].win.last_focus_ms, 0)
     assert_false(loaded.windows[0].win.maximized)
     assert_true(loaded.windows[1].win.maximized)
-    assert_equal(loaded.windows[1].win.restore.a.x, 10)
+    assert_equal(loaded.windows[1].win.restore_rect.a.x, 10)
     assert_equal(loaded.windows[1].path, String("/abs/somewhere/else.txt"))
     assert_equal(len(loaded.z_order), 2)
     assert_equal(loaded.z_order[0], 1)
@@ -2468,7 +2468,7 @@ def test_session_per_user_path() raises:
     var w = SessionWindow()
     w.path = String("main.py")
     w.win.rect = Rect(0, 1, 40, 20)
-    w.win.restore = Rect(0, 1, 40, 20)
+    w.win.restore_rect = Rect(0, 1, 40, 20)
     s.windows.append(w^)
     s.focused = 0
     assert_true(save_session(root, s))
@@ -2621,7 +2621,7 @@ def test_desktop_restores_session_from_disk() raises:
     sw.path = String("foo.txt")
     sw.win.rect = Rect(4, 2, 50, 18)
     sw.win.maximized = False
-    sw.win.restore = Rect(4, 2, 50, 18)
+    sw.win.restore_rect = Rect(4, 2, 50, 18)
     sw.win.cursor_row = 2
     sw.win.cursor_col = 3
     sw.win.scroll_x = 0
@@ -2668,7 +2668,7 @@ def test_desktop_restores_drafts_from_disk() raises:
     d0.seq = 2
     d0.content = String("draft line one\ndraft line two")
     d0.win.rect = Rect(4, 2, 50, 18)
-    d0.win.restore = Rect(4, 2, 50, 18)
+    d0.win.restore_rect = Rect(4, 2, 50, 18)
     d0.win.cursor_row = 1
     d0.win.cursor_col = 5
     drafts.append(d0^)
@@ -2718,7 +2718,7 @@ def test_desktop_resize_reapplies_clipped_session_rect() raises:
     # Saved rect (20, 8, 75, 24) — fits a 100x30 screen, NOT a 80x24 one.
     sw.win.rect = Rect(20, 8, 75, 24)
     sw.win.maximized = False
-    sw.win.restore = Rect(20, 8, 75, 24)
+    sw.win.restore_rect = Rect(20, 8, 75, 24)
     s.windows.append(sw^)
     s.z_order.append(0)
     s.focused = 0
@@ -2797,7 +2797,7 @@ def test_desktop_restores_non_maximized_rect_not_restore_rect() raises:
     # ``_restore_rect`` is the original cascade slot at (5, 2, 60, 20).
     sw.win.rect = Rect(20, 8, 80, 28)
     sw.win.maximized = False
-    sw.win.restore = Rect(5, 2, 60, 20)
+    sw.win.restore_rect = Rect(5, 2, 60, 20)
     sw.win.cursor_row = 0
     sw.win.cursor_col = 0
     sw.win.scroll_x = 0
@@ -2900,12 +2900,12 @@ def test_desktop_restores_multiple_windows_at_distinct_positions() raises:
     var w0 = SessionWindow()
     w0.path = String("foo.txt")
     w0.win.rect = Rect(2, 1, 30, 12)
-    w0.win.restore = Rect(2, 1, 30, 12)
+    w0.win.restore_rect = Rect(2, 1, 30, 12)
     s.windows.append(w0^)
     var w1 = SessionWindow()
     w1.path = String("bar.txt")
     w1.win.rect = Rect(40, 5, 75, 25)
-    w1.win.restore = Rect(40, 5, 75, 25)
+    w1.win.restore_rect = Rect(40, 5, 75, 25)
     w1.win.cursor_row = 1
     w1.win.cursor_col = 2
     s.windows.append(w1^)
@@ -2969,7 +2969,7 @@ def test_desktop_restores_maximized_window_keeps_per_window_restore_rect() raise
     # underlying un-maximized rect is small (8, 4)→(40, 18).
     sw.win.rect = Rect(0, 1, 100, 28)
     sw.win.maximized = True
-    sw.win.restore = Rect(8, 4, 40, 18)
+    sw.win.restore_rect = Rect(8, 4, 40, 18)
     s.windows.append(sw^)
     s.focused = 0
     assert_true(save_session(root, s))

@@ -904,19 +904,19 @@ def test_restore_caps_to_most_recently_focused() raises:
     var wa = SessionWindow()
     wa.path = String("a.txt")
     wa.win.rect = Rect(2, 1, 30, 12)
-    wa.win.restore = Rect(2, 1, 30, 12)
+    wa.win.restore_rect = Rect(2, 1, 30, 12)
     wa.win.last_focus_ms = 100
     s.windows.append(wa^)
     var wb = SessionWindow()
     wb.path = String("b.txt")
     wb.win.rect = Rect(32, 1, 60, 12)
-    wb.win.restore = Rect(32, 1, 60, 12)
+    wb.win.restore_rect = Rect(32, 1, 60, 12)
     wb.win.last_focus_ms = 300
     s.windows.append(wb^)
     var wc = SessionWindow()
     wc.path = String("c.txt")
     wc.win.rect = Rect(2, 14, 30, 25)
-    wc.win.restore = Rect(2, 14, 30, 25)
+    wc.win.restore_rect = Rect(2, 14, 30, 25)
     wc.win.last_focus_ms = 200
     s.windows.append(wc^)
     s.z_order.append(0); s.z_order.append(2); s.z_order.append(1)

@@ -8931,7 +8931,7 @@ struct Desktop(Movable):
             # window it goes back to, so the layout survives a restart
             # with the macOS-style UI switched off.
             if self.windows.windows[i]._tab_maximized:
-                sw.win.rect = sw.win.restore
+                sw.win.rect = sw.win.restore_rect
                 sw.win.maximized = False
             session.windows.append(sw^)
             win_to_session.append(len(session.windows) - 1)
@@ -9236,7 +9236,7 @@ struct Desktop(Movable):
         ref w = self.windows.windows[i]
         var s = StoredWindow()
         s.rect = w.rect
-        s.restore = w._restore_rect
+        s.restore_rect = w._restore_rect
         s.maximized = w.is_maximized
         s.cursor_row = w.editor.selections[0].row
         s.cursor_col = w.editor.selections[0].col
@@ -9559,7 +9559,7 @@ struct Desktop(Movable):
             )
         self.windows.windows[idx].is_maximized = sw.maximized
         self.windows.windows[idx]._restore_rect = _clip_rect_to_workspace(
-            sw.restore, workspace,
+            sw.restore_rect, workspace,
         )
 
     def _reapply_session_rects(mut self, screen: Rect):
