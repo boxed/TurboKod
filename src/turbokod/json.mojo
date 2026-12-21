@@ -1,11 +1,13 @@
-"""Minimal JSON encoder/decoder for the LSP client.
+"""Minimal JSON encoder/decoder for everything that speaks JSON here: the
+LSP and DAP wire, the config file, the project and per-user stores,
+TextMate grammars, the remote API and test reports.
 
-Scope is deliberately narrow: enough to encode/parse the JSON-RPC traffic
-``mojo-lsp-server`` (and similar servers) emit. We support objects,
-arrays, strings (with the standard escape set + ``\\uXXXX``), integer
-numbers, ``true``/``false``/``null``. Floats are kept as their verbatim
-text: parsed that way, built with ``json_float``, and encoded back
-unchanged — LSP itself rarely produces them in the messages we exchange.
+Scope is deliberately narrow. We support objects, arrays, strings (with
+the standard escape set + ``\\uXXXX``), integer numbers,
+``true``/``false``/``null``. Floats are kept as their verbatim text:
+parsed that way, built with ``json_float``, and encoded back unchanged —
+the one reader that needs a value (LSP color components) parses the
+text itself.
 
 We reach for this hand-written module instead of the third-party
 ``emberjson`` package because emberjson 0.3.0's source uses
