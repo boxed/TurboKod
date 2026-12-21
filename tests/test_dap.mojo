@@ -1636,7 +1636,7 @@ def test_debug_pane_selection_spans_multiple_lines() raises:
     )
 
 
-def test_debug_pane_plain_click_clears_selection() raises:
+def test_debug_pane_plain_click_selects_nothing() raises:
     """A press without any drag motion produces no selection — the
     user just landed on a row, didn't ask to copy anything."""
     var pane = DebugPane()
