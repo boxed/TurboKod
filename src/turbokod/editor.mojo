@@ -8451,7 +8451,7 @@ struct Editor(Copyable, Movable):
 
     def apply_fill_strings(mut self, texts: List[String]) -> Bool:
         """Insert one string per caret, in canonical (ascending) caret
-        order. Same row-shift accounting as ``_multi_edit_inline`` so
+        order. Same column-shift accounting as ``_multi_edit_inline`` so
         multiple carets on the same row stay aligned to their original
         bytes. Any caret with a selection has the selection replaced.
 
