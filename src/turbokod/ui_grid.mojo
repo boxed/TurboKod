@@ -964,7 +964,7 @@ struct GridForm(Movable):
         if now != before:
             out.append(ui_set(n.key, now))
 
-    def _nav_list(self) -> Int:
+    def _nav_list_index(self) -> Int:
         """The placed list a ``UI_NAV`` field drives: the first one that
         isn't a code view."""
         for i in range(len(self._placed)):
@@ -1128,7 +1128,7 @@ struct GridForm(Movable):
                             out.append(ui_act(b.key))
                             return
         if kind == UI_TEXT and n.has(UI_NAV):
-            var target = self._nav_list()
+            var target = self._nav_list_index()
             if target >= 0:
                 var ln = self._placed[target].node.copy()
                 if k == KEY_UP or k == KEY_DOWN or k == KEY_PAGEUP \
