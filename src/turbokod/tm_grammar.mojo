@@ -12,17 +12,17 @@ Subset implemented (enough for ``rust.tmLanguage.json``-shape grammars):
 * ``begin`` + ``end`` (+ optional ``name`` / ``contentName`` /
   ``patterns``) — span scope delimited by two regexes; nested
   patterns apply to the body.
-* ``include`` — ``"#repository_key"`` or ``"$self"``.
+* ``begin`` + ``while`` — per-line scope continuation.
+* ``include`` — ``"#repository_key"``, ``"$self"``, or an external
+  scope (``source.js``) for a bundled grammar.
+* ``captures`` / ``beginCaptures`` / ``endCaptures`` /
+  ``whileCaptures`` — group→scope mapping, with optional nested
+  ``patterns``.
 * Top-level ``patterns`` plus ``repository`` of named patterns.
 
-Skipped for now (the most-likely "missing" features when an external
+Skipped for now (the most-likely "missing" feature when an external
 grammar misbehaves):
 
-* ``captures`` / ``beginCaptures`` / ``endCaptures`` — group→scope
-  mapping is the next thing to wire in once we want richer color.
-* ``while`` / ``whileBegin`` — niche, used by Markdown blockquotes.
-* External grammar references (``include: source.js``) — would need
-  a registry of multiple loaded grammars.
 * Injections (``injectionSelector`` / ``injections``).
 """
 

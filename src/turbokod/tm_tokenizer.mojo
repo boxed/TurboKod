@@ -18,8 +18,7 @@ bundled Rust grammar actually exercises:
    ``"abc"`` close cleanly when its content matches a nested rule
    that *also* matches ``"``.
 
-Skipped: capture-group → scope mapping, ``while``-rules,
-embedded-grammar includes, injections.
+Skipped: injections.
 
 The scope chain is mapped to a single ``Attr`` via prefix matching
 in ``_attr_for_scopes``: the tokenizer concatenates the open-frame

@@ -20,12 +20,10 @@ Lifecycle:
 * ``OnigRegex(pattern)`` calls ``onig_init`` lazily (idempotent in
   libonig) and compiles the pattern; raises on bad pattern.
 * ``regex.search(haystack)`` returns ``Optional[OnigMatch]``.
-* The destructor frees the underlying ``regex_t`` plus the
-  wrapper's region scratch.
+* Handles are freed by ``release()``, or by the shim's registry at
+  process exit; there is no destructor.
 
 What this *doesn't* do (deliberately, for now):
-* Expose match captures past group 0. The TextMate runtime will
-  need them; we'll add a ``match.group(i)`` API when we get there.
 * Support encodings other than UTF-8.
 """
 
@@ -189,7 +187,7 @@ struct OnigRegex(ImplicitlyCopyable, Movable):
     handle pair, and a ``__mod_term_func`` destructor runs at
     program exit to free them all in one batch. So we don't leak
     *between* sessions — leak detectors stay quiet — and the
-    in-session footprint is bounded by ``HighlightCache``'s grammar
+    in-session footprint is bounded by ``GrammarRegistry``'s grammar
     reuse (one regex per pattern per loaded grammar).
 
     The aliasing means concurrent ``search`` calls across copies
