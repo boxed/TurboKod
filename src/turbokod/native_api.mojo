@@ -3067,7 +3067,7 @@ def tk_desktop_welcome_needed(h: Int) abi("C") -> Int32:
 @export
 def tk_desktop_welcome_options(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     """What the welcome window offers, and what's set now:
-    ``{themes, builtin_fonts: [bitmap, classic, chicago], native_ui, platinum_ui,
+    ``{themes, builtin_fonts: [bitmap, chicago], native_ui, platinum_ui,
     theme, font, font_size}``. The host adds the system's monospace families to the
     built-in fonts. Same buffer contract as ``tk_desktop_native_dialog``."""
     if h == 0:
