@@ -453,7 +453,9 @@ def char_width(cp: Int) -> Int:
 def display_columns(s: String) -> Int:
     """Count terminal cells ``s`` occupies when painted by
     ``Canvas.put_text`` — wide glyphs (emoji, CJK) count 2, everything
-    else 1 (see ``char_width``).
+    else 1 (see ``char_width``), a tab included. ``put_text`` expands a
+    tab to the next ``TAB_WIDTH`` stop, so measure text that can hold one
+    with ``text_cells``.
 
     Use this (not ``len(s.as_bytes())``) anywhere the result is fed
     into layout: dropdown widths, title-bar offsets, status-bar
