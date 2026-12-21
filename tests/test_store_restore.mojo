@@ -46,25 +46,25 @@ def test_a_draft_comes_back_as_it_was_saved() raises:
     var cleanup = String("rm -rf '") + root + String("'\0")
     _ = external_call["system", Int32](cleanup.unsafe_ptr())
     _ = external_call["mkdir", Int32]((root + String("\0")).unsafe_ptr(), Int32(0o755))
-    var d = StoredDraft()
-    d.seq = 3
-    d.content = String("line \"one\"\n\ttwo\r\n😀")
-    d.win.rect = Rect(1, 2, 3, 4)
-    d.win.maximized = True
-    d.win.restore_rect = Rect(5, 6, 7, 8)
-    d.win.cursor_row = 9
-    d.win.cursor_col = 10
-    d.win.scroll_x = 11
-    d.win.scroll_y = 12
-    d.win.last_focus_ms = 13
+    var draft = StoredDraft()
+    draft.seq = 3
+    draft.content = String("line \"one\"\n\ttwo\r\n😀")
+    draft.win.rect = Rect(1, 2, 3, 4)
+    draft.win.maximized = True
+    draft.win.restore_rect = Rect(5, 6, 7, 8)
+    draft.win.cursor_row = 9
+    draft.win.cursor_col = 10
+    draft.win.scroll_x = 11
+    draft.win.scroll_y = 12
+    draft.win.last_focus_ms = 13
     var drafts = List[StoredDraft]()
-    drafts.append(d)
+    drafts.append(draft)
     assert_equal(save_drafts(root, drafts), True)
     var back = load_drafts(root)
     assert_equal(len(back), 1)
     ref b = back[0]
     assert_equal(b.seq, 3)
-    assert_equal(b.content, d.content)
+    assert_equal(b.content, draft.content)
     assert_equal(b.win.rect == Rect(1, 2, 3, 4), True)
     assert_equal(b.win.restore_rect == Rect(5, 6, 7, 8), True)
     assert_equal(
