@@ -37,8 +37,9 @@ from .ui_tree import (
 # open; going back to an older one loads it again.
 comptime _LOADED_CAP: Int = 4
 
-# Files longer than this aren't tokenized for the code view (shown plain).
-comptime _HIGHLIGHT_LINE_CAP: Int = 20000
+# A file with a line longer than this many bytes isn't tokenized for the
+# code view (shown plain).
+comptime _HIGHLIGHT_MAX_LINE_BYTES: Int = 20000
 
 
 @fieldwise_init
@@ -270,7 +271,7 @@ struct NamesReview(Movable, UIDialog):
             self._loaded[len(self._loaded) - 1].afters[f],
         )
         for i in range(len(self._code_lines)):
-            if len(self._code_lines[i].as_bytes()) > _HIGHLIGHT_LINE_CAP:
+            if len(self._code_lines[i].as_bytes()) > _HIGHLIGHT_MAX_LINE_BYTES:
                 return
         var cache = HighlightCache()
         self._code_hl = highlight_for_extension_cached(
