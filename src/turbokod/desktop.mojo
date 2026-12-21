@@ -10245,9 +10245,8 @@ struct Desktop(Movable):
             return Optional[String]()
         # Hotkey lookup: walk registrations newest-first so user-supplied
         # bindings can override the defaults. Hotkeys take priority over
-        # forwarding to the focused window — without that priority, ``Ctrl+F``
-        # would land in the editor as an unknown 0x06 character instead of
-        # opening the find prompt.
+        # forwarding to the focused window, so a bound chord (``Cmd+F``)
+        # opens the find prompt instead of going to the editor.
         var i = len(self._hotkeys) - 1
         while i >= 0:
             if not self._hotkeys[i].doc_only \
@@ -10414,9 +10413,9 @@ struct Desktop(Movable):
         """Bind ``(key, mods)`` to ``action``.
 
         User registrations win over the framework's defaults — the lookup
-        scans newest-first. Use ``ctrl_key("x")`` to encode a ``Ctrl+letter``
-        binding (most terminals deliver those as control characters with
-        ``MOD_NONE``).
+        scans newest-first. Bind a ``Ctrl+letter`` as ``ctrl_key("x")`` with
+        ``MOD_CTRL``: the input parser canonicalizes those chords to
+        ``(lowercase letter, MOD_CTRL)``.
         """
         self._hotkeys.append(Hotkey(key, mods, action))
 
