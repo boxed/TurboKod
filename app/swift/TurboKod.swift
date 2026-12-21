@@ -17953,7 +17953,7 @@ final class ClaudePush {
               let sessions = answer["result"] as? [[String: Any]]
         else { return }
         let blocked = sessions.filter { $0["claude"] as? String == "blocked" }
-        let now = Set(blocked.compactMap { $0["session"] as? String })
+        let waitingNow = Set(blocked.compactMap { $0["session"] as? String })
         for s in blocked where !waiting.contains(s["session"] as? String ?? "") {
             guard primed else { break }
             let name = s["name"] as? String ?? "Claude", project = Self.base(s["root"])
@@ -17965,7 +17965,7 @@ final class ClaudePush {
                 ]])
             }
         }
-        waiting = now
+        waiting = waitingNow
         primed = true
         let content: [String: Any] = [
             "waiting": blocked.count,
