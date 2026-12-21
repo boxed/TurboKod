@@ -111,9 +111,10 @@ def _frame_canvas(h: Int, surface: Int, cols: Int, rows: Int) -> Canvas:
     return _desk(h)[].take_frame_canvas(surface, cols, rows, True)
 
 
-def _chrome_canvas(h: Int, surface: Int, cols: Int, rows: Int) -> Canvas:
+def _unscaled_frame_canvas(h: Int, surface: Int, cols: Int, rows: Int) -> Canvas:
     """``_frame_canvas`` for a surface of its own (Settings, dialog and git
-    windows) whose framework chrome the host may draw in its look."""
+    windows): one without per-area font sizes. The host may still draw
+    its framework chrome in its look."""
     return _desk(h)[].take_frame_canvas(surface, cols, rows, False)
 
 
@@ -1087,7 +1088,7 @@ def tk_desktop_surface_layout(
     if surface != HOST_SURFACE_SETTINGS and surface != HOST_SURFACE_DIALOG \
             and surface != HOST_SURFACE_GIT:
         return 0
-    var canvas = _chrome_canvas(h, surface, cols, rows)
+    var canvas = _unscaled_frame_canvas(h, surface, cols, rows)
     if surface == HOST_SURFACE_SETTINGS:
         _desk(h)[].paint_settings(canvas, screen)
     elif surface == HOST_SURFACE_DIALOG:
