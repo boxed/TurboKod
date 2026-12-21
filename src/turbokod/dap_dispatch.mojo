@@ -1786,8 +1786,9 @@ struct DapManager(Copyable, Movable):
         initialize → attach → setBreakpoints → configurationDone
         handshake. We forward its ``output`` events into the parent's
         output buffer so the user sees one merged log; ``stopped`` and
-        ``terminated`` events route to the same surfaced fields, since
-        the UI is single-session for now.
+        ``continued`` events route to the same surfaced fields, since
+        the UI is single-session for now. Its ``terminated`` ends only
+        the subprocess session (state and socket), not the parent's.
         """
         if self._subprocess.state == _STATE_NOT_STARTED \
                 or self._subprocess.state == _STATE_TERMINATED \
