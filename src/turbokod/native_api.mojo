@@ -3111,7 +3111,7 @@ def tk_desktop_welcome_apply(h: Int, ptr: Int, n: Int, done: Int) abi("C"):
         print("turbokod: tk_desktop_welcome_apply:", String(e))
 
 
-# --- macOS-style UI: native pickers ----------------------------------------
+# --- macOS-style UI: sheet answers and declarative dialogs -----------------
 
 
 @export
