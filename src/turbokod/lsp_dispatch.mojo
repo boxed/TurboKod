@@ -1029,10 +1029,10 @@ struct LspManager(Copyable, Movable):
     # detail; the host merges them into the completion item it already
     # holds (it tracks the item's identity itself). One in flight at a
     # time — a fresh resolve shadows the prior id.
-    var _inflight_resolve_id: String
-    var _resolve_aux: List[TextEditEntry]
-    var _resolve_detail: String
-    var _has_resolve_result: Bool
+    var _inflight_completion_resolve_id: String
+    var _completion_resolve_aux: List[TextEditEntry]
+    var _completion_resolve_detail: String
+    var _has_completion_resolve_result: Bool
     # Pending ``textDocument/hover`` request state. Same idea as the
     # completion fields: the slot's path and ``_hover_row``/``_hover_col``
     # are echoed via ``pending_hover_*`` so the host can drop a stale
@@ -1312,10 +1312,10 @@ struct LspManager(Copyable, Movable):
         self._ws_symbols = _Slot[List[WorkspaceSymbolItem]]()
         self._completions = _Slot[List[CompletionItem]]()
         self._completion_manual = False
-        self._inflight_resolve_id = String("")
-        self._resolve_aux = List[TextEditEntry]()
-        self._resolve_detail = String("")
-        self._has_resolve_result = False
+        self._inflight_completion_resolve_id = String("")
+        self._completion_resolve_aux = List[TextEditEntry]()
+        self._completion_resolve_detail = String("")
+        self._has_completion_resolve_result = False
         self._hover = _Slot[String]()
         self._hover_row = 0
         self._hover_col = 0
@@ -2949,28 +2949,28 @@ struct LspManager(Copyable, Movable):
                 ci.put(String("data"), parse_json(item.data))
             except:
                 pass
-        self._inflight_resolve_id = self._request(String("completionItem/resolve"), ci)
-        if len(self._inflight_resolve_id.as_bytes()) == 0:
+        self._inflight_completion_resolve_id = self._request(String("completionItem/resolve"), ci)
+        if len(self._inflight_completion_resolve_id.as_bytes()) == 0:
             return False
-        self._has_resolve_result = False
+        self._has_completion_resolve_result = False
         return True
 
-    def has_resolve_result(self) -> Bool:
+    def has_completion_resolve_result(self) -> Bool:
         """True iff a resolved CompletionItem's enrichment is parked."""
-        return self._has_resolve_result
+        return self._has_completion_resolve_result
 
-    def resolve_detail(self) -> String:
+    def completion_resolve_detail(self) -> String:
         """The resolved item's ``detail`` (empty if none / unresolved).
-        Read before ``take_resolve_aux``, which clears it."""
-        return self._resolve_detail
+        Read before ``take_completion_resolve_aux``, which clears it."""
+        return self._completion_resolve_detail
 
-    def take_resolve_aux(mut self) -> List[TextEditEntry]:
+    def take_completion_resolve_aux(mut self) -> List[TextEditEntry]:
         """Move the resolved item's ``additionalTextEdits`` out and clear
-        the parked-result flag. Pair with ``has_resolve_result``."""
-        var out = self._resolve_aux^
-        self._resolve_aux = List[TextEditEntry]()
-        self._resolve_detail = String("")
-        self._has_resolve_result = False
+        the parked-result flag. Pair with ``has_completion_resolve_result``."""
+        var out = self._completion_resolve_aux^
+        self._completion_resolve_aux = List[TextEditEntry]()
+        self._completion_resolve_detail = String("")
+        self._has_completion_resolve_result = False
         return out^
 
     def request_hover(
@@ -4140,7 +4140,7 @@ struct LspManager(Copyable, Movable):
                     String("completion"), id, String("count"), len(self._completions.value),
                 )
                 continue
-            if id == self._inflight_resolve_id:
+            if id == self._inflight_completion_resolve_id:
                 var r_aux = List[TextEditEntry]()
                 var r_detail = String("")
                 if msg.result and msg.result.value().is_object():
@@ -4154,10 +4154,10 @@ struct LspManager(Copyable, Movable):
                         + String(" lang=") + self._language_id
                         + String(" aux=") + String(len(r_aux)),
                     )
-                self._resolve_aux = r_aux^
-                self._resolve_detail = r_detail^
-                self._has_resolve_result = True
-                self._inflight_resolve_id = String("")
+                self._completion_resolve_aux = r_aux^
+                self._completion_resolve_detail = r_detail^
+                self._has_completion_resolve_result = True
+                self._inflight_completion_resolve_id = String("")
                 continue
             if self._hover.owns(id):
                 self._hover.settle[_parse_hover_result](msg.result)

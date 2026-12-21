@@ -12922,10 +12922,10 @@ struct Desktop(Movable):
                         self.windows.windows[fidx].editor.set_completions(
                             items^, cur_row, start_col,
                         )
-            if self.lsp_managers[i].has_resolve_result():
-                # Read detail before take_resolve_aux clears it.
-                var r_detail = self.lsp_managers[i].resolve_detail()
-                var r_aux = self.lsp_managers[i].take_resolve_aux()
+            if self.lsp_managers[i].has_completion_resolve_result():
+                # Read detail before take_completion_resolve_aux clears it.
+                var r_detail = self.lsp_managers[i].completion_resolve_detail()
+                var r_aux = self.lsp_managers[i].take_completion_resolve_aux()
                 self._apply_completion_resolve(r_detail, r_aux^)
             if self.lsp_managers[i].has_pending_hover():
                 var fidx = self._focused_editor_idx()
