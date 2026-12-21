@@ -67,8 +67,9 @@ ios-e2e: ios app
 # Doesn't fit the "build only" pattern of ``build`` because a test binary has
 # no purpose outside being run, so this target launches.
 #
-# The suites (``tests/test_<topic>.mojo``) build concurrently and then run one
-# at a time — see scripts/run_tests.sh. Pass a filter to narrow it down:
+# The suites (``tests/test_<topic>.mojo``) build concurrently, then run four at
+# a time (``RUN_JOBS``), each to its own log — see scripts/run_tests.sh. Pass a
+# filter to narrow it down:
 # ``scripts/run_tests.sh git editor``.
 test:
 	scripts/run_tests.sh
