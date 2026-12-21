@@ -278,7 +278,7 @@ def _diag_byte_end_for_row(diag: Diagnostic, row: Int, line_len: Int) -> Int:
     return hi
 
 
-def _diag_covers_cell(diag: Diagnostic, row: Int, byte_col: Int) -> Bool:
+def _diag_covers_byte(diag: Diagnostic, row: Int, byte_col: Int) -> Bool:
     """True iff ``(row, byte_col)`` falls inside ``diag``'s range.
 
     Continuation rows (rows strictly between start and end) are treated
@@ -4136,7 +4136,7 @@ struct Editor(Copyable, Movable):
         hover tooltip so they agree on which diagnostic they pick."""
         var best = -1
         for d in range(len(self.diagnostics)):
-            if not _diag_covers_cell(self.diagnostics[d], row, col):
+            if not _diag_covers_byte(self.diagnostics[d], row, col):
                 continue
             if best < 0 or self.diagnostics[d].severity \
                     < self.diagnostics[best].severity:
