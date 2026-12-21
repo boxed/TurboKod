@@ -3603,8 +3603,8 @@ def _is_ancestor_of_main(dir: String, branch: String) raises -> Bool:
 def test_branch_is_merged_reads_the_main_line() raises:
     """``branch_is_merged`` is what decides whether ``d`` needs a
     confirmation, so its three "be careful" answers matter as much as the
-    happy path: the main branch itself, a repo with no main/master, and a
-    non-repo all report False."""
+    happy path: the main branch itself, a non-repo and an unknown branch
+    all report False."""
     var dir = _init_repo_with_branches()
     assert_equal(main_line_branch(dir), String("main"))
     assert_true(branch_is_merged(dir, String("merged-x")))
