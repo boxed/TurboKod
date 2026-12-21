@@ -578,11 +578,12 @@ struct HighlightCache(Copyable, Movable):
     ``GrammarRegistry`` carries the actual loaded grammars and is
     owned at a higher layer (``Desktop``).
 
-    ``ext`` records the extension the cached state was produced
+    ``grammar_key`` records the registry key (the extension, or a
+    project override's language id) the cached state was produced
     against — when it changes (file_path swap), the per-line state
     is invalidated and the next refresh does a full retokenize.
     """
-    var ext: String
+    var grammar_key: String
     var highlights: HighlightList
     var lent_len: Int
     """``sync_highlights``: ``>= 0`` while the caller's list *is* the
@@ -615,7 +616,7 @@ struct HighlightCache(Copyable, Movable):
     var marker_lines: Int
 
     def __init__(out self):
-        self.ext = String("")
+        self.grammar_key = String("")
         self.highlights = HighlightList()
         self.lent_len = -1
         self.post_stacks = List[Int32]()
@@ -706,9 +707,9 @@ def sync_highlights(
         return
     _track_marker_rows(cache, lines, first, dirty_max_row)
     if len(cache.marker_rows) > 0 or _is_markdown_ext(ext) \
-            or starts_with(cache.ext, String("django")):
+            or starts_with(cache.grammar_key, String("django")):
         hls = cache.highlights.copy()
-        _apply_overlays(ext, cache.ext, lines, hls, registry)
+        _apply_overlays(ext, cache.grammar_key, lines, hls, registry)
         # "May apply" is a guess from the text: a file that only mentions
         # ``language=`` (in a comment, or naming a language with no
         # grammar) comes back unchanged, and is lent like any other rather
@@ -848,10 +849,10 @@ def highlight_incremental(
     var fb = _grammar_pass(ext, lines, dirty_row, registry, cache, dirty_max_row)
     if fb:
         return fb.take().to_list()
-    if not _overlays_may_apply(ext, cache.ext, lines):
+    if not _overlays_may_apply(ext, cache.grammar_key, lines):
         return cache.highlights.to_list()
     var out = cache.highlights.copy()
-    _apply_overlays(ext, cache.ext, lines, out, registry)
+    _apply_overlays(ext, cache.grammar_key, lines, out, registry)
     return out.to_list()
 
 
@@ -921,9 +922,9 @@ def _grammar_pass(
 
     # Per-Editor state: invalidate when the cache key changes (either
     # the extension itself moved or the project's override map did).
-    if cache.ext != cache_key:
+    if cache.grammar_key != cache_key:
         cache.invalidate()
-        cache.ext = cache_key
+        cache.grammar_key = cache_key
 
     # Bring the cache in line with the buffer, then tokenize from where it
     # stops being right. Three cases for the first half:
