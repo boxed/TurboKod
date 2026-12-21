@@ -145,7 +145,7 @@ def test_fill_dialog_refuses_a_bad_number_with_a_message() raises:
 
 def test_breakpoint_dialog_end_to_end_through_the_grid() raises:
     var d = Desktop()
-    d.breakpoint_menu.open(
+    d.breakpoint_dialog.open(
         String("/p/a.py"), 9, True, String(""), String(""),
         [String("/p/b.py:3")],
     )
@@ -158,8 +158,8 @@ def test_breakpoint_dialog_end_to_end_through_the_grid() raises:
     _ = d.handle_event(Event.key_event(KEY_TAB), _SCREEN)
     assert_equal(d.ui_grids[len(d.ui_grids) - 1].focus_key, String("condition"))
     _ = d.handle_event(Event.key_event(UInt32(ord("x"))), _SCREEN)
-    assert_equal(d.breakpoint_menu.condition, String("x"))
-    assert_equal(d.breakpoint_menu.result().condition, String("x"))
+    assert_equal(d.breakpoint_dialog.condition, String("x"))
+    assert_equal(d.breakpoint_dialog.result().condition, String("x"))
 
 
 

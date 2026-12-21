@@ -222,7 +222,7 @@ from .project_on_save import (
     load_project_on_save, on_save_equal, write_project_on_save,
 )
 from .breakpoint_dialog import (
-    BP_ERR_DISABLE, BP_ERR_TRY, BreakpointConditionErrorDialog, BreakpointMenu,
+    BP_ERR_DISABLE, BP_ERR_TRY, BreakpointConditionErrorDialog, BreakpointDialog,
 )
 from .confirm_dialog import ConfirmDialog
 from .message_request_dialog import MessageRequestDialog
@@ -1747,7 +1747,7 @@ struct Desktop(Movable):
     # confirms with OK. Same modality story as ``git_gutter_menu``: it
     # opens contextually over the gutter, eats every event until
     # resolved.
-    var breakpoint_menu: BreakpointMenu
+    var breakpoint_dialog: BreakpointDialog
     # Surfaced when the adapter rejects a BP condition (debugpy reports
     # ``verified=false`` + a parse-error message). The user sees the
     # error, edits the condition, and clicks Try / Disable / Cancel.
@@ -2429,7 +2429,7 @@ struct Desktop(Movable):
         self._subdued_key = 0
         self._dap_status_key = 0
         self.lsp_status_menu = AnchoredMenu()
-        self.breakpoint_menu = BreakpointMenu()
+        self.breakpoint_dialog = BreakpointDialog()
         self.breakpoint_error = BreakpointConditionErrorDialog()
         self.fill_dialog = FillDialog()
         self.find_dialog = FindDialog()
@@ -3075,7 +3075,7 @@ struct Desktop(Movable):
                 or self.editor_context_menu.active \
                 or self.tab_context_menu.active \
                 or self.lsp_status_menu.active \
-                or self.breakpoint_menu.active \
+                or self.breakpoint_dialog.active \
                 or self.breakpoint_error.active or self.fill_dialog.active \
                 or self.new_task_dialog.active \
                 or self.find_dialog.active \
@@ -10450,7 +10450,7 @@ struct Desktop(Movable):
         conditional entries (Find / Replace, Settings, review, the git
         window) on top."""
         return self.spell_menu.active or self.breakpoint_error.active \
-            or self.breakpoint_menu.active or self.fill_dialog.active \
+            or self.breakpoint_dialog.active or self.fill_dialog.active \
             or self.new_task_dialog.active \
             or self.names_review.active \
             or self.spelling_dialog.active \
@@ -10956,7 +10956,7 @@ struct Desktop(Movable):
                 out.append(String("action_editor"))
         if self.breakpoint_error.active:
             out.append(String("breakpoint_error"))
-        elif self.breakpoint_menu.active:
+        elif self.breakpoint_dialog.active:
             out.append(String("breakpoint"))
         elif self.fill_dialog.active:
             out.append(String("fill"))
@@ -11015,7 +11015,7 @@ struct Desktop(Movable):
         if name == String("breakpoint_error"):
             return self.breakpoint_error.ui()
         if name == String("breakpoint"):
-            return self.breakpoint_menu.ui()
+            return self.breakpoint_dialog.ui()
         if name == String("new_task"):
             return self.new_task_dialog.ui()
         return self.fill_dialog.ui()
@@ -11041,7 +11041,7 @@ struct Desktop(Movable):
         elif name == String("breakpoint_error"):
             apply_ui_events(self.breakpoint_error, events)
         elif name == String("breakpoint"):
-            apply_ui_events(self.breakpoint_menu, events)
+            apply_ui_events(self.breakpoint_dialog, events)
         elif name == String("fill"):
             apply_ui_events(self.fill_dialog, events)
         elif name == String("new_task"):
@@ -11068,8 +11068,8 @@ struct Desktop(Movable):
                 self.project_settings.close()
         elif name == String("breakpoint_error") and self.breakpoint_error.submitted:
             self._on_breakpoint_error_submit()
-        elif name == String("breakpoint") and self.breakpoint_menu.submitted:
-            self._on_breakpoint_menu_submit()
+        elif name == String("breakpoint") and self.breakpoint_dialog.submitted:
+            self._on_breakpoint_dialog_submit()
         elif name == String("fill") and self.fill_dialog.submitted:
             self._on_fill_dialog_submit()
         elif name == String("new_task") and self.new_task_dialog.submitted:
@@ -19778,7 +19778,7 @@ struct Desktop(Movable):
                 Optional[GutterMenuRequest](
                     GutterMenuRequest(row, anchor.x, anchor.y),
                 )
-            self._maybe_open_breakpoint_menu()
+            self._maybe_open_breakpoint_dialog()
 
     def _maybe_open_context_menu(mut self):
         """Drain ``Editor.consume_context_menu_request`` on the focused
@@ -20163,7 +20163,7 @@ struct Desktop(Movable):
         self._restart_lsp_at(lsp_idx, argv)
         self._say(String("LSP[") + lang + String("]: restarting…"))
 
-    def _maybe_open_breakpoint_menu(mut self):
+    def _maybe_open_breakpoint_dialog(mut self):
         """Drain ``Editor.consume_breakpoint_menu`` on every editor
         window. Right-clicking a BP dot in the gutter sets the request;
         we look up the BP's current state in the DAP manager and open
@@ -20187,7 +20187,7 @@ struct Desktop(Movable):
             var cond = self.dap.breakpoint_condition(path, req.row)
             var wait_for = self.dap.breakpoint_wait_for(path, req.row)
             var options = self._wait_for_options_excluding(path, req.row)
-            self.breakpoint_menu.open(
+            self.breakpoint_dialog.open(
                 path, req.row, enabled, cond, wait_for, options^,
             )
 
@@ -20241,16 +20241,16 @@ struct Desktop(Movable):
                 self.windows.windows[idx].editor_view(),
             )
 
-    def _on_breakpoint_menu_submit(mut self):
+    def _on_breakpoint_dialog_submit(mut self):
         """Apply the right-click dialog's result, then close. The user
         may have toggled enabled, edited the condition, changed the
         wait-for trigger, or any combination — push each change
         separately so a path that's already correct skips the
         round-trip."""
-        var r = self.breakpoint_menu.result()
-        var path = self.breakpoint_menu.path
-        var line = self.breakpoint_menu.line
-        self.breakpoint_menu.close()
+        var r = self.breakpoint_dialog.result()
+        var path = self.breakpoint_dialog.path
+        var line = self.breakpoint_dialog.line
+        self.breakpoint_dialog.close()
         if not r.confirmed:
             return
         var cur_en = self.dap.breakpoint_enabled(path, line)

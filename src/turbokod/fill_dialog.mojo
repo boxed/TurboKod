@@ -8,7 +8,7 @@ caret. The dialog owns no editor state — the host queries
 per-caret string list, then routes it to the focused editor's
 ``apply_fill_strings``.
 
-Follows the same dialog conventions as ``BreakpointMenu``:
+Follows the same dialog conventions as ``BreakpointDialog``:
 ``LIGHT_GRAY`` body, ``ShadowButton`` for actions, a ``FocusGroup``
 that ``Tab`` walks, and Esc to cancel.
 """

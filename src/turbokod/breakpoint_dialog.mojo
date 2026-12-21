@@ -2,7 +2,7 @@
 
 Two modal dialogs hang off the right-click on a breakpoint dot:
 
-* ``BreakpointMenu`` — the "edit this breakpoint" dialog: an enable
+* ``BreakpointDialog`` — the "edit this breakpoint" dialog: an enable
   checkbox, the breakpoint it waits for, and a condition expression.
 * ``BreakpointConditionErrorDialog`` — opened when the adapter rejects
   the condition (debugpy reports ``verified=false`` with a message):
@@ -35,8 +35,8 @@ comptime _LOCATION_COLUMNS = 40
 
 
 @fieldwise_init
-struct BreakpointMenuResult(ImplicitlyCopyable, Movable):
-    """Captured outcome of a closed ``BreakpointMenu``. ``confirmed`` is
+struct BreakpointDialogResult(ImplicitlyCopyable, Movable):
+    """Captured outcome of a closed ``BreakpointDialog``. ``confirmed`` is
     True iff the user pressed OK; otherwise ``enabled`` / ``condition``
     / ``wait_for`` are unchanged from what the dialog opened with and
     the host should skip the apply step.
@@ -59,7 +59,7 @@ def _location(path: String, line: Int) -> String:
     return loc^
 
 
-struct BreakpointMenu(Movable, UIDialog):
+struct BreakpointDialog(Movable, UIDialog):
     var active: Bool
     var submitted: Bool
     var path: String
@@ -94,7 +94,7 @@ struct BreakpointMenu(Movable, UIDialog):
         ``(none)`` prefix) — the dialog adds the sentinel itself. A
         ``wait_for`` naming a since-deleted breakpoint is kept as an extra
         option rather than silently snapping to ``(none)``."""
-        self = BreakpointMenu()
+        self = BreakpointDialog()
         self.active = True
         self.path = path^
         self.line = line
@@ -116,15 +116,15 @@ struct BreakpointMenu(Movable, UIDialog):
             self.wait_for_index = found
 
     def close(mut self):
-        self = BreakpointMenu()
+        self = BreakpointDialog()
 
-    def result(self) -> BreakpointMenuResult:
+    def result(self) -> BreakpointDialogResult:
         """Captured state at submit time. Caller pulls this *before*
         calling ``close``."""
         var w = String("")
         if self.wait_for_index > 0 and self.wait_for_index < len(self.wait_for_options):
             w = self.wait_for_options[self.wait_for_index]
-        return BreakpointMenuResult(
+        return BreakpointDialogResult(
             self._confirmed, self.enabled, self.condition, w,
         )
 
