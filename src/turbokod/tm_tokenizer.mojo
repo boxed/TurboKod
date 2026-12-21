@@ -725,22 +725,20 @@ def _process_while_frames(
 ) -> Int:
     """Run the ``while``-rule check at the start of each line.
 
-    Walks the top of the stack looking at consecutive
-    ``BEGIN_WHILE`` frames (counted from the bottom up to the top).
-    For each one:
+    Checks every ``BEGIN_WHILE`` frame from the bottom of the stack
+    up; frames of other kinds are stepped over. For each one:
 
     * If its ``while`` regex matches at the current position, emit
       the matched bytes with the frame's outer scope (and any
       ``whileCaptures`` overlays — stored in ``end_captures``),
       advance ``pos`` past the match, and move to the next frame
       above it.
-    * If it doesn't match, pop the frame silently and every
-      ``BEGIN_WHILE`` above it — TextMate's rule is that once a
+    * If it doesn't match, pop that frame silently and every frame
+      above it, whatever their kind — TextMate's rule is that once a
       while-scope falls out, all of its descendants do too. No
       end-scope highlights get emitted.
 
-    Stops at the first non-``BEGIN_WHILE`` frame from the bottom or
-    when the stack empties. Returns the new ``pos``."""
+    Returns the new ``pos``."""
     var pos = pos_in
     # Find the lowest BEGIN_WHILE frame (bottom-most). Skip any
     # BEGIN_END frames below it — they aren't gated by line starts.
