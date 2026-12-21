@@ -818,7 +818,9 @@ def which(name: String) -> String:
     """Locate ``name`` on ``$PATH`` and return its absolute path, or "".
 
     Walks ``PATH`` left-to-right, joins each entry with ``name``, and
-    checks for an executable file via ``access(F_OK)`` + ``stat``. We
+    checks that it exists via ``access(F_OK)`` (existence only: no
+    executable bit is tested, ``posix_spawnp`` fails later if it isn't
+    one). We
     don't shell out to ``which``: that would be a circular dependency
     when we're trying to discover whether a binary exists at all.
     """
