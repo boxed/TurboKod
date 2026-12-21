@@ -494,13 +494,12 @@ def test_lsp_parse_code_action_result_keeps_command_only_actions() raises:
     ))
     var actions = _parse_code_action_result(v)
     # The bare command (no title) is dropped; the command-only action
-    # (title but no edit) is kept with an empty file_edits list so the
-    # caller can detect + skip; the literal CodeAction is fully parsed.
+    # (title but no edit) is kept with an empty file_edits list and its
+    # command, which the host runs via workspace/executeCommand; the
+    # literal CodeAction is fully parsed.
     assert_equal(len(actions), 2)
     assert_equal(actions[0].title, String("Run code fix"))
     assert_equal(len(actions[0].file_edits), 0)
-    # The command-only action now carries its command id (run via
-    # workspace/executeCommand).
     assert_equal(actions[0].command, String("server.fix"))
     assert_equal(actions[1].title, String("Import X"))
     assert_equal(len(actions[1].file_edits), 1)
