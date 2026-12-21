@@ -10258,10 +10258,11 @@ struct Editor(Copyable, Movable):
     def handle_mouse(mut self, event: Event, view: Rect) -> Bool:
         if event.kind != EVENT_MOUSE:
             return False
-        # Bare hover (no button held, motion=True under xterm 1003): the
-        # only thing it currently drives is the right-side minimap
-        # tooltip. Don't touch typing state or selection — the user
-        # hasn't actually clicked.
+        # Bare hover (no button held, motion=True under xterm 1003): it
+        # only drives the hover tooltips (minimap marks, spell /
+        # diagnostic underlines) and the LSP-hover dwell candidate.
+        # Don't touch typing state or selection — the user hasn't
+        # actually clicked.
         if event.button == MOUSE_BUTTON_NONE:
             self._update_minimap_hover(event.pos, view)
             return True
