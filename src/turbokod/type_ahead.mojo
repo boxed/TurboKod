@@ -17,15 +17,14 @@ shared piece is just the buffer and the case-insensitive prefix test.
 
 Two consumption surfaces:
 
-* ``TypeAhead.append`` / ``solo_fallback`` for widgets whose match
-  logic needs custom skip rules (DirBrowser, Dropdown), or whose
-  options aren't already in a flat ``List[String]``.
+* ``type_ahead_pick`` — what every list widget calls (DirBrowser,
+  Dropdown, the menus, the file tree, the grid projector's tables, the
+  git view): one call, the typed character in, the matching row out
+  (-1 for none), no per-site reimplementation of the prefix walk.
 
-* ``type_ahead_pick`` (this module) for widgets that already paint
-  one row per ``List[String]`` entry — the common case for Settings
-  panes, candidate lists, and any new list widget. One call,
-  current-index in / new-index out, no per-site reimplementation
-  of the prefix walk.
+* ``TypeAhead.append`` / ``solo_fallback`` — the two steps it is built
+  from, for a widget whose match logic would need other skip rules
+  (none does today).
 
 Standard usage of the helper::
 
@@ -60,8 +59,8 @@ comptime _SEARCH_RESET_MS: Int = 800
 struct TypeAhead(ImplicitlyCopyable, Movable):
     """Accumulated prefix + last-keystroke timestamp.
 
-    ``buf`` is the public read-state (some callers display it as a
-    HUD overlay). ``last_ms`` is internal — only ``append`` reads it.
+    ``buf`` is the accumulated prefix. ``last_ms`` is internal — only
+    ``append`` reads it.
     """
     var buf: String
     var last_ms: Int
