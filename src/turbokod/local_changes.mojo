@@ -2003,10 +2003,10 @@ struct LocalChanges(Movable):
         return String("Local changes — ") + name
 
     def open(mut self, var root: String):
-        """Populate all three panels synchronously. Diff/branches/log
-        for a real project are sub-millisecond `git` invocations each,
-        and tearing down the modal is the user's "refresh" gesture so a
-        debounced re-run isn't worth the complexity."""
+        """Fill the sidebar (``git status``, branches, the log) synchronously.
+        Diffs are fetched only for the selected file (``_ensure_file_diffs``),
+        and ``tick``'s ``_poll_external_change`` reloads when the repo changes
+        behind the view."""
         # Start from the same clean slate ``close`` leaves behind.
         self.close()
         self.root = root^
