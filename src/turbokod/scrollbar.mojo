@@ -211,14 +211,14 @@ struct VScrollbar(ImplicitlyCopyable, Movable):
 
     def paint(self, mut canvas: Canvas, painter: Painter, attr: Attr):
         """The bar in cells — or, when the host draws framework chrome
-        (``canvas.host_widgets``: the macOS-style and Mac OS 9 looks), a
+        (``canvas.host_draws_chrome``: the macOS-style and Mac OS 9 looks), a
         ``HOST_VSCROLL`` item over blank cells, which keep the mouse, so
         ``hit`` / ``drag_to`` answer as in every other look."""
         var m = self.metrics()
         if not m.present:
             return
         var bar = Rect(self.x, self.top, self.x + self.cells, self.bottom + 1)
-        if canvas.host_widgets and _host_can_draw(canvas, painter, bar):
+        if canvas.host_draws_chrome and _host_can_draw(canvas, painter, bar):
             _blank(canvas, bar, attr)
             var y0 = (self.top - canvas.origin.y + 1 + m.knob_off) * SCALE_ONE
             canvas.add_host_item(HostItem(
@@ -290,7 +290,7 @@ struct HScrollbar(ImplicitlyCopyable, Movable):
         if not m.present:
             return
         var bar = Rect(self.left, self.y, self.right + 1, self.y + self.cells)
-        if canvas.host_widgets and _host_can_draw(canvas, painter, bar):
+        if canvas.host_draws_chrome and _host_can_draw(canvas, painter, bar):
             _blank(canvas, bar, attr)
             var x0 = (self.left - canvas.origin.x + 1 + m.knob_off) * SCALE_ONE
             canvas.add_host_item(HostItem(

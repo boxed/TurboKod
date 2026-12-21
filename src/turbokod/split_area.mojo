@@ -31,7 +31,7 @@ its width when the window grows and the other half takes the difference.
 The divider paints through the palette slots (``PANE_FG`` / ``PANE_BG``,
 ``BORDER_FOCUS`` while dragged) like the rest of a tool pane, so a theme
 retints it. In a look whose host draws framework chrome
-(``Canvas.host_widgets``) it's a ``HostItem`` instead, which the host draws
+(``Canvas.host_draws_chrome``) it's a ``HostItem`` instead, which the host draws
 its own way — a hairline in the macOS-style look, a bevelled Platinum bar
 with a grip in the Mac OS 9 look — over cells that still take the mouse, so
 the drag and the cursor stay the core's. Coordinates are whatever the caller paints in: a view drawing
@@ -166,12 +166,12 @@ struct SplitArea(Copyable, Movable):
     ):
         """The divider in cells, in ``attr`` (its foreground
         ``BORDER_FOCUS`` while dragged), or — when the host draws chrome
-        (``canvas.host_widgets``: the macOS-style and Mac OS 9 looks) — a
+        (``canvas.host_draws_chrome``: the macOS-style and Mac OS 9 looks) — a
         ``HOST_SPLIT`` item over blank cells, which still take the mouse."""
         var r = self.divider_rect()
         if r.is_empty():
             return
-        if canvas.host_widgets:
+        if canvas.host_draws_chrome:
             var blank = Attr(attr.fg, attr.bg)
             for y in range(r.a.y, r.b.y):
                 for x in range(r.a.x, r.b.x):

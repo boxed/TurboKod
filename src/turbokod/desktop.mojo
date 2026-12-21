@@ -4254,7 +4254,7 @@ struct Desktop(Movable):
         var title = self._panel_title(t.kind, t.idx)
         var painter = Painter(t.rect)
         painter.fill(canvas, t.rect, String(" "), Attr(PANE_FG, PANE_BG))
-        if canvas.host_widgets:
+        if canvas.host_draws_chrome:
             canvas.add_host_item(HostItem(
                 HOST_DOCK_TAB,
                 (t.rect.a.x - canvas.origin.x) * SCALE_ONE,
@@ -8109,10 +8109,10 @@ struct Desktop(Movable):
     def frame_canvas(self, cols: Int, rows: Int) -> Canvas:
         """A blank ``cols`` x ``rows`` canvas for one frame, carrying the
         areas' cell sizes so panes lay out their own grids, and whether the
-        host draws framework chrome (``Canvas.host_widgets``)."""
+        host draws framework chrome (``Canvas.host_draws_chrome``)."""
         var canvas = Canvas(cols, rows)
         canvas.area_scale = self.area_scale.copy()
-        canvas.host_widgets = self.host_draws_chrome()
+        canvas.host_draws_chrome = self.host_draws_chrome()
         canvas.scroll_bar_cells = self.scroll_bar_cells()
         return canvas^
 
@@ -8138,7 +8138,7 @@ struct Desktop(Movable):
         for i in range(len(canvas.area_scale)):
             canvas.area_scale[i] = self.area_scale[i] \
                 if area_fonts and i < len(self.area_scale) else SCALE_ONE
-        canvas.host_widgets = self.host_draws_chrome()
+        canvas.host_draws_chrome = self.host_draws_chrome()
         canvas.scroll_bar_cells = self.scroll_bar_cells()
         return canvas^
 

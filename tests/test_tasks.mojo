@@ -191,7 +191,7 @@ def test_tasks_pane_body_is_host_drawn_in_the_native_looks() raises:
     rows.append(_row(String("/b"), True))
     pane.set_rows(rows^)
     var canvas = Canvas(30, 6)
-    canvas.host_widgets = True
+    canvas.host_draws_chrome = True
     pane.paint(canvas, Rect(0, 0, 30, 6))
     assert_equal(len(canvas.host_items), 1)
     assert_equal(canvas.host_items[0].kind, HOST_UI)

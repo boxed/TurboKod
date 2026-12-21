@@ -292,7 +292,7 @@ struct TasksPane(Movable, UIDialog):
         self._bounds = body
         if body.is_empty():
             return
-        if canvas.host_widgets:
+        if canvas.host_draws_chrome:
             # The host draws the body in its look (``HOST_UI``).
             canvas.add_host_item(HostItem(
                 HOST_UI, (body.a.x - canvas.origin.x) * SCALE_ONE,

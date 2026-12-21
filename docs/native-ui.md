@@ -240,7 +240,7 @@ macOS-style overlay scroller down the focused editor's right edge:
 ## Framework chrome and the test results
 
 In this look and the Mac OS 9 one (`Desktop.host_draws_chrome`) every
-surface's canvas has `host_widgets` on, and framework chrome becomes a
+surface's canvas has `host_draws_chrome` on, and framework chrome becomes a
 `HostItem` instead of cells (see CLAUDE.md, "Resizable splits"): every
 `VScrollbar` / `HScrollbar` (`HostScrollBar`, an overlay knob where the
 core's thumb is) and `SplitArea` divider (`SplitDivider`, a separator

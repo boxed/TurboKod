@@ -71,7 +71,7 @@ struct GridFrame(Copyable, ImplicitlyCopyable, Movable):
             area_scale=List[Int](length=2 * FONT_SLOTS, fill=SCALE_ONE),
             sub_grids=List[SubGrid](),
             origin=rect.a,
-            host_widgets=canvas.host_widgets,
+            host_draws_chrome=canvas.host_draws_chrome,
             host_items=List[HostItem](),
             scroll_bar_cells=canvas.scroll_bar_cells,
         )

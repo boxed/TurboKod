@@ -424,7 +424,7 @@ def test_find_results_pane_native_list() raises:
     var pane = FindResultsPane()
     pane.load(matches^, String("hit"), String("/proj"))
     var canvas = Canvas(40, 8)
-    canvas.host_widgets = True
+    canvas.host_draws_chrome = True
     var registry = GrammarRegistry()
     pane.paint(canvas, Rect(0, 0, 40, 8), registry)
     assert_equal(len(canvas.host_items), 1)

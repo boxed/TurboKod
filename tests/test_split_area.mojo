@@ -114,7 +114,7 @@ def test_split_leaves_its_divider_to_a_host_that_draws_chrome() raises:
     var s = SplitArea(500)
     _ = s.layout(Rect(0, 0, 11, 4), True)
     var grid = Canvas(11, 4)
-    grid.host_widgets = True
+    grid.host_draws_chrome = True
     s.paint(grid)
     assert_equal(grid.get(5, 1).glyph, String(" "))
     assert_equal(len(grid.host_items), 1)

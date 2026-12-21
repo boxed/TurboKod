@@ -520,7 +520,7 @@ def test_results_view_leaves_its_regions_to_a_host_that_draws() raises:
     v.report = _sample_report()
     v.host_tag = 3
     var grid = Canvas(80, 12)
-    grid.host_widgets = True
+    grid.host_draws_chrome = True
     v.paint(grid, grid.bounds(), _BG, FONT_TERMINAL, False, True, True, 1)
     var kinds = List[String]()
     for i in range(len(grid.host_items)):

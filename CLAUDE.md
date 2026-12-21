@@ -648,7 +648,7 @@ frontend already turns into its cursor — and `take_changed()` tells the owner
 to remember the new `fraction`. In the macOS-style and Mac OS 9 looks the
 divider — like every `VScrollbar` / `HScrollbar`, so every scroll bar —
 isn't cells (`Desktop.host_draws_chrome`, set on each host surface's canvas
-in `frame_canvas` / `_chrome_canvas`): `Canvas.host_widgets` is on for the docked panes /
+in `frame_canvas` / `_chrome_canvas`): `Canvas.host_draws_chrome` is on for the docked panes /
 panel window, so `paint` adds a `HostItem` (blank cells under it, which keep
 the mouse) that `place_sub_grid` carries out of a sub-grid into screen
 cells, and the host draws it in its look from `tk_desktop_host_items`

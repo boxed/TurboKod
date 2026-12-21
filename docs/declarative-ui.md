@@ -123,7 +123,7 @@ own keys, and implements `UIDialog` for the body:
   margins, the pane's colors, and Esc / Tab left to the pane — and paints
   `form.paint(self.ui(), canvas, body)`; nav keys and mouse events in the
   body go through `form.handle_event` + `apply_ui_events`.
-- With `canvas.host_widgets` on it paints nothing there and adds a
+- With `canvas.host_draws_chrome` on it paints nothing there and adds a
   `HOST_UI` host item over the body instead, tagged with its `PANE_UI_*`.
   The host (`PaneUIHost`, from `pollHostItems`) fetches the tree with
   `tk_desktop_pane_ui` and builds it with the look's projector embedded

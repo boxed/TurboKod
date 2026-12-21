@@ -149,7 +149,7 @@ index)."""
 @fieldwise_init
 struct HostItem(Copyable, Movable):
     """A piece of framework chrome the host draws over the frame in its own
-    look (``Canvas.host_widgets``), instead of the cells. The cells under
+    look (``Canvas.host_draws_chrome``), instead of the cells. The cells under
     it are left blank and still take the mouse — the host's view only
     draws — so behavior is the core's in every look.
 
@@ -204,7 +204,7 @@ struct Canvas(Copyable, Movable):
     """The coordinates of the top-left cell: (0, 0) for a frame. A
     sub-grid's canvas (``GridFrame.begin``) starts at its rect's corner,
     so a view paints it in the coordinates it would paint the screen in."""
-    var host_widgets: Bool
+    var host_draws_chrome: Bool
     """The host draws framework chrome (``HostItem``) in its own look —
     the macOS-style and Mac OS 9 looks. A view whose chrome supports it
     adds an item instead of painting glyphs. A canvas painted to be placed
@@ -230,14 +230,14 @@ struct Canvas(Copyable, Movable):
             self.area_scale.append(SCALE_ONE)
         self.sub_grids = List[SubGrid]()
         self.origin = Point(0, 0)
-        self.host_widgets = False
+        self.host_draws_chrome = False
         self.host_items = List[HostItem]()
         self.scroll_bar_cells = 1
 
     def inherit_chrome(mut self, parent: Canvas):
         """Take ``parent``'s framework-chrome settings, for a canvas painted
         to be placed in it (a sub-grid)."""
-        self.host_widgets = parent.host_widgets
+        self.host_draws_chrome = parent.host_draws_chrome
         self.scroll_bar_cells = parent.scroll_bar_cells
 
     def add_host_item(mut self, var item: HostItem):

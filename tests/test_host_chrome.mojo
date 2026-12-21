@@ -1,4 +1,4 @@
-"""Framework chrome the host draws in its look (``Canvas.host_widgets``,
+"""Framework chrome the host draws in its look (``Canvas.host_draws_chrome``,
 ``HostItem``): scroll bars hand themselves to the host in the macOS-style
 and Mac OS 9 looks, keep their hit-testing, and stay cells anywhere else.
 The split divider's half lives in ``test_split_area.mojo``.
@@ -26,7 +26,7 @@ from support import setup_test_env
 
 def test_vertical_bar_becomes_a_host_item_where_the_host_draws() raises:
     var c = Canvas(20, 12)
-    c.host_widgets = True
+    c.host_draws_chrome = True
     # 100 rows, 10 visible, scrolled to 45: a bar down column 19.
     var bar = VScrollbar(19, 1, 10, 100, 10, 45)
     var attr = Attr(WHITE, BLACK)
@@ -49,7 +49,7 @@ def test_vertical_bar_becomes_a_host_item_where_the_host_draws() raises:
 
 def test_horizontal_bar_becomes_a_host_item() raises:
     var c = Canvas(30, 5)
-    c.host_widgets = True
+    c.host_draws_chrome = True
     var bar = HScrollbar(4, 2, 21, 200, 20, 0)
     bar.paint(c, Painter(c.bounds()), Attr(WHITE, BLACK))
     assert_equal(len(c.host_items), 1)
@@ -67,7 +67,7 @@ def test_bars_stay_cells_without_a_host_or_when_clipped() raises:
     # Half the bar under another window: the host can't draw a part of a
     # bar, so the cells do.
     var c = Canvas(20, 12)
-    c.host_widgets = True
+    c.host_draws_chrome = True
     bar.paint(c, Painter(Rect(0, 0, 20, 6)), Attr(WHITE, BLACK))
     assert_equal(len(c.host_items), 0)
     assert_equal(c.get(19, 1).glyph, String("▲"))
@@ -75,17 +75,17 @@ def test_bars_stay_cells_without_a_host_or_when_clipped() raises:
 
 def test_frame_canvas_hands_chrome_to_the_host_only_in_its_looks() raises:
     var d = Desktop()
-    assert_false(d.frame_canvas(10, 10).host_widgets)
+    assert_false(d.frame_canvas(10, 10).host_draws_chrome)
     # The terminal frontends never own the menu, whatever the setting.
     d.config.platinum_ui = True
-    assert_false(d.frame_canvas(10, 10).host_widgets)
+    assert_false(d.frame_canvas(10, 10).host_draws_chrome)
     d.host_owns_menu = True
-    assert_true(d.frame_canvas(10, 10).host_widgets)
+    assert_true(d.frame_canvas(10, 10).host_draws_chrome)
     d.config.platinum_ui = False
     d.config.native_ui = True
-    assert_true(d.frame_canvas(10, 10).host_widgets)
+    assert_true(d.frame_canvas(10, 10).host_draws_chrome)
     d.config.native_ui = False
-    assert_false(d.frame_canvas(10, 10).host_widgets)
+    assert_false(d.frame_canvas(10, 10).host_draws_chrome)
 
 
 def test_platinum_bars_are_two_cells_and_hit_across_both() raises:
@@ -112,7 +112,7 @@ def test_platinum_bars_are_two_cells_and_hit_across_both() raises:
     var g = Canvas(5, 5)
     g.inherit_chrome(c)
     assert_equal(g.scroll_bar_cells, 2)
-    assert_true(g.host_widgets)
+    assert_true(g.host_draws_chrome)
 
 
 def test_a_reused_frame_canvas_starts_blank() raises:
@@ -124,7 +124,7 @@ def test_a_reused_frame_canvas_starts_blank() raises:
     d.config.native_ui = True
     d.set_area_scale(Int(FONT_TERMINAL), 1500, 2000)
     var c = d.take_frame_canvas(HOST_SURFACE_MAIN, 20, 6, True)
-    assert_true(c.host_widgets)
+    assert_true(c.host_draws_chrome)
     assert_equal(c.scale_of(FONT_TERMINAL)[0], 1500)
     c.font = FONT_TERMINAL
     _ = c.put_text(Point(0, 0), String("dirty"), Attr(WHITE, BLUE), 20)
@@ -138,7 +138,7 @@ def test_a_reused_frame_canvas_starts_blank() raises:
     assert_equal(again.get(0, 0).font, FONT_UI)
     assert_equal(again.font, FONT_UI)
     assert_equal(len(again.host_items), 0)
-    assert_false(again.host_widgets)
+    assert_false(again.host_draws_chrome)
     d.return_frame_canvas(HOST_SURFACE_MAIN, again^)
     var bigger = d.take_frame_canvas(HOST_SURFACE_MAIN, 30, 8, True)
     assert_equal(bigger.width, 30)

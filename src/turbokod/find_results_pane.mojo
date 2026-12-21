@@ -392,7 +392,7 @@ struct FindResultsPane(Movable, UIDialog):
             return
         self._list_top = body.a.y
         self._list_height = body.b.y - body.a.y
-        if canvas.host_widgets:
+        if canvas.host_draws_chrome:
             # The host draws the body in its look (``HOST_UI``).
             canvas.add_host_item(HostItem(
                 HOST_UI, (body.a.x - canvas.origin.x) * SCALE_ONE,

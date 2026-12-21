@@ -35,7 +35,7 @@ font (the test panes': the terminal font, which may have a size of its
 own). Its coordinates are the screen's, but for the detail's, which are
 that grid's (``_detail_frame.map``).
 
-In the macOS-style and Mac OS 9 looks (``Canvas.host_widgets``) the view
+In the macOS-style and Mac OS 9 looks (``Canvas.host_draws_chrome``) the view
 paints only blank cells and leaves itself to the host: three ``HostItem``s
 (``HOST_TEST_HEADER`` / ``_LIST`` / ``_DETAIL``, tagged ``host_tag``) say
 where its regions are, ``native_state`` / ``native_detail`` what's in them
@@ -346,7 +346,7 @@ struct TestResultsView(Copyable, Movable):
         self._exited = exited
         self._exit_code = exit_code
         canvas.fill(area, String(" "), bg)
-        if canvas.host_widgets:
+        if canvas.host_draws_chrome:
             self._paint_for_host(canvas, area)
             return
         var w = area.width()
