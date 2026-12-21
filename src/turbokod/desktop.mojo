@@ -13088,9 +13088,8 @@ struct Desktop(Movable):
 
         Docs installs share the same ``InstallRunner`` slot but go
         through a separate completion path — the dispatch is by
-        whichever ``_*_install_lang`` field was set when the install
-        started (mutually exclusive: only one runner is active at a
-        time, and only one of these fields is non-empty)."""
+        ``_install_kind``, set when the install started (only one
+        runner is active at a time)."""
         var kind = self._install_kind
         if kind == _INSTALL_DOCS:
             self._on_doc_install_complete(result, screen)
