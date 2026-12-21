@@ -1447,8 +1447,8 @@ def test_debug_pane_long_output_line_soft_wraps() raises:
 
 def test_debug_pane_drag_selects_output_text() raises:
     """Dragging across output text marks a selection — verified
-    through ``selected_text``. (A press without a drag is
-    ``test_debug_pane_plain_click_selects_nothing``.)"""
+    through ``selected_text``. A press without a drag has a test of
+    its own, ``test_debug_pane_plain_click_selects_nothing``."""
     var pane = DebugPane()
     pane.visible = True
     pane.set_mode(PANE_MODE_RUN)
