@@ -630,7 +630,7 @@ struct Speller(Movable):
 
 
 def find_misspelled_runs(
-    self_speller: Speller, text: String,
+    speller: Speller, text: String,
 ) -> List[Tuple[Int, Int]]:
     """``(byte_start, byte_end)`` of every misspelled word in ``text``.
 
@@ -645,7 +645,7 @@ def find_misspelled_runs(
     whole. Segments under 4 bytes and all-caps ones (acronyms,
     ``SCREAMING_CASE``) aren't checked."""
     var out = List[Tuple[Int, Int]]()
-    if not self_speller.is_loaded():
+    if not speller.is_loaded():
         return out^
     var b = text.as_bytes()
     var n = len(b)
@@ -667,13 +667,13 @@ def find_misspelled_runs(
                 if prev_start >= 0:
                     if up and not prev_upper:
                         # fooBar: a capital after a lowercase letter.
-                        _check_segment(self_speller, text, seg, j, out)
+                        _check_segment(speller, text, seg, j, out)
                         seg = j
                     elif not up and prev_upper and prev2_upper \
                             and prev_start > seg:
                         # HTTPServer: the last capital of a run starts
                         # the next word.
-                        _check_segment(self_speller, text, seg, prev_start, out)
+                        _check_segment(speller, text, seg, prev_start, out)
                         seg = prev_start
                 prev2_upper = prev_upper
                 prev_upper = up
@@ -684,7 +684,7 @@ def find_misspelled_runs(
                 j += 1
             else:
                 break
-        _check_segment(self_speller, text, seg, j, out)
+        _check_segment(speller, text, seg, j, out)
         i = j
     return out^
 
