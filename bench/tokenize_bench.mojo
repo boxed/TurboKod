@@ -1,8 +1,11 @@
 """How long does a full tokenize of a file take, and did it change?
 
 Opening a file — and any edit that changes a scope from the top (an
-unclosed string or comment) — tokenizes the whole buffer in one go, so
-this is the latency of both. For each file given: the best of ``reps``
+unclosed string or comment) — tokenizes the whole buffer: in one go
+below ``_TOKENIZE_SLICE_MIN_LINES`` lines, in ``_TOKENIZE_SLICE_MS``
+slices across paints above it. So this is that latency for a small
+file and the total work behind the slices for a big one. For each file
+given: the best of ``reps``
 full passes, the highlight count and a checksum over every highlight
 (row, columns and colors), so an optimization can be shown to leave the
 output byte-for-byte alone.
