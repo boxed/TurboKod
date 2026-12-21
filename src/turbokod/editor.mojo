@@ -1798,7 +1798,7 @@ struct Editor(Copyable, Movable):
     # current line with no selection, ``_copy_flash_line`` is the logical
     # line index and ``_copy_flash_start_ms`` the ``monotonic_ms()`` at
     # copy time. ``paint`` overlays that whole line (across all its
-    # soft/smart-wrapped visual rows) with a blinking highlight for
+    # soft/smart-wrapped visual rows) with a solid highlight for
     # ``_COPY_FLASH_DURATION_MS`` so the user sees exactly what was
     # copied. ``-1`` means no flash is pending.
     var _copy_flash_line: Int
