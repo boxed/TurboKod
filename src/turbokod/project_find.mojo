@@ -643,7 +643,7 @@ def paint_match_row(
         # minified JS. Reaching byte 0 within ``avail`` columns means the
         # hit is already on screen and no slide is needed.
         if _back_cells(line_stripped, hit + len(query.as_bytes()), avail) > 0:
-            # Center the hit, keeping start >= 0.
+            # Put the hit a third of the way in, keeping start >= 0.
             start = _back_cells(line_stripped, hit, avail // 3)
     var end = _clip_to_cells(line_stripped, start, avail)
     # Render plain run. ``put_text`` is what gives one cell per
