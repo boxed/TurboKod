@@ -1721,10 +1721,11 @@ struct Desktop(Movable):
     # every tick just to be compared. Debounces the request to once per cursor
     # move so we don't re-query the server every frame.
     var _doc_hl_pos: UInt64
-    # Debounce latch for inlay-hint / code-lens requests: ``(path, linecount)``.
+    # Debounce latch for the document-feature requests (inlay hints, code
+    # lens, document colors, document links): ``(path, linecount)``.
     # Re-requests on focus change or when the line count changes (covers
     # most edits); same-line edits refresh on the next line-count change.
-    var _inlay_key: UInt64
+    var _document_features_key: UInt64
     # Debounce latch for selectionRange requests (``(path, row, col)``).
     var _selrange_pos: UInt64
     # Debounce latch for foldingRange requests (``(path, linecount)``).
@@ -2424,7 +2425,7 @@ struct Desktop(Movable):
         self._pending_resolve_index = -1
         self._pending_resolve_label = String("")
         self._doc_hl_pos = 0
-        self._inlay_key = 0
+        self._document_features_key = 0
         self._selrange_pos = 0
         self._fold_key = 0
         self._lsp_status_key = 0
@@ -13198,12 +13199,12 @@ struct Desktop(Movable):
         # rust-analyzer build finishing, or a dependency resolving, can be
         # never.
         if self.lsp_managers[li].take_document_refresh():
-            self._inlay_key = 0
+            self._document_features_key = 0
         var lc = self.windows.windows[win_idx].editor.buffer.line_count()
         var key = fnv_int(fnv_str(fnv_start(), path), lc)
-        if key == self._inlay_key:
+        if key == self._document_features_key:
             return
-        self._inlay_key = key
+        self._document_features_key = key
         if self.config.lsp_inlay_hints and self.lsp_managers[li] \
                 .server_supports(String("inlayHintProvider")):
             var t1 = self.windows.windows[win_idx].editor.lsp_text()
@@ -15744,7 +15745,7 @@ struct Desktop(Movable):
             self.config.lsp_document_highlight = (
                 self.settings.cfg.lsp_document_highlight
             )
-            # The annotation features below share the ``_inlay_key``
+            # The annotation features below share the ``_document_features_key``
             # debounce and push results into per-editor overlays. Toggling
             # any of them has to take effect live, not on restart:
             #  - turned OFF: clear the stale overlay on every editor (paint
@@ -15773,7 +15774,7 @@ struct Desktop(Movable):
             if inlay_changed or codelens_changed \
                     or colors_changed or links_changed:
                 # Force a re-request next frame (covers every turn-on).
-                self._inlay_key = 0
+                self._document_features_key = 0
                 for wi in range(len(self.windows.windows)):
                     if not self.windows.windows[wi].is_editor:
                         continue
