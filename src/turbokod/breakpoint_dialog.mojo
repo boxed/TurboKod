@@ -67,7 +67,7 @@ struct BreakpointMenu(Movable, UIDialog):
     var enabled: Bool
     var wait_for_options: List[String]
     """``(none)`` then every other breakpoint's key."""
-    var wait_for: Int
+    var wait_for_index: Int
     var condition: String
     var _confirmed: Bool
 
@@ -78,7 +78,7 @@ struct BreakpointMenu(Movable, UIDialog):
         self.line = -1
         self.enabled = True
         self.wait_for_options = [_WAIT_FOR_NONE]
-        self.wait_for = 0
+        self.wait_for_index = 0
         self.condition = String("")
         self._confirmed = False
 
@@ -113,7 +113,7 @@ struct BreakpointMenu(Movable, UIDialog):
             if found < 0:
                 self.wait_for_options.append(wait_for)
                 found = len(self.wait_for_options) - 1
-            self.wait_for = found
+            self.wait_for_index = found
 
     def close(mut self):
         self = BreakpointMenu()
@@ -122,8 +122,8 @@ struct BreakpointMenu(Movable, UIDialog):
         """Captured state at submit time. Caller pulls this *before*
         calling ``close``."""
         var w = String("")
-        if self.wait_for > 0 and self.wait_for < len(self.wait_for_options):
-            w = self.wait_for_options[self.wait_for]
+        if self.wait_for_index > 0 and self.wait_for_index < len(self.wait_for_options):
+            w = self.wait_for_options[self.wait_for_index]
         return BreakpointMenuResult(
             self._confirmed, self.enabled, self.condition, w,
         )
@@ -134,7 +134,7 @@ struct BreakpointMenu(Movable, UIDialog):
             String("enabled"), String("Enabled"), self.enabled,
         )))
         rows.append(ui_row(String("Enable after"), ui_choice(
-            String("wait_for"), self.wait_for_options.copy(), self.wait_for,
+            String("wait_for"), self.wait_for_options.copy(), self.wait_for_index,
         )))
         rows.append(ui_row(String("Condition"), ui_text(
             String("condition"), self.condition, String("always stop"),
@@ -154,7 +154,7 @@ struct BreakpointMenu(Movable, UIDialog):
         if key == String("enabled"):
             self.enabled = ui_bool(value)
         elif key == String("wait_for"):
-            self.wait_for = ui_int(value, self.wait_for)
+            self.wait_for_index = ui_int(value, self.wait_for_index)
         elif key == String("condition"):
             self.condition = value
 
