@@ -15,8 +15,8 @@
 //!
 //! Concurrency: the Mojo side is single-threaded. The child-tracking
 //! registry uses a `Mutex` anyway so accidental concurrent access from
-//! a signal handler (`tk_terminate_all`) is safe; signal handlers
-//! take a `try_lock` so they never deadlock.
+//! the signal handler (`on_signal`) is safe; it goes through
+//! `terminate_all`, which takes a `try_lock` so it never deadlocks.
 
 use std::ffi::{c_char, c_int, c_long, c_uint, c_void, CStr};
 use std::collections::HashMap;
@@ -225,7 +225,8 @@ pub extern "C" fn tk_reraise_quit_signal() {
 
 /// Constructor — runs at library load time. Installs SIGHUP / SIGTERM
 /// handlers so the macOS .app teardown (which delivers SIGHUP via the
-/// PTY hangup) reaps our children.
+/// PTY hangup) SIGTERMs our children (`terminate_all`; nothing waits
+/// for them).
 #[link_section = "__DATA,__mod_init_func"]
 #[used]
 static INSTALL_HANDLERS: extern "C" fn() = {
