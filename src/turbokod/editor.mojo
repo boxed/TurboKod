@@ -9994,38 +9994,38 @@ struct Editor(Copyable, Movable):
         Mirrors ``find_next``: one loop over lines, with
         ``LineSearcher`` picking the SIMD byte scan or libonig per line.
         Neither has a reverse search, so within a line we walk forward
-        keeping the right-most hit that starts at or before the anchor
+        keeping the right-most hit that starts at or before the start
         (``LineSearcher.rsearch``)."""
         if len(needle.as_bytes()) == 0:
             return False
         var searcher = self._search_cache.get(needle, opts)
         if not searcher.usable():
             return False
-        # Anchor: the leftmost end of the current selection / cursor. We
+        # Start: the leftmost end of the current selection / cursor. We
         # subtract one byte so a repeated press steps to the *previous*
         # match instead of re-finding the one already selected.
         var sel = self.selection()
-        var anchor_row = sel[0]
-        var anchor_col = sel[1] - 1
-        # First pass walks rows from anchor_row down to 0 inclusive;
+        var start_row = sel[0]
+        var start_col = sel[1] - 1
+        # First pass walks rows from start_row down to 0 inclusive;
         # second pass wraps and walks from the last row back up to
-        # anchor_row + 1 (so the anchor row's earlier columns get a
+        # start_row + 1 (so the start row's earlier columns get a
         # chance on the first pass, never twice).
         for pass_idx in range(2):
             var r_top: Int
             var r_bot: Int
             if pass_idx == 0:
                 r_top = 0
-                r_bot = anchor_row
+                r_bot = start_row
             else:
-                r_top = anchor_row + 1
+                r_top = start_row + 1
                 r_bot = self.buffer.line_count() - 1
             var r = r_bot
             while r >= r_top:
                 var line = self.buffer.line(r)
                 var limit: Int
-                if pass_idx == 0 and r == anchor_row:
-                    limit = anchor_col
+                if pass_idx == 0 and r == start_row:
+                    limit = start_col
                 else:
                     limit = len(line.as_bytes())
                 var m = searcher.rsearch(line, limit)
