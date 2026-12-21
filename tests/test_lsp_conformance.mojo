@@ -16,7 +16,7 @@ and the malformed payloads real servers emit in practice.
 Two families, both here:
 
 * ``*_spec_shape_*`` — union variants the spec allows for a given result.
-* ``*_malformed_*`` / ``*_adversarial_*`` — nulls, wrong types, missing
+* ``*_adversarial_*`` — nulls, wrong types, missing
   required fields, bad framing. The client must degrade, never crash and
   never corrupt a buffer.
 
@@ -544,7 +544,8 @@ def test_spec_shape_completion_list_and_item_variants() raises:
     assert_true(_contains_label(by_label, String("with_text_edit")))
     assert_true(_contains_label(by_label, String("with_insert_replace")))
     assert_true(_contains_label(by_label, String("needs_import")))
-    # The three edit-bearing variants must all carry a replace range.
+    # The two textEdit variants must carry a replace range; the import
+    # one its additional edit.
     for i in range(len(items)):
         var lab = items[i].label
         if lab == String("with_text_edit") \
@@ -582,9 +583,9 @@ def test_adversarial_wrong_types_degrade_without_crashing() raises:
     m.notify_opened(path, text)
     _pump(m)
 
-    # A well-formed ``range`` is the only hard requirement: four entries
+    # A well-formed ``range`` is the only hard requirement: five entries
     # lack one (null range, no range, no ``end``, and two non-objects) and
-    # are dropped. The fifth has a valid range but no ``message`` — which
+    # are dropped. Another has a valid range but no ``message`` — which
     # the spec requires — and is deliberately *kept* with an empty message,
     # because a squiggle in the right place is more useful than silence
     # even when the server forgot to say why (same reasoning as the

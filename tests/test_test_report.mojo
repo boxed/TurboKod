@@ -863,8 +863,8 @@ def test_native_git_window_reads_the_ops_tests() raises:
 
 def test_test_pane_scrollback_has_a_scroll_bar() raises:
     """The test pane's output reserves the framework scroll bar's column
-    and shows the bar once there's history; a press on its track scrolls
-    the scrollback."""
+    and shows the bar once there's history; a press on its up arrow
+    scrolls the scrollback."""
     var pane = TestPane()
     pane.visible = True
     var panel = Rect(0, 10, 60, 30)

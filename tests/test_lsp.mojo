@@ -239,7 +239,7 @@ def test_uri_to_path_percent_decodes() raises:
         _uri_to_path(String("file:///tmp/my%20dir/a%2Bb.txt")),
         String("/tmp/my dir/a+b.txt"),
     )
-    # UTF-8 bytes (C3 A4 == ä) decode back to the original characters.
+    # UTF-8 bytes (C3 A9 == é) decode back to the original characters.
     assert_equal(
         _uri_to_path(String("file:///tmp/caf%C3%A9.txt")),
         String("/tmp/café.txt"),
@@ -2005,7 +2005,7 @@ def test_install_runner_failure_carries_nonzero_exit() raises:
 
 def test_lsp_initialize_against_mojo_lsp_server() raises:
     """Spawn ``mojo-lsp-server`` and round-trip an ``initialize`` request.
-    Skipped silently if the binary isn't installed."""
+    Fails if the binary isn't installed: it ships in the pixi env."""
     var server = String(".pixi/envs/default/bin/mojo-lsp-server")
     var info = stat_file(server)
     assert_true(info.ok)
