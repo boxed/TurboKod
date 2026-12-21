@@ -9794,12 +9794,6 @@ struct Editor(Copyable, Movable):
         self.move_to(self.selections[0].row, col, False)
         self._buffer_edited(pre_dirty_row)
 
-    # --- turbo-style editor commands --------------------------------------
-
-    def goto_line(mut self, one_based_line: Int):
-        """Move the cursor to the start of ``one_based_line`` (clamped)."""
-        self.move_to(one_based_line - 1, 0, False)
-
     # --- bookmarks --------------------------------------------------------
     #
     # TextPad-style line bookmarks. The flags live on ``TextBuffer`` (see
@@ -9923,6 +9917,12 @@ struct Editor(Copyable, Movable):
         self.clear_diagnostics()
         self._buffer_edited(first)
         return n
+
+    # --- turbo-style editor commands --------------------------------------
+
+    def goto_line(mut self, one_based_line: Int):
+        """Move the cursor to the start of ``one_based_line`` (clamped)."""
+        self.move_to(one_based_line - 1, 0, False)
 
     def selection_is_search_match(
         mut self, needle: String,
