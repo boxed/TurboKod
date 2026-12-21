@@ -509,7 +509,7 @@ struct ProjectFind(Movable):
     def row_hit(self, idx: Int) -> Tuple[String, Int]:
         """Row ``idx``'s displayed text (leading whitespace stripped) and
         the byte offset of the highlighted hit in it, or -1."""
-        var text = _lstrip_tabs(self.matches[idx].line_text)
+        var text = _strip_indent(self.matches[idx].line_text)
         var q = self.query.text
         var hit = find_hit(
             text.as_bytes(), q.as_bytes(), self.opts.whole_word,
@@ -623,7 +623,7 @@ def paint_match_row(
     var line_max = path_x - 1
     if line_max <= line_x:
         return RowTextGeom(String(""), line_x, 0, 0, line_x)
-    var line_stripped = _lstrip_tabs(m.line_text)
+    var line_stripped = _strip_indent(m.line_text)
     var bytes = line_stripped.as_bytes()
     var hit = find_hit(bytes, query.as_bytes(), whole_word) \
         if len(query.as_bytes()) > 0 else -1
@@ -716,7 +716,7 @@ def _back_cells(text: String, from_byte: Int, n_cells: Int) -> Int:
 
     A tab counts as a full ``TAB_WIDTH`` here — its true width depends
     on the absolute column we don't know walking backwards. This only
-    feeds the horizontal-slide heuristic, and ``_lstrip_tabs`` has
+    feeds the horizontal-slide heuristic, and ``_strip_indent`` has
     already removed the leading run, so the imprecision is invisible."""
     var b = text.as_bytes()
     var i = from_byte
@@ -809,10 +809,10 @@ def _split_globs(s: String) -> List[String]:
     return out^
 
 
-def _lstrip_tabs(s: String) -> String:
+def _strip_indent(s: String) -> String:
     """Drop leading whitespace (tabs/spaces) so the first non-blank
     character of the line lines up at the row's left edge — search hits
-    in deeply indented code stay on-container_bounds."""
+    in deeply indented code stay in view."""
     var b = s.as_bytes()
     var i = 0
     while i < len(b) and (b[i] == 0x20 or b[i] == 0x09):
