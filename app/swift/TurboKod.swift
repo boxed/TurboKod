@@ -10334,11 +10334,11 @@ func jsonObject(_ data: Data?) -> [String: Any]? {
 }
 
 /// The view rect of a core item's ``x`` / ``y`` / ``w`` / ``h`` in cells
-/// (``h`` when it has none).
-func cellRect(_ o: [String: Any], h: Int = 0) -> NSRect {
+/// (``defaultHeight`` when it has none).
+func cellRect(_ o: [String: Any], defaultHeight: Int = 0) -> NSRect {
     NSRect(x: CGFloat(o["x"] as? Int ?? 0) * CELL_W, y: CGFloat(o["y"] as? Int ?? 0) * CELL_H,
            width: CGFloat(o["w"] as? Int ?? 0) * CELL_W,
-           height: CGFloat(o["h"] as? Int ?? h) * CELL_H)
+           height: CGFloat(o["h"] as? Int ?? defaultHeight) * CELL_H)
 }
 
 /// Keep one view per keyed entry: make the missing ones, update every one
@@ -11487,7 +11487,7 @@ class PaneHeaderBase: NSView, PaneHeaderView {
         last = d
         kind = p["kind"] as? Int ?? 0
         idx = p["idx"] as? Int ?? 0
-        let f = cellRect(p, h: 1)
+        let f = cellRect(p, defaultHeight: 1)
         if frame != f { frame = f }
         focused = p["focused"] as? Bool ?? false
         apply(p)
