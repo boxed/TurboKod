@@ -243,7 +243,7 @@ def test_claude_detect_finds_marker_inside_ansi_wrapped_line() raises:
     assert_equal(detect_claude_state(lines), CLAUDE_WORKING)
 
 
-def test_claude_state_label_round_trip() raises:
+def test_claude_state_label_names_each_state() raises:
     assert_equal(claude_state_label(CLAUDE_NONE),    String(""))
     assert_equal(claude_state_label(CLAUDE_CLEAN),   String("clean"))
     assert_equal(claude_state_label(CLAUDE_WAITING), String("waiting"))
