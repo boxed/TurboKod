@@ -11,9 +11,9 @@ import UserNotifications
 @MainActor
 final class PushRegistry {
     static let shared = PushRegistry()
-    var device = ""
-    var start = ""
-    var activity = ""
+    var deviceToken = ""
+    var startToken = ""
+    var activityToken = ""
     /// What each Mac (by host id) was last sent, so a change goes out once.
     private var sent: [UUID: [String]] = [:]
 
@@ -34,7 +34,7 @@ final class PushRegistry {
         if #available(iOS 17.2, *) {
             Task {
                 for await data in Activity<ClaudeAttributes>.pushToStartTokenUpdates {
-                    start = data.hex
+                    startToken = data.hex
                     sync()
                 }
             }
@@ -49,14 +49,14 @@ final class PushRegistry {
     private func watch(_ a: Activity<ClaudeAttributes>) {
         Task {
             for await data in a.pushTokenUpdates {
-                activity = data.hex
+                activityToken = data.hex
                 sync()
             }
         }
         Task {
             for await state in a.activityStateUpdates where state == .ended || state == .dismissed {
-                if activity == a.pushToken?.hex || a.pushToken == nil {
-                    activity = ""
+                if activityToken == a.pushToken?.hex || a.pushToken == nil {
+                    activityToken = ""
                     sync()
                 }
             }
@@ -69,12 +69,12 @@ final class PushRegistry {
     }
 
     func send(to c: Connection) async {
-        let tokens = [device, start, activity]
+        let tokens = [deviceToken, startToken, activityToken]
         guard tokens.contains(where: { !$0.isEmpty }), sent[c.host.id] != tokens, let remote = c.remote else { return }
         sent[c.host.id] = tokens
         do {
             _ = try await remote.registerPush([
-                "phone": Self.phone, "device": device, "start": start, "activity": activity,
+                "phone": Self.phone, "device": deviceToken, "start": startToken, "activity": activityToken,
                 "env": Self.env, "topic": Bundle.main.bundleIdentifier ?? "",
             ])
         } catch {
@@ -103,7 +103,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
     func application(_ app: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
         MainActor.assumeIsolated {
-            PushRegistry.shared.device = token.hex
+            PushRegistry.shared.deviceToken = token.hex
             PushRegistry.shared.sync()
         }
     }
