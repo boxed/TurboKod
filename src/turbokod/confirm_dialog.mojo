@@ -64,7 +64,7 @@ struct ConfirmDialog(Movable):
     var _buttons: List[ShadowButton]
     var _keys: List[UInt32]
     """``_keys[i]``: lowercase answer key of ``_buttons[i]`` (0 = none)."""
-    var _destructive: Int
+    var _destructive_index: Int
     """Index of the button painted red, or -1."""
     var _confirm_index: Int
     """The button that sets ``confirmed`` (``open``'s action), or -1."""
@@ -83,7 +83,7 @@ struct ConfirmDialog(Movable):
         self.message = String("")
         self._buttons = List[ShadowButton]()
         self._keys = List[UInt32]()
-        self._destructive = -1
+        self._destructive_index = -1
         self._confirm_index = -1
         self._focus = FocusGroup(0)
         self.labels = List[String]()
@@ -130,7 +130,7 @@ struct ConfirmDialog(Movable):
         self._focus.focus_force(default_index)
         self.labels = labels.copy()
         self.default_index = default_index
-        self._destructive = destructive_index
+        self._destructive_index = destructive_index
         self._confirm_index = -1
         self.message = message^
         self.active = True
@@ -142,7 +142,7 @@ struct ConfirmDialog(Movable):
         self = ConfirmDialog()
 
     def destructive_index(self) -> Int:
-        return self._destructive
+        return self._destructive_index
 
     def answer(mut self, choice: Int):
         """Resolve as if button ``choice`` (or ``CONFIRM_DISMISSED``) was
@@ -208,7 +208,7 @@ struct ConfirmDialog(Movable):
         for i in range(len(self._buttons)):
             var focused = self._focus.is_focused(i)
             var face = button_face(focused)
-            if i == self._destructive:
+            if i == self._destructive_index:
                 face = Attr(YELLOW if focused else WHITE, RED)
             paint_shadow_button(canvas, self._buttons[i], face, LIGHT_GRAY)
 
