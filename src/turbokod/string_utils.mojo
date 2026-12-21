@@ -1043,9 +1043,9 @@ def past_empty_match(text: Span[UInt8, _], at: Int) -> Int:
 
 
 def leading_indent_bytes(line: String) -> Int:
-    """Byte count of leading ASCII spaces and tabs. Each space/tab
-    counts as one byte under the editor's byte-as-cell column model,
-    so the return is also the leading-whitespace cell width. Used by
+    """Byte count of leading ASCII spaces and tabs. A byte count, not a
+    cell width: a tab is one byte but expands to the next ``TAB_WIDTH``
+    stop (use ``cells_between(line, 0, n)`` for cells). Used by
     soft-wrap to compute hanging indent and by the editor's
     smart-indent paths to copy a parent line's indentation."""
     var bytes = line.as_bytes()
