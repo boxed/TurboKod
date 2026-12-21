@@ -420,7 +420,7 @@ def test_editor_find_next_case_insensitive() raises:
     var hit_sensitive = ed.find_next(String("foo"), sensitive)
     assert_true(not hit_sensitive)
     ed.move_to(0, 0, False)
-    # Cc OFF: case-insensitive — should hit "Foo" first, then wrap.
+    # Cc OFF: case-insensitive — hits "FOO" first, then wraps to "Foo".
     var insensitive = SearchOptions(False, False, False)
     var hit_first = ed.find_next(String("foo"), insensitive)
     assert_true(hit_first)

@@ -568,7 +568,7 @@ def test_editor_save_uses_editorconfig_line_endings() raises:
 def test_editor_save_applies_global_transform_defaults() raises:
     """With no editorconfig opinion on trim / final-newline, ``save``
     must fall back to the per-editor global defaults (Settings ▸ Editor).
-    The fixture's ``root = true`` editorconfig sets only ``end_of_line``,
+    The fixture's ``root = true`` editorconfig sets only ``charset``,
     so both transform properties stay unset and the defaults drive."""
     var dir = _temp_path(String("_global_defaults"))
     _ = external_call["mkdir", Int32](
