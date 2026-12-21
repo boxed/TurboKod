@@ -3546,7 +3546,7 @@ struct Editor(Copyable, Movable):
     def _all_carets_inline_safe(
         self, op: Int,
     ) -> Bool:
-        """``op``: 0 = inline insert, 1 = backspace, 2 = delete.
+        """``op``: ``_RUN_INSERT``, ``_RUN_BACKSPACE`` or ``_RUN_DELETE``.
         Returns True iff every caret can perform the op inline without
         crossing a row boundary. A *same-row* selection on a caret
         satisfies the boundary check for backspace / delete — the
@@ -3559,7 +3559,7 @@ struct Editor(Copyable, Movable):
         Used by the keystroke handler to decide whether to take the
         multi-caret fast path or to collapse extras first."""
         var carets = self._all_carets_asc()
-        var any_acts = op == 0
+        var any_acts = op == _RUN_INSERT
         for i in range(len(carets)):
             var c = carets[i]
             if c.row != c.anchor_row:
@@ -3572,9 +3572,9 @@ struct Editor(Copyable, Movable):
             # A bare caret that can't backspace/delete (col 0 / end of
             # row, e.g. a short row in a block selection) is skipped by
             # ``_multi_edit_inline`` rather than aborting the whole edit.
-            if op == 1 and c.col > 0:
+            if op == _RUN_BACKSPACE and c.col > 0:
                 any_acts = True
-            elif op == 2 and c.col < self.buffer.line_length(c.row):
+            elif op == _RUN_DELETE and c.col < self.buffer.line_length(c.row):
                 any_acts = True
         return any_acts
 
@@ -8214,9 +8214,9 @@ struct Editor(Copyable, Movable):
         same row stay aligned to their original bytes.
 
         ``op`` selects the no-selection fallback:
-          * 0 = insert ``text`` (typing / Tab)
-          * 1 = delete one char before the cursor (backspace)
-          * 2 = delete one char after the cursor (forward Delete)
+          * ``_RUN_INSERT``: insert ``text`` (typing / Tab)
+          * ``_RUN_BACKSPACE``: delete one char before the cursor
+          * ``_RUN_DELETE``: delete one char after the cursor
 
         Every caret with a same-row selection has the selection
         replaced by ``text`` regardless of ``op`` — so a backspace /
@@ -8258,17 +8258,17 @@ struct Editor(Copyable, Movable):
                     actual_ec = actual_cur
             else:
                 var line_ro = self.buffer.line(c.row)
-                if (op == 1 and actual_cur <= 0) \
-                        or (op == 2 and actual_cur >= len(line_ro.as_bytes())):
+                if (op == _RUN_BACKSPACE and actual_cur <= 0) \
+                        or (op == _RUN_DELETE and actual_cur >= len(line_ro.as_bytes())):
                     # Nothing to delete for this caret: keep it as is.
                     new_carets.append(
                         Caret(c.row, actual_cur, c.desired_col, c.row, actual_cur),
                     )
                     continue
-                if op == 1:
+                if op == _RUN_BACKSPACE:
                     actual_sc = prev_codepoint_start(line_ro, actual_cur)
                     actual_ec = actual_cur
-                elif op == 2:
+                elif op == _RUN_DELETE:
                     actual_sc = actual_cur
                     actual_ec = utf8_step_forward(line_ro, actual_cur)
                 else:
@@ -9191,16 +9191,16 @@ struct Editor(Copyable, Movable):
             # with nothing, or is mid-line). Cross-row selections and
             # col-0 carets still fall through to single-caret.
             elif self.has_extra_carets() \
-                    and self._all_carets_inline_safe(1):
+                    and self._all_carets_inline_safe(_RUN_BACKSPACE):
                 self._push_undo()
-                self._multi_edit_inline(String(""), 1)
+                self._multi_edit_inline(String(""), _RUN_BACKSPACE)
                 self._buffer_edited(pre_dirty_row_multi, pre_dirty_row_multi_max)
             elif self.has_extra_carets() and self._all_carets_col0():
                 # Every caret sits at column 0: backspace joins each
                 # caret's row into the row above. A run of consecutive
                 # col-0 carets collapses those rows into one line. Lands
                 # here rather than the inline path above because col-0
-                # carets fail _all_carets_inline_safe(1). The highlight
+                # carets fail _all_carets_inline_safe(_RUN_BACKSPACE). The highlight
                 # floor drops one row — the join touches the row above
                 # the topmost caret.
                 self._push_undo()
@@ -9233,9 +9233,9 @@ struct Editor(Copyable, Movable):
             if self.read_only:
                 return True
             if self.has_extra_carets() \
-                    and self._all_carets_inline_safe(2):
+                    and self._all_carets_inline_safe(_RUN_DELETE):
                 self._push_undo()
-                self._multi_edit_inline(String(""), 2)
+                self._multi_edit_inline(String(""), _RUN_DELETE)
                 self._buffer_edited(pre_dirty_row_multi, pre_dirty_row_multi_max)
             else:
                 # Single-caret fallback. As with backspace, push once
@@ -9345,8 +9345,8 @@ struct Editor(Copyable, Movable):
                 self._push_undo()
                 var indent = self.editorconfig.indent_string()
                 if self.has_extra_carets() \
-                        and self._all_carets_inline_safe(0):
-                    self._multi_edit_inline(indent, 0)
+                        and self._all_carets_inline_safe(_RUN_INSERT):
+                    self._multi_edit_inline(indent, _RUN_INSERT)
                 else:
                     # Either single-caret or one of the extras has a
                     # cross-row selection — collapse and fall back.
@@ -9400,9 +9400,9 @@ struct Editor(Copyable, Movable):
             # selection is replaced by the typed char. Cross-row
             # selections on any caret still force a fallback.
             if self.has_extra_carets() \
-                    and self._all_carets_inline_safe(0):
+                    and self._all_carets_inline_safe(_RUN_INSERT):
                 self._push_undo()
-                self._multi_edit_inline(chr(Int(k)), 0)
+                self._multi_edit_inline(chr(Int(k)), _RUN_INSERT)
                 self._typing_active = True
                 self._typing_last_ms = now
                 self._typing_kind = _RUN_INSERT
