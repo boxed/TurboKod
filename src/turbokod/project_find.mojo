@@ -118,12 +118,12 @@ struct ProjectFind(Movable):
     # button or Cmd+Enter). The host polls it the same frame it polls
     # ``submitted``, hands ``matches`` / ``query`` / ``root`` to the pane,
     # and closes the dialog. ``matches`` is left intact for the handoff.
-    var send_to_panel: Bool
+    var panel_requested: Bool
     # Replace-mode output flag: set when the user fires Replace All (the
     # title-bar ``[ Replace All ]`` button or Cmd+Enter). The host polls it
-    # the same frame it polls ``submitted`` / ``send_to_panel``, runs
+    # the same frame it polls ``submitted`` / ``panel_requested``, runs
     # ``replace_in_project`` over ``query`` → ``replace``, and closes the
-    # dialog. Mutually exclusive with ``send_to_panel`` (that's find-mode
+    # dialog. Mutually exclusive with ``panel_requested`` (that's find-mode
     # only).
     var replace_all_requested: Bool
     # The last query per project root, for an open that can't resume
@@ -157,7 +157,7 @@ struct ProjectFind(Movable):
         self._context_highlights = HighlightList()
         self._runner = _RgRunner()
         self._truncated = False
-        self.send_to_panel = False
+        self.panel_requested = False
         self.replace_all_requested = False
 
     def open_replace(
@@ -213,7 +213,7 @@ struct ProjectFind(Movable):
             self._query_dirty_at_ms = 0
             self.active = True
             self.submitted = False
-            self.send_to_panel = False
+            self.panel_requested = False
             self.replace_all_requested = False
             # ``close`` dropped the previewed file; load it again.
             self._refresh_context_for_selection()
@@ -253,7 +253,7 @@ struct ProjectFind(Movable):
         self._truncated = False
         self.active = True
         self.submitted = False
-        self.send_to_panel = False
+        self.panel_requested = False
         self.replace_all_requested = False
 
     def close(mut self):
@@ -265,7 +265,7 @@ struct ProjectFind(Movable):
         self._runner.cancel()
         self.active = False
         self.submitted = False
-        self.send_to_panel = False
+        self.panel_requested = False
         self.replace_all_requested = False
         # Any pending debounce belongs to the just-closed session;
         # the next open decides whether to fire a fresh search.

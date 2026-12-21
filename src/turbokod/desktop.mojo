@@ -11238,7 +11238,7 @@ struct Desktop(Movable):
             self._jump_to(
                 FileLocation(path, line_no - 1, 0), screen,
             )
-        elif self.project_find.send_to_panel:
+        elif self.project_find.panel_requested:
             # Dock the current result set into the persistent pane,
             # close the modal, and hand the pane keyboard focus.
             self.find_results_pane.load(
@@ -11742,7 +11742,7 @@ struct Desktop(Movable):
         if name == String("replace_all") and self.project_find.replace_mode:
             self.project_find.replace_all_requested = True
         elif name == String("send_to_panel"):
-            self.project_find.send_to_panel = True
+            self.project_find.panel_requested = True
         else:
             return
         self._after_project_find(screen)
