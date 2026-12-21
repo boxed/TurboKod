@@ -7145,8 +7145,8 @@ struct Editor(Copyable, Movable):
         var right_gutter = self._right_gutter()
         var text_x0 = view.a.x + total_gutter
         var content_right = view.b.x - right_gutter
-        # The change-bar sits at the git-changes gutter column when present,
-        # otherwise just left of the text.
+        # The change bar sits in the git-changes gutter column; with that
+        # column off, phantom rows get none.
         var g = self._gutters()
         var gc = g.git
         var bar_x = view.a.x + g.git_x()
