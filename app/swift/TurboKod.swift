@@ -14660,7 +14660,7 @@ final class PList: PNode {
 /// its detail in gray; a code view is Monaco on the editor colors, its
 /// marked line framed and revealed at the golden ratio.
 final class PListView: PNode {
-    let rows = PGitRows()
+    let list = PGitRows()
     private var mark = Int.min
     var code: Bool { has(UIFlag.CODE) }
 
@@ -14668,45 +14668,45 @@ final class PListView: PNode {
     override var stretchY: Bool { true }
 
     override func built() {
-        addSubview(rows)
+        addSubview(list)
         if code {
-            rows.font = PlatinumGitView.mono
-            rows.rowH = 16
-            rows.outlineCursor = true
+            list.font = PlatinumGitView.mono
+            list.rowH = 16
+            list.outlineCursor = true
         }
-        rows.multi = has(UIFlag.MULTI)
-        rows.onChoose = { [weak self] r in
+        list.multi = has(UIFlag.MULTI)
+        list.onChoose = { [weak self] r in
             guard let self = self, !self.code else { return }
             self.dlg?.set(self.key, "\(r)")
         }
-        rows.onSelection = { [weak self] a, r, picked in
+        list.onSelection = { [weak self] a, r, picked in
             guard let self = self else { return }
             self.dlg?.set(self.key, ListSelection.encode(anchor: a, row: r, rows: picked))
         }
-        rows.onActivate = { [weak self] _ in
+        list.onActivate = { [weak self] _ in
             guard let self = self, let a = self.node["value"] as? String, !a.isEmpty else { return }
             self.dlg?.act(a)
         }
-        rows.onClick = { [weak self] _ in
+        list.onClick = { [weak self] _ in
             guard let self = self, self.has(UIFlag.CLICK),
                   let a = self.node["value"] as? String, !a.isEmpty else { return }
             self.dlg?.act(a)
         }
-        rows.onScroll = { [weak self] t in
+        list.onScroll = { [weak self] t in
             guard let self = self else { return }
             self.dlg?.set(self.key + "@top", "\(t)")
         }
     }
 
     override func fit() -> NSSize {
-        NSSize(width: 520, height: CGFloat(max(node["h"] as? Int ?? 8, 3)) * rows.rowH + 4)
+        NSSize(width: 520, height: CGFloat(max(node["h"] as? Int ?? 8, 3)) * list.rowH + 4)
     }
 
     override var outset: CGFloat { 1 }
 
     override func place(_ r: NSRect) {
         super.place(r)
-        rows.frame = bounds
+        list.frame = bounds
         layoutColumns()
         revealMark()
     }
@@ -14718,8 +14718,8 @@ final class PListView: PNode {
     /// as its widest text, at most half the list, then the detail.
     private func layoutColumns() {
         let body = bounds.width - 4 - PGitRows.sbW
-        rows.detailX = ListColumns.detailX(primary: primaryW, body: body, inset: 6, gap: 12)
-        rows.needsDisplay = true
+        list.detailX = ListColumns.detailX(primary: primaryW, body: body, inset: 6, gap: 12)
+        list.needsDisplay = true
     }
 
     override func apply(_ n: [String: Any]) {
@@ -14763,24 +14763,24 @@ final class PListView: PNode {
             }
             out[i] = r
         }
-        rows.fill = code ? .rgb(Int(pal[16])) : .white
-        primaryW = code ? 0 : cells.map { Platinum.width(($0.first ?? "").replacingOccurrences(of: "\t", with: "    "), rows.font) }.max() ?? 0
-        rows.rows = out
+        list.fill = code ? .rgb(Int(pal[16])) : .white
+        primaryW = code ? 0 : cells.map { Platinum.width(($0.first ?? "").replacingOccurrences(of: "\t", with: "    "), list.font) }.max() ?? 0
+        list.rows = out
         layoutColumns()
         if code {
             mark = n["n"] as? Int ?? 0
-            rows.selected = mark
+            list.selected = mark
             revealMark()
         } else {
             let p = ListSelection.parse(n["text"] as? String ?? "")
             let sel = p.row
-            if rows.multi {
-                rows.marked = Set(p.rows)
-                rows.anchorRow = p.anchor < 0 ? sel : p.anchor
+            if list.multi {
+                list.marked = Set(p.rows)
+                list.anchorRow = p.anchor < 0 ? sel : p.anchor
             }
-            if rows.selected != sel {
-                rows.selected = sel
-                rows.reveal(sel)
+            if list.selected != sel {
+                list.selected = sel
+                list.reveal(sel)
             }
         }
     }
@@ -14788,9 +14788,9 @@ final class PListView: PNode {
     /// A code view's new marked line goes to the golden-ratio line.
     private var revealed = Int.min
     private func revealMark() {
-        guard code, mark != revealed, rows.bounds.height > 0 else { return }
+        guard code, mark != revealed, list.bounds.height > 0 else { return }
         revealed = mark
-        rows.scrollTo(mark - rows.page * 38 / 100)
+        list.scrollTo(mark - list.page * 38 / 100)
     }
 }
 
@@ -16382,7 +16382,7 @@ final class PlatinumDialog: NSObject, DeclarativeSurface, NSTextFieldDelegate {
         if let t = n as? PText, t.enabled { return [t.field] }
         if n is PList { return [n] }
         if let t = n as? PTextArea, t.enabled { return [t.text] }
-        if let l = n as? PListView, !l.code { return [l.rows] }
+        if let l = n as? PListView, !l.code { return [l.list] }
         return n.kids.flatMap { focusables($0) }
     }
 
@@ -16540,7 +16540,7 @@ final class PlatinumDialog: NSObject, DeclarativeSurface, NSTextFieldDelegate {
         }
         // A search field's arrows move its list; the typing stays here.
         guard (control.superview as? PText)?.has(UIFlag.NAV) == true,
-              let l = root.flatMap(Self.navList)?.rows else { return false }
+              let l = root.flatMap(Self.navList)?.list else { return false }
         switch sel {
         case #selector(NSResponder.moveUp(_:)): l.move(-1)
         case #selector(NSResponder.moveDown(_:)): l.move(1)
