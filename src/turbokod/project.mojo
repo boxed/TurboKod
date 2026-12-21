@@ -46,8 +46,9 @@ struct GitignorePattern(ImplicitlyCopyable, Movable):
     ``glob`` carries the body of the pattern minus any leading ``!`` (kept as
     ``negate``), leading ``/`` (kept as ``anchored``), and trailing ``/``
     (kept as ``dir_only``). Glob characters supported: ``*`` (any non-slash
-    run, including empty) and ``?`` (any single non-slash byte). Character
-    classes (``[abc]``) and ``**`` aren't recognized — that's a deliberate
+    run, including empty) and ``?`` (any single non-slash byte). A ``**``
+    path component spans any number of components (``_components_match``).
+    Character classes (``[abc]``) aren't recognized — that's a deliberate
     practical subset, not the full git semantics.
     """
     var glob: String
