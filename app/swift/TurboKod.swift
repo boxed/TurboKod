@@ -18086,10 +18086,10 @@ final class ClaudePush {
         return t
     }
 
-    private func send(_ phone: Phone, token device: String, type: String, topic: String, payload: [String: Any]) {
+    private func send(_ phone: Phone, token pushToken: String, type: String, topic: String, payload: [String: Any]) {
         guard let bearer = token(),
               let body = try? JSONSerialization.data(withJSONObject: payload),
-              let url = URL(string: "https://api\(phone.env == "production" ? "" : ".sandbox").push.apple.com/3/device/\(device)")
+              let url = URL(string: "https://api\(phone.env == "production" ? "" : ".sandbox").push.apple.com/3/device/\(pushToken)")
         else { return }
         var r = URLRequest(url: url)
         r.httpMethod = "POST"
