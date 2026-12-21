@@ -11,9 +11,11 @@ so neither pane reimplements it. The wire encodings themselves are Ghostty's
 program enabled.
 
 The owning pane keeps the ``Vt`` and the ``PtyProcess`` (the pty is a
-kernel handle the pane's lifecycle owns); this module's functions take
-the ``Vt`` by borrow and *return* the bytes to send rather than writing
-them, so the pane stays the single writer to its child.
+kernel handle the pane's lifecycle owns). The helpers that deliver input
+take the pane's ``PtyProcess`` and write to it themselves
+(``forward_key_to_pty``, ``paste_to_pty``, ``flush_vt_side_effects``);
+``GridSelection.encode_mouse_forward`` and ``cursor_keys_to_click``
+return the bytes for the pane to write.
 """
 
 from std.collections.list import List
