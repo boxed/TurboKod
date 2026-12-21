@@ -10999,11 +10999,11 @@ struct Editor(Copyable, Movable):
     def max_scroll_y(self, view: Rect) -> Int:
         """Largest valid ``scroll_y`` for ``view``.
 
-        Hard-wrap: simply ``line_count - view.height()`` — one buffer row
+        Not wrapping (``WRAP_NONE``): simply ``line_count - view.height()`` — one buffer row
         per visual row, so the last view-height rows of the buffer sit at
         the bottom.
 
-        Soft-wrap: walk lines from the END of the buffer backwards summing
+        Wrapping (soft or smart): walk lines from the END of the buffer backwards summing
         their visual-row counts. The smallest buffer row whose suffix
         ``[row..end]`` still fits in ``view.height()`` visual rows is the
         max ``scroll_y``. Without this, the buffer-line cap
