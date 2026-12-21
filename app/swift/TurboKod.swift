@@ -737,7 +737,7 @@ final class CellView: NSView {
     // the displayed value. `smoothActive` is true while a precise gesture /
     // momentum is in flight (events drive it); the spring timer drives the
     // post-gesture rubber-band release and stores into the core.
-    private var smoothWinIdx = -1
+    private var smoothWindowIndex = -1
     private var smoothVisualRow: CGFloat = 0
     private var smoothMax = 0
     private var smoothActive = false
@@ -1631,7 +1631,7 @@ final class CellView: NSView {
     /// `sub` + `frac` are in *visual rows*: the overdraw render is shifted up
     /// by `(sub + frac) * CELL_H` and clipped to the interior rect.
     private struct SmoothRegion {
-        var winIdx: Int, x: Int, y: Int, w: Int, h: Int
+        var windowIndex: Int, x: Int, y: Int, w: Int, h: Int
         var sub: Int, frac: CGFloat
         // Sticky-scroll header rows pinned at the interior top, and the
         // right-edge minimap gutter — both fixed (scrollbar-like). The
@@ -1653,7 +1653,7 @@ final class CellView: NSView {
         }
         guard n >= 1 else { return nil }
         return SmoothRegion(
-            winIdx: Int(rec[0]), x: Int(rec[1]), y: Int(rec[2]),
+            windowIndex: Int(rec[0]), x: Int(rec[1]), y: Int(rec[2]),
             w: Int(rec[3]), h: Int(rec[4]), sub: Int(rec[5]),
             frac: CGFloat(rec[6]) / 1000.0, nSticky: Int(rec[7]),
             rightGutter: Int(rec[8]))
@@ -1674,7 +1674,7 @@ final class CellView: NSView {
         let regionRows = r.sub + r.h + 2
         ensureRegionBuf(r.w * regionRows)
         let cells = Int(tk_editor_region_layout(
-            handle, Int64(r.winIdx), Int64(r.w), Int64(regionRows),
+            handle, Int64(r.windowIndex), Int64(r.w), Int64(regionRows),
             Int64(Int(bitPattern: regionBuf)), Int64(r.w * regionRows)))
         // Clip to the scrolling body only — between the fixed regions the
         // main paint owns: below the pinned sticky-scroll band (top) and left
@@ -1806,7 +1806,7 @@ final class CellView: NSView {
     /// the absolute visual-row coordinate (the core maps it to a buffer-line
     /// + sub-row anchor) and request a repaint.
     private func applySmooth() {
-        guard smoothWinIdx >= 0 else { return }
+        guard smoothWindowIndex >= 0 else { return }
         let maxV = CGFloat(smoothMax)
         var displayed = smoothVisualRow
         if smoothVisualRow < 0 {
@@ -1814,7 +1814,7 @@ final class CellView: NSView {
         } else if smoothVisualRow > maxV {
             displayed = maxV + rubberBand(smoothVisualRow - maxV)
         }
-        tk_editor_smooth_set(handle, Int64(smoothWinIdx),
+        tk_editor_smooth_set(handle, Int64(smoothWindowIndex),
                              Int64(cols()), Int64(rows()),
                              Int64(displayed * 1000))
         needsDisplay = true
@@ -2090,7 +2090,7 @@ final class CellView: NSView {
                     // Micro precision: a 1000-step (milli) fraction quantizes
                     // a 10k-row file to ~10-row stops; micro maps at pointer
                     // (sub-pixel on Retina) resolution so the drag glides.
-                    tk_editor_minimap_to(handle, Int64(sr.winIdx),
+                    tk_editor_minimap_to(handle, Int64(sr.windowIndex),
                                          Int64(f * 1_000_000))
                     needsDisplay = true
                     return
@@ -2245,11 +2245,11 @@ final class CellView: NSView {
     private func seedSmooth(_ r: SmoothRegion) {
         var m = [Int32](repeating: 0, count: 2)
         m.withUnsafeMutableBufferPointer { b in
-            _ = tk_editor_smooth_begin(handle, Int64(r.winIdx),
+            _ = tk_editor_smooth_begin(handle, Int64(r.windowIndex),
                 Int64(cols()), Int64(rows()),
                 Int64(Int(bitPattern: b.baseAddress)))
         }
-        smoothWinIdx = r.winIdx
+        smoothWindowIndex = r.windowIndex
         smoothVisualRow = CGFloat(m[0]) / 1000.0
         smoothMax = Int(m[1]) / 1000
     }
@@ -2271,16 +2271,16 @@ final class CellView: NSView {
         // position is the one we last applied, so a running ease keeps its
         // target; anything else (another window, the core scrolled under us)
         // starts over from where the editor really is.
-        let prevWin = smoothWinIdx, prevVisualRow = smoothVisualRow
+        let prevWin = smoothWindowIndex, prevVisualRow = smoothVisualRow
         let wasRunning = springRunning
         seedSmooth(r)
         smoothActive = false
-        if !wasRunning || prevWin != r.winIdx || abs(prevVisualRow - smoothVisualRow) > 0.01 {
+        if !wasRunning || prevWin != r.windowIndex || abs(prevVisualRow - smoothVisualRow) > 0.01 {
             cancelSpring()
             springTarget = smoothVisualRow
         }
         if isScrollDebug {
-            FileHandle.standardError.write("DBGWHEEL win=\(r.winIdx) prevWin=\(prevWin) lines=\(smoothVisualRow) prev=\(prevVisualRow) max=\(smoothMax) target=\(springTarget) running=\(wasRunning) sinceStep=\(CACurrentMediaTime() - springLastStep)\n".data(using: .utf8)!)
+            FileHandle.standardError.write("DBGWHEEL win=\(r.windowIndex) prevWin=\(prevWin) lines=\(smoothVisualRow) prev=\(prevVisualRow) max=\(smoothMax) target=\(springTarget) running=\(wasRunning) sinceStep=\(CACurrentMediaTime() - springLastStep)\n".data(using: .utf8)!)
         }
         // One line per unit of line-based delta (positive = up). The core's
         // old path forced 3 lines a notch; this honors the OS granularity.
@@ -12098,7 +12098,7 @@ final class MenuClosure: NSObject {
 
 final class EditorScroller: NSView {
     private weak var cellView: CellView?
-    private var winIdx = 0
+    private var windowIndex = 0
     private var cur = 0.0, maxv = 0.0, rows = 1.0
     private var lastData = Data()
     private var hovering = false
@@ -12119,7 +12119,7 @@ final class EditorScroller: NSView {
     func update(_ o: [String: Any]) -> Bool {
         guard let data = try? JSONSerialization.data(withJSONObject: o), data != lastData else { return false }
         lastData = data
-        winIdx = o["winIdx"] as? Int ?? 0
+        windowIndex = o["win"] as? Int ?? 0
         cur = Double(o["cur"] as? Int ?? 0) / 1000
         maxv = Double(o["max"] as? Int ?? 0) / 1000
         rows = Double(max(o["h"] as? Int ?? 1, 1))
@@ -12166,7 +12166,7 @@ final class EditorScroller: NSView {
         guard let v = cellView, v.handle != 0 else { return }
         let travel = bounds.height - knob.height - 4
         let frac = travel > 0 ? min(max(y / travel, 0), 1) : 0
-        tk_editor_minimap_to(v.handle, Int64(winIdx), Int64(frac * 1_000_000))
+        tk_editor_minimap_to(v.handle, Int64(windowIndex), Int64(frac * 1_000_000))
         cur = Double(frac) * maxv
         needsDisplay = true
         v.redraw()
@@ -16178,7 +16178,7 @@ final class PlatinumTabStrip: NSView {
 /// the core leaves clear at the editor's right (`Window.gutter`).
 final class PlatinumScroller: NSView {
     private weak var cellView: CellView?
-    private var winIdx = 0
+    private var windowIndex = 0
     /// Position and maximum in visual rows; `page` rows on screen.
     private var cur = 0.0, maxv = 0.0, page = 1.0
     private var lastData = Data()
@@ -16196,7 +16196,7 @@ final class PlatinumScroller: NSView {
     func update(_ o: [String: Any]) -> Bool {
         guard let data = try? JSONSerialization.data(withJSONObject: o), data != lastData else { return false }
         lastData = data
-        win = o["win"] as? Int ?? 0
+        winIdx = o["winIdx"] as? Int ?? 0
         cur = Double(o["cur"] as? Int ?? 0) / 1000
         maxv = Double(o["max"] as? Int ?? 0) / 1000
         page = Double(max(o["h"] as? Int ?? 1, 1))
@@ -16222,7 +16222,7 @@ final class PlatinumScroller: NSView {
     private func go(to v: Double) {
         guard let cv = cellView, cv.handle != 0, maxv > 0 else { return }
         let n = min(max(v, 0), maxv)
-        tk_editor_minimap_to(cv.handle, Int64(winIdx), Int64(n / maxv * 1_000_000))
+        tk_editor_minimap_to(cv.handle, Int64(windowIndex), Int64(n / maxv * 1_000_000))
         cur = n
         display()
         cv.invalidateFrame()
