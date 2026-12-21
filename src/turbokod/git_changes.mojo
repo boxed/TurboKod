@@ -2102,11 +2102,11 @@ def parse_line_history(stdout: String) -> List[LineHistoryEntry]:
 def fetch_branch_log(
     project_root: String, branch: String, limit: Int = 30,
 ) -> String:
-    """Run ``git log -<limit> --no-color <branch>`` and return stdout.
+    """Run ``git log -<limit> --no-color <branch>`` in the short format
+    (``_SHORT_LOG_PRETTY``) and return stdout.
 
-    Used as the right-pane content when a branch is focused. We render
-    the raw ``git log`` output so the user gets author / date / subject
-    in one paint, the same shape they'd see at the shell."""
+    Used as the right-pane content when a branch is focused: sha, date
+    and author on one line, the subject indented under it."""
     if len(project_root.as_bytes()) == 0 or len(branch.as_bytes()) == 0:
         return String("")
     var args = string_list(
