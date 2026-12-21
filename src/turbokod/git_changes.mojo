@@ -741,7 +741,8 @@ struct GitStateMtimes(ImplicitlyCopyable, Movable):
 
 
 def git_state_mtimes(project_root: String) -> GitStateMtimes:
-    """Stat ``.git/HEAD`` and ``.git/index`` and return their mtimes —
+    """Stat ``.git/HEAD``, ``.git/index`` and the HEAD reflog
+    ``.git/logs/HEAD`` (mtime and size) and return their stamps —
     the cheap proxy the desktop polls (~1 Hz) to notice external git
     operations on an open file. Returns zeros for non-repos and for
     ``.git`` entries that are pointer files (submodules / linked
