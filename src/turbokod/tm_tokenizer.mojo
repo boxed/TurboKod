@@ -348,13 +348,12 @@ def _tokenize_line_scan(
     var g_pos: Int = -1
 
     # ``while``-rule prologue: at the start of each new line, every
-    # ``BEGIN_WHILE`` frame on the top of the stack must have its
-    # ``while`` regex match at the current position to stay open.
-    # If it doesn't, the frame closes silently — no end-scope
-    # highlight, no anything. We loop because nested while-frames
-    # all need to be checked top-down. ``BEGIN_END`` frames in
-    # between are left untouched (their lifetime isn't gated on
-    # line starts).
+    # ``BEGIN_WHILE`` frame on the stack must have its ``while`` regex
+    # match at the current position to stay open. If one doesn't, it
+    # closes silently — no end-scope highlight — and every frame above
+    # it goes with it. Frames are checked bottom-up (see
+    # ``_process_while_frames``); a ``BEGIN_END`` frame is never checked
+    # itself (its lifetime isn't gated on line starts).
     pos = _process_while_frames(grammar, line, row, stack, pos, out)
     if pos > 0:
         # The while-prefix counts as a real match for ``\\G`` purposes.
