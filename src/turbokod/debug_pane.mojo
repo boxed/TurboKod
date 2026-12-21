@@ -254,7 +254,7 @@ struct DebugPane(Copyable, Movable):
     """First left-column (Stack) row to paint. Bumped by wheel over
     the stack column or by arrow keys when no right-column rows
     exist."""
-    var right_scroll: Int
+    var right_column_scroll: Int
     """First right-column (Locals/Watches) row to paint. Bumped by
     arrow keys / wheel over the right column."""
 
@@ -375,7 +375,7 @@ struct DebugPane(Copyable, Movable):
             default_attr=Attr(WHITE, PANE_BG), max_lines=_MAX_OUTPUT_LINES,
         )
         self.stack_scroll = 0
-        self.right_scroll = 0
+        self.right_column_scroll = 0
         self.focused = False
         self.pending_frame_id = -1
         self.pending_frame_index = -1
@@ -487,7 +487,7 @@ struct DebugPane(Copyable, Movable):
         self.rows = out^
         self.current_frame_index = current_frame_index
         self.stack_scroll = 0
-        self.right_scroll = 0
+        self.right_column_scroll = 0
 
     def splice_children_at(
         mut self, parent_row: Int, child_depth: Int,
@@ -582,7 +582,7 @@ struct DebugPane(Copyable, Movable):
         self.rows = List[PaneRow]()
         self.current_frame_index = 0
         self.stack_scroll = 0
-        self.right_scroll = 0
+        self.right_column_scroll = 0
         self._left_indices = List[Int]()
         self._right_indices = List[Int]()
 
@@ -1273,12 +1273,12 @@ struct DebugPane(Copyable, Movable):
         )
         var right_p = Painter(self._right_frame.grid)
         var right_visible = self._right_frame.grid.height()
-        if right_visible > len(self._right_indices) - self.right_scroll:
-            right_visible = len(self._right_indices) - self.right_scroll
+        if right_visible > len(self._right_indices) - self.right_column_scroll:
+            right_visible = len(self._right_indices) - self.right_column_scroll
         if right_visible < 0:
             right_visible = 0
         for k in range(right_visible):
-            var ridx = self._right_indices[self.right_scroll + k]
+            var ridx = self._right_indices[self.right_column_scroll + k]
             var r = self.rows[ridx]
             var y = content_top + k
             if r.kind == PANE_ROW_HEADER:
@@ -1448,7 +1448,7 @@ struct DebugPane(Copyable, Movable):
                 if event.pos.x <= self._last_divider_x:
                     self._scroll_stack(delta)
                 else:
-                    self._scroll_right(delta)
+                    self._scroll_right_column(delta)
             return True
         # Left release outside an in-flight drag is just a no-op.
         if event.button == MOUSE_BUTTON_LEFT and not event.pressed:
@@ -1480,7 +1480,7 @@ struct DebugPane(Copyable, Movable):
                     self._on_row_click(self._left_indices[i])
             else:
                 var m = self._right_frame.map(event)
-                var i = self.right_scroll + (m.pos.y - self._last_inspect_y0)
+                var i = self.right_column_scroll + (m.pos.y - self._last_inspect_y0)
                 if i >= 0 and i < len(self._right_indices):
                     self._on_row_click(self._right_indices[i])
         elif event.pos.y >= self.output.last_y0:
@@ -1565,20 +1565,20 @@ struct DebugPane(Copyable, Movable):
         # column rarely needs scrolling and reaches the user via
         # mouse wheel when it does.
         if event.key == KEY_UP:
-            self._scroll_right(-1)
+            self._scroll_right_column(-1)
             return True
         if event.key == KEY_DOWN:
-            self._scroll_right(1)
+            self._scroll_right_column(1)
             return True
         if event.key == KEY_PAGEUP:
-            self._scroll_right(-8)
+            self._scroll_right_column(-8)
             return True
         if event.key == KEY_PAGEDOWN:
-            self._scroll_right(8)
+            self._scroll_right_column(8)
             return True
         if event.key == KEY_HOME:
             self.stack_scroll = 0
-            self.right_scroll = 0
+            self.right_column_scroll = 0
             return True
         if event.key == KEY_END:
             self.output.autoscroll = True
@@ -1624,8 +1624,8 @@ struct DebugPane(Copyable, Movable):
     def _scroll_stack(mut self, delta: Int):
         self.stack_scroll = _scrolled(self.stack_scroll, delta, len(self._left_indices))
 
-    def _scroll_right(mut self, delta: Int):
-        self.right_scroll = _scrolled(self.right_scroll, delta, len(self._right_indices))
+    def _scroll_right_column(mut self, delta: Int):
+        self.right_column_scroll = _scrolled(self.right_column_scroll, delta, len(self._right_indices))
 
     def _compute_columns(mut self):
         """Partition ``rows`` into left (Stack) and right
