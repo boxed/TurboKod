@@ -37,11 +37,11 @@ def test_add_caret_below_then_above() raises:
     ed.add_caret_above()
     assert_equal(ed.caret_count(), 3)
     # ``selections`` is kept in canonical (row, col) order.
-    for i in range(3):
-        assert_equal(ed.selections[i].row, i)
-        assert_equal(ed.selections[i].col, 1)
-        assert_equal(ed.selections[i].anchor_row, i)
-        assert_equal(ed.selections[i].anchor_col, 1)
+    for selection_index in range(3):
+        assert_equal(ed.selections[selection_index].row, selection_index)
+        assert_equal(ed.selections[selection_index].col, 1)
+        assert_equal(ed.selections[selection_index].anchor_row, selection_index)
+        assert_equal(ed.selections[selection_index].anchor_col, 1)
 
 
 def test_add_caret_above_at_row_zero_is_noop() raises:
@@ -70,8 +70,8 @@ def test_movement_applies_to_every_caret() raises:
     _ = ed.handle_key(Event.key_event(KEY_RIGHT, MOD_NONE), view)
     _ = ed.handle_key(Event.key_event(KEY_RIGHT, MOD_NONE), view)
     assert_equal(ed.selections[0].col, 2)
-    for i in range(1, len(ed.selections)):
-        var c = ed.selections[i]
+    for selection_index in range(1, len(ed.selections)):
+        var c = ed.selections[selection_index]
         assert_equal(c.col, 2)
 
 
@@ -246,9 +246,9 @@ def test_alt_tap_converts_multiline_selection_to_block_edit() raises:
     # One caret per selected row, every one on the start column.
     assert_equal(ed.selections[0].col, 1)
     assert_equal(ed.selections[0].row, 0)
-    for i in range(1, len(ed.selections)):
-        assert_equal(ed.selections[i].col, 1)
-        assert_equal(ed.selections[i].row, i)
+    for selection_index in range(1, len(ed.selections)):
+        assert_equal(ed.selections[selection_index].col, 1)
+        assert_equal(ed.selections[selection_index].row, selection_index)
     # The selection collapsed (anchor == cursor).
     assert_false(ed.has_selection())
 
@@ -345,8 +345,8 @@ def test_shift_right_extends_each_selection_on_separate_rows() raises:
     assert_equal(ed.caret_count(), 3)
     assert_equal(ed.selections[0].col, 2)
     assert_equal(ed.selections[0].anchor_col, 0)
-    for i in range(1, len(ed.selections)):
-        var c = ed.selections[i]
+    for selection_index in range(1, len(ed.selections)):
+        var c = ed.selections[selection_index]
         assert_equal(c.col, 2)
         assert_equal(c.anchor_col, 0)
 
@@ -421,8 +421,8 @@ def test_cmd_right_jumps_each_caret_to_line_end() raises:
     per_row.append(-1)
     per_row.append(-1)
     per_row[ed.selections[0].row] = ed.selections[0].col
-    for i in range(1, len(ed.selections)):
-        var c = ed.selections[i]
+    for selection_index in range(1, len(ed.selections)):
+        var c = ed.selections[selection_index]
         per_row[c.row] = c.col
     assert_equal(per_row[0], 2)
     assert_equal(per_row[1], 4)
@@ -450,8 +450,8 @@ def test_cmd_left_smart_home_each_caret() raises:
     per_row.append(-1)
     per_row.append(-1)
     per_row[ed.selections[0].row] = ed.selections[0].col
-    for i in range(1, len(ed.selections)):
-        var c = ed.selections[i]
+    for selection_index in range(1, len(ed.selections)):
+        var c = ed.selections[selection_index]
         per_row[c.row] = c.col
     # Row 0: no indent, cursor was at 4 > 0 (the first-ns), so it
     # lands at 0.

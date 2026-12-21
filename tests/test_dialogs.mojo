@@ -191,8 +191,8 @@ def test_blame_popup_caps_a_long_message() raises:
         1700000000, String("+0000"), String("subject"),
     )
     var long_message = String("")
-    for i in range(40):
-        long_message += String("paragraph ") + String(i) + String("\n")
+    for number in range(40):
+        long_message += String("paragraph ") + String(number) + String("\n")
     p.open(bl, long_message, 0, Point(0, 0))
     assert_equal(len(p.body_rows), 13)
     assert_equal(p.body_rows[12], String("…"))
@@ -327,11 +327,11 @@ def test_find_results_pane_multiselect() raises:
     # ``handle_mouse`` can map a click's y back to a row index (row r is
     # at y == _list_top + r when scroll is 0).
     var matches = List[ProjectMatch]()
-    for i in range(5):
+    for number in range(5):
         matches.append(ProjectMatch(
-            String("/proj/file") + String(i) + String(".txt"),
-            String("file") + String(i) + String(".txt"),
-            i + 1, String("hit ") + String(i),
+            String("/proj/file") + String(number) + String(".txt"),
+            String("file") + String(number) + String(".txt"),
+            number + 1, String("hit ") + String(number),
         ))
     var pane = FindResultsPane()
     pane.load(matches^, String("hit"), String("/proj"))
@@ -415,11 +415,11 @@ def test_find_results_pane_native_list() raises:
     multi-select list (the line, its hit marked, ``path:line``), and the
     list's selection maps onto the pane's cursor and marks."""
     var matches = List[ProjectMatch]()
-    for i in range(4):
+    for number in range(4):
         matches.append(ProjectMatch(
-            String("/proj/f") + String(i) + String(".txt"),
-            String("f") + String(i) + String(".txt"),
-            i + 1, String("\t  a hit ") + String(i),
+            String("/proj/f") + String(number) + String(".txt"),
+            String("f") + String(number) + String(".txt"),
+            number + 1, String("\t  a hit ") + String(number),
         ))
     var pane = FindResultsPane()
     pane.load(matches^, String("hit"), String("/proj"))
@@ -477,15 +477,15 @@ def test_walk_project_files_finds_known_files() raises:
     var saw_test = False
     var saw_excluded_directory = False
     var saw_gitignore = False
-    for i in range(len(paths)):
-        if paths[i].endswith(String("examples/hello.mojo")):
+    for ref path in paths:
+        if path.endswith(String("examples/hello.mojo")):
             saw_hello = True
-        if paths[i].endswith(String("tests/support.mojo")):
+        if path.endswith(String("tests/support.mojo")):
             saw_test = True
-        if paths[i].endswith(String("/.gitignore")):
+        if path.endswith(String("/.gitignore")):
             saw_gitignore = True
-        if String("/.git/") in paths[i] \
-                or String("/.pixi/") in paths[i]:
+        if String("/.git/") in path \
+                or String("/.pixi/") in path:
             saw_excluded_directory = True
     assert_true(saw_hello)
     assert_true(saw_test)
@@ -495,17 +495,17 @@ def test_walk_project_files_finds_known_files() raises:
 
 def _match_keys(matches: List[ProjectMatch]) -> List[String]:
     var out = List[String]()
-    for i in range(len(matches)):
+    for ref found in matches:
         out.append(
-            matches[i].rel + String(":") + String(matches[i].line_no)
-            + String(":") + matches[i].line_text
+            found.rel + String(":") + String(found.line_no)
+            + String(":") + found.line_text
         )
     return out^
 
 
 def _has_key(keys: List[String], key: String) -> Bool:
-    for i in range(len(keys)):
-        if keys[i] == key:
+    for ref current_key in keys:
+        if current_key == key:
             return True
     return False
 
@@ -628,8 +628,8 @@ def test_walk_project_files_respects_gitignore() raises:
 
     var paths = walk_project_files(root)
     var saw_vendored = False
-    for i in range(len(paths)):
-        if String("/vendored/") in paths[i]:
+    for ref path in paths:
+        if String("/vendored/") in path:
             saw_vendored = True
             break
     assert_false(saw_vendored)
@@ -637,8 +637,8 @@ def test_walk_project_files_respects_gitignore() raises:
     # Without gitignore respect, the walk reaches into vendored/.
     var all_paths = walk_project_files(root, respect_gitignore=False)
     var any_vendored = False
-    for i in range(len(all_paths)):
-        if String("/vendored/") in all_paths[i]:
+    for ref path in all_paths:
+        if String("/vendored/") in path:
             any_vendored = True
             break
     assert_true(any_vendored)
@@ -675,10 +675,10 @@ def test_walk_project_files_include_ignored_files_keeps_files_prunes_dirs() rais
     var strict = walk_project_files(root)
     var strict_saw_local = False
     var strict_saw_node = False
-    for i in range(len(strict)):
-        if String("settings_local.py") in strict[i]:
+    for ref highlight in strict:
+        if String("settings_local.py") in highlight:
             strict_saw_local = True
-        if String("/node_modules/") in strict[i]:
+        if String("/node_modules/") in highlight:
             strict_saw_node = True
     assert_false(strict_saw_local)
     assert_false(strict_saw_node)
@@ -688,12 +688,12 @@ def test_walk_project_files_include_ignored_files_keeps_files_prunes_dirs() rais
     var picker_saw_local = False
     var picker_saw_main = False
     var picker_saw_node = False
-    for i in range(len(picker)):
-        if String("settings_local.py") in picker[i]:
+    for ref picker_row in picker:
+        if String("settings_local.py") in picker_row:
             picker_saw_local = True
-        if String("/settings.py") in picker[i]:
+        if String("/settings.py") in picker_row:
             picker_saw_main = True
-        if String("/node_modules/") in picker[i]:
+        if String("/node_modules/") in picker_row:
             picker_saw_node = True
     assert_true(picker_saw_local)
     assert_true(picker_saw_main)
@@ -753,8 +753,8 @@ def test_walk_project_files_git_fast_path_includes_ignored_files() raises:
     # Default strict mode: ignored file hidden, ignored dir pruned.
     var strict = walk_project_files(root)
     var strict_saw_local = False
-    for i in range(len(strict)):
-        if String("settings_local.py") in strict[i]:
+    for ref highlight in strict:
+        if String("settings_local.py") in highlight:
             strict_saw_local = True
     assert_false(strict_saw_local)
 
@@ -763,12 +763,12 @@ def test_walk_project_files_git_fast_path_includes_ignored_files() raises:
     var picker_saw_local = False
     var picker_saw_main = False
     var picker_saw_node = False
-    for i in range(len(picker)):
-        if String("settings_local.py") in picker[i]:
+    for ref picker_row in picker:
+        if String("settings_local.py") in picker_row:
             picker_saw_local = True
-        if String("/settings.py") in picker[i]:
+        if String("/settings.py") in picker_row:
             picker_saw_main = True
-        if String("/node_modules/") in picker[i]:
+        if String("/node_modules/") in picker_row:
             picker_saw_node = True
     assert_true(picker_saw_local)
     assert_true(picker_saw_main)
@@ -801,8 +801,8 @@ def _ui_node(root: UINode, key: String) raises -> UINode:
         var node = stack.pop()
         if node.key == key:
             return node^
-        for i in range(len(node.children)):
-            stack.append(node.children[i].copy())
+        for ref child in node.children:
+            stack.append(child.copy())
     raise Error(String("no UI node keyed ") + key)
 
 
@@ -1003,16 +1003,16 @@ def test_settings_languages_section_seeded() raises:
     s.open(c)
     # ``xyzlang`` should appear in the effective view.
     var found = False
-    for i in range(len(s.languages_view)):
-        if s.languages_view[i].language_id == String("xyzlang"):
+    for ref language in s.languages_view:
+        if language.language_id == String("xyzlang"):
             found = True
             break
     assert_true(found)
     var table = _ui_node(s.ui(), String("languages"))
     var marked = False
-    for i in range(len(table.rows)):
-        if table.rows[i][0] == String("xyzlang *"):
-            assert_equal(table.rows[i][2], String("custom"))
+    for ref row in table.rows:
+        if row[0] == String("xyzlang *"):
+            assert_equal(row[2], String("custom"))
             marked = True
     assert_true(marked)
 
@@ -1135,15 +1135,15 @@ def test_settings_remove_language_override_marks_dirty() raises:
     c.language_servers = overrides^
     s.open(c)
     # Find and select the custom row.
-    for i in range(len(s.languages_view)):
-        if s.languages_view[i].language_id == String("xyzlang"):
-            s.selected_language = i
+    for language_index in range(len(s.languages_view)):
+        if s.languages_view[language_index].language_id == String("xyzlang"):
+            s.selected_language = language_index
             break
     s._remove_language_override()
     assert_true(s.dirty)
     assert_equal(len(s.cfg.language_servers), 0)
-    for i in range(len(s.languages_view)):
-        assert_true(s.languages_view[i].language_id != String("xyzlang"))
+    for ref language in s.languages_view:
+        assert_true(language.language_id != String("xyzlang"))
 
 
 def test_list_box_paint_never_overflows_bounds() raises:
@@ -1215,17 +1215,13 @@ def test_list_box_mouse_wheel_clamps_to_item_count() raises:
     sees an out-of-range index and silently shows nothing."""
     var lb = ListBox()
     var items = List[String]()
-    var i = 0
-    while i < 5:
+    for _ in range(5):
         items.append(String("row"))
-        i += 1
     var bounds = Rect(0, 0, 10, 3)
     # Five wheel-downs on a 3-row view over 5 items: clamp at 2.
     var down = Event.mouse_event(Point(5, 1), MOUSE_WHEEL_DOWN, True, False)
-    i = 0
-    while i < 5:
+    for _ in range(5):
         _ = lb.handle_mouse_press(down, bounds, len(items))
-        i += 1
     assert_equal(lb._scroll, 2)
 
 
@@ -1237,12 +1233,12 @@ def test_settings_languages_list_type_to_jump() raises:
     s.open(TurbokodConfig())
     s.section = SECTION_LANGUAGES
     var expected = -1
-    for i in range(len(s.languages_view)):
-        var lid = s.languages_view[i].language_id
+    for language_index in range(len(s.languages_view)):
+        var lid = s.languages_view[language_index].language_id
         if len(lid.as_bytes()) > 0:
             var first = lid.as_bytes()[0]
             if first == 0x72 or first == 0x52:  # 'r' / 'R'
-                expected = i
+                expected = language_index
                 break
     assert_true(expected >= 0)
     var grid = GridForm()
@@ -1524,9 +1520,9 @@ def test_quick_open_filters_as_you_type() raises:
     assert_true(len(qo.matched) > 0)
     assert_true(len(qo.matched) < initial_count)
     var editor_row = -1
-    for i in range(len(qo.matched)):
-        if qo.entries[qo.matched[i]] == String("src/turbokod/editor.mojo"):
-            editor_row = i
+    for matched_item_index in range(len(qo.matched)):
+        if qo.entries[qo.matched[matched_item_index]] == String("src/turbokod/editor.mojo"):
+            editor_row = matched_item_index
             break
     assert_true(editor_row >= 0)
     # Submitting it gives the absolute path under the root.
@@ -1569,8 +1565,8 @@ def test_quick_open_preserves_query_across_close_and_reopen() raises:
     qo._refilter()
     assert_true(len(qo.matched) > 0)
     var found_editor_module = False
-    for i in range(len(qo.matched)):
-        if qo.entries[qo.matched[i]] == String("src/turbokod/editor.mojo"):
+    for ref matched_item in qo.matched:
+        if qo.entries[matched_item] == String("src/turbokod/editor.mojo"):
             found_editor_module = True
             break
     assert_true(found_editor_module)
@@ -1713,9 +1709,9 @@ def test_file_dialog_selects_a_file() raises:
     dlg.open(String("examples"))
     # Find hello.mojo in the listing and step to it.
     var target = -1
-    for i in range(len(dlg.browser.entries)):
-        if dlg.browser.entries[i] == String("hello.mojo"):
-            target = i
+    for entry_index in range(len(dlg.browser.entries)):
+        if dlg.browser.entries[entry_index] == String("hello.mojo"):
+            target = entry_index
             break
     assert_true(target > 0)
     while dlg.browser.selected < target:
@@ -1744,9 +1740,9 @@ def test_file_dialog_double_click_opens() raises:
     dlg.open(String("examples"))
     # Find hello.mojo, then click it twice.
     var target = -1
-    for i in range(len(dlg.browser.entries)):
-        if dlg.browser.entries[i] == String("hello.mojo"):
-            target = i
+    for entry_index in range(len(dlg.browser.entries)):
+        if dlg.browser.entries[entry_index] == String("hello.mojo"):
+            target = entry_index
             break
     assert_true(target > 0)
     var screen = Rect(0, 0, 80, 24)
@@ -1771,8 +1767,8 @@ def test_file_dialog_wheel_scrolls() raises:
     var dir = _temp_path(String("_fd_wheel"))
     _ = capture_command([String("rm"), String("-rf"), dir])
     _ = capture_command([String("mkdir"), String("-p"), dir])
-    for i in range(30):
-        assert_true(write_file(dir + "/f" + String(i) + ".txt", String("")))
+    for number in range(30):
+        assert_true(write_file(dir + "/f" + String(number) + ".txt", String("")))
     var dlg = FileDialog()
     dlg.open(dir)
     var screen = Rect(0, 0, 80, 24)
@@ -1805,11 +1801,11 @@ def test_file_dialog_directory_mode_picks_current_dir() raises:
     # The repo root has plain files; the dirs-only filter should
     # leave only directories (plus ``..``) in the listing.
     var saw_real_entry = False
-    for i in range(len(dlg.browser.entries)):
-        if dlg.browser.entries[i] == String(".."):
+    for entry_index in range(len(dlg.browser.entries)):
+        if dlg.browser.entries[entry_index] == String(".."):
             continue
         saw_real_entry = True
-        assert_true(dlg.browser.entry_is_dir[i])
+        assert_true(dlg.browser.entry_is_dir[entry_index])
     assert_true(saw_real_entry)
     # Geometry: width=60, height=18, dialog at x=10 / y=3 (centered in
     # 80×24). Buttons row at y=18; " Open Project " is 14-wide, so the
@@ -1857,8 +1853,7 @@ def test_color_convert_roundtrips() raises:
     samples.append((255, 255, 255))
     samples.append((18, 52, 86))
     samples.append((127, 200, 9))
-    for i in range(len(samples)):
-        var c = samples[i]
+    for ref c in samples:
         var s = rgb255_to_srgb(c[0], c[1], c[2])
         var ok = srgb_to_oklab(s[0], s[1], s[2])
         var ok_srgb = oklab_to_srgb(ok[0], ok[1], ok[2])
@@ -2584,9 +2579,9 @@ def _argv_index(argv: List[String], want: String) -> Int:
     """Index of ``want`` in ``argv``, or -1. Position matters for the
     flag/value pairs, so the tests below assert on it rather than just
     membership."""
-    for i in range(len(argv)):
-        if argv[i] == want:
-            return i
+    for argument_index in range(len(argv)):
+        if argv[argument_index] == want:
+            return argument_index
     return -1
 
 

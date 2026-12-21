@@ -56,11 +56,11 @@ def _decode_sgr_mouse(buf: List[UInt8], start: Int, end: Int) -> String:
         return String("")
     var nums = List[Int]()
     var cur = 0
-    var i = start + 3
+    var offset = start + 3
     var has = False
     var final: UInt8 = 0
-    while i < end:
-        var b = buf[i]
+    while offset < end:
+        var b = buf[offset]
         if b >= 0x30 and b <= 0x39:
             cur = cur * 10 + Int(b) - 0x30
             has = True
@@ -72,7 +72,7 @@ def _decode_sgr_mouse(buf: List[UInt8], start: Int, end: Int) -> String:
             break
         else:
             return String("")
-        i += 1
+        offset += 1
     if final == 0 or len(nums) < 3: return String("")
     var raw = nums[0]
     var x = nums[1]
@@ -112,12 +112,12 @@ def _emit_burst(buf: List[UInt8], n: Int):
     """Write one human-readable line per read() burst."""
     var hex_part = String("")
     var asc_part = String("")
-    for i in range(n):
-        if i > 0:
+    for offset in range(n):
+        if offset > 0:
             hex_part = hex_part + String(" ")
             asc_part = asc_part + String(" ")
-        hex_part = hex_part + _hex_byte(buf[i])
-        asc_part = asc_part + _printable(buf[i])
+        hex_part = hex_part + _hex_byte(buf[offset])
+        asc_part = asc_part + _printable(buf[offset])
     write_string(STDOUT_FD, String("[") + String(n) + String("B] ") + hex_part
                             + String("  | ") + asc_part + String("\r\n"))
     # Try to also decode the burst as an SGR mouse report.
@@ -140,8 +140,8 @@ def main() raises:
         write_string(STDOUT_FD, String("tcgetattr failed; not a TTY?\r\n"))
         return
     var raw = alloc_zero_buffer(TERMIOS_SIZE)
-    for i in range(TERMIOS_SIZE):
-        raw[i] = orig[i]
+    for offset in range(TERMIOS_SIZE):
+        raw[offset] = orig[offset]
     cfmakeraw(raw)
     if tcsetattr(STDIN_FD, TCSANOW, raw) != 0:
         write_string(STDOUT_FD, String("tcsetattr failed\r\n"))
@@ -160,12 +160,12 @@ def main() raises:
             if n <= 0:
                 continue
             _emit_burst(buf, n)
-            for i in range(n):
-                if buf[i] == UInt8(ord("q")):
+            for offset in range(n):
+                if buf[offset] == UInt8(ord("q")):
                     quit = True
                     break
                 # Ctrl-C also quits, just in case.
-                if buf[i] == UInt8(0x03):
+                if buf[offset] == UInt8(0x03):
                     quit = True
                     break
     finally:

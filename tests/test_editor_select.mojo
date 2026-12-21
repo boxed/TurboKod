@@ -74,9 +74,9 @@ def test_editor_word_movement_punctuation() raises:
     expected.append(25); expected.append(26); expected.append(29)
     expected.append(38); expected.append(39); expected.append(47)
     expected.append(48); expected.append(49)
-    for i in range(len(expected)):
+    for ref expected_item in expected:
         _ = ed.handle_key(_key(KEY_RIGHT, MOD_CTRL), _VIEW)
-        assert_equal(ed.selections[0].col, expected[i])
+        assert_equal(ed.selections[0].col, expected_item)
     # Ctrl+Left mirrors: stops on the START of each token.
     ed.move_to(0, 13, False)   # start of "name"
     _ = ed.handle_key(_key(KEY_LEFT, MOD_CTRL), _VIEW)
@@ -782,8 +782,8 @@ def test_smart_wrap_lines_breaks_call_one_item_per_line() raises:
     _assert_layout_contiguous(line, layout)
     # Head sits at the original column; items hang at 4 + 4 = 8.
     assert_equal(layout[0].indent_cells, 0)
-    for i in range(1, 5):
-        assert_equal(layout[i].indent_cells, 8)
+    for segment_index in range(1, 5):
+        assert_equal(layout[segment_index].indent_cells, 8)
     var bytes = line.as_bytes()
     # Head ends right after the '(' (so the opener is the head's last cell).
     assert_equal(Int(bytes[layout[0].byte_end - 1]), Int(ord("(")))
@@ -808,8 +808,8 @@ def _rows(line: String, layout: List[VisualLine]) -> List[String]:
 
 
 def _assert_rows(got: List[String], want: List[String]) raises:
-    for i in range(min(len(got), len(want))):
-        assert_equal(got[i], want[i])
+    for got_item_index in range(min(len(got), len(want))):
+        assert_equal(got[got_item_index], want[got_item_index])
     assert_equal(len(got), len(want))
 
 
@@ -932,10 +932,10 @@ def test_smart_wrap_lines_falls_back_to_soft_wrap() raises:
     var smart = smart_wrap_lines(lines, 20, 4)
     var soft = wrap_lines(lines, 20, indent_size=4, word_aware=True)
     assert_equal(len(smart), len(soft))
-    for i in range(len(smart)):
-        assert_equal(smart[i].byte_start, soft[i].byte_start)
-        assert_equal(smart[i].byte_end, soft[i].byte_end)
-        assert_equal(smart[i].indent_cells, soft[i].indent_cells)
+    for highlight_index in range(len(smart)):
+        assert_equal(smart[highlight_index].byte_start, soft[highlight_index].byte_start)
+        assert_equal(smart[highlight_index].byte_end, soft[highlight_index].byte_end)
+        assert_equal(smart[highlight_index].indent_cells, soft[highlight_index].indent_cells)
 
 
 def test_smart_wrap_lines_ignores_commas_in_strings_and_nesting() raises:
@@ -972,9 +972,9 @@ def test_smart_wrap_lines_comment_stops_structural_scan() raises:
     var narrow = smart_wrap_lines(lines, 18, 4, line_comment=String("#"))
     var soft = wrap_lines(lines, 18, indent_size=4, word_aware=True)
     assert_equal(len(narrow), len(soft))
-    for i in range(len(narrow)):
-        assert_equal(narrow[i].byte_start, soft[i].byte_start)
-        assert_equal(narrow[i].byte_end, soft[i].byte_end)
+    for highlight_index in range(len(narrow)):
+        assert_equal(narrow[highlight_index].byte_start, soft[highlight_index].byte_start)
+        assert_equal(narrow[highlight_index].byte_end, soft[highlight_index].byte_end)
 
 
 def _html_rows(line: String, width: Int, threshold: Int = -1) raises -> List[String]:

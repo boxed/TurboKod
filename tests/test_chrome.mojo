@@ -61,8 +61,8 @@ from support import _empty_menu, _key, _SCREEN, _temp_path, setup_test_env
 
 
 def _has_spell_mark(ed: Editor) -> Bool:
-    for i in range(len(ed.spell_lines)):
-        if ed.spell_lines[i]:
+    for ref spell_line in ed.spell_lines:
+        if spell_line:
             return True
     return False
 
@@ -78,13 +78,13 @@ def test_hotkeys_page_is_generated_from_registry() raises:
     var text = d._hotkeys_help_text()
     var documented = 0
     var doc_only_seen = 0
-    for i in range(len(d._hotkeys)):
-        if d._hotkeys[i].doc_only:
+    for ref hotkey in d._hotkeys:
+        if hotkey.doc_only:
             doc_only_seen += 1
-        if len(d._hotkeys[i].help.as_bytes()) == 0:
+        if len(hotkey.help.as_bytes()) == 0:
             continue
         documented += 1
-        assert_true(d._hotkeys[i].help in text)
+        assert_true(hotkey.help in text)
     # Sanity: the registry actually carries documented + doc_only entries
     # (guards against the loop silently doing nothing).
     assert_true(documented > 20)
@@ -95,10 +95,10 @@ def test_hotkeys_page_is_generated_from_registry() raises:
     # the hotkey loop (returns the unhandled forwarding path, not a
     # smart-select). We assert the table contains it as doc_only.
     var found_cmd_up_doc_only = False
-    for i in range(len(d._hotkeys)):
-        if d._hotkeys[i].key == KEY_UP \
-                and d._hotkeys[i].mods == MOD_META \
-                and d._hotkeys[i].doc_only:
+    for ref hotkey in d._hotkeys:
+        if hotkey.key == KEY_UP \
+                and hotkey.mods == MOD_META \
+                and hotkey.doc_only:
             found_cmd_up_doc_only = True
     assert_true(found_cmd_up_doc_only)
 
@@ -275,11 +275,11 @@ def test_menu_layout_pins_file_edit_window_help() raises:
     for _ in range(n):
         var best = -1
         var best_x = 1_000_000
-        for i in range(n):
-            if used[i]: continue
-            if rects[i].a.x < best_x and rects[i].b.x > rects[i].a.x:
-                best_x = rects[i].a.x
-                best = i
+        for used_item_index in range(n):
+            if used[used_item_index]: continue
+            if rects[used_item_index].a.x < best_x and rects[used_item_index].b.x > rects[used_item_index].a.x:
+                best_x = rects[used_item_index].a.x
+                best = used_item_index
         if best < 0: break
         used[best] = True
         sorted_labels.append(bar.menus[best].label)
@@ -430,9 +430,9 @@ def test_menu_items_get_shortcut_text_after_refresh() raises:
     d.menu_bar.add(Menu(String("File"), items^))
     d._refresh_shortcuts()
     var file_idx = -1
-    for i in range(len(d.menu_bar.menus)):
-        if d.menu_bar.menus[i].label == String("File"):
-            file_idx = i
+    for menu_index in range(len(d.menu_bar.menus)):
+        if d.menu_bar.menus[menu_index].label == String("File"):
+            file_idx = menu_index
             break
     assert_true(file_idx >= 0)
     var fm = d.menu_bar.menus[file_idx].copy()
@@ -518,11 +518,11 @@ def test_menu_keyboard_nav_arrows_and_enter() raises:
     _ = d.handle_event(Event.key_event(UInt32(ord("f")), MOD_ALT), _SCREEN)
     var file_idx = -1
     var edit_idx = -1
-    for i in range(len(d.menu_bar.menus)):
-        if d.menu_bar.menus[i].label == String("File"):
-            file_idx = i
-        elif d.menu_bar.menus[i].label == String("Edit"):
-            edit_idx = i
+    for menu_index in range(len(d.menu_bar.menus)):
+        if d.menu_bar.menus[menu_index].label == String("File"):
+            file_idx = menu_index
+        elif d.menu_bar.menus[menu_index].label == String("Edit"):
+            edit_idx = menu_index
     assert_equal(d.menu_bar.open_idx, file_idx)
     assert_equal(d.menu_bar.selected_item, 0)   # New
     # Down skips the separator at index 1 → lands on Quit (index 2).
@@ -568,9 +568,9 @@ def test_esc_prefix_opens_menu_by_mnemonic() raises:
     assert_false(Bool(maybe2))
     assert_true(d.menu_bar.is_open())
     var file_idx = -1
-    for i in range(len(d.menu_bar.menus)):
-        if d.menu_bar.menus[i].label == String("File"):
-            file_idx = i
+    for menu_index in range(len(d.menu_bar.menus)):
+        if d.menu_bar.menus[menu_index].label == String("File"):
+            file_idx = menu_index
     assert_equal(d.menu_bar.open_idx, file_idx)
 
 
@@ -877,8 +877,8 @@ def test_paint_editor_region_does_not_mutate_minimap_spell_state() raises:
     """
     var path = _temp_path(String("_minimap_spell.py"))
     var content = String("# this flarbnik here\n")
-    for i in range(1, 80):
-        content += "x = " + String(i) + "\n"
+    for number in range(1, 80):
+        content += "x = " + String(number) + "\n"
     assert_true(write_file(path, content))
     var d = Desktop()
     var screen = Rect(0, 0, 120, 40)
@@ -893,9 +893,9 @@ def test_paint_editor_region_does_not_mutate_minimap_spell_state() raises:
     d.paint(canvas, screen)
     d.paint(canvas, screen)
     var win = -1
-    for i in range(len(d.windows.windows)):
-        if d.windows.windows[i].is_editor:
-            win = i
+    for window_index in range(len(d.windows.windows)):
+        if d.windows.windows[window_index].is_editor:
+            win = window_index
     assert_true(win >= 0)
     assert_true(_has_spell_mark(d.windows.windows[win].editor))  # mark present
 
@@ -1083,8 +1083,8 @@ def test_terminal_selection_drag_leaves_the_pane_and_scrolls() raises:
     var canvas = Canvas(100, 40)
     d.paint(canvas, screen)
     var text = String("")
-    for i in range(100):
-        text += String("line ") + String(i) + String("\r\n")
+    for number in range(100):
+        text += String("line ") + String(number) + String("\r\n")
     d.terminal_panes[0].vt.feed_string(text)
     d.paint(canvas, screen)
     var rect = d.terminal_pane_rect(screen, 0)
@@ -1112,8 +1112,8 @@ def test_terminal_selection_drag_leaves_the_pane_and_scrolls() raises:
     assert_true(d.terminal_panes[0].has_selection())
     var b = d.terminal_panes[0].selected_text().as_bytes()
     var lines = 0
-    for i in range(len(b)):
-        if b[i] == 0x0A:
+    for ref byte in b:
+        if byte == 0x0A:
             lines += 1
     assert_true(lines > rows)
 
@@ -1868,23 +1868,23 @@ def test_floating_panels_window_has_a_turbo_vision_frame() raises:
 
 def _menu_actions(d: Desktop) -> List[String]:
     var out = List[String]()
-    for i in range(len(d.menu_bar.menus)):
-        for j in range(len(d.menu_bar.menus[i].items)):
-            out.append(d.menu_bar.menus[i].items[j].action)
+    for ref menu in d.menu_bar.menus:
+        for j in range(len(menu.items)):
+            out.append(menu.items[j].action)
     return out^
 
 
 def _menu_labels(d: Desktop) -> List[String]:
     var out = List[String]()
-    for i in range(len(d.menu_bar.menus)):
-        out.append(d.menu_bar.menus[i].label)
+    for ref menu in d.menu_bar.menus:
+        out.append(menu.label)
     return out^
 
 
 def _menu_visible(d: Desktop, label: String) -> Bool:
-    for i in range(len(d.menu_bar.menus)):
-        if d.menu_bar.menus[i].label == label:
-            return d.menu_bar.menus[i].visible
+    for ref menu in d.menu_bar.menus:
+        if menu.label == label:
+            return menu.visible
     return False
 
 

@@ -213,8 +213,8 @@ def test_terminal_selection_follows_text_when_scrolled() raises:
     copied — even once it has scrolled out of the view entirely, and
     copying leaves the view where the user put it."""
     var text = String("")
-    for i in range(60):
-        text += String("line ") + String(i) + String("\r\n")
+    for number in range(60):
+        text += String("line ") + String(number) + String("\r\n")
     var pane = _terminal_pane_with_text(text)
     var panel = Rect(Point(0, 0), Point(80, 25))
     # Triple-click the top visible row.
@@ -246,8 +246,8 @@ def _numbered_pane(lines: Int) -> TerminalPane:
     """A pane that printed ``line 0`` … ``line <lines - 1>``, so most of
     it is scrollback."""
     var text = String("")
-    for i in range(lines):
-        text += String("line ") + String(i) + String("\r\n")
+    for number in range(lines):
+        text += String("line ") + String(number) + String("\r\n")
     return _terminal_pane_with_text(text)
 
 
@@ -290,8 +290,8 @@ def test_terminal_shift_click_extends_past_the_view() raises:
     # its start, the Shift+click the start of the row 36 + rows - 2 up.
     var first = 99 - 36 - (rows - 2)
     var want = String("")
-    for i in range(first, 99):
-        want += String("line ") + String(i) + String("\n")
+    for number in range(first, 99):
+        want += String("line ") + String(number) + String("\n")
     assert_equal(pane.selected_text(), want)
     assert_true(99 - first > rows)
     # A plain click starts over; typing drops the anchor.
@@ -335,8 +335,8 @@ def test_terminal_wheel_mid_drag_grows_the_selection() raises:
         Event.mouse_event(at, MOUSE_BUTTON_LEFT, False, False), panel,
     )
     var want = String("")
-    for i in range(69, 99):
-        want += String("line ") + String(i) + String("\n")
+    for number in range(69, 99):
+        want += String("line ") + String(number) + String("\n")
     assert_equal(pane.selected_text(), want)
 
 
@@ -542,8 +542,8 @@ def test_text_log_incremental_layout_matches_full_rewrap() raises:
     log.paint(canvas, Rect(0, 0, 20, 5))
     var fresh = wrap_lines(log.lines, 20)
     assert_equal(len(log.last_visual), len(fresh))
-    for i in range(len(fresh)):
-        _assert_visual_eq(log.last_visual[i], fresh[i])
+    for fresh_item_index in range(len(fresh)):
+        _assert_visual_eq(log.last_visual[fresh_item_index], fresh[fresh_item_index])
 
 
 def test_text_log_streamed_line_stays_small_while_a_copy_is_alive() raises:
@@ -579,8 +579,8 @@ def test_text_log_incremental_layout_handles_trim() raises:
     assert_equal(len(log.lines), 3)
     var fresh = wrap_lines(log.lines, 20)
     assert_equal(len(log.last_visual), len(fresh))
-    for i in range(len(fresh)):
-        _assert_visual_eq(log.last_visual[i], fresh[i])
+    for fresh_item_index in range(len(fresh)):
+        _assert_visual_eq(log.last_visual[fresh_item_index], fresh[fresh_item_index])
 
 
 def test_text_log_trims_in_batches() raises:
@@ -590,16 +590,16 @@ def test_text_log_trims_in_batches() raises:
     var log = TextLog(default_attr(), max_lines=16)
     var canvas = Canvas(40, 12)
     log.paint(canvas, Rect(0, 0, 20, 5))
-    for i in range(18):
-        log.append(String("line ") + String(i))
+    for number in range(18):
+        log.append(String("line ") + String(number))
     assert_equal(len(log.lines), 18)
     log.append(String("line 18"))
     assert_equal(len(log.lines), 16)
     assert_equal(log.lines[0], String("line 3"))
     var fresh = wrap_lines(log.lines, 20)
     assert_equal(len(log.last_visual), len(fresh))
-    for i in range(len(fresh)):
-        _assert_visual_eq(log.last_visual[i], fresh[i])
+    for fresh_item_index in range(len(fresh)):
+        _assert_visual_eq(log.last_visual[fresh_item_index], fresh[fresh_item_index])
 
 
 def test_text_log_streamed_long_line_wraps_like_a_full_wrap() raises:
@@ -608,13 +608,13 @@ def test_text_log_streamed_long_line_wraps_like_a_full_wrap() raises:
     var log = TextLog(default_attr())
     var canvas = Canvas(40, 12)
     log.paint(canvas, Rect(0, 0, 10, 5))
-    for i in range(40):
-        log.append(String("ab\t") if i % 7 == 0 else String("é."), streaming=True)
+    for number in range(40):
+        log.append(String("ab\t") if number % 7 == 0 else String("é."), streaming=True)
     assert_equal(len(log.lines), 1)
     var fresh = wrap_lines(log.lines, 10)
     assert_equal(len(log.last_visual), len(fresh))
-    for i in range(len(fresh)):
-        _assert_visual_eq(log.last_visual[i], fresh[i])
+    for fresh_item_index in range(len(fresh)):
+        _assert_visual_eq(log.last_visual[fresh_item_index], fresh[fresh_item_index])
 
 
 def test_text_log_full_rewrap_on_width_change() raises:
@@ -632,8 +632,8 @@ def test_text_log_full_rewrap_on_width_change() raises:
     log.paint(canvas, Rect(0, 0, 60, 5))
     var fresh = wrap_lines(log.lines, 60)
     assert_equal(len(log.last_visual), len(fresh))
-    for i in range(len(fresh)):
-        _assert_visual_eq(log.last_visual[i], fresh[i])
+    for fresh_item_index in range(len(fresh)):
+        _assert_visual_eq(log.last_visual[fresh_item_index], fresh[fresh_item_index])
     # Sanity: the wider layout has fewer rows than the narrow one.
     assert_true(len(log.last_visual) < len(first_pass))
 
@@ -694,8 +694,8 @@ def test_text_log_streaming_continuation_keeps_layout_cache() raises:
         log.append(String("."), streaming=True)
     var fresh = wrap_lines(log.lines, 20)
     assert_equal(len(log.last_visual), len(fresh))
-    for i in range(len(fresh)):
-        _assert_visual_eq(log.last_visual[i], fresh[i])
+    for fresh_item_index in range(len(fresh)):
+        _assert_visual_eq(log.last_visual[fresh_item_index], fresh[fresh_item_index])
 
 
 def test_text_log_autoscroll_pins_to_bottom_on_append() raises:
@@ -705,8 +705,8 @@ def test_text_log_autoscroll_pins_to_bottom_on_append() raises:
     var log = TextLog(default_attr())
     var canvas = Canvas(40, 12)
     var view = Rect(0, 0, 20, 5)
-    for i in range(8):
-        log.append(String("row ") + String(i))
+    for number in range(8):
+        log.append(String("row ") + String(number))
     log.paint(canvas, view)
     var before = log.last_first_visual
     # Append more lines and re-paint. With autoscroll on, the visible
@@ -731,8 +731,8 @@ def test_text_log_scroll_stays_in_sync_during_autoscroll() raises:
     var log = TextLog(default_attr())
     var canvas = Canvas(40, 12)
     var view = Rect(0, 0, 20, 5)
-    for i in range(20):
-        log.append(String("line ") + String(i))
+    for number in range(20):
+        log.append(String("line ") + String(number))
     log.paint(canvas, view)
     # 20 visual rows (each line is short, fits in one row); visible=5.
     # Last visible row = 19, first = 15.

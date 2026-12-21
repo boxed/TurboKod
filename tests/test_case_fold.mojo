@@ -43,8 +43,8 @@ from support import _ensure_dir, _rm_rf, _temp_path, setup_test_env
 def _ref_fold(s: String) -> String:
     var b = s.as_bytes()
     var out = List[UInt8]()
-    for i in range(len(b)):
-        var c = Int(b[i])
+    for ref byte in b:
+        var c = Int(byte)
         if 0x41 <= c and c <= 0x5A:
             c += 0x20
         out.append(UInt8(c))
@@ -62,11 +62,11 @@ def _ref_find_ci(haystack: String, needle: String, start: Int) -> Int:
         return start if start <= len(hb) else -1
     if start < 0:
         return -1
-    var i = start
-    while i + len(nb) <= len(hb):
+    var offset = start
+    while offset + len(nb) <= len(hb):
         var ok = True
         for j in range(len(nb)):
-            var a = Int(hb[i + j])
+            var a = Int(hb[offset + j])
             var c = Int(nb[j])
             if 0x41 <= a and a <= 0x5A: a += 0x20
             if 0x41 <= c and c <= 0x5A: c += 0x20
@@ -74,8 +74,8 @@ def _ref_find_ci(haystack: String, needle: String, start: Int) -> Int:
                 ok = False
                 break
         if ok:
-            return i
-        i += 1
+            return offset
+        offset += 1
     return -1
 
 
@@ -109,11 +109,11 @@ def test_fold_leaves_utf8_intact_and_length_unchanged() raises:
     samples.append(String("日本語 CAPS"))
     samples.append(String("🔥 EMOJI 🔥"))
     samples.append(String(""))
-    for i in range(len(samples)):
-        var folded = fold_ascii(samples[i])
-        assert_equal(folded, _ref_fold(samples[i]))
+    for ref sample in samples:
+        var folded = fold_ascii(sample)
+        assert_equal(folded, _ref_fold(sample))
         assert_equal(
-            len(folded.as_bytes()), len(samples[i].as_bytes()),
+            len(folded.as_bytes()), len(sample.as_bytes()),
         )
     # Non-ASCII case pairs are deliberately *not* folded.
     assert_equal(fold_ascii(String("Ä")), String("Ä"))
@@ -270,13 +270,13 @@ def test_eq_ci_and_starts_with_ci_agree_with_reference() raises:
     pairs.append(String("The_Quick_Brown_Fox_Jumps_Over_The_Lazy_Dog"))
     pairs.append(String("the_quick_brown_fox_jumps_over_the_lazy_dog"))
     pairs.append(String("the_quick_brown_fox_jumps_over_the_lazy_doh"))
-    for i in range(len(pairs)):
+    for ref pair in pairs:
         for j in range(len(pairs)):
             assert_equal(
-                eq_ci(pairs[i], pairs[j]),
-                _ref_fold(pairs[i]) == _ref_fold(pairs[j]),
+                eq_ci(pair, pairs[j]),
+                _ref_fold(pair) == _ref_fold(pairs[j]),
             )
-            var a = pairs[i]
+            var a = pair
             var b = pairs[j]
             var want = len(b.as_bytes()) <= len(a.as_bytes())
             if want:
@@ -356,10 +356,10 @@ def test_line_searcher_matches_libonig_exactly() raises:
         var searcher = LineSearcher(
             needles[n], SearchOptions(False, False, False),
         )
-        for i in range(len(lines)):
-            var got = _searcher_spans(searcher, lines[i])
+        for ref line in lines:
+            var got = _searcher_spans(searcher, line)
             var want = _libonig_spans(
-                String("(?i)") + needles[n], lines[i],
+                String("(?i)") + needles[n], line,
             )
             assert_equal(len(got), len(want))
             for k in range(len(got)):
@@ -436,8 +436,8 @@ def test_searcher_cache_reuses_the_compiled_regex() raises:
     # Ten more distinct needles: still one live regex, not eleven. This is
     # the regression the eviction release exists for — typing into the Find
     # box used to strand one per needle for the life of the process.
-    for i in range(10):
-        _ = cache.get(String("needle") + String(i), opts).usable()
+    for number in range(10):
+        _ = cache.get(String("needle") + String(number), opts).usable()
     assert_equal(onig_tracked_count(), live)
     # And the explicit teardown gives back the last one.
     cache.release()
@@ -651,12 +651,12 @@ def test_project_search_does_not_strand_its_regex() raises:
     # Warm: the first call may pull in lazily-initialized libonig state.
     _ = find_in_project(root, String("alpha"))
     var live = onig_tracked_count()
-    for i in range(5):
-        _ = find_in_project(root, String("needle") + String(i))
+    for number in range(5):
+        _ = find_in_project(root, String("needle") + String(number))
     assert_equal(onig_tracked_count(), live)
-    for i in range(5):
+    for number in range(5):
         _ = replace_in_project(
-            root, String("absent") + String(i), String("x"),
+            root, String("absent") + String(number), String("x"),
         )
     assert_equal(onig_tracked_count(), live)
     _rm_rf(root)

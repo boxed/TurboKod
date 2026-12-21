@@ -45,10 +45,10 @@ def _key(mut lb: ListBox, key: UInt32, mods: UInt8 = MOD_NONE):
 def _rows(lb: ListBox) -> String:
     var out = String("")
     var idx = lb.selected_indices()
-    for i in range(len(idx)):
-        if i > 0:
+    for found_index in range(len(idx)):
+        if found_index > 0:
             out += String(",")
-        out += String(idx[i])
+        out += String(idx[found_index])
     return out
 
 
@@ -271,8 +271,8 @@ def main() raises:
 
 def _items(n: Int) -> List[String]:
     var out = List[String]()
-    for i in range(n):
-        out.append(String("item ") + String(i))
+    for number in range(n):
+        out.append(String("item ") + String(number))
     return out^
 
 

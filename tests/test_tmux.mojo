@@ -45,8 +45,8 @@ def _pane_shows(mut d: Desktop, needle: String) -> Bool:
     while waited < 5000:
         d.terminal_tick()
         var rows = d.terminal_panes[0].vt.tail_rows(24)
-        for i in range(len(rows)):
-            if needle in rows[i]:
+        for ref row in rows:
+            if needle in row:
                 return True
         sleep_ms(20)
         waited += 20
@@ -180,15 +180,15 @@ def test_tmux_panes_reattach_where_they_docked() raises:
     d.close_project()
     d.open_project(root)
     assert_equal(len(d.terminal_panes), 2)
-    for i in range(2):
-        ref dock = d.terminal_panes[i].dock
-        if d.terminal_panes[i].tmux_session == first:
+    for pane_index in range(2):
+        ref dock = d.terminal_panes[pane_index].dock
+        if d.terminal_panes[pane_index].tmux_session == first:
             assert_equal(Int(dock.edge), Int(EDGE_LEFT))
             assert_true(dock.auto_hide)
             # Back rolled up, as it was: nothing has the keyboard there.
             assert_true(dock.is_minimized())
         else:
-            assert_equal(d.terminal_panes[i].tmux_session, second)
+            assert_equal(d.terminal_panes[pane_index].tmux_session, second)
             assert_equal(Int(dock.edge), Int(EDGE_FLOAT))
             assert_equal(Int(dock.home_edge), Int(EDGE_LEFT))
             # Opened after auto-hide became the kind's default.
@@ -198,9 +198,9 @@ def test_tmux_panes_reattach_where_they_docked() raises:
     var at = 0 if d.terminal_panes[0].tmux_session == second else 1
     d._move_panel_to_edge(PANEL_KIND_TERMINAL, at, EDGE_RIGHT)
     var sessions = tmux_project_sessions(canonical)
-    for i in range(len(sessions)):
-        if sessions[i].name == second:
-            assert_equal(sessions[i].dock, String("right"))
+    for ref session in sessions:
+        if session.name == second:
+            assert_equal(session.dock, String("right"))
 
     var kill = List[String]()
     kill.append(tmux_binary())
@@ -283,8 +283,8 @@ def _tmux(var words: List[String]) raises -> String:
     argv.append(tmux_binary())
     argv.append(String("-S"))
     argv.append(tmux_socket_path())
-    for i in range(len(words)):
-        argv.append(words[i])
+    for ref word in words:
+        argv.append(word)
     return capture_command(argv).stdout
 
 
@@ -732,9 +732,9 @@ def test_tmux_pane_reflows_on_resize_at_once() raises:
         thirty += String("A")
     var rows = pane.vt.tail_rows(16)
     var found = -1
-    for i in range(len(rows) - 1):
-        if String(rows[i].rstrip()) == thirty:
-            found = i
+    for row_index in range(len(rows) - 1):
+        if String(rows[row_index].rstrip()) == thirty:
+            found = row_index
     assert_true(found >= 0)
     assert_equal(String(rows[found + 1].rstrip()), String(line[byte=30:]))
     _close_tmux_pane(d, root)

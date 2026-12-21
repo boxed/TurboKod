@@ -75,8 +75,8 @@ def main() raises:
         # so the loop only ever sees a real filesystem path with an
         # optional jump-line suffix.
         var args = argv()
-        for i in range(1, len(args)):
-            var raw = String(args[i])
+        for argument_index in range(1, len(args)):
+            var raw = String(args[argument_index])
             var parsed = split_open_arg(raw)
             var path = parsed[0]
             var line = parsed[1]
@@ -367,13 +367,13 @@ def main() raises:
         # Ctrl+Q. The action handler above already stops dap / run on the
         # quit path; these calls are idempotent backstops for any other
         # path out of the loop.
-        for i in range(len(desktop.lsp_managers)):
-            desktop.lsp_managers[i].shutdown()
+        for ref manager in desktop.lsp_managers:
+            manager.shutdown()
         desktop.dap.shutdown()
         desktop.run_session.terminate()
         app.stop()
-        for i in range(len(error_log)):
-            print(error_log[i])
+        for ref message in error_log:
+            print(message)
         # Consume so the ``finally`` backup doesn't double-print on
         # the clean-exit path.
         error_log = List[String]()
@@ -381,5 +381,5 @@ def main() raises:
         # Backup for the exception path: ``app.stop`` is idempotent,
         # so it's a no-op when the clean path already ran.
         app.stop()
-        for i in range(len(error_log)):
-            print(error_log[i])
+        for ref message in error_log:
+            print(message)

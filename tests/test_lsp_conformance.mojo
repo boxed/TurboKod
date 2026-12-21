@@ -128,11 +128,11 @@ def _log_messages(path: String) raises -> List[JsonValue]:
     if not info.ok:
         return out^
     var lines = split_lines_no_trailing(read_file(path))
-    for i in range(len(lines)):
-        if len(lines[i].as_bytes()) == 0:
+    for ref line in lines:
+        if len(line.as_bytes()) == 0:
             continue
         try:
-            out.append(parse_json(lines[i]))
+            out.append(parse_json(line))
         except:
             # A truncated final line (the mock was killed mid-write) is not
             # a test failure — skip it rather than masking the real assert.
@@ -144,13 +144,13 @@ def _sent_params(
     msgs: List[JsonValue], method: String,
 ) -> Optional[JsonValue]:
     """The params of the first logged message with ``method``."""
-    for i in range(len(msgs)):
-        var m_opt = msgs[i].object_get(String("method"))
+    for ref message in msgs:
+        var m_opt = message.object_get(String("method"))
         if not m_opt or not m_opt.value().is_string():
             continue
         if m_opt.value().as_str() != method:
             continue
-        return msgs[i].object_get(String("params"))
+        return message.object_get(String("params"))
     return Optional[JsonValue]()
 
 
@@ -341,14 +341,14 @@ def test_utf16_conversion_reaches_references_and_workspace_edits() raises:
 
 def _labels(items: List[CompletionItem]) -> List[String]:
     var out = List[String]()
-    for i in range(len(items)):
-        out.append(items[i].label)
+    for ref item in items:
+        out.append(item.label)
     return out^
 
 
 def _contains_label(labels: List[String], want: String) -> Bool:
-    for i in range(len(labels)):
-        if labels[i] == want:
+    for ref label in labels:
+        if label == want:
             return True
     return False
 
@@ -546,15 +546,15 @@ def test_spec_shape_completion_list_and_item_variants() raises:
     assert_true(_contains_label(by_label, String("needs_import")))
     # The two textEdit variants must carry a replace range; the import
     # one its additional edit.
-    for i in range(len(items)):
-        var lab = items[i].label
+    for ref item in items:
+        var lab = item.label
         if lab == String("with_text_edit") \
                 or lab == String("with_insert_replace"):
-            assert_true(items[i].has_range)
-            assert_equal(items[i].range_start_char, 17)
-            assert_equal(items[i].range_end_char, 23)
+            assert_true(item.has_range)
+            assert_equal(item.range_start_char, 17)
+            assert_equal(item.range_end_char, 23)
         if lab == String("needs_import"):
-            assert_equal(len(items[i].additional_text_edits), 1)
+            assert_equal(len(item.additional_text_edits), 1)
     m.shutdown()
 
 
@@ -961,15 +961,15 @@ def test_shutdown_performs_the_spec_handshake() raises:
     var sent = _log_messages(log)
     var shutdown_at = -1
     var exit_at = -1
-    for i in range(len(sent)):
-        var m_opt = sent[i].object_get(String("method"))
+    for sent_message_index in range(len(sent)):
+        var m_opt = sent[sent_message_index].object_get(String("method"))
         if not m_opt or not m_opt.value().is_string():
             continue
         var name = m_opt.value().as_str()
         if name == String("shutdown") and shutdown_at < 0:
-            shutdown_at = i
+            shutdown_at = sent_message_index
         elif name == String("exit") and exit_at < 0:
-            exit_at = i
+            exit_at = sent_message_index
     assert_true(shutdown_at >= 0)
     assert_true(exit_at >= 0)
     assert_true(shutdown_at < exit_at)
@@ -1022,15 +1022,15 @@ def test_begin_shutdown_returns_immediately_and_polls_to_done() raises:
     var sent = _log_messages(log)
     var shutdown_at = -1
     var exit_at = -1
-    for i in range(len(sent)):
-        var m_opt = sent[i].object_get(String("method"))
+    for sent_message_index in range(len(sent)):
+        var m_opt = sent[sent_message_index].object_get(String("method"))
         if not m_opt or not m_opt.value().is_string():
             continue
         var name = m_opt.value().as_str()
         if name == String("shutdown") and shutdown_at < 0:
-            shutdown_at = i
+            shutdown_at = sent_message_index
         elif name == String("exit") and exit_at < 0:
-            exit_at = i
+            exit_at = sent_message_index
     assert_true(shutdown_at >= 0)
     assert_true(exit_at >= 0)
     assert_true(shutdown_at < exit_at)
@@ -1173,12 +1173,12 @@ def test_code_action_resolve_fills_in_the_withheld_edit() raises:
     assert_equal(actions[2].title, String("already inline"))
 
     # The two data-only actions got their edits from the resolve.
-    for i in range(2):
-        assert_equal(len(actions[i].file_edits), 1)
-        assert_equal(uri_to_path(actions[i].file_edits[0].uri), path)
-        assert_equal(len(actions[i].file_edits[0].edits), 1)
+    for action_index in range(2):
+        assert_equal(len(actions[action_index].file_edits), 1)
+        assert_equal(uri_to_path(actions[action_index].file_edits[0].uri), path)
+        assert_equal(len(actions[action_index].file_edits[0].edits), 1)
         assert_equal(
-            actions[i].file_edits[0].edits[0].new_text,
+            actions[action_index].file_edits[0].edits[0].new_text,
             String("from_resolve\n"),
         )
     # The inline one kept its own edit.
@@ -1519,21 +1519,21 @@ def test_a_restarted_server_that_never_comes_up_is_stopped() raises:
 def _sent_ids(msgs: List[JsonValue], method: String) -> List[String]:
     """The ids of every logged request for ``method``, in send order."""
     var out = List[String]()
-    for i in range(len(msgs)):
-        if json_get_string(msgs[i], String("method")) == method:
-            out.append(json_get_string(msgs[i], String("id")))
+    for ref message in msgs:
+        if json_get_string(message, String("method")) == method:
+            out.append(json_get_string(message, String("id")))
     return out^
 
 
 def _cancelled_ids(msgs: List[JsonValue]) -> List[String]:
     """The ids every logged ``$/cancelRequest`` named."""
     var out = List[String]()
-    for i in range(len(msgs)):
-        if json_get_string(msgs[i], String("method")) != "$/cancelRequest":
+    for ref message in msgs:
+        if json_get_string(message, String("method")) != "$/cancelRequest":
             continue
-        var p = msgs[i].object_index(String("params"))
+        var p = message.object_index(String("params"))
         if p >= 0:
-            out.append(json_get_string(msgs[i].obj_v[p].value, String("id")))
+            out.append(json_get_string(message.obj_v[p].value, String("id")))
     return out^
 
 
@@ -1573,10 +1573,10 @@ def test_a_superseded_request_is_cancelled() raises:
         assert_equal(len(ids), 2, method)
         var first_cancelled = False
         var second_cancelled = False
-        for i in range(len(cancelled)):
-            if cancelled[i] == ids[0]:
+        for ref request_id in cancelled:
+            if request_id == ids[0]:
                 first_cancelled = True
-            if cancelled[i] == ids[1]:
+            if request_id == ids[1]:
                 second_cancelled = True
         assert_true(first_cancelled, method)
         assert_false(second_cancelled, method)

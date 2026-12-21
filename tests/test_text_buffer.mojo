@@ -7,10 +7,10 @@ from turbokod.editor import TextBuffer
 
 def _text(b: TextBuffer) -> String:
     var out = String("")
-    for i in range(b.line_count()):
-        if i:
+    for row in range(b.line_count()):
+        if row:
             out += "|"
-        out += b.line(i)
+        out += b.line(row)
     return out^
 
 

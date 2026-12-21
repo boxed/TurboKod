@@ -195,8 +195,8 @@ def test_open_file_at_golden_when_already_open() raises:
     never fires and contaminates the window list."""
     var path = _temp_path(String("_golden.txt"))
     var content = String("L0")
-    for i in range(1, 3000):
-        content += "\n" + String("L") + String(i)
+    for number in range(1, 3000):
+        content += "\n" + String("L") + String(number)
     assert_true(write_file(path, content))
     var d = Desktop()
     var screen = Rect(0, 0, 120, 50)
@@ -360,9 +360,9 @@ def _project_menu_row(imm d: Desktop, path: String) -> Int:
     """Index of the Project-menu row that opens ``path``, or -1."""
     var idx = d._project_menu_idx
     ref items = d.menu_bar.menus[idx].items
-    for i in range(len(items)):
-        if items[i].action == PROJECT_OPEN_RECENT_PREFIX + path:
-            return i
+    for item_index in range(len(items)):
+        if items[item_index].action == PROJECT_OPEN_RECENT_PREFIX + path:
+            return item_index
     return -1
 
 
@@ -1213,9 +1213,9 @@ def test_desktop_maximize_all_and_restore_all() raises:
     d.windows.add(Window(String("b"), Rect(5, 6, 30, 12), List[String]()))
     var ws = d.workspace_rect(_SCREEN)
     _ = d.dispatch_action(String("window:maximize_all"), _SCREEN)
-    for i in range(len(d.windows.windows)):
-        assert_true(d.windows.windows[i].is_maximized)
-        assert_true(d.windows.windows[i].rect == ws)
+    for ref current_window in d.windows.windows:
+        assert_true(current_window.is_maximized)
+        assert_true(current_window.rect == ws)
     _ = d.dispatch_action(String("window:restore_all"), _SCREEN)
     assert_false(d.windows.windows[0].is_maximized)
     assert_false(d.windows.windows[1].is_maximized)
@@ -1963,8 +1963,8 @@ def test_window_manager_title_hover_reveals_full_path_in_titlebar() raises:
 
 def test_window_v_scrollbar_hit_arrows_and_thumb() raises:
     var lines = String("")
-    for i in range(50):
-        lines = lines + String("line ") + String(i) + String("\n")
+    for number in range(50):
+        lines = lines + String("line ") + String(number) + String("\n")
     var w = Window.editor_window(String("ed"), Rect(0, 0, 30, 10), lines)
     # Geometry: width 30, height 10. Scroll bar is at x = 29.
     # Up arrow at y=1 (border row a.y is 0, so a.y+1=1).
@@ -1983,8 +1983,8 @@ def test_window_v_scrollbar_hit_arrows_and_thumb() raises:
 
 def test_window_v_scroll_by_clamps() raises:
     var lines = String("")
-    for i in range(50):
-        lines = lines + String("L") + String(i) + String("\n")
+    for number in range(50):
+        lines = lines + String("L") + String(number) + String("\n")
     var w = Window.editor_window(String("ed"), Rect(0, 0, 30, 10), lines)
     w.editor.scroll_y = 5
     w.v_scroll_by(-1)
@@ -2005,8 +2005,8 @@ def test_window_v_scrollbar_track_click_centers_target() raises:
     6-cell track, a click at track row 3 corresponds to row 25 in the
     file; centering puts ``scroll_y`` at ``25 - 8/2 = 21``."""
     var lines = String("")
-    for i in range(50):
-        lines = lines + String("L") + String(i) + String("\n")
+    for number in range(50):
+        lines = lines + String("L") + String(number) + String("\n")
     var w = Window.editor_window(String("ed"), Rect(0, 0, 30, 10), lines)
     # Click below the thumb (part 4): track row 3 of 6.
     var hit = w.v_scrollbar_hit(Point(29, 5))
@@ -2031,8 +2031,8 @@ def test_window_v_scrollbar_track_click_centers_target() raises:
 
 def test_window_v_scroll_drag_to_end() raises:
     var lines = String("")
-    for i in range(50):
-        lines = lines + String("L") + String(i) + String("\n")
+    for number in range(50):
+        lines = lines + String("L") + String(number) + String("\n")
     var w = Window.editor_window(String("ed"), Rect(0, 0, 30, 10), lines)
     # Drag the thumb to the very bottom of the track.
     w.v_drag_thumb_to(8, 0)
@@ -2862,19 +2862,19 @@ def test_desktop_snapshot_captures_per_window_rects() raises:
     # project root).
     var idx_a = -1
     var idx_b = -1
-    for i in range(len(session.windows)):
-        var p = session.windows[i].path
+    for window_index in range(len(session.windows)):
+        var p = session.windows[window_index].path
         var pb = p.as_bytes()
         var alen = len(String("a.txt").as_bytes())
         var blen = len(String("b.txt").as_bytes())
         if len(pb) >= alen \
                 and String(StringSpan(unsafe_from_utf8=pb[len(pb) - alen:])) \
                 == String("a.txt"):
-            idx_a = i
+            idx_a = window_index
         if len(pb) >= blen \
                 and String(StringSpan(unsafe_from_utf8=pb[len(pb) - blen:])) \
                 == String("b.txt"):
-            idx_b = i
+            idx_b = window_index
     assert_true(idx_a >= 0)
     assert_true(idx_b >= 0)
     assert_equal(session.windows[idx_a].win.rect.a.x, 2)
@@ -2927,12 +2927,12 @@ def test_desktop_restores_multiple_windows_at_distinct_positions() raises:
     var canonical = d.project.value()
     var foo_idx = -1
     var bar_idx = -1
-    for i in range(len(d.windows.windows)):
-        var fp = d.windows.windows[i].editor.file_path
+    for window_index in range(len(d.windows.windows)):
+        var fp = d.windows.windows[window_index].editor.file_path
         if fp == canonical + String("/foo.txt"):
-            foo_idx = i
+            foo_idx = window_index
         if fp == canonical + String("/bar.txt"):
-            bar_idx = i
+            bar_idx = window_index
     assert_true(foo_idx >= 0)
     assert_true(bar_idx >= 0)
     assert_equal(d.windows.windows[foo_idx].rect.a.x, 2)
@@ -3032,18 +3032,18 @@ def test_desktop_save_then_restore_round_trip_through_paint() raises:
     assert_equal(len(d2.windows.windows), 2)
     var p_idx = -1
     var q_idx = -1
-    for i in range(len(d2.windows.windows)):
-        var fp = d2.windows.windows[i].editor.file_path
+    for window_index in range(len(d2.windows.windows)):
+        var fp = d2.windows.windows[window_index].editor.file_path
         var fpb = fp.as_bytes()
         var slen = len(String("/p.txt").as_bytes())
         if len(fpb) >= slen \
                 and String(StringSpan(unsafe_from_utf8=fpb[len(fpb) - slen:])) \
                 == String("/p.txt"):
-            p_idx = i
+            p_idx = window_index
         if len(fpb) >= slen \
                 and String(StringSpan(unsafe_from_utf8=fpb[len(fpb) - slen:])) \
                 == String("/q.txt"):
-            q_idx = i
+            q_idx = window_index
     assert_true(p_idx >= 0)
     assert_true(q_idx >= 0)
     # Each restored window must keep its own saved rect — not collapse
@@ -3159,12 +3159,12 @@ def test_window_cap_evicts_least_recently_used() raises:
 
     # Now mark b (the LRU) dirty and open d. b is protected, so the next
     # least-recently-used *clean* doc (c) is evicted instead.
-    for i in range(len(d.windows.windows)):
-        if basename(d.windows.windows[i].editor.file_path) == String("b.txt"):
-            d.windows.windows[i]._last_focus_ms = 1000
-            d.windows.windows[i].editor.dirty = True
-        elif basename(d.windows.windows[i].editor.file_path) == String("c.txt"):
-            d.windows.windows[i]._last_focus_ms = 1500
+    for ref window in d.windows.windows:
+        if basename(window.editor.file_path) == String("b.txt"):
+            window._last_focus_ms = 1000
+            window.editor.dirty = True
+        elif basename(window.editor.file_path) == String("c.txt"):
+            window._last_focus_ms = 1500
     d.open_file(root + String("/d.txt"), screen)
     assert_equal(len(_document_names(d)), 2)
     assert_true(_docs_contains(d, String("b.txt")))   # dirty → kept
@@ -3376,9 +3376,9 @@ def test_close_all_editor_windows_releases_their_find_regexes() raises:
     d.open_file(a, screen)
     d.open_file(b, screen)
     var found = 0
-    for i in range(len(d.windows.windows)):
-        if d.windows.windows[i].is_editor:
-            _ = d.windows.windows[i].editor.find_next(String("Foo"))
+    for ref window in d.windows.windows:
+        if window.is_editor:
+            _ = window.editor.find_next(String("Foo"))
             found += 1
     assert_equal(found, 2)
     assert_true(onig_tracked_count() >= live + 2)
@@ -3698,8 +3698,8 @@ def test_project_spelling_dialog_adds_to_project_dictionary() raises:
     d._rebuild_project_menu(force=True)
     var found = False
     var items = d.menu_bar.menus[d._project_menu_idx].items.copy()
-    for i in range(len(items)):
-        if items[i].label == String("Spelling..."):
+    for ref item in items:
+        if item.label == String("Spelling..."):
             found = True
     assert_true(found)
 
@@ -3711,10 +3711,10 @@ def test_project_spelling_dialog_adds_to_project_dictionary() raises:
         frames += 1
     d.spelling_dialog.tick(d.speller)
     var row = -1
-    for i in range(len(d.spelling_dialog.order)):
-        var w = d.spelling_dialog.scan.words[d.spelling_dialog.order[i]]
+    for rank in range(len(d.spelling_dialog.order)):
+        var w = d.spelling_dialog.scan.words[d.spelling_dialog.order[rank]]
         if w.key == String("zorblyfrax"):
-            row = i
+            row = rank
             assert_equal(w.count, 2)
     assert_true(row >= 0)
     # Select it and press "Add to Project" — through the Desktop's
@@ -3726,9 +3726,9 @@ def test_project_spelling_dialog_adds_to_project_dictionary() raises:
     assert_true(d.speller.check_word(String("zorblyfrax")))
     var dict_text = read_file(root + String("/.turbokod/dictionary.txt"))
     assert_true(String("zorblyfrax") in dict_text)
-    for i in range(len(d.spelling_dialog.order)):
+    for ref source_index in d.spelling_dialog.order:
         assert_true(
-            d.spelling_dialog.scan.words[d.spelling_dialog.order[i]].key
+            d.spelling_dialog.scan.words[source_index].key
                 != String("zorblyfrax"),
         )
     _ = d.handle_event(Event.key_event(KEY_ESC), _SCREEN)
@@ -3745,9 +3745,9 @@ def test_shutdown_stops_the_search_subprocesses() raises:
     var root = _temp_path(String("_shutdown_rg"))
     _rm_rf(root)
     _ensure_dir(root)
-    for i in range(50):
+    for number in range(50):
         assert_true(write_file(
-            root + String("/m") + String(i) + String(".py"),
+            root + String("/m") + String(number) + String(".py"),
             String("class Interface:\n    pass\n"),
         ))
     var d = Desktop()
@@ -3806,9 +3806,9 @@ def test_view_states_are_capped_least_recently_used_first() raises:
     d.open_project(root)
     assert_true(d.project)
     var overflow = 50
-    for i in range(_VIEW_STATES_MAX + overflow):
+    for number in range(_VIEW_STATES_MAX + overflow):
         d._view_states.append(StoredViewState(
-            root + String("/f") + String(i) + String(".txt"), i, 0, 0, 0,
+            root + String("/f") + String(number) + String(".txt"), number, 0, 0, 0,
         ))
     # Reopening f0 is a "use", so it moves to the back and survives the
     # trim, although 549 entries were appended after it.
@@ -3863,11 +3863,11 @@ def test_fullscreen_modal_paint_is_covered_by_the_modal() raises:
 
 def _assert_same_cells(imm a: Canvas, imm b: Canvas) raises:
     assert_equal(len(a.cells), len(b.cells))
-    for i in range(len(a.cells)):
-        assert_equal(a.cells[i].glyph, b.cells[i].glyph)
-        assert_equal(Int(a.cells[i].attr.fg), Int(b.cells[i].attr.fg))
-        assert_equal(Int(a.cells[i].attr.bg), Int(b.cells[i].attr.bg))
-        assert_equal(Int(a.cells[i].attr.style), Int(b.cells[i].attr.style))
+    for cell_index in range(len(a.cells)):
+        assert_equal(a.cells[cell_index].glyph, b.cells[cell_index].glyph)
+        assert_equal(Int(a.cells[cell_index].attr.fg), Int(b.cells[cell_index].attr.fg))
+        assert_equal(Int(a.cells[cell_index].attr.bg), Int(b.cells[cell_index].attr.bg))
+        assert_equal(Int(a.cells[cell_index].attr.style), Int(b.cells[cell_index].attr.style))
 
 
 def test_clamp_scroll_still_pulls_back_a_widened_window() raises:

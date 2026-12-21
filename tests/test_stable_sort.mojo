@@ -9,8 +9,8 @@ def test_ties_keep_their_order() raises:
     # Keys 0..4 cycling, so every key has many ties; the stdlib ``sort``
     # reorders these.
     var keys = List[Int]()
-    for i in range(200):
-        keys.append((i * 7) % 5)
+    for number in range(200):
+        keys.append((number * 7) % 5)
     var order = sorted_indices(
         len(keys), lambda (a, b) {keys}: keys[a] < keys[b]
     )

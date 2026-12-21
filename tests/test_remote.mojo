@@ -161,8 +161,8 @@ def test_ls_lists_like_the_file_tree() raises:
     var r = _result(desks, String("{\"id\": 1, \"op\": \"ls\", \"project\": ") + _q(root) + String("}"))
     # Directories first, .git and the ignored build/ left out.
     var names = List[String]()
-    for i in range(r.array_len()):
-        names.append(json_get_string(r.array_at(i), String("name")))
+    for ref element in r.arr_v:
+        names.append(json_get_string(element, String("name")))
     assert_equal(len(names), 3)
     assert_equal(names[0], String("src"))
     assert_true(json_get_bool(r.array_at(0), String("dir"), False))
@@ -244,10 +244,10 @@ def test_recent_projects_are_the_project_menus() raises:
     desks.append(h)
     var r = _result(desks, String("{\"id\": 1, \"op\": \"recent_projects\"}"))
     var found = False
-    for i in range(r.array_len()):
-        if json_get_string(r.array_at(i), String("root")) == root:
-            assert_true(json_get_bool(r.array_at(i), String("open"), False))
-            assert_equal(json_get_string(r.array_at(i), String("name")), String("app"))
+    for ref element in r.arr_v:
+        if json_get_string(element, String("root")) == root:
+            assert_true(json_get_bool(element, String("open"), False))
+            assert_equal(json_get_string(element, String("name")), String("app"))
             found = True
     assert_true(found)
     _free_desktop(h)

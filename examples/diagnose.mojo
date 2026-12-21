@@ -58,8 +58,8 @@ def main() raises:
         print("  tcgetattr failed; skipping")
         return
     var raw = alloc_zero_buffer(TERMIOS_SIZE)
-    for i in range(TERMIOS_SIZE):
-        raw[i] = orig[i]
+    for offset in range(TERMIOS_SIZE):
+        raw[offset] = orig[offset]
     cfmakeraw(raw)
     if tcsetattr(STDIN_FD, TCSANOW, raw) != 0:
         print("  tcsetattr failed; skipping")

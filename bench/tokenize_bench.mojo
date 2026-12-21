@@ -34,8 +34,8 @@ from turbokod.string_utils import parse_int_all, split_lines
 def _checksum(hls: HighlightList) -> UInt64:
     """FNV-1a over every highlight's position and colors."""
     var h: UInt64 = 0xCBF29CE484222325
-    for i in range(len(hls)):
-        var hl = hls[i]
+    for highlight_index in range(len(hls)):
+        var hl = hls[highlight_index]
         var words = [
             hl.row, hl.col_start, hl.col_end, Int(hl.attr.fg),
             Int(hl.attr.bg), Int(hl.attr.style),
@@ -87,8 +87,8 @@ def main() raises:
             var cache = HighlightCache()
             var hls = HighlightList()
             sync_highlights(ext, lines, 0, registry, cache, hls, -1)
-            for i in range(len(hls)):
-                var hl = hls[i]
+            for highlight_index in range(len(hls)):
+                var hl = hls[highlight_index]
                 print(
                     hl.row, hl.col_start, hl.col_end, Int(hl.attr.fg),
                     Int(hl.attr.bg), Int(hl.attr.style),

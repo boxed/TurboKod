@@ -241,14 +241,14 @@ def test_editor_external_change_refreshes_highlights() raises:
     var expected = highlight_for_extension(String("rs"), ed.buffer.lines)
     # Same shape as a full retokenize against the new buffer.
     assert_equal(len(post), len(expected))
-    for i in range(len(post)):
-        assert_equal(post[i].row, expected[i].row)
-        assert_equal(post[i].col_start, expected[i].col_start)
-        assert_equal(post[i].col_end, expected[i].col_end)
+    for post_item_index in range(len(post)):
+        assert_equal(post[post_item_index].row, expected[post_item_index].row)
+        assert_equal(post[post_item_index].col_start, expected[post_item_index].col_start)
+        assert_equal(post[post_item_index].col_end, expected[post_item_index].col_end)
     # No highlight may point at a row past the new buffer's end.
     var max_row = ed.buffer.line_count() - 1
-    for i in range(len(post)):
-        assert_true(post[i].row <= max_row)
+    for post_item_index in range(len(post)):
+        assert_true(post[post_item_index].row <= max_row)
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
@@ -321,16 +321,16 @@ def test_editor_external_change_conflict_stashes_regions() raises:
     assert_true(ed.merge_pending)
     # Buffer is untouched: still our local edits, no conflict markers.
     assert_equal(ed.buffer.line(1), String("OURS"))
-    for i in range(ed.buffer.line_count()):
-        assert_true(String("<<<<<<<") not in ed.buffer.line(i))
+    for row in range(ed.buffer.line_count()):
+        assert_true(String("<<<<<<<") not in ed.buffer.line(row))
     # The stashed regions carry exactly one conflict with both sides.
     var regions = ed.consume_merge_regions()
     assert_false(ed.merge_pending)
     var nconf = 0
     var saw_ours = False
     var saw_theirs = False
-    for i in range(len(regions)):
-        if case .conflict(ref ours, ref theirs, _) = regions[i]:
+    for ref region in regions:
+        if case .conflict(ref ours, ref theirs, _) = region:
             nconf += 1
             if String("OURS") in ours:
                 saw_ours = True
@@ -366,8 +366,8 @@ def test_editor_merge_resolve_writes_disk() raises:
     var regions = ed.consume_merge_regions()
     var mv = MergeView()
     mv.open(regions^, 0, path)
-    for i in range(len(mv.states)):
-        mv.states[i].choice = CHOICE_BOTH
+    for ref state in mv.states:
+        state.choice = CHOICE_BOTH
     var text = mv.resolved_text()
     assert_true(ed.apply_resolved_merge(text^))
     assert_false(ed.dirty)
@@ -477,8 +477,8 @@ def test_editor_merge_resolution_survives_a_write_during_the_merge() raises:
     var regions = ed.consume_merge_regions()
     var mv = MergeView()
     mv.open(regions^, 0, path)
-    for i in range(len(mv.states)):
-        mv.states[i].choice = CHOICE_BOTH
+    for ref state in mv.states:
+        state.choice = CHOICE_BOTH
     # The other writer changes another line while the merge view is open.
     assert_true(write_file(path, String("a\nTHEIRS\nCC\n")))
     assert_true(ed.apply_resolved_merge(mv.resolved_text()))

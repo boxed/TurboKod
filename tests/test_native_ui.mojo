@@ -167,8 +167,8 @@ def test_native_ui_tabs_fill_the_workspace_frameless() raises:
 
 def test_tv_look_in_the_app_is_tabbed_inside_the_hosts_frame() raises:
     var text = String("")
-    for i in range(100):
-        text += String(i) + String("\n")
+    for number in range(100):
+        text += String(number) + String("\n")
     var d = _native_desktop(text)
     d.config.native_ui = False
     var canvas = Canvas(_SCREEN.b.x, _SCREEN.b.y)
@@ -284,8 +284,8 @@ def test_close_tab_asks_before_dropping_unsaved_work() raises:
 def _quick_open_with(mut d: Desktop, paths: List[String]):
     """Quick Open up with ``paths`` already indexed (no async indexer)."""
     d.quick_open.active = True
-    for i in range(len(paths)):
-        d.quick_open.entries.append(paths[i])
+    for ref path in paths:
+        d.quick_open.entries.append(path)
     d.quick_open.set_query(String("x"))
     d.quick_open.set_query(String(""))
 
@@ -602,9 +602,9 @@ def test_native_tree_rows_open_and_arm_the_menu() raises:
     var r = d.file_tree.content_rect(_SCREEN)
     assert_true(r.width() == d.file_tree.width - 1)   # separator stays core's
     var idx = -1
-    for i in range(len(d.file_tree.entries)):
-        if d.file_tree.entries[i].name == String("b.txt"):
-            idx = i
+    for entry_index in range(len(d.file_tree.entries)):
+        if d.file_tree.entries[entry_index].name == String("b.txt"):
+            idx = entry_index
     assert_true(idx >= 0)
     d.file_tree.native_open(idx)
     var opened = d.file_tree.consume_open()
@@ -644,9 +644,9 @@ def test_native_settings_edit_the_same_state_and_sync_into_config() raises:
     var was = d.config.trim_trailing_whitespace
     var themes = theme_names()
     var dracula = 0
-    for i in range(len(themes)):
-        if themes[i] == String("Dracula"):
-            dracula = i
+    for theme_index in range(len(themes)):
+        if themes[theme_index] == String("Dracula"):
+            dracula = theme_index
     _ = d.ui_apply(String("settings"), [
         ui_set(String("trim_trailing_whitespace"), String("0") if was else String("1")),
         ui_set(String("theme"), String(dracula)),
@@ -966,10 +966,10 @@ def test_native_settings_language_editor_stacks_on_the_settings_window() raises:
     ])
     assert_equal(len(d.settings_surfaces()), 1)
     var found = False
-    for i in range(len(d.config.language_servers)):
-        if d.config.language_servers[i].language_id == String("zzlang"):
+    for ref server in d.config.language_servers:
+        if server.language_id == String("zzlang"):
             found = True
-            assert_equal(len(d.config.language_servers[i].file_types), 2)
+            assert_equal(len(server.file_types), 2)
     assert_true(found)
     _ = d.ui_apply(String("settings"), [ui_act(String("close"))])
     assert_false(d.settings.active)
@@ -1040,11 +1040,11 @@ def test_native_debug_inspect_hands_the_columns_to_the_host() raises:
     assert_true(d.debug_pane.focused)
     var obj_row = -1
     var watch_row = -1
-    for i in range(len(d.debug_pane.rows)):
-        if d.debug_pane.rows[i].text.startswith(String("obj")):
-            obj_row = i
-        if d.debug_pane.rows[i].text.startswith(String("len(x)")):
-            watch_row = i
+    for row_index in range(len(d.debug_pane.rows)):
+        if d.debug_pane.rows[row_index].text.startswith(String("obj")):
+            obj_row = row_index
+        if d.debug_pane.rows[row_index].text.startswith(String("len(x)")):
+            watch_row = row_index
     d.native_debug_act(0, obj_row, String(""))     # op 0 only selects frames
     assert_equal(d.debug_pane.pending_expand_ref, -1)
     d.native_debug_act(1, obj_row, String(""))
@@ -1241,9 +1241,9 @@ def test_alt_enter_menu_has_line_and_location_groups() raises:
     assert_equal(d.native_popup_kind(), String("context"))
     var items = d.native_popup_items()
     var labels = List[String]()
-    for i in range(len(items)):
+    for ref item in items:
         labels.append(
-            String("-") if items[i].is_separator() else items[i].label
+            String("-") if item.is_separator() else item.label
         )
     assert_equal(len(labels), 5)
     assert_equal(labels[0], String("Toggle Bookmark"))
@@ -1257,8 +1257,8 @@ def test_alt_enter_menu_has_line_and_location_groups() raises:
     items = d.native_popup_items()
     assert_equal(items[0].code, CTX_MENU_ACTION_DEFINITION)
     var has_copy = False
-    for i in range(len(items)):
-        if items[i].code == CTX_MENU_ACTION_COPY_LOCATION:
+    for ref item in items:
+        if item.code == CTX_MENU_ACTION_COPY_LOCATION:
             has_copy = True
     assert_true(has_copy)
     _ = d.native_popup_choose(0)

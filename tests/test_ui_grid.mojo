@@ -170,8 +170,8 @@ def test_scrolled_table_paints_the_rows_in_view() raises:
     """A table scrolled to a selection far down paints the rows around it
     — not the first rows with the highlight moved onto one of them."""
     var rows = List[List[String]]()
-    for i in range(40):
-        rows.append([String("row") + String(i)])
+    for number in range(40):
+        rows.append([String("row") + String(number)])
     var body = List[UINode]()
     body.append(ui_table(String("t"), [String("Name")], rows^, 30, String(""), 5))
     var root = ui_dialog(String("T"), String("cancel"), ui_vstack(body^))

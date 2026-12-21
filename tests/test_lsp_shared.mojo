@@ -92,11 +92,11 @@ def _sent(log_path: String) raises -> List[JsonValue]:
     if not stat_file(log_path).ok:
         return out^
     var lines = split_lines_no_trailing(read_file(log_path))
-    for i in range(len(lines)):
-        if len(lines[i].as_bytes()) == 0:
+    for ref line in lines:
+        if len(line.as_bytes()) == 0:
             continue
         try:
-            out.append(parse_json(lines[i]))
+            out.append(parse_json(line))
         except:
             continue
     return out^
@@ -122,8 +122,8 @@ def _await_count(
 
 def _count(msgs: List[JsonValue], method: String) -> Int:
     var n = 0
-    for i in range(len(msgs)):
-        var m = msgs[i].object_get(String("method"))
+    for ref message in msgs:
+        var m = message.object_get(String("method"))
         if m and m.value().is_string() and m.value().as_str() == method:
             n += 1
     return n
@@ -133,13 +133,13 @@ def _folder_changes(msgs: List[JsonValue], key: String) -> List[String]:
     """URIs listed under ``event.<key>`` ("added" / "removed") across every
     didChangeWorkspaceFolders the server got."""
     var out = List[String]()
-    for i in range(len(msgs)):
-        var m = msgs[i].object_get(String("method"))
+    for ref message in msgs:
+        var m = message.object_get(String("method"))
         if not m or m.value().as_str() != String(
             "workspace/didChangeWorkspaceFolders",
         ):
             continue
-        var ev = msgs[i].object_get(String("params")).value().object_get(
+        var ev = message.object_get(String("params")).value().object_get(
             String("event"),
         ).value().copy()
         var lst = ev.object_get(key).value().copy()
@@ -153,10 +153,10 @@ def _folder_changes(msgs: List[JsonValue], key: String) -> List[String]:
 def _responses_to(msgs: List[JsonValue], id: Int) -> Int:
     """How many replies the client sent to server request ``id``."""
     var n = 0
-    for i in range(len(msgs)):
-        if msgs[i].object_has(String("method")):
+    for ref message in msgs:
+        if message.object_has(String("method")):
             continue
-        var v = msgs[i].object_get(String("id"))
+        var v = message.object_get(String("id"))
         if v and v.value().is_int() and v.value().as_int() == id:
             n += 1
     return n
@@ -471,11 +471,11 @@ def test_an_inbox_is_fifo_and_drops_its_oldest_when_full() raises:
     assert_equal(_tag(s.take(replay)), 2)
     assert_false(Bool(s.take(replay)))
     var total = _INBOX_MAX + 300
-    for i in range(total):
-        s.push(_note(i), False)
+    for number in range(total):
+        s.push(_note(number), False)
     assert_equal(s.pending(), _INBOX_MAX)
-    for i in range(total - _INBOX_MAX, total):
-        assert_equal(_tag(s.take(replay)), i)
+    for number in range(total - _INBOX_MAX, total):
+        assert_equal(_tag(s.take(replay)), number)
     assert_equal(s.pending(), 0)
 
 

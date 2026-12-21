@@ -34,8 +34,8 @@ def _check(a: List[String], b: List[String]) raises -> Int:
     assert_equal(ai, len(a))
     assert_equal(bi, len(b))
     assert_equal(len(out), len(b))
-    for i in range(len(b)):
-        assert_equal(out[i], b[i])
+    for line_index in range(len(b)):
+        assert_equal(out[line_index], b[line_index])
     return edits
 
 
@@ -86,16 +86,16 @@ def test_a_big_rewrite_is_still_a_correct_script() raises:
     # must still be right
     var a = List[String]()
     var b = List[String]()
-    for i in range(20000):
-        a.append("line " + String(i))
-        b.append(("line " + String(i)) if i % 2 == 0 else ("changed " + String(i)))
+    for number in range(20000):
+        a.append("line " + String(number))
+        b.append(("line " + String(number)) if number % 2 == 0 else ("changed " + String(number)))
     _ = _check(a, b)
 
 
 def test_a_small_edit_in_a_big_file_stays_precise() raises:
     var a = List[String]()
-    for i in range(20000):
-        a.append("line " + String(i))
+    for number in range(20000):
+        a.append("line " + String(number))
     var b = a.copy()
     b[10000] = "edited"
     b.append("appended")

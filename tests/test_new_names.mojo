@@ -28,10 +28,10 @@ def _names(path: String, before: String, after: String) -> List[NewName]:
 def _summary(names: List[NewName]) -> String:
     """``kind name`` per new name, comma-separated."""
     var s = String("")
-    for i in range(len(names)):
-        if i > 0:
+    for name_index in range(len(names)):
+        if name_index > 0:
             s += ", "
-        s += names[i].what + " " + names[i].name
+        s += names[name_index].what + " " + names[name_index].name
     return s^
 
 

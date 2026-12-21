@@ -125,16 +125,16 @@ def _cells_one_at_a_time(line: String, lo: Int, hi: Int) -> Int:
     """``cells_between`` as it was before it skipped runs of ASCII: every
     codepoint decoded, a tab to the next stop."""
     var bytes = line.as_bytes()
-    var i = max(lo, 0)
+    var offset = max(lo, 0)
     var cells = 0
-    while i < hi and i < len(bytes):
-        if bytes[i] == 0x09:
+    while offset < hi and offset < len(bytes):
+        if bytes[offset] == 0x09:
             cells += TAB_WIDTH - (cells % TAB_WIDTH)
-            i += 1
+            offset += 1
             continue
-        var info = codepoint_at(line, i)
+        var info = codepoint_at(line, offset)
         cells += char_width(info[0])
-        i += info[1]
+        offset += info[1]
     return cells
 
 
@@ -161,11 +161,11 @@ def test_width_of_long_lines_matches_a_codepoint_walk() raises:
                     _cells_one_at_a_time(line, at // 2, n - 1),
                 )
                 var cols = 0
-                var i = 0
-                while i < n:
-                    var info = codepoint_at(line, i)
+                var offset = 0
+                while offset < n:
+                    var info = codepoint_at(line, offset)
                     cols += char_width(info[0])
-                    i += info[1]
+                    offset += info[1]
                 assert_equal(display_columns(line), cols)
 
 
@@ -463,14 +463,14 @@ def test_app_focus_out_saves_all_dirty_windows_by_default() raises:
     d.windows.add(Window.from_file(String("a"), Rect(0, 1, 40, 12), path_a))
     d.windows.add(Window.from_file(String("b"), Rect(40, 1, 80, 12), path_b))
     # Make both dirty.
-    for i in range(2):
-        _ = d.windows.windows[i].editor.handle_key(
+    for window_index in range(2):
+        _ = d.windows.windows[window_index].editor.handle_key(
             Event.key_event(KEY_END), Rect(0, 1, 40, 12),
         )
-        _ = d.windows.windows[i].editor.handle_key(
+        _ = d.windows.windows[window_index].editor.handle_key(
             Event.key_event(UInt32(ord("!"))), Rect(0, 1, 40, 12),
         )
-        assert_true(d.windows.windows[i].editor.dirty)
+        assert_true(d.windows.windows[window_index].editor.dirty)
     _ = d.handle_event(Event.focus_event(False), _SCREEN)
     assert_false(d.windows.windows[0].editor.dirty)
     assert_false(d.windows.windows[1].editor.dirty)
@@ -540,11 +540,11 @@ def test_alt_letter_opens_menu_by_mnemonic() raises:
     _ = d.handle_event(Event.key_event(UInt32(ord("f")), MOD_ALT), _SCREEN)
     var file_idx = -1
     var edit_idx = -1
-    for i in range(len(d.menu_bar.menus)):
-        if d.menu_bar.menus[i].label == String("File"):
-            file_idx = i
-        elif d.menu_bar.menus[i].label == String("Edit"):
-            edit_idx = i
+    for menu_index in range(len(d.menu_bar.menus)):
+        if d.menu_bar.menus[menu_index].label == String("File"):
+            file_idx = menu_index
+        elif d.menu_bar.menus[menu_index].label == String("Edit"):
+            edit_idx = menu_index
     assert_equal(d.menu_bar.open_idx, file_idx)
     # Alt+E switches to Edit.
     _ = d.handle_event(Event.key_event(UInt32(ord("e")), MOD_ALT), _SCREEN)
@@ -973,16 +973,16 @@ def test_discard_line_round_trip_against_real_git() raises:
     var lines = List[String]()
     var b = per_file[0].diff.as_bytes()
     var s = 0
-    for i in range(len(b)):
-        if b[i] == 0x0A:
-            lines.append(String(StringSpan(unsafe_from_utf8=b[s:i])))
-            s = i + 1
+    for offset in range(len(b)):
+        if b[offset] == 0x0A:
+            lines.append(String(StringSpan(unsafe_from_utf8=b[s:offset])))
+            s = offset + 1
     if s < len(b):
         lines.append(String(StringSpan(unsafe_from_utf8=b[s:len(b)])))
     var target_idx = -1
-    for i in range(len(lines)):
-        if lines[i] == String("+NEW2"):
-            target_idx = i
+    for line_index in range(len(lines)):
+        if lines[line_index] == String("+NEW2"):
+            target_idx = line_index
             break
     assert_true(target_idx > 0)
     # reverse=True builds a patch whose post-image matches the worktree
@@ -1142,8 +1142,8 @@ def test_merge_config_keeps_every_writers_change() raises:
     # A path both lists hold appears once, and the list keeps its cap
     var mine3 = base.copy()
     var disk3 = base.copy()
-    for i in range(30):
-        mine3.recent_projects.append(String("/p/ours") + String(i))
+    for number in range(30):
+        mine3.recent_projects.append(String("/p/ours") + String(number))
     disk3.recent_projects.append(String("/p/ours0"))
     disk3.recent_projects.append(String("/p/theirs"))
     var merged3 = merge_config(disk3, mine3, base)
@@ -1221,16 +1221,16 @@ def test_merge_covers_every_persisted_field() raises:
     var base_json = _config_to_json(base)
     assert_true(base_json.object_len() > 20)    # sanity: we really walked it
     var checked = 0
-    for i in range(base_json.object_len()):
-        var key = base_json.object_key_at(i)
+    for member_index in range(base_json.object_len()):
+        var key = base_json.object_key_at(member_index)
         var mutated_json = base_json.copy()
-        mutated_json.put(key, _flip_json(base_json.object_value_at(i)))
+        mutated_json.put(key, _flip_json(base_json.object_value_at(member_index)))
         # Round-trip so clamping / validation applies to the mutation the
         # same way it would to a real edit.
         var mine = _config_from_json(mutated_json)
         var expect = _config_to_json(mine)
         var want = encode_json(expect.object_get(key).value())
-        if want == encode_json(base_json.object_value_at(i)):
+        if want == encode_json(base_json.object_value_at(member_index)):
             # The flip didn't survive parsing (e.g. an entry of the wrong
             # shape for that list) — nothing to assert for this key.
             continue
@@ -1353,8 +1353,8 @@ def test_config_rewrite_in_the_same_second_at_the_same_size_is_noticed() raises:
 
 def _tab_items(n: Int) -> List[TabBarItem]:
     var items = List[TabBarItem]()
-    for i in range(n):
-        items.append(TabBarItem(String("tab") + String(i), i, False))
+    for number in range(n):
+        items.append(TabBarItem(String("tab") + String(number), number, False))
     return items^
 
 

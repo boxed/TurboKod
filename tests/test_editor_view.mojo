@@ -63,8 +63,8 @@ def test_caret_blink_phase_math() raises:
     assert_true(Desktop._caret_on_at(1000 + 1060, 1000))
     # A steady cadence faster than the half-cycle keeps the caret solid:
     # every input resets last_input to now, so since==0 → always solid.
-    for i in range(5):
-        var t = 1000 + i * 200
+    for press in range(5):
+        var t = 1000 + press * 200
         assert_true(Desktop._caret_on_at(t, t))
 
 
@@ -288,8 +288,8 @@ def test_reveal_cursor_golden_ratio() raises:
     at the file boundaries so a target near the top/EOF leaves no blank
     rows."""
     var text = String("line0")
-    for i in range(1, 200):
-        text += "\n" + String("line") + String(i)
+    for number in range(1, 200):
+        text += "\n" + String("line") + String(number)
     var ed = Editor(text)
     var view = Rect(0, 0, 80, 40)            # height 40
     # h=40 → above = (39*382)//1000 = 14 rows of context above the line.
@@ -338,10 +338,10 @@ def test_softwrap_visual_updown() raises:
 
     # Continuing DOWN walks every remaining wrap segment, then crosses to
     # the next logical line exactly once they're exhausted.
-    for i in range(2, len(segs)):
+    for segment_index in range(2, len(segs)):
         _ = ed.handle_key(_key(KEY_DOWN), view)
         assert_equal(ed.selections[0].row, 0)
-        assert_equal(ed.selections[0].col, segs[i].byte_start)
+        assert_equal(ed.selections[0].col, segs[segment_index].byte_start)
     _ = ed.handle_key(_key(KEY_DOWN), view)
     assert_equal(ed.selections[0].row, 1)
 

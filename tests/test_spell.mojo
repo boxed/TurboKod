@@ -199,12 +199,12 @@ def test_speller_add_user_word_persists_and_check_word_passes() raises:
     var lines = List[String]()
     var b = content.as_bytes()
     var start = 0
-    var i = 0
-    while i < len(b):
-        if b[i] == 0x0A:
-            lines.append(String(StringSpan(unsafe_from_utf8=b[start:i])))
-            start = i + 1
-        i += 1
+    var offset = 0
+    while offset < len(b):
+        if b[offset] == 0x0A:
+            lines.append(String(StringSpan(unsafe_from_utf8=b[start:offset])))
+            start = offset + 1
+        offset += 1
     var saw = False
     for k in range(len(lines)):
         if lines[k] == String("turbokod"):
@@ -336,9 +336,9 @@ def test_speller_load_default_includes_modern_english() raises:
         "quantities", "standalone",
     ]:
         words.append(String(w))
-    for i in range(len(words)):
-        if not s.check_word(words[i]):
-            raise Error(String("not in dictionary: ") + words[i])
+    for ref word in words:
+        if not s.check_word(word):
+            raise Error(String("not in dictionary: ") + word)
     # A typo must still be caught.
     assert_false(s.check_word(String("recieve")))
 
@@ -672,13 +672,13 @@ def test_project_spell_scan_counts_flagged_words() raises:
     var zorbly = -1
     var frobnix = -1
     var quux = -1
-    for i in range(len(scan.words)):
-        if scan.words[i].key == String("zorbly"):
-            zorbly = i
-        elif scan.words[i].key == String("frobnix"):
-            frobnix = i
-        elif scan.words[i].key == String("quux"):
-            quux = i
+    for word_index in range(len(scan.words)):
+        if scan.words[word_index].key == String("zorbly"):
+            zorbly = word_index
+        elif scan.words[word_index].key == String("frobnix"):
+            frobnix = word_index
+        elif scan.words[word_index].key == String("quux"):
+            quux = word_index
     assert_equal(len(scan.words), 3)
     # Two in the first comment, the identifier, and the capitalized one
     # in the string.
@@ -702,10 +702,10 @@ def test_project_spell_scan_counts_across_many_files() raises:
     _rm_rf(root)
     _ensure_dir(root)
     var files = List[String]()
-    for i in range(24):
-        var p = root + String("/f") + String(i) + String(".py")
+    for number in range(24):
+        var p = root + String("/f") + String(number) + String(".py")
         var body = String("")
-        for k in range(i + 1):
+        for k in range(number + 1):
             body += String("# zorbly line ") + String(k) + String(" quuxed\n")
         _ = write_file(p, body)
         files.append(p)
@@ -718,8 +718,8 @@ def test_project_spell_scan_counts_across_many_files() raises:
     assert_false(scan.active)
     assert_equal(scan.files_checked, 24)
     assert_equal(len(scan.words), 2)    # zorbly, quuxed
-    for i in range(len(scan.words)):
-        assert_equal(scan.words[i].count, 300)
+    for ref word in scan.words:
+        assert_equal(word.count, 300)
     assert_true(scan.progress() >= 1.0)
     _rm_rf(root)
 
@@ -748,11 +748,11 @@ def test_spell_scan_files_skips_binaries_by_extension() raises:
 def _drive(mut d: SpellingDialog, mut g: GridForm, ev: Event, screen: Rect):
     """One event through the grid projector, applied as the host does."""
     var evs = g.handle_event(d.ui(), ev, screen)
-    for i in range(len(evs)):
-        if evs[i].is_action:
-            d.ui_act(evs[i].key)
+    for ref event in evs:
+        if event.is_action:
+            d.ui_act(event.key)
         else:
-            d.ui_set(evs[i].key, evs[i].value)
+            d.ui_set(event.key, event.value)
 
 
 def _row_of(c: Canvas, word: String) -> Int:
@@ -858,11 +858,11 @@ def test_word_set_add_has_and_growth() raises:
     assert_false(ws.add(String("").as_bytes()))
     assert_false(ws.add(String("a\0b").as_bytes()))
     assert_false(ws.has(String("").as_bytes()))
-    for i in range(5000):
-        assert_true(ws.add((String("w") + String(i)).as_bytes()))
+    for number in range(5000):
+        assert_true(ws.add((String("w") + String(number)).as_bytes()))
     assert_equal(ws.count, 5001)
-    for i in range(5000):
-        assert_true(ws.has((String("w") + String(i)).as_bytes()))
+    for number in range(5000):
+        assert_true(ws.has((String("w") + String(number)).as_bytes()))
     assert_false(ws.has(String("w5000").as_bytes()))
     assert_true(ws.has(String("foo").as_bytes()))
     # At most three quarters full, a power of two.
@@ -881,8 +881,8 @@ def test_word_set_reserve_keeps_words_and_avoids_regrowth() raises:
     var slots = len(ws.slots)
     var cap = ws.blob.capacity()
     assert_true(ws.has(String("alpha").as_bytes()))
-    for i in range(10000):
-        _ = ws.add((String("w") + String(i)).as_bytes())
+    for number in range(10000):
+        _ = ws.add((String("w") + String(number)).as_bytes())
     assert_equal(len(ws.slots), slots)
     assert_equal(ws.blob.capacity(), cap)
     assert_true(ws.has(String("alpha").as_bytes()))
@@ -942,9 +942,9 @@ def test_spell_scan_keeps_occurrences_for_the_library_check() raises:
     assert_false(scan.active)
     var saw_zorbly = False
     var saw_quux = False
-    for i in range(len(scan.words)):
-        ref occ = scan.occurrences[i]
-        if scan.words[i].key == String("zorbly"):
+    for word_index in range(len(scan.words)):
+        ref occ = scan.occurrences[word_index]
+        if scan.words[word_index].key == String("zorbly"):
             saw_zorbly = True
             # Four occurrences, two on the first line: rows 0, 1, 2.
             assert_equal(len(occ), 3)
@@ -953,7 +953,7 @@ def test_spell_scan_keeps_occurrences_for_the_library_check() raises:
             assert_equal(occ[1].row, 1)
             assert_equal(occ[2].row, 2)
             assert_equal(occ[2].col, 5)
-        elif scan.words[i].key == String("quux"):
+        elif scan.words[word_index].key == String("quux"):
             saw_quux = True
             assert_equal(len(occ), 1)
             assert_equal(occ[0].path, root + String("/b.py"))
@@ -1037,8 +1037,8 @@ def test_spelling_dialog_library_check_jobs() raises:
     assert_equal(ruled_out[0], String("frobnix"))
     d.tick(speller)
     assert_equal(len(d.scan.words), 2)
-    for i in range(len(d.order)):
-        assert_true(d.scan.words[d.order[i]].key != String("zorbly"))
+    for ref source_index in d.order:
+        assert_true(d.scan.words[source_index].key != String("zorbly"))
     # A skipped occurrence keeps a word from being ruled out.
     d.start_library_check(LibraryNegatives())
     var skipped_once = False

@@ -126,19 +126,19 @@ def main() raises:
     var P = 20000
     var t4 = monotonic_ms()
     for _ in range(P):
-        for i in range(ncells):
-            var cell = canvas.cells[i]
+        for cell_index in range(ncells):
+            var cell = canvas.cells[cell_index]
             var cp = codepoint_at(cell.glyph, 0)[0]
             if cp <= 0:
                 cp = 0x20
             var attr = cell.attr
-            out[i * 3] = UInt32(cp)
-            out[i * 3 + 1] = (
+            out[cell_index * 3] = UInt32(cp)
+            out[cell_index * 3 + 1] = (
                 UInt32(Int(attr.fg))
                 | (UInt32(Int(attr.bg)) << 8)
                 | (UInt32(Int(attr.style)) << 16)
             )
-            out[i * 3 + 2] = UInt32(0xFFFFFFFF) if attr.underline_color < 0 \
+            out[cell_index * 3 + 2] = UInt32(0xFFFFFFFF) if attr.underline_color < 0 \
                 else UInt32(Int(attr.underline_color))
     var t5 = monotonic_ms()
     _bench(String("cell-pack loop (codepoint_at + pack)"), P, t5 - t4)

@@ -71,12 +71,12 @@ def _assert_matches_full_pass(
     if len(ed.highlights) != len(full):
         print("step", step, "count", len(ed.highlights), "full", len(full))
     assert_equal(len(ed.highlights), len(full))
-    for i in range(len(full)):
-        var a = ed.highlights[i]
-        var b = full[i]
+    for full_item_index in range(len(full)):
+        var a = ed.highlights[full_item_index]
+        var b = full[full_item_index]
         if a.row != b.row or a.col_start != b.col_start \
                 or a.col_end != b.col_end or a.attr != b.attr:
-            print("step", step, "highlight", i, "row", a.row, "full row", b.row)
+            print("step", step, "highlight", full_item_index, "row", a.row, "full row", b.row)
         assert_equal(a.row, b.row)
         assert_equal(a.col_start, b.col_start)
         assert_equal(a.col_end, b.col_end)
@@ -237,8 +237,8 @@ def test_a_window_far_down_a_big_file_is_colored_before_the_rows_above() raises:
     # Opening a file where it was left, 600 lines down, tokenized those
     # 600 lines before the first frame had any color.
     var text = String("")
-    for i in range(500):
-        text += String("def f") + String(i) + String("(a):\n    return 'x'\n")
+    for number in range(500):
+        text += String("def f") + String(number) + String("(a):\n    return 'x'\n")
     var registry = GrammarRegistry()
     var speller = Speller()
     var ed = Editor(text)
@@ -279,8 +279,8 @@ def test_a_pass_stops_at_the_rows_asked_for_and_resumes() raises:
     # Opening a big file tokenized all of it before the first frame. A
     # paint now asks for the rows on screen; the rest follows.
     var text = String("")
-    for i in range(400):
-        text += String("def f") + String(i) + String("(a):\n    return 'x'\n")
+    for number in range(400):
+        text += String("def f") + String(number) + String("(a):\n    return 'x'\n")
     var registry = GrammarRegistry()
     var speller = Speller()
     var ed = Editor(text)

@@ -458,8 +458,8 @@ def test_results_view_list_follows_the_run_until_scrolled() raises:
     """With nothing failed (so nothing selected) the list shows the newest
     tests; scrolling it by hand stops that."""
     var v = TestResultsView()
-    for i in range(20):
-        _feed(v.report, String('{"event": "result", "id": "t') + String(i)
+    for number in range(20):
+        _feed(v.report, String('{"event": "result", "id": "t') + String(number)
             + String('", "outcome": "passed"}\n'))
     var grid = Canvas(80, 8)
     v.paint(grid, grid.bounds(), _BG, FONT_TERMINAL, True, True, False, 0)
@@ -523,10 +523,10 @@ def test_results_view_leaves_its_regions_to_a_host_that_draws() raises:
     grid.host_draws_chrome = True
     v.paint(grid, grid.bounds(), _BG, FONT_TERMINAL, False, True, True, 1)
     var kinds = List[String]()
-    for i in range(len(grid.host_items)):
-        kinds.append(grid.host_items[i].kind.name())
-        if grid.host_items[i].kind != HOST_SPLIT:
-            assert_equal(grid.host_items[i].tag, 3)
+    for ref host_item in grid.host_items:
+        kinds.append(host_item.kind.name())
+        if host_item.kind != HOST_SPLIT:
+            assert_equal(host_item.tag, 3)
     assert_true(HOST_TEST_HEADER.name() in kinds)
     assert_true(HOST_TEST_LIST.name() in kinds)
     assert_true(HOST_TEST_DETAIL.name() in kinds)
@@ -873,8 +873,8 @@ def test_test_pane_scrollback_has_a_scroll_bar() raises:
     var cols = pane.vt.cols()
     assert_equal(cols, pane.sel._last_body.width())
     assert_false(pane.scroll_bar.bar.metrics().present)
-    for i in range(200):
-        pane.vt.feed_string(String("line ") + String(i) + String("\r\n"))
+    for number in range(200):
+        pane.vt.feed_string(String("line ") + String(number) + String("\r\n"))
     pane.paint(c, panel)
     assert_equal(pane.vt.cols(), cols)
     assert_true(pane.scroll_bar.bar.metrics().present)

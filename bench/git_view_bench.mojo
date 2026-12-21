@@ -98,8 +98,8 @@ def main():
     print("poll (status+mtimes):    ", (t1 - t0) // 5, "ms each")
 
     var paths = List[String]()
-    for i in range(len(lc.files)):
-        paths.append(lc.files[i].path)
+    for ref file in lc.files:
+        paths.append(file.path)
     lc.release()
     registry.release()
     breakdown(root, paths)
@@ -114,8 +114,7 @@ def breakdown(root: String, files: List[String]):
     var t_read = 0
     var t_hl = 0
     var bytes_hl = 0
-    for i in range(len(files)):
-        var p = files[i]
+    for ref p in files:
         var t0 = monotonic_ms()
         var after = fetch_blob_text(root, String(""), p)
         var head = fetch_blob_text(root, String("HEAD"), p)

@@ -304,8 +304,8 @@ def test_pytest_link_opens_project_relative_file() raises:
     var rel = String("foo__tests.py")
     var fpath = dir + String("/") + rel
     var content = String("L0")
-    for i in range(1, 1400):
-        content += "\n" + String("L") + String(i)
+    for number in range(1, 1400):
+        content += "\n" + String("L") + String(number)
     assert_true(write_file(fpath, content))
     var d = Desktop()
     d._set_project(dir)
@@ -1026,8 +1026,8 @@ def test_debug_pane_run_mode_uses_full_height_for_output() raises:
     var pane = DebugPane()
     pane.visible = True
     pane.set_mode(PANE_MODE_RUN)
-    for i in range(20):
-        pane.append_output(String("line ") + String(i) + String("\n"))
+    for number in range(20):
+        pane.append_output(String("line ") + String(number) + String("\n"))
     var c = Canvas(40, 10)
     pane.paint(c, Rect(0, 0, 40, 10))
     # Bottom panel row is y=9. Autoscroll keeps the latest line
@@ -1254,8 +1254,8 @@ def test_debug_pane_run_log_paints_scrollbar_when_overflowing() raises:
     var pane = DebugPane()
     pane.visible = True
     pane.set_mode(PANE_MODE_RUN)
-    for i in range(40):
-        pane.append_output(String("line ") + String(i) + String("\n"))
+    for number in range(40):
+        pane.append_output(String("line ") + String(number) + String("\n"))
     var panel = Rect(0, 0, 40, 10)
     var c = Canvas(40, 10)
     pane.paint(c, panel)
@@ -1297,8 +1297,8 @@ def test_debug_pane_run_log_arrow_click_scrolls_output() raises:
     var pane = DebugPane()
     pane.visible = True
     pane.set_mode(PANE_MODE_RUN)
-    for i in range(40):
-        pane.append_output(String("line ") + String(i) + String("\n"))
+    for number in range(40):
+        pane.append_output(String("line ") + String(number) + String("\n"))
     var panel = Rect(0, 0, 40, 10)
     var c = Canvas(40, 10)
     pane.paint(c, panel)
@@ -1341,8 +1341,8 @@ def test_debug_pane_run_log_thumb_drag_scrolls_output() raises:
     var pane = DebugPane()
     pane.visible = True
     pane.set_mode(PANE_MODE_RUN)
-    for i in range(40):
-        pane.append_output(String("line ") + String(i) + String("\n"))
+    for number in range(40):
+        pane.append_output(String("line ") + String(number) + String("\n"))
     var panel = Rect(0, 0, 40, 10)
     var c = Canvas(40, 10)
     pane.paint(c, panel)
@@ -1412,8 +1412,8 @@ def test_debug_pane_clear_output_wipes_log() raises:
     var pane = DebugPane()
     pane.visible = True
     pane.set_mode(PANE_MODE_RUN)
-    for i in range(5):
-        pane.append_output(String("noise ") + String(i) + String("\n"))
+    for number in range(5):
+        pane.append_output(String("noise ") + String(number) + String("\n"))
     assert_equal(len(pane.output.lines), 5)
     pane.clear_output()
     assert_equal(len(pane.output.lines), 0)
@@ -1750,9 +1750,9 @@ def test_project_settings_targets_debug_language_choice() raises:
     var options = action_language_options()
     assert_equal(options[0], String(""))
     var python = -1
-    for i in range(len(options)):
-        if options[i] == String("python"):
-            python = i
+    for option_index in range(len(options)):
+        if options[option_index] == String("python"):
+            python = option_index
     assert_true(python > 0)
     ps.ui_set(String("target_language"), String(python))
     assert_equal(ps.targets.targets[0].debug_language, String("python"))
@@ -1855,8 +1855,8 @@ def test_run_session_lifecycle() raises:
     # at least once (the kernel may deliver before or after exit).
     var cb = captured.as_bytes()
     var has_hi = False
-    for i in range(len(cb)):
-        if i + 1 < len(cb) and cb[i] == 0x68 and cb[i + 1] == 0x69:
+    for offset in range(len(cb)):
+        if offset + 1 < len(cb) and cb[offset] == 0x68 and cb[offset + 1] == 0x69:
             has_hi = True
             break
     assert_true(has_hi)

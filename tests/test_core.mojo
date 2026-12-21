@@ -137,10 +137,10 @@ def test_claude_detect_spinner_other_glyph_frames_return_working() raises:
     glyphs.append(String("✱"))
     glyphs.append(String("✲"))
     glyphs.append(String("✳"))
-    for i in range(len(glyphs)):
+    for ref glyph in glyphs:
         var lines = List[String]()
         lines.append(String("> some prompt"))
-        lines.append(glyphs[i] + String(" Thinking… (2s · esc to interrupt)"))
+        lines.append(glyph + String(" Thinking… (2s · esc to interrupt)"))
         assert_equal(
             detect_claude_state(lines), CLAUDE_WORKING
         )
@@ -364,14 +364,14 @@ def test_append_in_place_stays_bounded_while_a_copy_is_alive() raises:
     # In a list, so the copy is still alive at the next append.
     var snapshot = List[String]()
     snapshot.append(String(""))
-    for i in range(200):
+    for number in range(200):
         append_in_place(log, String("line of output\n"))
         snapshot[0] = log
         assert_true(log.capacity_bytes() <= 4 * log.byte_length() + 64)
         assert_true(
             snapshot[0].capacity_bytes() <= 4 * snapshot[0].byte_length() + 64
         )
-        assert_equal(log.byte_length(), 15 * (i + 1))
+        assert_equal(log.byte_length(), 15 * (number + 1))
     assert_true(log.endswith("line of output\n"))
     # Unshared, it is a plain amortized append: no copy per call.
     var alone = String("")
@@ -650,8 +650,8 @@ def test_display_order_pins_help_after_right_aligned() raises:
     bar.add(_empty_menu(String("Help")))
     var order = bar._display_order_indices()
     var labels = List[String]()
-    for i in range(len(order)):
-        labels.append(bar.menus[order[i]].label)
+    for ref source_index in order:
+        labels.append(bar.menus[source_index].label)
     # System first, Help last, Project immediately before it.
     assert_equal(labels[0], String("≡"))
     assert_equal(labels[len(labels) - 1], String("Help"))
@@ -685,9 +685,9 @@ def test_file_tree_expand_collapse() raises:
     assert_true(initial_count > 0)
     # Find a known directory ("examples") and expand it.
     var examples_idx = -1
-    for i in range(len(t.entries)):
-        if t.entries[i].name == String("examples") and t.entries[i].is_dir:
-            examples_idx = i
+    for entry_index in range(len(t.entries)):
+        if t.entries[entry_index].name == String("examples") and t.entries[entry_index].is_dir:
+            examples_idx = entry_index
             break
     assert_true(examples_idx >= 0)
     assert_false(t.entries[examples_idx].is_expanded)
@@ -712,8 +712,8 @@ def test_file_tree_hides_git_directory_and_gitignored_entries() raises:
     var saw_pixi = False
     var saw_build = False
     var saw_gitignore = False
-    for i in range(len(t.entries)):
-        var n = t.entries[i].name
+    for ref entry in t.entries:
+        var n = entry.name
         if n == String(".git"):
             saw_git = True
         if n == String(".pixi"):
@@ -737,9 +737,9 @@ def test_file_tree_chevron_click_expands_immediately() raises:
     var screen = Rect(0, 0, 100, 30)
     var area = t.rect(screen)
     var examples_idx = -1
-    for i in range(len(t.entries)):
-        if t.entries[i].name == String("examples") and t.entries[i].is_dir:
-            examples_idx = i
+    for entry_index in range(len(t.entries)):
+        if t.entries[entry_index].name == String("examples") and t.entries[entry_index].is_dir:
+            examples_idx = entry_index
             break
     assert_true(examples_idx >= 0)
     # Nothing selected yet — the chevron click must not need a
@@ -806,9 +806,9 @@ def test_file_tree_reveal_expands_and_selects() raises:
     assert_equal(t.entries[t.selected].depth, 2)
     # The ancestors got expanded along the way.
     var src_expanded = False
-    for i in range(len(t.entries)):
-        if t.entries[i].name == String("src") and t.entries[i].depth == 0:
-            src_expanded = t.entries[i].is_expanded
+    for ref entry in t.entries:
+        if entry.name == String("src") and entry.depth == 0:
+            src_expanded = entry.is_expanded
     assert_true(src_expanded)
     # A path outside the root is a silent no-op.
     var before = t.selected
@@ -826,9 +826,9 @@ def test_file_tree_modified_rows_tinted_like_tab_bar() raises:
     var area = t.rect(screen)
     # Flag the first top-level file entry as modified.
     var file_idx = -1
-    for i in range(len(t.entries)):
-        if not t.entries[i].is_dir:
-            file_idx = i
+    for entry_index in range(len(t.entries)):
+        if not t.entries[entry_index].is_dir:
+            file_idx = entry_index
             break
     assert_true(file_idx >= 0)
     var modified = List[String]()
@@ -856,11 +856,11 @@ def test_file_tree_version_tracks_listing_and_modified_set() raises:
     var v0 = t.entries_version
     var file_idx = -1
     var dir_idx = -1
-    for i in range(len(t.entries)):
-        if t.entries[i].is_dir and dir_idx < 0:
-            dir_idx = i
-        if not t.entries[i].is_dir and file_idx < 0:
-            file_idx = i
+    for entry_index in range(len(t.entries)):
+        if t.entries[entry_index].is_dir and dir_idx < 0:
+            dir_idx = entry_index
+        if not t.entries[entry_index].is_dir and file_idx < 0:
+            file_idx = entry_index
     assert_true(file_idx >= 0 and dir_idx >= 0)
     var path = t.entries[file_idx].path
     var mods = List[String]()
@@ -1234,18 +1234,18 @@ def test_file_indexer_ignored_mode_skips_directory_entries() raises:
     # Poll until the child exits; tiny repo, so bound the wait at ~10 s.
     for _ in range(2000):
         var batch = idx_opt.value().poll(root)
-        for i in range(len(batch)):
-            got.append(batch[i])
+        for ref summary in batch:
+            got.append(summary)
         if not idx_opt.value().alive:
             break
         _ = external_call["usleep", Int32](Int32(5000))   # 5 ms
     assert_false(idx_opt.value().alive)
     var saw_env = False
     var saw_dir_entry = False
-    for i in range(len(got)):
-        if String("/.env") in got[i]:
+    for ref got_item in got:
+        if String("/.env") in got_item:
             saw_env = True
-        if String("node_modules") in got[i]:
+        if String("node_modules") in got_item:
             saw_dir_entry = True
     assert_true(saw_env)
     assert_false(saw_dir_entry)
@@ -1421,11 +1421,11 @@ def test_load_project_grammar_overrides_parses_extensions_map() raises:
     assert_equal(len(overrides), 2)
     var html_lang = String("")
     var txt_lang = String("")
-    for i in range(len(overrides)):
-        if overrides[i].ext == String("html"):
-            html_lang = overrides[i].language_id
-        elif overrides[i].ext == String("txt"):
-            txt_lang = overrides[i].language_id
+    for ref override in overrides:
+        if override.ext == String("html"):
+            html_lang = override.language_id
+        elif override.ext == String("txt"):
+            txt_lang = override.language_id
     assert_equal(html_lang, String("django-html"))
     assert_equal(txt_lang, String("plain-text"))
 
@@ -1477,11 +1477,11 @@ def test_write_grammar_overrides_round_trips_through_loader() raises:
     assert_equal(len(loaded), 2)
     var html_lang = String("")
     var txt_lang = String("")
-    for i in range(len(loaded)):
-        if loaded[i].ext == String("html"):
-            html_lang = loaded[i].language_id
-        elif loaded[i].ext == String("txt"):
-            txt_lang = loaded[i].language_id
+    for ref loaded_item in loaded:
+        if loaded_item.ext == String("html"):
+            html_lang = loaded_item.language_id
+        elif loaded_item.ext == String("txt"):
+            txt_lang = loaded_item.language_id
     assert_equal(html_lang, String("django-html"))
     assert_equal(txt_lang, String("plain-text"))
 
@@ -1825,8 +1825,8 @@ def test_themes_have_full_palettes() raises:
     the chrome + reserved slots are overridden)."""
     var themes = built_in_themes()
     assert_true(len(themes) >= 12)
-    for i in range(len(themes)):
-        var pal = themes[i].palette.copy()
+    for ref theme in themes:
+        var pal = theme.palette.copy()
         assert_equal(len(pal), 256)
         # Cube tail untouched: last cube cell is white, grayscale ramp intact.
         assert_equal(pal[231], UInt32(0xFFFFFF))
@@ -2156,12 +2156,12 @@ def test_doc_registry_lookup() raises:
     other docset claims one first). Python's slug is the pinned form."""
     var specs = built_in_docsets()
     assert_true(len(specs) > 0)
-    for i in range(len(specs)):
-        assert_equal(catalog_by_language(specs, specs[i].language_id), i)
-        assert_true(len(specs[i].file_types) > 0)
-        for k in range(len(specs[i].file_types)):
+    for spec_index in range(len(specs)):
+        assert_equal(catalog_by_language(specs, specs[spec_index].language_id), spec_index)
+        assert_true(len(specs[spec_index].file_types) > 0)
+        for k in range(len(specs[spec_index].file_types)):
             assert_equal(
-                catalog_by_extension(specs, specs[i].file_types[k]), i,
+                catalog_by_extension(specs, specs[spec_index].file_types[k]), spec_index,
             )
     var py_idx = catalog_by_extension(specs, String("py"))
     assert_equal(specs[py_idx].language_id, String("python"))

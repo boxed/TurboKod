@@ -254,8 +254,8 @@ def test_the_debug_panes_log_wraps_to_the_terminal_fonts_grid() raises:
     var pane = DebugPane()
     pane.visible = True
     var line = String("")
-    for i in range(110):
-        line += String(i % 10)
+    for digit in range(110):
+        line += String(digit % 10)
     pane.append_output(line + String("\n"))
     var c = Canvas(80, 20)
     pane.paint(c, Rect(0, 0, 80, 20))
@@ -372,8 +372,8 @@ def test_an_editor_lays_out_its_grid_in_the_code_fonts_cells() raises:
     assert_equal(g.cols, view.width())
     assert_equal(g.rows, view.height())
     var found = False
-    for i in range(g.cols):
-        if g.cells[i].glyph == String("h"):
+    for cell_index in range(g.cols):
+        if g.cells[cell_index].glyph == String("h"):
             found = True
     assert_true(found)
     assert_equal(Int(c.get(0, 0).sub), 0)       # the frame stays on screen
@@ -423,8 +423,8 @@ def test_settings_offers_the_code_a_size_in_the_turbo_vision_look() raises:
 def _has_key(n: UINode, key: String) -> Bool:
     if n.key == key:
         return True
-    for i in range(len(n.children)):
-        if _has_key(n.children[i], key):
+    for ref child in n.children:
+        if _has_key(child, key):
             return True
     return False
 

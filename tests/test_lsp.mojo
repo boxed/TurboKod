@@ -61,8 +61,8 @@ from support import _temp_path, setup_test_env
 def _bytes_of(s: String) -> List[UInt8]:
     var out = List[UInt8]()
     var b = s.as_bytes()
-    for i in range(len(b)):
-        out.append(b[i])
+    for ref byte in b:
+        out.append(byte)
     return out^
 
 
@@ -143,8 +143,7 @@ def test_intellij_language_injection_html_in_python_string() raises:
     # The body sits between cols 12 and 22 on row 1 (after the
     # opening ``"`` and before the closing ``"``).
     var saw_op_inside_body = False
-    for i in range(len(hls)):
-        var h = hls[i]
+    for ref h in hls:
         if h.row != 1:
             continue
         if h.col_start < 12 or h.col_end > 23:
@@ -171,8 +170,7 @@ def test_intellij_language_injection_inline_marker() raises:
     # multiple non-string highlights — without injection the body
     # would be a single string-attr run.
     var non_string_in_body = 0
-    for i in range(len(hls)):
-        var h = hls[i]
+    for ref h in hls:
         if h.row != 0:
             continue
         if h.col_start < 35 or h.col_end > 55:
@@ -198,8 +196,7 @@ def test_intellij_language_injection_unknown_language_no_op() raises:
     # cols, and no operator-attr highlight does.
     var saw_string_on_row1 = False
     var saw_op_inside_body = False
-    for i in range(len(hls)):
-        var h = hls[i]
+    for ref h in hls:
         if h.row != 1:
             continue
         if h.attr == highlight_string_attr():
@@ -228,8 +225,7 @@ def test_intellij_language_injection_triple_quoted_python() raises:
     # highlights: tag punctuation, attribute name, etc. — and at
     # least one operator-attr from ``<`` / ``>`` / ``=``.
     var saw_op_on_row2 = False
-    for i in range(len(hls)):
-        var h = hls[i]
+    for ref h in hls:
         if h.row == 2 and h.attr == highlight_operator_attr():
             saw_op_on_row2 = True
     assert_true(saw_op_on_row2)
@@ -278,16 +274,16 @@ def test_lsp_framer_extract_one_message() raises:
     var p = LspProcess()
     var hello = String("Content-Length: 5\r\n\r\nhello")
     var hb = hello.as_bytes()
-    for i in range(len(hb)):
-        p._read_buffer.append(hb[i])
+    for ref byte in hb:
+        p._read_buffer.append(byte)
     var got1 = p._extract_one_message()
     assert_true(Bool(got1))
     assert_equal(got1.value(), String("hello"))
     assert_equal(len(p._read_buffer), 0)
     var two = String("Content-Length: 3\r\n\r\nfooContent-Length: 3\r\n\r\nbar")
     var tb = two.as_bytes()
-    for i in range(len(tb)):
-        p._read_buffer.append(tb[i])
+    for ref byte in tb:
+        p._read_buffer.append(byte)
     var first = p._extract_one_message()
     assert_true(Bool(first))
     assert_equal(first.value(), String("foo"))
@@ -297,8 +293,8 @@ def test_lsp_framer_extract_one_message() raises:
     assert_equal(len(p._read_buffer), 0)
     var part = String("Content-Length: 4\r\n\r\nab")
     var pb = part.as_bytes()
-    for i in range(len(pb)):
-        p._read_buffer.append(pb[i])
+    for ref byte in pb:
+        p._read_buffer.append(byte)
     var none1 = p._extract_one_message()
     assert_false(Bool(none1))
     p._read_buffer.append(0x63)
@@ -318,8 +314,8 @@ def test_lsp_framer_backlog_compacts_and_keeps_order() raises:
         var framed = String("Content-Length: ") + String(len(msg.as_bytes())) \
             + String("\r\n\r\n") + msg
         var fb = framed.as_bytes()
-        for i in range(len(fb)):
-            p._read_buffer.append(fb[i])
+        for ref byte in fb:
+            p._read_buffer.append(byte)
     for k in range(200):
         var got = p._extract_one_message()
         assert_true(Bool(got))
@@ -542,11 +538,11 @@ def test_lsp_parse_rename_workspace_edit_multi_file() raises:
     # Locate each file's group (map order isn't guaranteed).
     var a_idx = -1
     var b_idx = -1
-    for i in range(len(groups)):
-        if groups[i].uri == String("file:///tmp/a.py"):
-            a_idx = i
-        if groups[i].uri == String("file:///tmp/b.py"):
-            b_idx = i
+    for group_index in range(len(groups)):
+        if groups[group_index].uri == String("file:///tmp/a.py"):
+            a_idx = group_index
+        if groups[group_index].uri == String("file:///tmp/b.py"):
+            b_idx = group_index
     assert_true(a_idx >= 0)
     assert_true(b_idx >= 0)
     assert_equal(len(groups[a_idx].edits), 2)
@@ -970,11 +966,11 @@ def test_watched_changes_batch_into_one_notification() raises:
         if not stat_file(log).ok:
             continue
         var lines = read_file(log).split(String("\n"))
-        for i in range(len(lines)):
+        for ref line in lines:
             # (``initialize``'s client capabilities mention it too.)
-            if String("didChangeWatchedFiles") not in lines[i]:
+            if String("didChangeWatchedFiles") not in line:
                 continue
-            var msg = parse_json(String(lines[i]))
+            var msg = parse_json(String(line))
             var method = msg.object_get(String("method"))
             if method and method.value().as_str() == String(
                 "workspace/didChangeWatchedFiles"
@@ -1392,8 +1388,8 @@ def test_lsp_initialize_params_advertise_code_action_literal_support() raises:
     var values = kind.object_get(String("valueSet")).value().copy()
     assert_true(values.is_array())
     var found_quickfix = False
-    for i in range(values.array_len()):
-        if values.array_at(i).as_str() == String("quickfix"):
+    for ref element in values.arr_v:
+        if element.as_str() == String("quickfix"):
             found_quickfix = True
             break
     assert_true(found_quickfix)
@@ -2243,8 +2239,7 @@ def test_ty_offers_quickfix_for_missing_any_import() raises:
     assert_true(actions.is_array())
     assert_true(actions.array_len() > 0)
     var found_typing_any = False
-    for i in range(actions.array_len()):
-        var action = actions.array_at(i)
+    for ref action in actions.arr_v:
         if not action.is_object():
             continue
         var kind_v = action.object_get(String("kind"))

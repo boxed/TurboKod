@@ -280,9 +280,9 @@ def test_pty_terminate_reaps_the_child() raises:
         p.terminate()
         # The master fd must come back too.
         assert_equal(Int(p.master_fd), -1)
-    for i in range(len(pids)):
-        var pair = waitpid_nohang(Int32(pids[i]))
-        assert_true(Int(pair[0]) != pids[i])
+    for ref pid in pids:
+        var pair = waitpid_nohang(Int32(pid))
+        assert_true(Int(pair[0]) != pid)
 
 
 def test_pty_terminate_after_the_child_exited_on_its_own() raises:

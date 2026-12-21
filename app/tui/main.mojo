@@ -208,9 +208,9 @@ struct _Desks(Movable):
         return self.handles[self.shown_index]
 
     def find(self, path: String) -> Int:
-        for i in range(len(self.handles)):
-            if _read_text("tk_desktop_project", self.handles[i]) == path:
-                return i
+        for handle_index in range(len(self.handles)):
+            if _read_text("tk_desktop_project", self.handles[handle_index]) == path:
+                return handle_index
         return -1
 
 
@@ -226,25 +226,25 @@ def _drain_task_requests(mut desks: _Desks, focused: Bool, cols: Int, rows: Int)
             continue
         var op = String(StringSpan(unsafe_from_utf8=req.as_bytes()[:nl]))
         var path = String(StringSpan(unsafe_from_utf8=req.as_bytes()[nl + 1:]))
-        var i = desks.find(path)
+        var desk_index = desks.find(path)
         if op == String("show"):
-            if i < 0:
+            if desk_index < 0:
                 var h = _tk_new()
                 if h == 0:
                     continue
                 _tk_set_task_registry(h, desks.registry)
                 _tk_open_project(h, Int(path.unsafe_ptr()), len(path.as_bytes()))
                 desks.handles.append(h)
-                i = len(desks.handles) - 1
-            if i != desks.shown_index:
+                desk_index = len(desks.handles) - 1
+            if desk_index != desks.shown_index:
                 _tk_focus(desks.shown_handle(), False, cols, rows)
-                desks.shown_index = i
+                desks.shown_index = desk_index
                 _tk_focus(desks.shown_handle(), focused, cols, rows)
                 if focused:
                     _tk_attention_seen(desks.shown_handle(), True)
-        elif op == String("close") and i >= 0 and i != desks.shown_index:
-            var h = desks.handles.pop(i)
-            if i < desks.shown_index:
+        elif op == String("close") and desk_index >= 0 and desk_index != desks.shown_index:
+            var h = desks.handles.pop(desk_index)
+            if desk_index < desks.shown_index:
                 desks.shown_index -= 1
             _tk_begin_close(h)
             desks.closing.append(h)
@@ -326,8 +326,8 @@ def main() raises:
     var open_paths = List[String]()
     var open_lines = List[Int]()
     var all_args = argv()
-    for i in range(1, len(all_args)):
-        var parsed = split_open_arg(String(all_args[i]))
+    for argument_index in range(1, len(all_args)):
+        var parsed = split_open_arg(String(all_args[argument_index]))
         open_paths.append(_abspath(parsed[0]))
         open_lines.append(parsed[1])
 
@@ -356,9 +356,9 @@ def main() raises:
     _push_palette(h, app)
 
     # Open any startup args (dir -> project, file -> editor, ...#line -> jump).
-    for i in range(len(open_paths)):
+    for open_path_index in range(len(open_paths)):
         _open_path(
-            h, open_paths[i], open_lines[i], app.back.width, app.back.height,
+            h, open_paths[open_path_index], open_lines[open_path_index], app.back.width, app.back.height,
             last_project,
         )
 
@@ -378,9 +378,9 @@ def main() raises:
         # Core housekeeping: external reload, menu visibility, file-tree opens,
         # LSP/DAP/autosave ticks — all inside the dylib, like the Swift host.
         # Every task's Desktop, not just the one on screen.
-        for i in range(len(desks.handles)):
-            _tk_tick(desks.handles[i], cols, rows)
-            if i != desks.shown_index and _tk_take_attention(desks.handles[i]) > 0:
+        for handle_index in range(len(desks.handles)):
+            _tk_tick(desks.handles[handle_index], cols, rows)
+            if handle_index != desks.shown_index and _tk_take_attention(desks.handles[handle_index]) > 0:
                 app.terminal.bell()
         _drain_task_requests(desks, focused, cols, rows)
         var k = 0
@@ -493,10 +493,10 @@ def main() raises:
             file_dialog.open_directory(_dialog_start(last_project))
             file_dialog.set_project(last_project)
 
-    for i in range(len(desks.handles)):
-        _shutdown_with_notice(desks.handles[i], app)
-    for i in range(len(desks.closing)):
-        _tk_free(desks.closing[i])
+    for ref handle in desks.handles:
+        _shutdown_with_notice(handle, app)
+    for ref closing_handle in desks.closing:
+        _tk_free(closing_handle)
     app.stop()
     external_call["tk_reraise_quit_signal", NoneType]()
 

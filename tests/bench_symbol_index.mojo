@@ -57,9 +57,9 @@ def _walk(root: String) -> List[String]:
     while len(dirs) > 0:
         var dir = dirs.pop()
         var entries = list_directory_typed(dir)
-        for i in range(len(entries)):
-            var name = entries[i][0]
-            var is_dir = entries[i][1]
+        for ref entry in entries:
+            var name = entry[0]
+            var is_dir = entry[1]
             if is_dir:
                 if not _skip_dir(name):
                     dirs.append(join_path(dir, name))

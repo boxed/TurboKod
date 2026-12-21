@@ -103,8 +103,8 @@ from support import (
 
 def _conflict_count(regions: List[MergeRegion]) -> Int:
     var n = 0
-    for i in range(len(regions)):
-        if regions[i].is_conflict():
+    for ref region in regions:
+        if region.is_conflict():
             n += 1
     return n
 
@@ -144,8 +144,8 @@ def _diff_row_text(c: Canvas, y: Int, x0: Int, w: Int) -> String:
     while end > 0 and glyphs[end - 1] == String(" "):
         end -= 1
     var out = String("")
-    for i in range(end):
-        out = out + glyphs[i]
+    for glyph_index in range(end):
+        out = out + glyphs[glyph_index]
     return out
 
 
@@ -169,10 +169,10 @@ def _diff_row_has_red_bar(c: Canvas, y: Int, gutter_w: Int) -> Bool:
 
 def _join_lines(lines: List[String]) -> String:
     var out = String("")
-    for i in range(len(lines)):
-        if i > 0:
+    for line_index in range(len(lines)):
+        if line_index > 0:
             out = out + String("\n")
-        out = out + lines[i]
+        out = out + lines[line_index]
     return out
 
 
@@ -274,10 +274,10 @@ def test_git_view_panes_that_overflow_get_scroll_bars() raises:
     """A pane whose rows don't fit gets the framework scroll bar down its
     right column, and the bar scrolls it; one that fits gets none."""
     var lc = _local_changes_with_branches()
-    for i in range(40):
+    for number in range(40):
         lc.branches.append(
             GitBranch(
-                String("b") + String(i), String("ccc3333"), String("x"),
+                String("b") + String(number), String("ccc3333"), String("x"),
                 False, 0, String(""),
             ),
         )
@@ -335,8 +335,8 @@ def test_diff3_merge_clean_when_only_ours_changed() raises:
     assert_equal(m.conflicts, 0)
     assert_equal(m.first_conflict_row, -1)
     assert_equal(len(m.lines), len(ours))
-    for i in range(len(ours)):
-        assert_equal(m.lines[i], ours[i])
+    for our_line_index in range(len(ours)):
+        assert_equal(m.lines[our_line_index], ours[our_line_index])
 
 
 def test_diff3_merge_clean_when_only_theirs_changed() raises:
@@ -346,8 +346,8 @@ def test_diff3_merge_clean_when_only_theirs_changed() raises:
     var theirs = split_lines(String("a\nB\nc\n"))
     var m = diff3_merge(base, ours, theirs)
     assert_equal(m.conflicts, 0)
-    for i in range(len(theirs)):
-        assert_equal(m.lines[i], theirs[i])
+    for their_line_index in range(len(theirs)):
+        assert_equal(m.lines[their_line_index], theirs[their_line_index])
 
 
 def test_diff3_merge_clean_when_changes_disjoint() raises:
@@ -359,8 +359,8 @@ def test_diff3_merge_clean_when_changes_disjoint() raises:
     assert_equal(m.conflicts, 0)
     var want = split_lines(String("A\nb\nc\nd\nE\n"))
     assert_equal(len(m.lines), len(want))
-    for i in range(len(want)):
-        assert_equal(m.lines[i], want[i])
+    for expected_index in range(len(want)):
+        assert_equal(m.lines[expected_index], want[expected_index])
 
 
 def test_diff3_merge_identical_changes_dont_conflict() raises:
@@ -371,8 +371,8 @@ def test_diff3_merge_identical_changes_dont_conflict() raises:
     var m = diff3_merge(base, ours, theirs)
     assert_equal(m.conflicts, 0)
     var want = split_lines(String("a\nB\nc\n"))
-    for i in range(len(want)):
-        assert_equal(m.lines[i], want[i])
+    for expected_index in range(len(want)):
+        assert_equal(m.lines[expected_index], want[expected_index])
 
 
 def test_diff3_merge_conflict_when_both_edit_same_line() raises:
@@ -391,16 +391,16 @@ def test_diff3_merge_conflict_when_both_edit_same_line() raises:
     var open_idx = -1
     var eq_idx = -1
     var close_idx = -1
-    for i in range(len(m.lines)):
-        if m.lines[i] == String("<<<<<<< local"):
+    for line_index in range(len(m.lines)):
+        if m.lines[line_index] == String("<<<<<<< local"):
             saw_open = True
-            open_idx = i
-        elif m.lines[i] == String("======="):
+            open_idx = line_index
+        elif m.lines[line_index] == String("======="):
             saw_eq = True
-            eq_idx = i
-        elif m.lines[i] == String(">>>>>>> disk"):
+            eq_idx = line_index
+        elif m.lines[line_index] == String(">>>>>>> disk"):
             saw_close = True
-            close_idx = i
+            close_idx = line_index
     assert_true(saw_open)
     assert_true(saw_eq)
     assert_true(saw_close)
@@ -419,13 +419,13 @@ def test_diff3_regions_all_stable_when_only_ours_changed() raises:
     assert_equal(_conflict_count(regions), 0)
     # Reassemble the stable text and compare to ours.
     var got = List[String]()
-    for i in range(len(regions)):
-        assert_false(regions[i].is_conflict())
-        if case .stable(ref lines) = regions[i]:
+    for ref region in regions:
+        assert_false(region.is_conflict())
+        if case .stable(ref lines) = region:
             got.extend(lines.copy())
     assert_equal(len(got), len(ours))
-    for i in range(len(ours)):
-        assert_equal(got[i], ours[i])
+    for our_line_index in range(len(ours)):
+        assert_equal(got[our_line_index], ours[our_line_index])
 
 
 def test_diff3_regions_conflict_boundaries() raises:
@@ -464,12 +464,12 @@ def test_diff3_regions_multiple_conflicts() raises:
     # confirm it preserved the shared "c" line.
     var saw_c_between = False
     var seen_first_conflict = False
-    for i in range(len(regions)):
-        if regions[i].is_conflict():
+    for ref region in regions:
+        if region.is_conflict():
             seen_first_conflict = True
             continue
         if seen_first_conflict:
-            if case .stable(ref lines) = regions[i]:
+            if case .stable(ref lines) = region:
                 if String("c") in lines:
                     saw_c_between = True
     assert_true(saw_c_between)
@@ -479,24 +479,24 @@ def test_merge_view_resolved_text_all_local() raises:
     """Resolving every conflict to Local reproduces ours verbatim."""
     var mv = _single_conflict_view()
     assert_equal(mv.conflict_count, 1)
-    for i in range(len(mv.states)):
-        mv.states[i].choice = CHOICE_LOCAL
+    for ref state in mv.states:
+        state.choice = CHOICE_LOCAL
     assert_equal(mv.resolved_text(), String("a\nOURS\nc\n"))
 
 
 def test_merge_view_resolved_text_all_disk() raises:
     """Resolving every conflict to Disk reproduces theirs verbatim."""
     var mv = _single_conflict_view()
-    for i in range(len(mv.states)):
-        mv.states[i].choice = CHOICE_DISK
+    for ref state in mv.states:
+        state.choice = CHOICE_DISK
     assert_equal(mv.resolved_text(), String("a\nTHEIRS\nc\n"))
 
 
 def test_merge_view_resolved_text_both() raises:
     """Both keeps ours then theirs, surrounded by the stable lines."""
     var mv = _single_conflict_view()
-    for i in range(len(mv.states)):
-        mv.states[i].choice = CHOICE_BOTH
+    for ref state in mv.states:
+        state.choice = CHOICE_BOTH
     assert_equal(mv.resolved_text(), String("a\nOURS\nTHEIRS\nc\n"))
 
 
@@ -849,8 +849,8 @@ def test_review_picker_marks_commits_that_are_not_pushed() raises:
     assert_equal(len(rv.picker_pushed), len(rv.picker_labels))
     assert_true(rv.picker_pushed[0])
     assert_false(rv.picker_pushed[1])
-    for i in range(2, len(rv.picker_pushed)):
-        assert_true(rv.picker_pushed[i])
+    for pushed_row_index in range(2, len(rv.picker_pushed)):
+        assert_true(rv.picker_pushed[pushed_row_index])
     var screen = Rect(0, 0, 100, 40)
     var canvas = Canvas(100, 40)
     rv.paint(canvas, screen, 1)
@@ -873,8 +873,8 @@ def test_review_picker_marks_commits_that_are_not_pushed() raises:
     # No branch row is marked.
     _ = rv.handle_event(Event.key_event(KEY_RIGHT), screen, 1)
     assert_true(len(rv.picker_pushed) > 0)
-    for i in range(len(rv.picker_pushed)):
-        assert_true(rv.picker_pushed[i])
+    for ref pushed_row in rv.picker_pushed:
+        assert_true(pushed_row)
     _rm_rf(dir)
     _rm_rf(dir + String("_origin.git"))
 
@@ -1024,9 +1024,9 @@ def test_review_branches_tab_and_review_file_tree() raises:
     # A single click on keep.txt moves review to it, on its first change.
     var area = d.review_tree.rect(screen)
     var keep_row = -1
-    for i in range(len(d.review_tree.entries)):
-        if d.review_tree.entries[i].name == String("keep.txt"):
-            keep_row = i
+    for entry_index in range(len(d.review_tree.entries)):
+        if d.review_tree.entries[entry_index].name == String("keep.txt"):
+            keep_row = entry_index
     var click = Event.mouse_event(
         Point(area.a.x + 3, area.a.y + keep_row), MOUSE_BUTTON_LEFT, True, False,
     )
@@ -1079,9 +1079,9 @@ def test_review_branches_tab_and_review_file_tree() raises:
     assert_true(d.review.is_editable())
     assert_equal(d.review.file_count(), 3)
     var ki = -1
-    for i in range(d.review.file_count()):
-        if d.review.files[i].path == String("keep.txt"):
-            ki = i
+    for file_index in range(d.review.file_count()):
+        if d.review.files[file_index].path == String("keep.txt"):
+            ki = file_index
     _ = d.review.goto_file(ki)
     d.paint(canvas, screen)
     d.paint(canvas, screen)
@@ -1118,16 +1118,16 @@ def test_git_head_lines_share_the_buffers_strings() raises:
         var want = _split_buffer_lines(texts[t])
         var got = _split_lines_sharing(texts[t], like)
         assert_equal(len(got), len(want))
-        for i in range(len(want)):
-            assert_equal(got[i], want[i])
+        for expected_index in range(len(want)):
+            assert_equal(got[expected_index], want[expected_index])
     # Unmodified: every line is the buffer's.
     var ed = Editor(head)
     ed.set_git_head_text(head, True)
-    for i in range(ed.buffer.line_count()):
+    for git_head_line_index in range(ed.buffer.line_count()):
         assert_true(
-            ed._git_head_lines[i].as_bytes().unsafe_ptr()
-            == ed.buffer.lines[i].as_bytes().unsafe_ptr()
-            or ed.buffer.lines[i].byte_length() < 24
+            ed._git_head_lines[git_head_line_index].as_bytes().unsafe_ptr()
+            == ed.buffer.lines[git_head_line_index].as_bytes().unsafe_ptr()
+            or ed.buffer.lines[git_head_line_index].byte_length() < 24
         )
     assert_true(
         ed._git_head_lines[0].as_bytes().unsafe_ptr()
@@ -1160,14 +1160,14 @@ def test_git_gutter_no_diff_when_buffer_matches_crlf_head() raises:
     # The cached text must be normalized — no '\r' bytes left.
     var head_text = ed.git_head_text().value()
     var head_bytes = head_text.as_bytes()
-    for i in range(len(head_bytes)):
-        assert_true(Int(head_bytes[i]) != 0x0D)
+    for ref byte in head_bytes:
+        assert_true(Int(byte) != 0x0D)
     # Every buffer row should diff as NONE.
     var diff = diff_buffer_against_head(
         head_text, ed.buffer.lines.copy(),
     )
-    for i in range(len(diff)):
-        assert_equal(diff[i], GIT_CHANGE_NONE)
+    for ref diff_line in diff:
+        assert_equal(diff_line, GIT_CHANGE_NONE)
 
 
 def test_gitignore_matches_directory_pattern() raises:
@@ -1223,13 +1223,13 @@ def test_diff_grammar_paints_inserted_deleted_and_hunk_header() raises:
     var saw_deleted = False
     var saw_inserted = False
     var saw_range = False
-    for i in range(len(hls)):
-        var a = hls[i].attr
-        if hls[i].row == 4 and a == highlight_string_attr():
+    for ref highlight in hls:
+        var a = highlight.attr
+        if highlight.row == 4 and a == highlight_string_attr():
             saw_deleted = True
-        if hls[i].row == 5 and a == highlight_ident_attr():
+        if highlight.row == 5 and a == highlight_ident_attr():
             saw_inserted = True
-        if hls[i].row == 2 and a == highlight_decorator_attr():
+        if highlight.row == 2 and a == highlight_decorator_attr():
             saw_range = True
     assert_true(saw_deleted)
     assert_true(saw_inserted)
@@ -1252,10 +1252,10 @@ def test_diff_lines_pure_insert() raises:
     var equals = 0
     var inserts = 0
     var deletes = 0
-    for i in range(len(ops)):
-        if ops[i].kind == OP_EQUAL:
+    for ref op in ops:
+        if op.kind == OP_EQUAL:
             equals += 1
-        elif ops[i].kind == OP_DELETE:
+        elif op.kind == OP_DELETE:
             deletes += 1
         else:
             inserts += 1
@@ -1272,10 +1272,10 @@ def test_diff_lines_pure_delete() raises:
     var equals = 0
     var inserts = 0
     var deletes = 0
-    for i in range(len(ops)):
-        if ops[i].kind == OP_EQUAL:
+    for ref op in ops:
+        if op.kind == OP_EQUAL:
             equals += 1
-        elif ops[i].kind == OP_DELETE:
+        elif op.kind == OP_DELETE:
             deletes += 1
         else:
             inserts += 1
@@ -1298,14 +1298,14 @@ def test_diff_lines_replace_round_trips() raises:
     # produced sequence (equal lines from a, plus inserts from b in order)
     # should match b exactly when the script is applied.
     var produced = List[String]()
-    for i in range(len(ops)):
-        if ops[i].kind == OP_EQUAL:
-            produced.append(a[ops[i].a_index])
-        elif ops[i].kind == OP_INSERT:
-            produced.append(b[ops[i].b_index])
+    for ref op in ops:
+        if op.kind == OP_EQUAL:
+            produced.append(a[op.a_index])
+        elif op.kind == OP_INSERT:
+            produced.append(b[op.b_index])
     assert_equal(len(produced), len(b))
-    for i in range(len(b)):
-        assert_equal(produced[i], b[i])
+    for line_index in range(len(b)):
+        assert_equal(produced[line_index], b[line_index])
 
 
 def test_unified_diff_renders_hunk_header_and_marks() raises:
@@ -1565,8 +1565,8 @@ def test_diff_buffer_marks_modify_is_not_a_deletion() raises:
     buffer.append(String(""))
     var marks = diff_buffer_marks(head, buffer)
     assert_equal(marks.statuses[1], GIT_CHANGE_MODIFIED)
-    for i in range(len(marks.deleted_below)):
-        assert_true(not marks.deleted_below[i])
+    for ref deleted_line in marks.deleted_below:
+        assert_true(not deleted_line)
 
 
 def test_diff_row_line_label_basics() raises:
@@ -1603,8 +1603,8 @@ def test_diff_rows_pure_insertion_all_numbered() raises:
     var after = string_list(String("a"), String("x"), String("y"), String("b"))
     var rows = build_diff_rows(before, after)
     assert_equal(len(rows), 4)
-    for i in range(len(rows)):
-        assert_true(rows[i].kind != DIFF_ROW_REMOVED)
+    for ref row in rows:
+        assert_true(row.kind != DIFF_ROW_REMOVED)
     assert_equal(diff_row_line_label(rows[1]), String("2"))
     assert_equal(diff_row_line_label(rows[2]), String("3"))
 
@@ -2538,18 +2538,18 @@ def test_fetch_git_status_expands_untracked_directories() raises:
     var seen_one = False
     var seen_two = False
     var seen_three = False
-    for i in range(len(statuses)):
+    for ref status in statuses:
         # Every row is untracked ('?' in both columns) and names a file
         # — no row may end in '/'.
-        assert_equal(Int(statuses[i].staged), 0x3F)
-        assert_equal(Int(statuses[i].worktree), 0x3F)
-        var pb = statuses[i].path.as_bytes()
+        assert_equal(Int(status.staged), 0x3F)
+        assert_equal(Int(status.worktree), 0x3F)
+        var pb = status.path.as_bytes()
         assert_true(len(pb) > 0 and pb[len(pb) - 1] != 0x2F)
-        if statuses[i].path == String("newdir/one.txt"):
+        if status.path == String("newdir/one.txt"):
             seen_one = True
-        if statuses[i].path == String("newdir/two.txt"):
+        if status.path == String("newdir/two.txt"):
             seen_two = True
-        if statuses[i].path == String("newdir/nested/three.txt"):
+        if status.path == String("newdir/nested/three.txt"):
             seen_three = True
     assert_true(seen_one)
     assert_true(seen_two)
@@ -2675,20 +2675,20 @@ def test_local_changes_untracked_file_shows_its_whole_contents() raises:
     )
     for w in range(len(want)):
         var found = False
-        for i in range(len(lc.unstaged.lines)):
-            if lc.unstaged.lines[i] == want[w] \
-                    and lc.unstaged.kind[i] == _LINE_ADD:
+        for line_index in range(len(lc.unstaged.lines)):
+            if lc.unstaged.lines[line_index] == want[w] \
+                    and lc.unstaged.kind[line_index] == _LINE_ADD:
                 found = True
                 break
         assert_true(found)
     # The hint survives above the diff, and nothing claims there are no
     # unstaged changes.
     var saw_hint = False
-    for i in range(len(lc.unstaged.lines)):
-        if String("untracked") in lc.unstaged.lines[i]:
+    for ref line in lc.unstaged.lines:
+        if String("untracked") in line:
             saw_hint = True
         assert_false(
-            (String("no unstaged changes") in lc.unstaged.lines[i]),
+            (String("no unstaged changes") in line),
         )
     assert_true(saw_hint)
     # The diff is cached on the entry in git's own new-file shape, so the
@@ -2702,9 +2702,9 @@ def test_local_changes_untracked_file_shows_its_whole_contents() raises:
     # diff rather than only rendering the file's text.
     var diff_lines_of = split_lines(stored)
     var target = -1
-    for i in range(len(diff_lines_of)):
-        if diff_lines_of[i] == String("+second line"):
-            target = i
+    for diff_line_index in range(len(diff_lines_of)):
+        if diff_lines_of[diff_line_index] == String("+second line"):
+            target = diff_line_index
             break
     assert_true(target > 0)
     var patch = build_minimal_patch(stored, target, False)
@@ -2768,10 +2768,10 @@ def test_local_changes_untracked_empty_file_has_no_body_rows() raises:
     assert_true(String("new file mode") in stored)
     assert_false(String("@@") in stored)
     var saw_hint = False
-    for i in range(len(lc.unstaged.lines)):
-        if String("untracked") in lc.unstaged.lines[i]:
+    for line_index in range(len(lc.unstaged.lines)):
+        if String("untracked") in lc.unstaged.lines[line_index]:
             saw_hint = True
-        assert_true(lc.unstaged.kind[i] != _LINE_ADD)
+        assert_true(lc.unstaged.kind[line_index] != _LINE_ADD)
     assert_true(saw_hint)
     lc.close()
     _rm_rf(dir)
@@ -2835,20 +2835,20 @@ def test_merge_commit_log_lists_the_commits_it_brought_in() raises:
     assert_equal(commits[0].subject, String("Merge feature"))
     assert_true(commits[0].is_merge())
     var subjects = String("")
-    for i in range(len(commits)):
-        subjects += commits[i].subject + String("\n")
+    for commit_index in range(len(commits)):
+        subjects += commits[commit_index].subject + String("\n")
         # Every non-merge row has exactly one parent (or none, for base).
-        if i != 0:
-            assert_false(commits[i].is_merge())
+        if commit_index != 0:
+            assert_false(commits[commit_index].is_merge())
     assert_true(String("feat one") in subjects)
     assert_true(String("feat two") in subjects)
     # The merge's first parent is the mainline side, not the branch.
     var mainline = commits[0].first_parent()
     assert_true(len(mainline.as_bytes()) > 0)
     var main_work = String("")
-    for i in range(len(commits)):
-        if commits[i].subject == String("main work"):
-            main_work = commits[i].short_sha
+    for ref commit in commits:
+        if commit.subject == String("main work"):
+            main_work = commit.short_sha
     assert_equal(mainline, main_work)
     # The merged-in list is the side branch only: its two commits, and
     # neither the merge itself nor the mainline commit it landed on.
@@ -2887,8 +2887,8 @@ def test_merge_commit_info_panel_shows_merged_commits_section() raises:
         registry,
     )
     var joined = String("")
-    for i in range(len(lc.info.lines)):
-        joined += lc.info.lines[i] + String("\n")
+    for ref line in lc.info.lines:
+        joined += line + String("\n")
     assert_true(String("Merged 2 commits:") in joined)
     assert_true(String("feat one") in joined)
     assert_true(String("feat two") in joined)
@@ -2896,13 +2896,13 @@ def test_merge_commit_info_panel_shows_merged_commits_section() raises:
     var metadata_row = -1
     var merged_row = -1
     var diff_row = -1
-    for i in range(len(lc.info.lines)):
-        if (String("Merge feature") in lc.info.lines[i]) and metadata_row < 0:
-            metadata_row = i
-        if String("Merged 2 commits:") in lc.info.lines[i]:
-            merged_row = i
-        if (String("one.txt") in lc.info.lines[i]) and diff_row < 0:
-            diff_row = i
+    for line_index in range(len(lc.info.lines)):
+        if (String("Merge feature") in lc.info.lines[line_index]) and metadata_row < 0:
+            metadata_row = line_index
+        if String("Merged 2 commits:") in lc.info.lines[line_index]:
+            merged_row = line_index
+        if (String("one.txt") in lc.info.lines[line_index]) and diff_row < 0:
+            diff_row = line_index
     assert_true(
         metadata_row >= 0 and merged_row > metadata_row
         and diff_row > merged_row
@@ -2981,13 +2981,13 @@ def _reword_repo(tag: String) raises -> String:
     var subjects = string_list(
         String("first"), String("second subject\n\nsecond body line"), String("third"),
     )
-    for i in range(len(subjects)):
-        var f = join_path(dir, String("f") + String(i) + String(".txt"))
-        assert_true(write_file(f, String("v") + String(i) + String("\n")))
+    for subject_index in range(len(subjects)):
+        var f = join_path(dir, String("f") + String(subject_index) + String(".txt"))
+        assert_true(write_file(f, String("v") + String(subject_index) + String("\n")))
         var add = string_list(String("add"), String("."))
         _ = _run_git(dir, add^)
         var commit = string_list(
-            String("commit"), String("-q"), String("-m"), subjects[i],
+            String("commit"), String("-q"), String("-m"), subjects[subject_index],
         )
         _ = _run_git(dir, commit^)
     return dir^
@@ -3073,11 +3073,11 @@ def test_has_merge_between_is_true_when_a_merge_follows_the_commit() raises:
     assert_equal(commits[0].subject, String("Merge feature"))
     var base = String("")
     var main_work = String("")
-    for i in range(len(commits)):
-        if commits[i].subject == String("base"):
-            base = commits[i].short_sha
-        elif commits[i].subject == String("main work"):
-            main_work = commits[i].short_sha
+    for ref commit in commits:
+        if commit.subject == String("base"):
+            base = commit.short_sha
+        elif commit.subject == String("main work"):
+            main_work = commit.short_sha
     assert_true(len(base.as_bytes()) > 0)
     assert_true(len(main_work.as_bytes()) > 0)
     assert_true(has_merge_between(dir, base))
@@ -3325,16 +3325,16 @@ def test_local_changes_reword_older_commit_keeps_its_children() raises:
         fetch_commit_message(dir, commits[2].short_sha), String("first"),
     )
     # Content survived the replay: every file is still there.
-    for i in range(3):
-        var f = join_path(dir, String("f") + String(i) + String(".txt"))
+    for number in range(3):
+        var f = join_path(dir, String("f") + String(number) + String(".txt"))
         assert_true(len(read_file(f).as_bytes()) > 0)
     _rm_rf(dir)
 
 
 def _select_file(mut lc: LocalChanges, path: String) raises:
-    for i in range(len(lc.files)):
-        if lc.files[i].path == path:
-            lc.sel_file = i
+    for file_index in range(len(lc.files)):
+        if lc.files[file_index].path == path:
+            lc.sel_file = file_index
             return
     raise Error(String("not listed: ") + path)
 
@@ -3516,9 +3516,9 @@ def _init_repo_with_branches() raises -> String:
 
 
 def _select_branch(mut lc: LocalChanges, name: String) -> Bool:
-    for i in range(len(lc.branches)):
-        if lc.branches[i].name == name:
-            lc.sel_branch = i
+    for branch_index in range(len(lc.branches)):
+        if lc.branches[branch_index].name == name:
+            lc.sel_branch = branch_index
             return True
     return False
 
@@ -3778,10 +3778,10 @@ def test_rebase_preserves_current_branch_shas() raises:
     assert_equal(current_branch_name(dir), String("main"))
     var main_after = _rev_list(dir, String("main"))
     assert_equal(len(main_after), 3)
-    for i in range(len(main_before)):
+    for ref before_line in main_before:
         var kept = False
         for j in range(len(main_after)):
-            if main_after[j] == main_before[i]:
+            if main_after[j] == before_line:
                 kept = True
         assert_true(kept)
     # feature-x's work arrived, and as one line — no merge commit.
@@ -4056,8 +4056,8 @@ def test_local_changes_d_on_unmerged_branch_confirms_first() raises:
     assert_equal(lc._git_op, _GITOP_NONE)
     var still = fetch_git_branches(dir)
     var found = False
-    for i in range(len(still)):
-        if still[i].name == String("unmerged-x"):
+    for ref still_open in still:
+        if still_open.name == String("unmerged-x"):
             found = True
     assert_true(found)
     # Re-open the confirm; a second 'd' doesn't confirm, Enter does.
@@ -4070,8 +4070,8 @@ def test_local_changes_d_on_unmerged_branch_confirms_first() raises:
     assert_equal(lc._git_op, _GITOP_BRANCH_DELETE)
     _drain_git_op(lc)
     var after = fetch_git_branches(dir)
-    for i in range(len(after)):
-        assert_true(after[i].name != String("unmerged-x"))
+    for ref after_line in after:
+        assert_true(after_line.name != String("unmerged-x"))
     _rm_rf(dir)
 
 
@@ -4147,8 +4147,8 @@ def test_local_changes_lists_remote_branches_after_local() raises:
     var lc = LocalChanges()
     lc.open(dir)
     var seen_remote = False
-    for i in range(len(lc.branches)):
-        if lc.branches[i].is_remote():
+    for ref branch in lc.branches:
+        if branch.is_remote():
             seen_remote = True
         else:
             # No local row after the first remote one.
@@ -4310,8 +4310,8 @@ def test_diff_panel_highlights_a_file_too_big_to_tokenize_whole() raises:
     hunk instead of skipping highlighting (most real JS modules are past
     64 KB)."""
     var before_lines = List[String]()
-    for i in range(7000):
-        before_lines.append(String("var value") + String(i) + String(" = 1;"))
+    for number in range(7000):
+        before_lines.append(String("var value") + String(number) + String(" = 1;"))
     var before = String("\n").join(before_lines) + String("\n")
     var after_lines = before_lines.copy()
     after_lines[5000] = String("const changed = 2;")
@@ -4435,12 +4435,12 @@ def test_local_changes_d_on_merged_branch_deletes_immediately() raises:
     assert_equal(lc._git_op, _GITOP_BRANCH_DELETE)
     _drain_git_op(lc)
     var after = fetch_git_branches(dir)
-    for i in range(len(after)):
-        assert_true(after[i].name != String("merged-x"))
+    for ref after_line in after:
+        assert_true(after_line.name != String("merged-x"))
     # main survived.
     var has_main = False
-    for i in range(len(after)):
-        if after[i].name == String("main"):
+    for ref after_line in after:
+        if after_line.name == String("main"):
             has_main = True
     assert_true(has_main)
     _rm_rf(dir)
@@ -4505,13 +4505,13 @@ def test_fetch_git_branches_carries_age_newest_first() raises:
     assert_true(len(branches) > 1)
     var now = wall_clock_ms() // 1000
     var prev = branches[0].committer_unix
-    for i in range(len(branches)):
+    for ref branch in branches:
         # A real ref always has a parseable committer date, and these
         # commits were made moments ago.
-        assert_true(branches[i].committer_unix > 0)
-        assert_true(now - branches[i].committer_unix < 600)
-        assert_true(branches[i].committer_unix <= prev)
-        prev = branches[i].committer_unix
+        assert_true(branch.committer_unix > 0)
+        assert_true(now - branch.committer_unix < 600)
+        assert_true(branch.committer_unix <= prev)
+        prev = branch.committer_unix
     _rm_rf(dir)
 
 
@@ -4859,8 +4859,8 @@ def test_local_changes_output_overlay_links_follow_the_scroll() raises:
     # A short screen so the body viewport is only a handful of rows.
     var screen = Rect(0, 0, 100, 10)
     var text = String("")
-    for i in range(20):
-        text += String("filler ") + String(i) + String("\n")
+    for number in range(20):
+        text += String("filler ") + String(number) + String("\n")
     # No trailing newline: ``split_lines`` keeps a final empty entry, and
     # this test wants the URL on the very last row.
     text += String("see https://example.com/done")
@@ -4927,8 +4927,8 @@ def test_local_changes_d_on_rebased_branch_deletes_immediately() raises:
     assert_equal(lc._git_op, _GITOP_BRANCH_DELETE)
     _drain_git_op(lc)
     var after = fetch_git_branches(dir)
-    for i in range(len(after)):
-        assert_true(after[i].name != String("rebased-x"))
+    for ref after_line in after:
+        assert_true(after_line.name != String("rebased-x"))
     _rm_rf(dir)
 
 
@@ -5004,10 +5004,10 @@ def test_pull_and_push_work_from_every_pane() raises:
     panes.append(_PANE_RIGHT_UNSTAGED)
     panes.append(_PANE_RIGHT_STAGED)
     panes.append(_PANE_RIGHT_INFO)
-    for i in range(len(panes)):
+    for ref pane in panes:
         for push in range(2):
             var lc = _local_changes_with_branches()
-            lc.focus = panes[i]
+            lc.focus = pane
             var k = UInt32(0x50) if push == 1 else UInt32(0x70)
             var want = _GITOP_PUSH if push == 1 else _GITOP_PULL
             assert_true(lc.handle_key(_key(k), screen, registry))
@@ -5110,8 +5110,8 @@ def _init_repo_with_commit(dir: String) raises:
 
 def _panel_has(panel_lines: List[String], kinds: List[Int],
                text: String, kind: Int) -> Bool:
-    for i in range(len(panel_lines)):
-        if panel_lines[i] == text and kinds[i] == kind:
+    for panel_line_index in range(len(panel_lines)):
+        if panel_lines[panel_line_index] == text and kinds[panel_line_index] == kind:
             return True
     return False
 
@@ -5286,10 +5286,10 @@ def test_local_changes_wheel_scrolls_the_sidebar_view() raises:
     rebuild per notch on top of that."""
     var dir = _temp_path(String("_wheel"))
     _init_repo_with_commit(dir)
-    for i in range(30):
+    for number in range(30):
         assert_true(
             write_file(
-                join_path(dir, String("f") + String(i) + String(".txt")),
+                join_path(dir, String("f") + String(number) + String(".txt")),
                 String("x\n"),
             ),
         )
@@ -5423,14 +5423,14 @@ def test_local_changes_staging_a_line_lands_on_the_next_change() raises:
     # Three separate one-line changes, far enough apart to sit in
     # distinct hunks.
     var body = String("")
-    for i in range(1, 41):
-        if i == 5 or i == 20 or i == 35:
-            body += String("changed ") + String(i) + String("\n")
+    for number in range(1, 41):
+        if number == 5 or number == 20 or number == 35:
+            body += String("changed ") + String(number) + String("\n")
         else:
-            body += String("line ") + String(i) + String("\n")
+            body += String("line ") + String(number) + String("\n")
     var base = String("")
-    for i in range(1, 41):
-        base += String("line ") + String(i) + String("\n")
+    for number in range(1, 41):
+        base += String("line ") + String(number) + String("\n")
     assert_true(write_file(join_path(dir, String("f.txt")), base))
     var add = string_list(String("add"), String("f.txt"))
     _ = _run_git(dir, add^)
@@ -5465,11 +5465,11 @@ def test_local_changes_staging_a_line_lands_on_the_next_change() raises:
     # Unstaging from the Staged panel follows the same rule.
     lc.focus = _PANE_RIGHT_STAGED
     var s_first = -1
-    for i in range(len(lc.staged.lines)):
-        if lc.staged.diff_line[i] >= 0 \
-                and (lc.staged.kind[i] == _LINE_ADD
-                     or lc.staged.kind[i] == _LINE_REM):
-            s_first = i
+    for line_index in range(len(lc.staged.lines)):
+        if lc.staged.diff_line[line_index] >= 0 \
+                and (lc.staged.kind[line_index] == _LINE_ADD
+                     or lc.staged.kind[line_index] == _LINE_REM):
+            s_first = line_index
             break
     assert_true(s_first >= 0)
     lc.staged.cursor = s_first
@@ -5597,9 +5597,9 @@ def test_branch_pane_o_opens_the_github_compare_page() raises:
     lc.open(dir)
     lc.focus = _PANE_BRANCHES
     var target = -1
-    for i in range(len(lc.branches)):
-        if lc.branches[i].name == String("feature/thing"):
-            target = i
+    for branch_index in range(len(lc.branches)):
+        if lc.branches[branch_index].name == String("feature/thing"):
+            target = branch_index
     assert_true(target >= 0)
     lc.sel_branch = target
     var screen = Rect(0, 0, 100, 30)
@@ -5709,12 +5709,12 @@ def test_commit_info_file_summary_rows_point_at_their_diff() raises:
     lc._populate_commit_info(show, String(""), registry)
     var starts = List[Int]()
     var summary = 0
-    for i in range(len(lc.info.lines)):
-        if lc.info.kind[i] == _LINE_INFO and len(lc.info.file_path[i].as_bytes()) > 0:
+    for line_index in range(len(lc.info.lines)):
+        if lc.info.kind[line_index] == _LINE_INFO and len(lc.info.file_path[line_index].as_bytes()) > 0:
             summary += 1
-            starts.append(lc.info.file_line[i])
-            assert_true(lc.info.file_line[i] > i)
-            assert_true(lc.info.file_line[i] < len(lc.info.lines))
+            starts.append(lc.info.file_line[line_index])
+            assert_true(lc.info.file_line[line_index] > line_index)
+            assert_true(lc.info.file_line[line_index] < len(lc.info.lines))
     assert_equal(summary, 2)
     assert_true(starts[0] < starts[1])
 
@@ -5731,8 +5731,8 @@ def test_commit_info_leaves_out_huge_diffs_until_asked() raises:
         "diff --git a/big.txt b/big.txt\nnew file mode 100644\n"
         "--- /dev/null\n+++ b/big.txt\n@@ -0,0 +1,5000 @@\n"
     )
-    for i in range(5000):
-        show += String("+line ") + String(i) + String("\n")
+    for number in range(5000):
+        show += String("+line ") + String(number) + String("\n")
     show += String(
         "diff --git a/x.txt b/x.txt\nindex 1..2 100644\n"
         "--- a/x.txt\n+++ b/x.txt\n@@ -1 +1 @@\n-a\n+b\n"
@@ -5742,8 +5742,8 @@ def test_commit_info_leaves_out_huge_diffs_until_asked() raises:
     assert_equal(lc._collapsed_paths[0], String("big.txt"))
     assert_true(len(lc.info.lines) < 100)
     var small_laid_out = False
-    for i in range(len(lc.info.lines)):
-        if lc.info.kind[i] == _LINE_ADD and lc.info.lines[i] == String("b"):
+    for line_index in range(len(lc.info.lines)):
+        if lc.info.kind[line_index] == _LINE_ADD and lc.info.lines[line_index] == String("b"):
             small_laid_out = True
     assert_true(small_laid_out)
     assert_false(lc._expand_commit_diff(lc._collapsed_rows[0] + 1))

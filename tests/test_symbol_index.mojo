@@ -51,9 +51,9 @@ def _scratch_project(var files: List[Tuple[String, String]]) raises -> String:
     var root = _root()
     _rm_rf(root)
     _ensure_dir(root)
-    for i in range(len(files)):
-        var rel = files[i][0]
-        var body = files[i][1]
+    for ref file in files:
+        var rel = file[0]
+        var body = file[1]
         var rb = rel.as_bytes()
         var last_slash = -1
         for k in range(len(rb)):
@@ -69,8 +69,8 @@ def _scratch_project(var files: List[Tuple[String, String]]) raises -> String:
 
 def _paths(root: String, var rels: List[String]) -> List[String]:
     var out = List[String]()
-    for i in range(len(rels)):
-        out.append(root + String("/") + rels[i])
+    for ref path in rels:
+        out.append(root + String("/") + path)
     return out^
 
 
@@ -85,22 +85,22 @@ def _built(root: String, var rels: List[String]) -> SymbolIndex:
 
 def _names(hits: List[SymbolHit]) -> List[String]:
     var out = List[String]()
-    for i in range(len(hits)):
-        out.append(hits[i].name)
+    for ref hit in hits:
+        out.append(hit.name)
     return out^
 
 
 def _has(hits: List[SymbolHit], name: String) -> Bool:
-    for i in range(len(hits)):
-        if hits[i].name == name:
+    for ref hit in hits:
+        if hit.name == name:
             return True
     return False
 
 
 def _hit(hits: List[SymbolHit], name: String) -> SymbolHit:
-    for i in range(len(hits)):
-        if hits[i].name == name:
-            return hits[i]
+    for ref hit in hits:
+        if hit.name == name:
+            return hit
     return SymbolHit(String(""), String(""), 0, 0)
 
 
@@ -119,15 +119,15 @@ def _reference_search(
     var nb = needle.as_bytes()
     for f in range(len(files)):
         var b = files[f][1].as_bytes()
-        var i = 0
-        while i < len(b):
-            if not is_ascii_ident_byte(b[i]):
-                i += 1
+        var offset = 0
+        while offset < len(b):
+            if not is_ascii_ident_byte(b[offset]):
+                offset += 1
                 continue
-            var start = i
-            while i < len(b) and is_ascii_ident_byte(b[i]):
-                i += 1
-            var n = i - start
+            var start = offset
+            while offset < len(b) and is_ascii_ident_byte(b[offset]):
+                offset += 1
+            var n = offset - start
             if n < SYMBOL_MIN_LEN or n > SYMBOL_MAX_LEN:
                 continue
             if 0x30 <= Int(b[start]) and Int(b[start]) <= 0x39:
@@ -145,7 +145,7 @@ def _reference_search(
                     break
             if not found:
                 continue
-            var name = String(StringSpan(unsafe_from_utf8=b[start:i]))
+            var name = String(StringSpan(unsafe_from_utf8=b[start:offset]))
             var dup = False
             for k in range(len(out)):
                 if out[k] == name:
@@ -224,8 +224,8 @@ def test_a_name_is_reported_once_per_query() raises:
 
 def test_search_respects_the_cap() raises:
     var body = String("")
-    for i in range(200):
-        body += String("sym_") + String(i) + String("\n")
+    for number in range(200):
+        body += String("sym_") + String(number) + String("\n")
     var files = List[Tuple[String, String]]()
     files.append((String("a.py"), body))
     var root = _scratch_project(files.copy())
@@ -267,14 +267,14 @@ def test_search_matches_a_reference_scan() raises:
     var files = List[Tuple[String, String]]()
     for f in range(4):
         var body = String("")
-        for i in range(40):
+        for number in range(40):
             # Varying-length filler shifts every subsequent identifier
             # across lane boundaries.
-            for _ in range(i % 7):
+            for _ in range(number % 7):
                 body += String("-")
-            body += String("pad") + String(i) + String("_f") + String(f)
-            body += String(" value_") + String(i * 3 % 11)
-            body += String(" alpha_beta_") + String(i % 5)
+            body += String("pad") + String(number) + String("_f") + String(f)
+            body += String(" value_") + String(number * 3 % 11)
+            body += String(" alpha_beta_") + String(number % 5)
             body += String(" x") + String("\n")
         files.append((String("f") + String(f) + String(".py"), body))
 
@@ -295,10 +295,10 @@ def test_search_matches_a_reference_scan() raises:
         var want = _reference_search(files, needles[n])
         var got = _names(idx.search(needles[n], 100000))
         assert_equal(len(got), len(want))
-        for i in range(len(want)):
+        for ref expected in want:
             var present = False
             for k in range(len(got)):
-                if got[k] == want[i]:
+                if got[k] == expected:
                     present = True
                     break
             assert_true(present)
@@ -515,10 +515,10 @@ def test_definition_sites_lists_every_file_defining_a_name() raises:
     var sites = idx.definition_sites(String("related"))
     assert_equal(len(sites), 2)   # the bare mention in use.py is not one
     var paths = String("")
-    for i in range(len(sites)):
-        assert_equal(sites[i].line, 2)
-        assert_equal(sites[i].column, 9)
-        paths += sites[i].path + String(";")
+    for ref site in sites:
+        assert_equal(site.line, 2)
+        assert_equal(site.column, 9)
+        paths += site.path + String(";")
     assert_true(root + String("/table.py;") in paths)
     assert_true(root + String("/query.py;") in paths)
     # Exact names only — ``search``'s substring match is not wanted here.
@@ -530,8 +530,8 @@ def test_is_ready_gates_the_fast_path() raises:
     """``find_symbol`` falls back to ``rg`` while this is False, which is
     what keeps a cold index slow rather than incomplete."""
     var body = String("")
-    for i in range(400):
-        body += String("gate_sym_") + String(i) + String("\n")
+    for number in range(400):
+        body += String("gate_sym_") + String(number) + String("\n")
     var files = List[Tuple[String, String]]()
     for f in range(6):
         files.append((String("f") + String(f) + String(".py"), body))
@@ -701,14 +701,14 @@ def _is_definition(line: String, name: String) -> Bool:
     var lb = line.as_bytes()
     var nb = name.as_bytes()
     var at = -1
-    for i in range(len(lb) - len(nb) + 1):
+    for offset in range(len(lb) - len(nb) + 1):
         var same = True
         for k in range(len(nb)):
-            if lb[i + k] != nb[k]:
+            if lb[offset + k] != nb[k]:
                 same = False
                 break
         if same:
-            at = i
+            at = offset
             break
     if at < 0:
         return False
@@ -820,9 +820,9 @@ def test_search_seeds_from_the_definition_not_the_changelog() raises:
     var root = _scratch_project(files.copy())
     var forward = List[String]()
     var backward = List[String]()
-    for i in range(len(files)):
-        forward.append(files[i][0])
-        backward.append(files[len(files) - 1 - i][0])
+    for file_index in range(len(files)):
+        forward.append(files[file_index][0])
+        backward.append(files[len(files) - 1 - file_index][0])
     var orders = List[List[String]]()
     orders.append(forward^)
     orders.append(backward^)
@@ -871,15 +871,15 @@ def test_seed_ranking_survives_reindex_and_compaction() raises:
     var files = _iommi_shaped_corpus()
     var root = _scratch_project(files.copy())
     var rels = List[String]()
-    for i in range(len(files)):
-        rels.append(files[i][0])
+    for ref file in files:
+        rels.append(file[0])
     var idx = _built(root, rels^)
     # Retire and rebuild every segment from the buffer, twice, so the
     # dead fraction crosses the compaction threshold; then compact.
     for _ in range(2):
-        for i in range(len(files)):
+        for ref file in files:
             _ = idx.reindex_from_text(
-                root + String("/") + files[i][0], files[i][1],
+                root + String("/") + file[0], file[1],
             )
     idx.compact()
     assert_equal(idx.dead_bytes, 0)

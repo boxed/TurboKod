@@ -162,10 +162,10 @@ def test_grid_frame_begins_cleared_to_the_background() raises:
     assert_equal(g.origin.y, 3)
     assert_equal(g.font, FONT_TERMINAL)
     assert_equal(g.scroll_bar_cells, 2)
-    for i in range(len(g.cells)):
-        assert_equal(g.cells[i].glyph, String(" "))
-        assert_true(g.cells[i].attr == bg)
-        assert_equal(g.cells[i].font, FONT_TERMINAL)
+    for ref cell in g.cells:
+        assert_equal(cell.glyph, String(" "))
+        assert_true(cell.attr == bg)
+        assert_equal(cell.font, FONT_TERMINAL)
 
 
 def main() raises:

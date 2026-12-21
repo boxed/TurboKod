@@ -205,19 +205,19 @@ def test_a_formatters_many_edits_to_a_long_file() raises:
     var text = String("")
     var want = String("")
     var edits = List[TextEditEntry]()
-    for i in range(2000):
-        var line = String("line ") + String(i)
-        if i > 0:
+    for number in range(2000):
+        var line = String("line ") + String(number)
+        if number > 0:
             text += "\n"
         text += line
-        if i % 10 == 0:
-            want += "line\n" + String(i) + "\n"
-            edits.append(_edit(i, 4, i, 5, "\n"))
-        elif i % 10 == 1:
-            edits.append(_edit(i, 0, i + 1, 0, ""))
-        elif i % 10 == 5:
+        if number % 10 == 0:
+            want += "line\n" + String(number) + "\n"
+            edits.append(_edit(number, 4, number, 5, "\n"))
+        elif number % 10 == 1:
+            edits.append(_edit(number, 0, number + 1, 0, ""))
+        elif number % 10 == 5:
             want += "a\nb\n" + line + "\n"
-            edits.append(_edit(i, 0, i, 0, "a\nb\n"))
+            edits.append(_edit(number, 0, number, 0, "a\nb\n"))
         else:
             want += line + "\n"
     var ed = Editor(text)
@@ -260,12 +260,12 @@ def _random_text(mut seed: Int) -> String:
 def _offset(text: String, row: Int, col: Int) -> Int:
     var b = text.as_bytes()
     var r = 0
-    var i = 0
+    var offset = 0
     while r < row:
-        if b[i] == 0x0A:
+        if b[offset] == 0x0A:
             r += 1
-        i += 1
-    return i + col
+        offset += 1
+    return offset + col
 
 
 def test_a_big_edit_lands_as_the_same_text_however_it_is_split() raises:

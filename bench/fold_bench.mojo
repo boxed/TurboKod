@@ -34,8 +34,8 @@ comptime _W = 32
 def fold_branchy_into(b: Span[UInt8, _], mut out: List[UInt8]):
     """The idiom case_fold.mojo replaced in quick_open / type_ahead /
     find_symbol / editorconfig: per-byte compare-and-branch."""
-    for i in range(len(b)):
-        var c = Int(b[i])
+    for ref byte in b:
+        var c = Int(byte)
         if 0x41 <= c and c <= 0x5A:
             c += 0x20
         out.append(UInt8(c))
@@ -44,10 +44,10 @@ def fold_branchy_into(b: Span[UInt8, _], mut out: List[UInt8]):
 def fold_branchy_stop_early(b: Span[UInt8, _], mut out: List[UInt8]) -> Int:
     """Branchy *and* bails at the first non-ASCII byte -- the shape the
     blog post measured at 3.1 GiB/s. Returns where it stopped."""
-    for i in range(len(b)):
-        if b[i] >= 0x80:
-            return i
-        var c = Int(b[i])
+    for offset in range(len(b)):
+        if b[offset] >= 0x80:
+            return offset
+        var c = Int(b[offset])
         if 0x41 <= c and c <= 0x5A:
             c += 0x20
         out.append(UInt8(c))
@@ -63,11 +63,11 @@ def fold_branchless_into(b: Span[UInt8, _], mut out: List[UInt8]) -> UInt8:
     var src = b.unsafe_ptr()
     var dst = out.unsafe_ptr()
     var acc = UInt8(0)
-    for i in range(n):
-        var c = src[unsafe_offset=i]
+    for offset in range(n):
+        var c = src[unsafe_offset=offset]
         acc |= c
         var is_upper = UInt8((c - UInt8(0x41)) < UInt8(26))
-        dst[unsafe_offset=i] = c | (is_upper << 5)
+        dst[unsafe_offset=offset] = c | (is_upper << 5)
     return acc
 
 
@@ -78,22 +78,22 @@ def fold_simd_into(b: Span[UInt8, _], mut out: List[UInt8]) -> UInt8:
     var src = b.unsafe_ptr()
     var dst = out.unsafe_ptr()
     var acc_v = SIMD[DType.uint8, _W](0)
-    var i = 0
-    while i + _W <= n:
-        var v = src.unsafe_offset(i).unsafe_load[width=_W]()
+    var offset = 0
+    while offset + _W <= n:
+        var v = src.unsafe_offset(offset).unsafe_load[width=_W]()
         acc_v |= v
         var is_upper = (v - SIMD[DType.uint8, _W](0x41)).lt(
             SIMD[DType.uint8, _W](26)
         )
-        dst.unsafe_offset(i).unsafe_store(v | (is_upper.cast[DType.uint8]() << 5))
-        i += _W
+        dst.unsafe_offset(offset).unsafe_store(v | (is_upper.cast[DType.uint8]() << 5))
+        offset += _W
     var acc = acc_v.reduce_or()
-    while i < n:
-        var c = src[unsafe_offset=i]
+    while offset < n:
+        var c = src[unsafe_offset=offset]
         acc |= c
         var is_upper = UInt8((c - UInt8(0x41)) < UInt8(26))
-        dst[unsafe_offset=i] = c | (is_upper << 5)
-        i += 1
+        dst[unsafe_offset=offset] = c | (is_upper << 5)
+        offset += 1
     return acc
 
 
@@ -109,14 +109,14 @@ def find_bytes(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> Int:
         return start
     if n > h:
         return -1
-    for i in range(start, h - n + 1):
+    for offset in range(start, h - n + 1):
         var hit = True
         for k in range(n):
-            if hb[i + k] != nb[k]:
+            if hb[offset + k] != nb[k]:
                 hit = False
                 break
         if hit:
-            return i
+            return offset
     return -1
 
 
@@ -129,10 +129,10 @@ def find_ci_branchy(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> Int:
         return start
     if n > h:
         return -1
-    for i in range(start, h - n + 1):
+    for offset in range(start, h - n + 1):
         var hit = True
         for k in range(n):
-            var a = Int(hb[i + k])
+            var a = Int(hb[offset + k])
             var c = Int(nb[k])
             if 0x41 <= a and a <= 0x5A: a += 0x20
             if 0x41 <= c and c <= 0x5A: c += 0x20
@@ -140,7 +140,7 @@ def find_ci_branchy(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> Int:
                 hit = False
                 break
         if hit:
-            return i
+            return offset
     return -1
 
 
@@ -157,15 +157,15 @@ def find_simd(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> Int:
     var first = SIMD[DType.uint8, _W](nb[0])
     var last = SIMD[DType.uint8, _W](nb[n - 1])
     var last_i = h - n
-    var i = start
-    while i + _W <= last_i + 1:
-        var v0 = p.unsafe_offset(i).unsafe_load[width=_W]()
-        var v1 = p.unsafe_offset(i + n - 1).unsafe_load[width=_W]()
+    var offset = start
+    while offset + _W <= last_i + 1:
+        var v0 = p.unsafe_offset(offset).unsafe_load[width=_W]()
+        var v1 = p.unsafe_offset(offset + n - 1).unsafe_load[width=_W]()
         var m = v0.eq(first) & v1.eq(last)
         if m.reduce_or():
             for k in range(_W):
                 if m[k]:
-                    var at = i + k
+                    var at = offset + k
                     var ok = True
                     for j in range(1, n - 1):
                         if p[unsafe_offset=at + j] != nb[j]:
@@ -173,17 +173,17 @@ def find_simd(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> Int:
                             break
                     if ok:
                         return at
-        i += _W
-    while i <= last_i:
-        if p[unsafe_offset=i] == nb[0]:
+        offset += _W
+    while offset <= last_i:
+        if p[unsafe_offset=offset] == nb[0]:
             var ok = True
             for j in range(1, n):
-                if p[unsafe_offset=i + j] != nb[j]:
+                if p[unsafe_offset=offset + j] != nb[j]:
                     ok = False
                     break
             if ok:
-                return i
-        i += 1
+                return offset
+        offset += 1
     return -1
 
 
@@ -191,23 +191,23 @@ def count_newlines(b: Span[UInt8, _], upto: Int) -> Int:
     """Line number of a byte offset: SIMD popcount of ``\\n``."""
     var p = b.unsafe_ptr()
     var acc = SIMD[DType.uint8, _W](0)
-    var i = 0
+    var offset = 0
     var total = 0
     var chunks = 0
-    while i + _W <= upto:
-        var v = p.unsafe_offset(i).unsafe_load[width=_W]()
+    while offset + _W <= upto:
+        var v = p.unsafe_offset(offset).unsafe_load[width=_W]()
         acc += v.eq(SIMD[DType.uint8, _W](0x0A)).cast[DType.uint8]() & 1
-        i += _W
+        offset += _W
         chunks += 1
         # Drain before the u8 lanes could overflow at 255 hits.
         if chunks % 255 == 0:
             total += Int(acc.reduce_add())
             acc = SIMD[DType.uint8, _W](0)
     total += Int(acc.reduce_add())
-    while i < upto:
-        if p[unsafe_offset=i] == 0x0A:
+    while offset < upto:
+        if p[unsafe_offset=offset] == 0x0A:
             total += 1
-        i += 1
+        offset += 1
     return total
 
 
@@ -250,17 +250,17 @@ def main() raises:
     names.append(String("native_api.mojo"))
     names.append(String("vt.mojo"))
     var blob = String("")
-    for i in range(len(names)):
-        blob += read_file(String("src/turbokod/") + names[i])
+    for ref name in names:
+        blob += read_file(String("src/turbokod/") + name)
     var nbytes = len(blob.as_bytes())
     var lines = split_lines(blob)
     print("corpus:", nbytes, "bytes,", len(lines), "lines")
 
     var bb = blob.as_bytes()
     var first_non_ascii = -1
-    for i in range(nbytes):
-        if bb[i] >= 0x80:
-            first_non_ascii = i
+    for offset in range(nbytes):
+        if bb[offset] >= 0x80:
+            first_non_ascii = offset
             break
     print("first non-ASCII byte at:", first_non_ascii)
     print("")
@@ -318,8 +318,8 @@ def main() raises:
     var hits = 0
     for _ in range(reps):
         var ls = split_lines(blob)
-        for i in range(len(ls)):
-            var m = rx.search(ls[i])
+        for ref line in ls:
+            var m = rx.search(line)
             if m and m.value().start >= 0:
                 hits += 1
     t1 = monotonic_ms()
@@ -330,8 +330,8 @@ def main() raises:
     t0 = monotonic_ms()
     hits = 0
     for _ in range(reps):
-        for i in range(len(lines)):
-            var m = rx.search(lines[i])
+        for ref line in lines:
+            var m = rx.search(line)
             if m and m.value().start >= 0:
                 hits += 1
     t1 = monotonic_ms()
@@ -342,8 +342,8 @@ def main() raises:
     t0 = monotonic_ms()
     hits = 0
     for _ in range(reps):
-        for i in range(len(lines)):
-            if find_ci_branchy(lines[i].as_bytes(), needle.as_bytes(), 0) >= 0:
+        for ref line in lines:
+            if find_ci_branchy(line.as_bytes(), needle.as_bytes(), 0) >= 0:
                 hits += 1
     t1 = monotonic_ms()
     print("  per-line branchy ci scan: ", _ms(t1 - t0),
@@ -387,15 +387,15 @@ def main() raises:
     # --- 3. picker filtering ------------------------------------------
     print("--- 3. picker: ci substring over a candidate list (x10) ---")
     var cands = List[String]()
-    for i in range(len(lines)):
+    for ref line in lines:
         if len(cands) >= 20000:
             break
-        var s = lines[i]
+        var s = line
         if len(s.as_bytes()) >= 8 and len(s.as_bytes()) <= 90:
             cands.append(s)
     var cand_bytes = 0
-    for i in range(len(cands)):
-        cand_bytes += len(cands[i].as_bytes())
+    for ref candidate in cands:
+        cand_bytes += len(candidate.as_bytes())
     print("candidates:", len(cands), " total bytes:", cand_bytes)
     var q = String("Selection")
     var q_lc = String("selection")
@@ -404,8 +404,8 @@ def main() raises:
     t0 = monotonic_ms()
     hits = 0
     for _ in range(keystrokes):
-        for i in range(len(cands)):
-            if find_ci_branchy(cands[i].as_bytes(), q.as_bytes(), 0) >= 0:
+        for ref candidate in cands:
+            if find_ci_branchy(candidate.as_bytes(), q.as_bytes(), 0) >= 0:
                 hits += 1
     t1 = monotonic_ms()
     print("branchy ci per keystroke:   ", _ms(t1 - t0),
@@ -414,9 +414,9 @@ def main() raises:
 
     var folded_cands = List[String]()
     t0 = monotonic_ms()
-    for i in range(len(cands)):
-        var buf = List[UInt8](capacity=len(cands[i].as_bytes()))
-        sink += Int(fold_simd_into(cands[i].as_bytes(), buf))
+    for ref candidate in cands:
+        var buf = List[UInt8](capacity=len(candidate.as_bytes()))
+        sink += Int(fold_simd_into(candidate.as_bytes(), buf))
         folded_cands.append(String(StringSpan(unsafe_from_utf8=buf)))
     t1 = monotonic_ms()
     print("  one-time prefold cost:    ", _ms(t1 - t0))
@@ -424,8 +424,8 @@ def main() raises:
     t0 = monotonic_ms()
     hits = 0
     for _ in range(keystrokes):
-        for i in range(len(folded_cands)):
-            if find_bytes(folded_cands[i].as_bytes(), q_lc.as_bytes(), 0) >= 0:
+        for ref candidate in folded_cands:
+            if find_bytes(candidate.as_bytes(), q_lc.as_bytes(), 0) >= 0:
                 hits += 1
     t1 = monotonic_ms()
     print("  prefolded + byte search:  ", _ms(t1 - t0),
@@ -437,8 +437,8 @@ def main() raises:
     t0 = monotonic_ms()
     hits = 0
     for _ in range(keystrokes):
-        for i in range(len(folded_cands)):
-            if find_simd(folded_cands[i].as_bytes(), q_lc.as_bytes(), 0) >= 0:
+        for ref candidate in folded_cands:
+            if find_simd(candidate.as_bytes(), q_lc.as_bytes(), 0) >= 0:
                 hits += 1
     t1 = monotonic_ms()
     print("  prefolded + SIMD per cand:", _ms(t1 - t0),
@@ -451,10 +451,10 @@ def main() raises:
     var flat = List[UInt8](capacity=cand_bytes + len(cands))
     var starts = List[Int](capacity=len(cands) + 1)
     t0 = monotonic_ms()
-    for i in range(len(cands)):
+    for ref candidate in cands:
         starts.append(len(flat))
-        var buf = List[UInt8](capacity=len(cands[i].as_bytes()))
-        sink += Int(fold_simd_into(cands[i].as_bytes(), buf))
+        var buf = List[UInt8](capacity=len(candidate.as_bytes()))
+        sink += Int(fold_simd_into(candidate.as_bytes(), buf))
         for j in range(len(buf)):
             flat.append(buf[j])
         flat.append(0)
@@ -494,8 +494,8 @@ def main() raises:
     t0 = monotonic_ms()
     hits = 0
     for _ in range(keystrokes):
-        for i in range(len(cands)):
-            if quick_open_match(cands[i], qq):
+        for ref candidate in cands:
+            if quick_open_match(candidate, qq):
                 hits += 1
     t1 = monotonic_ms()
     print("per-candidate query split:  ", _ms(t1 - t0),
@@ -508,12 +508,12 @@ def main() raises:
     t0 = monotonic_ms()
     hits = 0
     for _ in range(keystrokes):
-        for i in range(len(cands)):
+        for ref candidate in cands:
             var pos = 0
             var ok = True
             for pi in range(len(parts)):
                 var found = find_ci_branchy(
-                    cands[i].as_bytes(), parts[pi].as_bytes(), pos,
+                    candidate.as_bytes(), parts[pi].as_bytes(), pos,
                 )
                 if found < 0:
                     ok = False
@@ -535,12 +535,12 @@ def main() raises:
     t0 = monotonic_ms()
     hits = 0
     for _ in range(keystrokes):
-        for i in range(len(folded_cands)):
+        for ref candidate in folded_cands:
             var pos = 0
             var ok = True
             for pi in range(len(folded_parts)):
                 var found = find_simd(
-                    folded_cands[i].as_bytes(),
+                    candidate.as_bytes(),
                     folded_parts[pi].as_bytes(),
                     pos,
                 )
@@ -559,8 +559,8 @@ def main() raises:
     print("")
     print("--- 5. OnigRegex compile (build_search_regex per keypress) ---")
     t0 = monotonic_ms()
-    for i in range(1000):
-        var r = OnigRegex(String("(?i)Selection") + String(i))
+    for number in range(1000):
+        var r = OnigRegex(String("(?i)Selection") + String(number))
         sink += Int(Bool(r.search(String("x"))))
     t1 = monotonic_ms()
     print("1000 compiles:              ", _ms(t1 - t0),
@@ -575,8 +575,8 @@ def main() raises:
     t0 = monotonic_ms()
     hits = 0
     for _ in range(reps):
-        for i in range(len(lines)):
-            if ls.search(lines[i], 0):
+        for ref line in lines:
+            if ls.search(line, 0):
                 hits += 1
     t1 = monotonic_ms()
     print("LineSearcher (new):         ", _ms(t1 - t0),
@@ -586,8 +586,8 @@ def main() raises:
     t0 = monotonic_ms()
     hits = 0
     for _ in range(reps):
-        for i in range(len(lines)):
-            var m = rx2.search(lines[i])
+        for ref line in lines:
+            var m = rx2.search(line)
             if m and m.value().start >= 0:
                 hits += 1
     t1 = monotonic_ms()
@@ -599,8 +599,8 @@ def main() raises:
     t0 = monotonic_ms()
     hits = 0
     for _ in range(reps):
-        for i in range(len(lines)):
-            if ls_cs.search(lines[i], 0):
+        for ref line in lines:
+            if ls_cs.search(line, 0):
                 hits += 1
     t1 = monotonic_ms()
     print("LineSearcher Cc-on (new):   ", _ms(t1 - t0),
@@ -609,8 +609,8 @@ def main() raises:
     t0 = monotonic_ms()
     hits = 0
     for _ in range(reps):
-        for i in range(len(lines)):
-            if find_bytes(lines[i].as_bytes(), needle.as_bytes(), 0) >= 0:
+        for ref line in lines:
+            if find_bytes(line.as_bytes(), needle.as_bytes(), 0) >= 0:
                 hits += 1
     t1 = monotonic_ms()
     print("scalar byte scan (old):     ", _ms(t1 - t0),

@@ -84,10 +84,10 @@ def test_editor_fold_collapse() raises:
     var layout = ed._layout_lines(10, 80)
     var saw2 = False
     var saw3 = False
-    for i in range(len(layout)):
-        if layout[i].line_idx == 2:
+    for ref segment in layout:
+        if segment.line_idx == 2:
             saw2 = True
-        if layout[i].line_idx == 3:
+        if segment.line_idx == 3:
             saw3 = True
     assert_true(not saw2)
     assert_true(not saw3)
@@ -612,10 +612,10 @@ def _words(s: String) -> List[String]:
 
 def _joined(rows: List[String]) -> String:
     var out = String("")
-    for i in range(len(rows)):
-        if i > 0:
+    for row_index in range(len(rows)):
+        if row_index > 0:
             out += " "
-        out += rows[i]
+        out += rows[row_index]
     return out^
 
 
@@ -836,10 +836,10 @@ def test_editor_rename_multirow_refreshes_all_highlights() raises:
     var s_incr = _sorted_highlights(ed.highlights.to_list())
     var s_full = _sorted_highlights(highlight_for_extension(String("rs"), ed.buffer.lines))
     assert_equal(len(s_incr), len(s_full))
-    for i in range(len(s_incr)):
-        assert_equal(s_incr[i].row, s_full[i].row)
-        assert_equal(s_incr[i].col_start, s_full[i].col_start)
-        assert_equal(s_incr[i].col_end, s_full[i].col_end)
+    for highlight_index in range(len(s_incr)):
+        assert_equal(s_incr[highlight_index].row, s_full[highlight_index].row)
+        assert_equal(s_incr[highlight_index].col_start, s_full[highlight_index].col_start)
+        assert_equal(s_incr[highlight_index].col_end, s_full[highlight_index].col_end)
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
@@ -895,8 +895,8 @@ def test_editor_refreshes_highlights_after_edits() raises:
     _ = ed.handle_key(_key(UInt32(ord("n"))), _VIEW)
     ed.flush_highlights(registry, speller)
     var saw_fn_keyword = False
-    for i in range(len(ed.highlights)):
-        var h = ed.highlights[i]
+    for highlight_index in range(len(ed.highlights)):
+        var h = ed.highlights[highlight_index]
         if h.row == 0 and h.col_start == 0 and h.col_end == 2 \
                 and h.attr == highlight_keyword_attr():
             saw_fn_keyword = True
@@ -991,11 +991,11 @@ def test_save_as_dialog_seeds_from_existing_path() raises:
     # If the filter were broken, the listing would include them; we
     # require every entry to be a directory.
     var saw_real_entry = False
-    for i in range(len(dlg.browser.entries)):
-        if dlg.browser.entries[i] == String(".."):
+    for entry_index in range(len(dlg.browser.entries)):
+        if dlg.browser.entries[entry_index] == String(".."):
             continue
         saw_real_entry = True
-        assert_true(dlg.browser.entry_is_dir[i])
+        assert_true(dlg.browser.entry_is_dir[entry_index])
     assert_true(saw_real_entry)
 
 
@@ -1533,14 +1533,14 @@ def test_editor_right_gutter_projects_full_file_when_scrolled() raises:
     the slice owned by screen row 2 — and that's where the square lands
     no matter where ``scroll_y`` sits."""
     var text = String("")
-    for i in range(20):
-        text = text + String("line") + String(i) + String("\n")
+    for number in range(20):
+        text = text + String("line") + String(number) + String("\n")
     var ed = Editor(text^)
     ed.git_changes_visible = True
     var marks = List[Int]()
-    for i in range(20):
+    for row in range(20):
         marks.append(
-            GIT_CHANGE_MODIFIED if i == 10 else GIT_CHANGE_NONE
+            GIT_CHANGE_MODIFIED if row == 10 else GIT_CHANGE_NONE
         )
     ed.set_git_changes(marks^)
     var canvas = Canvas(40, 5)
@@ -1661,14 +1661,14 @@ def test_editor_minimap_click_scrolls_to_marked_line() raises:
     click on column 39 / row 2 must golden-reveal buffer row 10 (the
     marked one) rather than fall through to the text-area handler."""
     var text = String("")
-    for i in range(20):
-        text = text + String("line") + String(i) + String("\n")
+    for number in range(20):
+        text = text + String("line") + String(number) + String("\n")
     var ed = Editor(text^)
     ed.git_changes_visible = True
     var marks = List[Int]()
-    for i in range(20):
+    for row in range(20):
         marks.append(
-            GIT_CHANGE_MODIFIED if i == 10 else GIT_CHANGE_NONE
+            GIT_CHANGE_MODIFIED if row == 10 else GIT_CHANGE_NONE
         )
     ed.set_git_changes(marks^)
     ed.scroll_y = 0
@@ -2261,8 +2261,8 @@ def test_editor_smooth_scroll_region_and_overdraw() raises:
     visual-row coordinate, clamped, splitting it into (scroll_y, sub, frac);
     ``paint_editor_region`` renders the body at the current scroll_y."""
     var text = String("")
-    for i in range(200):
-        text = text + String("line ") + String(i) + String("\n")
+    for number in range(200):
+        text = text + String("line ") + String(number) + String("\n")
     var d = Desktop()
     d.windows.add(
         Window.editor_window(String("buf"), Rect(2, 3, 60, 20), text^)
@@ -2322,8 +2322,8 @@ def test_editor_smooth_scroll_wrap_sub_row_anchor() raises:
     for _ in range(60):
         long = long + String("wordy ")
     var text = long + String("\n")
-    for i in range(50):
-        text = text + String("short ") + String(i) + String("\n")
+    for number in range(50):
+        text = text + String("short ") + String(number) + String("\n")
     var d = Desktop()
     d.windows.add(
         Window.editor_window(String("wrap"), Rect(2, 3, 40, 20), text^)
@@ -2471,15 +2471,15 @@ def test_undo_history_is_capped_by_bytes_not_just_entries() raises:
     var ed = Editor(String(""))
     ed.buffer.lines = lines.copy()
     var per_snapshot = 0
-    for i in range(ed.buffer.line_count()):
-        per_snapshot += len(ed.buffer.lines[i].as_bytes()) + 1
+    for line_index in range(ed.buffer.line_count()):
+        per_snapshot += len(ed.buffer.lines[line_index].as_bytes()) + 1
     assert_true(per_snapshot > 1000000)
     for k in range(200):
         ed._push_undo()
         ed.buffer.lines = other.copy() if k % 2 == 0 else lines.copy()
     var total = 0
-    for i in range(len(ed._undo_stack)):
-        total += ed._undo_stack[i].byte_size
+    for ref snapshot in ed._undo_stack:
+        total += snapshot.byte_size
     # The byte budget is what bound this, not the entry count: 200 pushes
     # is well under the 500-entry cap, yet entries were dropped and the
     # retained bytes fit the budget (~210 MB unbounded, before the fix).
@@ -2500,13 +2500,13 @@ def test_undo_history_costs_the_rows_edited_not_the_file() raises:
     for _ in range(64):
         chunk = chunk + String("0123456789abcdef")
     var lines = List[String]()
-    for i in range(1024):
-        lines.append(String(i) + chunk)
+    for number in range(1024):
+        lines.append(String(number) + chunk)
     var ed = Editor(String(""))
     ed.buffer.lines = lines^
     var per_snapshot = 0
-    for i in range(ed.buffer.line_count()):
-        per_snapshot += len(ed.buffer.lines[i].as_bytes()) + 1
+    for line_index in range(ed.buffer.line_count()):
+        per_snapshot += len(ed.buffer.lines[line_index].as_bytes()) + 1
     var states = List[String]()
     for k in range(50):
         states.append(ed.text_snapshot())
@@ -2523,8 +2523,8 @@ def test_undo_history_costs_the_rows_edited_not_the_file() raises:
     states.append(ed.text_snapshot())
     assert_equal(len(ed._undo_stack), 50)
     var total = 0
-    for i in range(len(ed._undo_stack)):
-        total += ed._undo_stack[i].byte_size
+    for ref snapshot in ed._undo_stack:
+        total += snapshot.byte_size
     assert_true(total < 2 * per_snapshot)
     assert_false(ed._undo_stack[49].is_delta)
     assert_true(ed._undo_stack[48].is_delta)
@@ -2576,8 +2576,8 @@ def test_undo_history_drops_the_oldest_entries() raises:
     """A small buffer never reaches the byte budget, so the entry cap is
     what stops the stack, and trimming drops the *oldest* entries."""
     var ed = Editor(String("0"))
-    for i in range(_UNDO_STACK_LIMIT + 5):
-        ed.buffer.lines[0] = String(i)
+    for number in range(_UNDO_STACK_LIMIT + 5):
+        ed.buffer.lines[0] = String(number)
         ed._push_undo()
     assert_equal(len(ed._undo_stack), _UNDO_STACK_LIMIT)
     assert_equal(ed._undo_stack[0].lines[0], String("5"))
@@ -2665,8 +2665,8 @@ def test_the_caret_never_lands_inside_a_character_or_outside_the_buffer() raises
 
 def test_pasting_and_deleting_many_lines_in_the_middle() raises:
     var text = String("")
-    for i in range(100):
-        text += String(i) + "\n"
+    for number in range(100):
+        text += String(number) + "\n"
     var ed = Editor(text)
     ed.move_to(50, 1)  # "5|0"
     ed.paste_text(String("a\nb\nc"))

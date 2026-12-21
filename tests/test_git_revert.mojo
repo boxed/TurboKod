@@ -19,10 +19,10 @@ def _block(head: String, buffer: String, row: Int, deletion: Bool = False) raise
     if not b:
         return "none"
     var out = String(b.value().buf_start) + "-" + String(b.value().buf_end_excl) + ":"
-    for i in range(len(b.value().head_lines)):
-        if i:
+    for head_line_index in range(len(b.value().head_lines)):
+        if head_line_index:
             out += "|"
-        out += b.value().head_lines[i]
+        out += b.value().head_lines[head_line_index]
     return out^
 
 
@@ -92,10 +92,10 @@ def _marks(head: String, buffer: String) -> String:
     `~` modified, followed by `_` when lines were deleted below it."""
     var marks = diff_buffer_marks(head, split_lines(buffer))
     var out = String("")
-    for i in range(len(marks.statuses)):
-        var m = marks.statuses[i]
+    for status_index in range(len(marks.statuses)):
+        var m = marks.statuses[status_index]
         out += "~" if m == GIT_CHANGE_MODIFIED else ("+" if m == GIT_CHANGE_ADDED else ".")
-        if marks.deleted_below[i]:
+        if marks.deleted_below[status_index]:
             out += "_"
     return out^
 
@@ -121,11 +121,11 @@ def test_a_big_rewrite_still_pairs_each_line_with_its_old_version() raises:
     # too big to compare every new line with every old one
     var head = String("")
     var buffer = String("")
-    for i in range(20):
-        buffer += "# note " + String(i) + "\n"
-    for i in range(1000):
-        head += "value_" + String(i) + " = " + String(i) + "\n"
-        buffer += "value_" + String(i) + " = " + String(i) + " + offset\n"
+    for number in range(20):
+        buffer += "# note " + String(number) + "\n"
+    for number in range(1000):
+        head += "value_" + String(number) + " = " + String(number) + "\n"
+        buffer += "value_" + String(number) + " = " + String(number) + " + offset\n"
     var marks = _marks(head, buffer)
     var expected = String("")
     for _ in range(20):

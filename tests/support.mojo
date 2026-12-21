@@ -43,10 +43,10 @@ def _assert_layout_contiguous(line: String, layout: List[VisualLine]) raises:
     var n = len(line.as_bytes())
     assert_equal(len(layout) >= 1, True)
     assert_equal(layout[0].byte_start, 0)
-    for i in range(len(layout)):
-        if i > 0:
-            assert_equal(layout[i].byte_start, layout[i - 1].byte_end)
-        assert_true(layout[i].byte_end >= layout[i].byte_start)
+    for segment_index in range(len(layout)):
+        if segment_index > 0:
+            assert_equal(layout[segment_index].byte_start, layout[segment_index - 1].byte_end)
+        assert_true(layout[segment_index].byte_end >= layout[segment_index].byte_start)
     assert_equal(layout[len(layout) - 1].byte_end, n)
 
 
@@ -63,17 +63,17 @@ def _document_names(d: Desktop) -> List[String]:
     """Basenames of the file-backed editor windows currently open, in
     window order. Test helper for the window-cap assertions."""
     var out = List[String]()
-    for i in range(len(d.windows.windows)):
-        if d.windows.windows[i].is_editor \
-                and len(d.windows.windows[i].editor.file_path.as_bytes()) > 0:
-            out.append(basename(d.windows.windows[i].editor.file_path))
+    for ref window in d.windows.windows:
+        if window.is_editor \
+                and len(window.editor.file_path.as_bytes()) > 0:
+            out.append(basename(window.editor.file_path))
     return out^
 
 
 def _docs_contains(d: Desktop, name: String) -> Bool:
     var names = _document_names(d)
-    for i in range(len(names)):
-        if names[i] == name:
+    for ref current_name in names:
+        if current_name == name:
             return True
     return False
 
@@ -105,8 +105,8 @@ def _sorted_highlights(hls: List[Highlight]) -> List[Highlight]:
     col_end). Two passes that agree should produce equal lists post-sort
     even if they emit highlights in slightly different orders."""
     var sorted = List[Highlight]()
-    for i in range(len(hls)):
-        sorted.append(hls[i])
+    for ref highlight in hls:
+        sorted.append(highlight)
 
     def before(a: Highlight, b: Highlight) -> Bool:
         if a.row != b.row:

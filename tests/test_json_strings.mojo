@@ -120,8 +120,8 @@ def test_numbers_come_back_as_written() raises:
     assert_true(v.array_at(1).is_int())
     assert_equal(v.array_at(2).as_int(), 19)
     assert_equal(v.array_at(3).as_int(), -7)
-    for i in range(4, 11):
-        assert_true(v.array_at(i).is_float(), String(i))
+    for number in range(4, 11):
+        assert_true(v.array_at(number).is_float(), String(number))
     assert_equal(encode_json(parse_json("{\"a\":-12}")), "{\"a\":-12}")
     with assert_raises():
         _ = parse_json("[1:]")
@@ -145,8 +145,8 @@ def test_a_repeated_key_keeps_its_place_and_the_last_value() raises:
     var small = parse_json("{\"a\": 1, \"b\": 2, \"a\": 3}")
     assert_equal(encode_json(small), "{\"a\":3,\"b\":2}")
     var text = String("{")
-    for i in range(40):
-        text += String("\"k") + String(i) + String("\": ") + String(i) + String(", ")
+    for number in range(40):
+        text += String("\"k") + String(number) + String("\": ") + String(number) + String(", ")
     text += String("\"k3\": 100, \"k39\": 200, \"new\": 7, \"k0\": -1, \"new\": 8}")
     var big = parse_json(text)
     assert_equal(big.object_len(), 41)

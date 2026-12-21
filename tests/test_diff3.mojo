@@ -22,10 +22,10 @@ def _l(*items: String) -> List[String]:
 
 def _joined(lines: List[String]) -> String:
     var out = String("")
-    for i in range(len(lines)):
-        if i:
+    for line_index in range(len(lines)):
+        if line_index:
             out += "|"
-        out += lines[i]
+        out += lines[line_index]
     return out^
 
 

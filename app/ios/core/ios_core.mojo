@@ -89,8 +89,8 @@ def tk_ios_core_set_palette(core: Int, rgb_ptr: Int, n: Int) abi("C"):
     if core == 0:
         return
     var p = Pointer[UInt32, MutUnsafeUntrackedOrigin](unsafe_from_address=rgb_ptr)
-    for i in range(min(n, 256)):
-        _core(core)[].palette[i] = p[unsafe_offset=i]
+    for slot in range(min(n, 256)):
+        _core(core)[].palette[slot] = p[unsafe_offset=slot]
 
 
 @export
@@ -201,10 +201,10 @@ def tk_ios_doc_layout(doc: Int, cols: Int) abi("C") -> Int:
     d.row_line = List[Int](capacity=len(layout))
     d.row_first = List[Int](capacity=len(layout))
     var first = 0
-    for i in range(len(layout)):
-        var line = layout[i].line_idx
-        if i == 0 or line != layout[i - 1].line_idx:
-            first = i
+    for segment_index in range(len(layout)):
+        var line = layout[segment_index].line_idx
+        if segment_index == 0 or line != layout[segment_index - 1].line_idx:
+            first = segment_index
         d.row_line.append(line)
         d.row_first.append(first)
     return len(layout)
@@ -223,9 +223,9 @@ def tk_ios_doc_row_of_line(doc: Int, line: Int) abi("C") -> Int:
     if doc == 0:
         return -1
     ref d = _doc(doc)[]
-    for i in range(len(d.row_line)):
-        if d.row_line[i] >= line:
-            return d.row_first[i]
+    for row_line_index in range(len(d.row_line)):
+        if d.row_line[row_line_index] >= line:
+            return d.row_first[row_line_index]
     return -1
 
 
@@ -293,8 +293,8 @@ def tk_ios_doc_selection(doc: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     var b = text.as_bytes()
     if len(b) <= cap:
         var out = Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=out_ptr)
-        for i in range(len(b)):
-            out[unsafe_offset=i] = b[i]
+        for offset in range(len(b)):
+            out[unsafe_offset=offset] = b[offset]
     return len(b)
 
 

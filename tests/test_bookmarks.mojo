@@ -38,10 +38,10 @@ def _marked(b: TextBuffer) -> String:
 
 def _text(b: TextBuffer) -> String:
     var out = String("")
-    for i in range(b.line_count()):
-        if i:
+    for row in range(b.line_count()):
+        if row:
             out += "|"
-        out += b.line(i)
+        out += b.line(row)
     return out^
 
 
@@ -318,8 +318,8 @@ def test_undo_keeps_bookmarks_set_after_the_edit_on_unchanged_lines() raises:
 def test_bulk_commands_are_linear_on_a_big_file() raises:
     # Quadratic row shuffling would take minutes here.
     var text = String("")
-    for i in range(200000):
-        text += String("keep\n") if i % 2 == 0 else String("drop me\n")
+    for number in range(200000):
+        text += String("keep\n") if number % 2 == 0 else String("drop me\n")
     var ed = Editor(text)
     assert_equal(ed.mark_matching_lines(String("drop"), default_search_options(), True), 100000)
     ed.invert_bookmarks()

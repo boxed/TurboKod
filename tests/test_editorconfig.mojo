@@ -64,10 +64,10 @@ def test_settings_before_any_section_only_say_root() raises:
 
 def _config(*pairs: String) -> EditorConfig:
     var c = EditorConfig()
-    var i = 0
-    while i + 1 < len(pairs):
-        c._set(pairs[i], pairs[i + 1])
-        i += 2
+    var pair_index = 0
+    while pair_index + 1 < len(pairs):
+        c._set(pairs[pair_index], pairs[pair_index + 1])
+        pair_index += 2
     return c^
 
 

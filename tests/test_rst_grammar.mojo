@@ -47,8 +47,7 @@ def test_rst_grammar_paints_each_construct() raises:
     var saw_list_op = False
     var saw_field_ident = False
 
-    for i in range(len(hls)):
-        var h = hls[i]
+    for ref h in hls:
         var a = h.attr
         if h.row == 1 and a == highlight_keyword_attr():
             saw_heading = True

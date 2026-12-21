@@ -42,9 +42,9 @@ def _patch(diff: String, line: String, reverse: Bool = False) -> String:
     """The patch for the first diff line that is exactly ``line``, after the
     file header."""
     var lines = split_lines_no_trailing(diff)
-    for i in range(4, len(lines)):
-        if lines[i] == line:
-            return build_minimal_patch(diff, i, reverse)
+    for line_index in range(4, len(lines)):
+        if lines[line_index] == line:
+            return build_minimal_patch(diff, line_index, reverse)
     return String("no such line: ") + line
 
 
@@ -52,10 +52,10 @@ def _body(patch: String) -> String:
     """The patch without its four header lines, ``|``-joined."""
     var lines = split_lines_no_trailing(patch)
     var out = String("")
-    for i in range(4, len(lines)):
-        if i > 4:
+    for line_index in range(4, len(lines)):
+        if line_index > 4:
             out += "|"
-        out += lines[i]
+        out += lines[line_index]
     return out^
 
 
@@ -78,8 +78,8 @@ def test_the_file_header_is_kept() raises:
 
 def test_only_changed_lines_can_be_staged() raises:
     var lines = split_lines_no_trailing(_TWO_HUNKS)
-    for i in [-1, 0, 1, 4, 5, 8, 9, 10, len(lines), len(lines) + 1]:
-        assert_equal(build_minimal_patch(_TWO_HUNKS, i, False), "", String(i))
+    for line_index in [-1, 0, 1, 4, 5, 8, 9, 10, len(lines), len(lines) + 1]:
+        assert_equal(build_minimal_patch(_TWO_HUNKS, line_index, False), "", String(line_index))
     # `--- a/f` starts with `-`, but it's the header
     assert_equal(build_minimal_patch(_TWO_HUNKS, 2, False), "")
     assert_equal(build_minimal_patch(_TWO_HUNKS, 3, False), "")
@@ -308,11 +308,11 @@ def test_a_reindented_line_is_one_row() raises:
     )
     var kinds = List[Int]()
     var texts = String("")
-    for i in range(len(panel.lines)):
-        if panel.diff_line[i] < 0:
+    for line_index in range(len(panel.lines)):
+        if panel.diff_line[line_index] < 0:
             continue
-        kinds.append(panel.kind[i])
-        texts += panel.lines[i] + "|"
+        kinds.append(panel.kind[line_index])
+        texts += panel.lines[line_index] + "|"
     assert_equal(
         texts,
         "def f():|    with x():|        a = 1|        b = 2||"
@@ -323,17 +323,17 @@ def test_a_reindented_line_is_one_row() raises:
         _LINE_REINDENT, _LINE_REINDENT, _LINE_CTX, _LINE_REINDENT,
     ]
     assert_equal(len(kinds), len(want))
-    for i in range(len(want)):
-        assert_equal(kinds[i], want[i], String(i))
+    for expected_index in range(len(want)):
+        assert_equal(kinds[expected_index], want[expected_index], String(expected_index))
     registry.release()
 
 
 def _pair_patch(diff: String, added: String, reverse: Bool = False) -> String:
     """The patch for the re-indented row whose ``+`` line is ``added``."""
     var lines = split_lines_no_trailing(diff)
-    for i in range(5, len(lines)):
-        if lines[i] == added:
-            return build_minimal_patch(diff, i, reverse, i - 1)
+    for line_index in range(5, len(lines)):
+        if lines[line_index] == added:
+            return build_minimal_patch(diff, line_index, reverse, line_index - 1)
     return String("no such line: ") + added
 
 
