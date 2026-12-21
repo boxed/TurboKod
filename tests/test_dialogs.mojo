@@ -1577,7 +1577,7 @@ def test_quick_open_preserves_query_across_close_and_reopen() raises:
     assert_true(found_editor_module)
 
 
-def test_quick_open_preserves_selection_and_scroll_across_close_and_reopen() raises:
+def test_quick_open_preserves_selection_across_close_and_reopen() raises:
     """The cursor row should come back on the
     next ``open()``, scoped to the same project root. Tracks against
     saved indices clamped into the current matched length, so a project
