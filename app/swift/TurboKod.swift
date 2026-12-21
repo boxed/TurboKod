@@ -10541,7 +10541,7 @@ final class GitTestsLayer: NSView {
 
 protocol TestHeaderView: NSView { func show(_ state: [String: Any]) }
 protocol TestListView: NSView {
-    func show(rows: [(Int, String)], selected: Int, onAppend: Bool)
+    func show(rows: [(Int, String)], selected: Int, followNewest: Bool)
 }
 protocol TestDetailView: NSView { func show(_ detail: [String: Any]) }
 
@@ -10628,7 +10628,7 @@ final class TestResultsHost {
         version = o["version"] as? Int ?? 0
         header.show(o)
         // Follow the run while nothing is picked, as the grid does.
-        list.show(rows: rows, selected: sel, onAppend: rows.count > before && sel < 0)
+        list.show(rows: rows, selected: sel, followNewest: rows.count > before && sel < 0)
         if sel != selected || selChanged || newRun {
             selected = sel
             if let dd = readCoreData(&buf, { tk_desktop_test_detail(v.handle, Int64(tag), $0, $1) }),
@@ -10836,7 +10836,7 @@ final class MacTestList: NSView, TestListView, NSTableViewDataSource, NSTableVie
         table.sizeLastColumnToFit()
     }
 
-    func show(rows: [(Int, String)], selected: Int, onAppend: Bool) {
+    func show(rows: [(Int, String)], selected: Int, followNewest: Bool) {
         let clip = scroll.contentView
         let atEnd = clip.bounds.maxY >= table.bounds.maxY - table.rowHeight
         self.rows = rows
@@ -10849,7 +10849,7 @@ final class MacTestList: NSView, TestListView, NSTableViewDataSource, NSTableVie
             }
         } else {
             table.deselectAll(nil)
-            if onAppend && atEnd && !rows.isEmpty { table.scrollRowToVisible(rows.count - 1) }
+            if followNewest && atEnd && !rows.isEmpty { table.scrollRowToVisible(rows.count - 1) }
         }
         syncing = false
     }
@@ -11056,7 +11056,7 @@ final class PlatinumTestList: NSView, TestListView {
         list.frame = bounds
     }
 
-    func show(rows: [(Int, String)], selected: Int, onAppend: Bool) {
+    func show(rows: [(Int, String)], selected: Int, followNewest: Bool) {
         syncing = true
         defer { syncing = false }
         list.rows = rows.map { PGitRows.Row(runs: [($0.1, .black)], lead: TestOutcome.glyph($0.0)) }
@@ -11064,7 +11064,7 @@ final class PlatinumTestList: NSView, TestListView {
             if list.selected != selected { list.selected = selected; list.reveal(selected) }
         } else {
             list.selected = -1
-            if onAppend && !rows.isEmpty { list.reveal(rows.count - 1) }
+            if followNewest && !rows.isEmpty { list.reveal(rows.count - 1) }
         }
         count = rows.count
     }
