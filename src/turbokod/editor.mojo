@@ -11473,15 +11473,6 @@ def _smart_indent_for_enter(
     return base
 
 
-# --- Smart-select helpers ---------------------------------------------------
-#
-# These power Cmd+Up / Cmd+Down: each press of Cmd+Up grows the selection
-# to the next syntactic scope (word → dotted symbol → string → enclosing
-# brackets → line → block → file); Cmd+Down rewinds through the snapshots
-# captured on the stack. Helpers operate on raw byte ranges and don't
-# touch the editor — keeping them pure makes the levels easy to test.
-
-
 @fieldwise_init
 struct _GutterCols(ImplicitlyCopyable, Movable):
     """The editor's left gutter columns, left to right, by width (0 when
@@ -11509,6 +11500,15 @@ struct _GutterCols(ImplicitlyCopyable, Movable):
 
     def total(self) -> Int:
         return self.test_x() + self.test
+
+
+# --- Smart-select helpers ---------------------------------------------------
+#
+# These power Cmd+Up / Cmd+Down: each press of Cmd+Up grows the selection
+# to the next syntactic scope (word → dotted symbol → string → enclosing
+# brackets → line → block → file); Cmd+Down rewinds through the snapshots
+# captured on the stack. Helpers operate on raw byte ranges and don't
+# touch the editor — keeping them pure makes the levels easy to test.
 
 
 def _word_run_at_or_left(line: String, col: Int) -> Tuple[Int, Int]:
