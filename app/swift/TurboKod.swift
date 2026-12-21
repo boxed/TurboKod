@@ -2878,7 +2878,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         chromes[id] = c
         return c
     }
-    var scratchBuf = [UInt8](repeating: 0, count: 4096)
+    var scratchBuffer = [UInt8](repeating: 0, count: 4096)
     var tabsBuf = [UInt8](repeating: 0, count: 4096)
     var projectTabsBuf = [UInt8](repeating: 0, count: 4096)
     /// Projects as tabs: whether the last tick had the mode on, and the
@@ -2983,7 +2983,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     func pollAttentionFlashes(_ v: CellView, panels: Bool = false) -> Bool {
         let id = ObjectIdentifier(v)
         let cols = Int64(v.cols()), rows = Int64(v.rows())
-        let data = readCoreData(&scratchBuf, {
+        let data = readCoreData(&scratchBuffer, {
             tk_desktop_attention_flashes(v.handle, panels ? 1 : 0, cols, rows, $0, $1)
         })
         let list = jsonList(data)
@@ -5813,7 +5813,7 @@ extension AppController {
     ]
 
     private func nativeDialogJSON(_ h: Int64) -> [String: Any]? {
-        guard let data = readCoreData(&scratchBuf, { tk_desktop_native_dialog(h, $0, $1) })
+        guard let data = readCoreData(&scratchBuffer, { tk_desktop_native_dialog(h, $0, $1) })
         else { return nil }
         return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
     }
@@ -5822,7 +5822,7 @@ extension AppController {
     func pollScroller(_ v: CellView) -> Bool {
         let id = ObjectIdentifier(v)
         let cols = Int64(v.cols()), rows = Int64(v.rows())
-        let o = readCoreData(&scratchBuf, { tk_desktop_editor_scroller(v.handle, cols, rows, $0, $1) })
+        let o = readCoreData(&scratchBuffer, { tk_desktop_editor_scroller(v.handle, cols, rows, $0, $1) })
             .flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }
         // The Mac OS 9 look: a Platinum scroll bar in the editor's gutter,
         // there (disabled) even when there's nothing to scroll.
@@ -5865,7 +5865,7 @@ extension AppController {
         // The frame ring has no host items (its code is the main surface's).
         guard panels || v.surface != .frame else { return false }
         let surface = (panels ? CellSurface.panels : v.surface).code
-        let data = readCoreData(&scratchBuf, {
+        let data = readCoreData(&scratchBuffer, {
             tk_desktop_host_items(v.handle, surface, $0, $1)
         })
         let list = jsonList(data)
@@ -5947,7 +5947,7 @@ extension AppController {
     func pollPaneHeaders(_ v: CellView, panels: Bool = false) -> Bool {
         let id = ObjectIdentifier(v)
         let cols = Int64(v.cols()), rows = Int64(v.rows())
-        let data = readCoreData(&scratchBuf, {
+        let data = readCoreData(&scratchBuffer, {
             panels ? tk_desktop_panels_panes(v.handle, cols, rows, $0, $1)
                    : tk_desktop_panes(v.handle, cols, rows, $0, $1)
         })
@@ -5993,7 +5993,7 @@ extension AppController {
     func pollReview(_ v: CellView) -> Bool {
         let id = ObjectIdentifier(v)
         let cols = Int64(v.cols()), rows = Int64(v.rows())
-        let data = readCoreData(&scratchBuf, { tk_desktop_review(v.handle, cols, rows, $0, $1) })
+        let data = readCoreData(&scratchBuffer, { tk_desktop_review(v.handle, cols, rows, $0, $1) })
         let c = chromes[id]
         if data == nil, c?.reviewPicker == nil, c?.reviewBar == nil { return false }
         let o: [String: Any]?
@@ -6064,7 +6064,7 @@ extension AppController {
         fetch: (Int64, Int64, Int64) -> Int64,
         setUp: (S) -> Void = { _ in }) -> Bool {
         let id = ObjectIdentifier(v)
-        let data = readCoreData(&scratchBuf, { fetch(v.handle, $0, $1) })
+        let data = readCoreData(&scratchBuffer, { fetch(v.handle, $0, $1) })
         if let sheet = chromes[id]?[keyPath: slot] {
             guard let data = data else {
                 chromes[id]?[keyPath: slot] = nil
@@ -6127,7 +6127,7 @@ extension AppController {
             changed = true
         }
         guard native || platinum,
-              let data = readCoreData(&scratchBuf, { tk_desktop_take_find_request(v.handle, $0, $1) }),
+              let data = readCoreData(&scratchBuffer, { tk_desktop_take_find_request(v.handle, $0, $1) }),
               let req = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               let win = v.window
         else { return changed }
@@ -6229,7 +6229,7 @@ extension AppController {
     /// Platinum one in the Mac OS 9 look.
     func pollGit(_ v: CellView) -> Bool {
         let id = ObjectIdentifier(v)
-        var data = readCoreData(&scratchBuf, { tk_desktop_git(v.handle, $0, $1) })
+        var data = readCoreData(&scratchBuffer, { tk_desktop_git(v.handle, $0, $1) })
         // The payload's `look`, without decoding it: the view decodes it
         // itself, and only when it changed.
         var look = tk_desktop_platinum_ui(v.handle) != 0 ? "platinum" : "macos"
@@ -6276,7 +6276,7 @@ extension AppController {
     /// that's open (quick fixes land while it's tracking).
     func pollPopup(_ v: CellView) -> Bool {
         let id = ObjectIdentifier(v)
-        let data = readCoreData(&scratchBuf, { tk_desktop_popup(v.handle, $0, $1) })
+        let data = readCoreData(&scratchBuffer, { tk_desktop_popup(v.handle, $0, $1) })
         if let open = chromes[id]?.popup {
             if let data = data { open.refresh(data) }
             return false
@@ -6583,7 +6583,7 @@ extension AppController {
         guard force || !isCapturing || env["TK_WELCOME"] != nil else { return }
         let h = views.first?.handle ?? chromeDesktop
         guard h != 0, force || tk_desktop_welcome_needed(h) != 0 || env["TK_WELCOME"] != nil,
-              let data = readCoreData(&scratchBuf, { tk_desktop_welcome_options(h, $0, $1) }),
+              let data = readCoreData(&scratchBuffer, { tk_desktop_welcome_options(h, $0, $1) }),
               let opts = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
         else { return }
         let w = WelcomeController(options: opts, palette: { [weak self] in
@@ -6603,7 +6603,7 @@ extension AppController {
     /// Project the open declarative dialog (`tk_desktop_ui`) as a sheet.
     func pollDeclarative(_ v: CellView) -> Bool {
         let id = ObjectIdentifier(v)
-        let data = readCoreData(&scratchBuf, { tk_desktop_ui(v.handle, $0, $1) })
+        let data = readCoreData(&scratchBuffer, { tk_desktop_ui(v.handle, $0, $1) })
         // Unchanged payload, every dialog in it up: nothing to reconcile
         // (skips the decode and the per-level tree compares).
         if let c = chromes[id], c.uiSettled, data == c.uiData {
