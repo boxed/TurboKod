@@ -495,12 +495,14 @@ struct RightPanel(Movable):
     overlay produced from the per-file diff body content; ``row``
     indexes into ``lines`` directly.
 
-    ``file_path`` / ``file_line`` parallel ``lines`` and carry the
-    project-relative path + 1-based line number that a body row maps
-    to in the *after* file. Empty path / zero line for non-body rows
-    (banners, blanks, info text) where there's nothing to jump to.
-    Used by the double-click handler to open the file at the clicked
-    line.
+    ``file_path`` / ``file_line`` parallel ``lines``. For a body row
+    they are the project-relative path and the 1-based line it maps to in
+    the *after* file; a file banner points at the file's first change
+    (line 1 for a collapsed diff). A commit's file-summary row (an info
+    row with a path) instead holds, in ``file_line``, the panel row where
+    that file's diff starts. Empty path / zero for every other row.
+    Read by the double-click handler (``jump_target``) and the summary-row
+    click.
 
     ``links`` is a flat list (not parallel to ``lines`` — a row can hold
     several links, most hold none) of URL spans found in the panel's info
