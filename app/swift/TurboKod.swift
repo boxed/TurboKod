@@ -2846,8 +2846,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     // shares the main view's Desktop handle. Absent ⇒ panels are docked.
     // See docs/floating-panels.md.
     private var panels: [ObjectIdentifier: (window: NSWindow, view: CellView)] = [:]
-    // Desktop views that render in their own native window (Settings,
-    // Project Settings), one per project window per surface, keyed by the
+    // Desktop views that render in their own native window (Settings),
+    // one per project window per surface, keyed by the
     // main view like `panels`. Opened/closed by polling the surface's active
     // flag each tick — the Mojo side opens them via a menu action and closes
     // them via Esc / their Close button, so the host can't know without asking.
@@ -3497,7 +3497,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                       w.occlusionState.contains(.visible) else { continue }
                 if pv.pollFrame() { pv.needsDisplay = true; changed = true }
             }
-            // Dialog-window lifecycle (Settings, Project Settings): poll each
+            // Dialog-window lifecycle (Settings): poll each
             // surface's active flag and open/close the NSWindow on transitions.
             for v in self.views where v.handle != 0 {
                 if self.syncSurfaceWindows(v) { changed = true }
@@ -5090,7 +5090,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             }
             return false
         }
-        // Closing a dialog window (Settings, Project Settings) via the red
+        // Closing a dialog window (Settings) via the red
         // button closes the view on the Mojo side too (the reverse of the
         // active-flag poll that opened the window).
         for d in dialogSurfaces {
@@ -5655,7 +5655,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         tk_desktop_set_git_docked(mainView.handle, docked ? 1 : 0)
     }
 
-    // MARK: standalone dialog windows (Settings, Project Settings)
+    // MARK: standalone dialog windows (Settings)
 
     /// Open or close `v`'s dialog-surface windows (Settings) to match the
     /// core. True when one changed.
