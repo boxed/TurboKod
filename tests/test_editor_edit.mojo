@@ -1387,9 +1387,9 @@ def test_editor_minimap_kind_prioritizes_error_over_git_and_spell() raises:
     var ed = Editor(String("alpha\nbeta\ngamma"))
     # Pretend git change + spell flag on row 0.
     var git = List[Int]()
-    git.append(2)  # GIT_CHANGE_MODIFIED
-    git.append(0)
-    git.append(0)
+    git.append(GIT_CHANGE_MODIFIED)
+    git.append(GIT_CHANGE_NONE)
+    git.append(GIT_CHANGE_NONE)
     ed.git_change_lines = git^
     var spell = List[Bool]()
     spell.append(True)
@@ -1413,8 +1413,8 @@ def test_editor_minimap_warning_outranks_git_change() raises:
     """Same priority test, one notch lower: warning beats git change."""
     var ed = Editor(String("a\nb"))
     var git = List[Int]()
-    git.append(2)
-    git.append(0)
+    git.append(GIT_CHANGE_MODIFIED)
+    git.append(GIT_CHANGE_NONE)
     ed.git_change_lines = git^
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
