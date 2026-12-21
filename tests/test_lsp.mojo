@@ -53,7 +53,9 @@ from turbokod.grammar_install import (
     built_in_downloadable_grammars,
 )
 
-from support import _hl_lines, _temp_path, setup_test_env
+from turbokod.string_utils import string_list
+
+from support import _temp_path, setup_test_env
 
 
 def _bytes_of(s: String) -> List[UInt8]:
@@ -133,7 +135,7 @@ def test_intellij_language_injection_html_in_python_string() raises:
     looking for HTML-specific punctuation (``<`` / ``>``) painted as
     operator color inside the body — that highlight wouldn't fire
     against plain Python string content."""
-    var lines = _hl_lines(
+    var lines = string_list(
         String("# language=html"),
         String("html_str = \"<a>link</a>\""),
     )
@@ -160,7 +162,7 @@ def test_intellij_language_injection_inline_marker() raises:
 
     Uses ``js`` extension so the host grammar and injected grammar
     are different, exercising the registry-share path."""
-    var lines = _hl_lines(
+    var lines = string_list(
         String("const styles = /* language=css */ `.cls { color: red; }`;"),
     )
     var hls = highlight_for_extension(String("js"), lines)
@@ -186,7 +188,7 @@ def test_intellij_language_injection_unknown_language_no_op() raises:
     untouched. ``language=brainfuck`` has no entry in
     ``_ext_for_language``, so the body keeps its plain Python
     string color."""
-    var lines = _hl_lines(
+    var lines = string_list(
         String("# language=brainfuck"),
         String("prog = \"+++[->+<]\""),
     )
@@ -215,7 +217,7 @@ def test_intellij_language_injection_triple_quoted_python() raises:
     tokenizes every body row with the injected grammar. Verified by
     finding HTML highlights on the *interior* row of the docstring,
     where the body sits below the opening row."""
-    var lines = _hl_lines(
+    var lines = string_list(
         String("# language=html"),
         String("doc = \"\"\""),
         String("<div class='x'>hello</div>"),

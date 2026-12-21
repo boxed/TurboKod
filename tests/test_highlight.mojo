@@ -46,8 +46,10 @@ from turbokod.tm_tokenizer import (
 )
 from turbokod.geometry import Rect
 
+from turbokod.string_utils import string_list
+
 from support import (
-    _hl_lines, _sorted_highlights, _key, _temp_path, _test_home, setup_test_env,
+    _sorted_highlights, _key, _temp_path, _test_home, setup_test_env,
 )
 
 
@@ -455,7 +457,7 @@ def test_template_include_at_extracts_quoted_path() raises:
 def test_highlight_for_extension_recognizes_mojo() raises:
     """``fn``/``var`` are keywords, ``"hello"`` is a string, ``# note`` is a
     comment, ``42`` is a number — each gets its own attr."""
-    var lines = _hl_lines(
+    var lines = string_list(
         String("fn main() raises:"),
         String("    var s = \"hello\"  # note"),
         String("    var n = 42"),
@@ -498,7 +500,7 @@ def test_highlight_triple_quoted_string_spans_lines() raises:
     A docstring (triple-quoted string at statement position) is painted
     with the comment attr; an inline triple-quoted string keeps the
     string attr."""
-    var lines = _hl_lines(
+    var lines = string_list(
         String("\"\"\"docstring start"),
         String("middle line"),
         String("end of docstring\"\"\""),
@@ -529,7 +531,7 @@ def test_highlight_triple_quoted_string_spans_lines() raises:
     assert_true(saw_kw)
 
     # Inline triple-quoted string: not at statement position, stays a string.
-    var inline = _hl_lines(String("s = \"\"\"hi\"\"\""))
+    var inline = string_list(String("s = \"\"\"hi\"\"\""))
     var ihls = highlight_for_extension(String("py"), inline)
     var saw_inline_string = False
     for i in range(len(ihls)):
@@ -544,7 +546,7 @@ def test_highlight_triple_quoted_string_with_escaped_quotes() raises:
     inside the triple string, the end regex matched the last escaped
     quote plus two real ones, closed one quote early, and the stray
     quote opened a single-line string that ran to end of file."""
-    var lines = _hl_lines(
+    var lines = string_list(
         String("P = \"\"\"Your request:"),
         String("\\\"\\\"\\\""),
         String("{x}"),
@@ -568,7 +570,7 @@ def test_highlight_triple_quoted_string_with_escaped_quotes() raises:
 
 
 def test_highlight_unknown_extension_returns_empty() raises:
-    var lines = _hl_lines(String("fn main():"), String("  pass"))
+    var lines = string_list(String("fn main():"), String("  pass"))
     var hls = highlight_for_extension(String("txt"), lines)
     assert_equal(len(hls), 0)
 
@@ -580,7 +582,7 @@ def test_highlight_generic_zig_keywords_strings_comments() raises:
     through ``.zig`` (Zig is still on the generic path — no bundled
     TextMate grammar) so this test stays focused on the generic
     tokenizer, not the TextMate runtime."""
-    var lines = _hl_lines(
+    var lines = string_list(
         String("fn main() {"),
         String("    var s = \"hi\"  // note"),
         String("    var n = 42"),
@@ -614,7 +616,7 @@ def test_highlight_generic_kotlin_block_comment_spans_lines() raises:
     threaded through ``_highlight_generic``. Routed through ``.kt``
     (Kotlin: a C-family language with ``/* ... */`` and no bundled
     TextMate grammar) to keep this test on the generic path."""
-    var lines = _hl_lines(
+    var lines = string_list(
         String("/* opening line"),
         String("middle line"),
         String("end */ var x = 1"),
@@ -704,7 +706,7 @@ def test_textmate_rust_grammar_paints_keywords_and_strings() raises:
     We assert presence (at least one of each kind) rather than exact
     span offsets — those will shift as the bundled grammar grows.
     """
-    var lines = _hl_lines(
+    var lines = string_list(
         String("fn main() {"),
         String("    let s = \"hi\";  // note"),
         String("    let n = 42;"),
@@ -740,7 +742,7 @@ def test_textmate_brackets_paint_as_operators() raises:
     We assert positively (each bracket has an operator highlight) and
     negatively (a bracket inside a string keeps the string color, not
     the operator color)."""
-    var lines = _hl_lines(
+    var lines = string_list(
         String("def f(a, b): return a + [1, 2, 3][0]"),
         String("s = \"(not an operator)\""),
     )
@@ -1539,7 +1541,7 @@ def test_textmate_json_grammar_paints_strings_and_numbers() raises:
     entry in ``_grammar_path_for_ext``. Verify the JSON grammar
     kicks in for ``.json`` files: keys + values render as strings,
     numeric literals as numbers, ``true`` / ``false`` as keywords."""
-    var lines = _hl_lines(
+    var lines = string_list(
         String("{"),
         String("  \"name\": \"value\","),
         String("  \"count\": 42,"),
@@ -1581,7 +1583,7 @@ def test_textmate_css_declaration_values_are_tokenized() raises:
        left string/comment bodies uncolored. It now walks the chain
        innermost-first.
     """
-    var lines = _hl_lines(
+    var lines = string_list(
         String("/* note */"),
         String(".foo {"),
         String("  width: 24px;"),
@@ -1619,7 +1621,7 @@ def test_embedded_language_extensions_collects_unique_languages() raises:
     bundled extensions (e.g. ``html`` → ``html``) and languages
     mapped via the downloadable grammar registry (e.g. ``elm`` →
     ``elm``) both flow through the same lookup."""
-    var lines = _hl_lines(
+    var lines = string_list(
         String("# language=html"),
         String("a = \"<x/>\""),
         String("// language=css"),
@@ -1656,7 +1658,7 @@ def test_embedded_language_extensions_skips_unknown_languages() raises:
     and no downloadable spec should be silently dropped — the
     install prompt only knows how to act on extensions in the
     grammar catalog."""
-    var lines = _hl_lines(
+    var lines = string_list(
         String("# language=brainfuck"),
         String("prog = \"+++[->+<]\""),
     )
@@ -1670,7 +1672,7 @@ def test_textmate_rust_block_comment_spans_lines() raises:
     paints every row in between as comment. This is the same
     behavior as the generic tokenizer's ``_HL_IN_BLOCK_COMMENT``
     state, but driven by the grammar's begin/end pattern."""
-    var lines = _hl_lines(
+    var lines = string_list(
         String("/* outer"),
         String("middle"),
         String("end */ let x = 1;"),
@@ -2166,7 +2168,7 @@ def test_markdown_highlights_headings_code_and_emphasis() raises:
     """The bespoke Markdown highlighter colors ATX headings (keyword),
     fenced + inline code (string), and ``**bold**`` (bold style), where
     the generic fallback used to produce nothing at all."""
-    var lines = _hl_lines(
+    var lines = string_list(
         String("# Title"),
         String("Some **bold** and `code` text."),
         String("```"),
@@ -2214,7 +2216,7 @@ def test_markdown_fenced_code_uses_embedded_grammar() raises:
     TextMate grammar (same injection path as ``# language=`` markers),
     so ``def``/``return`` in the body come out as keywords and the
     literal ``1`` as a number — not the uniform fence-code color."""
-    var lines = _hl_lines(
+    var lines = string_list(
         String("Intro paragraph."),
         String("```python"),
         String("def f():"),

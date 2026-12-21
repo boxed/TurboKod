@@ -95,7 +95,7 @@ from turbokod.merge_view import (
 from turbokod.window import Window
 
 from support import (
-    _ensure_dir, _git_capture, _git_out, _hl_lines, _key, _rm_rf, _run_git,
+    _ensure_dir, _git_capture, _git_out, _key, _rm_rf, _run_git,
     _temp_path, _VIEW, setup_test_env,
 )
 
@@ -1211,7 +1211,7 @@ def test_diff_grammar_paints_inserted_deleted_and_hunk_header() raises:
     """The bundled diff TextMate grammar maps ``-`` lines to the string
     color (red), ``+`` lines to the ident color (green), and the
     ``@@`` hunk header to the decorator color (cyan)."""
-    var lines = _hl_lines(
+    var lines = string_list(
         String("--- a/file.txt"),
         String("+++ b/file.txt"),
         String("@@ -1,3 +1,3 @@"),

@@ -100,13 +100,6 @@ def _ensure_dir(path: String) raises:
     _ = capture_command(argv)
 
 
-def _hl_lines(*texts: String) -> List[String]:
-    var out = List[String]()
-    for t in texts:
-        out.append(String(t))
-    return out^
-
-
 def _sorted_highlights(hls: List[Highlight]) -> List[Highlight]:
     """Sort-of-canonicalize a Highlight list: sort by (row, col_start,
     col_end). Two passes that agree should produce equal lists post-sort
