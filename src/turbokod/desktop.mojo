@@ -5407,11 +5407,15 @@ struct Desktop(Movable):
         self._persist_config()
 
     def _apply_view_config(mut self):
-        """Push ``self.config`` into every editor window. Called every
-        paint so the global preference is the source of truth no matter
-        who created the editor (Desktop API, host calling
-        ``Window.editor_window`` directly, etc.). Cheap — two boolean
-        writes per editor.
+        """Push ``self.config`` into every editor window, and keep what
+        hangs off it in step: the View menu's checkmarks, the git-state and
+        status-bar polls, the caret blink, and each editor's git baseline
+        and change marks. Called every paint so the global preference is
+        the source of truth no matter who created the editor (Desktop API,
+        host calling ``Window.editor_window`` directly, etc.). An idle
+        frame is a fingerprint compare plus a few field writes per editor;
+        the git work is throttled (``_GIT_POLL_INTERVAL_MS``,
+        ``_GIT_DIRTY_POLL_INTERVAL_MS``) or done once per file.
 
         Read-only editors (the docs viewer) are special-cased: line
         numbers are forced off regardless of the global toggle, since
