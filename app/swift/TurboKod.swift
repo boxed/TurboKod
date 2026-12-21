@@ -633,11 +633,11 @@ enum UITone {
 // Which Mojo render surface a CellView draws. `.main` is the project window
 // (editors + file tree + status, panels docked unless floated). `.panels` is
 // the separate floating-panels window, which shares the main view's Desktop
-// handle and draws ONLY the tool panels via the `_panels` C ABI. See
-// docs/floating-panels.md.
+// handle and draws ONLY the tool panels, through the surface C ABI
+// (tk_desktop_surface_*, with its `code`). See docs/floating-panels.md.
 // `.settings` is the standalone Settings window — like `.panels` it shares the
-// main view's Desktop handle and never ticks; it renders via the `_settings`
-// C ABI and is opened/closed by polling tk_desktop_settings_active.
+// main view's Desktop handle and never ticks; it renders through the same
+// surface C ABI and is opened/closed by polling tk_desktop_settings_active.
 /// `.frame` is the Turbo Vision look's project frame (`TVMainFrame`): the
 /// ring of cells around a window's grid. It only draws, and through
 /// `TVRingStrip`s, which take its clicks.

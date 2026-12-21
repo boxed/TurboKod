@@ -334,8 +334,9 @@ int32_t tk_desktop_take_window_requests(int64_t h, int64_t mask);
 
 // Floating panels (native macOS) — see docs/floating-panels.md and
 // docs/dock-edges.md. Panels whose dock edge is Floating render on a separate
-// host window via the _panels entry points while the host allows it (it has
-// that window); the main window keeps using the functions above.
+// host window, drawn through the tk_desktop_surface_* calls (surface 1), while
+// the host allows it (it has that window); the main window keeps using the
+// functions above.
 void    tk_desktop_set_float_allowed(int64_t h, int64_t on);
 // The panel window was closed: every panel in it closes (kinds keep floating).
 void    tk_desktop_close_floating_panels(int64_t h);
