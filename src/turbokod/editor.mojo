@@ -5977,7 +5977,7 @@ struct Editor(Copyable, Movable):
         inside the editor's text area. Returns
         ``(buf_row, byte_col, seg_byte_start, seg_byte_end, seg_x0)``
         — enough to convert any other byte position on the same visual
-        segment back to its screen x via ``utf8_cell_of_byte``, which
+        segment back to its screen x via ``_seg_cell_of_byte``, which
         is what the hover path needs to anchor its tooltip to the
         leftmost cell of an underlined span.
 
