@@ -3,9 +3,9 @@
 Scope is deliberately narrow: enough to encode/parse the JSON-RPC traffic
 ``mojo-lsp-server`` (and similar servers) emit. We support objects,
 arrays, strings (with the standard escape set + ``\\uXXXX``), integer
-numbers, ``true``/``false``/``null``. Floats are tolerated on parse
-(stored verbatim as a string) but not constructed by our encoder — LSP
-itself rarely produces them in the messages we exchange.
+numbers, ``true``/``false``/``null``. Floats are kept as their verbatim
+text: parsed that way, built with ``json_float``, and encoded back
+unchanged — LSP itself rarely produces them in the messages we exchange.
 
 We reach for this hand-written module instead of the third-party
 ``emberjson`` package because emberjson 0.3.0's source uses
@@ -31,7 +31,7 @@ enum JsonKind(ImplicitlyCopyable, Equatable, Writable):
     case null
     case bool
     case int
-    case float  # stored as raw text on parse, no encode path
+    case float  # stored as raw text (parsed, or from ``json_float``), encoded verbatim
     case string
     case array
     case object
