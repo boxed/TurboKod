@@ -52,7 +52,9 @@ struct BlamePopup(Movable):
     var anchor_x: Int
     var anchor_y: Int
     var head_rows: List[String]
-    """SHA / author / timestamp lines — painted in the accent colors."""
+    """SHA / author / timestamp lines. The first (the SHA, or the
+    not-committed placeholder) is painted in the accent color, the rest
+    as plain dialog text."""
     var body_rows: List[String]
     """Wrapped commit message, blank-separated from ``head_rows``. Empty
     when the commit has no message (or git couldn't be asked)."""
