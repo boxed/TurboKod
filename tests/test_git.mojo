@@ -2918,17 +2918,20 @@ def test_merge_commit_info_panel_shows_merged_commits_section() raises:
     assert_true(String("feat one") in joined)
     assert_true(String("feat two") in joined)
     # Section order: metadata, then the merged list, then the diff.
-    var hdr = -1
-    var body = -1
-    var dif = -1
+    var metadata_row = -1
+    var merged_row = -1
+    var diff_row = -1
     for i in range(len(lc.info.lines)):
-        if (String("Merge feature") in lc.info.lines[i]) and hdr < 0:
-            hdr = i
+        if (String("Merge feature") in lc.info.lines[i]) and metadata_row < 0:
+            metadata_row = i
         if String("Merged 2 commits:") in lc.info.lines[i]:
-            body = i
-        if (String("one.txt") in lc.info.lines[i]) and dif < 0:
-            dif = i
-    assert_true(hdr >= 0 and body > hdr and dif > body)
+            merged_row = i
+        if (String("one.txt") in lc.info.lines[i]) and diff_row < 0:
+            diff_row = i
+    assert_true(
+        metadata_row >= 0 and merged_row > metadata_row
+        and diff_row > merged_row
+    )
 
 
 def test_review_mode_builds_changeset_model() raises:
