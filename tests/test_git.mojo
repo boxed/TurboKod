@@ -121,12 +121,6 @@ def _single_conflict_view() raises -> MergeView:
     return mv^
 
 
-def _slist(*items: String) -> List[String]:
-    var out = List[String]()
-    for it in items:
-        out.append(it)
-    return out^
-
 
 def _screen_text(c: Canvas, screen: Rect) -> String:
     """Every glyph on the canvas, one newline-terminated row per line —
@@ -1586,8 +1580,8 @@ def test_diff_row_line_label_basics() raises:
 def test_diff_rows_removed_lines_have_no_line_number() raises:
     """A modified line → a removed row (old text, NO line number) then an
     added row (new text, with its after-file number)."""
-    var before = _slist(String("a"), String("old line"), String("c"))
-    var after = _slist(String("a"), String("new line"), String("c"))
+    var before = string_list(String("a"), String("old line"), String("c"))
+    var after = string_list(String("a"), String("new line"), String("c"))
     var rows = build_diff_rows(before, after)
     assert_equal(len(rows), 4)
     assert_equal(rows[0].kind, DIFF_ROW_CONTEXT)
@@ -1605,8 +1599,8 @@ def test_diff_rows_removed_lines_have_no_line_number() raises:
 def test_diff_rows_pure_insertion_all_numbered() raises:
     """Pure insertions are ADDED rows — they DO have after-file numbers; no
     removed rows, so the numbering is a clean 1..N."""
-    var before = _slist(String("a"), String("b"))
-    var after = _slist(String("a"), String("x"), String("y"), String("b"))
+    var before = string_list(String("a"), String("b"))
+    var after = string_list(String("a"), String("x"), String("y"), String("b"))
     var rows = build_diff_rows(before, after)
     assert_equal(len(rows), 4)
     for i in range(len(rows)):
@@ -1618,8 +1612,8 @@ def test_diff_rows_pure_insertion_all_numbered() raises:
 def test_diff_rows_multiline_removal_numbers_skip_removed() raises:
     """Deletions become removed rows with no numbers; context numbers stay
     correct across the un-numbered gap."""
-    var before = _slist(String("a"), String("gone1"), String("gone2"), String("b"))
-    var after = _slist(String("a"), String("b"))
+    var before = string_list(String("a"), String("gone1"), String("gone2"), String("b"))
+    var after = string_list(String("a"), String("b"))
     var rows = build_diff_rows(before, after)
     assert_equal(len(rows), 4)
     assert_equal(diff_row_line_label(rows[0]), String("1"))
@@ -1633,13 +1627,13 @@ def test_diff_rows_multiline_removal_numbers_skip_removed() raises:
 def test_diff_rows_inserted_block_before_modified_line() raises:
     """A comment block inserted before a modified line: comments are added
     (numbered), only the old modified line is un-numbered."""
-    var before = _slist(
+    var before = string_list(
         String("    template = lookup()"),
         String(""),
         String("    chain = create(template, skip=True, **props)"),
         String("    return chain"),
     )
-    var after = _slist(
+    var after = string_list(
         String("    template = lookup()"),
         String(""),
         String("    # explain"),
@@ -1664,8 +1658,8 @@ def test_diff_view_renders_removed_rows_without_line_numbers() raises:
     old version as a phantom removed row (present, NO line number, red bar)
     and the new version as a numbered added row. Context rows keep numbers."""
     var ed = _diff_editor(
-        _slist(String("alpha"), String("old middle"), String("omega")),
-        _slist(String("alpha"), String("new middle"), String("omega")),
+        string_list(String("alpha"), String("old middle"), String("omega")),
+        string_list(String("alpha"), String("new middle"), String("omega")),
     )
     var w = 60
     var h = 10
@@ -1690,12 +1684,12 @@ def test_diff_view_modified_line_shows_old_removed_and_new_added() raises:
     comment), so the phantom removed row renders directly above the new line —
     the comment floats above the pair, keeping old/new adjacent."""
     var ed = _diff_editor(
-        _slist(
+        string_list(
             String("    template = lookup()"),
             String("    chain = create(template, skip=True, **props)"),
             String("    return chain"),
         ),
-        _slist(
+        string_list(
             String("    template = lookup()"),
             String("    # force the flag"),
             String("    chain = create(template, skip=True, published=False, **props)"),
@@ -1730,8 +1724,8 @@ def test_diff_view_phantom_syntax_overlay() raises:
     keyword span on the phantom recolors those cells while keeping the red
     wash background."""
     var ed = _diff_editor(
-        _slist(String("keep"), String("keyword gone")),
-        _slist(String("keep")),
+        string_list(String("keep"), String("keyword gone")),
+        string_list(String("keep")),
     )
     # The single phantom is "keyword gone"; color its first 7 bytes as keyword.
     var hl = List[Highlight]()
@@ -1755,8 +1749,8 @@ def test_diff_view_phantom_rows_scroll_horizontally() raises:
     spans shifted along — before, they stayed pinned at column 0, so the end
     of a long removed line could never be reviewed."""
     var ed = _diff_editor(
-        _slist(String("keep"), String("0123456789keyword tail")),
-        _slist(String("keep")),
+        string_list(String("keep"), String("0123456789keyword tail")),
+        string_list(String("keep")),
     )
     var hl = List[Highlight]()
     hl.append(Highlight(0, 10, 17, Attr(SYN_KEYWORD, EDITOR_BG)))
@@ -1780,8 +1774,8 @@ def test_diff_view_long_phantom_widens_horizontal_scroll() raises:
     (the per-frame clamp used to snap ``scroll_x`` back to that row's
     length)."""
     var ed = _diff_editor(
-        _slist(String("keep"), String("x") * 100),
-        _slist(String("keep")),
+        string_list(String("keep"), String("x") * 100),
+        string_list(String("keep")),
     )
     var view = Rect(0, 0, 40, 8)
     var max_x = ed.max_scroll_x(view)
@@ -1795,8 +1789,8 @@ def test_diff_view_unhighlighted_text_uses_identifier_color() raises:
     """Real rows with no syntax spans render in the SYN_IDENT baseline (green),
     matching the normal editor — not white. Regression for the white-variable bug."""
     var ed = _diff_editor(
-        _slist(String("keep")),
-        _slist(String("keep"), String("foo bar baz")),
+        string_list(String("keep")),
+        string_list(String("keep"), String("foo bar baz")),
     )
     var w = 60
     var h = 8
@@ -1813,8 +1807,8 @@ def test_diff_view_dims_unchanged_context_lines() raises:
     """Unchanged context rows are faded (fg+bg blended toward black) so the
     changed rows pop — turning their colors truecolor. Regression guard."""
     var ed = _diff_editor(
-        _slist(String("ctx"), String("old")),
-        _slist(String("ctx"), String("new")),
+        string_list(String("ctx"), String("old")),
+        string_list(String("ctx"), String("new")),
     )
     ed.review_palette = built_in_themes()[0].palette.copy()
     var w = 40
@@ -1831,7 +1825,7 @@ def test_diff_view_dims_unchanged_context_lines() raises:
 def test_diff_row_emphasis_marks_changed_spans() raises:
     """The character-level diff of a modified line marks exactly the changed
     byte span on each side ('foo bar' → 'foo baz': just the last char)."""
-    var rows = build_diff_rows(_slist(String("foo bar")), _slist(String("foo baz")))
+    var rows = build_diff_rows(string_list(String("foo bar")), string_list(String("foo baz")))
     # rows: [removed "foo bar", added "foo baz"].
     var emph = diff_row_emphasis(rows)
     assert_equal(rows[0].kind, DIFF_ROW_REMOVED)
@@ -2031,7 +2025,7 @@ def test_diff_view_intraline_emphasis_render() raises:
     """The rendered diff emphasizes the changed characters: a stronger green
     on the new line's changed bytes and a stronger red on the old (phantom)
     line's, while the unchanged parts keep the faint wash."""
-    var ed = _diff_editor(_slist(String("foo bar")), _slist(String("foo baz")))
+    var ed = _diff_editor(string_list(String("foo bar")), string_list(String("foo baz")))
     var w = 40
     var h = 6
     var c = Canvas(w, h)
