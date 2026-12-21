@@ -2,11 +2,11 @@
 
 Uses libc ``popen``/``pclose`` (non-variadic, FFI-friendly) to spawn:
 - ``pbcopy`` / ``pbpaste`` on macOS
-- ``xclip`` (or ``wl-copy``/``wl-paste``) on Linux
+- ``xclip`` on Linux
 
 We don't try to detect *which* Linux helper is installed; ``xclip`` is the
-de-facto default on X11. Wayland users may need to point at ``wl-copy``
-manually (one-line edit at the bottom of this file).
+de-facto default on X11. Wayland users may need to point at ``wl-copy`` /
+``wl-paste`` manually (``_copy_command`` / ``_paste_command``).
 
 If a copy/paste command fails (helper not installed, no display, etc.), the
 copy silently no-ops and the paste returns an empty string — clipboard
