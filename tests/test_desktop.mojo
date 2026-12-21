@@ -3810,8 +3810,8 @@ def test_view_states_are_capped_least_recently_used_first() raises:
         d._view_states.append(StoredViewState(
             root + String("/f") + String(i) + String(".txt"), i, 0, 0, 0,
         ))
-    # Reopening f0 is a "use", so it moves to the back and outlives the
-    # 550 entries that were appended after it.
+    # Reopening f0 is a "use", so it moves to the back and survives the
+    # trim, although 549 entries were appended after it.
     d._touch_view_state(d._find_view_state(root + String("/f0.txt")))
     # The save path is where the trim is wired in.
     d._save_view_states_if_changed()
