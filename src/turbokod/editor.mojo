@@ -162,7 +162,7 @@ def _is_completion_autotrigger_byte(k: UInt32) -> Bool:
 def _completion_overlap_start(
     line: String, cursor_col: Int, insert_text: String,
 ) -> Int:
-    """Longest column on ``line`` such that ``line[col, cursor_col)``
+    """Leftmost column on ``line`` such that ``line[col, cursor_col)``
     is a byte-exact prefix of ``insert_text`` — i.e. how much of what
     the user already typed gets eaten by accepting the completion.
 
