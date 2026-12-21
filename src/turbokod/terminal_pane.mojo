@@ -12,7 +12,7 @@ Layout (when active, docked at the bottom above the status bar)::
 
 The pane reuses the same chrome (title bar, min/max state, resize
 drag, ESC ladder, title-command strip, hotkey hint) as the debug pane
-via the shared ``BottomDockedPanel`` helpers in ``window.mojo``. The
+via the shared ``PanelDock`` helpers in ``window.mojo``. The
 body is owned by a ``Vt`` emulator that turns the pty child's output
 (including cursor-positioning escapes) into a 2D ``Cell`` grid we
 paint each frame.
@@ -76,9 +76,9 @@ from .terminal_view import (
 
 from .vt import MOUSE_MOTION, MOUSE_PRESS, MOUSE_RELEASE, Vt
 from .window import (
-    BottomDockedPanel, TitleCommand, dock_spec,
-    handle_bottom_dock_chrome_mouse,
-    paint_bottom_dock_chrome,
+    PanelDock, TitleCommand, dock_spec,
+    handle_dock_chrome_mouse,
+    paint_dock_chrome,
 )
 
 
@@ -119,7 +119,7 @@ struct TerminalPane(Copyable, Movable):
     emulator, and a tiny grid selection state. The shared chrome
     lives in ``dock``."""
     var visible: Bool
-    var dock: BottomDockedPanel
+    var dock: PanelDock
     var focused: Bool
 
     var pty: PtyProcess
@@ -250,7 +250,7 @@ struct TerminalPane(Copyable, Movable):
 
     def __init__(out self):
         self.visible = False
-        self.dock = BottomDockedPanel(preferred_height=14)
+        self.dock = PanelDock(preferred_height=14)
         # Window-style ``[■]`` close button at the top-LEFT, routed
         # back to the host as ``TERMINAL_PANE_CLOSE`` through the same
         # ``pending_command_id`` slot the title-command strip uses.
@@ -759,7 +759,7 @@ struct TerminalPane(Copyable, Movable):
     def build_commands(self) -> List[TitleCommand]:
         """Title-row strip — Clear and Restart. Close lives in the
         dock's own ``[■]`` button at the top-LEFT (see
-        ``BottomDockedPanel.close_button_id``); both routes dispatch
+        ``PanelDock.close_button_id``); both routes dispatch
         through the host on ``TERMINAL_PANE_CLOSE``."""
         var out = List[TitleCommand]()
         if self.is_run():
@@ -840,7 +840,7 @@ struct TerminalPane(Copyable, Movable):
         # Claude wins because users opening a Claude session care
         # more about its state than the shell's PS1-derived title.
         var displayed_title = self.header_title()
-        var body = paint_bottom_dock_chrome(
+        var body = paint_dock_chrome(
             canvas, painter, panel, displayed_title,
             self.focused, self.dock, String("T"),
         )
@@ -938,7 +938,7 @@ struct TerminalPane(Copyable, Movable):
         if event.kind != EVENT_MOUSE:
             return False
         # Chrome wins first — close button, resize edge, etc.
-        var cr = handle_bottom_dock_chrome_mouse(
+        var cr = handle_dock_chrome_mouse(
             event, panel, self.dock, allow_resize,
         )
         if cr.consumed:

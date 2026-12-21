@@ -8,7 +8,7 @@ selected one. The pane only queues what the user asked for
 (``take_switch`` / ``take_remove`` / ``take_new``); the Desktop acts on
 it. See docs/tasks.md.
 
-It wraps a ``BottomDockedPanel`` for its chrome like the other tool
+It wraps a ``PanelDock`` for its chrome like the other tool
 panes, so it docks to any edge, floats and auto-hides like them.
 
 Its body is declarative (``ui`` / ``ui_set`` / ``ui_act``, see
@@ -37,8 +37,8 @@ from .ui_tree import (
     ui_list, ui_list_row,
 )
 from .window import (
-    BottomDockedPanel, TitleCommand, handle_bottom_dock_chrome_mouse,
-    paint_bottom_dock_chrome,
+    PanelDock, TitleCommand, handle_dock_chrome_mouse,
+    paint_dock_chrome,
 )
 
 
@@ -99,7 +99,7 @@ def _current_path(rows: List[TaskRow]) -> String:
 struct TasksPane(Movable, UIDialog):
     var visible: Bool
     var focused: Bool
-    var dock: BottomDockedPanel
+    var dock: PanelDock
     var rows: List[TaskRow]
     var _selected: Int
     """The selected row, -1 for none: the list's selection, which every
@@ -120,7 +120,7 @@ struct TasksPane(Movable, UIDialog):
     def __init__(out self):
         self.visible = False
         self.focused = False
-        self.dock = BottomDockedPanel(preferred_height=8)
+        self.dock = PanelDock(preferred_height=8)
         self.dock.close_button_id = TASKS_PANE_CLOSE
         var cmds = List[TitleCommand]()
         cmds.append(TitleCommand(String("[New]"), TASKS_NEW))
@@ -285,7 +285,7 @@ struct TasksPane(Movable, UIDialog):
         var bg = Attr(PANE_FG, PANE_BG)
         var painter = Painter(panel)
         painter.fill(canvas, panel, String(" "), bg)
-        var body = paint_bottom_dock_chrome(
+        var body = paint_dock_chrome(
             canvas, painter, panel, self.header_title(), self.focused,
             self.dock, hotkey_label=String(""),
         )
@@ -332,7 +332,7 @@ struct TasksPane(Movable, UIDialog):
     ) -> Bool:
         if event.kind != EVENT_MOUSE:
             return False
-        var cr = handle_bottom_dock_chrome_mouse(
+        var cr = handle_dock_chrome_mouse(
             event, panel, self.dock, allow_resize,
         )
         if cr.consumed:

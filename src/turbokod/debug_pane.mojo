@@ -76,11 +76,11 @@ from .scrollbar import ScrollBarArea
 from .text_field import TextField
 from .text_view import TextLog
 from .window import (
-    BottomDockedPanel,
+    PanelDock,
     PANEL_STATE_MAXIMIZED, PANEL_STATE_MINIMIZED, PANEL_STATE_NORMAL,
     TitleCommand,
-    handle_bottom_dock_chrome_mouse, handle_bottom_dock_esc,
-    paint_bottom_dock_chrome,
+    handle_dock_chrome_mouse, handle_dock_esc,
+    paint_dock_chrome,
 )
 from .file_io import basename
 # PANEL_STATE_* constants are re-exported from this module for callers
@@ -156,7 +156,7 @@ comptime PANE_MODE_RUN       = UInt8(1)
 
 
 # Command id for the pane's standard ``[■]`` close button. Routed back
-# to the host through ``BottomDockedPanel.pending_command_id`` so the
+# to the host through ``PanelDock.pending_command_id`` so the
 # host can terminate any active DAP / run session and hide the pane —
 # same dispatch slot the title-command strip already uses.
 comptime DEBUG_PANE_CLOSE    = String("debug:pane_close")
@@ -217,10 +217,10 @@ the backlog lets a future ``output:save`` action dump the full log."""
 
 struct DebugPane(Copyable, Movable):
     var visible: Bool
-    var dock: BottomDockedPanel
+    var dock: PanelDock
     """Shared chrome state: window-state machine, preferred-height,
     resize-drag, title commands, min/max button hit-rects. See
-    ``BottomDockedPanel`` for the full surface."""
+    ``PanelDock`` for the full surface."""
     var status_text: String
     var mode: UInt8
     """``PANE_MODE_DEBUG`` (default) shows Stack/Locals/Watches +
@@ -360,7 +360,7 @@ struct DebugPane(Copyable, Movable):
 
     def __init__(out self):
         self.visible = False
-        self.dock = BottomDockedPanel(preferred_height=14)
+        self.dock = PanelDock(preferred_height=14)
         # Window-style ``[■]`` close button at the top-LEFT — same chrome
         # as the editor windows, terminal pane, and dialogs. Routes back
         # to the host through ``pending_command_id`` so the host can
@@ -1019,7 +1019,7 @@ struct DebugPane(Copyable, Movable):
         painter.fill(canvas, panel, String(" "), bg)
         var top = panel.a.y
         var title_text = self.header_title()
-        var body = paint_bottom_dock_chrome(
+        var body = paint_dock_chrome(
             canvas, painter, panel, title_text, self.focused, self.dock,
         )
         # In MINIMIZED state we stop after the title bar — the rest of
@@ -1397,7 +1397,7 @@ struct DebugPane(Copyable, Movable):
         # — including an in-flight resize drag. Routing through the
         # shared helper keeps title-bar behavior identical with the
         # terminal pane.
-        var cr = handle_bottom_dock_chrome_mouse(
+        var cr = handle_dock_chrome_mouse(
             event, panel, self.dock, allow_resize,
         )
         if cr.consumed:
@@ -1516,7 +1516,7 @@ struct DebugPane(Copyable, Movable):
         if self.repl_enabled and self._completion_key(event):
             return True
         if event.key == KEY_ESC:
-            return handle_bottom_dock_esc(self.dock)
+            return handle_dock_esc(self.dock)
         # Interactive console: while the debugger is paused the bottom
         # input line owns the keyboard. Enter evaluates; Up/Down recall
         # history; PageUp/PageDown scroll the console log; every other

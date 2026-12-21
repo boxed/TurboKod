@@ -101,7 +101,7 @@ is the *lower* panel's top border. Dragging that splitter must resize the panel
 
 So the panel's own chrome must *not* self-resize in the panel window: panes are
 routed through `handle_mouse(..., allow_resize=False)`, which makes
-`handle_bottom_dock_chrome_mouse` treat a bare top-border press as focus-only.
+`handle_dock_chrome_mouse` treat a bare top-border press as focus-only.
 The actual resize is owned by `Desktop._panels_drive_resize` —
 `_panel_splitter_upper` maps a press to the panel above the splitter (excluding
 the lower panel's chrome buttons), starts its
@@ -113,7 +113,7 @@ panel fills the window and has no splitter, so it's correctly non-resizable.
 #### A drag rolls a panel up, and opens a rolled-up one
 
 There is no height between a panel's header and `DOCK_MIN_HEIGHT`, so a resize
-drag snaps to the nearer of the two (`BottomDockedPanel.drag_height`): dragged
+drag snaps to the nearer of the two (`PanelDock.drag_height`): dragged
 below halfway the panel becomes `MINIMIZED`, and a rolled-up panel's header is
 a drag handle that opens it again. A drag that ends rolled up puts
 `preferred_height` back to what it was when the drag began (`resize_from`), so

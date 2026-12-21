@@ -51,7 +51,7 @@ from turbokod.desktop import (
     DOCK_TASKS_PANE, PANEL_KIND_TASKS,
     PANEL_KIND_TERMINAL, PanelSlot,
 )
-from turbokod.window import BottomDockedPanel, compute_display_titles
+from turbokod.window import PanelDock, compute_display_titles
 from turbokod.debug_pane import (
     PANE_ROW_BLANK, PANE_ROW_FRAME, PANE_ROW_HEADER, PANE_ROW_VARIABLE,
 )
@@ -2422,7 +2422,7 @@ def tk_desktop_editor_scroller(
 
 def _pane_json(
     kind: Int, idx: Int, r: Rect, title: String, focused: Bool,
-    ref dock: BottomDockedPanel, hint: String,
+    ref dock: PanelDock, hint: String,
 ) -> JsonValue:
     var o = json_object()
     o.put(String("kind"), json_int(kind))

@@ -291,7 +291,7 @@ from .test_results import TestResultsView
 from .editor import GutterMenuRequest, Editor, ON_SAVE_DIAGNOSTIC_CODE
 from .on_save_location import locate_on_save_error
 from .window import (
-    BottomDockedPanel, DOCK_MIN_HEIGHT, MIN_WIN_H, MIN_WIN_W,
+    PanelDock, DOCK_MIN_HEIGHT, MIN_WIN_H, MIN_WIN_W,
     coalesce_dock_states, dock_coalesces,
     EDGE_BOTTOM, EDGE_COUNT, EDGE_FLOAT, EDGE_LEFT, EDGE_RIGHT, EDGE_TOP,
     DOCK_AUTO_HIDE_ICON, dock_edge_icon, dock_order_edges, dock_spec,
@@ -3266,7 +3266,7 @@ struct Desktop(Movable):
     # or a filling stack on the top, left or right of the workspace, or in
     # the floating panels' window. See docs/dock-edges.md.
 
-    def effective_edge(self, dock: BottomDockedPanel) -> UInt8:
+    def effective_edge(self, dock: PanelDock) -> UInt8:
         """Where ``dock`` is laid out: its edge, except that a floating one
         docks to its home edge while the host has no panel window for it
         (``float_allowed``)."""
@@ -3278,7 +3278,7 @@ struct Desktop(Movable):
         """``effective_edge`` of panel ``(kind, idx)``."""
         return self.effective_edge(self._panel_dock(kind, idx))
 
-    def _is_floating(self, dock: BottomDockedPanel) -> Bool:
+    def _is_floating(self, dock: PanelDock) -> Bool:
         return self.effective_edge(dock) == EDGE_FLOAT
 
     def _panel_visible(self, kind: Int, idx: Int) -> Bool:
@@ -3468,7 +3468,7 @@ struct Desktop(Movable):
             total += self._bottom_dock_height(self.test_pane.dock, avail)
         return total
 
-    def _bottom_dock_height(self, dock: BottomDockedPanel, avail: Int) -> Int:
+    def _bottom_dock_height(self, dock: PanelDock, avail: Int) -> Int:
         """A bottom-stack pane's height: its own (``preferred_height``, or
         its header rolled up), or, maximized, ``avail`` less the other
         panes of the stack, which stay on screen beside it."""
@@ -3505,7 +3505,7 @@ struct Desktop(Movable):
         """Right edge of the bottom stack — see ``_bottom_stack_left``."""
         return self._dock_layout(screen).bottom.b.x
 
-    def _on_bottom(self, dock: BottomDockedPanel) -> Bool:
+    def _on_bottom(self, dock: PanelDock) -> Bool:
         return self.effective_edge(dock) == EDGE_BOTTOM
 
     def _dock_slot_bottom(self, screen: Rect, slot: Int) -> Int:
@@ -3584,7 +3584,7 @@ struct Desktop(Movable):
             return
         var panels = self._visible_panels()
         for e in range(EDGE_COUNT):
-            var docks = List[BottomDockedPanel]()
+            var docks = List[PanelDock]()
             for ref p in panels:
                 if Int(p.edge) == e:
                     docks.append(self._panel_dock(p.kind, p.idx).copy())
@@ -3597,7 +3597,7 @@ struct Desktop(Movable):
                     self._set_panel_dock(p.kind, p.idx, docks[k].copy())
                     k += 1
 
-    def _set_panel_dock(mut self, kind: Int, idx: Int, var dock: BottomDockedPanel):
+    def _set_panel_dock(mut self, kind: Int, idx: Int, var dock: PanelDock):
         if kind == PANEL_KIND_TERMINAL:
             self.terminal_panes[idx].dock = dock^
         elif kind == PANEL_KIND_DEBUG:
@@ -3610,7 +3610,7 @@ struct Desktop(Movable):
             self.test_pane.dock = dock^
 
     def _dock_height(
-        self, dock: BottomDockedPanel, screen: Rect, chrome: Int,
+        self, dock: PanelDock, screen: Rect, chrome: Int,
     ) -> Int:
         """``dock``'s rendered height in its stack: its own
         ``effective_height``, except that a maximized pane leaves room
@@ -4120,7 +4120,7 @@ struct Desktop(Movable):
 
         A maximized panel is the absorber wherever it sits: it fills what
         the others leave, including one dragged open beside it
-        (``BottomDockedPanel.kept_open``).
+        (``PanelDock.kept_open``).
 
         An empty ``area`` (a side column rolled up into its strip) gives
         every panel an empty rect."""
@@ -4856,7 +4856,7 @@ struct Desktop(Movable):
         self.terminal_panes[0].dock, self.debug_pane.dock,
         self.find_results_pane.dock, self.test_pane.dock,
         self.tasks_pane.dock,
-    ] BottomDockedPanel:
+    ] PanelDock:
         """The dock of the panel ``(kind, idx)`` (a ``PANEL_KIND_*``, and
         the ``terminal_panes`` index for a terminal)."""
         if kind == PANEL_KIND_TERMINAL:
@@ -4933,7 +4933,7 @@ struct Desktop(Movable):
             return True
         # A fresh press on a splitter starts resizing the panel above it.
         # Not a double click: that's the lower panel's header toggling
-        # minimized (``handle_bottom_dock_chrome_mouse``).
+        # minimized (``handle_dock_chrome_mouse``).
         if event.button == MOUSE_BUTTON_LEFT and event.pressed \
                 and not event.motion and event.click_count < 2:
             # Except on an auto-hidden panel, which is nothing but that
@@ -4965,7 +4965,7 @@ struct Desktop(Movable):
         stack's ``area`` of the window (``_panels_area``).
 
         The upper panel takes the rows down to ``y``
-        (``BottomDockedPanel.drag_height``: it rolls up when that is less
+        (``PanelDock.drag_height``: it rolls up when that is less
         than a panel can be, and opens again from there). The rows below
         go to the stack's absorber. When nothing under the splitter can
         absorb them — the lower panel is the last one open, or it and
@@ -21533,7 +21533,7 @@ def _abbreviate_home(path: String, home: String) -> String:
     )
 
 
-def _pane_dock_act(mut dock: BottomDockedPanel, op: Int, var command_id: String):
+def _pane_dock_act(mut dock: PanelDock, op: Int, var command_id: String):
     """One native pane-header control on ``dock`` — the same state changes
     the grid header's buttons make (see ``Desktop.native_pane_act``)."""
     if op == 1:

@@ -116,7 +116,7 @@ table's scroll) keyed by them.
 
 A docked tool pane's body can be declarative too, so it is a native list
 (or whatever the tree holds) in the macOS-style and Mac OS 9 looks instead
-of cells. The pane keeps its chrome (`paint_bottom_dock_chrome`) and its
+of cells. The pane keeps its chrome (`paint_dock_chrome`) and its
 own keys, and implements `UIDialog` for the body:
 
 - In cells it owns a `GridForm` with `embedded = True` — no frame, title or

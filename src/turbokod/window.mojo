@@ -344,7 +344,7 @@ comptime PANEL_STATE_MINIMIZED = UInt8(1)
 comptime PANEL_STATE_MAXIMIZED = UInt8(2)
 comptime PANEL_STATE_NONE      = UInt8(255)
 
-"""``BottomDockedPanel.yielded`` when the panel isn't yielding."""
+"""``PanelDock.yielded`` when the panel isn't yielding."""
 
 # Which edge of the project window a tool panel docks to, or the floating
 # panels' window. See docs/dock-edges.md.
@@ -540,8 +540,8 @@ struct PanelChromeHits(ImplicitlyCopyable, Movable):
     var max_btn_x: Int
     var close_btn_x: Int
     """X of the leading ``[`` cell of a window-style ``[■]`` close
-    button painted at the top-LEFT of a bottom-docked panel. ``-1``
-    when the panel doesn't render one — see ``BottomDockedPanel.
+    button painted at the top-LEFT of a docked panel. ``-1``
+    when the panel doesn't render one — see ``PanelDock.
     close_button_id``."""
 
     def __init__(out self):
@@ -626,9 +626,9 @@ def paint_panel_window_buttons(
     return hits^
 
 
-# --- bottom-docked panel --------------------------------------------------
-# A "bottom-docked panel" is a single widget pinned to the bottom of the
-# workspace above the status / tab strip. It owns:
+# --- docked panel ---------------------------------------------------------
+# A "docked panel" is a single widget pinned to an edge of the workspace
+# (the bottom, above the status / tab strip, by default). It owns:
 #
 #   * the min/max state machine (PANEL_STATE_*)
 #   * a user-resizable preferred_height for NORMAL state
@@ -645,8 +645,8 @@ comptime DOCK_MIN_HEIGHT = 4
 title row, the status row, and at least two body rows on container_bounds."""
 
 
-struct BottomDockedPanel(Copyable, Movable):
-    """Chrome state + state-machine for a bottom-docked panel.
+struct PanelDock(Copyable, Movable):
+    """Chrome state + state-machine for a docked panel.
 
     Embedded by the debug pane and terminal pane (and any future docked
     widget). Holds the bits that the layout helpers in this module need
@@ -670,7 +670,7 @@ struct BottomDockedPanel(Copyable, Movable):
     nothing is pending. Polled and cleared by the host each tick."""
     var chrome_hits: PanelChromeHits
     """Painted-rect record for the min/max chrome buttons drawn by the
-    last ``paint_bottom_dock_chrome`` call. Reset every paint and
+    last ``paint_dock_chrome`` call. Reset every paint and
     consulted by mouse handling."""
     var last_cmd_hits: List[TitleCommandHit]
     """Painted-rect record for each title-command from the last
@@ -951,7 +951,7 @@ struct BottomDockedPanel(Copyable, Movable):
         return True
 
 
-def dock_coalesces(dock: BottomDockedPanel) -> Bool:
+def dock_coalesces(dock: PanelDock) -> Bool:
     """Whether ``coalesce_dock_states`` has anything to do for ``dock``:
     with no pane maximized, yielded or acknowledged it changes nothing."""
     return dock.state == PANEL_STATE_MAXIMIZED \
@@ -959,7 +959,7 @@ def dock_coalesces(dock: BottomDockedPanel) -> Bool:
         or dock.kept_open or dock.max_dragged
 
 
-def coalesce_dock_states(mut docks: List[BottomDockedPanel]):
+def coalesce_dock_states(mut docks: List[PanelDock]):
     """Keep the bottom dock to at most one maximized pane, with every
     other pane minimized beside it, still in its place in the stack, so
     it stays visible and one click away.
@@ -1091,10 +1091,10 @@ def paint_attention_outline(
             canvas.set_attr(x, y, out)
 
 
-def paint_bottom_dock_chrome(
+def paint_dock_chrome(
     mut canvas: Canvas, painter: Painter, panel: Rect,
     title: String, focused: Bool,
-    mut dock: BottomDockedPanel,
+    mut dock: PanelDock,
     hotkey_label: String = String("9"),
 ) -> Rect:
     """Paint the title row: top border, title text, command strip, min/
@@ -1193,7 +1193,7 @@ def paint_bottom_dock_chrome(
 
 @fieldwise_init
 struct DockChromeMouseResult(Copyable, Movable):
-    """Outcome of ``handle_bottom_dock_chrome_mouse``.
+    """Outcome of ``handle_dock_chrome_mouse``.
 
     ``consumed`` — True iff the event was handled (caller should not
     fall through to body routing). ``focus_request`` — True when the
@@ -1204,8 +1204,8 @@ struct DockChromeMouseResult(Copyable, Movable):
     var focus_request: Bool
 
 
-def handle_bottom_dock_chrome_mouse(
-    event: Event, panel: Rect, mut dock: BottomDockedPanel,
+def handle_dock_chrome_mouse(
+    event: Event, panel: Rect, mut dock: PanelDock,
     allow_resize: Bool = True,
 ) -> DockChromeMouseResult:
     """Process a mouse event against the chrome row or an in-flight
@@ -1214,7 +1214,7 @@ def handle_bottom_dock_chrome_mouse(
     Mutates ``dock`` (toggle state, start/end resize drag, update
     preferred_height, set pending_command_id). The resize drag starts on
     a rolled-up panel's header too and can end there: see
-    ``BottomDockedPanel.drag_height``. Returns
+    ``PanelDock.drag_height``. Returns
     ``(consumed, focus_request)`` so the caller can apply its own
     focus flag without the helper needing a mut reference to it.
 
@@ -1297,7 +1297,7 @@ def handle_bottom_dock_chrome_mouse(
     return DockChromeMouseResult(False, False)
 
 
-def handle_bottom_dock_esc(mut dock: BottomDockedPanel) -> Bool:
+def handle_dock_esc(mut dock: PanelDock) -> Bool:
     """ESC walks max → normal → min. Returns True when the state
     changed (so the pane's own ESC handling skips its further branches).
     MINIMIZED is the terminal step — ESC there falls through so the

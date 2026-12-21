@@ -179,17 +179,17 @@ Targets / Grammars tabs, and the action editor a sheet on top of it.
 The docked panes (terminal, run / debug, tests, find results) keep their
 content on the grid. A terminal emulator and the run log *are* cell grids.
 Each pane's header is native, and two rows tall
-(`BottomDockedPanel.header_rows()`): one 16pt cell is too short for buttons
+(`PanelDock.header_rows()`): one 16pt cell is too short for buttons
 you can hit with a mouse.
 
-- `BottomDockedPanel.host_chrome`, synced every frame from
-  `host_docked_pane_headers()`, makes `paint_bottom_dock_chrome` paint the rows
+- `PanelDock.host_chrome`, synced every frame from
+  `host_docked_pane_headers()`, makes `paint_dock_chrome` paint the rows
   blank and arm no button or command hit zones. The whole header is then
   just the core's resize handle and focus target; `resize_grab` keeps a
   drag from the second row from jumping. A rolled-up pane's header is the
   same handle: dragging it up opens the pane, dragging a pane down past
   its minimum rolls it up, and a maximized pane drags smaller
-  (`BottomDockedPanel.drag_height`, see
+  (`PanelDock.drag_height`, see
   [floating-panels.md](floating-panels.md)).
 - `tk_desktop_panes` lists each visible pane's header: rect, `header_title()`
   (factored out of each pane's paint), state, and commands (the grid's

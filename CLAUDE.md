@@ -181,7 +181,7 @@ headless TurboKod. Full details in
 
 ### Dock edges and auto-hide
 
-Each tool panel docks to an edge of its own (`BottomDockedPanel.edge`:
+Each tool panel docks to an edge of its own (`PanelDock.edge`:
 bottom, top, left, right, or floating) and can auto-hide (rolls up when an
 editor gets the focus, back out when the panel does). `Desktop._dock_layout`
 cuts the edges off the window in `config.dock_order` (Settings ▸ Panels,

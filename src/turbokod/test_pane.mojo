@@ -61,9 +61,9 @@ from .terminal_view import (
 )
 from .vt import Vt
 from .window import (
-    BottomDockedPanel, TitleCommand,
-    handle_bottom_dock_chrome_mouse, handle_bottom_dock_esc,
-    paint_bottom_dock_chrome,
+    PanelDock, TitleCommand,
+    handle_dock_chrome_mouse, handle_dock_esc,
+    paint_dock_chrome,
 )
 
 
@@ -81,7 +81,7 @@ struct TestPane(Copyable, Movable):
     """Test runner output pane backed by a pty + ``Vt`` emulator."""
     var visible: Bool
     var focused: Bool
-    var dock: BottomDockedPanel
+    var dock: PanelDock
 
     var pty: PtyProcess
     """The test child on a controlling pty. Spawned by ``run``; a closed
@@ -132,7 +132,7 @@ struct TestPane(Copyable, Movable):
     def __init__(out self):
         self.visible = False
         self.focused = False
-        self.dock = BottomDockedPanel(preferred_height=14)
+        self.dock = PanelDock(preferred_height=14)
         self.dock.close_button_id = TEST_PANE_CLOSE
         self.pty = PtyProcess()
         # Initial 80×24 — the first paint resizes to the real body and
@@ -384,7 +384,7 @@ struct TestPane(Copyable, Movable):
         # Commands change with run state, so rebuild every frame.
         self.dock.commands = self.build_commands()
         var title = self.header_title()
-        var body = paint_bottom_dock_chrome(
+        var body = paint_dock_chrome(
             canvas, painter, panel, title, self.focused, self.dock,
             String(""),
         )
@@ -475,7 +475,7 @@ struct TestPane(Copyable, Movable):
         if event.kind != EVENT_MOUSE:
             return False
         # Chrome wins first — close button, resize edge, title commands.
-        var cr = handle_bottom_dock_chrome_mouse(
+        var cr = handle_dock_chrome_mouse(
             event, panel, self.dock, allow_resize,
         )
         if cr.consumed:
@@ -549,7 +549,7 @@ struct TestPane(Copyable, Movable):
         # rare for a test runner, but keeps e.g. an interactive ``--pdb``
         # session usable.
         if event.key == KEY_ESC and event.mods == MOD_NONE:
-            if handle_bottom_dock_esc(self.dock):
+            if handle_dock_esc(self.dock):
                 return True
             self.pty.write_all(String("\x1b"))
             return True

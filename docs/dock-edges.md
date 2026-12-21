@@ -12,7 +12,7 @@ get it too; they just never offer Floating.
 
 ## The model
 
-`BottomDockedPanel` (the name predates the other edges) carries:
+`PanelDock` carries:
 
 - `edge`: an `EDGE_*` (`EDGE_BOTTOM` by default).
 - `home_edge`: the docked edge a floating panel uses while it can't float.

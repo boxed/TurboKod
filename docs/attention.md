@@ -9,7 +9,7 @@ reports its status over OSC 7501), or the debugger stopping (`dap_tick`).
 
 A ping isn't "seen" when the app comes to the front — only when the window
 it came from does. Each one lands on its origin pane's
-`BottomDockedPanel.attention_unseen` when the host drains it
+`PanelDock.attention_unseen` when the host drains it
 (`Desktop.take_attention_events`), and stays there until the host calls
 `Desktop.mark_attention_seen`:
 

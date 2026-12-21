@@ -13,7 +13,7 @@ double-click opens every selected hit (falling back to the cursor row when
 nothing is marked) — the host drains ``pending_opens`` each frame and opens
 each in its own editor window.
 
-It wraps a ``BottomDockedPanel`` for chrome (title row, min/max/close,
+It wraps a ``PanelDock`` for chrome (title row, min/max/close,
 resize) exactly like the debug / test panes, so the docking + floating
 layout machinery treats it as just another tool pane. Row rendering reuses
 ``project_find.paint_match_row`` so the list looks identical to the modal's.
@@ -51,8 +51,8 @@ from .ui_tree import (
 )
 from .text_select import PaneTextSelect
 from .window import (
-    BottomDockedPanel, handle_bottom_dock_chrome_mouse,
-    paint_bottom_dock_chrome,
+    PanelDock, handle_dock_chrome_mouse,
+    paint_dock_chrome,
 )
 
 
@@ -74,7 +74,7 @@ comptime _OPEN = "open"
 struct FindResultsPane(Movable, UIDialog):
     var visible: Bool
     var focused: Bool
-    var dock: BottomDockedPanel
+    var dock: PanelDock
     var matches: List[ProjectMatch]
     var query: String                  # the search term (for hit highlight)
     var whole_word: Bool               # hit highlight skips mid-word hits
@@ -109,7 +109,7 @@ struct FindResultsPane(Movable, UIDialog):
     def __init__(out self):
         self.visible = False
         self.focused = False
-        self.dock = BottomDockedPanel(preferred_height=12)
+        self.dock = PanelDock(preferred_height=12)
         self.matches = List[ProjectMatch]()
         self.query = String("")
         self.whole_word = False
@@ -365,7 +365,7 @@ struct FindResultsPane(Movable, UIDialog):
             return
         # Body uses the editor/document background so the pane matches the
         # Find-in-Project modal it was sent from (the title row stays the
-        # standard tool-pane chrome painted by ``paint_bottom_dock_chrome``).
+        # standard tool-pane chrome painted by ``paint_dock_chrome``).
         var bg          = Attr(YELLOW, EDITOR_BG)
         var line_attr   = Attr(YELLOW, EDITOR_BG)
         var sel_line    = Attr(BLACK,  YELLOW)
@@ -378,7 +378,7 @@ struct FindResultsPane(Movable, UIDialog):
         var painter = Painter(panel)
         painter.fill(canvas, panel, String(" "), bg)
         # Title row: ``Find: <query> (N hits, M selected)``.
-        var body = paint_bottom_dock_chrome(
+        var body = paint_dock_chrome(
             canvas, painter, panel, self.header_title(), self.focused,
             self.dock,
             hotkey_label=String(""),
@@ -495,7 +495,7 @@ struct FindResultsPane(Movable, UIDialog):
             self.focused = True
             return True
         # Chrome (top border + min/max/close + resize) gets first dibs.
-        var cr = handle_bottom_dock_chrome_mouse(
+        var cr = handle_dock_chrome_mouse(
             event, panel, self.dock, allow_resize,
         )
         if cr.consumed:
