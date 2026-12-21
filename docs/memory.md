@@ -166,7 +166,7 @@ window-sized view, so it still has a second buffer.
 - **Docsets — `DocStore` (`doc_store.mojo`).** `load` parses the index and
   scans `db.json` a chunk at a time for where each body is; `html_for`
   reads and decodes the one asked for. The bodies are 5 to 45 MB a docset
-  (Python 18) and were all kept, per window, from the first Ctrl+K or
+  (Python 18) and were all kept, per window, from the first Cmd+K or
   empty Cmd+click.
 - **Terminal scrollback** is capped in bytes as well as lines
   (`TK_SCROLLBACK_MAX_BYTES`, 12 MB): 10,000 rows measure 8.5 MB at 80
@@ -192,7 +192,7 @@ Bounds on input that had none:
   the whole file as additions, read into a string, a diff and per-line
   lists.
 - A streamed line in a `TextLog` stops at 64 KB and continues on a new
-  row (`_MAX_OPEN_LINE_BYTES`): a `\r` progress bar under Cmd+R is one
+  row (`_MAX_OPEN_LINE_BYTES`): a `\r` progress bar under Ctrl+R is one
   line that never ends, and `max_lines` counts lines.
 
 Two more allocator lessons, from a crash:

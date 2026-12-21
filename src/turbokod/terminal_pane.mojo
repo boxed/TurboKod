@@ -172,14 +172,14 @@ struct TerminalPane(Copyable, Movable):
     attach to it. True for a new pane and after Restart; False for a pane
     re-attached to a session that survived a restart."""
     var run_target: String
-    """The project target this pane runs (Cmd+R with tmux), "" for a
+    """The project target this pane runs (Ctrl+R with tmux), "" for a
     terminal. ``startup_command`` is then the session's process, not
     something typed into a shell, and the pane outlives its exit."""
     var run_env: List[String]
     """The target's ``K=V`` environment, for creating the session."""
     var tests: Bool
-    """A run pane running the project's tests (Cmd+T with tmux), not a
-    target: titled as the test pane is, and left alone by Cmd+R."""
+    """A run pane running the project's tests (Ctrl+T with tmux), not a
+    target: titled as the test pane is, and left alone by Ctrl+R."""
     var results: TestResultsView
     """The pane's live test report (see ``test_results.mojo``). A tests
     pane's is its run's; a shell's follows every pytest run in it — by

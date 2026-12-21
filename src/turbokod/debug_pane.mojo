@@ -145,7 +145,7 @@ comptime PANE_OUT_CONSOLE = PaneOut.console
 # --- pane mode ------------------------------------------------------------
 # DEBUG mode shows the full Stack / Locals / Watches inspect view above
 # the Output log — the original ``Debug`` panel. RUN mode is the same
-# pane reused for plain ``Cmd+R`` runs and for the post-run "exited" hold:
+# pane reused for plain ``Ctrl+R`` runs and for the post-run "exited" hold:
 # stack / locals are always empty in those states, so we drop the inspect
 # section entirely and let Output use the full content height. The title
 # also flips ("Run" vs. "Debug") so the user can see at a glance which

@@ -342,7 +342,7 @@ comptime _PA_REVIEW_READONLY  = String("review:readonly")
 # ``_PA_REVIEW_CHECKOUT``'s buttons: Cancel / Read-only / Edit (check out).
 comptime _REVIEW_CHOICE_READONLY = 1
 comptime _REVIEW_CHOICE_CHECKOUT = 2
-# "Look up in docs" — Ctrl+K opens the picker for the focused editor's
+# "Look up in docs" — Cmd+K opens the picker for the focused editor's
 # language, prompting to install the offline DevDocs database the first
 # time it's used per language.
 comptime EDITOR_LOOKUP_DOCS   = String("docs:lookup")
@@ -353,7 +353,7 @@ comptime _PA_DOC_INSTALL      = String("docs:install")
 # extension has no bundled TextMate grammar but is in the downloadable-
 # grammar registry.
 comptime _PA_GRAMMAR_INSTALL  = String("grammar:install")
-# "Install debugpy into venv?" — fired from F5 / Cmd+D when the project
+# "Install debugpy into venv?" — fired from F5 / Ctrl+D when the project
 # venv lacks debugpy and the user is starting a Python debug session.
 # Different from ``_PA_LSP_INSTALL`` because the install path is venv-
 # scoped (``<venv>/bin/python -m pip install debugpy``) rather than the
@@ -606,15 +606,15 @@ comptime DEBUG_ADD_WATCH         = String("debug:add_watch")
 comptime DEBUG_TOGGLE_RAISED     = String("debug:toggle_raised_exceptions")
 comptime DEBUG_FOCUS_PANE        = String("debug:focus_pane")
 comptime DEBUG_CLEAR_OUTPUT      = String("debug:clear_output")
-# Project-target run/debug actions. ``TARGET_RUN`` (Cmd+R) launches
+# Project-target run/debug actions. ``TARGET_RUN`` (Ctrl+R) launches
 # the active target's ``program`` + ``args`` as a captured subprocess;
-# ``TARGET_DEBUG`` (Cmd+D) launches the same target under DAP. Each
+# ``TARGET_DEBUG`` (Ctrl+D) launches the same target under DAP. Each
 # action stops the *other* mode for that target before starting, so
 # the user can flip between run and debug freely without leaking
 # child processes.
 comptime TARGET_RUN              = String("target:run")
 comptime TARGET_DEBUG            = String("target:debug")
-# ``TARGET_TEST`` (Cmd+T) launches a language-appropriate test runner
+# ``TARGET_TEST`` (Ctrl+T) launches a language-appropriate test runner
 # in the project root. Unlike Run / Debug it doesn't need an active
 # target — the language guess is enough to pick a sensible default
 # (``python -m pytest`` for Python projects).
@@ -632,7 +632,7 @@ comptime TARGET_TEST_DEBUG       = String("target:test_debug")
 # ``TEST_PANE_CLOSE`` is the pane's ``[■]`` close button. ``TEST_RERUN``
 # re-runs *the same command that last ran* — the single test if a single
 # test was launched (from a gutter run-icon), the whole suite otherwise —
-# by replaying ``_last_test_node_id``. (``TARGET_TEST``/Cmd+T always runs
+# by replaying ``_last_test_node_id``. (``TARGET_TEST``/Ctrl+T always runs
 # the whole suite and resets that to empty.)
 # ``TEST_STOP`` / ``TEST_RERUN`` / ``TEST_CLEAR_OUTPUT`` / ``TEST_PANE_CLOSE``
 # are defined by (and imported from) ``test_pane`` — the pane owns its
@@ -1527,7 +1527,7 @@ struct Desktop(Movable):
     var _close_after_save_as_idx: Int
     """Window to close once the Save As it opened succeeds (Save in the
     unsaved-changes prompt of an untitled buffer); -1 when none."""
-    var _last_search: String         # last Find needle, repeated by Ctrl+G
+    var _last_search: String         # last Find needle, repeated by Cmd+G
     var _search_memory: QueryMemory  # ``_last_search`` of the other projects
     var _last_search_opts: SearchOptions   # last Find toggle state (Cc/W/.*)
     var native_find_request: String
@@ -1618,7 +1618,7 @@ struct Desktop(Movable):
     # One nag per language per session for docs (mirrors ``_lsp_install_prompted``).
     var _doc_install_prompted: List[String]
     # Most recently opened docset's language id. Used as the fallback
-    # when Ctrl+K fires without a focused editor (or without a
+    # when Cmd+K fires without a focused editor (or without a
     # recognized file extension) — repeat lookups stay on the same
     # docset across windows so the user can park their cursor in any
     # window and keep searching the same docs.
@@ -1788,7 +1788,7 @@ struct Desktop(Movable):
     # for this session. Starting a Python debug session in a venv
     # triggers a one-shot ``pip install pyright`` so the editor's LSP
     # features cover venv-installed packages — but only once per venv,
-    # so re-running Cmd+D doesn't keep firing pip.
+    # so re-running Ctrl+D doesn't keep firing pip.
     var _venv_lsp_installed: List[String]
     # Venv directories we've already prompted the user about installing
     # debugpy into. One-prompt-per-venv-per-session — re-asking on every
@@ -1878,8 +1878,8 @@ struct Desktop(Movable):
     var panel_front_request: Bool
     """One-shot: a tool pane was just (re)activated by an explicit user
     action that should *surface* the panel window but **not** steal
-    keyboard focus — restarting a target (Cmd+R), re-running tests
-    (Cmd+T), starting a debug session, etc. The auto-show poll only
+    keyboard focus — restarting a target (Ctrl+R), re-running tests
+    (Ctrl+T), starting a debug session, etc. The auto-show poll only
     ``orderFront``s on the empty→non-empty transition, so a restart while
     the window is already on screen (but buried behind other windows)
     wouldn't raise it. Matters only when the tool panels float on the
@@ -2035,7 +2035,7 @@ struct Desktop(Movable):
     # closes, or the user dismisses the pane (ESC while focused).
     var _run_output_held: Bool
     # Test runner — a *separate* process slot and output pane from
-    # ``run_session`` / ``debug_pane``. Cmd+T launches the project's
+    # ``run_session`` / ``debug_pane``. Ctrl+T launches the project's
     # test suite here so it streams into its own bottom-docked pane
     # ("Tests") and never terminates an in-flight target run (a dev
     # server keeps serving while the tests run). ``_test_output_held``
@@ -2726,7 +2726,7 @@ struct Desktop(Movable):
             ctrl_key("g"), MOD_CTRL, GIT_LOCAL_CHANGES, HKG_GIT, "Show diff viewer",
         )
         # Ctrl+Shift+R — open the changeset reviewer (R for Review). Ctrl+R
-        # is Run and Cmd+R/Cmd+Shift+R are Replace / Replace-in-project, so
+        # is Run and Ctrl+R/Cmd+Shift+R are Replace / Replace-in-project, so
         # Ctrl+Shift+R is the free R-chord; it sits in the Git group next to
         # the diff viewer. Registered uppercase-with-shift to match the
         # native menu's key-equivalent derivation (Shift kept as-is).
@@ -8732,7 +8732,7 @@ struct Desktop(Movable):
         self._rebuild_project_menu(force=True)
         # Load the per-project target list now that we know the root.
         # Empty/missing config yields an empty ``targets`` list, which
-        # the status bar paints as no tabs at all — Cmd+R / Cmd+D
+        # the status bar paints as no tabs at all — Ctrl+R / Ctrl+D
         # silently no-op until the user authors ``.turbokod/targets.json``.
         self.targets = load_project_targets(canonical)
         # Per-project grammar overrides — ``.turbokod/grammars.json``
@@ -12140,7 +12140,7 @@ struct Desktop(Movable):
         if action == EDITOR_FIND_NEXT or action == EDITOR_FIND_PREV:
             # Repeat the previous Find without re-prompting, forward or
             # back (wrapping past either end). With no prior search, the
-            # Find prompt instead, so Ctrl+G is still useful on a fresh
+            # Find prompt instead, so Cmd+G is still useful on a fresh
             # editor.
             if len(self._last_search.as_bytes()) == 0:
                 self._open_find_prompt()
@@ -15553,7 +15553,7 @@ struct Desktop(Movable):
         """F5: start a session if none is active, otherwise resume.
 
         When the project has an active target with ``debug_language``
-        + ``program`` set, defers to ``_target_debug`` so F5 and Cmd+D
+        + ``program`` set, defers to ``_target_debug`` so F5 and Ctrl+D
         agree on what's being debugged — the user already authored
         the launch shape there (e.g., ``python -m pytest``), and
         running the focused file as a script would be a different
@@ -15902,13 +15902,13 @@ struct Desktop(Movable):
                 self._maybe_prompt_grammar_install(checks[i])
 
     def _target_run(mut self):
-        """Cmd+R: spawn the active target's ``program`` + ``args``.
+        """Ctrl+R: spawn the active target's ``program`` + ``args``.
 
         If a debug session is running for the same target, terminate
         it first; if a run is already in flight (same or different
         target), terminate that too. The user's mental model is "this
         tab now means a run" — leaving the previous shape alive would
-        make Cmd+R + Cmd+D + Cmd+R produce two children for one tab.
+        make Ctrl+R + Ctrl+D + Ctrl+R produce two children for one tab.
         """
         var active = self._active_target(String("run"))
         guard case .some(target) = active else:
@@ -15954,7 +15954,7 @@ struct Desktop(Movable):
             self._say_error(String("run: spawn failed — ") + String(e))
 
     def _target_run_in_tmux(mut self, target: RunTarget):
-        """Cmd+R with tmux: the target runs as the process of its own
+        """Ctrl+R with tmux: the target runs as the process of its own
         session (``<project>-run-<target>``), in a terminal pane, so it
         outlives the app like the terminals do — a dev server keeps
         serving through a restart, and the pane re-attaches. One run at a
@@ -16043,11 +16043,11 @@ struct Desktop(Movable):
         )
 
     def _target_debug(mut self):
-        """Cmd+D: launch the active target under the DAP adapter for
+        """Ctrl+D: launch the active target under the DAP adapter for
         its ``debug_language``.
 
         Stops any in-flight run for the same tab first (same reason
-        Cmd+R stops debug). Reuses the existing DAP plumbing — just
+        Ctrl+R stops debug). Reuses the existing DAP plumbing — just
         a different program / args / cwd seed.
         """
         var active = self._active_target(String("debug"))
@@ -16105,7 +16105,7 @@ struct Desktop(Movable):
         return String("")
 
     def _target_test(mut self, node_id: String = String("")):
-        """Cmd+T: run the project's test suite.
+        """Ctrl+T: run the project's test suite.
 
         When ``node_id`` is non-empty (a pytest node id like
         ``/abs/test_x.py::Class::method``, from a gutter run-icon click)
@@ -16119,7 +16119,7 @@ struct Desktop(Movable):
         root) picks the runner: for ``python``, we invoke
         ``python -m pytest`` in the project root, swapping ``python``
         for the project venv's interpreter when one exists (same
-        idiom as Cmd+R).
+        idiom as Ctrl+R).
 
         Tests run on a real pty owned by their *own* bottom-docked pane
         (``test_pane``), rendered through the ``Vt`` emulator. Crucially
@@ -16169,11 +16169,11 @@ struct Desktop(Movable):
     def _target_test_in_tmux(
         mut self, program: String, args: List[String], root: String,
     ):
-        """Cmd+T with tmux: the tests run as the process of their own
+        """Ctrl+T with tmux: the tests run as the process of their own
         session (``<project>-tests``), in a run pane, so a long run
         outlives a restart of the app and the pane re-attaches with the
         others (``_attach_tmux_panes``). Like the test pane they run
-        alongside a target's run, which Cmd+R and Stop leave alone in
+        alongside a target's run, which Ctrl+R and Stop leave alone in
         turn. A new run replaces the session, so a different test (a
         gutter Run) gets its own command line."""
         # A run of the pty-backed pane from before tmux was on.
@@ -16366,7 +16366,7 @@ struct Desktop(Movable):
         runs tests in a terminal's shell (the user, Claude, a hook of a
         commit made there). Each report is copied in when it changes, and
         a new run opens the panel (without the focus). A run of the
-        panel's own (Cmd+T) has it to itself until it ends."""
+        panel's own (Ctrl+T) has it to itself until it ends."""
         if self.test_pane.running():
             return
         if self.local_changes.git_runner.is_active():
@@ -18205,7 +18205,7 @@ struct Desktop(Movable):
         return len(self.doc_stores) - 1
 
     def _open_doc_pick(mut self, screen: Rect):
-        """Entry point for ``Ctrl+K`` / "Look up in docs".
+        """Entry point for ``Cmd+K`` / "Look up in docs".
 
         Routing tiers (first hit wins):
 
@@ -18317,7 +18317,7 @@ struct Desktop(Movable):
     ):
         """Open the picker over loaded store ``store_idx``, seeded with
         the identifier under editor ``seed_editor_idx``'s cursor (-1: no
-        seed), and remember ``language_id`` so a later Ctrl+K from any
+        seed), and remember ``language_id`` so a later Cmd+K from any
         window lands on the same docset."""
         self._close_pickers()
         self.doc_pick.open(display, self.doc_stores[store_idx].entries)
@@ -18350,7 +18350,7 @@ struct Desktop(Movable):
         """
         if spec.language_id in self._doc_install_prompted:
             # Already declined / pending — surface a hint so the user
-            # knows why nothing happened on their second Ctrl+K attempt
+            # knows why nothing happened on their second Cmd+K attempt
             # for this language.
             self._say(
                 String("Docs: ") + spec.display
@@ -18501,7 +18501,7 @@ struct Desktop(Movable):
         """Kick off ``<venv>/bin/python -m pip install <lsp-package>`` if
         a Python debug session just started in a venv that doesn't
         already have the LSP installed. One-shot per venv per session
-        so re-running Cmd+D doesn't keep firing pip; the
+        so re-running Ctrl+D doesn't keep firing pip; the
         ``install_runner`` is the same single-slot subprocess used by
         manual installs, so a clash with another in-flight install
         downgrades to a quiet skip rather than an error popup.
@@ -18623,7 +18623,7 @@ struct Desktop(Movable):
         * We do an *exact* name match first, then a ``*.<word>`` suffix
           match (``find`` → ``str.find``) so unqualified clicks on
           methods still resolve. Multiple suffix matches → first one
-          wins; the user can still hit Ctrl+K to disambiguate.
+          wins; the user can still hit Cmd+K to disambiguate.
         """
         # Don't trigger an install here — silently bail when the user
         # hasn't opted in to docs for this language yet.

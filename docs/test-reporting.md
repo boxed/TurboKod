@@ -24,7 +24,7 @@ event) just shows its output. The run keeps going on its pty either way, and
 the title carries the progress (`Tests — running · 45/120 · 3 failed`).
 
 TurboKod ships a pytest plugin that speaks the protocol, and loads it into
-every Cmd+T / gutter-Run pytest. Any other runner can speak it too, and any
+every Ctrl+T / gutter-Run pytest. Any other runner can speak it too, and any
 other program can receive it: the protocol is a stream of JSON events, and
 the variable that names where they go is a URL — a file to append to, or an
 HTTP endpoint to POST to.
@@ -230,7 +230,7 @@ the panel without the focus, titled with where it runs (`Tests — running
 (Claude) · 45/120`) and always as results. A finished run the panel never
 showed doesn't take it over (a re-attached terminal reading its last run),
 and the same run's later results don't reopen a panel the user closed.
-A Cmd+T run of the panel's own has it to itself until it ends.
+A Ctrl+T run of the panel's own has it to itself until it ends.
 
 This is why the transport is a file named by a variable rather than the
 runner's stdout: the [pre-commit](https://pre-commit.com) framework captures

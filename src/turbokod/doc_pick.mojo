@@ -57,7 +57,7 @@ struct DocPick(Movable):
         A docset holds thousands of entries, so they and their match
         haystacks are kept after ``close``: reopening the same docset
         (``display``, same entry count) reuses them instead of copying
-        the list and rebuilding a haystack per entry on every Ctrl+K."""
+        the list and rebuilding a haystack per entry on every Cmd+K."""
         if not self._holds(display, entries):
             self.entries = entries.copy()
             # Precompute the ``type_name.name`` haystacks once so

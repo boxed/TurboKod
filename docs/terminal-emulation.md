@@ -330,11 +330,11 @@ the pane is a plain shell as before.
 
 ### Run panes
 
-With tmux, Cmd+R doesn't use the pipe-backed `RunSession` / `DebugPane`: it
+With tmux, Ctrl+R doesn't use the pipe-backed `RunSession` / `DebugPane`: it
 runs the target in a `TerminalPane` with `run_target` set
 (`Desktop._target_run_in_tmux`), in a session named `<project>-run-<target>`
 and tagged `@tk_run`. A dev server keeps serving through an app restart, and
-the pane re-attaches with the others. Debugging (Cmd+D) still goes through
+the pane re-attaches with the others. Debugging (Ctrl+D) still goes through
 DAP and the debug pane — the adapter launches the debuggee.
 
 - The session's process is `/bin/sh -c` around the target's command line
@@ -349,14 +349,14 @@ DAP and the debug pane — the adapter launches the debuggee.
   way. For `_RUN_EXIT_GRACE_MS` after a (re)start the old line doesn't count.
 - **Stop** (the pane's button, Shift+F5) is a Ctrl-C (`send-keys C-c`); the
   wrapper's `trap : INT` lets it print the exit line (130). **Restart** is
-  `respawn-pane -k` — same command and env, even after a re-attach. **Cmd+R**
+  `respawn-pane -k` — same command and env, even after a re-attach. **Ctrl+R**
   replaces the session, so an edited `targets.json` applies, and stops any
   other target's run (one at a time, as without tmux). Closing the pane kills
   the session.
 
 ### Test runs
 
-Cmd+T (and a gutter Run) works the same way with tmux: pytest runs as the
+Ctrl+T (and a gutter Run) works the same way with tmux: pytest runs as the
 process of a session named `<project>-tests` in a run pane, so a long test
 run keeps going through an app restart and the pane comes back with the
 others (`Desktop._target_test_in_tmux`). Without tmux, or without a project,
@@ -366,7 +366,7 @@ the pty-backed `TestPane` runs them as before; debugging tests stays on DAP.
   `run_target` is `tests` (`TESTS_RUN_TARGET`) for the title, the exit line
   and the session name, but which pane runs tests goes by the flag: a target
   named `tests` stays a target.
-- Tests run *alongside* a target's run, as with the test pane: Cmd+R doesn't
+- Tests run *alongside* a target's run, as with the test pane: Ctrl+R doesn't
   stop them, and Stop (Shift+F5) is the target's. Their own pane's Stop
   button is.
 - The header reads as the test pane's: `Tests — running`, `Tests — passed`,

@@ -1,7 +1,7 @@
 """Per-project run/debug target definitions, persisted in
 ``<project>/.turbokod/targets.json``.
 
-A target is a named action the user can run (Cmd+R) or debug (Cmd+D).
+A target is a named action the user can run (Ctrl+R) or debug (Ctrl+D).
 Run and debug share the same shape — they're the same program,
 launched two different ways:
 
@@ -20,7 +20,7 @@ launched two different ways:
   (``DEBUG=1; PORT=8000``) — see ``split_env_field``.
 * ``debug_language`` — language id (matches ``DebuggerSpec.language_id``)
   used to pick the DAP adapter for the debug action. Empty disables
-  Cmd+D for that target.
+  Ctrl+D for that target.
 
 Format on disk::
 
@@ -74,7 +74,7 @@ struct RunTarget(Copyable, Movable):
     ``active`` field both compare on it. Two targets with the same
     name in one config is undefined behavior; we don't validate.
 
-    ``program`` + ``args`` are shared between Cmd+R (run) and Cmd+D
+    ``program`` + ``args`` are shared between Ctrl+R (run) and Ctrl+D
     (debug). The same binary is invoked both ways; only the
     surrounding plumbing (subprocess capture vs. DAP adapter) differs.
     """
@@ -395,7 +395,7 @@ def detect_project_language(project_root: String) -> String:
     value matching ``RunTarget.debug_language`` (e.g. ``"python"``) or
     the empty string when no marker matches.
 
-    Used by ``Cmd+T`` (run tests) when there's no active target — the
+    Used by ``Ctrl+T`` (run tests) when there's no active target — the
     test command is language-keyed, so we need *something* to key off.
     The guess is deliberately shallow: a few well-known marker files
     cover ~all real Python projects, and a wrong guess just produces

@@ -295,7 +295,7 @@ struct StatusBar(Movable):
         # Target tabs: painted in the gap between F-key shortcuts and
         # the right-aligned status message. The active tab is
         # reverse-video so the user can see at a glance which target
-        # Cmd+R will run. We capture per-tab bounds in ``_tab_hits`` so
+        # Ctrl+R will run. We capture per-tab bounds in ``_tab_hits`` so
         # the click handler can route hits without recomputing the
         # layout.
         self._tab_hits = List[_TabHit]()

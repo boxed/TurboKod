@@ -356,7 +356,7 @@ def _run_pane_rescanned(mut d: Desktop, idx: Int) -> Bool:
 
 
 def test_tmux_run_pane() raises:
-    """Cmd+R with tmux runs the target as its session's process: the env
+    """Ctrl+R with tmux runs the target as its session's process: the env
     and args arrive, the exit status is read off tmux's exit line, the
     dead pane stays (with its output) across a project close/reopen, and
     Restart runs it again in the same session."""
@@ -460,7 +460,7 @@ def test_tmux_run_stop_and_restart() raises:
 
 
 def test_tmux_test_run() raises:
-    """Cmd+T with tmux runs the tests as their own session's process: a
+    """Ctrl+T with tmux runs the tests as their own session's process: a
     restart of the app (a project close/reopen) re-attaches the pane as a
     test run, and a target's run and Stop leave the tests alone."""
     if not tmux_available():

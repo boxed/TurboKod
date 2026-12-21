@@ -182,9 +182,9 @@ window is never on screen while empty, so the hint isn't normally seen.
 The auto-show poll only `orderFront`s on the empty→non-empty *transition*, so it
 misses the common case where the window is already showing panels but is **buried
 behind other windows** when a tool pane is (re)activated — restarting a target
-(Cmd+R), re-running tests (Cmd+T), starting a debug session, run-to-cursor. Those
+(Ctrl+R), re-running tests (Ctrl+T), starting a debug session, run-to-cursor. Those
 should surface the panel window so the user sees the output, but they must **not**
-steal keyboard focus (you don't want Cmd+T to yank you out of the editor).
+steal keyboard focus (you don't want Ctrl+T to yank you out of the editor).
 
 That's a one-shot `Desktop.panel_front_request`, raised wherever a run/test/debug
 makes a bottom pane visible, drained by the host each tick via

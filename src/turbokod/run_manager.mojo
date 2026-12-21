@@ -1,7 +1,7 @@
 """Background subprocess runner for project targets.
 
 This is the "Run" half of the run/debug pair triggered from the status
-bar tabs (Cmd+R). One in-flight session at a time: starting a new run
+bar tabs (Ctrl+R). One in-flight session at a time: starting a new run
 while another is alive terminates the old one first.
 
 The child is spawned argv-style (``program`` + ``args``, no shell
@@ -21,7 +21,7 @@ or a plain run — the visual idiom is identical.
 Why not reuse ``InstallRunner``: install runs are one-shot, modeled
 around a popup with a spinner and an end-of-run dialog. Run targets
 are a per-frame stream into a docked pane, can be terminated mid-run,
-and are restarted on every Cmd+R. The shapes diverge enough that
+and are restarted on every Ctrl+R. The shapes diverge enough that
 sharing would add branches everywhere.
 """
 
