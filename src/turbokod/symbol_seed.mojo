@@ -2,9 +2,9 @@
 
 The picker shows one row per identifier *name*, but a name occurs in
 many files, and the row carries exactly one ``(path, line, column)``.
-That location matters twice: it is the seed handed to the language
-server's ``workspace/symbol`` lookup, and — when no server for that
-language is running or ready — it is where the user *lands*.
+That location matters because, when no server for that language is
+running, ready or answering ``workspace/symbol``, it is where the user
+*lands*.
 
 Before this module the seed was whichever file the index (or ``rg``)
 happened to scan first, which on a real project was the changelog: a

@@ -60,8 +60,8 @@ useful for casual typing."""
 
 struct FindSymbolMatch(ImplicitlyCopyable, Movable):
     """One picker entry: the symbol name plus the textual occurrence
-    that ranks best as a seed for the LSP definition lookup on submit
-    — and as the landing spot when no LSP answers. See
+    that ranks best as the landing spot when no language server's
+    ``workspace/symbol`` answers on submit. See
     ``symbol_seed.mojo`` for the ranking.
 
     ``container`` is set only on rows answering a ``Class.member``
@@ -175,7 +175,7 @@ enum FindSymbolState(ImplicitlyCopyable, Equatable, Writable):
     case idle
     """Picker open, accepting input. Default state."""
     case pending
-    """User submitted a selection; an LSP definition request is in flight."""
+    """User submitted a selection; ``workspace/symbol`` requests are in flight."""
     case error
     """A previous submit hit an error; ``status_message`` holds the text."""
 

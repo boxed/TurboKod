@@ -80,10 +80,11 @@ first:
 4. **A cold or mid-sweep index falls back to ``rg``.** ``is_ready``
    gates the fast path, so a staleness bug can make the picker slow,
    never wrong.
-5. **Submit-time verification** — ``verify_occurrence`` re-checks that
+5. **Submit-time verification** — ``verify_occurrence_in`` re-checks that
    the identifier really sits at the recorded ``(line, col)`` before the
-   host hands that seed to ``textDocument/definition``, and re-scans the
-   one file if it moved. A stale seed costs a file read, not a jump to
+   host lands on that seed (the fallback when no language server's
+   ``workspace/symbol`` answers), and relocates it within the file if it
+   moved. A stale seed costs a file read, not a jump to
    the wrong place.
 
 The residual gap, stated plainly: a file rewritten by an outside
