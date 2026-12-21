@@ -5743,10 +5743,9 @@ struct LocalChanges(Movable):
         if routine:
             var kind = self._output_kind
             routine = self._output_matchers.is_routine(kind, r.output)
-        # Push/pull report progress + the final summary on stderr; the
-        # rest report success on stdout and the error on stderr. We
-        # collapse the captured output to a single trimmed line for the
-        # status flash and prefer stdout on success / stderr on failure.
+        # git writes progress and its summary to stdout or stderr depending
+        # on the command; the runner captures both into one stream, and its
+        # last non-empty line is the one-line summary.
         var summary = _last_nonempty_line(r.output)
         # Straight-history integration is a chain of git commands; keep
         # this step's output, start the next one, and report nothing until
