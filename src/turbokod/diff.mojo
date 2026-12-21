@@ -1162,9 +1162,10 @@ def diff3_regions(
     agreed chunks (and the anchors between them) coalesce into
     ``stable`` runs; a chunk that both sides changed differently
     becomes a ``conflict`` carrying the two competing slices and
-    the base slice. Reassembling the stable runs with the *ours* (resp.
-    *theirs*) slice of each conflict reproduces ``ours`` (resp.
-    ``theirs``); the regression tests pin this to ``diff3_merge``.
+    the base slice. A stable run already holds the changes only one side
+    made, so reassembling the stable runs with the *ours* (resp.
+    *theirs*) slice of each conflict is the merge that takes ours (resp.
+    theirs) in every conflict — not ``ours`` (resp. ``theirs``) itself.
     """
     var regions = _diff3_walk(base, ours, theirs)
 
