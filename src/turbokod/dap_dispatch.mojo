@@ -2093,8 +2093,9 @@ struct DapManager(Copyable, Movable):
 
     def _on_set_breakpoints_response(mut self, idx: Int, msg: DapIncoming):
         """Demux a ``setBreakpoints`` response: pop the inflight slot,
-        then walk the response's ``breakpoints`` array against the live
-        local list (filtered by enabled-state to mirror what we sent).
+        then walk the response's ``breakpoints`` array against the lines
+        captured when the request was sent
+        (``_InflightSetBreakpoints.lines``), never the live list.
         Any ``verified == false`` entry produces a ``DapBreakpointError``
         for the host to surface."""
         # The exact lines sent with THIS request (adapter array order),
