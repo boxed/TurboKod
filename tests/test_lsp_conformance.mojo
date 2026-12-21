@@ -140,7 +140,7 @@ def _log_messages(path: String) raises -> List[JsonValue]:
     return out^
 
 
-def _find_sent(
+def _sent_params(
     msgs: List[JsonValue], method: String,
 ) -> Optional[JsonValue]:
     """The params of the first logged message with ``method``."""
@@ -245,7 +245,7 @@ def test_server_without_negotiation_gets_utf16_columns_converted() raises:
     ))
     _pump(m)
     var sent = _log_messages(log)
-    var dp = _find_sent(sent, String("textDocument/definition"))
+    var dp = _sent_params(sent, String("textDocument/definition"))
     assert_true(Bool(dp))
     var pos = _pos_of(dp.value(), String("position"))
     assert_equal(pos[0], 1)
@@ -281,7 +281,7 @@ def test_server_negotiating_utf8_passes_columns_through() raises:
     ))
     _pump(m)
     var sent = _log_messages(log)
-    var dp = _find_sent(sent, String("textDocument/definition"))
+    var dp = _sent_params(sent, String("textDocument/definition"))
     assert_true(Bool(dp))
     var pos = _pos_of(dp.value(), String("position"))
     assert_equal(pos[1], 17)   # unchanged
@@ -1648,7 +1648,7 @@ def test_file_rename_and_delete_notify_the_server() raises:
     _pump(m, 20)
 
     var sent = _log_messages(log)
-    var rn = _find_sent(sent, String("workspace/didRenameFiles"))
+    var rn = _sent_params(sent, String("workspace/didRenameFiles"))
     assert_true(Bool(rn))
     var rfiles = rn.value().object_get(String("files"))
     assert_true(Bool(rfiles))
@@ -1661,7 +1661,7 @@ def test_file_rename_and_delete_notify_the_server() raises:
     assert_equal(uri_to_path(old_uri.value().as_str()), path)
     assert_equal(uri_to_path(new_uri.value().as_str()), moved)
 
-    var dl = _find_sent(sent, String("workspace/didDeleteFiles"))
+    var dl = _sent_params(sent, String("workspace/didDeleteFiles"))
     assert_true(Bool(dl))
     var dfiles = dl.value().object_get(String("files"))
     assert_true(Bool(dfiles))
@@ -1690,8 +1690,8 @@ def test_file_operations_are_silent_when_the_server_opts_out() raises:
     m.notify_did_delete_files(path)
     _pump(m, 20)
     var sent = _log_messages(log)
-    assert_false(Bool(_find_sent(sent, String("workspace/didRenameFiles"))))
-    assert_false(Bool(_find_sent(sent, String("workspace/didDeleteFiles"))))
+    assert_false(Bool(_sent_params(sent, String("workspace/didRenameFiles"))))
+    assert_false(Bool(_sent_params(sent, String("workspace/didDeleteFiles"))))
     m.shutdown()
 
 
