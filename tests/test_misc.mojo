@@ -65,7 +65,7 @@ from turbokod.view import centered
 from turbokod.window import Window
 
 from support import (
-    _doc_paths, _docs_contains, _ensure_dir, _key, _rm_rf, _run_git, _SCREEN,
+    _document_names, _docs_contains, _ensure_dir, _key, _rm_rf, _run_git, _SCREEN,
     _temp_path, _test_home, setup_test_env,
 )
 
@@ -932,7 +932,7 @@ def test_restore_caps_to_most_recently_focused() raises:
     d.paint(canvas, screen)
     # Only two documents reopened: focused ``a`` (always kept) and the
     # most-recently-focused ``b``; ``c`` is dropped.
-    assert_equal(len(_doc_paths(d)), 2)
+    assert_equal(len(_document_names(d)), 2)
     assert_true(_docs_contains(d, String("a.txt")))
     assert_true(_docs_contains(d, String("b.txt")))
     assert_false(_docs_contains(d, String("c.txt")))

@@ -59,7 +59,7 @@ def _canvas_row(c: Canvas, y: Int, x0: Int, x1: Int) -> String:
     return out^
 
 
-def _doc_paths(d: Desktop) -> List[String]:
+def _document_names(d: Desktop) -> List[String]:
     """Basenames of the file-backed editor windows currently open, in
     window order. Test helper for the window-cap assertions."""
     var out = List[String]()
@@ -71,9 +71,9 @@ def _doc_paths(d: Desktop) -> List[String]:
 
 
 def _docs_contains(d: Desktop, name: String) -> Bool:
-    var paths = _doc_paths(d)
-    for i in range(len(paths)):
-        if paths[i] == name:
+    var names = _document_names(d)
+    for i in range(len(names)):
+        if names[i] == name:
             return True
     return False
 

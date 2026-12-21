@@ -79,7 +79,7 @@ from turbokod.window import (
 )
 
 from support import (
-    _canvas_row, _doc_paths, _docs_contains, _ensure_dir, _key, _ps_open,
+    _canvas_row, _document_names, _docs_contains, _ensure_dir, _key, _ps_open,
     _rm_rf, _SCREEN, _temp_path, setup_test_env,
 )
 
@@ -3145,14 +3145,14 @@ def test_window_cap_evicts_least_recently_used() raises:
 
     d.open_file(root + String("/a.txt"), screen)
     d.open_file(root + String("/b.txt"), screen)
-    assert_equal(len(_doc_paths(d)), 2)
+    assert_equal(len(_document_names(d)), 2)
     # Force a deterministic recency order: a older than b.
     d.windows.windows[0]._last_focus_ms = 1000
     d.windows.windows[1]._last_focus_ms = 2000
 
     # Opening c is the 3rd doc → evict the least-recently-used clean doc (a).
     d.open_file(root + String("/c.txt"), screen)
-    assert_equal(len(_doc_paths(d)), 2)
+    assert_equal(len(_document_names(d)), 2)
     assert_false(_docs_contains(d, String("a.txt")))
     assert_true(_docs_contains(d, String("b.txt")))
     assert_true(_docs_contains(d, String("c.txt")))
@@ -3166,7 +3166,7 @@ def test_window_cap_evicts_least_recently_used() raises:
         elif basename(d.windows.windows[i].editor.file_path) == String("c.txt"):
             d.windows.windows[i]._last_focus_ms = 1500
     d.open_file(root + String("/d.txt"), screen)
-    assert_equal(len(_doc_paths(d)), 2)
+    assert_equal(len(_document_names(d)), 2)
     assert_true(_docs_contains(d, String("b.txt")))   # dirty → kept
     assert_false(_docs_contains(d, String("c.txt")))  # clean LRU → evicted
     assert_true(_docs_contains(d, String("d.txt")))
@@ -3192,7 +3192,7 @@ def test_window_cap_disabled_when_zero() raises:
     d.open_file(root + String("/a.txt"), screen)
     d.open_file(root + String("/b.txt"), screen)
     d.open_file(root + String("/c.txt"), screen)
-    assert_equal(len(_doc_paths(d)), 3)
+    assert_equal(len(_document_names(d)), 3)
     _ = external_call["system", Int32](cleanup.unsafe_ptr())
 
 
