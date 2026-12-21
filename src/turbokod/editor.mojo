@@ -8237,16 +8237,16 @@ struct Editor(Copyable, Movable):
         var carets = self._all_carets_asc()
         var new_carets = List[Caret]()
         var prev_row = -1
-        var col_shift = 0
+        var column_shift = 0
         for i in range(len(carets)):
             var c = carets[i]
             if c.row != prev_row:
-                col_shift = 0
+                column_shift = 0
                 prev_row = c.row
             ref text = texts[i] if len(texts) > 1 else texts[0]
             var n_text = len(text.as_bytes())
-            var actual_cur = c.col + col_shift
-            var actual_anc = c.anchor_col + col_shift
+            var actual_cur = c.col + column_shift
+            var actual_anc = c.anchor_col + column_shift
             var has_sel = c.col != c.anchor_col
             var actual_sc: Int
             var actual_ec: Int
@@ -8285,7 +8285,7 @@ struct Editor(Copyable, Movable):
             new_carets.append(
                 Caret(c.row, new_col, new_desired, c.row, new_col),
             )
-            col_shift += n_text - (actual_ec - actual_sc)
+            column_shift += n_text - (actual_ec - actual_sc)
         self._install_carets(new_carets^)
 
     def _multi_join_backward(mut self):
