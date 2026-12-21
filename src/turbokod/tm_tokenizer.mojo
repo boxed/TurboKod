@@ -329,8 +329,8 @@ def _tokenize_line_scan(
     mut memo: _CandidateMemo,
     mut dyn_keys: List[String], mut dyn_regexes: List[OnigRegex],
 ):
-    var hb = line.as_bytes()
-    var n = len(hb)
+    var line_bytes = line.as_bytes()
+    var n = len(line_bytes)
     var pos = 0
     # Where this row's highlights start in ``out``. The bracket post-pass
     # below (after the main tokenization loop) only inspects highlights
@@ -697,7 +697,7 @@ def _tokenize_line_scan(
         var comment_fg = highlight_comment_attr().fg
         var string_fg = highlight_string_attr().fg
         for i in range(n):
-            var c = Int(hb[i])
+            var c = Int(line_bytes[i])
             if c != 0x28 and c != 0x29 and c != 0x5B and c != 0x5D \
                     and c != 0x7B and c != 0x7D:
                 continue

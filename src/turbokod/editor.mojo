@@ -7614,8 +7614,8 @@ struct Editor(Copyable, Movable):
             # any highlight that targets this buffer row. Glyphs come from
             # the text pass above; we only adjust attributes here.
             ref row_bucket = hl_buckets[buf_row - vis_lo]
-            for hb in range(len(row_bucket)):
-                var hl = self.highlights[row_bucket[hb]]
+            for highlight_index in row_bucket:
+                var hl = self.highlights[highlight_index]
                 var hl_cells = _span_cells(
                     visible_cell_map, visible_cell_count, hl.col_start - start_byte, hl.col_end - start_byte,
                 )
