@@ -77,8 +77,7 @@ def load_breakpoints(project_root: String) -> List[StoredBreakpoint]:
     if len(path.as_bytes()) == 0:
         return out^
     var arr = load_json_array(path, String("breakpoints"))
-    for i in range(arr.array_len()):
-        var node = arr.array_at(i)
+    for ref node in arr.arr_v:
         if not node.is_object():
             continue
         var raw_path = json_get_string(node, String("path"))
@@ -107,20 +106,20 @@ def encode_breakpoints(
     — used both for the actual write and for change detection."""
     var root = json_object()
     var arr = json_array()
-    for i in range(len(breakpoints)):
+    for ref breakpoint in breakpoints:
         var bp = json_object()
-        var rel = project_relative(project_root, breakpoints[i].path)
+        var rel = project_relative(project_root, breakpoint.path)
         bp.put(String("path"), json_str(rel))
-        bp.put(String("line"), json_int(breakpoints[i].line))
-        bp.put(String("condition"), json_str(breakpoints[i].condition))
-        bp.put(String("enabled"), json_bool(breakpoints[i].enabled))
+        bp.put(String("line"), json_int(breakpoint.line))
+        bp.put(String("condition"), json_str(breakpoint.condition))
+        bp.put(String("enabled"), json_bool(breakpoint.enabled))
         # Only emit ``wait_for`` when set, so a file written from a
         # session that never used the feature stays as compact as
         # before — and a hand-edited JSON without the field still
         # round-trips byte-identically through the next save.
-        if len(breakpoints[i].wait_for.as_bytes()) > 0:
+        if len(breakpoint.wait_for.as_bytes()) > 0:
             bp.put(
-                String("wait_for"), json_str(breakpoints[i].wait_for),
+                String("wait_for"), json_str(breakpoint.wait_for),
             )
         arr.append(bp)
     root.put(String("breakpoints"), arr)

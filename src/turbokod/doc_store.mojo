@@ -122,8 +122,8 @@ struct DocStore(Copyable, Movable):
             raise Error(String("docs: malformed index at ") + index_path)
         # Borrowed: copying the index array held it twice during a load.
         ref entries_v = entries_opt.value()
-        for i in range(entries_v.array_len()):
-            ref e = entries_v.arr_v[i]
+        for element_index in range(entries_v.array_len()):
+            ref e = entries_v.arr_v[element_index]
             if not e.is_object():
                 continue
             var name_opt = e.object_get(String("name"))
@@ -181,8 +181,8 @@ struct DocStore(Copyable, Movable):
             if got <= 0:
                 break
             retries = 0
-            for i in range(got):
-                var c = chunk[i]
+            for offset in range(got):
+                var c = chunk[offset]
                 if state == _DB_IN_VALUE:
                     # The common state by far: an HTML body.
                     if escaped:
@@ -192,7 +192,7 @@ struct DocStore(Copyable, Movable):
                     elif c == 0x22:
                         self._body_paths.append(_json_key(key, key_escapes))
                         self._body_off.append(value_off)
-                        self._body_len.append(base + i + 1 - value_off)
+                        self._body_len.append(base + offset + 1 - value_off)
                         state = _DB_KEY_OR_END
                 elif state == _DB_IN_KEY:
                     if escaped:
@@ -254,7 +254,7 @@ struct DocStore(Copyable, Movable):
                 else:
                     # ``_DB_VALUE``: the first byte of a value.
                     if c == 0x22:
-                        value_off = base + i
+                        value_off = base + offset
                         state = _DB_IN_VALUE
                     else:
                         depth = 1 if (c == 0x7B or c == 0x5B) else 0
@@ -279,10 +279,10 @@ struct DocStore(Copyable, Movable):
             if not self._scan_db(db_path):
                 return String("")
         var path = self.entries[entry_idx].path
-        for i in range(len(self._body_paths)):
-            if self._body_paths[i] == path:
+        for body_path_index in range(len(self._body_paths)):
+            if self._body_paths[body_path_index] == path:
                 var literal = read_file_range(
-                    self._db_path, self._body_off[i], self._body_len[i],
+                    self._db_path, self._body_off[body_path_index], self._body_len[body_path_index],
                 )
                 if len(literal.as_bytes()) == 0:
                     return String("")
@@ -330,11 +330,11 @@ def _split_at_hash(path: String) -> Tuple[String, String]:
     """Split a DevDocs entry path on the *first* ``#`` into
     ``(file, fragment)``. Fragment is empty when there's no ``#``."""
     var b = path.as_bytes()
-    for i in range(len(b)):
-        if b[i] == 0x23:    # '#'
+    for offset in range(len(b)):
+        if b[offset] == 0x23:    # '#'
             return (
-                String(StringSpan(unsafe_from_utf8=b[:i])),
-                String(StringSpan(unsafe_from_utf8=b[i + 1:])),
+                String(StringSpan(unsafe_from_utf8=b[:offset])),
+                String(StringSpan(unsafe_from_utf8=b[offset + 1:])),
             )
     return (path, String(""))
 
@@ -367,7 +367,7 @@ def html_to_text(html: String) -> String:
     var out = List[UInt8]()
     var b = html.as_bytes()
     var n = len(b)
-    var i = 0
+    var offset = 0
     var pre_depth = 0      # > 0 inside <pre> — preserve whitespace verbatim
     var pending_space = False
     # Stack of "ul" / "ol" entries for the currently open lists, plus
@@ -379,12 +379,12 @@ def html_to_text(html: String) -> String:
     # stored as ``""`` and signals "render as plain text" (no brackets).
     var link_hrefs = List[String]()
 
-    while i < n:
-        var c = b[i]
+    while offset < n:
+        var c = b[offset]
         if c == 0x3C:    # '<'
             # Tag (or "<!--" comment, or "<![" CDATA-ish). Find the
             # matching '>'.
-            var end = i + 1
+            var end = offset + 1
             # Comment fast path: strip ``<!-- ... -->``.
             if end + 2 < n and b[end] == 0x21 and b[end + 1] == 0x2D \
                     and b[end + 2] == 0x2D:
@@ -394,14 +394,14 @@ def html_to_text(html: String) -> String:
                         k += 3
                         break
                     k += 1
-                i = k
+                offset = k
                 continue
             while end < n and b[end] != 0x3E:
                 end += 1
             if end >= n:
                 break
-            var tag = String(StringSpan(unsafe_from_utf8=b[i + 1:end]))
-            i = end + 1
+            var tag = String(StringSpan(unsafe_from_utf8=b[offset + 1:end]))
+            offset = end + 1
             var info = _classify_tag(tag)
             var name = info[0]
             var is_close = info[1] == 1
@@ -409,7 +409,7 @@ def html_to_text(html: String) -> String:
             # if they do, skip everything up to the matching close tag so
             # the contents don't leak into the rendered text.
             if not is_close and (name == String("script") or name == String("style")):
-                i = _skip_to_close(html, i, name)
+                offset = _skip_to_close(html, offset, name)
                 continue
             if name == String("table"):
                 # Tables get a real two-pass renderer (parse rows/cells,
@@ -417,11 +417,11 @@ def html_to_text(html: String) -> String:
                 # generic block fall-through. Stray ``</table>`` outside
                 # any open table is dropped.
                 if not is_close:
-                    var t = _table_inner_and_end(html, i)
+                    var t = _table_inner_and_end(html, offset)
                     _ensure_blank_line(out)
                     _render_table(out, t[0])
                     _ensure_blank_line(out)
-                    i = t[1]
+                    offset = t[1]
                 pending_space = False
                 continue
             if name == String("pre"):
@@ -548,8 +548,8 @@ def html_to_text(html: String) -> String:
             continue
         if c == 0x26:    # '&'
             # Entity. Find the matching ';' within a small window.
-            var end = i + 1
-            var bound = i + 32 if i + 32 < n else n
+            var end = offset + 1
+            var bound = offset + 32 if offset + 32 < n else n
             while end < bound and b[end] != 0x3B:
                 end += 1
             if end >= bound or b[end] != 0x3B:
@@ -558,33 +558,33 @@ def html_to_text(html: String) -> String:
                     out.append(0x20)
                     pending_space = False
                 out.append(0x26)    # '&'
-                i += 1
+                offset += 1
                 continue
-            var ent = String(StringSpan(unsafe_from_utf8=b[i + 1:end]))
+            var ent = String(StringSpan(unsafe_from_utf8=b[offset + 1:end]))
             var decoded = _decode_entity(ent)
             if pending_space and pre_depth == 0:
                 out.append(0x20)
                 pending_space = False
             _extend(out, decoded)
-            i = end + 1
+            offset = end + 1
             continue
         # Plain text byte.
         if pre_depth > 0:
-            out.append(b[i])
-            i += 1
+            out.append(b[offset])
+            offset += 1
             continue
         if c == 0x20 or c == 0x09 or c == 0x0A or c == 0x0D:
             # Collapse whitespace runs. Don't materialize a leading
             # space at the start of a line.
             if len(out) > 0 and out[len(out) - 1] != 0x0A:
                 pending_space = True
-            i += 1
+            offset += 1
             continue
         if pending_space:
             out.append(0x20)
             pending_space = False
-        out.append(b[i])
-        i += 1
+        out.append(b[offset])
+        offset += 1
 
     # Squash trailing whitespace down to nothing.
     while len(out) > 0 and (out[len(out) - 1] == 0x0A
@@ -667,18 +667,18 @@ def _get_attr(tag: String, attr: String) -> String:
     var an = len(ab)
     if an == 0 or n == 0:
         return String("")
-    var i = 0
-    while i + an <= n:
-        var boundary = (i == 0) or tb[i - 1] == 0x20 or tb[i - 1] == 0x09 \
-            or tb[i - 1] == 0x0A or tb[i - 1] == 0x0D
+    var offset = 0
+    while offset + an <= n:
+        var boundary = (offset == 0) or tb[offset - 1] == 0x20 or tb[offset - 1] == 0x09 \
+            or tb[offset - 1] == 0x0A or tb[offset - 1] == 0x0D
         if boundary:
             var matches = True
             for k in range(an):
-                if fold_byte(tb[i + k]) != ab[k]:
+                if fold_byte(tb[offset + k]) != ab[k]:
                     matches = False
                     break
             if matches:
-                var p = i + an
+                var p = offset + an
                 while p < n and (tb[p] == 0x20 or tb[p] == 0x09):
                     p += 1
                 if p < n and tb[p] == 0x3D:    # '='
@@ -697,7 +697,7 @@ def _get_attr(tag: String, attr: String) -> String:
                             and tb[p] != 0x2F and tb[p] != 0x3E:
                         p += 1
                     return String(StringSpan(unsafe_from_utf8=tb[vstart:p]))
-        i += 1
+        offset += 1
     return String("")
 
 
@@ -710,18 +710,18 @@ def _classify_tag(tag: String) -> Tuple[String, Int]:
     discarded; they aren't useful for plain-text rendering.
     """
     var b = tag.as_bytes()
-    var i = 0
+    var offset = 0
     var is_close = 0
-    if i < len(b) and b[i] == 0x2F:    # '/'
+    if offset < len(b) and b[offset] == 0x2F:    # '/'
         is_close = 1
-        i += 1
-    var start = i
-    while i < len(b):
-        var c = b[i]
+        offset += 1
+    var start = offset
+    while offset < len(b):
+        var c = b[offset]
         if c == 0x20 or c == 0x09 or c == 0x0A or c == 0x0D or c == 0x2F:
             break
-        i += 1
-    var name = String(StringSpan(unsafe_from_utf8=b[start:i]))
+        offset += 1
+    var name = String(StringSpan(unsafe_from_utf8=b[start:offset]))
     return (fold_ascii(name), is_close)
 
 
@@ -748,10 +748,10 @@ def _skip_to_close(html: String, start: Int, name: String) -> Int:
     var b = html.as_bytes()
     var n = len(b)
     var nb = name.as_bytes()
-    var i = start
-    while i < n:
-        if b[i] == 0x3C and i + 1 < n and b[i + 1] == 0x2F:
-            var k = i + 2
+    var offset = start
+    while offset < n:
+        if b[offset] == 0x3C and offset + 1 < n and b[offset + 1] == 0x2F:
+            var k = offset + 2
             var matches = True
             for j in range(len(nb)):
                 if k + j >= n:
@@ -767,7 +767,7 @@ def _skip_to_close(html: String, start: Int, name: String) -> Int:
                 if end < n:
                     return end + 1
                 return n
-        i += 1
+        offset += 1
     return n
 
 
@@ -799,16 +799,16 @@ def _decode_entity(name: String) -> String:
     if len(b) >= 2 and b[0] == 0x23:    # '#'
         var cp = 0
         if b[1] == 0x78 or b[1] == 0x58:    # '#x' or '#X'
-            for i in range(2, len(b)):
-                var d = hex_digit_value(Int(b[i]))
+            for offset in range(2, len(b)):
+                var d = hex_digit_value(Int(b[offset]))
                 if d < 0:
                     return String("&") + name + String(";")
                 cp = cp * 16 + d
                 if cp > 0x10FFFF:    # past the last valid codepoint; stop accumulating
                     cp = 0x110000
         else:
-            for i in range(1, len(b)):
-                var ch = Int(b[i])
+            for offset in range(1, len(b)):
+                var ch = Int(b[offset])
                 if 0x30 <= ch and ch <= 0x39:
                     cp = cp * 10 + (ch - 0x30)
                 else:
@@ -840,16 +840,16 @@ def _table_inner_and_end(html: String, start: Int) -> Tuple[String, Int]:
     to render trailing junk than to drop the rest of the document."""
     var b = html.as_bytes()
     var n = len(b)
-    var i = start
+    var offset = start
     var depth = 1
-    while i < n:
-        if b[i] == 0x3C:    # '<'
-            var end = i + 1
+    while offset < n:
+        if b[offset] == 0x3C:    # '<'
+            var end = offset + 1
             while end < n and b[end] != 0x3E:
                 end += 1
             if end >= n:
                 break
-            var tag = String(StringSpan(unsafe_from_utf8=b[i + 1:end]))
+            var tag = String(StringSpan(unsafe_from_utf8=b[offset + 1:end]))
             var info = _classify_tag(tag)
             var name = info[0]
             var is_close = info[1] == 1
@@ -858,14 +858,14 @@ def _table_inner_and_end(html: String, start: Int) -> Tuple[String, Int]:
                     depth -= 1
                     if depth == 0:
                         var inner = String(
-                            StringSpan(unsafe_from_utf8=b[start:i]),
+                            StringSpan(unsafe_from_utf8=b[start:offset]),
                         )
                         return (inner^, end + 1)
                 else:
                     depth += 1
-            i = end + 1
+            offset = end + 1
             continue
-        i += 1
+        offset += 1
     var inner = String(StringSpan(unsafe_from_utf8=b[start:n]))
     return (inner^, n)
 
@@ -890,21 +890,21 @@ def _render_table(mut out: List[UInt8], inner: String):
     var rows = List[List[String]]()
     var b = inner.as_bytes()
     var n = len(b)
-    var i = 0
+    var offset = 0
     var row = List[String]()
     var have_row = False
     var cell_start = -1
     var nested = 0    # depth of nested ``<table>`` we're inside
-    while i < n:
-        if b[i] != 0x3C:
-            i += 1
+    while offset < n:
+        if b[offset] != 0x3C:
+            offset += 1
             continue
-        var end = i + 1
+        var end = offset + 1
         while end < n and b[end] != 0x3E:
             end += 1
         if end >= n:
             break
-        var tag = String(StringSpan(unsafe_from_utf8=b[i + 1:end]))
+        var tag = String(StringSpan(unsafe_from_utf8=b[offset + 1:end]))
         var info = _classify_tag(tag)
         var name = info[0]
         var is_close = info[1] == 1
@@ -913,13 +913,13 @@ def _render_table(mut out: List[UInt8], inner: String):
                 nested += 1
             elif nested > 0:
                 nested -= 1
-            i = end + 1
+            offset = end + 1
             continue
         if nested > 0:
             # Inside a nested table — the outer ``<td>`` that contains
             # it is still open; we'll re-render the whole nested-table
             # markup as part of that cell's HTML when we close it.
-            i = end + 1
+            offset = end + 1
             continue
         if name == String("tr"):
             if not is_close:
@@ -931,7 +931,7 @@ def _render_table(mut out: List[UInt8], inner: String):
                     rows.append(row^)
                     row = List[String]()
                 have_row = False
-            i = end + 1
+            offset = end + 1
             continue
         if name == String("th") or name == String("td"):
             if not is_close:
@@ -939,7 +939,7 @@ def _render_table(mut out: List[UInt8], inner: String):
             else:
                 if cell_start >= 0:
                     var cell_html = String(
-                        StringSpan(unsafe_from_utf8=b[cell_start:i]),
+                        StringSpan(unsafe_from_utf8=b[cell_start:offset]),
                     )
                     var rendered = html_to_text(cell_html)
                     var flat = _flatten_cell(rendered)
@@ -951,9 +951,9 @@ def _render_table(mut out: List[UInt8], inner: String):
                         have_row = True
                     row.append(flat^)
                     cell_start = -1
-            i = end + 1
+            offset = end + 1
             continue
-        i = end + 1
+        offset = end + 1
     if have_row and len(row) > 0:
         rows.append(row^)
     if len(rows) == 0:
@@ -1020,8 +1020,8 @@ def _flatten_cell(s: String) -> String:
     var n = len(b)
     var out = List[UInt8]()
     var prev_space = True    # treat the start as "after a space" so leading WS is dropped
-    for i in range(n):
-        var c = b[i]
+    for offset in range(n):
+        var c = b[offset]
         if c == 0x0A or c == 0x0D or c == 0x09 or c == 0x20:
             if not prev_space:
                 out.append(0x20)

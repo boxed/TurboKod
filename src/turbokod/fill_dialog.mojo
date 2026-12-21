@@ -68,10 +68,10 @@ def _format_int(value: Int, base: Int, min_digits: Int) -> String:
     while pad_n > 0:
         fwd.append(UInt8(0x30))
         pad_n -= 1
-    var i = len(rev) - 1
-    while i >= 0:
-        fwd.append(rev[i])
-        i -= 1
+    var offset = len(rev) - 1
+    while offset >= 0:
+        fwd.append(rev[offset])
+        offset -= 1
     var digits = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=fwd.unsafe_ptr(), length=len(fwd))))
     if negative:
         return String("-") + digits
@@ -250,13 +250,13 @@ struct FillDialog(Movable, UIDialog):
         if self.pad and n > 0:
             # Width is the widest absolute-value digit count across the
             # whole series so every entry pads to the same length.
-            for i in range(n):
-                var v = init_v + i * inc_v
+            for step in range(n):
+                var v = init_v + step * inc_v
                 var w = _digit_width(v, base)
                 if w > min_w:
                     min_w = w
-        for i in range(n):
-            var v = init_v + i * inc_v
+        for step in range(n):
+            var v = init_v + step * inc_v
             out.append(_format_int(v, base, min_w))
         return out^
 

@@ -797,8 +797,7 @@ def _sanitize_single_line(text: String) -> String:
     """
     var b = text.as_bytes()
     var out = List[UInt8]()
-    for i in range(len(b)):
-        var byte = b[i]
+    for ref byte in b:
         if byte < 0x20 or byte == 0x7F:
             continue
         out.append(byte)
@@ -823,12 +822,12 @@ def _splice(text: String, start: Int, end: Int, replacement: String) -> String:
         s = e
     var rb = replacement.as_bytes()
     var out = List[UInt8]()
-    for i in range(s):
-        out.append(b[i])
-    for i in range(len(rb)):
-        out.append(rb[i])
-    for i in range(e, n):
-        out.append(b[i])
+    for offset in range(s):
+        out.append(b[offset])
+    for ref byte in rb:
+        out.append(byte)
+    for offset in range(e, n):
+        out.append(b[offset])
     if len(out) == 0:
         return String("")
     return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=out.unsafe_ptr(), length=len(out))))

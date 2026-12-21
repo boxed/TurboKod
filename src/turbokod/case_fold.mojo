@@ -126,14 +126,14 @@ def is_ascii(b: Span[UInt8, _]) -> Bool:
     var n = len(b)
     var p = b.unsafe_ptr()
     var acc_v = SIMD[DType.uint8, FOLD_W](0)
-    var i = 0
-    while i + FOLD_W <= n:
-        acc_v |= p.unsafe_offset(i).unsafe_load[width=FOLD_W]()
-        i += FOLD_W
+    var offset = 0
+    while offset + FOLD_W <= n:
+        acc_v |= p.unsafe_offset(offset).unsafe_load[width=FOLD_W]()
+        offset += FOLD_W
     var acc = acc_v.reduce_or()
-    while i < n:
-        acc |= p[unsafe_offset=i]
-        i += 1
+    while offset < n:
+        acc |= p[unsafe_offset=offset]
+        offset += 1
     return (acc & 0x80) == 0
 
 
@@ -149,18 +149,18 @@ def fold_ascii_into(b: Span[UInt8, _], mut out: List[UInt8]) -> Bool:
     var src = b.unsafe_ptr()
     var dst = out.unsafe_ptr()
     var acc_v = SIMD[DType.uint8, FOLD_W](0)
-    var i = 0
-    while i + FOLD_W <= n:
-        var v = src.unsafe_offset(i).unsafe_load[width=FOLD_W]()
+    var offset = 0
+    while offset + FOLD_W <= n:
+        var v = src.unsafe_offset(offset).unsafe_load[width=FOLD_W]()
         acc_v |= v
-        dst.unsafe_offset(i).unsafe_store(_fold_vec(v))
-        i += FOLD_W
+        dst.unsafe_offset(offset).unsafe_store(_fold_vec(v))
+        offset += FOLD_W
     var acc = acc_v.reduce_or()
-    while i < n:
-        var c = src[unsafe_offset=i]
+    while offset < n:
+        var c = src[unsafe_offset=offset]
         acc |= c
-        dst[unsafe_offset=i] = fold_byte(c)
-        i += 1
+        dst[unsafe_offset=offset] = fold_byte(c)
+        offset += 1
     return (acc & 0x80) == 0
 
 
@@ -220,10 +220,10 @@ def _find[fold: Bool](
     var last_i = h - n
     var first = SIMD[DType.uint8, FOLD_W](nb[0])
     var last = SIMD[DType.uint8, FOLD_W](nb[n - 1])
-    var i = start
-    while i + FOLD_W <= last_i + 1:
-        var v0 = p.unsafe_offset(i).unsafe_load[width=FOLD_W]()
-        var v1 = p.unsafe_offset(i + n - 1).unsafe_load[width=FOLD_W]()
+    var offset = start
+    while offset + FOLD_W <= last_i + 1:
+        var v0 = p.unsafe_offset(offset).unsafe_load[width=FOLD_W]()
+        var v1 = p.unsafe_offset(offset + n - 1).unsafe_load[width=FOLD_W]()
 
         comptime if fold:
             v0 = _fold_vec(v0)
@@ -231,17 +231,17 @@ def _find[fold: Bool](
         var m = v0.eq(first) & v1.eq(last)
         if m.reduce_or():
             for k in range(FOLD_W):
-                if m[k] and _needle_at[fold](p, i + k, nb, 1):
-                    return i + k
-        i += FOLD_W
-    while i <= last_i:
-        var c = p[unsafe_offset=i]
+                if m[k] and _needle_at[fold](p, offset + k, nb, 1):
+                    return offset + k
+        offset += FOLD_W
+    while offset <= last_i:
+        var c = p[unsafe_offset=offset]
 
         comptime if fold:
             c = fold_byte(c)
-        if c == nb[0] and _needle_at[fold](p, i, nb, 1):
-            return i
-        i += 1
+        if c == nb[0] and _needle_at[fold](p, offset, nb, 1):
+            return offset
+        offset += 1
     return -1
 
 
@@ -304,33 +304,33 @@ def scan_folded(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> FoldScan:
     var last_i = h - n
     var acc_v = SIMD[DType.uint8, FOLD_W](0)
     var found = -1
-    var i = start
-    while i + FOLD_W <= last_i + 1:
-        var v0 = p.unsafe_offset(i).unsafe_load[width=FOLD_W]()
+    var offset = start
+    while offset + FOLD_W <= last_i + 1:
+        var v0 = p.unsafe_offset(offset).unsafe_load[width=FOLD_W]()
         acc_v |= v0
         if found < 0:
-            var v1 = _fold_vec(p.unsafe_offset(i + n - 1).unsafe_load[width=FOLD_W]())
+            var v1 = _fold_vec(p.unsafe_offset(offset + n - 1).unsafe_load[width=FOLD_W]())
             var m = _fold_vec(v0).eq(first) & v1.eq(last)
             if m.reduce_or():
                 for k in range(FOLD_W):
-                    if m[k] and _needle_at[True](p, i + k, nb, 1):
-                        found = i + k
+                    if m[k] and _needle_at[True](p, offset + k, nb, 1):
+                        found = offset + k
                         break
-        i += FOLD_W
+        offset += FOLD_W
     var acc = acc_v.reduce_or()
     # Tail positions that can still start a match.
-    while i <= last_i:
-        var c = p[unsafe_offset=i]
+    while offset <= last_i:
+        var c = p[unsafe_offset=offset]
         acc |= c
         if found < 0 and fold_byte(c) == nb[0] \
-                and _needle_at[True](p, i, nb, 1):
-            found = i
-        i += 1
+                and _needle_at[True](p, offset, nb, 1):
+            found = offset
+        offset += 1
     # The final ``n - 1`` bytes can't start a match but still decide
     # whether the whole region was ASCII.
-    while i < h:
-        acc |= p[unsafe_offset=i]
-        i += 1
+    while offset < h:
+        acc |= p[unsafe_offset=offset]
+        offset += 1
     return FoldScan(found, (acc & 0x80) == 0)
 
 
@@ -384,14 +384,14 @@ def starts_with_ci(name: String, prefix: String) -> Bool:
     var pa = nb.unsafe_ptr()
     var pp = pb.unsafe_ptr()
     var diff = SIMD[DType.uint8, FOLD_W](0)
-    var i = 0
-    while i + FOLD_W <= n:
-        diff |= _fold_vec(pa.unsafe_offset(i).unsafe_load[width=FOLD_W]()) ^ _fold_vec(
-            pp.unsafe_offset(i).unsafe_load[width=FOLD_W]()
+    var offset = 0
+    while offset + FOLD_W <= n:
+        diff |= _fold_vec(pa.unsafe_offset(offset).unsafe_load[width=FOLD_W]()) ^ _fold_vec(
+            pp.unsafe_offset(offset).unsafe_load[width=FOLD_W]()
         )
-        i += FOLD_W
+        offset += FOLD_W
     var acc = diff.reduce_or()
-    while i < n:
-        acc |= fold_byte(pa[unsafe_offset=i]) ^ fold_byte(pp[unsafe_offset=i])
-        i += 1
+    while offset < n:
+        acc |= fold_byte(pa[unsafe_offset=offset]) ^ fold_byte(pp[unsafe_offset=offset])
+        offset += 1
     return acc == 0

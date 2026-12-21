@@ -383,15 +383,15 @@ def _split_buffer_lines(text: String) -> List[String]:
     var out = List[String]()
     var bytes = text.as_bytes()
     var start = 0
-    var i = 0
-    while i < len(bytes):
-        if bytes[i] == 0x0A:
-            var line_end = i
+    var offset = 0
+    while offset < len(bytes):
+        if bytes[offset] == 0x0A:
+            var line_end = offset
             if line_end > start and bytes[line_end - 1] == 0x0D:
                 line_end -= 1
             out.append(byte_slice(text, start, line_end))
-            start = i + 1
-        i += 1
+            start = offset + 1
+        offset += 1
     var end = len(bytes)
     if end > start and bytes[end - 1] == 0x0D:
         end -= 1
@@ -404,8 +404,8 @@ def _span_is(s: String, span: Span[UInt8, _]) -> Bool:
     var n = len(b)
     if n != len(span):
         return False
-    for i in range(n):
-        if b[i] != span[i]:
+    for offset in range(n):
+        if b[offset] != span[offset]:
             return False
     return True
 
@@ -424,18 +424,18 @@ def _split_lines_sharing(text: String, like: List[String]) -> List[String]:
     var bytes = text.as_bytes()
     var n = len(bytes)
     var count = 1
-    for i in range(n):
-        if bytes[i] == 0x0A:
+    for offset in range(n):
+        if bytes[offset] == 0x0A:
             count += 1
     # Where a line counted from the bottom sits in ``like``.
     var shift = len(like) - count
     var out = List[String](capacity=count)
     var start = 0
     var k = 0
-    for i in range(n + 1):
-        if i < n and bytes[i] != 0x0A:
+    for offset in range(n + 1):
+        if offset < n and bytes[offset] != 0x0A:
             continue
-        var end = i
+        var end = offset
         if end > start and bytes[end - 1] == 0x0D:
             end -= 1
         var span = bytes[start:end]
@@ -446,7 +446,7 @@ def _split_lines_sharing(text: String, like: List[String]) -> List[String]:
             out.append(like[k + shift])
         else:
             out.append(String(StringSpan(unsafe_from_utf8=span)))
-        start = i + 1
+        start = offset + 1
         k += 1
     return out^
 
@@ -479,13 +479,13 @@ def _detect_line_ending(text: String) -> String:
     var n = len(bytes)
     var lf_count = 0
     var crlf_count = 0
-    var i = 0
-    while i < n:
-        if bytes[i] == 0x0A:
+    var offset = 0
+    while offset < n:
+        if bytes[offset] == 0x0A:
             lf_count += 1
-            if i > 0 and bytes[i - 1] == 0x0D:
+            if offset > 0 and bytes[offset - 1] == 0x0D:
                 crlf_count += 1
-        i += 1
+        offset += 1
     if lf_count > 0 and crlf_count * 2 >= lf_count:
         return String("crlf")
     return String("lf")
@@ -639,8 +639,8 @@ struct TextBuffer(Copyable, Movable):
 
     def invert_marks(mut self):
         self._fit_marks()
-        for i in range(len(self.marks)):
-            self.marks[i] = not self.marks[i]
+        for mark_index in range(len(self.marks)):
+            self.marks[mark_index] = not self.marks[mark_index]
         self.mark_count = len(self.marks) - self.mark_count
         if self.mark_count == 0:
             self.clear_marks()
@@ -656,8 +656,8 @@ struct TextBuffer(Copyable, Movable):
         while len(self.marks) < n:
             self.marks.append(False)
         self.mark_count = 0
-        for i in range(n):
-            if self.marks[i]:
+        for mark_index in range(n):
+            if self.marks[mark_index]:
                 self.mark_count += 1
 
     def _insert_marks(mut self, at: Int, k: Int):
@@ -667,23 +667,23 @@ struct TextBuffer(Copyable, Movable):
         var old = len(self.marks)
         for _ in range(k):
             self.marks.append(False)
-        var i = old - 1
-        while i >= at:
-            self.marks[i + k] = self.marks[i]
-            self.marks[i] = False
-            i -= 1
+        var mark_index = old - 1
+        while mark_index >= at:
+            self.marks[mark_index + k] = self.marks[mark_index]
+            self.marks[mark_index] = False
+            mark_index -= 1
 
     def _delete_marks(mut self, at: Int, k: Int):
         """Drop the marks of the ``k`` rows from ``at``."""
         if len(self.marks) == 0 or k <= 0:
             return
         var end = min(at + k, len(self.marks))
-        for i in range(at, end):
-            if self.marks[i]:
+        for mark_index in range(at, end):
+            if self.marks[mark_index]:
                 self.mark_count -= 1
         var removed = end - at
-        for i in range(at, len(self.marks) - removed):
-            self.marks[i] = self.marks[i + removed]
+        for mark_index in range(at, len(self.marks) - removed):
+            self.marks[mark_index] = self.marks[mark_index + removed]
         for _ in range(removed):
             _ = self.marks.pop()
         if self.mark_count == 0:
@@ -741,11 +741,11 @@ struct TextBuffer(Copyable, Movable):
         var tn = len(tb)
         var first_nl = -1
         var last_nl = -1
-        for i in range(tn):
-            if tb[i] == 0x0A:
+        for offset in range(tn):
+            if tb[offset] == 0x0A:
                 if first_nl < 0:
-                    first_nl = i
-                last_nl = i
+                    first_nl = offset
+                last_nl = offset
         var head_end = tn if first_nl < 0 else first_nl
         # The start row becomes head + the text up to its first newline
         # (+ the tail, with no newline); the tail goes on the last new row.
@@ -837,8 +837,8 @@ struct TextBuffer(Copyable, Movable):
         if k == 1:
             _ = self.lines.pop(at)
             return
-        for i in range(at, len(self.lines) - k):
-            self.lines.swap_elements(i, i + k)
+        for row in range(at, len(self.lines) - k):
+            self.lines.swap_elements(row, row + k)
         for _ in range(k):
             _ = self.lines.pop()
 
@@ -857,10 +857,10 @@ struct TextBuffer(Copyable, Movable):
         var old = len(self.lines)
         for _ in range(k):
             self.lines.append(String(""))
-        var i = old - 1
-        while i >= at:
-            self.lines.swap_elements(i, i + k)
-            i -= 1
+        var row = old - 1
+        while row >= at:
+            self.lines.swap_elements(row, row + k)
+            row -= 1
         for j in range(k):
             self.lines[at + j] = rows[j]
 
@@ -895,14 +895,14 @@ struct TextBuffer(Copyable, Movable):
             return
         var marks = List[Bool](capacity=new_n)
         var count = 0
-        for i in range(new_n):
+        for new_mark_index in range(new_n):
             var m: Bool
-            if i < p:
-                m = self.is_marked(i)
-            elif i >= new_n - s:
-                m = self.is_marked(i - new_n + old_n)
+            if new_mark_index < p:
+                m = self.is_marked(new_mark_index)
+            elif new_mark_index >= new_n - s:
+                m = self.is_marked(new_mark_index - new_n + old_n)
             else:
-                m = i < len(new_marks) and new_marks[i]
+                m = new_mark_index < len(new_marks) and new_marks[new_mark_index]
             marks.append(m)
             if m:
                 count += 1
@@ -1208,22 +1208,22 @@ def _glob_match(name: String, pat: String) -> Bool:
     var pb = pat.as_bytes()
     var n = len(nb)
     var m = len(pb)
-    var i = 0
+    var offset = 0
     var j = 0
     var star_j = -1
     var star_i = 0
-    while i < n:
-        if j < m and (nb[i] == pb[j] or Int(pb[j]) == 0x3F):  # exact or '?'
-            i += 1
+    while offset < n:
+        if j < m and (nb[offset] == pb[j] or Int(pb[j]) == 0x3F):  # exact or '?'
+            offset += 1
             j += 1
         elif j < m and Int(pb[j]) == 0x2A:  # '*'
             star_j = j
-            star_i = i
+            star_i = offset
             j += 1
         elif star_j >= 0:  # backtrack: let the last '*' swallow one more byte
             j = star_j + 1
             star_i += 1
-            i = star_i
+            offset = star_i
         else:
             return False
     while j < m and Int(pb[j]) == 0x2A:
@@ -1242,9 +1242,9 @@ def _file_is_test(path: String, globs: List[String]) -> Bool:
     if n == 0:
         return False
     var bn = 0
-    for i in range(n):
-        if Int(b[i]) == 0x2F:  # '/'
-            bn = i + 1
+    for offset in range(n):
+        if Int(b[offset]) == 0x2F:  # '/'
+            bn = offset + 1
     var base = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=b.unsafe_ptr().unsafe_offset(bn), length=n - bn)))
     if len(globs) == 0:
         return _glob_match(base, String("test_*.py")) \
@@ -1326,8 +1326,8 @@ struct EditorSnapshot(Copyable, Movable):
 
     def _stamp_size(mut self):
         var total = 0
-        for i in range(len(self.lines)):
-            total += len(self.lines[i].as_bytes()) + 1
+        for ref line in self.lines:
+            total += len(line.as_bytes()) + 1
         self.byte_size = total
 
     def compress(mut self, base: List[String]):
@@ -1345,8 +1345,8 @@ struct EditorSnapshot(Copyable, Movable):
                 and same_text(self.lines[n - 1 - sfx], base[m - 1 - sfx]):
             sfx += 1
         var middle = List[String](capacity=n - p - sfx)
-        for i in range(p, n - sfx):
-            middle.append(self.lines[i])
+        for line_index in range(p, n - sfx):
+            middle.append(self.lines[line_index])
         self.lines = middle^
         self.prefix = p
         self.suffix = sfx
@@ -1362,12 +1362,12 @@ struct EditorSnapshot(Copyable, Movable):
         var full = List[String](
             capacity=self.prefix + len(self.lines) + self.suffix,
         )
-        for i in range(self.prefix):
-            full.append(base[i])
-        for i in range(len(self.lines)):
-            full.append(self.lines[i])
-        for i in range(m - self.suffix, m):
-            full.append(base[i])
+        for base_item_index in range(self.prefix):
+            full.append(base[base_item_index])
+        for ref line in self.lines:
+            full.append(line)
+        for base_item_index in range(m - self.suffix, m):
+            full.append(base[base_item_index])
         self.lines = full^
         self.prefix = 0
         self.suffix = 0
@@ -2297,8 +2297,8 @@ struct Editor(Copyable, Movable):
         long line."""
         var n = self.buffer.line_count()
         var total = 0
-        for i in range(n):
-            var length = self.buffer.line_length(i)
+        for row in range(n):
+            var length = self.buffer.line_length(row)
             if length > _BIG_BUFFER_LINE_BYTES:
                 self._big_buffer = True
                 return
@@ -2441,8 +2441,8 @@ struct Editor(Copyable, Movable):
         var n = len(self.highlights)
         var in_order = True
         var prev = 0
-        for i in range(n):
-            var r = self.highlights.row(i)
+        for highlight_index in range(n):
+            var r = self.highlights.row(highlight_index)
             if 0 <= r and r < n_rows:
                 start[r + 1] += 1
                 if r < prev:
@@ -2461,10 +2461,10 @@ struct Editor(Copyable, Movable):
         for r in range(n_rows):
             fill.append(Int(start[r]))
         var order = List[Int](length=Int(start[n_rows]), fill=0)
-        for i in range(n):
-            var r = self.highlights.row(i)
+        for highlight_index in range(n):
+            var r = self.highlights.row(highlight_index)
             if 0 <= r and r < n_rows:
-                order[fill[r]] = i
+                order[fill[r]] = highlight_index
                 fill[r] += 1
         self._hl_order = order^
         self._hl_row_start = start^
@@ -2526,8 +2526,8 @@ struct Editor(Copyable, Movable):
         var stk_indent = List[Int]()
         var stk_name = List[String]()
         var n = self.buffer.line_count()
-        for i in range(n):
-            var line = self.buffer.line(i)
+        for row in range(n):
+            var line = self.buffer.line(row)
             var indent = leading_indent_bytes(line)
             if indent >= len(line.as_bytes()):
                 continue  # blank / whitespace-only line
@@ -2546,7 +2546,7 @@ struct Editor(Copyable, Movable):
             if _lit_at(line, indent, "class "):
                 var cname = _test_ident_at(line, indent + 6)
                 if collectable and _lit_at(cname, 0, "Test"):
-                    self.test_rows.append(i)
+                    self.test_rows.append(row)
                     self.test_nodes.append(self._node_id(stk_name, cname))
                     stk_indent.append(indent)
                     stk_name.append(cname^)
@@ -2559,7 +2559,7 @@ struct Editor(Copyable, Movable):
                 if doff >= 0:
                     var fname = _test_ident_at(line, doff)
                     if collectable and _lit_at(fname, 0, "test"):
-                        self.test_rows.append(i)
+                        self.test_rows.append(row)
                         self.test_nodes.append(self._node_id(stk_name, fname))
 
     def _refresh_spell(mut self, speller: Speller):
@@ -2746,34 +2746,33 @@ struct Editor(Copyable, Movable):
         self.fold_regions = regions^
         if len(self.folded_starts) > 0:
             var kept = List[Int]()
-            for i in range(len(self.folded_starts)):
-                if self._fold_end_for_start(self.folded_starts[i]) >= 0:
-                    kept.append(self.folded_starts[i])
+            for ref fold_start in self.folded_starts:
+                if self._fold_end_for_start(fold_start) >= 0:
+                    kept.append(fold_start)
             self.folded_starts = kept^
 
     def has_foldable_at(self, row: Int) -> Bool:
         """True iff ``row`` starts or is inside a fold region — i.e.
         ``toggle_fold_at(row)`` would do something. Used to gate the
         Toggle Fold menu item."""
-        for i in range(len(self.fold_regions)):
-            if self.fold_regions[i].start_line == row \
-                    or (self.fold_regions[i].start_line < row
-                        and row <= self.fold_regions[i].end_line):
+        for ref region in self.fold_regions:
+            if region.start_line == row \
+                    or (region.start_line < row
+                        and row <= region.end_line):
                 return True
         return False
 
     def _fold_end_for_start(self, start: Int) -> Int:
         """End line of the fold region beginning at ``start``, or -1."""
-        for i in range(len(self.fold_regions)):
-            if self.fold_regions[i].start_line == start:
-                return self.fold_regions[i].end_line
+        for ref region in self.fold_regions:
+            if region.start_line == start:
+                return region.end_line
         return -1
 
     def _is_row_hidden(self, row: Int) -> Bool:
         """True iff ``row`` is inside a collapsed region (start < row <=
         end). The start line itself stays visible."""
-        for i in range(len(self.folded_starts)):
-            var s = self.folded_starts[i]
+        for ref s in self.folded_starts:
             if s < row and row <= self._fold_end_for_start(s):
                 return True
         return False
@@ -2801,9 +2800,9 @@ struct Editor(Copyable, Movable):
         if it was inside the now-hidden span."""
         var start = -1
         var end = -1
-        for i in range(len(self.fold_regions)):
-            var fold_start = self.fold_regions[i].start_line
-            var fold_end = self.fold_regions[i].end_line
+        for ref region in self.fold_regions:
+            var fold_start = region.start_line
+            var fold_end = region.end_line
             if fold_start == row:
                 start = fold_start
                 end = fold_end
@@ -2814,9 +2813,9 @@ struct Editor(Copyable, Movable):
         if start < 0:
             return
         var idx = -1
-        for i in range(len(self.folded_starts)):
-            if self.folded_starts[i] == start:
-                idx = i
+        for fold_start_index in range(len(self.folded_starts)):
+            if self.folded_starts[fold_start_index] == start:
+                idx = fold_start_index
                 break
         if idx >= 0:
             _ = self.folded_starts.pop(idx)  # expand
@@ -2889,38 +2888,37 @@ struct Editor(Copyable, Movable):
         var cr = self.selections[0].row
         var cc = self.selections[0].col
         var host = -1
-        for i in range(len(ranges)):
-            if cr == ranges[i].start_line and cc >= ranges[i].start_char \
-                    and cc <= ranges[i].end_char:
-                host = i
+        for range_index in range(len(ranges)):
+            if cr == ranges[range_index].start_line and cc >= ranges[range_index].start_char \
+                    and cc <= ranges[range_index].end_char:
+                host = range_index
                 break
         if host < 0:
             return
         var offset = cc - ranges[host].start_char
         self.clear_extra_carets()
-        for i in range(len(ranges)):
-            if i == host:
+        for range_index in range(len(ranges)):
+            if range_index == host:
                 continue
             # A range from a response to an older version of the buffer
             # can point past its end; a caret there aborted on the next
             # keystroke, taking every unsaved buffer with it.
-            if ranges[i].start_line < 0 \
-                    or ranges[i].start_line >= self.buffer.line_count():
+            if ranges[range_index].start_line < 0 \
+                    or ranges[range_index].start_line >= self.buffer.line_count():
                 continue
-            var col = ranges[i].start_char + offset
-            if col > ranges[i].end_char:
-                col = ranges[i].end_char
-            col = utf8_floor(self.buffer.line(ranges[i].start_line), col)
+            var col = ranges[range_index].start_char + offset
+            if col > ranges[range_index].end_char:
+                col = ranges[range_index].end_char
+            col = utf8_floor(self.buffer.line(ranges[range_index].start_line), col)
             self._add_caret(
-                Caret(ranges[i].start_line, col, col, ranges[i].start_line, col)
+                Caret(ranges[range_index].start_line, col, col, ranges[range_index].start_line, col)
             )
 
     def color_at(self, row: Int, col: Int) -> Optional[Highlight]:
         """Return the documentColor swatch covering ``(row, col)`` (its
         range + the color in ``attr.bg_rgb``), or None. Used by the host to
         offer colorPresentation (change color format) at the cursor."""
-        for i in range(len(self.color_highlights)):
-            var h = self.color_highlights[i]
+        for ref h in self.color_highlights:
             if h.row == row and col >= h.col_start and col < h.col_end:
                 return Optional[Highlight](h)
         return Optional[Highlight]()
@@ -2938,9 +2936,9 @@ struct Editor(Copyable, Movable):
         lets that path handle the click and removes the misleading
         underline."""
         var kept = List[TextEditEntry]()
-        for i in range(len(links)):
-            if not self._link_covers_template_tag(links[i]):
-                kept.append(links[i])
+        for ref link in links:
+            if not self._link_covers_template_tag(link):
+                kept.append(link)
         self.document_links = kept^
 
     def _link_covers_template_tag(self, lk: TextEditEntry) -> Bool:
@@ -2969,8 +2967,7 @@ struct Editor(Copyable, Movable):
         """Return the target uri of the document link covering ``(row,
         col)`` (buffer coordinates), or empty when none. Used by the host
         to open a link on Cmd+click instead of firing a definition."""
-        for i in range(len(self.document_links)):
-            var lk = self.document_links[i]
+        for ref lk in self.document_links:
             if row < lk.start_line or row > lk.end_line:
                 continue
             var lo = lk.start_char if row == lk.start_line else 0
@@ -2991,9 +2988,9 @@ struct Editor(Copyable, Movable):
         hint; ``diagnostic_lines[i]`` carries the winning severity
         (or 0 for "clean") so the right-side minimap can color a row
         without re-scanning the whole list."""
-        for i in range(len(self.diagnostics)):
-            if self.diagnostics[i].code == ON_SAVE_DIAGNOSTIC_CODE:
-                diags.append(self.diagnostics[i])
+        for ref diagnostic in self.diagnostics:
+            if diagnostic.code == ON_SAVE_DIAGNOSTIC_CODE:
+                diags.append(diagnostic)
         var per_row = self._diagnostic_row_index(diags)
         self.diagnostics = diags^
         self.diagnostic_lines = per_row^
@@ -3010,13 +3007,12 @@ struct Editor(Copyable, Movable):
         if len(diags) == 0:
             self.clear_save_notice()
         var kept = List[Diagnostic]()
-        for i in range(len(self.diagnostics)):
-            var d = self.diagnostics[i]
+        for ref d in self.diagnostics:
             if d.code == ON_SAVE_DIAGNOSTIC_CODE and d.source == source:
                 continue
             kept.append(d)
-        for i in range(len(diags)):
-            kept.append(diags[i])
+        for ref diagnostic in diags:
+            kept.append(diagnostic)
         var per_row = self._diagnostic_row_index(kept)
         self.diagnostics = kept^
         self.diagnostic_lines = per_row^
@@ -3086,8 +3082,8 @@ struct Editor(Copyable, Movable):
         if line_delta < 0:
             drop_hi = floor + (-line_delta) - 1
         var kept = List[Diagnostic]()
-        for i in range(len(self.diagnostics)):
-            var d = self.diagnostics[i]
+        for ref diagnostic in self.diagnostics:
+            var d = diagnostic
             if d.start_row < floor:
                 kept.append(d)
                 continue
@@ -3255,8 +3251,8 @@ struct Editor(Copyable, Movable):
         memcpy and briefly doubled the peak.
         """
         var total = 0
-        for i in range(len(self._undo_stack)):
-            total += self._undo_stack[i].byte_size
+        for ref snapshot in self._undo_stack:
+            total += snapshot.byte_size
         while len(self._undo_stack) > _UNDO_STACK_LIMIT or (
             total > _UNDO_STACK_BYTE_BUDGET
             and len(self._undo_stack) > _UNDO_STACK_MIN_ENTRIES
@@ -3268,10 +3264,10 @@ struct Editor(Copyable, Movable):
         """Bytes of text the undo and redo history hold, as the byte
         budgets count them (``EditorSnapshot.byte_size``)."""
         var total = 0
-        for i in range(len(self._undo_stack)):
-            total += self._undo_stack[i].byte_size
-        for i in range(len(self._redo_stack)):
-            total += self._redo_stack[i].byte_size
+        for ref snapshot in self._undo_stack:
+            total += snapshot.byte_size
+        for ref snapshot in self._redo_stack:
+            total += snapshot.byte_size
         return total
 
     def shed_undo(mut self, want: Int) -> Int:
@@ -3434,8 +3430,8 @@ struct Editor(Copyable, Movable):
         multi-caret iteration; the insertion sort below is a no-op
         when the list is already sorted."""
         var out = List[Caret]()
-        for i in range(len(self.selections)):
-            out.append(self.selections[i])
+        for ref selection in self.selections:
+            out.append(selection)
         _sort_carets(out, False)
         return out^
 
@@ -3464,19 +3460,18 @@ struct Editor(Copyable, Movable):
         # Every caret on a real row, on a character start: one outside the
         # buffer aborts the next edit.
         var last_row = self.buffer.line_count() - 1
-        for i in range(len(carets)):
-            carets[i].row = min(max(carets[i].row, 0), last_row)
-            carets[i].col = utf8_floor(self.buffer.lines[carets[i].row], carets[i].col)
-            carets[i].anchor_row = min(max(carets[i].anchor_row, 0), last_row)
-            carets[i].anchor_col = utf8_floor(
-                self.buffer.lines[carets[i].anchor_row], carets[i].anchor_col,
+        for ref caret in carets:
+            caret.row = min(max(caret.row, 0), last_row)
+            caret.col = utf8_floor(self.buffer.lines[caret.row], caret.col)
+            caret.anchor_row = min(max(caret.anchor_row, 0), last_row)
+            caret.anchor_col = utf8_floor(
+                self.buffer.lines[caret.anchor_row], caret.anchor_col,
             )
         # Sort ascending by (row, col).
         _sort_carets(carets, False)
         # Dedupe: collapse runs of carets at the same (row, col).
         var deduped = List[Caret]()
-        for i in range(len(carets)):
-            var c = carets[i]
+        for ref c in carets:
             if len(deduped) > 0:
                 var prev = deduped[len(deduped) - 1]
                 if prev.row == c.row and prev.col == c.col:
@@ -3492,14 +3487,14 @@ struct Editor(Copyable, Movable):
         # Selection-range merge pass.
         if len(deduped) > 1:
             var by_range = List[Caret]()
-            for i in range(len(deduped)):
-                by_range.append(deduped[i])
+            for ref edit in deduped:
+                by_range.append(edit)
             _sort_carets(by_range, True)
             var merged = List[Caret]()
             merged.append(by_range[0])
-            for i in range(1, len(by_range)):
+            for edit_index in range(1, len(by_range)):
                 var prev = merged[len(merged) - 1]
-                var cur = by_range[i]
+                var cur = by_range[edit_index]
                 var m = _try_merge_carets(prev, cur, self.buffer)
                 if m:
                     merged[len(merged) - 1] = m.value()
@@ -3559,8 +3554,7 @@ struct Editor(Copyable, Movable):
         multi-caret fast path or to collapse extras first."""
         var carets = self._all_carets_asc()
         var any_acts = op == _RUN_INSERT
-        for i in range(len(carets)):
-            var c = carets[i]
+        for ref c in carets:
             if c.row != c.anchor_row:
                 # Cross-row selection — fall back.
                 return False
@@ -3585,8 +3579,7 @@ struct Editor(Copyable, Movable):
         a selection means a plain inline delete instead, which the
         ``_all_carets_inline_safe`` fast path already covers."""
         var carets = self._all_carets_asc()
-        for i in range(len(carets)):
-            var c = carets[i]
+        for ref c in carets:
             if c.col != 0 or c.anchor_col != 0 or c.row != c.anchor_row:
                 return False
         return True
@@ -4067,12 +4060,12 @@ struct Editor(Copyable, Movable):
         var n = len(self.completion_items)
         if n == 0:
             return
-        var i = self.completion_selected + delta
-        if i < 0:
-            i = 0
-        elif i >= n:
-            i = n - 1
-        self.completion_selected = i
+        var stepped = self.completion_selected + delta
+        if stepped < 0:
+            stepped = 0
+        elif stepped >= n:
+            stepped = n - 1
+        self.completion_selected = stepped
         # Keep the highlight in view. Popup renders _COMPLETION_POPUP_ROWS
         # rows at a time; scroll the window when the highlight steps
         # outside it.
@@ -4147,9 +4140,9 @@ struct Editor(Copyable, Movable):
         row has one."""
         var n_lines = self.buffer.line_count()
         var per_row = List[Int]()
-        for i in range(len(diags)):
-            var row = diags[i].start_row
-            var sev = diags[i].severity
+        for ref diagnostic in diags:
+            var row = diagnostic.start_row
+            var sev = diagnostic.severity
             if row < 0 or row >= n_lines or sev <= 0:
                 continue
             # A row per line only once there is something to flag: a
@@ -4320,24 +4313,24 @@ struct Editor(Copyable, Movable):
             old.append(byte_slice(line, a, b))
         var new = split_lines(e.new_text)
         var ops = diff_lines(old, new)
-        var i = 0
+        var old_index = 0
         var j = 0
         var i0 = -1
         var j0 = -1
         for k in range(len(ops) + 1):
             if k < len(ops) and ops[k].kind != OP_EQUAL:
                 if i0 < 0:
-                    i0 = i
+                    i0 = old_index
                     j0 = j
                 if ops[k].a_index >= 0:
-                    i += 1
+                    old_index += 1
                 else:
                     j += 1
                 continue
             if i0 >= 0:
-                out.append(self._piece_edit(old, new, start_line, start_char, end_line, end_char, i0, i, j0, j))
+                out.append(self._piece_edit(old, new, start_line, start_char, end_line, end_char, i0, old_index, j0, j))
                 i0 = -1
-            i += 1
+            old_index += 1
             j += 1
         return out^
 
@@ -4456,12 +4449,12 @@ struct Editor(Copyable, Movable):
         # one rebuild keeps the operation atomic for undo and avoids
         # repeated mid-list pops/inserts.
         var new_lines = List[String]()
-        for i in range(bs):
-            new_lines.append(self.buffer.lines[i])
-        for i in range(len(block.head_lines)):
-            new_lines.append(block.head_lines[i])
-        for i in range(be, self.buffer.line_count()):
-            new_lines.append(self.buffer.lines[i])
+        for line_index in range(bs):
+            new_lines.append(self.buffer.lines[line_index])
+        for ref head_line in block.head_lines:
+            new_lines.append(head_line)
+        for line_index in range(be, self.buffer.line_count()):
+            new_lines.append(self.buffer.lines[line_index])
         # An empty buffer still needs to hold one (empty) line so the
         # rest of the editor can index lines[0] safely.
         if len(new_lines) == 0:
@@ -4743,8 +4736,8 @@ struct Editor(Copyable, Movable):
         var theirs_lines = _split_buffer_lines(text)
         var regions = diff3_regions(base_lines, ours_lines, theirs_lines)
         var conflicts = 0
-        for i in range(len(regions)):
-            if regions[i].is_conflict():
+        for ref region in regions:
+            if region.is_conflict():
                 conflicts += 1
         if conflicts > 0:
             # Conflicting merge: leave the buffer and ``disk_baseline``
@@ -4764,8 +4757,8 @@ struct Editor(Copyable, Movable):
         # yields the merged buffer (identical to the no-conflict output
         # of a marker-style diff3).
         var merged = List[String]()
-        for i in range(len(regions)):
-            if case .stable(ref lines) = regions[i]:
+        for ref region in regions:
+            if case .stable(ref lines) = region:
                 merged.extend(lines.copy())
         # Snapshot for undo before mutating — gives the user a single
         # Ctrl+Z to back out of the merge if they don't like it.
@@ -4855,13 +4848,13 @@ struct Editor(Copyable, Movable):
         # Sized up front: grown by doubling, the buffer left as much again
         # behind in outgrown blocks on every snapshot of a large file.
         var total = n
-        for i in range(n):
-            total += len(self.buffer.line(i).as_bytes())
+        for row in range(n):
+            total += len(self.buffer.line(row).as_bytes())
         var buf = List[UInt8](capacity=total)
-        for i in range(n):
-            if i > 0:
+        for row in range(n):
+            if row > 0:
                 buf.append(UInt8(0x0A))
-            append_string_bytes(buf, self.buffer.line(i))
+            append_string_bytes(buf, self.buffer.line(row))
         return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=buf.unsafe_ptr(), length=len(buf))))
 
     def lsp_text(mut self) -> String:
@@ -4930,18 +4923,18 @@ struct Editor(Copyable, Movable):
         # reason as in ``text_snapshot``.
         var total = 0
         var sep_n = len(sep.as_bytes())
-        for i in range(n):
-            total += len(self.buffer.line(i).as_bytes()) + sep_n
+        for row in range(n):
+            total += len(self.buffer.line(row).as_bytes()) + sep_n
         var buf = List[UInt8](capacity=total + sep_n)
-        for i in range(emit_count):
+        for row in range(emit_count):
             var line: String
-            if i < n:
-                line = self.buffer.line(i)
+            if row < n:
+                line = self.buffer.line(row)
             else:
                 line = String("")
             if trim:
                 line = _rtrim(line)
-            if i > 0:
+            if row > 0:
                 append_string_bytes(buf, sep)
             append_string_bytes(buf, line)
         return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=buf.unsafe_ptr(), length=len(buf))))
@@ -5310,8 +5303,8 @@ struct Editor(Copyable, Movable):
         self.git_change_lines = lines^
         self._git_changes_dirty = False
         var any_change = False
-        for i in range(len(self.git_change_lines)):
-            if self.git_change_lines[i] != GIT_CHANGE_NONE:
+        for ref git_change_line in self.git_change_lines:
+            if git_change_line != GIT_CHANGE_NONE:
                 any_change = True
                 break
         self._git_has_changes = any_change
@@ -5458,14 +5451,14 @@ struct Editor(Copyable, Movable):
         return 0
 
     def _has_spell_issues(self) -> Bool:
-        for i in range(len(self.spell_lines)):
-            if self.spell_lines[i]:
+        for ref spell_line in self.spell_lines:
+            if spell_line:
                 return True
         return False
 
     def _has_diagnostic_lines(self) -> Bool:
-        for i in range(len(self.diagnostic_lines)):
-            if self.diagnostic_lines[i] != 0:
+        for ref diagnostic_line in self.diagnostic_lines:
+            if diagnostic_line != 0:
                 return True
         return False
 
@@ -6089,12 +6082,12 @@ struct Editor(Copyable, Movable):
         var last = first + visible_rows
         if last > n_items:
             last = n_items
-        for i in range(first, last):
-            var lw = display_columns(self.completion_items[i].label)
+        for completion_item_index in range(first, last):
+            var lw = display_columns(self.completion_items[completion_item_index].label)
             if lw > longest_label:
                 longest_label = lw
             var kw = display_columns(_completion_kind_name(
-                self.completion_items[i].kind,
+                self.completion_items[completion_item_index].kind,
             ))
             if kw > longest_kind:
                 longest_kind = kw
@@ -6182,9 +6175,9 @@ struct Editor(Copyable, Movable):
         var last = first + visible_rows
         if last > n_items:
             last = n_items
-        for i in range(first, last):
+        for completion_item_index in range(first, last):
             var kw = len(_completion_kind_name(
-                self.completion_items[i].kind
+                self.completion_items[completion_item_index].kind
             ).as_bytes())
             if kw > longest_kind:
                 longest_kind = kw
@@ -6630,9 +6623,9 @@ struct Editor(Copyable, Movable):
             return wrapped^
         # Drop visual rows whose buffer line is hidden by a collapsed fold.
         var vis = List[VisualLine]()
-        for i in range(len(wrapped)):
-            if not self._is_row_hidden(wrapped[i].line_idx):
-                vis.append(wrapped[i])
+        for ref wrapped_line in wrapped:
+            if not self._is_row_hidden(wrapped_line.line_idx):
+                vis.append(wrapped_line)
         return vis^
 
     def _cursor_screen_row(
@@ -6952,8 +6945,8 @@ struct Editor(Copyable, Movable):
         if step < 1:
             step = 1
         var cols = 0
-        for i in range(lead):
-            if Int(bytes[i]) == 9:  # tab → next tab stop
+        for offset in range(lead):
+            if Int(bytes[offset]) == 9:  # tab → next tab stop
                 cols += step - (cols % step)
             else:
                 cols += 1
@@ -6969,30 +6962,30 @@ struct Editor(Copyable, Movable):
         var b = self.buffer.line(row).as_bytes()
         var n = len(b)
         var depth = 0
-        var i = 0
+        var offset = 0
         var in_squote = False
         var in_dquote = False
-        while i < n:
-            var ch = Int(b[i])
+        while offset < n:
+            var ch = Int(b[offset])
             if in_squote:
                 if ch == 92:  # backslash escapes the next byte
-                    i += 2
+                    offset += 2
                     continue
                 if ch == 39:
                     in_squote = False
-                i += 1
+                offset += 1
                 continue
             if in_dquote:
                 if ch == 92:
-                    i += 2
+                    offset += 2
                     continue
                 if ch == 34:
                     in_dquote = False
-                i += 1
+                offset += 1
                 continue
             if ch == 35:  # '#' — comment to end of line
                 break
-            if ch == 47 and i + 1 < n and Int(b[i + 1]) == 47:  # '//'
+            if ch == 47 and offset + 1 < n and Int(b[offset + 1]) == 47:  # '//'
                 break
             if ch == 39:
                 in_squote = True
@@ -7002,7 +6995,7 @@ struct Editor(Copyable, Movable):
                 depth += 1
             elif ch == 41 or ch == 93 or ch == 125:  # ) ] }
                 depth -= 1
-            i += 1
+            offset += 1
         return depth
 
     def _logical_start(self, row: Int) -> Int:
@@ -7111,8 +7104,8 @@ struct Editor(Copyable, Movable):
         # expanded to its full logical span. ``last`` guards against an
         # outer header's span overlapping an inner one.
         var last = -1
-        for i in range(len(heads) - 1, -1, -1):
-            var s = heads[i]
+        for head_index in range(len(heads) - 1, -1, -1):
+            var s = heads[head_index]
             var e = self._logical_end(s)
             var rr = s
             while rr <= e and len(out) < budget:
@@ -8202,9 +8195,9 @@ struct Editor(Copyable, Movable):
         # caret so every one decides "reuse carried column vs re-derive" from
         # the same starting state instead of inheriting the prior caret's.
         var streak_before = self._vmove_streak
-        for i in range(len(carets)):
+        for ref caret in carets:
             self._vmove_streak = streak_before
-            self._apply_caret(carets[i])
+            self._apply_caret(caret)
             self._dispatch_move_one(kind, extend, page_height, content_w)
             new_carets.append(self.primary_caret())
         self._install_carets(new_carets^)
@@ -8238,12 +8231,12 @@ struct Editor(Copyable, Movable):
         var new_carets = List[Caret]()
         var prev_row = -1
         var column_shift = 0
-        for i in range(len(carets)):
-            var c = carets[i]
+        for caret_index in range(len(carets)):
+            var c = carets[caret_index]
             if c.row != prev_row:
                 column_shift = 0
                 prev_row = c.row
-            ref text = texts[i] if len(texts) > 1 else texts[0]
+            ref text = texts[caret_index] if len(texts) > 1 else texts[0]
             var n_text = len(text.as_bytes())
             var actual_cur = c.col + column_shift
             var actual_anc = c.anchor_col + column_shift
@@ -8304,8 +8297,8 @@ struct Editor(Copyable, Movable):
         var carets = self._all_carets_asc()
         var new_carets = List[Caret]()
         var removed = 0
-        for i in range(len(carets)):
-            var row = carets[i].row - removed
+        for ref caret in carets:
+            var row = caret.row - removed
             if row <= 0:
                 new_carets.append(Caret(0, 0, 0, 0, 0))
                 continue
@@ -8469,8 +8462,8 @@ struct Editor(Copyable, Movable):
         var carets = self._all_carets_asc()
         if len(carets) != len(texts):
             return False
-        for i in range(len(carets)):
-            if carets[i].row != carets[i].anchor_row:
+        for ref caret in carets:
+            if caret.row != caret.anchor_row:
                 return False
         var pre_dirty_row = carets[0].row
         self._push_undo()
@@ -9132,8 +9125,8 @@ struct Editor(Copyable, Movable):
         var pre_dirty_row_multi_max = self.selections[0].row
         if self.selections[0].anchor_row > pre_dirty_row_multi_max:
             pre_dirty_row_multi_max = self.selections[0].anchor_row
-        for i in range(1, len(self.selections)):
-            var c = self.selections[i]
+        for selection_index in range(1, len(self.selections)):
+            var c = self.selections[selection_index]
             if c.row < pre_dirty_row_multi:
                 pre_dirty_row_multi = c.row
             if c.anchor_row < pre_dirty_row_multi:
@@ -9504,9 +9497,9 @@ struct Editor(Copyable, Movable):
         ``_multi_paste`` distribute the copy back one line per caret."""
         var carets = self._all_carets_asc()
         var out = String("")
-        for i in range(len(carets)):
-            var c = carets[i]
-            if i > 0:
+        for caret_index in range(len(carets)):
+            var c = carets[caret_index]
+            if caret_index > 0:
                 out += String("\n")
             out += Selection(
                 True, False, c.anchor_row, c.anchor_col, c.row, c.col,
@@ -9702,8 +9695,8 @@ struct Editor(Copyable, Movable):
         """The distinct rows holding a caret, top to bottom."""
         var carets = self._all_carets_asc()
         var rows = List[Int]()
-        for i in range(len(carets)):
-            var r = carets[i].row
+        for ref caret in carets:
+            var r = caret.row
             if len(rows) == 0 or rows[len(rows) - 1] != r:
                 rows.append(r)
         return rows^
@@ -9716,8 +9709,8 @@ struct Editor(Copyable, Movable):
         line above its own caret — see ``_multi_paste``."""
         var rows = self._caret_rows_asc()
         var out = String("")
-        for i in range(len(rows)):
-            out += self.buffer.line(rows[i]) + String("\n")
+        for ref row in rows:
+            out += self.buffer.line(row) + String("\n")
         return out^
 
     def _cut_caret_lines(mut self):
@@ -9727,10 +9720,10 @@ struct Editor(Copyable, Movable):
         the buffer, like the single-caret cut."""
         var rows = self._caret_rows_asc()
         self._push_undo()
-        var i = len(rows) - 1
-        while i >= 0:
-            self.buffer.delete_rows(rows[i], 1)
-            i -= 1
+        var row_index = len(rows) - 1
+        while row_index >= 0:
+            self.buffer.delete_rows(rows[row_index], 1)
+            row_index -= 1
         if self.buffer.line_count() == 0:
             # Every row (and so every bookmark) is gone.
             self.buffer.lines.append(String(""))
@@ -9810,8 +9803,8 @@ struct Editor(Copyable, Movable):
     def toggle_bookmark(mut self):
         """Toggle the bookmark on every caret's line."""
         var rows = self._caret_rows_asc()
-        for i in range(len(rows)):
-            self.buffer.set_mark(rows[i], not self.buffer.is_marked(rows[i]))
+        for ref row in rows:
+            self.buffer.set_mark(row, not self.buffer.is_marked(row))
 
     def toggle_bookmark_at(mut self, row: Int):
         """Toggle the bookmark on ``row`` (the gutter menu's row, not the
@@ -10153,11 +10146,11 @@ struct Editor(Copyable, Movable):
             var col_start = start_col if r == start_row else 0
             var col_end = end_col if r == end_row else len(lb)
             var new_bytes = List[UInt8]()
-            for i in range(len(lb)):
-                if col_start <= i and i < col_end:
-                    new_bytes.append(swap_ascii_case(lb[i]))
+            for offset in range(len(lb)):
+                if col_start <= offset and offset < col_end:
+                    new_bytes.append(swap_ascii_case(lb[offset]))
                 else:
-                    new_bytes.append(lb[i])
+                    new_bytes.append(lb[offset])
             self.buffer.lines[r] = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=new_bytes.unsafe_ptr(), length=len(new_bytes))))
         # ``toggle_case`` edits ``start_row..er`` in place; ``start_row`` is the
         # lowest changed row, ``end_row`` the high-water mark that keeps the
@@ -10189,8 +10182,8 @@ struct Editor(Copyable, Movable):
             rows.append(self.buffer.line(r))
         var order = sorted_order_ci(rows)
         var changed = False
-        for i in range(len(rows)):
-            if rows[order[i]] != rows[i]:
+        for row_index in range(len(rows)):
+            if rows[order[row_index]] != rows[row_index]:
                 changed = True
                 break
         if not changed:
@@ -10198,11 +10191,11 @@ struct Editor(Copyable, Movable):
         self._push_undo()
         # A bookmark goes with its line's text
         var marked = List[Bool](capacity=len(rows))
-        for i in range(len(rows)):
-            marked.append(self.buffer.is_marked(start_row + i))
-        for i in range(len(order)):
-            self.buffer.lines[start_row + i] = rows[order[i]]
-            self.buffer.set_mark(start_row + i, marked[order[i]])
+        for row_index in range(len(rows)):
+            marked.append(self.buffer.is_marked(start_row + row_index))
+        for rank in range(len(order)):
+            self.buffer.lines[start_row + rank] = rows[order[rank]]
+            self.buffer.set_mark(start_row + rank, marked[order[rank]])
         self.move_to(start_row, 0, False)
         if ends_at_next_row:
             self.move_to(end_row + 1, 0, True)
@@ -10241,15 +10234,15 @@ struct Editor(Copyable, Movable):
         if self._longest_w >= 0:
             return self._longest_w
         var m = 0
-        for i in range(self.buffer.line_count()):
-            var n = text_cells(self.buffer.line(i))
+        for row in range(self.buffer.line_count()):
+            var n = text_cells(self.buffer.line(row))
             if n > m: m = n
         # Inline-diff removed (phantom) rows scroll with the code, so a
         # removed line wider than every current one must widen the range
         # too, or its end could never be scrolled into view.
         if self.diff_active:
-            for i in range(len(self.diff_phantom_text)):
-                var n = text_cells(self.diff_phantom_text[i])
+            for ref phantom_line in self.diff_phantom_text:
+                var n = text_cells(phantom_line)
                 if n > m: m = n
         return m
 
@@ -10788,13 +10781,13 @@ struct Editor(Copyable, Movable):
         var n = len(segs)
         if n == 0:
             return 0
-        for i in range(n):
-            if col < segs[i].byte_start:
+        for segment_index in range(n):
+            if col < segs[segment_index].byte_start:
                 continue
-            if col < segs[i].byte_end:
-                return i
-            if i + 1 >= n:
-                return i
+            if col < segs[segment_index].byte_end:
+                return segment_index
+            if segment_index + 1 >= n:
+                return segment_index
             # col >= byte_end and not last: belongs to a later segment.
         return n - 1
 
@@ -11028,14 +11021,14 @@ struct Editor(Copyable, Movable):
         # paints with, or the scrollbar/wheel range desyncs from what's on
         # screen.
         var rows = 0
-        var i = n_lines - 1
-        while i >= 0:
-            var line_rows = self._line_visual_rows(i, content_w)
+        var first_row = n_lines - 1
+        while first_row >= 0:
+            var line_rows = self._line_visual_rows(first_row, content_w)
             if rows + line_rows > content_h:
                 break
             rows += line_rows
-            i -= 1
-        var ms = i + 1
+            first_row -= 1
+        var ms = first_row + 1
         if ms < 0:
             ms = 0
         if ms > n_lines - 1:
@@ -11068,8 +11061,8 @@ struct Editor(Copyable, Movable):
         self._vis_prefix = List[Int32](capacity=n + 1)
         self._vis_prefix.append(0)
         var total = 0
-        for i in range(n):
-            total += self._line_visual_rows(i, w)
+        for row in range(n):
+            total += self._line_visual_rows(row, w)
             self._vis_prefix.append(Int32(total))
         self._vis_w = w
         self._vis_mode = self.wrap_mode
@@ -11580,17 +11573,17 @@ def _smart_string_around(
     """
     var bytes = line.as_bytes()
     var n = len(bytes)
-    var i = start_col - 1
-    while i >= 0:
-        if _is_string_quote(Int(bytes[i])):
-            var qb = Int(bytes[i])
+    var offset = start_col - 1
+    while offset >= 0:
+        if _is_string_quote(Int(bytes[offset])):
+            var qb = Int(bytes[offset])
             var j = end_col
             while j < n:
                 if Int(bytes[j]) == qb:
-                    return Optional[Tuple[Int, Int]]((i, j))
+                    return Optional[Tuple[Int, Int]]((offset, j))
                 j += 1
             return Optional[Tuple[Int, Int]]()
-        i -= 1
+        offset -= 1
     return Optional[Tuple[Int, Int]]()
 
 

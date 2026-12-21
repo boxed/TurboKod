@@ -77,35 +77,35 @@ def parse_float(text: String) -> Optional[Float64]:
     this to validate a typed channel value before committing it."""
     var bytes = text.as_bytes()
     var n = len(bytes)
-    var i = 0
+    var offset = 0
     # Leading whitespace.
-    while i < n and (Int(bytes[i]) == 0x20 or Int(bytes[i]) == 0x09):
-        i += 1
-    if i >= n:
+    while offset < n and (Int(bytes[offset]) == 0x20 or Int(bytes[offset]) == 0x09):
+        offset += 1
+    if offset >= n:
         return Optional[Float64]()
     var neg = False
-    if Int(bytes[i]) == ord("-") or Int(bytes[i]) == ord("+"):
-        neg = Int(bytes[i]) == ord("-")
-        i += 1
+    if Int(bytes[offset]) == ord("-") or Int(bytes[offset]) == ord("+"):
+        neg = Int(bytes[offset]) == ord("-")
+        offset += 1
     var int_part = 0.0
     var saw_digit = False
-    while i < n and ord("0") <= Int(bytes[i]) and Int(bytes[i]) <= ord("9"):
-        int_part = int_part * 10.0 + Float64(Int(bytes[i]) - ord("0"))
+    while offset < n and ord("0") <= Int(bytes[offset]) and Int(bytes[offset]) <= ord("9"):
+        int_part = int_part * 10.0 + Float64(Int(bytes[offset]) - ord("0"))
         saw_digit = True
-        i += 1
+        offset += 1
     var frac_part = 0.0
-    if i < n and Int(bytes[i]) == ord("."):
-        i += 1
+    if offset < n and Int(bytes[offset]) == ord("."):
+        offset += 1
         var scale = 1.0
-        while i < n and ord("0") <= Int(bytes[i]) and Int(bytes[i]) <= ord("9"):
+        while offset < n and ord("0") <= Int(bytes[offset]) and Int(bytes[offset]) <= ord("9"):
             scale *= 10.0
-            frac_part += Float64(Int(bytes[i]) - ord("0")) / scale
+            frac_part += Float64(Int(bytes[offset]) - ord("0")) / scale
             saw_digit = True
-            i += 1
+            offset += 1
     # Trailing whitespace, then must be at end.
-    while i < n and (Int(bytes[i]) == 0x20 or Int(bytes[i]) == 0x09):
-        i += 1
-    if i != n or not saw_digit:
+    while offset < n and (Int(bytes[offset]) == 0x20 or Int(bytes[offset]) == 0x09):
+        offset += 1
+    if offset != n or not saw_digit:
         return Optional[Float64]()
     var val = int_part + frac_part
     if neg:

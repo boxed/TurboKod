@@ -25,9 +25,9 @@ def catalog_by_language[T: LanguageKeyed](
     id)."""
     if len(language_id.as_bytes()) == 0:
         return -1
-    for i in range(len(specs)):
-        if specs[i].catalog_language() == language_id:
-            return i
+    for spec_index in range(len(specs)):
+        if specs[spec_index].catalog_language() == language_id:
+            return spec_index
     return -1
 
 
@@ -39,7 +39,7 @@ def catalog_by_extension[T: ExtensionKeyed](
     once per file open."""
     if len(ext.as_bytes()) == 0:
         return -1
-    for i in range(len(specs)):
-        if specs[i].catalog_has_extension(ext):
-            return i
+    for spec_index in range(len(specs)):
+        if specs[spec_index].catalog_has_extension(ext):
+            return spec_index
     return -1

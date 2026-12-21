@@ -405,14 +405,14 @@ struct FindSymbol(Movable):
             self._tick_class_rows(rows)
             return
         var added = False
-        for i in range(len(rows)):
+        for ref current_row in rows:
             if len(self.entries) >= _ENTRIES_CAP:
                 # Hit the cap — stop draining and silence the runner
                 # so we don't keep paying for parse work the user
                 # will never see.
                 self.runner.cancel()
                 break
-            var row = rows[i]
+            var row = current_row
             var path = row[0]
             var line_no = row[1]
             var col = row[2]
@@ -455,9 +455,9 @@ struct FindSymbol(Movable):
             prev_selected_name = self.entries[self.selected].name
         _sort_entries_ranked(self.entries, _query_member(self.query.text))
         if len(prev_selected_name.as_bytes()) > 0:
-            for i in range(len(self.entries)):
-                if self.entries[i].name == prev_selected_name:
-                    self.selected = i
+            for entry_index in range(len(self.entries)):
+                if self.entries[entry_index].name == prev_selected_name:
+                    self.selected = entry_index
                     return
         self.selected = 0
 
@@ -474,9 +474,9 @@ struct FindSymbol(Movable):
         var cls = _last_segment(qualifier)
         var member = _query_member(self.query.text)
         var added = False
-        for i in range(len(rows)):
-            var path = rows[i][0]
-            var line0 = rows[i][1] - 1
+        for ref row in rows:
+            var path = row[0]
+            var line0 = row[1] - 1
             var text: String
             try:
                 text = read_file(path)
@@ -549,8 +549,8 @@ struct FindSymbol(Movable):
         self.entries = hits^
         self.seen_names = List[String]()
         self.seen_priority = List[Int]()
-        for i in range(len(self.entries)):
-            self.seen_names.append(self.entries[i].name)
+        for ref entry in self.entries:
+            self.seen_names.append(entry.name)
             self.seen_priority.append(0)
         _sort_entries_ranked(self.entries, _query_member(self.query.text))
         self.selected = 0
@@ -651,8 +651,8 @@ def _query_has_upper(q: String) -> Bool:
     case-different hits as a second-tier bucket so 'Project'
     doesn't surface 'project' at the top of the list."""
     var b = q.as_bytes()
-    for i in range(len(b)):
-        var c = Int(b[i])
+    for ref byte in b:
+        var c = Int(byte)
         if 0x41 <= c and c <= 0x5A:
             return True
     return False
@@ -697,8 +697,8 @@ def _sort_entries_ranked(
     Stable, so names equal ignoring case keep the order they came in.
     """
     var ranks = List[Int](capacity=len(entries))
-    for i in range(len(entries)):
-        ranks.append(_rank(entries[i].name, query))
+    for ref entry in entries:
+        ranks.append(_rank(entry.name, query))
 
     def before(a: Int, b: Int) {ranks, entries} -> Bool:
         if ranks[a] != ranks[b]:
@@ -711,9 +711,9 @@ def _sort_entries_ranked(
 
 def _list_index_of(haystack: List[String], needle: String) -> Int:
     """Position of ``needle`` in ``haystack``, or -1."""
-    for i in range(len(haystack)):
-        if haystack[i] == needle:
-            return i
+    for candidate_index in range(len(haystack)):
+        if haystack[candidate_index] == needle:
+            return candidate_index
     return -1
 
 
@@ -764,9 +764,9 @@ def sanitize_symbol_query(query: String) -> String:
     """
     var b = query.as_bytes()
     var out = List[UInt8]()
-    for i in range(len(b)):
-        if _is_query_byte(b[i]):
-            out.append(b[i])
+    for ref byte in b:
+        if _is_query_byte(byte):
+            out.append(byte)
     if len(out) == 0:
         return String("")
     return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=out.unsafe_ptr(), length=len(out))))
@@ -778,9 +778,9 @@ def _query_member(q: String) -> String:
     ``has_permission``; a query with no dot is its own member."""
     var b = q.as_bytes()
     var start = 0
-    for i in range(len(b)):
-        if Int(b[i]) == 0x2E:   # '.'
-            start = i + 1
+    for offset in range(len(b)):
+        if Int(b[offset]) == 0x2E:   # '.'
+            start = offset + 1
     return String(StringSpan(unsafe_from_utf8=b[start:len(b)]))
 
 
@@ -796,9 +796,9 @@ def _query_qualifier(q: String) -> String:
     query has no dot."""
     var b = q.as_bytes()
     var last = -1
-    for i in range(len(b)):
-        if Int(b[i]) == 0x2E:   # '.'
-            last = i
+    for offset in range(len(b)):
+        if Int(b[offset]) == 0x2E:   # '.'
+            last = offset
     if last < 0:
         return String("")
     return String(StringSpan(unsafe_from_utf8=b[0:last]))
@@ -839,11 +839,11 @@ def enclosing_container(text: String, line: Int) -> String:
     # Byte offset of each line start up to and including ``line``.
     var starts = List[Int]()
     starts.append(0)
-    var i = 0
-    while i < n and len(starts) <= line:
-        if b[i] == 0x0A:
-            starts.append(i + 1)
-        i += 1
+    var offset = 0
+    while offset < n and len(starts) <= line:
+        if b[offset] == 0x0A:
+            starts.append(offset + 1)
+        offset += 1
     if line < 0 or line >= len(starts):
         return String("")
     var indent = _line_indent(b, starts[line])

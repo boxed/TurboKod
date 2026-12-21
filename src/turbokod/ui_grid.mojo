@@ -93,11 +93,11 @@ struct UIEvent(Copyable, Movable):
 
 def apply_ui_events[D: UIDialog](mut dialog: D, events: List[UIEvent]):
     """Give ``dialog`` the user's edits and actions, in order."""
-    for i in range(len(events)):
-        if events[i].is_action:
-            dialog.ui_act(events[i].key)
+    for ref event in events:
+        if event.is_action:
+            dialog.ui_act(event.key)
         else:
-            dialog.ui_set(events[i].key, events[i].value)
+            dialog.ui_set(event.key, event.value)
 
 
 def ui_set(var key: String, var value: String) -> UIEvent:
@@ -177,8 +177,8 @@ def _measure(n: UINode) -> Tuple[Int, Int]:
         return (display_columns(n.text) + 6, 1)
     if k == UI_CHOICE:
         var w = _CHOICE_MIN_W
-        for i in range(len(n.options)):
-            w = max(w, display_columns(n.options[i]) + 4)
+        for ref option in n.options:
+            w = max(w, display_columns(option) + 4)
         return (w, 1)
     if k == UI_BUTTON:
         return (ShadowButton(_button_label(n), 0, 0).total_width(), 2)
@@ -195,8 +195,8 @@ def _measure(n: UINode) -> Tuple[Int, Int]:
     if k == UI_TABLE:
         var widths = _column_widths(n)
         var w = 2
-        for i in range(len(widths)):
-            w += widths[i] + (2 if i > 0 else 0)
+        for width_index in range(len(widths)):
+            w += widths[width_index] + (2 if width_index > 0 else 0)
         return (max(_TABLE_MIN_W, min(w, 90)), max(n.height, 3) + 1)
     if k == UI_ROW:
         var c = _measure(n.children[0])
@@ -205,20 +205,20 @@ def _measure(n: UINode) -> Tuple[Int, Int]:
         var label_w = 0
         var control_w = 0
         var h = 0
-        for i in range(len(n.children)):
-            label_w = max(label_w, display_columns(_form_label(n.children[i].text)))
-            var c = _measure(n.children[i].children[0])
+        for child_index in range(len(n.children)):
+            label_w = max(label_w, display_columns(_form_label(n.children[child_index].text)))
+            var c = _measure(n.children[child_index].children[0])
             control_w = max(control_w, c[0])
-            h += c[1] + _form_gap(n, i)
+            h += c[1] + _form_gap(n, child_index)
         return (label_w + _LABEL_GAP + control_w, h)
     if k == UI_VSTACK:
         var w = 0
         var h = 0
         var shown = 0
-        for i in range(len(n.children)):
-            var c = _measure(n.children[i])
+        for ref child in n.children:
+            var c = _measure(child)
             w = max(w, c[0])
-            if _takes_no_room(n.children[i]):
+            if _takes_no_room(child):
                 continue
             if shown > 0:
                 h += n.number
@@ -228,9 +228,9 @@ def _measure(n: UINode) -> Tuple[Int, Int]:
     if k == UI_HSTACK:
         var w = 0
         var h = 0
-        for i in range(len(n.children)):
-            var c = _measure(n.children[i])
-            if i > 0:
+        for child_index in range(len(n.children)):
+            var c = _measure(n.children[child_index])
+            if child_index > 0:
                 w += n.number
             w += c[0]
             h = max(h, c[1])
@@ -239,9 +239,9 @@ def _measure(n: UINode) -> Tuple[Int, Int]:
         var header = 0
         var w = 0
         var h = 0
-        for i in range(len(n.children)):
-            header += display_columns(n.children[i].text) + 3
-            var c = _measure(n.children[i])
+        for ref child in n.children:
+            header += display_columns(child.text) + 3
+            var c = _measure(child)
             w = max(w, c[0])
             h = max(h, c[1])
         return (max(header, w), h + 2)
@@ -278,14 +278,14 @@ def _ends_with_buttons(n: UINode) -> Bool:
     if n.kind == UI_BUTTON:
         return True
     if n.kind == UI_HSTACK:
-        for i in range(len(n.children)):
-            if _ends_with_buttons(n.children[i]):
+        for ref child in n.children:
+            if _ends_with_buttons(child):
                 return True
         return False
     if n.kind == UI_VSTACK or n.kind == UI_DIALOG:
-        for i in range(len(n.children) - 1, -1, -1):
-            if n.children[i].kind != UI_SPACER:
-                return _ends_with_buttons(n.children[i])
+        for child_index in range(len(n.children) - 1, -1, -1):
+            if n.children[child_index].kind != UI_SPACER:
+                return _ends_with_buttons(n.children[child_index])
     return False
 
 
@@ -310,12 +310,12 @@ def _browse_seed(path: String) -> String:
     """Where Browse starts: the directory of the path already typed, else
     the root."""
     var b = path.as_bytes()
-    var i = len(b) - 1
-    while i >= 0 and b[i] != 0x2F:
-        i -= 1
-    if i <= 0:
+    var offset = len(b) - 1
+    while offset >= 0 and b[offset] != 0x2F:
+        offset -= 1
+    if offset <= 0:
         return String("/")
-    return String(StringSpan(unsafe_from_utf8=b[:i]))
+    return String(StringSpan(unsafe_from_utf8=b[:offset]))
 
 
 def _form_gap(n: UINode, i: Int) -> Int:
@@ -352,13 +352,13 @@ def _arrange(n: UINode, r: Rect, mut out: List[_Placed]):
         var used = 0
         var spacers = 0
         var shown = 0
-        for i in range(len(n.children)):
-            var c = _measure(n.children[i])
+        for ref child in n.children:
+            var c = _measure(child)
             heights.append(c[1])
-            if n.children[i].kind == UI_SPACER:
+            if child.kind == UI_SPACER:
                 spacers += 1
                 continue
-            if _takes_no_room(n.children[i]):
+            if _takes_no_room(child):
                 continue
             if shown > 0:
                 used += n.number
@@ -369,13 +369,13 @@ def _arrange(n: UINode, r: Rect, mut out: List[_Placed]):
         # that can show more rows) — which is also what gives rows back
         # when the screen is too short for the whole dialog.
         if spacers == 0 or spare < 0:
-            for i in range(len(n.children) - 1, -1, -1):
-                if n.children[i].kind == UI_TABLE or (
-                    n.children[i].kind == UI_TABS
-                ) or n.children[i].kind == UI_LIST:
-                    var h = max(heights[i] + spare, 2)
-                    spare -= h - heights[i]
-                    heights[i] = h
+            for child_index in range(len(n.children) - 1, -1, -1):
+                if n.children[child_index].kind == UI_TABLE or (
+                    n.children[child_index].kind == UI_TABS
+                ) or n.children[child_index].kind == UI_LIST:
+                    var h = max(heights[child_index] + spare, 2)
+                    spare -= h - heights[child_index]
+                    heights[child_index] = h
                     break
         # Still too short: close up the gaps between children.
         var gap = n.number
@@ -385,59 +385,59 @@ def _arrange(n: UINode, r: Rect, mut out: List[_Placed]):
         spare = max(spare, 0)
         var y = r.a.y
         shown = 0
-        for i in range(len(n.children)):
-            var h = heights[i]
-            if n.children[i].kind == UI_SPACER:
+        for child_index in range(len(n.children)):
+            var h = heights[child_index]
+            if n.children[child_index].kind == UI_SPACER:
                 h = spare // spacers if spacers > 0 else 0
-            elif _takes_no_room(n.children[i]):
+            elif _takes_no_room(n.children[child_index]):
                 h = 0
             elif shown > 0:
                 y += gap
-            if not _takes_no_room(n.children[i]):
+            if not _takes_no_room(n.children[child_index]):
                 shown += 1
-            _arrange(n.children[i], Rect(r.a.x, y, r.b.x, min(y + h, r.b.y)), out)
+            _arrange(n.children[child_index], Rect(r.a.x, y, r.b.x, min(y + h, r.b.y)), out)
             y += h
         return
     if k == UI_HSTACK:
         var widths = List[Int]()
         var used = 0
         var stretchers = 0
-        for i in range(len(n.children)):
-            var c = _measure(n.children[i])
+        for child_index in range(len(n.children)):
+            var c = _measure(n.children[child_index])
             widths.append(c[0])
-            used += c[0] + (n.number if i > 0 else 0)
-            if _stretches(n.children[i]):
+            used += c[0] + (n.number if child_index > 0 else 0)
+            if _stretches(n.children[child_index]):
                 stretchers += 1
         var spare = max(0, r.width() - used)
         var x = r.a.x
         if stretchers > 0:
             var share = spare // stretchers
-            for i in range(len(n.children)):
-                if _stretches(n.children[i]):
-                    widths[i] += share
+            for child_index in range(len(n.children)):
+                if _stretches(n.children[child_index]):
+                    widths[child_index] += share
         elif n.has(UI_CENTER):
             x += spare // 2
-        for i in range(len(n.children)):
-            if i > 0:
+        for child_index in range(len(n.children)):
+            if child_index > 0:
                 x += n.number
-            var c = _measure(n.children[i])
+            var c = _measure(n.children[child_index])
             _arrange(
-                n.children[i], Rect(x, r.a.y, min(x + widths[i], r.b.x), r.a.y + c[1]),
+                n.children[child_index], Rect(x, r.a.y, min(x + widths[child_index], r.b.x), r.a.y + c[1]),
                 out,
             )
-            x += widths[i]
+            x += widths[child_index]
         return
     if k == UI_FORM:
         var label_w = 0
-        for i in range(len(n.children)):
-            label_w = max(label_w, display_columns(_form_label(n.children[i].text)))
+        for ref child in n.children:
+            label_w = max(label_w, display_columns(_form_label(child.text)))
         # The gaps between rows go first when the screen is short.
         var spaced = _measure(n)[1] <= r.height()
         var y = r.a.y
-        for i in range(len(n.children)):
+        for child_index in range(len(n.children)):
             if spaced:
-                y += _form_gap(n, i)
-            ref row = n.children[i]
+                y += _form_gap(n, child_index)
+            ref row = n.children[child_index]
             var c = _measure(row.children[0])
             # Right-aligned label, controls sharing one left edge.
             var lab = UINode(UI_LABEL)
@@ -565,13 +565,13 @@ struct GridForm(Movable):
     # --- widget state, keyed by node key ------------------------------
 
     def _field(mut self, n: UINode) -> Int:
-        for i in range(len(self._field_keys)):
-            if self._field_keys[i] == n.key:
+        for field_key_index in range(len(self._field_keys)):
+            if self._field_keys[field_key_index] == n.key:
                 # The dialog's value wins unless the user is editing it
                 # here (then this field *is* the source of the edits).
-                if self._fields[i].text != n.value and n.key != self.focus_key:
-                    self._fields[i].set_text(n.value)
-                return i
+                if self._fields[field_key_index].text != n.value and n.key != self.focus_key:
+                    self._fields[field_key_index].set_text(n.value)
+                return field_key_index
         var f = TextField()
         f.set_text(n.value)
         self._field_keys.append(n.key)
@@ -579,23 +579,23 @@ struct GridForm(Movable):
         return len(self._fields) - 1
 
     def _drop(mut self, n: UINode) -> Int:
-        for i in range(len(self._drop_keys)):
-            if self._drop_keys[i] == n.key:
-                if self._drops[i].options != n.options:
-                    self._drops[i] = Dropdown(n.options.copy(), n.number)
-                elif not self._drops[i].is_open:
-                    self._drops[i].index = n.number
-                return i
+        for drop_key_index in range(len(self._drop_keys)):
+            if self._drop_keys[drop_key_index] == n.key:
+                if self._drops[drop_key_index].options != n.options:
+                    self._drops[drop_key_index] = Dropdown(n.options.copy(), n.number)
+                elif not self._drops[drop_key_index].is_open:
+                    self._drops[drop_key_index].index = n.number
+                return drop_key_index
         self._drop_keys.append(n.key)
         self._drops.append(Dropdown(n.options.copy(), n.number))
         return len(self._drops) - 1
 
     def _table_list(mut self, n: UINode) -> Int:
-        for i in range(len(self._list_keys)):
-            if self._list_keys[i] == n.key:
-                if self._lists[i].selected != n.number:
-                    self._lists[i].set_selected(n.number)
-                return i
+        for list_key_index in range(len(self._list_keys)):
+            if self._list_keys[list_key_index] == n.key:
+                if self._lists[list_key_index].selected != n.number:
+                    self._lists[list_key_index].set_selected(n.number)
+                return list_key_index
         var lb = ListBox(False)
         lb.set_selected(n.number)
         self._list_keys.append(n.key)
@@ -609,21 +609,21 @@ struct GridForm(Movable):
         """A ``UI_LIST``'s ``ListBox``: its scroll and its selection,
         synced from the dialog's (a code view has none)."""
         var code = n.has(UI_CODE)
-        for i in range(len(self._list_keys)):
-            if self._list_keys[i] == n.key:
-                if not code and self._selection_of(n, i) != n.text:
-                    self._select(i, n)
-                return i
+        for list_key_index in range(len(self._list_keys)):
+            if self._list_keys[list_key_index] == n.key:
+                if not code and self._selection_of(n, list_key_index) != n.text:
+                    self._select(list_key_index, n)
+                return list_key_index
         var lb = ListBox(n.has(UI_MULTI))
         self._list_keys.append(n.key)
         self._lists.append(lb^)
         self._list_marks.append(-1)
-        var i = len(self._lists) - 1
+        var list_index = len(self._lists) - 1
         if code:
-            self._lists[i].set_selected(-1)
+            self._lists[list_index].set_selected(-1)
         else:
-            self._select(i, n)
-        return i
+            self._select(list_index, n)
+        return list_index
 
     def _selection_of(self, n: UINode, i: Int) -> String:
         """List ``i``'s selection as its value (``ui_list_selection``)."""
@@ -641,12 +641,12 @@ struct GridForm(Movable):
         self._lists[i].set_selection(ui_list_selected(n.text), row, anchor, n.count)
 
     def _button(mut self, n: UINode, r: Rect) -> Int:
-        for i in range(len(self._button_keys)):
-            if self._button_keys[i] == n.key:
-                if self._buttons[i].label != _button_label(n):
-                    self._buttons[i] = ShadowButton(_button_label(n), 0, 0)
-                self._buttons[i].move_to(r.a.x, r.a.y)
-                return i
+        for button_key_index in range(len(self._button_keys)):
+            if self._button_keys[button_key_index] == n.key:
+                if self._buttons[button_key_index].label != _button_label(n):
+                    self._buttons[button_key_index] = ShadowButton(_button_label(n), 0, 0)
+                self._buttons[button_key_index].move_to(r.a.x, r.a.y)
+                return button_key_index
         var b = ShadowButton(_button_label(n), 0, 0)
         b.move_to(r.a.x, r.a.y)
         self._button_keys.append(n.key)
@@ -677,8 +677,7 @@ struct GridForm(Movable):
         # (a list node carries all its rows) — on every paint and event.
         var placed = List[_Placed]()
         swap(placed, self._placed)
-        for i in range(len(placed)):
-            ref p = placed[i]
+        for ref p in placed:
             if p.node.kind == UI_TEXT:
                 _ = self._field(p.node)
             elif p.node.kind == UI_CHOICE:
@@ -693,27 +692,27 @@ struct GridForm(Movable):
         # Keep focus on something focusable that still exists.
         var keep = False
         var first = String("")
-        for i in range(len(self._placed)):
-            if _is_focusable(self._placed[i].node):
+        for ref placed_node in self._placed:
+            if _is_focusable(placed_node.node):
                 if len(first.as_bytes()) == 0:
-                    first = self._placed[i].node.key
-                if self._placed[i].node.key == self.focus_key:
+                    first = placed_node.node.key
+                if placed_node.node.key == self.focus_key:
                     keep = True
         if not keep:
             self.focus_key = first
             # A field that takes the focus this way (the dialog opening)
             # starts fully selected, so typing replaces the seeded text.
-            for i in range(len(self._field_keys)):
-                if self._field_keys[i] == first:
-                    self._fields[i].select_all()
+            for field_key_index in range(len(self._field_keys)):
+                if self._field_keys[field_key_index] == first:
+                    self._fields[field_key_index].select_all()
 
     def frame(self) -> Rect:
         return self._frame
 
     def dragging(self) -> Bool:
         """A list in the form has the mouse until the button comes up."""
-        for i in range(len(self._lists)):
-            if self._lists[i].dragging():
+        for ref list in self._lists:
+            if list.dragging():
                 return True
         return False
 
@@ -743,8 +742,7 @@ struct GridForm(Movable):
         # Lent out of ``self`` for the walk, as in ``_layout``.
         var placed = List[_Placed]()
         swap(placed, self._placed)
-        for i in range(len(placed)):
-            ref p = placed[i]
+        for ref p in placed:
             var focused = active and p.node.key == self.focus_key \
                 and _is_focusable(p.node)
             var k = p.node.kind
@@ -846,17 +844,17 @@ struct GridForm(Movable):
         # Labels for the visible rows only, from the scroll offset.
         var first = self._lists[li].prepare(body, len(n.rows))
         var labels = List[String]()
-        for i in range(first, min(first + body.height(), len(n.rows))):
+        for row_index in range(first, min(first + body.height(), len(n.rows))):
             var line = String("")
-            for c in range(len(n.rows[i])):
-                var cell = n.rows[i][c]
+            for c in range(len(n.rows[row_index])):
+                var cell = n.rows[row_index][c]
                 if n.has(UI_CHECKABLE) and c == 0:
                     cell = String("[x]") if cell == String("1") else String("[ ]")
                 var w = widths[c] if c < len(widths) else 0
-                if c + 1 < len(n.rows[i]):
+                if c + 1 < len(n.rows[row_index]):
                     cell = _fit(cell, w)
                 line += cell
-                if c + 1 < len(n.rows[i]):
+                if c + 1 < len(n.rows[row_index]):
                     line += String(" ") * (max(0, w - display_columns(cell)) + 2)
             labels.append(line^)
         self._lists[li].paint_rows(canvas, body, labels, focused, Attr(BLACK, CYAN))
@@ -876,14 +874,14 @@ struct GridForm(Movable):
         # but leaving room for the detail.
         var w0 = 0
         if not code:
-            for i in range(len(n.rows)):
-                if len(n.rows[i]) > 0:
-                    w0 = max(w0, display_columns(n.rows[i][0]))
+            for ref row in n.rows:
+                if len(row) > 0:
+                    w0 = max(w0, display_columns(row[0]))
             w0 = min(w0, max(r.width() // 2, 20))
         var labels = List[String]()
         var end = min(first + r.height(), n.count)
-        for i in range(first, end):
-            var j = i - n.first
+        for row in range(first, end):
+            var j = row - n.first
             if j < 0 or j >= len(n.rows):
                 labels.append(String(""))
                 continue
@@ -894,19 +892,19 @@ struct GridForm(Movable):
         if ScrollBarArea.overflows(r, n.count):
             clip = Rect(r.a.x, r.a.y, r.b.x - canvas.scroll_bar_cells, r.b.y)
         var painter = Painter(clip)
-        for i in range(first, end):
-            var j = i - n.first
+        for label_index in range(first, end):
+            var j = label_index - n.first
             if j < 0 or j >= len(n.rows):
                 continue
-            var y = r.a.y + (i - first)
-            var sel = not code and self._lists[li].is_selected(i)
+            var y = r.a.y + (label_index - first)
+            var sel = not code and self._lists[li].is_selected(label_index)
             var row_attr = body_attr
             if sel:
                 row_attr = Attr(WHITE, BLUE) if focused else Attr(BLACK, GREEN)
-            elif code and i == n.number:
+            elif code and label_index == n.number:
                 row_attr = Attr(BLACK, CYAN)
                 painter.fill(canvas, Rect(r.a.x, y, r.b.x, y + 1), String(" "), row_attr)
-                _ = painter.put_text(canvas, Point(r.a.x + 1, y), labels[i - first], row_attr)
+                _ = painter.put_text(canvas, Point(r.a.x + 1, y), labels[label_index - first], row_attr)
             ref cells = n.rows[j]
             if not code and len(cells) > 1 and not sel:
                 _ = painter.put_text(
@@ -915,7 +913,7 @@ struct GridForm(Movable):
                 )
             for s in range(len(n.spans)):
                 ref sp = n.spans[s]
-                if sp.row != i or sp.col >= len(cells) or sp.col > 1:
+                if sp.row != label_index or sp.col >= len(cells) or sp.col > 1:
                     continue
                 var text = cells[sp.col]
                 var b = text.as_bytes()
@@ -967,17 +965,17 @@ struct GridForm(Movable):
     def _nav_list_index(self) -> Int:
         """The placed list a ``UI_NAV`` field drives: the first one that
         isn't a code view."""
-        for i in range(len(self._placed)):
-            ref n = self._placed[i].node
+        for placed_node_index in range(len(self._placed)):
+            ref n = self._placed[placed_node_index].node
             if n.kind == UI_LIST and not n.has(UI_CODE):
-                return i
+                return placed_node_index
         return -1
 
     def _tab_spans(self, n: UINode, r: Rect) -> List[Tuple[Int, Int]]:
         var out = List[Tuple[Int, Int]]()
         var x = r.a.x
-        for i in range(len(n.children)):
-            var w = display_columns(n.children[i].text) + 2
+        for ref child in n.children:
+            var w = display_columns(child.text) + 2
             out.append((x, x + w))
             x += w + 1
         return out^
@@ -985,29 +983,29 @@ struct GridForm(Movable):
     def _paint_tabs(self, mut canvas: Canvas, n: UINode, r: Rect, focused: Bool):
         var painter = Painter(r)
         var spans = self._tab_spans(n, r)
-        for i in range(len(n.children)):
+        for child_index in range(len(n.children)):
             var attr = Attr(BLACK, LIGHT_GRAY)
-            if i == n.number:
+            if child_index == n.number:
                 attr = Attr(BLACK, GREEN) if focused else Attr(WHITE, BLUE)
             _ = painter.put_text(
-                canvas, Point(spans[i][0], r.a.y),
-                String(" ") + n.children[i].text + String(" "), attr,
+                canvas, Point(spans[child_index][0], r.a.y),
+                String(" ") + n.children[child_index].text + String(" "), attr,
             )
 
     # --- input ---------------------------------------------------------
 
     def _focusables(self) -> List[String]:
         var out = List[String]()
-        for i in range(len(self._placed)):
-            if _is_focusable(self._placed[i].node):
-                out.append(self._placed[i].node.key)
+        for ref placed_node in self._placed:
+            if _is_focusable(placed_node.node):
+                out.append(placed_node.node.key)
         return out^
 
     def _focused(self) -> Int:
-        for i in range(len(self._placed)):
-            if self._placed[i].node.key == self.focus_key \
-                    and _is_focusable(self._placed[i].node):
-                return i
+        for placed_node_index in range(len(self._placed)):
+            if self._placed[placed_node_index].node.key == self.focus_key \
+                    and _is_focusable(self._placed[placed_node_index].node):
+                return placed_node_index
         return -1
 
     def _cycle(mut self, backward: Bool):
@@ -1016,19 +1014,19 @@ struct GridForm(Movable):
         if len(keys) == 0:
             return
         var at = 0
-        for i in range(len(keys)):
-            if keys[i] == self.focus_key:
-                at = i
+        for key_index in range(len(keys)):
+            if keys[key_index] == self.focus_key:
+                at = key_index
         at = (at + len(keys) - 1) % len(keys) if backward else (at + 1) % len(keys)
         self.focus_key = keys[at]
 
     def _close_drop(mut self):
-        for i in range(len(self._drops)):
-            self._drops[i].close()
+        for ref drop in self._drops:
+            drop.close()
 
     def _default_action(self) -> String:
-        for i in range(len(self._placed)):
-            ref n = self._placed[i].node
+        for ref placed_node in self._placed:
+            ref n = placed_node.node
             if n.kind == UI_BUTTON and n.has(UI_DEFAULT) and n.enabled():
                 return n.key
         return String("")
@@ -1053,24 +1051,24 @@ struct GridForm(Movable):
             return out^
         # Where each list's view starts, to report the ones that move.
         var tops = List[Int]()
-        for i in range(len(self._lists)):
-            tops.append(self._lists[i].scroll())
+        for ref list in self._lists:
+            tops.append(list.scroll())
         if event.kind == EVENT_KEY:
             self._key(event, out)
         elif event.kind == EVENT_MOUSE:
             self._mouse(event, out)
-        for i in range(min(len(tops), len(self._lists))):
-            if self._lists[i].scroll() != tops[i]:
+        for list_index in range(min(len(tops), len(self._lists))):
+            if self._lists[list_index].scroll() != tops[list_index]:
                 out.append(ui_set(
-                    self._list_keys[i] + String("@top"), String(self._lists[i].scroll()),
+                    self._list_keys[list_index] + String("@top"), String(self._lists[list_index].scroll()),
                 ))
         # A Browse button is the grid's own business: open the file dialog
         # at the field's directory.
         var kept = List[UIEvent]()
-        for i in range(len(out)):
-            if out[i].is_action and out[i].key.startswith(_BROWSE_PREFIX):
+        for ref current_event in out:
+            if current_event.is_action and current_event.key.startswith(_BROWSE_PREFIX):
                 var key = String(StringSpan(
-                    unsafe_from_utf8=out[i].key.as_bytes()[len(String(_BROWSE_PREFIX).as_bytes()):]
+                    unsafe_from_utf8=current_event.key.as_bytes()[len(String(_BROWSE_PREFIX).as_bytes()):]
                 ))
                 var seed = String("")
                 for j in range(len(self._placed)):
@@ -1079,22 +1077,22 @@ struct GridForm(Movable):
                 self._browse_key = key
                 self._file_dialog.open(_browse_seed(seed))
             else:
-                kept.append(out[i].copy())
+                kept.append(current_event.copy())
         return kept^
 
     def _key(mut self, event: Event, mut out: List[UIEvent]):
         var k = event.key
         var fi = self._focused()
         # An open pop-up takes the keys first.
-        for i in range(len(self._drops)):
-            if self._drops[i].is_open:
+        for drop_index in range(len(self._drops)):
+            if self._drops[drop_index].is_open:
                 if k == KEY_ESC:
-                    self._drops[i].close()
+                    self._drops[drop_index].close()
                     return
-                var before = self._drops[i].index
-                _ = self._drops[i].handle_key(event)
-                if self._drops[i].index != before or not self._drops[i].is_open:
-                    out.append(ui_set(self._drop_keys[i], String(self._drops[i].index)))
+                var before = self._drops[drop_index].index
+                _ = self._drops[drop_index].handle_key(event)
+                if self._drops[drop_index].index != before or not self._drops[drop_index].is_open:
+                    out.append(ui_set(self._drop_keys[drop_index], String(self._drops[drop_index].index)))
                 return
         if k == KEY_ESC:
             if not self.embedded:
@@ -1116,8 +1114,8 @@ struct GridForm(Movable):
         if kind != UI_TEXT and (event.mods & (MOD_CTRL | MOD_META | MOD_ALT)) == 0 \
                 and k >= 0x21 and k < 0x7F:
             var ch = k | 0x20 if k >= 0x41 and k <= 0x5A else k
-            for i in range(len(self._placed)):
-                ref b = self._placed[i].node
+            for ref placed_node in self._placed:
+                ref b = placed_node.node
                 if b.kind == UI_BUTTON and b.has(UI_HOTKEY) and b.enabled():
                     var bb = b.text.as_bytes()
                     if len(bb) > 0:
@@ -1145,25 +1143,25 @@ struct GridForm(Movable):
                 if len(d.as_bytes()) > 0:
                     out.append(ui_act(d))
                 return
-            var i = self._field(n)
-            var before = self._fields[i].text
-            _ = self._fields[i].handle_key(event)
-            if self._fields[i].text != before:
-                out.append(ui_set(n.key, self._fields[i].text))
+            var field_index = self._field(n)
+            var before = self._fields[field_index].text
+            _ = self._fields[field_index].handle_key(event)
+            if self._fields[field_index].text != before:
+                out.append(ui_set(n.key, self._fields[field_index].text))
             return
         if kind == UI_CHECK:
             if k == KEY_SPACE or k == KEY_ENTER:
                 out.append(ui_set(n.key, String("0") if n.number != 0 else String("1")))
             return
         if kind == UI_CHOICE:
-            var i = self._drop(n)
+            var drop_index = self._drop(n)
             if k == KEY_ENTER or k == KEY_SPACE:
-                self._drops[i].toggle()
+                self._drops[drop_index].toggle()
                 return
-            var before = self._drops[i].index
-            _ = self._drops[i].handle_key(event)
-            if self._drops[i].index != before:
-                out.append(ui_set(n.key, String(self._drops[i].index)))
+            var before = self._drops[drop_index].index
+            _ = self._drops[drop_index].handle_key(event)
+            if self._drops[drop_index].index != before:
+                out.append(ui_set(n.key, String(self._drops[drop_index].index)))
             return
         if kind == UI_BUTTON:
             if k == KEY_ENTER or k == KEY_SPACE:
@@ -1210,11 +1208,11 @@ struct GridForm(Movable):
                 if hit >= 0 and hit != n.number:
                     out.append(ui_set(n.key, String(hit)))
                 return
-            var i = self._table_list(n)
+            var list_index = self._table_list(n)
             var page = max(self._placed[fi].rect.height() - 2, 1)
-            _ = self._lists[i].handle_nav_key(event, len(n.rows), page)
-            if self._lists[i].selected != n.number:
-                out.append(ui_set(n.key, String(self._lists[i].selected)))
+            _ = self._lists[list_index].handle_nav_key(event, len(n.rows), page)
+            if self._lists[list_index].selected != n.number:
+                out.append(ui_set(n.key, String(self._lists[list_index].selected)))
             return
 
     def _mouse(mut self, event: Event, mut out: List[UIEvent]):
@@ -1222,8 +1220,8 @@ struct GridForm(Movable):
             out.append(ui_act(self._cancel))
             return
         # Buttons track their own press → release.
-        for i in range(len(self._placed)):
-            var p = self._placed[i].copy()
+        for placed_node_index in range(len(self._placed)):
+            var p = self._placed[placed_node_index].copy()
             if p.node.kind != UI_BUTTON or not p.node.enabled():
                 continue
             var bi = self._button(p.node, p.rect)
@@ -1232,8 +1230,8 @@ struct GridForm(Movable):
                 out.append(ui_act(p.node.key))
                 return
         # An open pop-up overlays everything.
-        for i in range(len(self._placed)):
-            var p = self._placed[i].copy()
+        for placed_node_index in range(len(self._placed)):
+            var p = self._placed[placed_node_index].copy()
             if p.node.kind != UI_CHOICE:
                 continue
             var di = self._drop(p.node)
@@ -1246,8 +1244,8 @@ struct GridForm(Movable):
             if hit == DROPDOWN_HIT_POPUP or hit == DROPDOWN_HIT_BODY:
                 return
         # A scroll-bar drag takes every event up to the release.
-        for i in range(len(self._placed)):
-            var p = self._placed[i].copy()
+        for placed_node_index in range(len(self._placed)):
+            var p = self._placed[placed_node_index].copy()
             if p.node.kind != UI_LIST:
                 continue
             var li = self._vlist(p.node)
@@ -1261,12 +1259,12 @@ struct GridForm(Movable):
         var fi = self._focused()
         if event.motion and fi >= 0 and self._placed[fi].node.kind == UI_TEXT:
             var fp = self._placed[fi].copy()
-            var i = self._field(fp.node)
-            _ = self._fields[i].handle_mouse(event, fp.rect)
+            var field_index = self._field(fp.node)
+            _ = self._fields[field_index].handle_mouse(event, fp.rect)
             return
         var press = event.button == MOUSE_BUTTON_LEFT and event.pressed and not event.motion
-        for i in range(len(self._placed) - 1, -1, -1):
-            var p = self._placed[i].copy()
+        for placed_node_index in range(len(self._placed) - 1, -1, -1):
+            var p = self._placed[placed_node_index].copy()
             if not p.rect.contains(event.pos) or not p.node.enabled():
                 continue
             var kind = p.node.kind
@@ -1389,10 +1387,10 @@ def _paint_preview(mut canvas: Canvas, painter: Painter, r: Rect):
     var lines = _preview_lines()
     for y in range(min(len(lines), r.height())):
         var x = r.a.x + 1
-        for i in range(len(lines[y])):
+        for ref line in lines[y]:
             x += painter.put_text(
-                canvas, Point(x, r.a.y + y), lines[y][i][0],
-                Attr(lines[y][i][1], EDITOR_BG),
+                canvas, Point(x, r.a.y + y), line[0],
+                Attr(line[1], EDITOR_BG),
             )
 
 

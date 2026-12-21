@@ -100,8 +100,8 @@ struct GitGutterMenu(Movable):
         """Display columns of the widest thing the popup must fit — the
         Revert label or any old-code line."""
         var w = display_columns(_LABEL_REVERT)
-        for i in range(len(self.req.head_lines)):
-            var lw = display_columns(self.req.head_lines[i])
+        for ref head_line in self.req.head_lines:
+            var lw = display_columns(head_line)
             if lw > w:
                 w = lw
         return w
@@ -168,15 +168,15 @@ struct GitGutterMenu(Movable):
         # the gutter column, matching the diff convention used elsewhere.
         var rem_attr = Attr(WHITE, RED)
         var n = len(self.req.head_lines)
-        for i in range(n):
-            var ry = lay.old_start + i
+        for head_line_index in range(n):
+            var ry = lay.old_start + head_line_index
             painter.fill(
                 canvas, Rect(rect.a.x, ry, rect.b.x, ry + 1),
                 String(" "), rem_attr,
             )
             painter.set(canvas, rect.a.x, ry, Cell(String("-"), rem_attr, 1))
             _ = painter.put_text(
-                canvas, Point(self.req.text_x, ry), self.req.head_lines[i], rem_attr,
+                canvas, Point(self.req.text_x, ry), self.req.head_lines[head_line_index], rem_attr,
             )
         # Header / Revert bar — a green button so it reads as the action.
         var hdr_attr = Attr(BLACK, GREEN)

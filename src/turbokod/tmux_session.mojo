@@ -147,8 +147,7 @@ def _name_part(s: String) -> String:
     ``[A-Za-z0-9_-]`` becomes ``-``."""
     var out = List[UInt8]()
     var b = s.as_bytes()
-    for i in range(len(b)):
-        var c = b[i]
+    for ref c in b:
         var ok = (c >= 0x30 and c <= 0x39) or (c >= 0x41 and c <= 0x5A) \
             or (c >= 0x61 and c <= 0x7A) or c == 0x5F or c == 0x2D
         out.append(c if ok else UInt8(0x2D))
@@ -190,8 +189,8 @@ def _cmd(mut argv: List[String], var words: List[String]):
     """Append one tmux command to a ``;``-separated sequence."""
     if len(argv) > _BASE_ARGC:
         argv.append(String(";"))
-    for i in range(len(words)):
-        argv.append(_literal(words[i]))
+    for ref word in words:
+        argv.append(_literal(word))
 
 
 def _literal(word: String) -> String:
@@ -279,9 +278,9 @@ def tmux_attach_argv(
             nw.append(String("-c"))
             nw.append(cwd)
         var is_run = len(run_target.as_bytes()) > 0
-        for i in range(len(env)):
+        for ref variable in env:
             nw.append(String("-e"))
-            nw.append(env[i])
+            nw.append(variable)
         if is_run:
             nw.append(String("--"))
             nw.append(String("/bin/sh"))
@@ -415,12 +414,12 @@ def _simple(
     var argv = _base_argv(tmux, socket)
     var words = List[String]()
     words.append(verb)
-    for i in range(len(flags)):
-        words.append(flags[i])
+    for ref flag in flags:
+        words.append(flag)
     words.append(String("-t"))
     words.append(_target(name))
-    for i in range(len(trailing)):
-        words.append(trailing[i])
+    for ref trailing_item in trailing:
+        words.append(trailing_item)
     _cmd(argv, words^)
     try:
         _ = capture_command(argv)
@@ -454,8 +453,8 @@ def tmux_session_names() -> List[String]:
     clear of. Empty when no server is running."""
     var out = List[String]()
     var rows = _list_sessions()
-    for i in range(len(rows)):
-        out.append(rows[i].name)
+    for ref row in rows:
+        out.append(row.name)
     return out^
 
 
@@ -470,9 +469,9 @@ def tmux_project_sessions(project: String) -> List[TmuxSessionInfo]:
     if len(project.as_bytes()) == 0:
         return out^
     var rows = _list_sessions()
-    for i in range(len(rows)):
-        if rows[i].info.project == project:
-            out.append(rows[i].info.copy())
+    for ref row in rows:
+        if row.info.project == project:
+            out.append(row.info.copy())
     return out^
 
 
@@ -511,8 +510,8 @@ def _list_sessions() -> List[_SessionRow]:
     except:
         return out^
     var lines = res.split("\n")
-    for i in range(len(lines)):
-        var fields = String(lines[i]).split("\t")
+    for ref line in lines:
+        var fields = String(line).split("\t")
         if len(fields) < 8:
             continue
         var name = String(fields[0])
@@ -553,21 +552,21 @@ def _unescape(s: String) -> String:
     var n = len(b)
     var out = String()
     var start = 0
-    var i = 0
-    while i + 1 < n:
-        var c = b[i + 1]
-        if b[i] != 0x5C or (c != 0x6E and c != 0x74 and c != 0x5C):
-            i += 1
+    var offset = 0
+    while offset + 1 < n:
+        var c = b[offset + 1]
+        if b[offset] != 0x5C or (c != 0x6E and c != 0x74 and c != 0x5C):
+            offset += 1
             continue
-        out += String(s[byte=start:i])
+        out += String(s[byte=start:offset])
         if c == 0x6E:
             out += String("\n")
         elif c == 0x74:
             out += String("\t")
         else:
             out += String("\\")
-        i += 2
-        start = i
+        offset += 2
+        start = offset
     if start == 0:
         return s
     out += String(s[byte=start:n])

@@ -122,15 +122,14 @@ struct SelectionHistory(Movable):
         off the pane. Truncation to the pane width is the list widget's
         job (it clips to its bounds)."""
         var author_w = 0
-        for i in range(len(self.entries)):
-            var w = display_columns(self.entries[i].author)
+        for ref entry in self.entries:
+            var w = display_columns(entry.author)
             if w > author_w:
                 author_w = w
         if author_w > _AUTHOR_MAX_COLS:
             author_w = _AUTHOR_MAX_COLS
         var out = List[String]()
-        for i in range(len(self.entries)):
-            var e = self.entries[i]
+        for ref e in self.entries:
             var mark = String("  ") if e.is_pushed else String("↑ ")
             var author = truncate_to_columns(e.author, author_w)
             var pad = author_w - display_columns(author)

@@ -170,27 +170,27 @@ def disarm_text(s: String) -> String:
     already refused control characters."""
     var b = s.as_bytes()
     var out = List[UInt8](capacity=len(b))
-    var i = 0
+    var offset = 0
     var n = len(b)
     var changed = False
-    while i < n:
-        if i + 2 < n and b[i] == 0xE2 and b[i + 1] == 0x80 \
-                and ((b[i + 2] >= 0x8B and b[i + 2] <= 0x8F)
-                     or (b[i + 2] >= 0xAA and b[i + 2] <= 0xAE)):
-            i += 3
+    while offset < n:
+        if offset + 2 < n and b[offset] == 0xE2 and b[offset + 1] == 0x80 \
+                and ((b[offset + 2] >= 0x8B and b[offset + 2] <= 0x8F)
+                     or (b[offset + 2] >= 0xAA and b[offset + 2] <= 0xAE)):
+            offset += 3
             changed = True
             continue
-        if i + 2 < n and b[i] == 0xE2 and b[i + 1] == 0x81 \
-                and b[i + 2] >= 0xA6 and b[i + 2] <= 0xA9:
-            i += 3
+        if offset + 2 < n and b[offset] == 0xE2 and b[offset + 1] == 0x81 \
+                and b[offset + 2] >= 0xA6 and b[offset + 2] <= 0xA9:
+            offset += 3
             changed = True
             continue
-        if i + 2 < n and b[i] == 0xEF and b[i + 1] == 0xBB and b[i + 2] == 0xBF:
-            i += 3
+        if offset + 2 < n and b[offset] == 0xEF and b[offset + 1] == 0xBB and b[offset + 2] == 0xBF:
+            offset += 3
             changed = True
             continue
-        out.append(b[i])
-        i += 1
+        out.append(b[offset])
+        offset += 1
     if not changed:
         return s
     return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=out.unsafe_ptr(), length=len(out))))

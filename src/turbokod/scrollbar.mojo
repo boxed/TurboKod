@@ -234,13 +234,13 @@ struct VScrollbar(ImplicitlyCopyable, Movable):
             painter.set(canvas, x, self.top, Cell(String("▲"), attr, 1))
             painter.set(canvas, x, self.bottom, Cell(String("▼"), attr, 1))
             var track_y0 = self.top + 1
-            for i in range(m.track_size):
+            for track_offset in range(m.track_size):
                 var ch: String
-                if m.knob_off <= i and i < m.knob_off + m.knob_size:
+                if m.knob_off <= track_offset and track_offset < m.knob_off + m.knob_size:
                     ch = String("█")
                 else:
                     ch = String("░")
-                painter.set(canvas, x, track_y0 + i, Cell(ch, attr, 1))
+                painter.set(canvas, x, track_y0 + track_offset, Cell(ch, attr, 1))
 
     def hit(self, p: Point) -> Tuple[Int, Int]:
         if p.x < self.x or p.x >= self.x + self.cells:
@@ -306,13 +306,13 @@ struct HScrollbar(ImplicitlyCopyable, Movable):
             painter.set(canvas, self.left, y, Cell(String("◄"), attr, 1))
             painter.set(canvas, self.right, y, Cell(String("►"), attr, 1))
             var track_x0 = self.left + 1
-            for i in range(m.track_size):
+            for track_offset in range(m.track_size):
                 var ch: String
-                if m.knob_off <= i and i < m.knob_off + m.knob_size:
+                if m.knob_off <= track_offset and track_offset < m.knob_off + m.knob_size:
                     ch = String("█")
                 else:
                     ch = String("░")
-                painter.set(canvas, track_x0 + i, y, Cell(ch, attr, 1))
+                painter.set(canvas, track_x0 + track_offset, y, Cell(ch, attr, 1))
 
     def hit(self, p: Point) -> Tuple[Int, Int]:
         if p.y < self.y or p.y >= self.y + self.cells:

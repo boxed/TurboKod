@@ -110,19 +110,19 @@ def byte_to_units_span(b: Span[UInt8, _], byte_col: Int, enc: UInt8) -> Int:
     if enc == POS_UTF8:
         return limit
     var units = 0
-    var i = 0
-    while i < limit:
-        if b[i] < 0x80:
+    var offset = 0
+    while offset < limit:
+        if b[offset] < 0x80:
             # ASCII: one byte, one unit.
             units += 1
-            i += 1
+            offset += 1
             continue
-        var st = _step(b, i, enc)
-        if i + st[0] > limit:
+        var st = _step(b, offset, enc)
+        if offset + st[0] > limit:
             # ``byte_col`` fell inside this codepoint — snap to its start.
             break
         units += st[1]
-        i += st[0]
+        offset += st[0]
     return units
 
 
@@ -134,20 +134,20 @@ def units_to_byte_span(b: Span[UInt8, _], units: Int, enc: UInt8) -> Int:
     if enc == POS_UTF8:
         return units if units < n else n
     var seen = 0
-    var i = 0
-    while i < n:
+    var offset = 0
+    while offset < n:
         if seen >= units:
-            return i
-        if b[i] < 0x80:
+            return offset
+        if b[offset] < 0x80:
             seen += 1
-            i += 1
+            offset += 1
             continue
-        var st = _step(b, i, enc)
+        var st = _step(b, offset, enc)
         if seen + st[1] > units:
             # ``units`` splits a surrogate pair — snap to the codepoint start.
-            return i
+            return offset
         seen += st[1]
-        i += st[0]
+        offset += st[0]
     return n
 
 
@@ -191,9 +191,9 @@ struct LineTable(Copyable, Movable):
         starts.append(0)
         var b = text.as_bytes()
         var n = len(b)
-        for i in range(n):
-            if b[i] == UInt8(0x0A):
-                starts.append(i + 1)
+        for offset in range(n):
+            if b[offset] == UInt8(0x0A):
+                starts.append(offset + 1)
         self.text = text^
         self.starts = starts^
 

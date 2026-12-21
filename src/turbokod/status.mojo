@@ -246,9 +246,9 @@ struct StatusBar(Movable):
         var painter = Painter(bar_rect)
         painter.fill(canvas, bar_rect, String(" "), bg)
         var x = 1
-        for i in range(len(self.items)):
-            var k = self.items[i].key
-            var d = self.items[i].desc
+        for ref item in self.items:
+            var k = item.key
+            var d = item.desc
             _ = painter.put_text(canvas, Point(x, y), k, key_attr)
             x += display_columns(k) + 1
             _ = painter.put_text(canvas, Point(x, y), d, desc_attr)
@@ -302,10 +302,10 @@ struct StatusBar(Movable):
         self._tab_hits = List[_TabHit]()
         if len(self.tabs) > 0:
             x += 1
-            for i in range(len(self.tabs)):
+            for tab_index in range(len(self.tabs)):
                 if x >= container_bounds.b.x - 1:
                     break
-                var tab = self.tabs[i]
+                var tab = self.tabs[tab_index]
                 var label = tab.label
                 if tab.running:
                     var joined = String("● ") + label
@@ -316,7 +316,7 @@ struct StatusBar(Movable):
                 var rendered = String(" ") + label + String(" ")
                 var w = display_columns(rendered)
                 var attr: Attr
-                if i == self.active_tab:
+                if tab_index == self.active_tab:
                     # Reverse: white-on-blue tells the eye "this is selected"
                     # at a glance, while non-active tabs sit in the same
                     # palette as everything else on the bar.
@@ -331,7 +331,7 @@ struct StatusBar(Movable):
                 var end = x + w
                 if end > container_bounds.b.x:
                     end = container_bounds.b.x
-                self._tab_hits.append(_TabHit(x, end, i))
+                self._tab_hits.append(_TabHit(x, end, tab_index))
                 x += w + 1
         # Right-aligned status message — clamped so it never collides with
         # the F-key list on narrow terminals (left side wins). When the
@@ -444,8 +444,7 @@ struct StatusBar(Movable):
         on row before calling — we do."""
         if pos.y != container_bounds.b.y - 1:
             return -1
-        for i in range(len(self._tab_hits)):
-            var h = self._tab_hits[i]
+        for ref h in self._tab_hits:
             if h.start_x <= pos.x and pos.x < h.end_x:
                 return h.index
         return -1

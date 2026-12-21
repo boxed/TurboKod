@@ -304,10 +304,10 @@ struct ColorPickerDialog(Movable):
             String("›"), attr, clip,
         )
         # Channel rows.
-        for i in range(3):
-            var y = self._channel_row_y(rect, i)
+        for channel in range(3):
+            var y = self._channel_row_y(rect, channel)
             var row_attr = attr
-            var focused = self.focus == i + 1
+            var focused = self.focus == channel + 1
             if focused:
                 row_attr = Attr(WHITE, BLUE)
                 canvas.fill(
@@ -315,10 +315,10 @@ struct ColorPickerDialog(Movable):
                     String(" "), row_attr,
                 )
             _ = canvas.put_text(
-                Point(content_x + 1, y), _chan_name(self.mode, i), row_attr,
+                Point(content_x + 1, y), _chan_name(self.mode, channel), row_attr,
                 clip,
             )
-            var vtext = self._chan_text(i)
+            var vtext = self._chan_text(channel)
             if self.editing and focused:
                 vtext = vtext + String("_")
             _ = canvas.put_text(
@@ -525,9 +525,9 @@ struct ColorPickerDialog(Movable):
                 self._set_mode((self.mode + 1) % _N_MODES)
             return True
         # Channel rows: focus the clicked channel.
-        for i in range(3):
-            if p.y == self._channel_row_y(rect, i):
+        for channel in range(3):
+            if p.y == self._channel_row_y(rect, channel):
                 self._commit_edit()
-                self.focus = i + 1
+                self.focus = channel + 1
                 return True
         return True

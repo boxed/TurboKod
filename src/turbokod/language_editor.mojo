@@ -69,8 +69,8 @@ struct LanguageEditor(Movable, UIDialog):
         var ov = LanguageServerOverride()
         ov.language_id = String(self.language_id.strip())
         ov.file_types = split_args(self.file_types)
-        for i in range(len(self.candidates)):
-            var argv = split_args(self.candidates[i])
+        for ref candidate in self.candidates:
+            var argv = split_args(candidate)
             if len(argv) > 0:
                 ov.argvs.append(argv^)
         return ov^
@@ -86,8 +86,8 @@ struct LanguageEditor(Movable, UIDialog):
             not self.is_built_in,
         )))
         var rows = List[List[String]]()
-        for i in range(len(self.candidates)):
-            rows.append([self.candidates[i]])
+        for ref candidate in self.candidates:
+            rows.append([candidate])
         var has = self.selected >= 0 and self.selected < len(self.candidates)
         var edit = List[UINode]()
         edit.append(ui_button(String("add"), String("Add")))

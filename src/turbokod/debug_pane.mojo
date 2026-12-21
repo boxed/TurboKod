@@ -452,8 +452,8 @@ struct DebugPane(Copyable, Movable):
         out.append(PaneRow(
             PANE_ROW_HEADER, String("Stack"), 0, 0, False, String(""),
         ))
-        for i in range(len(frames)):
-            var f = frames[i]
+        for frame_index in range(len(frames)):
+            var f = frames[frame_index]
             var loc = String("")
             if len(f.path.as_bytes()) > 0:
                 loc = basename(f.path) + String(":") + String(f.line + 1)
@@ -461,14 +461,13 @@ struct DebugPane(Copyable, Movable):
             out.append(PaneRow(
                 PANE_ROW_FRAME,
                 name_pad + String("  ") + loc,
-                f.id, i, f.subtle, f.name,
+                f.id, frame_index, f.subtle, f.name,
             ))
         out.append(PaneRow(PANE_ROW_BLANK, String(""), 0, 0, False, String("")))
         out.append(PaneRow(
             PANE_ROW_HEADER, locals_label^, 0, 0, False, String(""),
         ))
-        for i in range(len(locals)):
-            var v = locals[i]
+        for ref v in locals:
             out.append(PaneRow(
                 PANE_ROW_VARIABLE,
                 _format_variable(v.name, v.value),
@@ -479,9 +478,9 @@ struct DebugPane(Copyable, Movable):
             out.append(PaneRow(
                 PANE_ROW_HEADER, watches_label^, 0, 0, False, String(""),
             ))
-            for i in range(len(watch_lines)):
+            for ref watch_line in watch_lines:
                 out.append(PaneRow(
-                    PANE_ROW_WATCH, watch_lines[i], 0, 0, False, String(""),
+                    PANE_ROW_WATCH, watch_line, 0, 0, False, String(""),
                 ))
         self.rows = out^
         self.current_frame_index = current_frame_index
@@ -504,9 +503,9 @@ struct DebugPane(Copyable, Movable):
         # Mojo's ``List`` lacks a mid-list ``insert`` on every version
         # we support, so rebuild instead.
         var out = List[PaneRow]()
-        for i in range(len(self.rows)):
-            out.append(self.rows[i])
-            if i == parent_row:
+        for row_index in range(len(self.rows)):
+            out.append(self.rows[row_index])
+            if row_index == parent_row:
                 for k in range(len(children)):
                     var v = children[k]
                     out.append(PaneRow(
@@ -530,22 +529,22 @@ struct DebugPane(Copyable, Movable):
         p.expanded = False
         self.rows[parent_row] = p
         var out = List[PaneRow]()
-        var i = 0
-        while i < len(self.rows):
-            out.append(self.rows[i])
-            if i == parent_row:
+        var row_index = 0
+        while row_index < len(self.rows):
+            out.append(self.rows[row_index])
+            if row_index == parent_row:
                 # Skip every following row whose depth > parent_depth
                 # AND that's a variable. Stop at the first non-child
                 # row (different section, or shallower variable).
-                var j = i + 1
+                var j = row_index + 1
                 while j < len(self.rows):
                     var r = self.rows[j]
                     if r.kind == PANE_ROW_VARIABLE and r.depth > parent_depth:
                         j += 1
                     else:
                         break
-                i = j - 1   # ``i += 1`` below advances past the last skipped
-            i += 1
+                row_index = j - 1   # ``row_index += 1`` below advances past the last skipped
+            row_index += 1
         self.rows = out^
 
     def append_output(
@@ -707,8 +706,8 @@ struct DebugPane(Copyable, Movable):
         if len(t) > len(cur) or _utf16_len(self.repl_input.text,
                 self.repl_input.cursor) < cursor:
             return
-        for i in range(len(t)):
-            if t[i] != cur[i]:
+        for offset in range(len(t)):
+            if t[offset] != cur[offset]:
                 return
         self._completion_items = items^
         self._completion_selected = 0
@@ -738,8 +737,8 @@ struct DebugPane(Copyable, Movable):
         ``foo["`` offers ``"a"`` even though the repr says ``'a'``. Each
         insertion closes the subscript with ``]``."""
         var items = List[DapCompletion]()
-        for i in range(len(self._key_names)):
-            var label = self._key_names[i]
+        for ref key_name in self._key_names:
+            var label = key_name
             var lb = label.as_bytes()
             if quote != 0 and len(lb) >= 2 and (lb[0] == 0x27 or lb[0] == 0x22) \
                     and lb[0] != quote:
@@ -761,23 +760,23 @@ struct DebugPane(Copyable, Movable):
         variable, which plain name completion covers)."""
         var b = self.repl_input.text.as_bytes()
         var cur = min(self.repl_input.cursor, len(b))
-        var i = cur
-        while i > 0 and b[i - 1] != 0x5B and b[i - 1] != 0x5D \
-                and b[i - 1] != 0x27 and b[i - 1] != 0x22:
-            i -= 1
+        var offset = cur
+        while offset > 0 and b[offset - 1] != 0x5B and b[offset - 1] != 0x5D \
+                and b[offset - 1] != 0x27 and b[offset - 1] != 0x22:
+            offset -= 1
         var quote = UInt8(0)
-        if i > 0 and (b[i - 1] == 0x27 or b[i - 1] == 0x22):
-            quote = b[i - 1]
-            i -= 1
-        var anchor = i
-        if i == 0 or b[i - 1] != 0x5B:
+        if offset > 0 and (b[offset - 1] == 0x27 or b[offset - 1] == 0x22):
+            quote = b[offset - 1]
+            offset -= 1
+        var anchor = offset
+        if offset == 0 or b[offset - 1] != 0x5B:
             return None
         if quote == 0 and anchor < cur:
             var c = b[anchor]
             if (c >= 0x61 and c <= 0x7A) or (c >= 0x41 and c <= 0x5A) \
                     or c == 0x5F:
                 return None
-        var bracket = i - 1
+        var bracket = offset - 1
         var j = bracket
         while j > 0:
             var c = b[j - 1]
@@ -837,8 +836,8 @@ struct DebugPane(Copyable, Movable):
         if not self._completion_open:
             return out^
         var vis = self._visible_completions()
-        for i in range(len(vis)):
-            out.append(self._completion_items[vis[i]].label)
+        for ref visible_row in vis:
+            out.append(self._completion_items[visible_row].label)
         return out^
 
     def _close_completions(mut self):
@@ -853,10 +852,10 @@ struct DebugPane(Copyable, Movable):
         if self._completion_anchor >= 0:
             return min(self._completion_anchor, self.repl_input.cursor)
         var b = self.repl_input.text.as_bytes()
-        var i = min(self.repl_input.cursor, len(b))
-        while i > 0 and _is_ident_byte(b[i - 1]):
-            i -= 1
-        return i
+        var offset = min(self.repl_input.cursor, len(b))
+        while offset > 0 and _is_ident_byte(b[offset - 1]):
+            offset -= 1
+        return offset
 
     def _visible_completions(self) -> List[Int]:
         """Indices of the items matching the word before the cursor
@@ -865,8 +864,8 @@ struct DebugPane(Copyable, Movable):
         var b = self.repl_input.text.as_bytes()
         var ws = self._word_start()
         var we = min(self.repl_input.cursor, len(b))
-        for i in range(len(self._completion_items)):
-            var lb = self._completion_items[i].label.as_bytes()
+        for completion_item_index in range(len(self._completion_items)):
+            var lb = self._completion_items[completion_item_index].label.as_bytes()
             if len(lb) < we - ws:
                 continue
             # Keys match exactly; names case-insensitively (like debugpy).
@@ -878,7 +877,7 @@ struct DebugPane(Copyable, Movable):
                     ok = False
                     break
             if ok:
-                out.append(i)
+                out.append(completion_item_index)
         return out^
 
     def _accept_completion(mut self):
@@ -1350,9 +1349,9 @@ struct DebugPane(Copyable, Movable):
             self._completion_first_row = self._completion_selected - rows + 1
         var label_w = 0
         var type_w = 0
-        for i in range(n):
-            label_w = max(label_w, display_columns(self._completion_items[vis[i]].label))
-            type_w = max(type_w, display_columns(self._completion_items[vis[i]].type_name))
+        for visible_row_index in range(n):
+            label_w = max(label_w, display_columns(self._completion_items[vis[visible_row_index]].label))
+            type_w = max(type_w, display_columns(self._completion_items[vis[visible_row_index]].type_name))
         var w = label_w + 2 + (type_w + 2 if type_w > 0 else 0)
         w = min(w, panel.width())
         var b = self.repl_input.text.as_bytes()
@@ -1474,14 +1473,14 @@ struct DebugPane(Copyable, Movable):
                 and event.pos.y < self.output.last_y0 - 1:
             if event.pos.x <= self._last_divider_x:
                 var m = self._left_frame.map(event)
-                var i = self.stack_scroll + (m.pos.y - self._last_inspect_y0)
-                if i >= 0 and i < len(self._left_indices):
-                    self._on_row_click(self._left_indices[i])
+                var left_indice_index = self.stack_scroll + (m.pos.y - self._last_inspect_y0)
+                if left_indice_index >= 0 and left_indice_index < len(self._left_indices):
+                    self._on_row_click(self._left_indices[left_indice_index])
             else:
                 var m = self._right_frame.map(event)
-                var i = self.right_column_scroll + (m.pos.y - self._last_inspect_y0)
-                if i >= 0 and i < len(self._right_indices):
-                    self._on_row_click(self._right_indices[i])
+                var right_indice_index = self.right_column_scroll + (m.pos.y - self._last_inspect_y0)
+                if right_indice_index >= 0 and right_indice_index < len(self._right_indices):
+                    self._on_row_click(self._right_indices[right_indice_index])
         elif event.pos.y >= self.output.last_y0:
             # Scrollbar hit-test runs first — a click in the right
             # margin should drive scroll instead of starting a
@@ -1615,8 +1614,8 @@ struct DebugPane(Copyable, Movable):
             # rather than the row text, since the value half can contain
             # ``=``. The leading ``✕`` painted on the row signals this.
             var ordinal = 0
-            for i in range(row_idx):
-                if self.rows[i].kind == PANE_ROW_WATCH:
+            for row_index in range(row_idx):
+                if self.rows[row_index].kind == PANE_ROW_WATCH:
                     ordinal += 1
             self.pending_remove_watch = ordinal
 
@@ -1637,8 +1636,8 @@ struct DebugPane(Copyable, Movable):
         var right = List[Int]()
         var seen_first_header = False
         var stack_section = True
-        for i in range(len(self.rows)):
-            var r = self.rows[i]
+        for row_index in range(len(self.rows)):
+            var r = self.rows[row_index]
             if r.kind == PANE_ROW_BLANK:
                 # Blanks separate sections in the linear layout; in
                 # the column layout they're noise.
@@ -1646,18 +1645,18 @@ struct DebugPane(Copyable, Movable):
             if r.kind == PANE_ROW_HEADER:
                 if not seen_first_header:
                     seen_first_header = True
-                    left.append(i)
+                    left.append(row_index)
                 else:
                     stack_section = False
-                    right.append(i)
+                    right.append(row_index)
             elif r.kind == PANE_ROW_FRAME:
                 if stack_section:
-                    left.append(i)
+                    left.append(row_index)
                 else:
-                    right.append(i)
+                    right.append(row_index)
             else:
                 stack_section = False
-                right.append(i)
+                right.append(row_index)
         self._left_indices = left^
         self._right_indices = right^
 

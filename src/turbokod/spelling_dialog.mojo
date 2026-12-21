@@ -190,11 +190,11 @@ struct SpellingDialog(Movable, UIDialog):
         var by_path = Dict[String, List[Int]]()
         var paths = List[String]()
         var flat = List[LibraryCheckJob]()
-        for i in range(len(self.scan.words)):
-            ref w = self.scan.words[i]
+        for word_index in range(len(self.scan.words)):
+            ref w = self.scan.words[word_index]
             if negatives.contains(w.key):
                 continue
-            ref occ = self.scan.occurrences[i]
+            ref occ = self.scan.occurrences[word_index]
             self._lib_left[w.key] = len(occ)
             for k in range(len(occ)):
                 var at = occ[k]
@@ -261,8 +261,8 @@ struct SpellingDialog(Movable, UIDialog):
     def selected_keys(self) -> List[String]:
         """Selected words in list order — what an Add button applies to."""
         var out = List[String]()
-        for i in range(len(self.order)):
-            var key = self._key_at(i)
+        for rank in range(len(self.order)):
+            var key = self._key_at(rank)
             if key in self._selected:
                 out.append(key^)
         return out^
@@ -305,14 +305,14 @@ struct SpellingDialog(Movable, UIDialog):
         var rows = List[Int]()
         var caret = -1
         var anchor = -1
-        for i in range(len(self.order)):
-            var key = self._key_at(i)
+        for rank in range(len(self.order)):
+            var key = self._key_at(rank)
             if key in self._selected:
-                rows.append(i)
+                rows.append(rank)
             if key == self._caret:
-                caret = i
+                caret = rank
             if key == self._anchor:
-                anchor = i
+                anchor = rank
         if caret < 0 and len(rows) > 0:
             caret = rows[0]
         self._selection = ui_list_selection(anchor, caret, rows)
@@ -325,9 +325,9 @@ struct SpellingDialog(Movable, UIDialog):
         self._anchor = String("")
         var n = len(self.order)
         var rows = ui_list_selected(value)
-        for i in range(len(rows)):
-            if rows[i] < n:
-                self._selected[self._key_at(rows[i])] = True
+        for ref row in rows:
+            if row < n:
+                self._selected[self._key_at(row)] = True
         var row = ui_list_row(value)
         var anchor = ui_list_anchor(value)
         if 0 <= row and row < n:
@@ -358,8 +358,8 @@ struct SpellingDialog(Movable, UIDialog):
         var selection = self._selection_value()
         var bounds = self.window.range(n, ui_list_row(selection))
         var rows = List[List[String]]()
-        for i in range(bounds[0], bounds[1]):
-            ref w = self.scan.words[self.order[i]]
+        for rank in range(bounds[0], bounds[1]):
+            ref w = self.scan.words[self.order[rank]]
             var r = List[String]()
             r.append(w.word)
             # How often, then where it was first seen.

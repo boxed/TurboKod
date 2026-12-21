@@ -120,20 +120,20 @@ def extract_python_traceback_links(line: String) -> List[LinkHit]:
     # Walk byte-by-byte, tracking the parallel cell count so we
     # can hand callers cell offsets directly. Continuation bytes
     # (10xx_xxxx) don't bump the cell counter.
-    var i = 0
+    var offset = 0
     var cell = 0
-    while i < n:
-        var b = Int(bytes[i])
+    while offset < n:
+        var b = Int(bytes[offset])
         # Probe for the literal ``File "`` prefix on a codepoint
         # boundary. Always ASCII, so a byte compare is correct here.
-        if b == 0x46 and i + 6 <= n \
-                and bytes[i + 1] == 0x69 \
-                and bytes[i + 2] == 0x6C \
-                and bytes[i + 3] == 0x65 \
-                and bytes[i + 4] == 0x20 \
-                and bytes[i + 5] == 0x22:
+        if b == 0x46 and offset + 6 <= n \
+                and bytes[offset + 1] == 0x69 \
+                and bytes[offset + 2] == 0x6C \
+                and bytes[offset + 3] == 0x65 \
+                and bytes[offset + 4] == 0x20 \
+                and bytes[offset + 5] == 0x22:
             var match_start_cell = cell
-            var p = i + 6
+            var p = offset + 6
             var path_byte_start = p
             # Path runs until the next ``"``. Track cells alongside
             # bytes so the closing quote's cell offset is correct
@@ -151,7 +151,7 @@ def extract_python_traceback_links(line: String) -> List[LinkHit]:
             if not found_quote:
                 # Drop out — no recognizable link starts here.
                 cell += 1
-                i += 1
+                offset += 1
                 continue
             var path_byte_end = p
             # Past the closing quote.
@@ -166,7 +166,7 @@ def extract_python_traceback_links(line: String) -> List[LinkHit]:
                     or bytes[p + 5] != 0x65 \
                     or bytes[p + 6] != 0x20:
                 cell += 1
-                i += 1
+                offset += 1
                 continue
             p += 7
             # One or more ASCII digits — the line number.
@@ -174,7 +174,7 @@ def extract_python_traceback_links(line: String) -> List[LinkHit]:
             var line_no = scan_decimal(bytes, p)
             if line_no < 0:
                 cell += 1
-                i += 1
+                offset += 1
                 continue
             # Slice the path text out without re-decoding.
             var path = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(path_byte_start), length=path_byte_end - path_byte_start)))
@@ -192,13 +192,13 @@ def extract_python_traceback_links(line: String) -> List[LinkHit]:
             # span end (every byte we consumed in the suffix was ASCII
             # except the path body, whose cell count we tracked).
             cell = match_start_cell + span_cells
-            i = p
+            offset = p
             continue
         # Default advance: one cell per narrow glyph, two for emoji,
         # counted only on UTF-8 leader bytes.
         if (b & 0xC0) != 0x80:
-            cell += char_width(codepoint_at(line, i)[0])
-        i += 1
+            cell += char_width(codepoint_at(line, offset)[0])
+        offset += 1
     return out^
 
 
@@ -238,7 +238,7 @@ def extract_path_line_links(line: String) -> List[LinkHit]:
     var out = List[LinkHit]()
     var bytes = line.as_bytes()
     var n = len(bytes)
-    var i = 0
+    var offset = 0
     var cell = 0
     # Current path-token state, or tok_start_byte < 0 when between
     # tokens. Cells are tracked alongside bytes so a multibyte filename
@@ -249,11 +249,11 @@ def extract_path_line_links(line: String) -> List[LinkHit]:
     var tok_last_dot_byte = -1
     var tok_double_slash = False
     var tok_prev_slash = False
-    while i < n:
-        var b = Int(bytes[i])
+    while offset < n:
+        var b = Int(bytes[offset])
         if _is_path_byte(b):
             if tok_start_byte < 0:
-                tok_start_byte = i
+                tok_start_byte = offset
                 tok_start_cell = cell
                 tok_has_dot = False
                 tok_last_dot_byte = -1
@@ -261,7 +261,7 @@ def extract_path_line_links(line: String) -> List[LinkHit]:
                 tok_prev_slash = False
             if b == 0x2E:  # '.'
                 tok_has_dot = True
-                tok_last_dot_byte = i
+                tok_last_dot_byte = offset
             if b == 0x2F:  # '/'
                 if tok_prev_slash:
                     tok_double_slash = True
@@ -269,11 +269,11 @@ def extract_path_line_links(line: String) -> List[LinkHit]:
             else:
                 tok_prev_slash = False
             if (b & 0xC0) != 0x80:
-                cell += char_width(codepoint_at(line, i)[0])
-            i += 1
+                cell += char_width(codepoint_at(line, offset)[0])
+            offset += 1
             continue
         if b == 0x3A and tok_start_byte >= 0:  # ':'
-            var tok_end_byte = i
+            var tok_end_byte = offset
             # Extension after the last dot: 1..8 ASCII alphanumerics.
             var ext_ok = False
             if tok_has_dot and not tok_double_slash \
@@ -291,7 +291,7 @@ def extract_path_line_links(line: String) -> List[LinkHit]:
                             break
             if ext_ok:
                 # Parse the line number after the colon.
-                var p = i + 1
+                var p = offset + 1
                 var digit_start = p
                 var line_no = scan_decimal(bytes, p)
                 if line_no >= 0:
@@ -304,19 +304,19 @@ def extract_path_line_links(line: String) -> List[LinkHit]:
                         tok_start_cell, span_end_cell, path, line_no, False,
                     ))
                     cell = span_end_cell
-                    i = p
+                    offset = p
                     tok_start_byte = -1
                     continue
             # Colon that didn't complete a link ends the token.
             tok_start_byte = -1
             cell += 1
-            i += 1
+            offset += 1
             continue
         # Any other byte ends the current token.
         tok_start_byte = -1
         if (b & 0xC0) != 0x80:
-            cell += char_width(codepoint_at(line, i)[0])
-        i += 1
+            cell += char_width(codepoint_at(line, offset)[0])
+        offset += 1
     return out^
 
 
@@ -355,33 +355,33 @@ def extract_url_links(line: String) -> List[LinkHit]:
     var out = List[LinkHit]()
     var bytes = line.as_bytes()
     var n = len(bytes)
-    var i = 0
+    var offset = 0
     var cell = 0
-    while i < n:
-        var b = Int(bytes[i])
+    while offset < n:
+        var b = Int(bytes[offset])
         # Probe for ``http://`` / ``https://`` at a codepoint boundary.
         if b == 0x68:  # 'h'
             # Don't match mid-word (e.g. the "http" inside "xhttp").
             var prev_alnum = False
-            if i > 0:
-                var pb = Int(bytes[i - 1])
+            if offset > 0:
+                var pb = Int(bytes[offset - 1])
                 prev_alnum = (pb >= 0x30 and pb <= 0x39) \
                     or (pb >= 0x41 and pb <= 0x5A) \
                     or (pb >= 0x61 and pb <= 0x7A)
             var scheme_len = 0
-            if not prev_alnum and i + 7 <= n \
-                    and bytes[i + 1] == 0x74 and bytes[i + 2] == 0x74 \
-                    and bytes[i + 3] == 0x70:
-                if i + 8 <= n and bytes[i + 4] == 0x73 \
-                        and bytes[i + 5] == 0x3A and bytes[i + 6] == 0x2F \
-                        and bytes[i + 7] == 0x2F:
+            if not prev_alnum and offset + 7 <= n \
+                    and bytes[offset + 1] == 0x74 and bytes[offset + 2] == 0x74 \
+                    and bytes[offset + 3] == 0x70:
+                if offset + 8 <= n and bytes[offset + 4] == 0x73 \
+                        and bytes[offset + 5] == 0x3A and bytes[offset + 6] == 0x2F \
+                        and bytes[offset + 7] == 0x2F:
                     scheme_len = 8   # https://
-                elif bytes[i + 4] == 0x3A and bytes[i + 5] == 0x2F \
-                        and bytes[i + 6] == 0x2F:
+                elif bytes[offset + 4] == 0x3A and bytes[offset + 5] == 0x2F \
+                        and bytes[offset + 6] == 0x2F:
                     scheme_len = 7   # http://
             if scheme_len > 0:
                 var match_start_cell = cell
-                var body_start = i + scheme_len
+                var body_start = offset + scheme_len
                 var p = body_start
                 # Scheme is all ASCII, one cell each.
                 var url_cell_count = scheme_len
@@ -410,17 +410,17 @@ def extract_url_links(line: String) -> List[LinkHit]:
                     url_cell_count -= 1
                 # Require at least one character after the scheme.
                 if p > body_start:
-                    var url = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(i), length=p - i)))
+                    var url = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(offset), length=p - offset)))
                     out.append(LinkHit(
                         match_start_cell, match_start_cell + url_cell_count,
                         url, -1, True,
                     ))
                     cell = match_start_cell + url_cell_count
-                    i = p
+                    offset = p
                     continue
         if (b & 0xC0) != 0x80:
-            cell += char_width(codepoint_at(line, i)[0])
-        i += 1
+            cell += char_width(codepoint_at(line, offset)[0])
+        offset += 1
     return out^
 
 
@@ -435,10 +435,10 @@ def extract_all_links(line: String) -> List[LinkHit]:
 
 def link_at(links: List[OutputLink], pos: Point) -> Int:
     """Index of the painted link under screen cell ``pos``, or -1."""
-    for i in range(len(links)):
-        if pos.y == links[i].y and pos.x >= links[i].x_start \
-                and pos.x < links[i].x_end:
-            return i
+    for link_index in range(len(links)):
+        if pos.y == links[link_index].y and pos.x >= links[link_index].x_start \
+                and pos.x < links[link_index].x_end:
+            return link_index
     return -1
 
 

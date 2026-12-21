@@ -87,9 +87,9 @@ def pack_cells(imm cells: List[Cell], count: Int, out_ptr: Int, cap: Int) -> Int
     var n = min(count, len(cells))
     if n > cap:
         n = cap
-    for i in range(n):
-        var base = i * CELL_WORDS
-        var cell = cells[i]
+    for cell_index in range(n):
+        var base = cell_index * CELL_WORDS
+        var cell = cells[cell_index]
         var cp = codepoint_at(cell.glyph, 0)[0]
         if cp <= 0:
             cp = 0x20

@@ -100,11 +100,11 @@ struct BlamePopup(Movable):
         if len(text.as_bytes()) == 0:
             text = bl.summary
         var wrapped = wrap_to_width(text, _MAX_BODY_COLS)
-        for i in range(len(wrapped)):
-            if i == _MAX_BODY_ROWS:
+        for wrapped_index in range(len(wrapped)):
+            if wrapped_index == _MAX_BODY_ROWS:
                 self.body_rows.append(_LABEL_TRUNCATED)
                 break
-            self.body_rows.append(wrapped[i])
+            self.body_rows.append(wrapped[wrapped_index])
         self.anchor_x = anchor.x
         self.anchor_y = anchor.y
         self.active = True
@@ -124,12 +124,12 @@ struct BlamePopup(Movable):
 
     def _widest_row_columns(self) -> Int:
         var w = 0
-        for i in range(len(self.head_rows)):
-            var hw = display_columns(self.head_rows[i])
+        for ref row in self.head_rows:
+            var hw = display_columns(row)
             if hw > w:
                 w = hw
-        for i in range(len(self.body_rows)):
-            var bw = display_columns(self.body_rows[i])
+        for ref row in self.body_rows:
+            var bw = display_columns(row)
             if bw > w:
                 w = bw
         return w
@@ -156,17 +156,17 @@ struct BlamePopup(Movable):
         var painter = Painter(rect)
         var x = rect.a.x + 2
         var y = rect.a.y + 1
-        for i in range(len(self.head_rows)):
-            var row_attr = sha_attr if i == 0 else attr
+        for row_index in range(len(self.head_rows)):
+            var row_attr = sha_attr if row_index == 0 else attr
             _ = painter.put_text(
-                canvas, Point(x, y), self.head_rows[i], row_attr,
+                canvas, Point(x, y), self.head_rows[row_index], row_attr,
             )
             y += 1
         if len(self.head_rows) > 0 and len(self.body_rows) > 0:
             y += 1
-        for i in range(len(self.body_rows)):
+        for ref row in self.body_rows:
             _ = painter.put_text(
-                canvas, Point(x, y), self.body_rows[i], attr,
+                canvas, Point(x, y), row, attr,
             )
             y += 1
 

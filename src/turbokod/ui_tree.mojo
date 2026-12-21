@@ -431,8 +431,8 @@ def ui_list(
 def _selection_parts(selected: String) -> List[String]:
     var out = List[String]()
     var parts = selected.split(":")
-    for i in range(len(parts)):
-        out.append(String(parts[i]))
+    for ref part in parts:
+        out.append(String(part))
     return out^
 
 
@@ -453,8 +453,8 @@ def ui_list_selected(selected: String) -> List[Int]:
     var parts = _selection_parts(selected)
     if len(parts) > 2:
         var rows = parts[2].split(",")
-        for i in range(len(rows)):
-            var r = ui_int(String(rows[i]))
+        for ref row in rows:
+            var r = ui_int(String(row))
             if r >= 0:
                 out.append(r)
         sort(out)
@@ -480,8 +480,8 @@ def ui_list_selection(anchor: Int, row: Int, rows: List[Int]) -> String:
     if is_range:
         var sorted_rows = rows.copy()
         sort(sorted_rows)
-        for i in range(len(sorted_rows)):
-            if sorted_rows[i] != lo + i:
+        for sorted_row_index in range(len(sorted_rows)):
+            if sorted_rows[sorted_row_index] != lo + sorted_row_index:
                 is_range = False
                 break
     if is_range:
@@ -489,10 +489,10 @@ def ui_list_selection(anchor: Int, row: Int, rows: List[Int]) -> String:
             return String(row)
         return String(anchor) + String(":") + String(row)
     var out = String(anchor) + String(":") + String(row) + String(":")
-    for i in range(len(rows)):
-        if i > 0:
+    for row_index in range(len(rows)):
+        if row_index > 0:
             out += String(",")
-        out += String(rows[i])
+        out += String(rows[row_index])
     return out^
 
 
@@ -600,15 +600,15 @@ def ui_to_json(node: UINode) -> JsonValue:
         o.put(String("ph"), json_str(node.placeholder))
     if len(node.options) > 0:
         var a = json_array()
-        for i in range(len(node.options)):
-            a.append(json_str(node.options[i]))
+        for ref option in node.options:
+            a.append(json_str(option))
         o.put(String("opts"), a)
     if len(node.rows) > 0:
         var rs = json_array()
-        for i in range(len(node.rows)):
+        for ref row in node.rows:
             var r = json_array()
-            for j in range(len(node.rows[i])):
-                r.append(json_str(node.rows[i][j]))
+            for j in range(len(row)):
+                r.append(json_str(row[j]))
             rs.append(r)
         o.put(String("rows"), rs)
     if node.number != 0:
@@ -622,8 +622,7 @@ def ui_to_json(node: UINode) -> JsonValue:
         o.put(String("first"), json_int(node.first))
         if len(node.spans) > 0:
             var sp = json_array()
-            for i in range(len(node.spans)):
-                ref s = node.spans[i]
+            for ref s in node.spans:
                 var a = json_array()
                 a.append(json_int(s.row))
                 a.append(json_int(s.col))
@@ -635,7 +634,7 @@ def ui_to_json(node: UINode) -> JsonValue:
             o.put(String("spans"), sp)
     if len(node.children) > 0:
         var kids = json_array()
-        for i in range(len(node.children)):
-            kids.append(ui_to_json(node.children[i]))
+        for ref child in node.children:
+            kids.append(ui_to_json(child))
         o.put(String("kids"), kids)
     return o^

@@ -64,9 +64,9 @@ struct DocPick(Movable):
             # ``_refilter`` is a pure per-entry match with no string
             # concatenation.
             self._haystacks = List[String](capacity=len(self.entries))
-            for i in range(len(self.entries)):
+            for ref entry in self.entries:
                 self._haystacks.append(qualified_name(
-                    self.entries[i].type_name, self.entries[i].name,
+                    entry.type_name, entry.name,
                 ))
             self._cached_display = display
         self.display = display^

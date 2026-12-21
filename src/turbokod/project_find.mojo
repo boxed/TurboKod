@@ -432,8 +432,8 @@ struct ProjectFind(Movable):
             return
         if len(self._context_highlights) > 0:
             return
-        for i in range(len(self._context_lines)):
-            if len(self._context_lines[i].as_bytes()) > _CTX_LINE_CAP:
+        for ref context_line in self._context_lines:
+            if len(context_line.as_bytes()) > _CTX_LINE_CAP:
                 return
         # Kept in the compact form: a preview of a 4 MB file was 14 MB of
         # 40-byte ``Highlight``s for as long as the dialog showed it.
@@ -528,13 +528,13 @@ struct ProjectFind(Movable):
         self._ensure_context_highlights(registry)
         var n = len(self._context_lines)
         var lines = List[String]()
-        for i in range(max(first, 0), min(end, n)):
-            lines.append(self._context_lines[i])
+        for context_line_index in range(max(first, 0), min(end, n)):
+            lines.append(self._context_lines[context_line_index])
         var hls = List[Highlight]()
-        for i in range(len(self._context_highlights)):
-            var r = self._context_highlights.row(i)
+        for context_highlight_index in range(len(self._context_highlights)):
+            var r = self._context_highlights.row(context_highlight_index)
             if r >= first and r < end:
-                hls.append(self._context_highlights[i])
+                hls.append(self._context_highlights[context_highlight_index])
         return (n, lines^, hls^)
 
 # --- internals --------------------------------------------------------------
@@ -722,18 +722,18 @@ def _back_cells(text: String, from_byte: Int, n_cells: Int) -> Int:
     feeds the horizontal-slide heuristic, and ``_strip_indent`` has
     already removed the leading run, so the imprecision is invisible."""
     var b = text.as_bytes()
-    var i = from_byte
-    if i > len(b):
-        i = len(b)
+    var offset = from_byte
+    if offset > len(b):
+        offset = len(b)
     var left = n_cells
-    while i > 0 and left > 0:
-        var prev = prev_codepoint_start(text, i)
+    while offset > 0 and left > 0:
+        var prev = prev_codepoint_start(text, offset)
         if Int(b[prev]) == 0x09:
             left -= TAB_WIDTH
         else:
             left -= char_width(codepoint_at(text, prev)[0])
-        i = prev
-    return i
+        offset = prev
+    return offset
 
 
 def _clip_to_cells(text: String, start: Int, max_cells: Int) -> Int:
@@ -749,23 +749,23 @@ def _clip_to_cells(text: String, start: Int, max_cells: Int) -> Int:
     var n = len(b)
     if max_cells <= 0:
         return start
-    var i = start
+    var offset = start
     var cell = 0
-    while i < n:
+    while offset < n:
         var w: Int
         var step: Int
-        if Int(b[i]) == 0x09:
+        if Int(b[offset]) == 0x09:
             w = TAB_WIDTH - (cell % TAB_WIDTH)
             step = 1
         else:
-            var info = codepoint_at(text, i)
+            var info = codepoint_at(text, offset)
             w = char_width(info[0])
             step = info[1]
         if cell + w > max_cells:
             break
         cell += w
-        i += step
-    return i
+        offset += step
+    return offset
 
 
 def _clean_scope(s: String) -> String:
@@ -795,20 +795,20 @@ def _split_globs(s: String) -> List[String]:
     var out = List[String]()
     var b = s.as_bytes()
     var start = 0
-    var i = 0
-    while i <= len(b):
-        if i == len(b) or b[i] == 0x2C:   # ',' or end of string
-            # Trim leading/trailing spaces + tabs from [start, i).
+    var offset = 0
+    while offset <= len(b):
+        if offset == len(b) or b[offset] == 0x2C:   # ',' or end of string
+            # Trim leading/trailing spaces + tabs from [start, offset).
             var lo = start
-            var hi = i
+            var hi = offset
             while lo < hi and (b[lo] == 0x20 or b[lo] == 0x09):
                 lo += 1
             while hi > lo and (b[hi - 1] == 0x20 or b[hi - 1] == 0x09):
                 hi -= 1
             if lo < hi:
                 out.append(String(StringSpan(unsafe_from_utf8=b[lo:hi])))
-            start = i + 1
-        i += 1
+            start = offset + 1
+        offset += 1
     return out^
 
 
@@ -817,12 +817,12 @@ def _strip_indent(s: String) -> String:
     character of the line lines up at the row's left edge — search hits
     in deeply indented code stay in view."""
     var b = s.as_bytes()
-    var i = 0
-    while i < len(b) and (b[i] == 0x20 or b[i] == 0x09):
-        i += 1
-    if i == 0:
+    var offset = 0
+    while offset < len(b) and (b[offset] == 0x20 or b[offset] == 0x09):
+        offset += 1
+    if offset == 0:
         return s
-    return String(StringSpan(unsafe_from_utf8=b[i:len(b)]))
+    return String(StringSpan(unsafe_from_utf8=b[offset:len(b)]))
 
 
 def _project_find_argv(

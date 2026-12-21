@@ -98,16 +98,16 @@ struct BlameTable(Copyable, Movable, Sized):
         out.line_commit = List[Int32](capacity=len(lines))
         var seen = Dict[String, Int]()
         var prev = -1
-        for i in range(len(lines)):
-            if prev >= 0 and _same_blame(lines[i], out.commits[prev]):
+        for ref line in lines:
+            if prev >= 0 and _same_blame(line, out.commits[prev]):
                 # Blame comes in runs of lines from one commit.
                 out.line_commit.append(Int32(prev))
                 continue
-            var key = _blame_key(lines[i])
+            var key = _blame_key(line)
             var at = seen.get(key, -1)
             if at < 0:
                 at = len(out.commits)
-                out.commits.append(lines[i])
+                out.commits.append(line)
                 seen[key] = at
             out.line_commit.append(Int32(at))
             prev = at
@@ -202,8 +202,8 @@ def _looks_like_header(line: String) -> Bool:
     var b = line.as_bytes()
     if len(b) < 41:
         return False
-    for i in range(40):
-        if hex_digit_value(Int(b[i])) < 0:
+    for offset in range(40):
+        if hex_digit_value(Int(b[offset])) < 0:
             return False
     return b[40] == 0x20
 
@@ -277,9 +277,9 @@ def parse_blame_porcelain(text: String) -> List[BlameLine]:
             # reuses the slot, which is what carries the metadata across
             # the header-only lines of a group.
             cur = -1
-            for i in range(len(commits)):
-                if commits[i] == sha:
-                    cur = i
+            for commit_index in range(len(commits)):
+                if commits[commit_index] == sha:
+                    cur = commit_index
                     break
             if cur < 0:
                 var fresh = BlameLine()

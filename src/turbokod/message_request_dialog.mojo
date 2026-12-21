@@ -63,8 +63,8 @@ struct MessageRequestDialog(Movable):
     def _layout(self, container_bounds: Rect) -> Rect:
         var width = _DEFAULT_WIDTH
         # Grow to fit the longest action label if needed.
-        for i in range(len(self.actions)):
-            var need = display_columns(self.actions[i]) + 6
+        for ref action in self.actions:
+            var need = display_columns(action) + 6
             if need > width:
                 width = need
         if width > container_bounds.b.x - 4:
@@ -103,10 +103,10 @@ struct MessageRequestDialog(Movable):
         _ = canvas.put_wrapped_text(msg_rect, self.message, attr)
         # Action rows fill the bottom, one per row above the border.
         var first_row = rect.b.y - n_actions - 1
-        for i in range(n_actions):
-            var y = first_row + i
+        for action_index in range(n_actions):
+            var y = first_row + action_index
             var row_attr = attr
-            if i == self._sel:
+            if action_index == self._sel:
                 row_attr = Attr(WHITE, BLUE)
             # Paint the full interior width so the selection bar is solid —
             # stop at ``rect.b.x - 1`` (exclusive) so the bar fills up to the
@@ -115,9 +115,9 @@ struct MessageRequestDialog(Movable):
                 Rect(rect.a.x + 1, y, rect.b.x - 1, y + 1),
                 String(" "), row_attr,
             )
-            var marker = String("▸ ") if i == self._sel else String("  ")
+            var marker = String("▸ ") if action_index == self._sel else String("  ")
             _ = canvas.put_text(
-                Point(content_x, y), marker + self.actions[i], row_attr, clip_x,
+                Point(content_x, y), marker + self.actions[action_index], row_attr, clip_x,
             )
 
     def _resolve(mut self, index: Int):

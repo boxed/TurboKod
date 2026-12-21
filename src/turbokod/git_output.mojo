@@ -269,11 +269,11 @@ def complete_lines(output: String) -> String:
     matched a moment later. Trailing-newline-only input comes back
     unchanged."""
     var b = output.as_bytes()
-    var i = len(b)
-    while i > 0:
-        if b[i - 1] == 0x0A:
-            return String(StringSpan(unsafe_from_utf8=b[0:i]))
-        i -= 1
+    var offset = len(b)
+    while offset > 0:
+        if b[offset - 1] == 0x0A:
+            return String(StringSpan(unsafe_from_utf8=b[0:offset]))
+        offset -= 1
     return String("")
 
 
@@ -295,9 +295,9 @@ struct GitOutputMatcher(Movable):
     def __init__(out self, kind: GitOut):
         self.regexes = List[OnigRegex]()
         var pats = routine_patterns(kind)
-        for i in range(len(pats)):
+        for ref pattern in pats:
             try:
-                self.regexes.append(OnigRegex(pats[i]))
+                self.regexes.append(OnigRegex(pattern))
             except:
                 continue
 
@@ -309,8 +309,8 @@ struct GitOutputMatcher(Movable):
     def release(mut self):
         """Free this kind's compiled patterns. Teardown only — nothing
         may call ``is_routine`` afterwards."""
-        for i in range(len(self.regexes)):
-            self.regexes[i].release()
+        for ref regex in self.regexes:
+            regex.release()
         self.regexes = List[OnigRegex]()
 
     def is_routine(self, output: String) -> Bool:
@@ -321,20 +321,20 @@ struct GitOutputMatcher(Movable):
             return len(String(output.strip()).as_bytes()) == 0
         var b = output.as_bytes()
         var start = 0
-        var i = 0
-        while i <= len(b):
-            var at_end = i == len(b)
-            if at_end or b[i] == 0x0A:
-                if i > start:
+        var offset = 0
+        while offset <= len(b):
+            var at_end = offset == len(b)
+            if at_end or b[offset] == 0x0A:
+                if offset > start:
                     var line = String(StringSpan(
-                        unsafe_from_utf8=b[start:i],
+                        unsafe_from_utf8=b[start:offset],
                     ))
                     if not self._line_is_routine(line):
                         return False
-                start = i + 1
+                start = offset + 1
             if at_end:
                 break
-            i += 1
+            offset += 1
         return True
 
     def _line_is_routine(self, line: String) -> Bool:
@@ -378,9 +378,9 @@ struct GitOutputMatchers(Movable):
         return self.matchers[idx].is_routine(output)
 
     def _ensure(mut self, kind: GitOut) -> Int:
-        for i in range(len(self.kinds)):
-            if self.kinds[i] == kind:
-                return i
+        for kind_index in range(len(self.kinds)):
+            if self.kinds[kind_index] == kind:
+                return kind_index
         self.kinds.append(kind)
         self.matchers.append(GitOutputMatcher(kind))
         return len(self.kinds) - 1
@@ -392,8 +392,8 @@ struct GitOutputMatchers(Movable):
         of handles isn't reachable from the ``GrammarRegistry``, so window
         teardown has to release it separately. Idempotent; a later
         ``is_routine`` recompiles the kind it needs."""
-        for i in range(len(self.matchers)):
-            self.matchers[i].release()
+        for matcher_index in range(len(self.matchers)):
+            self.matchers[matcher_index].release()
         self.kinds = List[GitOut]()
         self.matchers = List[GitOutputMatcher]()
 

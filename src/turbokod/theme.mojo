@@ -82,8 +82,8 @@ def _build(name: String, vals: List[UInt32]) -> Theme:
     (``EDITOR_BG..BORDER_FOCUS``). The reserved positions line up 1:1 with their
     palette indices, so the copy below is a straight prefix write."""
     var p = _standard_palette()
-    for i in range(THEME_SLOT_COUNT):
-        p[i] = vals[i]
+    for slot in range(THEME_SLOT_COUNT):
+        p[slot] = vals[slot]
     # Derive the review diff washes from this theme's editor background so the
     # added (green) / modified (red) line tint stays faint and readable on dark
     # and light surfaces alike — no per-theme literal needed.
@@ -237,8 +237,8 @@ def built_in_themes() -> List[Theme]:
 def theme_names() -> List[String]:
     var out = List[String]()
     var themes = built_in_themes()
-    for i in range(len(themes)):
-        out.append(themes[i].name)
+    for ref theme in themes:
+        out.append(theme.name)
     return out^
 
 
@@ -246,7 +246,7 @@ def theme_by_name(name: String) -> Theme:
     """Look up a theme by name; falls back to the default if unknown (e.g. a
     config written by a newer build that names a theme we don't ship)."""
     var themes = built_in_themes()
-    for i in range(len(themes)):
-        if themes[i].name == name:
-            return themes[i].copy()
+    for ref theme in themes:
+        if theme.name == name:
+            return theme.copy()
     return themes[0].copy()

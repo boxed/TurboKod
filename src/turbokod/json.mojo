@@ -109,9 +109,9 @@ struct JsonValue(Copyable, Movable, Deinitable):
     def object_get(self, key: String) -> Optional[JsonValue]:
         if not self.is_object():
             return Optional[JsonValue]()
-        for i in range(len(self.obj_v)):
-            if self.obj_v[i].key == key:
-                return Optional[JsonValue](self.obj_v[i].value.copy())
+        for ref member in self.obj_v:
+            if member.key == key:
+                return Optional[JsonValue](member.value.copy())
         return Optional[JsonValue]()
 
     def object_index(self, key: String) -> Int:
@@ -120,9 +120,9 @@ struct JsonValue(Copyable, Movable, Deinitable):
         copy the whole subtree out."""
         if not self.is_object():
             return -1
-        for i in range(len(self.obj_v)):
-            if self.obj_v[i].key == key:
-                return i
+        for member_index in range(len(self.obj_v)):
+            if self.obj_v[member_index].key == key:
+                return member_index
         return -1
 
     def object_has(self, key: String) -> Bool:
@@ -163,18 +163,18 @@ struct JsonValue(Copyable, Movable, Deinitable):
         copied."""
         if self.kind != JSON_OBJECT:
             return
-        for i in range(len(self.obj_v)):
-            if self.obj_v[i].key == key:
-                self.obj_v[i].value = value^
+        for ref member in self.obj_v:
+            if member.key == key:
+                member.value = value^
                 return
         self.obj_v.append(JsonMember(key^, value^))
 
     def put(mut self, var key: String, value: JsonValue):
         if self.kind != JSON_OBJECT:
             return
-        for i in range(len(self.obj_v)):
-            if self.obj_v[i].key == key:
-                self.obj_v[i].value = value.copy()
+        for ref member in self.obj_v:
+            if member.key == key:
+                member.value = value.copy()
                 return
         self.obj_v.append(JsonMember(key^, value.copy()))
 
@@ -294,16 +294,16 @@ def read_int_quad(
 
 
 def json_get_bool(obj: JsonValue, key: String, default: Bool) -> Bool:
-    var i = obj.object_index(key)
-    if i >= 0 and obj.obj_v[i].value.is_bool():
-        return obj.obj_v[i].value.as_bool()
+    var member_index = obj.object_index(key)
+    if member_index >= 0 and obj.obj_v[member_index].value.is_bool():
+        return obj.obj_v[member_index].value.as_bool()
     return default
 
 
 def json_get_int(obj: JsonValue, key: String, default: Int) -> Int:
-    var i = obj.object_index(key)
-    if i >= 0 and obj.obj_v[i].value.is_int():
-        return obj.obj_v[i].value.as_int()
+    var member_index = obj.object_index(key)
+    if member_index >= 0 and obj.obj_v[member_index].value.is_int():
+        return obj.obj_v[member_index].value.as_int()
     return default
 
 
@@ -311,9 +311,9 @@ def json_get_string(
     obj: JsonValue, key: String, default: String = String(""),
 ) -> String:
     """Return the string at ``key`` or ``default`` if missing / wrong type."""
-    var i = obj.object_index(key)
-    if i >= 0 and obj.obj_v[i].value.is_string():
-        return obj.obj_v[i].value.as_str()
+    var member_index = obj.object_index(key)
+    if member_index >= 0 and obj.obj_v[member_index].value.is_string():
+        return obj.obj_v[member_index].value.as_str()
     return default
 
 
@@ -325,9 +325,9 @@ def json_get_string_array(obj: JsonValue, key: String) -> List[String]:
     if at < 0 or not obj.obj_v[at].value.is_array():
         return out^
     ref arr = obj.obj_v[at].value
-    for i in range(len(arr.arr_v)):
-        if arr.arr_v[i].is_string():
-            out.append(arr.arr_v[i].as_str())
+    for ref element in arr.arr_v:
+        if element.is_string():
+            out.append(element.as_str())
     return out^
 
 
@@ -335,8 +335,8 @@ def json_string_array(items: Span[String, _]) -> JsonValue:
     """``items`` as a JSON array of strings — the inverse of
     ``json_get_string_array``."""
     var arr = json_array()
-    for i in range(len(items)):
-        arr.append_owned(json_str(items[i]))
+    for ref item in items:
+        arr.append_owned(json_str(item))
     return arr^
 
 
@@ -426,20 +426,20 @@ def _encode(value: JsonValue, mut buf: List[UInt8]):
         return
     if value.is_array():
         buf.append(UInt8(0x5B))  # '['
-        for i in range(value.array_len()):
-            if i > 0:
+        for element_index in range(value.array_len()):
+            if element_index > 0:
                 buf.append(UInt8(0x2C))  # ','
-            _encode(value.arr_v[i], buf)
+            _encode(value.arr_v[element_index], buf)
         buf.append(UInt8(0x5D))  # ']'
         return
     if value.is_object():
         buf.append(UInt8(0x7B))  # '{'
-        for i in range(len(value.obj_v)):
-            if i > 0:
+        for member_index in range(len(value.obj_v)):
+            if member_index > 0:
                 buf.append(UInt8(0x2C))  # ','
-            _encode_string(value.obj_v[i].key, buf)
+            _encode_string(value.obj_v[member_index].key, buf)
             buf.append(UInt8(0x3A))  # ':'
-            _encode(value.obj_v[i].value, buf)
+            _encode(value.obj_v[member_index].value, buf)
         buf.append(UInt8(0x7D))  # '}'
         return
     _append_bytes(buf, "null")
@@ -453,13 +453,13 @@ def _encode_string(s: StringSpan, mut buf: List[UInt8]):
     var b = s.as_bytes()
     var n = len(b)
     var run = 0
-    for i in range(n):
-        var c = Int(b[i])
+    for offset in range(n):
+        var c = Int(b[offset])
         if c >= 0x20 and c != 0x22 and c != 0x5C:
             continue
-        if i > run:
-            buf.extend(b[run:i])
-        run = i + 1
+        if offset > run:
+            buf.extend(b[run:offset])
+        run = offset + 1
         buf.append(UInt8(0x5C))
         if c == 0x22:
             buf.append(UInt8(0x22))
@@ -521,8 +521,8 @@ def _json_error(what: StaticString, text: String, at: Int) -> Error:
     var b = text.as_bytes()
     var line = 1
     var col = 1
-    for i in range(min(at, len(b))):
-        if b[i] == 0x0A:
+    for offset in range(min(at, len(b))):
+        if b[offset] == 0x0A:
             line += 1
             col = 1
         else:
@@ -596,9 +596,9 @@ def _parse_object(text: String, mut pos: Int) raises -> JsonValue:
         var n = len(obj.obj_v)
         if n < _SCAN_KEYS:
             var at = -1
-            for i in range(n):
-                if obj.obj_v[i].key == key:
-                    at = i
+            for member_index in range(n):
+                if obj.obj_v[member_index].key == key:
+                    at = member_index
                     break
             if at >= 0:
                 obj.obj_v[at].value = v^
@@ -607,8 +607,8 @@ def _parse_object(text: String, mut pos: Int) raises -> JsonValue:
         else:
             if not slots:
                 var index = Dict[String, Int]()
-                for i in range(n):
-                    index[obj.obj_v[i].key] = i
+                for member_index in range(n):
+                    index[obj.obj_v[member_index].key] = member_index
                 slots = Optional(index^)
             var found = slots.value().find(key)
             if found:

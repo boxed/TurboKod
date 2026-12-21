@@ -129,8 +129,7 @@ struct PaneTextSelect(Movable):
         var e_key = r[2]; var e_byte = r[3]
         var out = String("")
         var first = True
-        for i in range(len(self._rows)):
-            var row = self._rows[i]
+        for ref row in self._rows:
             if row.key < s_key or row.key > e_key:
                 continue
             var lo = 0
@@ -156,9 +155,9 @@ struct PaneTextSelect(Movable):
         if len(self._rows) == 0:
             return -1
         var best = 0
-        for i in range(len(self._rows)):
-            if self._rows[i].y <= y:
-                best = i
+        for row_index in range(len(self._rows)):
+            if self._rows[row_index].y <= y:
+                best = row_index
         return best
 
     def position_at(self, pos: Point) -> Tuple[Int, Int]:
@@ -231,8 +230,7 @@ struct PaneTextSelect(Movable):
         var s_key = r[0]; var s_byte = r[1]
         var e_key = r[2]; var e_byte = r[3]
         var painter = Painter(view)
-        for i in range(len(self._rows)):
-            var row = self._rows[i]
+        for ref row in self._rows:
             if row.key < s_key or row.key > e_key:
                 continue
             var lo = row.byte_start

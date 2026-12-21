@@ -116,10 +116,10 @@ def xterm_256_rgb(idx: Int) -> UInt32:
     if idx >= 232:
         var v = UInt32(8 + 10 * (idx - 232))
         return (v << 16) | (v << 8) | v
-    var i = idx - 16
-    var r = i // 36
-    var g = (i // 6) % 6
-    var b = i % 6
+    var cube_index = idx - 16
+    var r = cube_index // 36
+    var g = (cube_index // 6) % 6
+    var b = cube_index % 6
     return (_cube_level(r) << 16) | (_cube_level(g) << 8) | _cube_level(b)
 
 
@@ -231,8 +231,8 @@ struct VtGrid(ImplicitlyCopyable, Movable):
             var p = Pointer[UInt8, MutUnsafeUntrackedOrigin](
                 unsafe_from_address=self._text + Int(w[unsafe_offset=base])
             )
-            for i in range(n):
-                out.append(p[unsafe_offset=i])
+            for offset in range(n):
+                out.append(p[unsafe_offset=offset])
         var end = len(out)
         while end > 0 and out[end - 1] == 0x20:
             end -= 1

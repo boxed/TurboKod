@@ -174,8 +174,8 @@ struct Dropdown(Copyable, Movable):
         # Width: max of the strip width and the longest label + 4
         # (1 left pad + label + 1 right pad + 2 borders).
         var width = anchor.width()
-        for i in range(len(self.options)):
-            var w = display_columns(self.options[i]) + 4
+        for ref option in self.options:
+            var w = display_columns(option) + 4
             if w > width:
                 width = w
         var x = anchor.a.x
@@ -324,12 +324,12 @@ struct Dropdown(Copyable, Movable):
         var n = len(self.options)
         if n == 0:
             return
-        var i = self.highlight + delta
-        if i < 0:
-            i = 0
-        elif i >= n:
-            i = n - 1
-        self.highlight = i
+        var stepped = self.highlight + delta
+        if stepped < 0:
+            stepped = 0
+        elif stepped >= n:
+            stepped = n - 1
+        self.highlight = stepped
         self._scroll_to_highlight()
 
     def handle_mouse(

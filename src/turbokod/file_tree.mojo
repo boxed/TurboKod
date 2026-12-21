@@ -64,8 +64,7 @@ def list_project_dir(
     case-insensitively (``sort_directory_listing``)."""
     var raw = list_directory(path)
     var rel_prefix = project_relative(root, path, empty_on_exact=True)
-    for i in range(len(raw)):
-        var name = raw[i]
+    for ref name in raw:
         if name == String(".") or name == String("..") \
                 or name == String(".git"):
             continue
@@ -219,18 +218,18 @@ struct FileTree(Movable):
         self.root = root^
         self._gitignore = GitignoreMatcher()
         self._load_root()
-        var i = 0
-        while i < len(self.entries):
-            if self.entries[i].is_dir and not self.entries[i].is_expanded:
-                self._toggle_expand(i)
-            i += 1
+        var entry_index = 0
+        while entry_index < len(self.entries):
+            if self.entries[entry_index].is_dir and not self.entries[entry_index].is_expanded:
+                self._toggle_expand(entry_index)
+            entry_index += 1
 
     def _load_root(mut self):
         self.entries_version += 1
         self.entries = List[FileTreeEntry]()
         var children = self._list_dir(self.root, 0)
-        for i in range(len(children)):
-            self.entries.append(children[i])
+        for ref child in children:
+            self.entries.append(child)
         self.visible = True
         self.selected = -1
         self.scroll = 0
@@ -284,10 +283,10 @@ struct FileTree(Movable):
         var is_dirs = List[Bool]()
         list_project_dir(self.root, self._gitignore, path, names, is_dirs)
         var out = List[FileTreeEntry]()
-        for i in range(len(names)):
+        for name_index in range(len(names)):
             out.append(FileTreeEntry(
-                names[i], join_path(path, names[i]),
-                depth, is_dirs[i], False,
+                names[name_index], join_path(path, names[name_index]),
+                depth, is_dirs[name_index], False,
             ))
         return out^
 
@@ -301,8 +300,7 @@ struct FileTree(Movable):
         var ub = len(under.as_bytes())
         var names = List[String]()
         var is_dirs = List[Bool]()
-        for i in range(len(self._fixed_rel)):
-            var rel = self._fixed_rel[i]
+        for ref rel in self._fixed_rel:
             if not starts_with(rel, under):
                 continue
             var rb = rel.as_bytes()
@@ -323,10 +321,10 @@ struct FileTree(Movable):
                 is_dirs.append(is_dir)
         sort_directory_listing(names, is_dirs)
         var out = List[FileTreeEntry]()
-        for i in range(len(names)):
+        for name_index in range(len(names)):
             out.append(FileTreeEntry(
-                names[i], join_path(path, names[i]),
-                depth, is_dirs[i], False,
+                names[name_index], join_path(path, names[name_index]),
+                depth, is_dirs[name_index], False,
             ))
         return out^
 
@@ -352,12 +350,12 @@ struct FileTree(Movable):
         # Splice ``children`` in at idx+1 by rebuilding the list — simplest
         # approach with ``List``'s current API.
         var rebuilt = List[FileTreeEntry]()
-        for i in range(idx + 1):
-            rebuilt.append(self.entries[i])
-        for i in range(len(children)):
-            rebuilt.append(children[i])
-        for i in range(idx + 1, len(self.entries)):
-            rebuilt.append(self.entries[i])
+        for entry_index in range(idx + 1):
+            rebuilt.append(self.entries[entry_index])
+        for ref child in children:
+            rebuilt.append(child)
+        for entry_index in range(idx + 1, len(self.entries)):
+            rebuilt.append(self.entries[entry_index])
         self.entries = rebuilt^
 
     def reveal(mut self, path: String):
@@ -378,28 +376,28 @@ struct FileTree(Movable):
         # Split into components (no leading / trailing slashes by now).
         var parts = List[String]()
         var start = 0
-        for i in range(len(rb) + 1):
-            if i == len(rb) or rb[i] == 0x2F:
-                if i > start:
+        for offset in range(len(rb) + 1):
+            if offset == len(rb) or rb[offset] == 0x2F:
+                if offset > start:
                     parts.append(
-                        String(StringSpan(unsafe_from_utf8=rb[start:i])),
+                        String(StringSpan(unsafe_from_utf8=rb[start:offset])),
                     )
-                start = i + 1
+                start = offset + 1
         # Walk the flat entry list one component at a time. A component
         # at depth ``d`` lives somewhere after its parent and before the
         # first entry shallower than ``d`` (end of the parent's subtree).
         var search_from = 0
         for d in range(len(parts)):
             var idx = -1
-            var i = search_from
-            while i < len(self.entries):
-                if self.entries[i].depth < d:
+            var entry_index = search_from
+            while entry_index < len(self.entries):
+                if self.entries[entry_index].depth < d:
                     break
-                if self.entries[i].depth == d \
-                        and self.entries[i].name == parts[d]:
-                    idx = i
+                if self.entries[entry_index].depth == d \
+                        and self.entries[entry_index].name == parts[d]:
+                    idx = entry_index
                     break
-                i += 1
+                entry_index += 1
             if idx < 0:
                 return
             if d + 1 < len(parts):
@@ -415,15 +413,15 @@ struct FileTree(Movable):
         the same list as before, which it is on almost every frame."""
         if len(paths) == len(self._modified_list):
             var same = True
-            for i in range(len(paths)):
-                if paths[i] != self._modified_list[i]:
+            for path_index in range(len(paths)):
+                if paths[path_index] != self._modified_list[path_index]:
                     same = False
                     break
             if same:
                 return
         self._modified = Dict[String, Int]()
-        for i in range(len(paths)):
-            self._modified[paths[i]] = 1
+        for ref path in paths:
+            self._modified[path] = 1
         self._modified_list = paths^
         self.entries_version += 1
 
@@ -484,8 +482,8 @@ struct FileTree(Movable):
         var list_top = area.a.y
         var list_h = area.b.y - list_top
         self._list_h = max(1, list_h)
-        for i in range(list_h):
-            var idx = self.scroll + i
+        for visible_row in range(list_h):
+            var idx = self.scroll + visible_row
             if idx >= len(self.entries):
                 break
             var e = self.entries[idx]
@@ -513,7 +511,7 @@ struct FileTree(Movable):
             # Paint the row background first so selection covers full width.
             painter.fill(
                 canvas,
-                Rect(content_x, list_top + i, content_end, list_top + i + 1),
+                Rect(content_x, list_top + visible_row, content_end, list_top + visible_row + 1),
                 String(" "),
                 attr,
             )
@@ -527,7 +525,7 @@ struct FileTree(Movable):
             # background fill above already blanks the indent gap.
             var label = marker + String(" ") + e.name
             _ = painter.put_text(
-                canvas, Point(content_x + e.depth * 2, list_top + i), label, attr,
+                canvas, Point(content_x + e.depth * 2, list_top + visible_row), label, attr,
             )
         self._bar.paint(
             canvas, Rect(content_x, list_top, content_end, list_top + list_h),
@@ -579,8 +577,8 @@ struct FileTree(Movable):
         # widget uses (Settings, dropdowns, dir browser, …).
         if is_type_ahead_key(event):
             var labels = List[String]()
-            for i in range(len(self.entries)):
-                labels.append(self.entries[i].name)
+            for ref entry in self.entries:
+                labels.append(entry.name)
             var hit = type_ahead_pick(
                 self._type_ahead, labels, chr(Int(event.key)),
             )

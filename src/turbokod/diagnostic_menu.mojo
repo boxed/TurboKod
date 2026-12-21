@@ -60,8 +60,8 @@ def diagnostic_menu_items(
     first pickable row is selected — the first fix once any arrived,
     since that's why the user opened the menu."""
     var out = List[NativeMenuItem]()
-    for i in range(len(fix_titles)):
-        out.append(NativeMenuItem(fix_titles[i], DIAG_MENU_ACTION_FIX_BASE + i, True))
+    for fix_title_index in range(len(fix_titles)):
+        out.append(NativeMenuItem(fix_titles[fix_title_index], DIAG_MENU_ACTION_FIX_BASE + fix_title_index, True))
     if loading_fixes:
         out.append(NativeMenuItem(_LABEL_LOADING, DIAG_MENU_ACTION_NONE, False))
     out.append(NativeMenuItem(_LABEL_COPY, DIAG_MENU_ACTION_COPY, True))

@@ -233,8 +233,8 @@ struct BreakpointConditionErrorDialog(Movable, UIDialog):
         if len(self.locals_) > 0:
             var locs = List[UINode]()
             locs.append(ui_label(String("Locals"), UI_SECONDARY))
-            for i in range(min(len(self.locals_), _MAX_LOCALS)):
-                locs.append(ui_label(String("  ") + self.locals_[i]))
+            for variable_index in range(min(len(self.locals_), _MAX_LOCALS)):
+                locs.append(ui_label(String("  ") + self.locals_[variable_index]))
             body.append(ui_vstack(locs^, 0))
         var rows = List[UINode]()
         rows.append(ui_row(String("Condition"), ui_text(

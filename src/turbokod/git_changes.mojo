@@ -222,23 +222,23 @@ def _unquote_c(quoted: String) -> String:
     """The bytes of a C-quoted path (git's quoting, without the quotes)."""
     var s = quoted.as_bytes()
     var out = List[UInt8]()
-    var i = 0
+    var offset = 0
     var n = len(s)
-    while i < n:
-        var c = Int(s[i])
-        if c != 0x5C or i + 1 >= n:
+    while offset < n:
+        var c = Int(s[offset])
+        if c != 0x5C or offset + 1 >= n:
             out.append(UInt8(c))
-            i += 1
+            offset += 1
             continue
-        var e = Int(s[i + 1])
+        var e = Int(s[offset + 1])
         if 0x30 <= e and e <= 0x37:  # \ooo, a byte in octal
             var v = 0
-            var k = i + 1
-            while k < n and k < i + 4 and 0x30 <= Int(s[k]) and Int(s[k]) <= 0x37:
+            var k = offset + 1
+            while k < n and k < offset + 4 and 0x30 <= Int(s[k]) and Int(s[k]) <= 0x37:
                 v = v * 8 + Int(s[k]) - 0x30
                 k += 1
             out.append(UInt8(v & 0xFF))
-            i = k
+            offset = k
             continue
         if e == 0x6E:
             out.append(0x0A)
@@ -256,7 +256,7 @@ def _unquote_c(quoted: String) -> String:
             out.append(0x0B)
         else:
             out.append(UInt8(e))  # \" and \\
-        i += 2
+        offset += 2
     return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=out.unsafe_ptr(), length=len(out))))
 
 
@@ -293,21 +293,21 @@ def parse_unified_diff_files(diff: String) -> List[ChangedFile]:
     var b = diff.as_bytes()
     var line_starts = List[Int]()
     line_starts.append(0)
-    for i in range(len(b)):
-        if b[i] == 0x0A and i + 1 < len(b):
-            line_starts.append(i + 1)
+    for offset in range(len(b)):
+        if b[offset] == 0x0A and offset + 1 < len(b):
+            line_starts.append(offset + 1)
     line_starts.append(len(b))
 
     # Walk ``diff --git`` headers. Each header opens a chunk that
     # extends until the next header (or end of input).
     var chunk_starts = List[Int]()      # byte offsets
-    var i = 0
-    while i < len(line_starts) - 1:
-        var s = line_starts[i]
-        var e = line_starts[i + 1] if i + 1 < len(line_starts) else len(b)
+    var line_start_index = 0
+    while line_start_index < len(line_starts) - 1:
+        var s = line_starts[line_start_index]
+        var e = line_starts[line_start_index + 1] if line_start_index + 1 < len(line_starts) else len(b)
         if _line_starts_with(diff, s, e, String("diff --git ")):
             chunk_starts.append(s)
-        i += 1
+        line_start_index += 1
     chunk_starts.append(len(b))    # sentinel
 
     for k in range(len(chunk_starts) - 1):
@@ -621,8 +621,8 @@ def git_argv(project_root: String, var args: List[String]) -> List[String]:
     patterns. Read as pathspecs, discarding ``a[1].txt`` also reverted
     ``a1.txt``, and deleting the untracked ``u?`` deleted ``ux`` too."""
     var argv = git_base_argv(project_root)
-    for i in range(len(args)):
-        argv.append(args[i])
+    for ref argument in args:
+        argv.append(argument)
     return argv^
 
 
@@ -808,20 +808,20 @@ def parse_name_status_z(
     (``M``, ``T``, …) to changed."""
     var out = List[WatchedFileChange]()
     var b = stdout.as_bytes()
-    var i = 0
-    while i < len(b):
-        var s = i
-        while i < len(b) and b[i] != 0x00:
-            i += 1
-        var status_byte = b[s] if i > s else UInt8(0)
-        if i < len(b):
-            i += 1   # status NUL
-        var ps = i
-        while i < len(b) and b[i] != 0x00:
-            i += 1
-        var rel = String(StringSpan(unsafe_from_utf8=b[ps:i]))
-        if i < len(b):
-            i += 1   # path NUL
+    var offset = 0
+    while offset < len(b):
+        var s = offset
+        while offset < len(b) and b[offset] != 0x00:
+            offset += 1
+        var status_byte = b[s] if offset > s else UInt8(0)
+        if offset < len(b):
+            offset += 1   # status NUL
+        var ps = offset
+        while offset < len(b) and b[offset] != 0x00:
+            offset += 1
+        var rel = String(StringSpan(unsafe_from_utf8=b[ps:offset]))
+        if offset < len(b):
+            offset += 1   # path NUL
         if Int(status_byte) == 0 or len(rel.as_bytes()) == 0:
             continue
         var kind = FILE_CHANGE_CHANGED
@@ -907,8 +907,8 @@ def has_tracked_changes(project_root: String) -> Bool:
     file — the state in which switching branches could carry or clobber
     work. Untracked files don't count."""
     var st = fetch_git_status(project_root)
-    for i in range(len(st)):
-        if not st[i].is_untracked():
+    for ref file_status in st:
+        if not file_status.is_untracked():
             return True
     return False
 
@@ -1033,26 +1033,26 @@ def parse_git_status(stdout: String) -> List[GitFileStatus]:
     """The rows of ``git status --porcelain=v1 -z`` output."""
     var out = List[GitFileStatus]()
     var b = stdout.as_bytes()
-    var i = 0
-    while i + 3 <= len(b):
-        var x = b[i]
-        var y = b[i + 1]
+    var offset = 0
+    while offset + 3 <= len(b):
+        var x = b[offset]
+        var y = b[offset + 1]
         # Third byte is the separator space (0x20) before the path.
-        i += 3
-        var s = i
-        while i < len(b) and b[i] != 0x00:
-            i += 1
-        var path = String(StringSpan(unsafe_from_utf8=b[s:i]))
-        if i < len(b):
-            i += 1   # consume the path's trailing NUL
+        offset += 3
+        var s = offset
+        while offset < len(b) and b[offset] != 0x00:
+            offset += 1
+        var path = String(StringSpan(unsafe_from_utf8=b[s:offset]))
+        if offset < len(b):
+            offset += 1   # consume the path's trailing NUL
         var orig = String("")
         if Int(x) == 0x52 or Int(x) == 0x43:    # 'R' (rename) or 'C' (copy)
-            var os = i
-            while i < len(b) and b[i] != 0x00:
-                i += 1
-            orig = String(StringSpan(unsafe_from_utf8=b[os:i]))
-            if i < len(b):
-                i += 1
+            var os = offset
+            while offset < len(b) and b[offset] != 0x00:
+                offset += 1
+            orig = String(StringSpan(unsafe_from_utf8=b[os:offset]))
+            if offset < len(b):
+                offset += 1
         out.append(GitFileStatus(path^, x, y, orig^))
     return out^
 
@@ -1236,8 +1236,8 @@ struct GitCommit(ImplicitlyCopyable, Movable):
         space-separated, so counting separators counts parents; the root
         commit has an empty ``parents`` and is not a merge."""
         var b = self.parents.as_bytes()
-        for i in range(len(b)):
-            if b[i] == 0x20:
+        for ref byte in b:
+            if byte == 0x20:
                 return True
         return False
 
@@ -1272,10 +1272,10 @@ def _split_on_byte(s: String, sep: UInt8) -> List[String]:
     var out = List[String]()
     var b = s.as_bytes()
     var start = 0
-    for i in range(len(b)):
-        if b[i] == sep:
-            out.append(String(StringSpan(unsafe_from_utf8=b[start:i])))
-            start = i + 1
+    for offset in range(len(b)):
+        if b[offset] == sep:
+            out.append(String(StringSpan(unsafe_from_utf8=b[start:offset])))
+            start = offset + 1
     out.append(String(StringSpan(unsafe_from_utf8=b[start:len(b)])))
     return out^
 
@@ -1289,12 +1289,12 @@ def _split_tab_fields(line: String, n: Int) -> List[String]:
     var b = line.as_bytes()
     var s = 0
     var produced = 0
-    for i in range(len(b)):
+    for offset in range(len(b)):
         if produced + 1 >= n:
             break
-        if b[i] == 0x09:
-            out.append(String(StringSpan(unsafe_from_utf8=b[s:i])))
-            s = i + 1
+        if b[offset] == 0x09:
+            out.append(String(StringSpan(unsafe_from_utf8=b[s:offset])))
+            s = offset + 1
             produced += 1
     out.append(String(StringSpan(unsafe_from_utf8=b[s:len(b)])))
     while len(out) < n:
@@ -1401,10 +1401,10 @@ def main_line_branch(project_root: String) -> String:
     )
     var lines = split_lines_no_trailing(_git_stdout(project_root, args^))
     var found_master = False
-    for i in range(len(lines)):
-        if lines[i] == String("main"):
+    for ref line in lines:
+        if line == String("main"):
             return String("main")
-        if lines[i] == String("master"):
+        if line == String("master"):
             found_master = True
     return String("master") if found_master else String("")
 
@@ -1467,9 +1467,9 @@ def _strip_uri_scheme(url: String) -> String:
         String("https://"), String("http://"), String("ssh://"), String("git+ssh://"),
         String("git://"),
     )
-    for i in range(len(schemes)):
-        if starts_with(url, schemes[i]):
-            var n = len(schemes[i].as_bytes())
+    for ref scheme in schemes:
+        if starts_with(url, scheme):
+            var n = len(scheme.as_bytes())
             return String(StringSpan(unsafe_from_utf8=url.as_bytes()[n:]))
     return url
 
@@ -1504,22 +1504,22 @@ def github_repo_web_url(remote_url: String) -> String:
     # userinfo's own user/password separator, so stopping at one would
     # mistake ``x-token:secret@github.com`` for a host named ``x-token``.
     var base = 0
-    var i = 0
-    while i < n:
-        if b[i] == 0x40:            # '@'
-            base = i + 1
+    var offset = 0
+    while offset < n:
+        if b[offset] == 0x40:            # '@'
+            base = offset + 1
             break
-        if b[i] == 0x2F:            # '/' — into the path, no userinfo
+        if b[offset] == 0x2F:            # '/' — into the path, no userinfo
             break
-        i += 1
+        offset += 1
     # Host runs to the first ``/`` (URL form) or ``:`` (scp form, or a port).
     var cut = -1
-    i = base
-    while i < n:
-        if b[i] == 0x2F or b[i] == 0x3A:
-            cut = i
+    offset = base
+    while offset < n:
+        if b[offset] == 0x2F or b[offset] == 0x3A:
+            cut = offset
             break
-        i += 1
+        offset += 1
     if cut <= base or cut + 1 >= n:
         return String("")
     var host = String(StringSpan(unsafe_from_utf8=b[base:cut]))
@@ -1602,9 +1602,9 @@ def _first_field(line: String) -> String:
     """Everything up to the first space. ``git patch-id`` prints
     ``<patch-id> <commit-id>``; we only ever want the first."""
     var b = line.as_bytes()
-    for i in range(len(b)):
-        if b[i] == 0x20:
-            return String(StringSpan(unsafe_from_utf8=b[0:i]))
+    for offset in range(len(b)):
+        if b[offset] == 0x20:
+            return String(StringSpan(unsafe_from_utf8=b[0:offset]))
     return line
 
 
@@ -1633,8 +1633,8 @@ def _every_commit_landed(
     var args = string_list(String("cherry"), main, branch)
     var lines = split_lines_no_trailing(_git_stdout(project_root, args^))
     var saw_one = False
-    for i in range(len(lines)):
-        var b = lines[i].as_bytes()
+    for ref line in lines:
+        var b = line.as_bytes()
         if len(b) == 0:
             continue
         saw_one = True
@@ -1698,8 +1698,8 @@ def _change_already_landed(
         String("log"), String("-n"), String(_SQUASH_SCAN_COMMITS),
         String("--format=%H"), String("-p"), base + String("..") + main, String("--"),
     )
-    for i in range(len(files)):
-        log_args.append(files[i])
+    for ref file in files:
+        log_args.append(file)
     var sweep = _git_stdout(project_root, log_args^)
     if len(sweep.as_bytes()) == 0:
         return False
@@ -1707,8 +1707,8 @@ def _change_already_landed(
     var got = split_lines_no_trailing(
         _git_stdout(project_root, scan_args^, sweep),
     )
-    for i in range(len(got)):
-        if _first_field(got[i]) == want:
+    for ref got_item in got:
+        if _first_field(got_item) == want:
             return True
     return False
 
@@ -1787,8 +1787,8 @@ def _extract_tags(decoration: String) -> String:
     space (empty string when the commit carries no tags)."""
     var tags = String("")
     var parts = _split_on_byte(decoration, 0x2C)  # ','
-    for i in range(len(parts)):
-        var p = String(parts[i].strip())
+    for ref part in parts:
+        var p = String(part.strip())
         if not p.startswith("tag: "):
             continue
         var pb = p.as_bytes()
@@ -2012,8 +2012,8 @@ def _run_history_log(
         args.append(pathspec)
     var entries = parse_line_history(_git_stdout(project_root, args^))
     var unpushed = _fetch_unpushed_short_shas(project_root, limit)
-    for i in range(len(entries)):
-        entries[i].is_pushed = entries[i].short_sha not in unpushed
+    for ref entry in entries:
+        entry.is_pushed = entry.short_sha not in unpushed
     return entries^
 
 
@@ -2079,9 +2079,9 @@ def parse_line_history(stdout: String) -> List[LineHistoryEntry]:
         if len(bb) == 0:
             continue
         var nl = -1
-        for i in range(len(bb)):
-            if bb[i] == 0x0A:
-                nl = i
+        for offset in range(len(bb)):
+            if bb[offset] == 0x0A:
+                nl = offset
                 break
         var header: String
         var patch: String

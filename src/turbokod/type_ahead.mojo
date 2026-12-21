@@ -144,11 +144,11 @@ def _find_prefix_in(options: List[String], prefix: String) -> Int:
     var pb = prefix.as_bytes()
     if len(pb) == 0:
         return -1
-    for i in range(len(options)):
-        if len(options[i].as_bytes()) == 0:
+    for option_index in range(len(options)):
+        if len(options[option_index].as_bytes()) == 0:
             continue
-        if starts_with_ci(options[i], prefix):
-            return i
+        if starts_with_ci(options[option_index], prefix):
+            return option_index
     return -1
 
 

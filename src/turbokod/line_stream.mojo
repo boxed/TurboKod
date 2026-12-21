@@ -73,15 +73,15 @@ struct LineStream(Movable):
             self.proc.stdout_fd, self._buf, _READ_CAP_PER_TICK, 8192,
         )[1] == DRAIN_EOF
         var consumed = 0
-        var i = self._scan_pos
-        while i < len(self._buf):
-            if self._buf[i] == 0x0A:
-                if i > consumed:
+        var offset = self._scan_pos
+        while offset < len(self._buf):
+            if self._buf[offset] == 0x0A:
+                if offset > consumed:
                     lines.append(String(StringSpan(
-                        unsafe_from_utf8=Span(self._buf)[consumed:i],
+                        unsafe_from_utf8=Span(self._buf)[consumed:offset],
                     )))
-                consumed = i + 1
-            i += 1
+                consumed = offset + 1
+            offset += 1
         if consumed > 0:
             var tail = List[UInt8]()
             tail.extend(Span(self._buf)[consumed:len(self._buf)])

@@ -99,8 +99,8 @@ def unicode_case_fold(s: String) raises -> String:
             enc, _ONIGENC_CASE_FOLD_MULTI_CHAR, cursor.unsafe_ptr(), stop,
             buf.unsafe_ptr(),
         ))
-        for i in range(k):
-            out.append(buf[i])
+        for offset in range(k):
+            out.append(buf[offset])
     return String(StringSpan(
         unsafe_from_utf8=Span(unsafe_ptr=out.unsafe_ptr(), length=len(out)),
     ))
@@ -327,9 +327,9 @@ struct OnigRegex(ImplicitlyCopyable, Movable):
         var end_arr = _read_ptr(self._region + 16)
         var starts = List[Int](capacity=num_regs)
         var ends = List[Int](capacity=num_regs)
-        for i in range(num_regs):
-            starts.append(_read_int32(beg_arr + i * 4))
-            ends.append(_read_int32(end_arr + i * 4))
+        for group_index in range(num_regs):
+            starts.append(_read_int32(beg_arr + group_index * 4))
+            ends.append(_read_int32(end_arr + group_index * 4))
         var beg0 = -1
         var end0 = -1
         if num_regs > 0:

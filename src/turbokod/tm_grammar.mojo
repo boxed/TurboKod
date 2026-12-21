@@ -94,16 +94,16 @@ def _has_cross_backref(src: String) -> Bool:
     which TextMate rarely uses in end patterns and our substituter
     leaves alone)."""
     var b = src.as_bytes()
-    var i = 0
-    while i < len(b):
-        if Int(b[i]) == 0x5C:  # backslash
-            if i + 1 < len(b):
-                var c = Int(b[i + 1])
+    var offset = 0
+    while offset < len(b):
+        if Int(b[offset]) == 0x5C:  # backslash
+            if offset + 1 < len(b):
+                var c = Int(b[offset + 1])
                 if c >= 0x31 and c <= 0x39:  # '1'..'9'
                     return True
-            i += 2  # skip the escaped char (handles "\\")
+            offset += 2  # skip the escaped char (handles "\\")
             continue
-        i += 1
+        offset += 1
     return False
 
 
@@ -112,8 +112,8 @@ def _mentions_g_anchor(src: String) -> Bool:
     backslash before a literal G reads as one too, which only costs the
     tokenizer a search it could have skipped."""
     var b = src.as_bytes()
-    for i in range(len(b) - 1):
-        if b[i] == 0x5C and b[i + 1] == 0x47:
+    for offset in range(len(b) - 1):
+        if b[offset] == 0x5C and b[offset + 1] == 0x47:
             return True
     return False
 
@@ -257,9 +257,9 @@ struct Grammar(Copyable, Movable):
         self.regexes = List[OnigRegex](capacity=len(regex_sources))
         self._regex_done = List[UInt8](length=len(regex_sources), fill=0)
         self.regex_has_g = List[Bool](capacity=len(regex_sources))
-        for i in range(len(regex_sources)):
+        for ref source in regex_sources:
             self.regexes.append(OnigRegex(never=True))
-            self.regex_has_g.append(_mentions_g_anchor(regex_sources[i]))
+            self.regex_has_g.append(_mentions_g_anchor(source))
         self.regex_sources = regex_sources^
         self.regex_partner = regex_partner^
         self.repo_keys = repo_keys^
@@ -288,8 +288,8 @@ struct Grammar(Copyable, Movable):
         self.repo_keys = copy.repo_keys.copy()
         self.repo_pattern_idxs = copy.repo_pattern_idxs.copy()
         var ext_roots_copy = List[List[Int]]()
-        for i in range(len(copy.external_roots)):
-            ext_roots_copy.append(copy.external_roots[i].copy())
+        for ref root in copy.external_roots:
+            ext_roots_copy.append(root.copy())
         self.external_scopes = copy.external_scopes.copy()
         self.external_roots = ext_roots_copy^
 
@@ -306,11 +306,11 @@ struct Grammar(Copyable, Movable):
         can still tokenize through it — copies alias the same handles.
         ``GrammarRegistry.release`` is the sanctioned caller.
         """
-        for i in range(len(self.regexes)):
-            self.regexes[i].release()
+        for regex_index in range(len(self.regexes)):
+            self.regexes[regex_index].release()
             # Settled, as matching nothing: a use after this must not
             # compile the regex afresh and strand it.
-            self._regex_done[i] = 1
+            self._regex_done[regex_index] = 1
 
     def regex(self, idx: Int) -> OnigRegex:
         """Regex ``idx``, compiled now if this is its first use (with its
@@ -348,9 +348,9 @@ struct Grammar(Copyable, Movable):
 
     def lookup_repo(self, key: String) -> Int:
         """Repository key → pattern index. Returns -1 if unknown."""
-        for i in range(len(self.repo_keys)):
-            if self.repo_keys[i] == key:
-                return self.repo_pattern_idxs[i]
+        for repo_key_index in range(len(self.repo_keys)):
+            if self.repo_keys[repo_key_index] == key:
+                return self.repo_pattern_idxs[repo_key_index]
         return -1
 
     def lookup_external(self, scope: String) -> Int:
@@ -359,9 +359,9 @@ struct Grammar(Copyable, Movable):
         The tokenizer uses this to follow ``include: "source.X"``
         references into an embedded grammar's root patterns.
         """
-        for i in range(len(self.external_scopes)):
-            if self.external_scopes[i] == scope:
-                return i
+        for external_scope_index in range(len(self.external_scopes)):
+            if self.external_scopes[external_scope_index] == scope:
+                return external_scope_index
         return -1
 
 

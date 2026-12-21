@@ -132,12 +132,12 @@ def menu_step_wrap(selected: Int, delta: Int, n: Int) -> Int:
     either end (Up on the first row lands on the last)."""
     if n == 0:
         return selected
-    var i = selected + delta
-    if i < 0:
+    var stepped = selected + delta
+    if stepped < 0:
         return n - 1
-    if i >= n:
+    if stepped >= n:
         return 0
-    return i
+    return stepped
 
 
 struct NativeMenuItem(Copyable, Movable):
@@ -265,11 +265,11 @@ struct AnchoredMenu(Movable):
         """Select the next pickable row ``delta`` away, wrapping past
         either end; stay put when there is none."""
         var n = len(self.items)
-        var i = self.selected
+        var candidate = self.selected
         for _ in range(n):
-            i = menu_step_wrap(i, delta, n)
-            if self._pickable(i):
-                self.selected = i
+            candidate = menu_step_wrap(candidate, delta, n)
+            if self._pickable(candidate):
+                self.selected = candidate
                 return
 
     def _rect(self, container_bounds: Rect) -> Rect:
@@ -288,22 +288,22 @@ struct AnchoredMenu(Movable):
         var attr = Attr(BLACK, LIGHT_GRAY)
         paint_anchored_chrome(canvas, rect, attr)
         var painter = Painter(rect)
-        for i in range(len(self.items)):
-            var y = menu_row_y(rect) + i
-            if self.items[i].is_separator():
+        for item_index in range(len(self.items)):
+            var y = menu_row_y(rect) + item_index
+            if self.items[item_index].is_separator():
                 for x in range(rect.a.x + 1, rect.b.x - 1):
                     _ = painter.put_text(canvas, Point(x, y), String("─"), attr)
                 continue
-            var on = self.items[i].enabled
+            var on = self.items[item_index].enabled
             var row_attr = attr if on else Attr(DARK_GRAY, LIGHT_GRAY)
-            if self.selected == i:
+            if self.selected == item_index:
                 row_attr = Attr(BLACK if on else WHITE, GREEN)
                 painter.fill(
                     canvas, Rect(rect.a.x + 1, y, rect.b.x - 1, y + 1),
                     String(" "), row_attr,
                 )
             _ = painter.put_text(
-                canvas, Point(rect.a.x + 2, y), self.items[i].label, row_attr,
+                canvas, Point(rect.a.x + 2, y), self.items[item_index].label, row_attr,
             )
 
     def handle_key(mut self, event: Event) -> Bool:

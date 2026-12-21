@@ -313,15 +313,15 @@ def tk_desktop_project_tabs(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     var list = d.project_tab_list()
     var tabs = json_array()
     var focused = -1
-    for i in range(len(list)):
+    for element_index in range(len(list)):
         var t = json_object()
-        t.put(String("title"), json_str(list[i].title))
-        t.put(String("path"), json_str(list[i].show_path))
-        t.put(String("dirty"), json_bool(list[i].attention))
-        t.put(String("key"), json_str(list[i].key))
+        t.put(String("title"), json_str(list[element_index].title))
+        t.put(String("path"), json_str(list[element_index].show_path))
+        t.put(String("dirty"), json_bool(list[element_index].attention))
+        t.put(String("key"), json_str(list[element_index].key))
         tabs.append(t)
-        if list[i].current:
-            focused = i
+        if list[element_index].current:
+            focused = element_index
     var o = json_object()
     o.put(String("focused"), json_int(focused))
     o.put(String("tabs"), tabs)
@@ -525,8 +525,8 @@ def tk_remote_poll(handles_ptr: Int, n: Int) abi("C") -> Int:
     how many requests were answered."""
     var desks = List[Int]()
     var hp = Pointer[Int, MutUnsafeUntrackedOrigin](unsafe_from_address=handles_ptr)
-    for i in range(n):
-        var h = hp[unsafe_offset=i]
+    for handle_index in range(n):
+        var h = hp[unsafe_offset=handle_index]
         if h != 0:
             desks.append(h)
     return remote_poll(desks)
@@ -542,8 +542,8 @@ def tk_remote_ask(
     buffer contract of every JSON call)."""
     var desks = List[Int]()
     var hp = Pointer[Int, MutUnsafeUntrackedOrigin](unsafe_from_address=handles_ptr)
-    for i in range(n):
-        var h = hp[unsafe_offset=i]
+    for handle_index in range(n):
+        var h = hp[unsafe_offset=handle_index]
         if h != 0:
             desks.append(h)
     var answer = remote_respond(desks, string_from_address(req_ptr, req_len))
@@ -655,17 +655,17 @@ def tk_editor_scroll_regions(
     var n = len(regions)
     if n > cap:
         n = cap
-    for i in range(n):
-        var r = regions[i]
-        op[unsafe_offset=i * 9] = Int32(r.win_idx)
-        op[unsafe_offset=i * 9 + 1] = Int32(r.interior.a.x)
-        op[unsafe_offset=i * 9 + 2] = Int32(r.interior.a.y)
-        op[unsafe_offset=i * 9 + 3] = Int32(r.interior.width())
-        op[unsafe_offset=i * 9 + 4] = Int32(r.interior.height())
-        op[unsafe_offset=i * 9 + 5] = Int32(r.sub)
-        op[unsafe_offset=i * 9 + 6] = Int32(Int(r.frac * 1000.0))
-        op[unsafe_offset=i * 9 + 7] = Int32(r.n_sticky)
-        op[unsafe_offset=i * 9 + 8] = Int32(r.right_gutter)
+    for region_index in range(n):
+        var r = regions[region_index]
+        op[unsafe_offset=region_index * 9] = Int32(r.win_idx)
+        op[unsafe_offset=region_index * 9 + 1] = Int32(r.interior.a.x)
+        op[unsafe_offset=region_index * 9 + 2] = Int32(r.interior.a.y)
+        op[unsafe_offset=region_index * 9 + 3] = Int32(r.interior.width())
+        op[unsafe_offset=region_index * 9 + 4] = Int32(r.interior.height())
+        op[unsafe_offset=region_index * 9 + 5] = Int32(r.sub)
+        op[unsafe_offset=region_index * 9 + 6] = Int32(Int(r.frac * 1000.0))
+        op[unsafe_offset=region_index * 9 + 7] = Int32(r.n_sticky)
+        op[unsafe_offset=region_index * 9 + 8] = Int32(r.right_gutter)
     return n
 
 
@@ -837,8 +837,8 @@ def tk_theme_palette(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     var n = len(_desk(h)[].active_theme.palette)
     if n > cap:
         n = cap
-    for i in range(n):
-        op[unsafe_offset=i] = _desk(h)[].active_theme.palette[i]
+    for slot in range(n):
+        op[unsafe_offset=slot] = _desk(h)[].active_theme.palette[slot]
     return n
 
 
@@ -854,9 +854,9 @@ def tk_desktop_set_font_options(h: Int, ptr: Int, n: Int) abi("C"):
     var text = string_from_address(ptr, n)
     var names = List[String]()
     var lines = split_lines_no_trailing(text)
-    for i in range(len(lines)):
-        if len(lines[i].as_bytes()) > 0:
-            names.append(lines[i])
+    for ref line in lines:
+        if len(line.as_bytes()) > 0:
+            names.append(line)
     _desk(h)[].host_font_names = names^
 
 
@@ -877,9 +877,9 @@ def tk_desktop_set_open_projects(h: Int, ptr: Int, n: Int) abi("C"):
     var text = string_from_address(ptr, n)
     var paths = List[String]()
     var lines = split_lines_no_trailing(text)
-    for i in range(len(lines)):
-        if len(lines[i].as_bytes()) > 0:
-            paths.append(lines[i])
+    for ref line in lines:
+        if len(line.as_bytes()) > 0:
+            paths.append(line)
     _desk(h)[].set_open_projects(paths^)
 
 
@@ -1963,10 +1963,10 @@ def tk_desktop_tabs(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
         return 0
     var titles = compute_display_titles(d.windows.windows)
     var tabs = json_array()
-    for i in range(len(d.windows.windows)):
-        ref w = d.windows.windows[i]
+    for window_index in range(len(d.windows.windows)):
+        ref w = d.windows.windows[window_index]
         var t = json_object()
-        t.put(String("title"), json_str(titles[i]))
+        t.put(String("title"), json_str(titles[window_index]))
         t.put(
             String("path"),
             json_str(w.editor.file_path if w.is_editor else String("")),
@@ -1993,8 +1993,7 @@ def tk_desktop_status_layout(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
         return 0
     ref sb = d.status_bar
     var targets = json_array()
-    for i in range(len(sb._tab_hits)):
-        ref t = sb._tab_hits[i]
+    for ref t in sb._tab_hits:
         var r = json_array()
         r.append(json_int(t.start_x))
         r.append(json_int(t.end_x))
@@ -2086,8 +2085,8 @@ def tk_desktop_merge_choose(
     if choice == 4:
         try:
             var a = parse_json(string_from_address(ptr, n))
-            for i in range(a.array_len()):
-                edited.append(a.array_at(i).as_str())
+            for ref element in a.arr_v:
+                edited.append(element.as_str())
         except:
             return
     _desk(h)[].merge_view.native_choose(conflict_index, choice, edited^)
@@ -2128,8 +2127,7 @@ def tk_desktop_history(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     o.put(String("title"), json_str(hs.title))
     o.put(String("selected"), json_int(hs.list.selected))
     var es = json_array()
-    for i in range(len(hs.entries)):
-        ref e = hs.entries[i]
+    for ref e in hs.entries:
         var r = json_array()
         r.append(json_str(e.short_sha))
         r.append(json_str(e.author))
@@ -2178,8 +2176,7 @@ def _tree_json(ref t: FileTree, screen: Rect) -> String:
     o.put(String("selected"), json_int(t.selected))
     o.put(String("focused"), json_bool(t.focused))
     var es = json_array()
-    for i in range(len(t.entries)):
-        ref e = t.entries[i]
+    for ref e in t.entries:
         var row = json_array()
         row.append(json_str(e.name))
         row.append(json_int(e.depth))
@@ -2303,8 +2300,7 @@ def tk_desktop_host_items(
         return 0
     ref d = _desk(h)[]
     var arr = json_array()
-    for i in range(len(d.host_items[surface])):
-        var it = d.host_items[surface][i].copy()
+    for ref it in d.host_items[surface]:
         var o = json_object()
         o.put(String("kind"), json_str(it.kind.name()))
         if it.kind == HOST_DOCK_TAB:
@@ -2442,15 +2438,15 @@ def _pane_json(
     o.put(String("hint"), json_str(hint))
     o.put(String("close"), json_bool(len(dock.close_button_id.as_bytes()) > 0))
     var cmds = json_array()
-    for i in range(len(dock.commands)):
+    for ref command in dock.commands:
         # The grid draws ``[Label]``; a native button wants just the label.
-        var label = dock.commands[i].label
+        var label = command.label
         var b = label.as_bytes()
         if len(b) >= 2 and b[0] == 0x5B and b[len(b) - 1] == 0x5D:
             label = byte_slice(label, 1, len(b) - 1)
         var c = json_array()
         c.append(json_str(label))
-        c.append(json_str(dock.commands[i].id))
+        c.append(json_str(command.id))
         cmds.append(c)
     o.put(String("commands"), cmds)
     return o^
@@ -2593,8 +2589,8 @@ def tk_desktop_debug_inspect(
     var vars = json_array()
     var stack_section = True
     var seen_header = False
-    for i in range(len(p.rows)):
-        ref row = p.rows[i]
+    for row_index in range(len(p.rows)):
+        ref row = p.rows[row_index]
         if row.kind == PANE_ROW_BLANK:
             continue
         if row.kind == PANE_ROW_HEADER:
@@ -2611,7 +2607,7 @@ def tk_desktop_debug_inspect(
                     row.text, at + 2, len(row.text.as_bytes()),
                 ).strip())
             var f = json_array()
-            f.append(json_int(i))
+            f.append(json_int(row_index))
             f.append(json_str(row.type_name))
             f.append(json_str(loc))
             f.append(json_bool(row.expanded))
@@ -2620,7 +2616,7 @@ def tk_desktop_debug_inspect(
             continue
         stack_section = False
         var v = json_array()
-        v.append(json_int(i))
+        v.append(json_int(row_index))
         v.append(json_int(row.kind.wire()))
         if row.kind == PANE_ROW_HEADER:
             v.append(json_str(row.text))
@@ -2675,8 +2671,8 @@ def tk_desktop_review(
         o.put(String("tab"), json_int(rv.picker_tab))
         o.put(String("labels"), json_string_array(rv.picker_labels))
         var pushed = json_array()
-        for i in range(len(rv.picker_pushed)):
-            pushed.append(json_bool(rv.picker_pushed[i]))
+        for ref pushed_row in rv.picker_pushed:
+            pushed.append(json_bool(pushed_row))
         o.put(String("pushed"), pushed)
         o.put(String("cursor"), json_int(max(rv.picker_list.selected, 0)))
         return _write_out(encode_json(o), out_ptr, cap)
@@ -2685,11 +2681,11 @@ def tk_desktop_review(
     o.put(String("mode"), json_str(String("reviewing")))
     o.put(String("title"), json_str(rv.title))
     var files = json_array()
-    for i in range(rv.file_count()):
+    for file_index in range(rv.file_count()):
         var f = json_array()
-        f.append(json_str(rv.files[i].path))
-        f.append(json_bool(rv.files[i].added))
-        f.append(json_bool(rv.files[i].deleted))
+        f.append(json_str(rv.files[file_index].path))
+        f.append(json_bool(rv.files[file_index].added))
+        f.append(json_bool(rv.files[file_index].deleted))
         files.append(f)
     o.put(String("files"), files)
     o.put(String("cur_file"), json_int(rv.cur_file))
@@ -2807,14 +2803,14 @@ def tk_desktop_popup(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
         o.put(String("surface"), json_str(String("panels")))
     var items = json_array()
     var rows = d.native_popup_items()
-    for i in range(len(rows)):
+    for ref row in rows:
         var it = json_object()
-        it.put(String("label"), json_str(rows[i].label))
-        it.put(String("code"), json_int(rows[i].code))
-        it.put(String("enabled"), json_bool(rows[i].enabled))
-        if len(rows[i].icon.as_bytes()) > 0:
-            it.put(String("icon"), json_str(rows[i].icon))
-        if rows[i].is_separator():
+        it.put(String("label"), json_str(row.label))
+        it.put(String("code"), json_int(row.code))
+        it.put(String("enabled"), json_bool(row.enabled))
+        if len(row.icon.as_bytes()) > 0:
+            it.put(String("icon"), json_str(row.icon))
+        if row.is_separator():
             it.put(String("separator"), json_bool(True))
         items.append(it)
     o.put(String("items"), items)
@@ -2847,18 +2843,17 @@ def _git_state_json(mut d: Desktop) -> String:
     o.put(String("root"), json_str(g.root))
     o.put(String("title"), json_str(d.git_window_title()))
     var files = json_array()
-    for i in range(len(g.files)):
+    for ref file in g.files:
         var f = json_object()
-        f.put(String("path"), json_str(g.files[i].path))
-        f.put(String("x"), json_str(String(chr(Int(g.files[i].staged)))))
-        f.put(String("y"), json_str(String(chr(Int(g.files[i].worktree)))))
+        f.put(String("path"), json_str(file.path))
+        f.put(String("x"), json_str(String(chr(Int(file.staged)))))
+        f.put(String("y"), json_str(String(chr(Int(file.worktree)))))
         files.append(f)
     o.put(String("files"), files)
     var now = wall_clock_ms() // 1000
     var current = String("")
     var branches = json_array()
-    for i in range(len(g.branches)):
-        ref b = g.branches[i]
+    for ref b in g.branches:
         if b.is_current:
             current = b.name
         var r = json_object()
@@ -2873,8 +2868,7 @@ def _git_state_json(mut d: Desktop) -> String:
     o.put(String("branches"), branches)
     o.put(String("branch"), json_str(current))
     var commits = json_array()
-    for i in range(len(g.commits)):
-        ref c = g.commits[i]
+    for ref c in g.commits:
         var r = json_object()
         r.put(String("sha"), json_str(c.short_sha))
         r.put(String("subject"), json_str(c.subject))
@@ -2895,13 +2889,13 @@ def _git_state_json(mut d: Desktop) -> String:
     o.put(String("flash"), json_str(g.flash_message))
     var hints = json_array()
     var hl = g.hints()
-    for i in range(len(hl)):
+    for ref highlight in hl:
         var r = json_array()
-        r.append(json_str(hl[i].keys))
-        r.append(json_str(hl[i].label))
-        r.append(json_int(Int(hl[i].key)))
-        r.append(json_int(Int(hl[i].mods)))
-        r.append(json_bool(hl[i].button))
+        r.append(json_str(highlight.keys))
+        r.append(json_str(highlight.label))
+        r.append(json_int(Int(highlight.key)))
+        r.append(json_int(Int(highlight.mods)))
+        r.append(json_bool(highlight.button))
         hints.append(r)
     o.put(String("hints"), hints)
     o.put(String("status"), json_str(g.status_message))
@@ -2926,15 +2920,14 @@ def _panel_json(ref d: Desktop, ref p: RightPanel, pane: Int) -> JsonValue:
     o.put(String("pane"), json_int(pane))
     o.put(String("cursor"), json_int(p.cursor))
     var rows = json_array()
-    for i in range(len(p.lines)):
+    for line_index in range(len(p.lines)):
         var r = json_array()
-        r.append(json_int(p.kind[i]))
-        r.append(json_str(p.lines[i]))
+        r.append(json_int(p.kind[line_index]))
+        r.append(json_str(p.lines[line_index]))
         rows.append(r)
     o.put(String("rows"), rows)
     var spans = json_array()
-    for i in range(len(p.highlights)):
-        ref h = p.highlights[i]
+    for ref h in p.highlights:
         var sp = json_array()
         sp.append(json_int(h.row))
         sp.append(json_int(h.col_start))
@@ -3163,10 +3156,10 @@ def tk_desktop_ui(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
 
 def _ui_stack_json(mut d: Desktop, names: List[String]) -> JsonValue:
     var stack = json_array()
-    for i in range(len(names)):
+    for ref name in names:
         var o = json_object()
-        o.put(String("name"), json_str(names[i]))
-        o.put(String("tree"), ui_to_json(d.ui_tree(names[i])))
+        o.put(String("name"), json_str(name))
+        o.put(String("tree"), ui_to_json(d.ui_tree(name)))
         stack.append(o)
     return stack^
 
@@ -3193,8 +3186,7 @@ def tk_desktop_ui_event(h: Int, ptr: Int, n: Int) abi("C") -> Int32:
         var a = o.object_get(String("events"))
         if a:
             var arr = a.value().copy()
-            for i in range(arr.array_len()):
-                var e = arr.array_at(i)
+            for ref e in arr.arr_v:
                 evs.append(UIEvent(
                     e.array_at(0).as_bool(), e.array_at(1).as_str(),
                     e.array_at(2).as_str(),
@@ -3234,8 +3226,7 @@ def tk_desktop_pane_ui_event(h: Int, tag: Int, ptr: Int, n: Int) abi("C"):
     try:
         var a = parse_json(string_from_address(ptr, n))
         var evs = List[UIEvent]()
-        for i in range(a.array_len()):
-            var e = a.array_at(i)
+        for ref e in a.arr_v:
             evs.append(UIEvent(
                 e.array_at(0).as_bool(), e.array_at(1).as_str(),
                 e.array_at(2).as_str(),

@@ -54,8 +54,8 @@ def _collated_order(
     var n = len(rows)
     var ptrs = List[Int](capacity=n)
     var lens = List[Int](capacity=n)
-    for i in range(n):
-        var b = rows[i].as_bytes()
+    for row_index in range(n):
+        var b = rows[row_index].as_bytes()
         ptrs.append(Int(b.unsafe_ptr()))
         lens.append(len(b))
     var perm = List[Int](length=n, fill=0)
@@ -76,8 +76,8 @@ def sorted_lines_folded(rows: List[String]) -> List[String]:
 
 def _folded_keys(rows: List[String]) -> List[String]:
     var keys = List[String](capacity=len(rows))
-    for i in range(len(rows)):
-        keys.append(_fold(rows[i]))
+    for ref row in rows:
+        keys.append(_fold(row))
     return keys^
 
 
@@ -94,14 +94,14 @@ def _less(a: String, b: String) -> Bool:
     """Bytewise ``a < b``; a proper prefix sorts first."""
     var ab = a.as_bytes()
     var bb = b.as_bytes()
-    for i in range(min(len(ab), len(bb))):
-        if ab[i] != bb[i]:
-            return ab[i] < bb[i]
+    for offset in range(min(len(ab), len(bb))):
+        if ab[offset] != bb[offset]:
+            return ab[offset] < bb[offset]
     return len(ab) < len(bb)
 
 
 def _permuted(rows: List[String], perm: List[Int]) -> List[String]:
     var out = List[String](capacity=len(perm))
-    for i in range(len(perm)):
-        out.append(rows[perm[i]])
+    for ref position in perm:
+        out.append(rows[position])
     return out^

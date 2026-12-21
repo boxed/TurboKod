@@ -153,10 +153,10 @@ struct MenuBar(Movable):
         self.menus.append(menu^)
 
     def set_visible_by_label(mut self, label: String, visible: Bool):
-        for i in range(len(self.menus)):
-            if self.menus[i].label == label:
-                self.menus[i].visible = visible
-                if not visible and self.open_idx == i:
+        for menu_index in range(len(self.menus)):
+            if self.menus[menu_index].label == label:
+                self.menus[menu_index].visible = visible
+                if not visible and self.open_idx == menu_index:
                     self.open_menu(-1)
                 return
 
@@ -164,12 +164,12 @@ struct MenuBar(Movable):
         """Flip the ``checked`` flag on the first menu item whose action
         matches. No-op if no such item exists. Used by the host to keep
         the View-menu checkmarks in sync with persisted state."""
-        for i in range(len(self.menus)):
-            for j in range(len(self.menus[i].items)):
-                if self.menus[i].items[j].is_separator:
+        for ref menu in self.menus:
+            for j in range(len(menu.items)):
+                if menu.items[j].is_separator:
                     continue
-                if self.menus[i].items[j].action == action:
-                    self.menus[i].items[j].checked = checked
+                if menu.items[j].action == action:
+                    menu.items[j].checked = checked
                     return
 
     def set_item_label(mut self, action: String, var label: String):
@@ -177,12 +177,12 @@ struct MenuBar(Movable):
         No-op if no such item exists. Used for items whose label encodes
         the current state (e.g. the View-menu file-tree cycle:
         hidden → right → left)."""
-        for i in range(len(self.menus)):
-            for j in range(len(self.menus[i].items)):
-                if self.menus[i].items[j].is_separator:
+        for ref menu in self.menus:
+            for j in range(len(menu.items)):
+                if menu.items[j].is_separator:
                     continue
-                if self.menus[i].items[j].action == action:
-                    self.menus[i].items[j].label = label^
+                if menu.items[j].action == action:
+                    menu.items[j].label = label^
                     return
 
     def is_open(self) -> Bool:
@@ -207,9 +207,9 @@ struct MenuBar(Movable):
         if menu_idx < 0 or menu_idx >= len(self.menus):
             return 0
         var menu = self.menus[menu_idx].copy()
-        for i in range(len(menu.items)):
-            if not menu.items[i].is_separator:
-                return i
+        for item_index in range(len(menu.items)):
+            if not menu.items[item_index].is_separator:
+                return item_index
         return 0
 
     # --- layout ------------------------------------------------------------
@@ -242,29 +242,29 @@ struct MenuBar(Movable):
         # System (hamburger) menu always occupies cells 0..3 — the same slot
         # the static ``≡`` glyph used to live in. Pinned outside the rank
         # sort so it can never be displaced by a host's left-aligned menus.
-        for i in range(len(self.menus)):
-            if self.menus[i].visible and self.menus[i].is_system:
-                rects[i] = Rect(0, 0, 3, 1)
+        for menu_index in range(len(self.menus)):
+            if self.menus[menu_index].visible and self.menus[menu_index].is_system:
+                rects[menu_index] = Rect(0, 0, 3, 1)
         # Collect left-aligned visible indices and insertion-sort by rank.
         var left = List[Int]()
-        for i in range(len(self.menus)):
-            if self.menus[i].visible \
-                    and not self.menus[i].right_aligned \
-                    and not self.menus[i].is_system:
-                left.append(i)
+        for menu_index in range(len(self.menus)):
+            if self.menus[menu_index].visible \
+                    and not self.menus[menu_index].right_aligned \
+                    and not self.menus[menu_index].is_system:
+                left.append(menu_index)
         self._rank_sort(left)
         var x = 3                                   # past `≡ `
         for k in range(len(left)):
-            var i = left[k]
-            var w = display_columns(self.menus[i].label) + 2
-            rects[i] = Rect(x, 0, x + w, 1)
+            var menu_index = left[k]
+            var w = display_columns(self.menus[menu_index].label) + 2
+            rects[menu_index] = Rect(x, 0, x + w, 1)
             x += w + 1
         var rx = screen_width
-        for i in range(len(self.menus)):
-            if not self.menus[i].visible or not self.menus[i].right_aligned:
+        for menu_index in range(len(self.menus)):
+            if not self.menus[menu_index].visible or not self.menus[menu_index].right_aligned:
                 continue
-            var w = display_columns(self.menus[i].label) + 2
-            rects[i] = Rect(rx - w, 0, rx, 1)
+            var w = display_columns(self.menus[menu_index].label) + 2
+            rects[menu_index] = Rect(rx - w, 0, rx, 1)
             rx -= w + 1
         return rects^
 
@@ -276,9 +276,9 @@ struct MenuBar(Movable):
         if menu_idx < 0 or menu_idx >= len(self.menus):
             return False
         var menu = self.menus[menu_idx].copy()
-        for i in range(len(menu.items)):
-            if menu.items[i].checkable \
-                    or menu.items[i].mark != MENU_MARK_NONE:
+        for ref item in menu.items:
+            if item.checkable \
+                    or item.mark != MENU_MARK_NONE:
                 return True
         return False
 
@@ -292,11 +292,11 @@ struct MenuBar(Movable):
         # The +4 constant covers left padding + right padding; the +6 form adds
         # the 2-cell gap that separates the label from the shortcut.
         var width = 8 + indent
-        for i in range(len(menu.items)):
-            if menu.items[i].is_separator:
+        for ref item in menu.items:
+            if item.is_separator:
                 continue
-            var label_w = display_columns(menu.items[i].label)
-            var sc_w = display_columns(menu.items[i].shortcut)
+            var label_w = display_columns(item.label)
+            var sc_w = display_columns(item.shortcut)
             var w = indent + label_w + 4
             if sc_w > 0:
                 w = indent + label_w + sc_w + 6
@@ -326,23 +326,23 @@ struct MenuBar(Movable):
         # an actual system menu is registered (so the hit zone gains a real
         # hover/open background).
         var have_system = False
-        for i in range(len(self.menus)):
-            if self.menus[i].visible and self.menus[i].is_system:
+        for ref menu in self.menus:
+            if menu.visible and menu.is_system:
                 have_system = True
                 break
         if not have_system:
             bar_p.set(canvas, 1, 0, Cell(String("≡"), bar, 1))
-        for i in range(len(self.menus)):
-            if not self.menus[i].visible:
+        for menu_index in range(len(self.menus)):
+            if not self.menus[menu_index].visible:
                 continue
             var bg: Attr
             var key: Attr
-            if i == self.open_idx:
+            if menu_index == self.open_idx:
                 bg = open_bg; key = open_key
             else:
                 bg = bar; key = bar_key
-            var r = rects[i]
-            if self.menus[i].is_system:
+            var r = rects[menu_index]
+            if self.menus[menu_index].is_system:
                 # Three-cell slot: bg fill across cells 0..3, ``≡`` glyph
                 # at cell 1 carrying the hotkey-color attr so it pops the
                 # same way a normal menu's first letter does.
@@ -352,7 +352,7 @@ struct MenuBar(Movable):
                 continue
             bar_p.set(canvas, r.a.x, 0, Cell(String(" "), bg, 1))
             self._paint_label_hotkey(
-                canvas, bar_p, r.a.x + 1, 0, self.menus[i].label, key, bg,
+                canvas, bar_p, r.a.x + 1, 0, self.menus[menu_index].label, key, bg,
             )
             bar_p.set(canvas, r.b.x - 1, 0, Cell(String(" "), bg, 1))
         if self.open_idx >= 0:
@@ -370,21 +370,21 @@ struct MenuBar(Movable):
         cells with an empty continuation cell — matching what ``_layout`` /
         ``_dropdown_rect`` reserve."""
         var n = len(label.as_bytes())
-        var i = 0
+        var offset = 0
         var col = 0
-        while i < n:
-            var dec = codepoint_at(label, i)
+        while offset < n:
+            var dec = codepoint_at(label, offset)
             var seq = dec[1]
             # A malformed byte (a lone non-ASCII byte) shows as ``?``,
             # matching ``Canvas.put_text``.
             var glyph = String("?") if seq == 1 and dec[0] >= 0x80 \
-                else byte_slice(label, i, i + seq)
+                else byte_slice(label, offset, offset + seq)
             var a = hotkey_attr if col == 0 else body_attr
             var w = char_width(dec[0])
             painter.set(canvas, x + col, y, Cell(glyph, a, w))
             if w == 2:
                 painter.set(canvas, x + col + 1, y, Cell(String(""), a, 0))
-            i += seq
+            offset += seq
             col += w
 
     def _paint_dropdown(self, mut canvas: Canvas, screen_width: Int):
@@ -406,14 +406,14 @@ struct MenuBar(Movable):
         # ``✓`` glyph slot lines up across the menu — non-checkable items
         # in the same dropdown just leave that prefix blank.
         var indent = 2 if self._menu_has_marks(self.open_idx) else 0
-        for i in range(len(menu.items)):
-            var y = rect.a.y + 1 + i
-            if menu.items[i].is_separator:
+        for item_index in range(len(menu.items)):
+            var y = rect.a.y + 1 + item_index
+            if menu.items[item_index].is_separator:
                 # Horizontal divider across the dropdown's interior.
                 for x in range(rect.a.x + 1, rect.b.x - 1):
                     painter.set(canvas, x, y, Cell(String("─"), attr, 1))
                 continue
-            var is_sel = (i == self.selected_item)
+            var is_sel = (item_index == self.selected_item)
             var row_attr = sel_attr if is_sel else attr
             var row_key = sel_key if is_sel else attr_key
             if is_sel:
@@ -422,20 +422,20 @@ struct MenuBar(Movable):
                     canvas, Rect(rect.a.x + 1, y, rect.b.x - 1, y + 1),
                     String(" "), row_attr,
                 )
-            if menu.items[i].checkable and menu.items[i].checked:
+            if menu.items[item_index].checkable and menu.items[item_index].checked:
                 painter.set(canvas, rect.a.x + 2, y, Cell(String("✓"), row_attr, 1))
-            elif menu.items[i].mark == MENU_MARK_OPEN:
+            elif menu.items[item_index].mark == MENU_MARK_OPEN:
                 painter.set(canvas, rect.a.x + 2, y, Cell(String("◆"), row_attr, 1))
             var label_x = rect.a.x + 2 + indent
             self._paint_label_hotkey(
-                canvas, painter, label_x, y, menu.items[i].label,
+                canvas, painter, label_x, y, menu.items[item_index].label,
                 row_key, row_attr,
             )
             # Right-aligned shortcut text — last cell sits at rect.b.x - 2
             # (one in from the right border), so the start x is computed
             # backwards from there. ``_dropdown_rect`` already widened the
             # rect to guarantee no overlap with the label.
-            var sc = menu.items[i].shortcut
+            var sc = menu.items[item_index].shortcut
             var sc_w = display_columns(sc)
             if sc_w > 0:
                 var sx = rect.b.x - 1 - sc_w
@@ -459,24 +459,24 @@ struct MenuBar(Movable):
         var left = List[Int]()
         var right = List[Int]()
         var help = -1
-        for i in range(len(self.menus)):
-            if not self.menus[i].visible:
+        for menu_index in range(len(self.menus)):
+            if not self.menus[menu_index].visible:
                 continue
-            if self.menus[i].is_system:
-                system = i
-            elif self.menus[i].label == String("Help") \
-                    and not self.menus[i].right_aligned:
-                help = i
-            elif self.menus[i].right_aligned:
-                right.append(i)
+            if self.menus[menu_index].is_system:
+                system = menu_index
+            elif self.menus[menu_index].label == String("Help") \
+                    and not self.menus[menu_index].right_aligned:
+                help = menu_index
+            elif self.menus[menu_index].right_aligned:
+                right.append(menu_index)
             else:
-                left.append(i)
+                left.append(menu_index)
         self._rank_sort(left)
         var order = List[Int]()
         if system >= 0:
             order.append(system)
-        for i in range(len(left)):
-            order.append(left[i])
+        for ref left_item in left:
+            order.append(left_item)
         var k = len(right) - 1
         while k >= 0:
             order.append(right[k])
@@ -491,11 +491,11 @@ struct MenuBar(Movable):
         var n = len(self.menus[self.open_idx].items)
         if n == 0:
             return
-        var i = self.selected_item
+        var item_index = self.selected_item
         for _ in range(n):
-            i = (i + delta + n) % n
-            if not self.menus[self.open_idx].items[i].is_separator:
-                self.selected_item = i
+            item_index = (item_index + delta + n) % n
+            if not self.menus[self.open_idx].items[item_index].is_separator:
+                self.selected_item = item_index
                 return
 
     def _step_menu(mut self, delta: Int):
@@ -503,9 +503,9 @@ struct MenuBar(Movable):
         if len(order) == 0:
             return
         var pos = -1
-        for i in range(len(order)):
-            if order[i] == self.open_idx:
-                pos = i
+        for rank in range(len(order)):
+            if order[rank] == self.open_idx:
+                pos = rank
                 break
         if pos < 0:
             self.open_menu(order[0])
@@ -564,13 +564,13 @@ struct MenuBar(Movable):
         if is_type_ahead_key(event) and self.open_idx >= 0:
             var menu = self.menus[self.open_idx].copy()
             var labels = List[String]()
-            for i in range(len(menu.items)):
+            for ref item in menu.items:
                 # Separators get an empty label so the helper
                 # skips them — matches the dropdown sentinel rule.
-                if menu.items[i].is_separator:
+                if item.is_separator:
                     labels.append(String(""))
                 else:
-                    labels.append(menu.items[i].label)
+                    labels.append(item.label)
             var hit = type_ahead_pick(
                 self._type_ahead, labels, chr(Int(k)),
             )
@@ -586,11 +586,11 @@ struct MenuBar(Movable):
         if pos.y != 0:
             return -1
         var rects = self._layout(screen_width)
-        for i in range(len(rects)):
-            if not self.menus[i].visible:
+        for rect_index in range(len(rects)):
+            if not self.menus[rect_index].visible:
                 continue
-            if rects[i].contains(pos):
-                return i
+            if rects[rect_index].contains(pos):
+                return rect_index
         return -1
 
     def _item_at(self, pos: Point, screen_width: Int) -> Int:

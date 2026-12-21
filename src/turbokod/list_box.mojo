@@ -247,8 +247,8 @@ struct ListBox(Copyable, Movable):
         if not self.multi:
             return 1 if self.selected >= 0 else 0
         var n = 0
-        for i in range(len(self._mask)):
-            if self._mask[i]:
+        for ref flag in self._mask:
+            if flag:
                 n += 1
         return n
 
@@ -259,9 +259,9 @@ struct ListBox(Copyable, Movable):
             if self.selected >= 0:
                 out.append(self.selected)
             return out^
-        for i in range(len(self._mask)):
-            if self._mask[i]:
-                out.append(i)
+        for flag_index in range(len(self._mask)):
+            if self._mask[flag_index]:
+                out.append(flag_index)
         return out^
 
     def anchor(self) -> Int:
@@ -273,9 +273,9 @@ struct ListBox(Copyable, Movable):
         self.selected = idx
         self._anchor = idx
         self._anchor_on = True
-        for i in range(len(self._mask)):
-            self._mask[i] = False
-            self._base[i] = False
+        for flag_index in range(len(self._mask)):
+            self._mask[flag_index] = False
+            self._base[flag_index] = False
         if self.multi and 0 <= idx:
             self._fit(max(len(self._mask), idx + 1))
             self._mask[idx] = True
@@ -293,8 +293,8 @@ struct ListBox(Copyable, Movable):
         for k in range(len(rows)):
             if 0 <= rows[k] and rows[k] < item_count:
                 self._mask[rows[k]] = True
-        for i in range(item_count):
-            self._base[i] = self._mask[i]
+        for word_index in range(item_count):
+            self._base[word_index] = self._mask[word_index]
         self._anchor_on = 0 <= anchor and anchor < item_count \
             and self._mask[anchor]
 
@@ -302,9 +302,9 @@ struct ListBox(Copyable, Movable):
         if not self.multi:
             return
         self._fit(item_count)
-        for i in range(item_count):
-            self._mask[i] = True
-            self._base[i] = True
+        for flag_index in range(item_count):
+            self._mask[flag_index] = True
+            self._base[flag_index] = True
         if self._anchor < 0 or self._anchor >= item_count:
             self._anchor = 0 if item_count > 0 else -1
         self._anchor_on = True

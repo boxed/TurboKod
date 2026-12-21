@@ -477,9 +477,9 @@ def _promote_recent(mut entries: List[String], path: String, cap: Int) -> Bool:
         return False
     var out = List[String]()
     out.append(path)
-    for i in range(len(entries)):
-        if entries[i] != path and len(out) < cap:
-            out.append(entries[i])
+    for ref entry in entries:
+        if entry != path and len(out) < cap:
+            out.append(entry)
     entries = out^
     return True
 
@@ -723,15 +723,13 @@ def _config_from_json(root: JsonValue) raises -> TurbokodConfig:
     var osa = root.object_get(String("on_save_actions"))
     if osa and osa.value().is_array():
         var arr = osa.value().copy()
-        for i in range(arr.array_len()):
-            var item = arr.array_at(i)
+        for ref item in arr.arr_v:
             if item.is_object():
                 cfg.on_save_actions.append(OnSaveAction.from_json(item))
     var lsv = root.object_get(String("language_servers"))
     if lsv and lsv.value().is_array():
         var arr = lsv.value().copy()
-        for i in range(arr.array_len()):
-            var item = arr.array_at(i)
+        for ref item in arr.arr_v:
             if not item.is_object():
                 continue
             var ov = LanguageServerOverride()
@@ -920,8 +918,7 @@ def _config_to_json(config: TurbokodConfig) -> JsonValue:
         osa.append(act.to_json())
     root.put(String("on_save_actions"), osa)
     var lsv = json_array()
-    for i in range(len(config.language_servers)):
-        var ov = config.language_servers[i].copy()
+    for ref ov in config.language_servers:
         var obj = json_object()
         obj.put(String("language_id"), json_str(ov.language_id))
         obj.put(String("file_types"), json_string_array(ov.file_types))
@@ -1027,15 +1024,15 @@ def lsp_overrides_equal(
     server routing."""
     if len(a) != len(b):
         return False
-    for i in range(len(a)):
-        if a[i].language_id != b[i].language_id:
+    for server_index in range(len(a)):
+        if a[server_index].language_id != b[server_index].language_id:
             return False
-        if a[i].file_types != b[i].file_types:
+        if a[server_index].file_types != b[server_index].file_types:
             return False
-        if len(a[i].argvs) != len(b[i].argvs):
+        if len(a[server_index].argvs) != len(b[server_index].argvs):
             return False
-        for k in range(len(a[i].argvs)):
-            if a[i].argvs[k] != b[i].argvs[k]:
+        for k in range(len(a[server_index].argvs)):
+            if a[server_index].argvs[k] != b[server_index].argvs[k]:
                 return False
     return True
 
@@ -1055,10 +1052,10 @@ def _merge_recents(
     if mine == base:
         return disk.copy()
     var out = mine.copy()
-    for i in range(len(disk)):
-        if disk[i] in out or (disk[i] in base and disk[i] not in mine):
+    for ref value in disk:
+        if value in out or (value in base and value not in mine):
             continue
-        out.append(disk[i])
+        out.append(value)
     while len(out) > cap:
         _ = out.pop(len(out) - 1)
     return out^
@@ -1083,9 +1080,9 @@ def _merge_json_objects(
     persists at all is merged too.
     """
     var out = disk.copy()
-    for i in range(mine.object_len()):
-        var key = mine.object_key_at(i)
-        var mine_v = mine.object_value_at(i)
+    for member_index in range(mine.object_len()):
+        var key = mine.object_key_at(member_index)
+        var mine_v = mine.object_value_at(member_index)
         var base_v = base.object_get(key)
         if base_v and encode_json(base_v.value()) == encode_json(mine_v):
             continue

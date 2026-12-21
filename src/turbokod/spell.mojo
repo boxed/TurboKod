@@ -62,8 +62,8 @@ def is_library_location(path: String, project_root: String) -> Bool:
         return True
     var rel = byte_slice(path, len(prefix.as_bytes()), len(path.as_bytes()))
     var parts = rel.split("/")
-    for i in range(len(parts) - 1):
-        var part = String(parts[i])
+    for part_index in range(len(parts) - 1):
+        var part = String(parts[part_index])
         if part == "site-packages" or part == "dist-packages" \
                 or part == "node_modules" or part == ".venv" \
                 or part == "venv" or part == ".pixi" or part == ".tox" \
@@ -314,10 +314,10 @@ struct Speller(Movable):
         candidates.append(String("/usr/share/dict/words"))
         candidates.append(String("/usr/share/dict/american-english"))
         candidates.append(String("/usr/share/dict/british-english"))
-        for i in range(len(candidates)):
-            var info = stat_file(candidates[i])
+        for ref candidate in candidates:
+            var info = stat_file(candidate)
             if info.ok and info.size > 0:
-                sources.append(_WordSource(candidates[i], False, False))
+                sources.append(_WordSource(candidate, False, False))
                 break
         # Path is relative to cwd; ``run.sh`` cd's to the project root
         # before exec, and the app bundle chdirs to its resources.
@@ -328,29 +328,29 @@ struct Speller(Movable):
         var own = List[String]()
         own.append(user_dict_path())
         own.append(library_words_path())
-        for i in range(len(own)):
-            if len(own[i].as_bytes()) > 0 and stat_file(own[i]).ok:
-                sources.append(_WordSource(own[i], False, True))
+        for ref word in own:
+            if len(word.as_bytes()) > 0 and stat_file(word).ok:
+                sources.append(_WordSource(word, False, True))
         # Size the set once, from the files' sizes: grown word by word it
         # leaves every outgrown blob and table behind as garbage. A word
         # per line makes the bytes exact; the word count is a low guess
         # (12 bytes a word, where English averages 10) because the table
         # doubles, and one doubling too many is megabytes.
         var total = 0
-        for i in range(len(sources)):
-            total += Int(stat_file(sources[i].path).size)
+        for ref source in sources:
+            total += Int(stat_file(source.path).size)
         self._base_reserve(total, total // 12)
         var scratch = List[UInt8]()
-        for i in range(len(sources)):
+        for ref source in sources:
             try:
-                var content = read_file(sources[i].path)
-                if self._load_text(content, sources[i].strip, scratch):
+                var content = read_file(source.path)
+                if self._load_text(content, source.strip, scratch):
                     self._base_touch(True)
             except e:
                 # Log the user's own lists so a permission flap is
                 # debuggable; a missing bundled one is skipped.
-                if sources[i].report:
-                    print("spell: load", sources[i].path, ":", String(e))
+                if source.report:
+                    print("spell: load", source.path, ":", String(e))
 
     def _load_text(
         mut self, content: String, strip: Bool, mut scratch: List[UInt8],
@@ -363,12 +363,12 @@ struct Speller(Movable):
         var n = len(b)
         var any = False
         var start = 0
-        for i in range(n + 1):
-            if i < n and b[i] != 0x0A:
+        for offset in range(n + 1):
+            if offset < n and b[offset] != 0x0A:
                 continue
             var lo = start
-            var hi = i
-            start = i + 1
+            var hi = offset
+            start = offset + 1
             if strip:
                 while lo < hi and (b[lo] == 0x20 or b[lo] == 0x09):
                     lo += 1
@@ -464,8 +464,7 @@ struct Speller(Movable):
         if len(entries) == 0:
             return
         var words = List[String]()
-        for i in range(len(entries)):
-            var name = entries[i]
+        for ref name in entries:
             if name == String(".") or name == String(".."):
                 continue
             if not name.endswith(".xml"):
@@ -482,8 +481,8 @@ struct Speller(Movable):
             self._load_project_words(words)
 
     def _load_project_words(mut self, words: List[String]):
-        for i in range(len(words)):
-            var w = _normalize(words[i])
+        for ref word in words:
+            var w = _normalize(word)
             if len(w.as_bytes()) == 0:
                 continue
             _ = self.project_words.add(w.as_bytes())
@@ -550,8 +549,8 @@ struct Speller(Movable):
         self._load_words(words)
 
     def _load_words(mut self, words: List[String]):
-        for i in range(len(words)):
-            var w = _normalize(words[i])
+        for ref word in words:
+            var w = _normalize(word)
             if len(w.as_bytes()) == 0:
                 continue
             self._base_add(w)
@@ -649,14 +648,14 @@ def find_misspelled_runs(
         return out^
     var b = text.as_bytes()
     var n = len(b)
-    var i = 0
-    while i < n:
-        var info = codepoint_at(text, i)
+    var offset = 0
+    while offset < n:
+        var info = codepoint_at(text, offset)
         if not _is_letter_cp(info[0]):
-            i += info[1]
+            offset += info[1]
             continue
-        var seg = i
-        var j = i
+        var seg = offset
+        var j = offset
         var prev_upper = False
         var prev2_upper = False
         var prev_start = -1
@@ -685,7 +684,7 @@ def find_misspelled_runs(
             else:
                 break
         _check_segment(speller, text, seg, j, out)
-        i = j
+        offset = j
     return out^
 
 
@@ -797,26 +796,26 @@ def has_spell_noinspection_directive(text: String) -> Bool:
     var kn = len(kb)
     if kn > n:
         return False
-    var i = 0
-    while i + kn <= n:
+    var offset = 0
+    while offset + kn <= n:
         var hit = True
         for j in range(kn):
-            if b[i + j] != kb[j]:
+            if b[offset + j] != kb[j]:
                 hit = False
                 break
         if not hit:
-            i += 1
+            offset += 1
             continue
         # Word boundary on the left and a whitespace separator on the
         # right — ``noinspections`` (sic) or ``xnoinspection`` don't
         # count.
-        var ok_left = i == 0 or not is_ascii_ident_byte(b[i - 1])
-        var after = i + kn
+        var ok_left = offset == 0 or not is_ascii_ident_byte(b[offset - 1])
+        var after = offset + kn
         var ok_right = (
             after < n and (b[after] == 0x20 or b[after] == 0x09)
         )
         if not (ok_left and ok_right):
-            i += 1
+            offset += 1
             continue
         var p = after
         while p < n and (b[p] == 0x20 or b[p] == 0x09):
@@ -843,7 +842,7 @@ def has_spell_noinspection_directive(text: String) -> Bool:
                     p += 1
                 continue
             break
-        i = p if p > i else i + 1
+        offset = p if p > offset else offset + 1
     return False
 
 
@@ -881,9 +880,9 @@ def _normalize(s: String) -> String:
     if n_bytes == 0:
         return String("")
     var out = List[UInt8]()
-    var i = 0
-    while i < n_bytes:
-        var step = codepoint_at(s, i)
+    var offset = 0
+    while offset < n_bytes:
+        var step = codepoint_at(s, offset)
         var cp = step[0]
         var sz = step[1]
         var lower_cp = _lower_codepoint(cp)
@@ -891,16 +890,16 @@ def _normalize(s: String) -> String:
         # composes with this base letter, emit the precomposed form
         # instead and skip past both. Falls through when the next
         # codepoint isn't a known mark or doesn't combine.
-        var next_i = i + sz
+        var next_i = offset + sz
         if next_i < n_bytes:
             var next_step = codepoint_at(s, next_i)
             var combined = _compose_diacritic(lower_cp, next_step[0])
             if combined > 0:
                 append_utf8(out, combined)
-                i = next_i + next_step[1]
+                offset = next_i + next_step[1]
                 continue
         append_utf8(out, lower_cp)
-        i += sz
+        offset += sz
     if len(out) == 0:
         return String("")
     return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=out.unsafe_ptr(), length=len(out))))
@@ -978,9 +977,9 @@ def _wordlists_in(dir: String, mut out: List[_WordSource]):
     shape of the bundled cspell-derived lists). A missing or empty
     directory adds nothing."""
     var entries = list_directory(dir)
-    for i in range(len(entries)):
-        if entries[i].endswith(".txt"):
-            out.append(_WordSource(join_path(dir, entries[i]), True, False))
+    for ref entry in entries:
+        if entry.endswith(".txt"):
+            out.append(_WordSource(join_path(dir, entry), True, False))
 
 
 def _parse_idea_dict_words(content: String, mut out: List[String]):
@@ -991,26 +990,26 @@ def _parse_idea_dict_words(content: String, mut out: List[String]):
     anything fancier."""
     var b = content.as_bytes()
     var n = len(b)
-    var i = 0
-    while i + 2 < n:
+    var offset = 0
+    while offset + 2 < n:
         # Open tag: ``<w>``.
-        if b[i] == 0x3C and b[i + 1] == 0x77 and b[i + 2] == 0x3E:
-            i += 3
-            var start = i
+        if b[offset] == 0x3C and b[offset + 1] == 0x77 and b[offset + 2] == 0x3E:
+            offset += 3
+            var start = offset
             var found = False
             # Scan to ``</w>``.
-            while i + 3 < n:
+            while offset + 3 < n:
                 if (
-                    b[i] == 0x3C and b[i + 1] == 0x2F
-                    and b[i + 2] == 0x77 and b[i + 3] == 0x3E
+                    b[offset] == 0x3C and b[offset + 1] == 0x2F
+                    and b[offset + 2] == 0x77 and b[offset + 3] == 0x3E
                 ):
                     found = True
                     break
-                i += 1
+                offset += 1
             if not found:
                 return
-            if i > start:
-                out.append(String(StringSpan(unsafe_from_utf8=b[start:i])))
-            i += 4    # past </w>
+            if offset > start:
+                out.append(String(StringSpan(unsafe_from_utf8=b[start:offset])))
+            offset += 4    # past </w>
         else:
-            i += 1
+            offset += 1

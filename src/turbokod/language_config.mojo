@@ -107,8 +107,8 @@ def _spec_from_json(v: JsonValue) -> Optional[LanguageSpec]:
     var cands_v = v.object_get(String("candidates"))
     if cands_v and cands_v.value().is_array():
         var arr = cands_v.value().copy()
-        for i in range(arr.array_len()):
-            candidates.append(_candidate_from_json(arr.array_at(i)))
+        for ref element in arr.arr_v:
+            candidates.append(_candidate_from_json(element))
 
     var install_hint = json_get_string(v, String("install_hint"))
     var comment_token = json_get_string(v, String("comment_token"))
@@ -134,8 +134,8 @@ def built_in_servers() -> List[LanguageSpec]:
         var root = parse_json(text)
         if not root.is_array():
             return out^
-        for i in range(root.array_len()):
-            var spec = _spec_from_json(root.array_at(i))
+        for ref element in root.arr_v:
+            var spec = _spec_from_json(element)
             if spec:
                 out.append(spec.value().copy())
     except e:
@@ -190,8 +190,7 @@ def apply_language_overrides(
     removed). Routing by extension still works; a missing server just
     means no LSP gets spawned.
     """
-    for i in range(len(overrides)):
-        var ov = overrides[i].copy()
+    for ref ov in overrides:
         if len(ov.language_id.as_bytes()) == 0:
             continue
         var cands = List[ServerCandidate]()

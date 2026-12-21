@@ -71,9 +71,9 @@ struct SymbolPick(Movable):
         # Precompute the ``container.name`` haystacks once so ``_refilter``
         # is a pure per-entry match with no string concatenation.
         self._haystacks = List[String]()
-        for i in range(len(self.entries)):
+        for ref entry in self.entries:
             self._haystacks.append(qualified_name(
-                self.entries[i].container, self.entries[i].name,
+                entry.container, entry.name,
             ))
         self.loading = False
         self._refilter()

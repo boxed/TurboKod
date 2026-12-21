@@ -126,8 +126,8 @@ def clipboard_paste() -> String:
         ))
         if n <= 0:
             break
-        for i in range(n):
-            out.append(chunk[i])
+        for offset in range(n):
+            out.append(chunk[offset])
     _ = external_call["pclose", Int32](pipe)
     if len(out) == 0:
         return String("")

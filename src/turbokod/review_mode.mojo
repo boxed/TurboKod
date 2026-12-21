@@ -95,9 +95,9 @@ def _untracked_paths(root: String) -> List[String]:
     part of the unstaged changes as an edited one."""
     var out = List[String]()
     var statuses = fetch_git_status(root)
-    for i in range(len(statuses)):
-        if statuses[i].is_untracked():
-            out.append(statuses[i].path)
+    for ref status in statuses:
+        if status.is_untracked():
+            out.append(status.path)
     return out^
 
 
@@ -105,11 +105,11 @@ def _add_untracked(mut changed: List[ChangedFile], root: String):
     """Merge the untracked files into ``changed`` as all-additions diffs,
     keeping the list in path order (both git sources are already sorted)."""
     var paths = _untracked_paths(root)
-    for i in range(len(paths)):
-        var cf = ChangedFile(paths[i], compute_untracked_diff(root, paths[i]))
+    for ref path in paths:
+        var cf = ChangedFile(path, compute_untracked_diff(root, path))
         var at = len(changed)
         for j in range(len(changed)):
-            if changed[j].path > paths[i]:
+            if changed[j].path > path:
                 at = j
                 break
         changed.insert(at, cf)
@@ -123,8 +123,8 @@ def _count_changed_lines(before: String, after: String) -> Int:
         split_lines_no_trailing(before), split_lines_no_trailing(after),
     )
     var c = 0
-    for i in range(len(rows)):
-        if rows[i].kind != DIFF_ROW_CONTEXT:
+    for ref row in rows:
+        if row.kind != DIFF_ROW_CONTEXT:
             c += 1
     return c
 
@@ -317,11 +317,11 @@ struct ReviewMode(Movable):
         # of the Commits tab.
         var tab = REVIEW_TAB_COMMITS
         for t in range(len(self._tab_labels)):
-            for i in range(len(self._tab_labels[t])):
-                if self._key_for(self._tab_kind[t][i], self._tab_ref[t][i]) \
+            for tab_label_index in range(len(self._tab_labels[t])):
+                if self._key_for(self._tab_kind[t][tab_label_index], self._tab_ref[t][tab_label_index]) \
                         == self.last_key:
                     tab = t
-                    self._tab_cursor[t] = i
+                    self._tab_cursor[t] = tab_label_index
         self.picker_tab = -1   # nothing shown yet — keep the pre-selection
         self._show_tab(tab)
 
@@ -356,9 +356,9 @@ struct ReviewMode(Movable):
         if self.mode != _MODE_REVIEW or self.file_count() == 0:
             return
         var k = self._mem_key()
-        for i in range(len(self.mem_keys)):
-            if self.mem_keys[i] == k:
-                self.mem_files[i] = self.cur_file
+        for mem_key_index in range(len(self.mem_keys)):
+            if self.mem_keys[mem_key_index] == k:
+                self.mem_files[mem_key_index] = self.cur_file
                 return
         self.mem_keys.append(k)
         self.mem_files.append(self.cur_file)
@@ -366,9 +366,9 @@ struct ReviewMode(Movable):
     def _recall_file(self) -> Int:
         """Remembered file index for the current changeset, or 0."""
         var k = self._mem_key()
-        for i in range(len(self.mem_keys)):
-            if self.mem_keys[i] == k:
-                return self.mem_files[i]
+        for mem_key_index in range(len(self.mem_keys)):
+            if self.mem_keys[mem_key_index] == k:
+                return self.mem_files[mem_key_index]
         return 0
 
     def take_after_texts(mut self) -> List[String]:
@@ -376,9 +376,9 @@ struct ReviewMode(Movable):
         the rest of its per-file state (the before texts above all), for a
         caller that keeps its own record of the changeset."""
         var out = List[String]()
-        for i in range(len(self.files)):
+        for ref file in self.files:
             var t = String("")
-            swap(t, self.files[i].after)
+            swap(t, file.after)
             out.append(t^)
         self._reset_review()
         return out^
@@ -417,8 +417,7 @@ struct ReviewMode(Movable):
             self.picker_ref.append(String(""))
             self.picker_pushed.append(True)
         var commits = fetch_git_commits(self.root, _COMMIT_LIMIT)
-        for i in range(len(commits)):
-            var c = commits[i]
+        for ref c in commits:
             self.picker_labels.append(c.short_sha + String("  ") + c.subject)
             self.picker_kind.append(_SRC_COMMIT)
             self.picker_ref.append(c.short_sha)
@@ -443,14 +442,14 @@ struct ReviewMode(Movable):
         self.current_branch = current_branch_name(self.root)
         if len(self.main_branch.as_bytes()) > 0:
             var branches = fetch_git_branches(self.root)
-            for i in range(len(branches)):
-                if branches[i].name == self.main_branch:
+            for ref branch in branches:
+                if branch.name == self.main_branch:
                     continue
                 b_labels.append(
-                    branches[i].name + String("  ") + branches[i].subject
+                    branch.name + String("  ") + branch.subject
                 )
                 b_kind.append(_SRC_BRANCH)
-                b_ref.append(branches[i].name)
+                b_ref.append(branch.name)
                 b_pushed.append(True)
         self._tab_labels.append(b_labels^)
         self._tab_kind.append(b_kind^)
@@ -585,13 +584,13 @@ struct ReviewMode(Movable):
         var paths = List[String]()
         var befores = List[String]()
         var afters = List[String]()
-        for i in range(self.file_count()):
-            paths.append(self.files[i].path)
+        for file_index in range(self.file_count()):
+            paths.append(self.files[file_index].path)
             # A binary file has no names; a deleted one defines none.
-            var text_ok = not self.files[i].binary
-            befores.append(self.files[i].before if text_ok else String(""))
+            var text_ok = not self.files[file_index].binary
+            befores.append(self.files[file_index].before if text_ok else String(""))
             afters.append(
-                self.files[i].after if text_ok and not self.files[i].deleted
+                self.files[file_index].after if text_ok and not self.files[file_index].deleted
                 else String("")
             )
         return new_names_in(paths, befores, afters)
@@ -646,13 +645,13 @@ struct ReviewMode(Movable):
         ``befores`` / ``afters`` are parallel."""
         self._reset_review()
         self._keep_all_text = True
-        for i in range(len(paths)):
-            var has_before = len(befores[i].as_bytes()) > 0
-            var has_after = len(afters[i].as_bytes()) > 0
+        for path_index in range(len(paths)):
+            var has_before = len(befores[path_index].as_bytes()) > 0
+            var has_after = len(afters[path_index].as_bytes()) > 0
             self.files.append(ReviewFile(
-                paths[i], befores[i], afters[i], True, False,
+                paths[path_index], befores[path_index], afters[path_index], True, False,
                 has_before and not has_after, has_after and not has_before,
-                _count_changed_lines(befores[i], afters[i]),
+                _count_changed_lines(befores[path_index], afters[path_index]),
             ))
 
     # --- host-facing API --------------------------------------------------
@@ -822,16 +821,16 @@ struct ReviewMode(Movable):
     def _goto_file(mut self, idx: Int):
         if self.file_count() == 0:
             return
-        var i = idx
-        if i < 0:
-            i = 0
-        if i >= self.file_count():
-            i = self.file_count() - 1
+        var file_index = idx
+        if file_index < 0:
+            file_index = 0
+        if file_index >= self.file_count():
+            file_index = self.file_count() - 1
         # Let go of the file being left: stepping through a changeset
         # otherwise ends up holding both sides of every file visited. It
         # is fetched again if the review comes back to it.
         var prev = self.cur_file
-        if prev != i and not self._keep_all_text \
+        if prev != file_index and not self._keep_all_text \
                 and 0 <= prev and prev < len(self.files) \
                 and self.files[prev].loaded:
             self.files[prev].before = String("")
@@ -839,8 +838,8 @@ struct ReviewMode(Movable):
             self.files[prev].loaded = False
             if self._cum_file == prev:
                 self._cum_file = -1
-        self.cur_file = i
-        self.load_file(i)
+        self.cur_file = file_index
+        self.load_file(file_index)
         self.change_index = 0
         self.change_total = 0
 
@@ -881,8 +880,8 @@ struct ReviewMode(Movable):
         for t in range(len(self._tab_labels)):
             if len(self._tab_labels[t]) > max_rows:
                 max_rows = len(self._tab_labels[t])
-            for i in range(len(self._tab_labels[t])):
-                var w = display_columns(self._tab_labels[t][i])
+            for ref tab_label in self._tab_labels[t]:
+                var w = display_columns(tab_label)
                 if w > maxw:
                     maxw = w
         var box_w = maxw + 4
@@ -1030,12 +1029,12 @@ struct ReviewMode(Movable):
         # through the current change (all prior files + the current file up
         # to the current chunk); ``den`` = changed lines across the review.
         var num = self.cur_file_cum_lines
-        for i in range(self.cur_file):
-            if i < len(self.files):
-                num += self.files[i].changed_lines
+        for file_index in range(self.cur_file):
+            if file_index < len(self.files):
+                num += self.files[file_index].changed_lines
         var den = 0
-        for i in range(len(self.files)):
-            den += self.files[i].changed_lines
+        for ref file in self.files:
+            den += file.changed_lines
         var filled = 0
         if den > 0:
             if num > den:

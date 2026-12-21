@@ -553,8 +553,7 @@ def _parse_dotted_ipv4(host: String) -> Tuple[UInt32, Bool]:
     var parts = List[Int]()
     var cur = 0
     var have_digit = False
-    for i in range(len(bytes)):
-        var c = bytes[i]
+    for ref c in bytes:
         if c == 0x2E:    # '.'
             if not have_digit:
                 return (UInt32(0), False)
@@ -828,17 +827,17 @@ def which(name: String) -> String:
         return String("")
     # If the name already contains a slash, it's a path — accept verbatim.
     var nb = name.as_bytes()
-    for i in range(len(nb)):
-        if nb[i] == 0x2F:
+    for ref byte in nb:
+        if byte == 0x2F:
             return name
     var path_var = getenv_value(String("PATH"))
     var pb = path_var.as_bytes()
     var start = 0
-    var i = 0
-    while i <= len(pb):
-        if i == len(pb) or pb[i] == 0x3A:
-            if i > start:
-                var entry = String(StringSpan(unsafe_from_utf8=pb[start:i]))
+    var offset = 0
+    while offset <= len(pb):
+        if offset == len(pb) or pb[offset] == 0x3A:
+            if offset > start:
+                var entry = String(StringSpan(unsafe_from_utf8=pb[start:offset]))
                 var candidate = entry + String("/") + name
                 var c_path = candidate + String("\0")
                 # F_OK = 0 — just check existence; let posix_spawnp fail
@@ -849,8 +848,8 @@ def which(name: String) -> String:
                 )
                 if Int(rc) == 0:
                     return candidate
-            start = i + 1
-        i += 1
+            start = offset + 1
+        offset += 1
     return String("")
 
 
@@ -873,10 +872,10 @@ def _path_has_entry(path: String, entry: String) -> Bool:
     if len(eb) == 0 or len(pb) == 0:
         return False
     var start = 0
-    var i = 0
-    while i <= len(pb):
-        if i == len(pb) or pb[i] == 0x3A:
-            if i - start == len(eb):
+    var offset = 0
+    while offset <= len(pb):
+        if offset == len(pb) or pb[offset] == 0x3A:
+            if offset - start == len(eb):
                 var matched = True
                 for k in range(len(eb)):
                     if pb[start + k] != eb[k]:
@@ -884,8 +883,8 @@ def _path_has_entry(path: String, entry: String) -> Bool:
                         break
                 if matched:
                     return True
-            start = i + 1
-        i += 1
+            start = offset + 1
+        offset += 1
     return False
 
 
@@ -929,8 +928,7 @@ def prepend_user_bin_dirs_to_path() -> Int:
     var path = getenv_value(String("PATH"))
     var prefix = String("")
     var added = 0
-    for i in range(len(dirs)):
-        var d = dirs[i]
+    for ref d in dirs:
         if not _path_exists(d):
             continue
         if _path_has_entry(path, d):
@@ -1099,28 +1097,28 @@ def query_size_via_cursor(fd_in: Int32, fd_out: Int32, timeout_ms: Int32 = 500) 
         return (0, 0)
     # Find the `R` terminator and walk back through `<digits>;<digits>`.
     var end = -1
-    for i in range(n):
-        if buf[i] == 0x52:  # 'R'
-            end = i
+    for offset in range(n):
+        if buf[offset] == 0x52:  # 'R'
+            end = offset
             break
     if end < 4:
         return (0, 0)
-    var i = end - 1
+    var offset = end - 1
     var col = 0
     var place = 1
-    while i >= 0 and buf[i] >= 0x30 and buf[i] <= 0x39:
-        col += (Int(buf[i]) - 0x30) * place
+    while offset >= 0 and buf[offset] >= 0x30 and buf[offset] <= 0x39:
+        col += (Int(buf[offset]) - 0x30) * place
         place *= 10
-        i -= 1
-    if i < 0 or buf[i] != 0x3B:  # ';'
+        offset -= 1
+    if offset < 0 or buf[offset] != 0x3B:  # ';'
         return (0, 0)
-    i -= 1
+    offset -= 1
     var row = 0
     place = 1
-    while i >= 0 and buf[i] >= 0x30 and buf[i] <= 0x39:
-        row += (Int(buf[i]) - 0x30) * place
+    while offset >= 0 and buf[offset] >= 0x30 and buf[offset] <= 0x39:
+        row += (Int(buf[offset]) - 0x30) * place
         place *= 10
-        i -= 1
+        offset -= 1
     if col <= 0 or row <= 0:
         return (0, 0)
     return (col, row)

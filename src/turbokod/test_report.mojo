@@ -199,8 +199,8 @@ struct TestReport(Copyable, Movable):
 
     def done(self) -> Int:
         var n = 0
-        for i in range(len(self.counts)):
-            n += self.counts[i]
+        for ref count in self.counts:
+            n += count
         return n
 
     def count(self, outcome: UInt8) -> Int:
@@ -302,8 +302,7 @@ struct TestReport(Copyable, Movable):
     def feed(mut self, bytes: Span[UInt8, _]):
         """Take the next bytes of the report: every complete line is an
         event, and an incomplete last one waits for the rest."""
-        for i in range(len(bytes)):
-            var b = bytes[i]
+        for ref b in bytes:
             if b != 0x0A:
                 self._partial.append(b)
                 continue

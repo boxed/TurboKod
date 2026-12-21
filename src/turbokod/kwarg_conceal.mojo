@@ -83,23 +83,23 @@ def kwarg_conceal_ranges(
     var bytes = line.as_bytes()
     var n = len(bytes)
     var depth = 0
-    var i = 0
-    while i < n:
-        if _in_spans(i, string_comment_spans):
-            i += 1
+    var offset = 0
+    while offset < n:
+        if _in_spans(offset, string_comment_spans):
+            offset += 1
             continue
-        var b = Int(bytes[i])
+        var b = Int(bytes[offset])
         if b == 0x28:  # '('
             depth += 1
-            i += 1
+            offset += 1
             continue
         if b == 0x29:  # ')'
             if depth > 0:
                 depth -= 1
-            i += 1
+            offset += 1
             continue
         if depth < 1 or not _is_ident_byte(b):
-            i += 1
+            offset += 1
             continue
         # Left boundary: walking back over any whitespace, the byte that
         # opens this argument must be '(' or ','. Rejects attribute targets
@@ -107,22 +107,22 @@ def kwarg_conceal_ranges(
         # identifier that's only part of a larger expression, e.g. the
         # ``None`` in ``name: str | None = None`` (preceded by '|', not a
         # real keyword-argument boundary).
-        if i > 0:
-            var w = i - 1
+        if offset > 0:
+            var w = offset - 1
             while w >= 0 and _is_space_byte(Int(bytes[w])):
                 w -= 1
             if w >= 0:
                 var prev = Int(bytes[w])
                 if not (prev == 0x28 or prev == 0x2C):
                     # Not an argument start — skip this identifier run.
-                    var s = i + 1
+                    var s = offset + 1
                     while s < n and _is_ident_byte(Int(bytes[s])):
                         s += 1
-                    i = s
+                    offset = s
                     continue
         # Read the label identifier.
-        var label_start = i
-        var j = i
+        var label_start = offset
+        var j = offset
         while j < n and _is_ident_byte(Int(bytes[j])):
             j += 1
         var label_end = j
@@ -131,12 +131,12 @@ def kwarg_conceal_ranges(
         while k < n and _is_space_byte(Int(bytes[k])):
             k += 1
         if k >= n or Int(bytes[k]) != sep_byte:
-            i = label_end
+            offset = label_end
             continue
         var sep_pos = k
         # Reject doubled separators ('==', '::').
         if k + 1 < n and Int(bytes[k + 1]) == sep_byte:
-            i = k + 1
+            offset = k + 1
             continue
         # Skip whitespace after the separator, then read the value.
         var m = k + 1
@@ -148,13 +148,13 @@ def kwarg_conceal_ranges(
             p += 1
         var value_end = p
         if value_end == value_start:
-            i = label_end
+            offset = label_end
             continue
         # Right boundary: end-of-line or ',' / ')' / whitespace.
         if p < n:
             var after = Int(bytes[p])
             if not (after == 0x2C or after == 0x29 or _is_space_byte(after)):
-                i = label_end
+                offset = label_end
                 continue
         # Identical name?
         var equal = (label_end - label_start) == (value_end - value_start)
@@ -165,9 +165,9 @@ def kwarg_conceal_ranges(
                     break
         if equal:
             out.append((label_start, sep_pos))
-            i = value_end
+            offset = value_end
             continue
-        i = label_end
+        offset = label_end
     return out^
 
 
@@ -198,12 +198,12 @@ def build_concealed_segment(
     var disp = List[UInt8]()
     var sep_bytes = sep_glyph.as_bytes()
     var cell = 0
-    var i = 0
+    var offset = 0
     var prev_hidden = False
-    while i < n:
-        if _in_spans(i, hide_ranges):
+    while offset < n:
+        if _in_spans(offset, hide_ranges):
             byte_to_cell.append(cell)  # collapsed — no glyph, no advance
-            i += 1
+            offset += 1
             prev_hidden = True
             continue
         # The first visible byte after a concealed label is the separator;
@@ -213,25 +213,25 @@ def build_concealed_segment(
             for sb in range(len(sep_bytes)):
                 disp.append(sep_bytes[sb])
             cell += 1
-            i += 1
+            offset += 1
             prev_hidden = False
             continue
         prev_hidden = False
-        var b = Int(bytes[i])
+        var b = Int(bytes[offset])
         if b == 0x09:  # tab expands to the next TAB_WIDTH boundary
             byte_to_cell.append(cell)
-            disp.append(bytes[i])
+            disp.append(bytes[offset])
             cell += TAB_WIDTH - (cell % TAB_WIDTH)
-            i += 1
+            offset += 1
             continue
         var seq_len = utf8_codepoint_size(b)
-        if i + seq_len > n:
-            seq_len = n - i
-        var glyph_start = i
+        if offset + seq_len > n:
+            seq_len = n - offset
+        var glyph_start = offset
         for _ in range(seq_len):
             byte_to_cell.append(cell)
-            disp.append(bytes[i])
-            i += 1
+            disp.append(bytes[offset])
+            offset += 1
         cell += char_width(codepoint_at(seg, glyph_start)[0])
     var display: String
     if len(disp) == 0:

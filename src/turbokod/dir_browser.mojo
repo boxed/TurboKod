@@ -93,12 +93,12 @@ def jump_shortcuts(
     labels.append(String(" / "))
     paths.append(String("/"))
     var x = start_x
-    for i in range(len(labels)):
-        out.append(JumpShortcut(labels[i], paths[i], x))
+    for label_index in range(len(labels)):
+        out.append(JumpShortcut(labels[label_index], paths[label_index], x))
         # Each button claims its label width plus one column for
         # the right-edge shadow, plus one column of separation
         # before the next button.
-        x += display_columns(labels[i]) + 2
+        x += display_columns(labels[label_index]) + 2
     return out^
 
 
@@ -169,9 +169,9 @@ struct DirBrowser(Movable):
         absorb on its own."""
         self._jump_buttons = List[ShadowButton]()
         var shortcuts = jump_shortcuts(0, self.project)
-        for i in range(len(shortcuts)):
+        for ref shortcut in shortcuts:
             self._jump_buttons.append(
-                ShadowButton(shortcuts[i].label, 0, 0),
+                ShadowButton(shortcut.label, 0, 0),
             )
 
     def set_project(mut self, project: Optional[String]):
@@ -200,9 +200,9 @@ struct DirBrowser(Movable):
         var names = List[String]()
         var is_dirs = List[Bool]()
         var raw = list_directory_typed(self.dir)
-        for i in range(len(raw)):
-            var name = raw[i][0]
-            var is_dir = raw[i][1]
+        for ref entry in raw:
+            var name = entry[0]
+            var is_dir = entry[1]
             if name == String(".") or name == String(".."):
                 continue
             if self.dirs_only and not is_dir:
@@ -214,9 +214,9 @@ struct DirBrowser(Movable):
         self.entry_is_dir = List[Bool]()
         self.entries.append(String(".."))
         self.entry_is_dir.append(True)
-        for i in range(len(names)):
-            self.entries.append(names[i])
-            self.entry_is_dir.append(is_dirs[i])
+        for name_index in range(len(names)):
+            self.entries.append(names[name_index])
+            self.entry_is_dir.append(is_dirs[name_index])
         # Reset to the top whenever the listing changes — the user just
         # navigated, so an unrelated entry-5 in the new dir would be a
         # confusing landing spot. Matches the pre-refactor FileDialog.
@@ -262,13 +262,13 @@ struct DirBrowser(Movable):
         sees the press registered.
         """
         var face = Attr(BLACK, GREEN)
-        for i in range(len(self._jump_buttons)):
-            var bx = jump_button_x(self._jump_buttons, i, row.a.x)
+        for jump_button_index in range(len(self._jump_buttons)):
+            var bx = jump_button_x(self._jump_buttons, jump_button_index, row.a.x)
             if bx >= row.b.x:
                 break
-            self._jump_buttons[i].move_to(bx, row.a.y)
+            self._jump_buttons[jump_button_index].move_to(bx, row.a.y)
             paint_shadow_button(
-                canvas, self._jump_buttons[i], face, LIGHT_GRAY, row.b.x,
+                canvas, self._jump_buttons[jump_button_index], face, LIGHT_GRAY, row.b.x,
             )
 
     def handle_jump_click(mut self, event: Event, row: Rect) -> Bool:
@@ -289,14 +289,14 @@ struct DirBrowser(Movable):
         # without a fresh paint (e.g. a release event arriving
         # between frames). The x-offsets are pure arithmetic over the
         # persistent labels, so no per-event layout allocation.
-        for i in range(len(self._jump_buttons)):
-            self._jump_buttons[i].move_to(
-                jump_button_x(self._jump_buttons, i, row.a.x), row.a.y,
+        for jump_button_index in range(len(self._jump_buttons)):
+            self._jump_buttons[jump_button_index].move_to(
+                jump_button_x(self._jump_buttons, jump_button_index, row.a.x), row.a.y,
             )
-        for i in range(len(self._jump_buttons)):
-            if jump_button_x(self._jump_buttons, i, row.a.x) >= row.b.x:
+        for jump_button_index in range(len(self._jump_buttons)):
+            if jump_button_x(self._jump_buttons, jump_button_index, row.a.x) >= row.b.x:
                 break
-            var status = self._jump_buttons[i].handle_mouse(event)
+            var status = self._jump_buttons[jump_button_index].handle_mouse(event)
             if status == BUTTON_NONE:
                 continue
             if status == BUTTON_FIRED:
@@ -304,8 +304,8 @@ struct DirBrowser(Movable):
                 # button needs ``$HOME`` resolved, so the FFI lookup
                 # happens here rather than per paint / motion.
                 var shortcuts = jump_shortcuts(row.a.x, self.project)
-                if i < len(shortcuts):
-                    self.jump_to(shortcuts[i].path)
+                if jump_button_index < len(shortcuts):
+                    self.jump_to(shortcuts[jump_button_index].path)
             return True
         return False
 
@@ -370,10 +370,10 @@ struct DirBrowser(Movable):
         """
         # ``..`` becomes an empty label, which ``type_ahead_pick`` skips.
         var labels = List[String]()
-        for i in range(len(self.entries)):
+        for ref entry in self.entries:
             labels.append(
-                String("") if self.entries[i] == String("..")
-                else self.entries[i]
+                String("") if entry == String("..")
+                else entry
             )
         var idx = type_ahead_pick(self._type_ahead, labels, ch)
         if idx < 0:
@@ -420,8 +420,8 @@ struct DirBrowser(Movable):
         )
         var list_h = list_rect.height()
         var painter = Painter(list_rect)
-        for i in range(list_h):
-            var idx = self.scroll + i
+        for visible_row in range(list_h):
+            var idx = self.scroll + visible_row
             if idx >= len(self.entries):
                 break
             var name = self.entries[idx]
@@ -431,7 +431,7 @@ struct DirBrowser(Movable):
                 attr = sel_attr
             else:
                 attr = dir_entry_attr if is_dir else bg
-            var row_y = list_rect.a.y + i
+            var row_y = list_rect.a.y + visible_row
             painter.fill(
                 canvas,
                 Rect(list_rect.a.x, row_y, list_rect.b.x, row_y + 1),

@@ -233,11 +233,11 @@ struct QuickOpen(Movable):
             self._ignored_indexer = Optional[FileIndexer]()
             self.indexing = False
             var paths = walk_project_files(self.root, include_ignored_files=True)
-            for i in range(len(paths)):
+            for ref path in paths:
                 if len(self.entries) >= QUICK_OPEN_FILE_CAP:
                     self.truncated = True
                     break
-                self._append_path(paths[i])
+                self._append_path(path)
         self._refilter()
 
     def _append_path(mut self, full: String):
@@ -284,11 +284,11 @@ struct QuickOpen(Movable):
         var changed = False
         if self._indexer:
             var new_paths = self._indexer.value().poll(self.root)
-            for i in range(len(new_paths)):
+            for ref new_path in new_paths:
                 if len(self.entries) >= QUICK_OPEN_FILE_CAP:
                     self.truncated = True
                     break
-                self._append_path(new_paths[i])
+                self._append_path(new_path)
             if len(new_paths) > 0:
                 changed = True
             if not self._indexer.value().alive:
@@ -300,11 +300,11 @@ struct QuickOpen(Movable):
                 changed = True
         if self._ignored_indexer:
             var ign_paths = self._ignored_indexer.value().poll(self.root)
-            for i in range(len(ign_paths)):
+            for ref ign_path in ign_paths:
                 if len(self.entries) >= QUICK_OPEN_FILE_CAP:
                     self.truncated = True
                     break
-                self._append_path(ign_paths[i])
+                self._append_path(ign_path)
             if len(ign_paths) > 0:
                 changed = True
             if not self._ignored_indexer.value().alive:
@@ -516,8 +516,8 @@ struct QuickOpen(Movable):
         var hi = self.selected if self.anchor < self.selected else self.anchor
         if lo < 0: lo = 0
         if hi >= len(self.matched): hi = len(self.matched) - 1
-        for i in range(lo, hi + 1):
-            self.selected_paths.append(self.abs_at(self.matched[i]))
+        for matched_item_index in range(lo, hi + 1):
+            self.selected_paths.append(self.abs_at(self.matched[matched_item_index]))
         self.selected_path = self.abs_at(self.matched[self.selected])
 
 def typed_file_path(query: String) -> String:
@@ -574,8 +574,8 @@ def split_query_parts(query: String) -> List[String]:
     the query for every row."""
     var parts = _split_query_to_parts(query)
     var out = List[String](capacity=len(parts) + 1)
-    for i in range(len(parts)):
-        out.append(fold_ascii(parts[i]))
+    for ref part in parts:
+        out.append(fold_ascii(part))
     return out^
 
 
@@ -617,15 +617,15 @@ def filter_indices_by_query(
     append-only while the project walk streams in)."""
     var out = List[Int]()
     if len(query.as_bytes()) == 0:
-        for i in range(start, len(haystacks)):
-            out.append(i)
+        for haystack_index in range(start, len(haystacks)):
+            out.append(haystack_index)
     else:
         # Split + fold the query once for the whole sweep, not once per
         # entry — Quick Open's list runs to tens of thousands.
         var parts = split_query_parts(query)
-        for i in range(start, len(haystacks)):
-            if quick_open_match_parts(haystacks[i], parts):
-                out.append(i)
+        for haystack_index in range(start, len(haystacks)):
+            if quick_open_match_parts(haystacks[haystack_index], parts):
+                out.append(haystack_index)
     return out^
 
 
@@ -636,27 +636,27 @@ def _split_query_to_parts(q: String) -> List[String]:
     var out = List[String]()
     var b = q.as_bytes()
     var n = len(b)
-    var i = 0
-    while i < n:
-        if b[i] == 0x20:
-            i += 1
+    var offset = 0
+    while offset < n:
+        if b[offset] == 0x20:
+            offset += 1
             continue
         # Walk one space-delimited token, emitting parts split on '/'.
-        var run_start = i
-        while i < n and b[i] != 0x20:
-            if b[i] == 0x2F:
-                if i > run_start:
+        var run_start = offset
+        while offset < n and b[offset] != 0x20:
+            if b[offset] == 0x2F:
+                if offset > run_start:
                     out.append(String(StringSpan(
-                        unsafe_from_utf8=b[run_start:i],
+                        unsafe_from_utf8=b[run_start:offset],
                     )))
                 out.append(String("/"))
-                i += 1
-                run_start = i
+                offset += 1
+                run_start = offset
             else:
-                i += 1
-        if i > run_start:
+                offset += 1
+        if offset > run_start:
             out.append(String(StringSpan(
-                unsafe_from_utf8=b[run_start:i],
+                unsafe_from_utf8=b[run_start:offset],
             )))
     return out^
 

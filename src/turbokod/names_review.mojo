@@ -109,11 +109,11 @@ struct NamesReview(Movable, UIDialog):
         self.change_idx = List[Int]()
         var start = 0
         for t in range(REVIEW_TAB_COUNT):
-            for i in range(self.model.changeset_count(t)):
-                if self.model.changeset_key(t, i) == last:
+            for changeset_index in range(self.model.changeset_count(t)):
+                if self.model.changeset_key(t, changeset_index) == last:
                     start = len(self.change_tab)
                 self.change_tab.append(t)
-                self.change_idx.append(i)
+                self.change_idx.append(changeset_index)
         self._loaded = List[_Loaded]()
         self.change = -1
         self.open_requested = False
@@ -146,9 +146,9 @@ struct NamesReview(Movable, UIDialog):
         var idx = self.change_idx[c]
         var key = self.model.changeset_key(tab, idx)
         var hit = -1
-        for i in range(len(self._loaded)):
-            if self._loaded[i].key == key:
-                hit = i
+        for loaded_item_index in range(len(self._loaded)):
+            if self._loaded[loaded_item_index].key == key:
+                hit = loaded_item_index
         if hit < 0:
             self.model.load_changeset(tab, idx)
             var names = self.model.new_names()
@@ -215,8 +215,7 @@ struct NamesReview(Movable, UIDialog):
         columns.append(String("Kind"))
         columns.append(String("File"))
         var rows = List[List[String]]()
-        for i in range(len(self.names)):
-            ref n = self.names[i]
+        for ref n in self.names:
             var r = List[String]()
             r.append(n.name)
             r.append(n.what)
@@ -270,8 +269,8 @@ struct NamesReview(Movable, UIDialog):
         self._code_lines = split_lines_no_trailing(
             self._loaded[len(self._loaded) - 1].afters[f],
         )
-        for i in range(len(self._code_lines)):
-            if len(self._code_lines[i].as_bytes()) > _HIGHLIGHT_MAX_LINE_BYTES:
+        for ref code_line in self._code_lines:
+            if len(code_line.as_bytes()) > _HIGHLIGHT_MAX_LINE_BYTES:
                 return
         var cache = HighlightCache()
         self._code_hl = highlight_for_extension_cached(
@@ -289,11 +288,10 @@ struct NamesReview(Movable, UIDialog):
         var count = len(self._code_lines)
         var span = self.code_window.range(count, mark)
         var rows = List[List[String]]()
-        for i in range(span[0], span[1]):
-            rows.append([self._code_lines[i]])
+        for code_line_index in range(span[0], span[1]):
+            rows.append([self._code_lines[code_line_index]])
         var spans = List[UISpan]()
-        for i in range(len(self._code_hl)):
-            ref h = self._code_hl[i]
+        for ref h in self._code_hl:
             if h.row < span[0] or h.row >= span[1]:
                 continue
             var fg = Int(h.attr.fg)
@@ -315,9 +313,9 @@ struct NamesReview(Movable, UIDialog):
         if key == String("changes"):
             self._select_change(ui_int(value, self.change))
         elif key == String("names"):
-            var i = ui_int(value, self.selected)
-            if 0 <= i and i < len(self.names):
-                self.selected = i
+            var name_index = ui_int(value, self.selected)
+            if 0 <= name_index and name_index < len(self.names):
+                self.selected = name_index
         elif key == String("context@top"):
             self.code_window.view_at(ui_int(value, 0))
 

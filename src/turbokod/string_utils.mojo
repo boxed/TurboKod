@@ -100,8 +100,8 @@ def starts_with(s: String, prefix: String) -> Bool:
     var pb = prefix.as_bytes()
     if len(pb) > len(sb):
         return False
-    for i in range(len(pb)):
-        if sb[i] != pb[i]:
+    for offset in range(len(pb)):
+        if sb[offset] != pb[offset]:
             return False
     return True
 
@@ -135,12 +135,12 @@ def split_lines(text: String) -> List[String]:
     var out = List[String]()
     var b = text.as_bytes()
     var start = 0
-    var i = 0
-    while i < len(b):
-        if b[i] == 0x0A:
-            out.append(String(StringSpan(unsafe_from_utf8=b[start:i])))
-            start = i + 1
-        i += 1
+    var offset = 0
+    while offset < len(b):
+        if b[offset] == 0x0A:
+            out.append(String(StringSpan(unsafe_from_utf8=b[start:offset])))
+            start = offset + 1
+        offset += 1
     out.append(String(StringSpan(unsafe_from_utf8=b[start:len(b)])))
     return out^
 
@@ -153,10 +153,10 @@ def split_lines_no_trailing(text: String) -> List[String]:
     var out = List[String]()
     var b = text.as_bytes()
     var s = 0
-    for i in range(len(b)):
-        if b[i] == 0x0A:
-            out.append(String(StringSpan(unsafe_from_utf8=b[s:i])))
-            s = i + 1
+    for offset in range(len(b)):
+        if b[offset] == 0x0A:
+            out.append(String(StringSpan(unsafe_from_utf8=b[s:offset])))
+            s = offset + 1
     if s < len(b):
         out.append(String(StringSpan(unsafe_from_utf8=b[s:len(b)])))
     return out^
@@ -186,15 +186,15 @@ def split_whitespace(s: String) -> List[String]:
     var b = s.as_bytes()
     var out = List[String]()
     var start = -1
-    for i in range(len(b) + 1):
-        var ws = i == len(b) or b[i] == 0x20 or b[i] == 0x09 \
-            or b[i] == 0x0A or b[i] == 0x0D
+    for offset in range(len(b) + 1):
+        var ws = offset == len(b) or b[offset] == 0x20 or b[offset] == 0x09 \
+            or b[offset] == 0x0A or b[offset] == 0x0D
         if ws:
             if start >= 0:
-                out.append(byte_slice(s, start, i))
+                out.append(byte_slice(s, start, offset))
                 start = -1
         elif start < 0:
-            start = i
+            start = offset
     return out^
 
 
@@ -210,49 +210,49 @@ def split_args(text: String) -> List[String]:
     var out = List[String]()
     var b = text.as_bytes()
     var n = len(b)
-    var i = 0
-    while i < n:
+    var offset = 0
+    while offset < n:
         # Skip leading whitespace between tokens.
-        while i < n and (b[i] == 0x20 or b[i] == 0x09):
-            i += 1
-        if i >= n:
+        while offset < n and (b[offset] == 0x20 or b[offset] == 0x09):
+            offset += 1
+        if offset >= n:
             break
         # Accumulate one token, honoring quotes.
         var token = List[UInt8]()
         var has_content = False
-        while i < n:
-            var c = b[i]
+        while offset < n:
+            var c = b[offset]
             if c == 0x20 or c == 0x09:
                 break
             if c == 0x22:  # double quote
-                i += 1
+                offset += 1
                 has_content = True
-                while i < n and b[i] != 0x22:
+                while offset < n and b[offset] != 0x22:
                     # Inside ``"…"`` only ``\"`` and ``\\`` are escapes;
                     # leave other backslashes literal so a Windows path
                     # like ``"C:\\Users\\…"`` isn't mangled.
-                    if b[i] == 0x5C and i + 1 < n \
-                            and (b[i + 1] == 0x22 or b[i + 1] == 0x5C):
-                        token.append(b[i + 1])
-                        i += 2
+                    if b[offset] == 0x5C and offset + 1 < n \
+                            and (b[offset + 1] == 0x22 or b[offset + 1] == 0x5C):
+                        token.append(b[offset + 1])
+                        offset += 2
                         continue
-                    token.append(b[i])
-                    i += 1
-                if i < n:  # consume closing quote
-                    i += 1
+                    token.append(b[offset])
+                    offset += 1
+                if offset < n:  # consume closing quote
+                    offset += 1
                 continue
             if c == 0x27:  # single quote
-                i += 1
+                offset += 1
                 has_content = True
-                while i < n and b[i] != 0x27:
-                    token.append(b[i])
-                    i += 1
-                if i < n:
-                    i += 1
+                while offset < n and b[offset] != 0x27:
+                    token.append(b[offset])
+                    offset += 1
+                if offset < n:
+                    offset += 1
                 continue
             token.append(c)
             has_content = True
-            i += 1
+            offset += 1
         if has_content:
             out.append(String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=token.unsafe_ptr(), length=len(token)))))
     return out^
@@ -267,10 +267,10 @@ def join_args(argv: List[String]) -> String:
     grouping the next time the dialog opened.
     """
     var out = String("")
-    for i in range(len(argv)):
-        if i > 0:
+    for argument_index in range(len(argv)):
+        if argument_index > 0:
             out = out + String(" ")
-        out = out + _shell_quote(argv[i])
+        out = out + _shell_quote(argv[argument_index])
     return out^
 
 
@@ -285,8 +285,7 @@ def _shell_quote(s: String) -> String:
     if len(b) == 0:
         return String("\"\"")
     var needs_quote = False
-    for i in range(len(b)):
-        var c = b[i]
+    for ref c in b:
         if c == 0x20 or c == 0x09 or c == 0x22 or c == 0x27 \
                 or c == 0x5C:
             needs_quote = True
@@ -295,8 +294,7 @@ def _shell_quote(s: String) -> String:
         return s
     var buf = List[UInt8]()
     buf.append(0x22)  # opening "
-    for i in range(len(b)):
-        var c = b[i]
+    for ref c in b:
         if c == 0x22 or c == 0x5C:
             buf.append(0x5C)
         buf.append(c)
@@ -313,15 +311,15 @@ def shell_escape_path(path: String) -> String:
     var specials = String(" \t\n\\'\"`$()[]{}<>|;&#*?!~").as_bytes()
     var b = path.as_bytes()
     var out = List[UInt8]()
-    for i in range(len(b)):
+    for ref byte in b:
         var special = False
         for j in range(len(specials)):
-            if specials[j] == b[i]:
+            if specials[j] == byte:
                 special = True
                 break
         if special:
             out.append(0x5C)  # backslash
-        out.append(b[i])
+        out.append(byte)
     return String(StringSpan(unsafe_from_utf8=Span(out)))
 
 
@@ -347,14 +345,14 @@ def shell_single_quote(s: String) -> String:
     var b = s.as_bytes()
     var out = List[UInt8]()
     out.append(0x27)
-    for i in range(len(b)):
-        if b[i] == 0x27:
+    for ref byte in b:
+        if byte == 0x27:
             out.append(0x27)
             out.append(0x5C)
             out.append(0x27)
             out.append(0x27)
         else:
-            out.append(b[i])
+            out.append(byte)
     out.append(0x27)
     return String(StringSpan(unsafe_from_utf8=Span(out)))
 
@@ -469,17 +467,17 @@ def display_columns(s: String) -> Int:
     is recognized 32 bytes at a time (``_one_cell_run``)."""
     var b = s.as_bytes()
     var n = len(b)
-    var i = 0
+    var offset = 0
     var cols = 0
-    while i < n:
-        var run = _one_cell_run(b, i, n, False)
-        cols += run - i
-        i = run
-        if i >= n:
+    while offset < n:
+        var run = _one_cell_run(b, offset, n, False)
+        cols += run - offset
+        offset = run
+        if offset >= n:
             break
-        var info = codepoint_at(s, i)
+        var info = codepoint_at(s, offset)
         cols += char_width(info[0])
-        i += info[1]
+        offset += info[1]
     return cols
 
 
@@ -497,17 +495,17 @@ def truncate_to_columns(s: String, max_cols: Int) -> String:
     var b = s.as_bytes()
     var n = len(b)
     var cols = 0
-    var i = 0
-    while i < n:
-        var info = codepoint_at(s, i)
+    var offset = 0
+    while offset < n:
+        var info = codepoint_at(s, offset)
         var w = char_width(info[0])
         if cols + w > max_cols:
             break
         cols += w
-        i += info[1]
-    if i >= n:
+        offset += info[1]
+    if offset >= n:
         return s
-    return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=b.unsafe_ptr(), length=i)))
+    return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=b.unsafe_ptr(), length=offset)))
 
 
 def tail_to_columns(s: String, max_cols: Int) -> String:
@@ -526,12 +524,12 @@ def tail_to_columns(s: String, max_cols: Int) -> String:
     var total = display_columns(s)
     if total <= max_cols:
         return s
-    var i = 0
-    while i < n and total > max_cols:
-        var info = codepoint_at(s, i)
+    var offset = 0
+    while offset < n and total > max_cols:
+        var info = codepoint_at(s, offset)
         total -= char_width(info[0])
-        i += info[1]
-    return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=b.unsafe_ptr().unsafe_offset(i), length=n - i)))
+        offset += info[1]
+    return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=b.unsafe_ptr().unsafe_offset(offset), length=n - offset)))
 
 
 def same_text(a: String, b: String) -> Bool:
@@ -575,10 +573,10 @@ def parse_uint_range(b: Span[UInt8, _], start: Int, end: Int) -> Int:
     if end <= start:
         return -1
     var n = 0
-    for i in range(start, end):
-        if not is_ascii_digit(b[i]):
+    for offset in range(start, end):
+        if not is_ascii_digit(b[offset]):
             return -1
-        n = n * 10 + Int(b[i] - 0x30)
+        n = n * 10 + Int(b[offset] - 0x30)
     return n
 
 
@@ -840,20 +838,20 @@ def _one_cell_run(
     var p = b.unsafe_ptr()
     var high = SIMD[DType.uint8, _SIMD_WIDTH](0x80)
     var tab = SIMD[DType.uint8, _SIMD_WIDTH](0x09)
-    var i = lo
-    while i + _SIMD_WIDTH <= hi:
-        var v = p.unsafe_offset(i).unsafe_load[width=_SIMD_WIDTH]()
+    var offset = lo
+    while offset + _SIMD_WIDTH <= hi:
+        var v = p.unsafe_offset(offset).unsafe_load[width=_SIMD_WIDTH]()
         var odd = v.ge(high)
         if tabs_expand:
             odd = odd | v.eq(tab)
         if odd.reduce_or():
             break  # the loop below finds which of these 32 it is
-        i += _SIMD_WIDTH
-    while i < hi:
-        var c = p[unsafe_offset=i]
+        offset += _SIMD_WIDTH
+    while offset < hi:
+        var c = p[unsafe_offset=offset]
         if c >= 0x80 or (tabs_expand and c == 0x09):
-            return i
-        i += 1
+            return offset
+        offset += 1
     return hi
 
 
@@ -865,22 +863,22 @@ def cells_between(line: String, lo: Int, hi: Int) -> Int:
     every byte → cell conversion."""
     var bytes = line.as_bytes()
     var end = min(hi, len(bytes))
-    var i = max(lo, 0)
+    var offset = max(lo, 0)
     var cells = 0
-    while i < end:
+    while offset < end:
         # ASCII is one cell a byte: no decoding, 32 at a time.
-        var run = _one_cell_run(bytes, i, end, True)
-        cells += run - i
-        i = run
-        if i >= end:
+        var run = _one_cell_run(bytes, offset, end, True)
+        cells += run - offset
+        offset = run
+        if offset >= end:
             break
-        if bytes[i] == 0x09:
+        if bytes[offset] == 0x09:
             cells += TAB_WIDTH - (cells % TAB_WIDTH)
-            i += 1
+            offset += 1
             continue
-        var info = codepoint_at(line, i)
+        var info = codepoint_at(line, offset)
         cells += char_width(info[0])
-        i += info[1]
+        offset += info[1]
     return cells
 
 
@@ -916,9 +914,9 @@ def byte_of_cell_in(
     var bytes = line.as_bytes()
     var end = min(seg_end, len(bytes))
     var cell = 0
-    var i = seg_start
-    while i < end and cell < cell_col:
-        var b = Int(bytes[i])
+    var offset = seg_start
+    while offset < end and cell < cell_col:
+        var b = Int(bytes[offset])
         var w: Int
         var step: Int
         if b == 0x09:
@@ -928,14 +926,14 @@ def byte_of_cell_in(
             w = 1
             step = 1
         else:
-            var info = codepoint_at(line, i)
+            var info = codepoint_at(line, offset)
             w = char_width(info[0])
             step = info[1]
         if cell + w > cell_col:
             break
         cell += w
-        i += step
-    return i
+        offset += step
+    return offset
 
 
 def utf8_cell_of_byte(line: String, byte_col: Int) -> Int:
@@ -1051,10 +1049,10 @@ def leading_indent_bytes(line: String) -> Int:
     soft-wrap to compute hanging indent and by the editor's
     smart-indent paths to copy a parent line's indentation."""
     var bytes = line.as_bytes()
-    var i = 0
-    while i < len(bytes) and (bytes[i] == 0x20 or bytes[i] == 0x09):
-        i += 1
-    return i
+    var offset = 0
+    while offset < len(bytes) and (bytes[offset] == 0x20 or bytes[offset] == 0x09):
+        offset += 1
+    return offset
 
 
 def trailing_ws_start(line: String, end: Int) -> Int:
@@ -1074,16 +1072,16 @@ def parse_int_prefix(s: String, start: Int, stop: Int) -> Int:
     so callers can distinguish "no number" from "number that happens to
     be 0"."""
     var b = s.as_bytes()
-    var i = start
+    var offset = start
     var n = 0
     var saw = False
-    while i < stop and i < len(b):
-        var c = Int(b[i])
+    while offset < stop and offset < len(b):
+        var c = Int(b[offset])
         if c < 0x30 or c > 0x39:
             break
         n = n * 10 + (c - 0x30)
         saw = True
-        i += 1
+        offset += 1
     if not saw:
         return -1
     return n
@@ -1102,15 +1100,15 @@ def percent_encode_uri_path(s: String) -> String:
     """
     var b = s.as_bytes()
     var out = List[UInt8]()
-    for i in range(len(b)):
-        var c = Int(b[i])
+    for ref byte in b:
+        var c = Int(byte)
         var unreserved = (0x41 <= c and c <= 0x5A) \
             or (0x61 <= c and c <= 0x7A) \
             or (0x30 <= c and c <= 0x39) \
             or c == 0x2D or c == 0x5F or c == 0x2E or c == 0x7E \
             or c == 0x2F
         if unreserved:
-            out.append(b[i])
+            out.append(byte)
         else:
             var hi = (c >> 4) & 0xF
             var lo = c & 0xF
@@ -1127,10 +1125,10 @@ def split_open_arg(arg: String) -> Tuple[String, Int]:
     when forwarding a ``turbokod://open?...&line=N`` URL; plain paths come
     through unchanged."""
     var b = arg.as_bytes()
-    for i in range(len(b)):
-        if b[i] == 0x1F:
-            var line = parse_int_prefix(arg, i + 1, len(b))
-            return (byte_slice(arg, 0, i), line if line > 0 else 0)
+    for offset in range(len(b)):
+        if b[offset] == 0x1F:
+            var line = parse_int_prefix(arg, offset + 1, len(b))
+            return (byte_slice(arg, 0, offset), line if line > 0 else 0)
     return (arg, 0)
 
 
@@ -1202,6 +1200,6 @@ def fnv_str(h: UInt64, s: String) -> UInt64:
     keeps ``"ab", "c"`` apart from ``"a", "bc"``)."""
     var out = h
     var b = s.as_bytes()
-    for i in range(len(b)):
-        out = (out ^ UInt64(b[i])) * UInt64(0x100000001B3)
+    for ref byte in b:
+        out = (out ^ UInt64(byte)) * UInt64(0x100000001B3)
     return fnv_int(out, len(b))

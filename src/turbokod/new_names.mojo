@@ -83,20 +83,20 @@ def _word_in(word: String, words: StringSpan) -> Bool:
     var wb = word.as_bytes()
     var b = words.as_bytes()
     var n = len(b)
-    var i = 0
-    while i < n:
-        var j = i
+    var offset = 0
+    while offset < n:
+        var j = offset
         while j < n and b[j] != 0x20:
             j += 1
-        if j - i == len(wb):
+        if j - offset == len(wb):
             var same = True
             for k in range(len(wb)):
-                if b[i + k] != wb[k]:
+                if b[offset + k] != wb[k]:
                     same = False
                     break
             if same:
                 return True
-        i = j + 1
+        offset = j + 1
     return False
 
 
@@ -143,11 +143,11 @@ def _is_c_non_type(w: String) -> Bool:
 def _is_c_like(path: String) -> Bool:
     var b = path.as_bytes()
     var dot = -1
-    for i in range(len(b) - 1, -1, -1):
-        if b[i] == 0x2E:
-            dot = i
+    for offset in range(len(b) - 1, -1, -1):
+        if b[offset] == 0x2E:
+            dot = offset
             break
-        if b[i] == 0x2F:
+        if b[offset] == 0x2F:
             break
     if dot < 0:
         return False
@@ -173,47 +173,47 @@ def _code_mask(line: Span[UInt8, _], mut open_block: Int, c_like: Bool) -> List[
     ``-1`` for the comment."""
     var n = len(line)
     var mask = List[Bool](length=n, fill=False)
-    var i = 0
-    while i < n:
-        var c = line[i]
+    var offset = 0
+    while offset < n:
+        var c = line[offset]
         if open_block == -1:
-            if c == 0x2A and i + 1 < n and line[i + 1] == 0x2F:
+            if c == 0x2A and offset + 1 < n and line[offset + 1] == 0x2F:
                 open_block = 0
-                i += 2
+                offset += 2
             else:
-                i += 1
+                offset += 1
             continue
         if open_block > 0:
-            if c == UInt8(open_block) and i + 2 < n \
-                    and line[i + 1] == c and line[i + 2] == c:
+            if c == UInt8(open_block) and offset + 2 < n \
+                    and line[offset + 1] == c and line[offset + 2] == c:
                 open_block = 0
-                i += 3
+                offset += 3
             else:
-                i += 1
+                offset += 1
             continue
-        if c == 0x2F and i + 1 < n and line[i + 1] == 0x2F:
+        if c == 0x2F and offset + 1 < n and line[offset + 1] == 0x2F:
             break   # // comment
-        if c == 0x2F and i + 1 < n and line[i + 1] == 0x2A:
+        if c == 0x2F and offset + 1 < n and line[offset + 1] == 0x2A:
             open_block = -1
-            i += 2
+            offset += 2
             continue
         if c == 0x23 and not c_like:
             break   # # comment
         if c == 0x22 or c == 0x27 or c == 0x60:
-            if i + 2 < n and line[i + 1] == c and line[i + 2] == c:
+            if offset + 2 < n and line[offset + 1] == c and line[offset + 2] == c:
                 open_block = Int(c)
-                i += 3
+                offset += 3
                 continue
             # A single-line literal: skip to its unescaped close.
-            i += 1
-            while i < n and line[i] != c:
-                if line[i] == 0x5C:
-                    i += 1
-                i += 1
-            i += 1
+            offset += 1
+            while offset < n and line[offset] != c:
+                if line[offset] == 0x5C:
+                    offset += 1
+                offset += 1
+            offset += 1
             continue
-        mask[i] = True
-        i += 1
+        mask[offset] = True
+        offset += 1
     return mask^
 
 
@@ -250,9 +250,9 @@ def _first_code(line: Span[UInt8, _]) -> Int:
 
 
 def _last_code_byte(line: Span[UInt8, _], mask: List[Bool]) -> UInt8:
-    for i in range(len(line) - 1, -1, -1):
-        if mask[i] and not _is_space(line[i]):
-            return line[i]
+    for flag_index in range(len(line) - 1, -1, -1):
+        if mask[flag_index] and not _is_space(line[flag_index]):
+            return line[flag_index]
     return 0
 
 
@@ -311,10 +311,10 @@ def _close_param(mut ps: _ParamState, c_like: Bool, mut out: List[NameDef]):
     modifier (``name: T``, ``name T``), or the last one in C-family code
     (``T name``)."""
     var pick = -1
-    for i in range(len(ps.seg_words)):
-        if _is_param_modifier(ps.seg_words[i].name):
+    for seg_word_index in range(len(ps.seg_words)):
+        if _is_param_modifier(ps.seg_words[seg_word_index].name):
             continue
-        pick = i
+        pick = seg_word_index
         if not c_like:
             break
     if pick >= 0:
@@ -330,39 +330,39 @@ def _scan_params(
     """Feed ``line[start:]`` to an open parameter list. Returns the byte
     just past where it closed (``len(line)`` while still open)."""
     var n = len(line)
-    var i = start
-    while i < n and ps.open:
-        var c = line[i]
-        if not mask[i]:
-            i += 1
+    var offset = start
+    while offset < n and ps.open:
+        var c = line[offset]
+        if not mask[offset]:
+            offset += 1
             continue
         if c == 0x28 or c == 0x5B or c == 0x7B or c == 0x3C:   # ( [ { <
             ps.depth += 1
             if ps.depth > 1:
                 ps.seg_done = True   # a type's own brackets
         elif c == 0x29 or c == 0x5D or c == 0x7D or c == 0x3E:  # ) ] } >
-            if c == 0x3E and i > 0 and line[i - 1] == 0x2D:
+            if c == 0x3E and offset > 0 and line[offset - 1] == 0x2D:
                 pass   # -> isn't a bracket
             else:
                 ps.depth -= 1
                 if ps.depth == 0:
                     _close_param(ps, c_like, out)
                     ps.open = False
-                    return i + 1
+                    return offset + 1
         elif c == 0x2C and ps.depth == 1:
             _close_param(ps, c_like, out)
         elif (c == 0x3A or c == 0x3D) and ps.depth == 1:
             ps.seg_done = True
         elif _is_ident_start(c) and ps.depth == 1 and not ps.seg_done:
-            var e = i
+            var e = offset
             while e < n and is_ascii_ident_byte(line[e]):
                 e += 1
             ps.seg_words.append(NameDef(
-                _word(line, i, e), NAME_VARIABLE, String("parameter"), row, i,
+                _word(line, offset, e), NAME_VARIABLE, String("parameter"), row, offset,
             ))
-            i = e
+            offset = e
             continue
-        i += 1
+        offset += 1
     return n
 
 
@@ -388,17 +388,17 @@ def find_definitions(
         if ps.open:
             start = _scan_params(line, mask, 0, row, ps, c_like, found)
         var first = _first_code(line)
-        var i = start
-        while i < n:
-            if not mask[i] or not _is_ident_start(line[i]) \
-                    or (i > 0 and is_ascii_ident_byte(line[i - 1])):
-                i += 1
+        var flag_index = start
+        while flag_index < n:
+            if not mask[flag_index] or not _is_ident_start(line[flag_index]) \
+                    or (flag_index > 0 and is_ascii_ident_byte(line[flag_index - 1])):
+                flag_index += 1
                 continue
-            var s = i
-            var e = i
+            var s = flag_index
+            var e = flag_index
             while e < n and is_ascii_ident_byte(line[e]):
                 e += 1
-            i = e
+            flag_index = e
             var name = _word(line, s, e)
             var kind = -1
             var what = String("")
@@ -464,7 +464,7 @@ def find_definitions(
                     ps = _ParamState()
                     ps.open = True
                     ps.depth = 1
-                    i = _scan_params(line, mask, j + 1, row, ps, c_like, found)
+                    flag_index = _scan_params(line, mask, j + 1, row, ps, c_like, found)
         if wanted:
             for k in range(len(found)):
                 out.append(found[k])
@@ -475,16 +475,16 @@ def add_identifiers(text: String, mut into: Dict[String, Bool]):
     """Add every ASCII identifier in ``text`` to ``into``."""
     var b = text.as_bytes()
     var n = len(b)
-    var i = 0
-    while i < n:
-        if _is_ident_start(b[i]) and (i == 0 or not is_ascii_ident_byte(b[i - 1])):
-            var e = i
+    var offset = 0
+    while offset < n:
+        if _is_ident_start(b[offset]) and (offset == 0 or not is_ascii_ident_byte(b[offset - 1])):
+            var e = offset
             while e < n and is_ascii_ident_byte(b[e]):
                 e += 1
-            into[_word(b, i, e)] = True
-            i = e
+            into[_word(b, offset, e)] = True
+            offset = e
         else:
-            i += 1
+            offset += 1
 
 
 def added_rows(before: String, after: String) -> List[Bool]:
@@ -492,10 +492,10 @@ def added_rows(before: String, after: String) -> List[Bool]:
     var after_lines = split_lines_no_trailing(after)
     var out = List[Bool](length=len(after_lines), fill=False)
     var rows = build_diff_rows(split_lines_no_trailing(before), after_lines)
-    for i in range(len(rows)):
-        if rows[i].kind == DIFF_ROW_ADDED and 0 <= rows[i].after_row \
-                and rows[i].after_row < len(out):
-            out[rows[i].after_row] = True
+    for ref row in rows:
+        if row.kind == DIFF_ROW_ADDED and 0 <= row.after_row \
+                and row.after_row < len(out):
+            out[row.after_row] = True
     return out^
 
 
@@ -505,8 +505,8 @@ def new_names_in(
     """The distinct new names of a changeset given as parallel per-file
     ``paths`` / ``befores`` / ``afters``, in file then row order."""
     var known = Dict[String, Bool]()
-    for i in range(len(befores)):
-        add_identifiers(befores[i], known)
+    for ref before in befores:
+        add_identifiers(before, known)
     var out = List[NewName]()
     for f in range(len(paths)):
         var defs = find_definitions(

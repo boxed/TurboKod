@@ -94,8 +94,7 @@ def _digits(text: String, max_len: Int) -> String:
     keeps of a paste or a stray character."""
     var bytes = text.as_bytes()
     var out = String("")
-    for i in range(len(bytes)):
-        var b = bytes[i]
+    for ref b in bytes:
         if b >= UInt8(0x30) and b <= UInt8(0x39) and len(out.as_bytes()) < max_len:
             out += chr(Int(b))
     return out^
@@ -393,9 +392,9 @@ struct Settings(Movable, UIDialog):
                 String("look"), looks^, self._look_index(),
             )))
         var theme = 0
-        for i in range(len(self._theme_names)):
-            if self._theme_names[i] == self.cfg.theme:
-                theme = i
+        for theme_name_index in range(len(self._theme_names)):
+            if self._theme_names[theme_name_index] == self.cfg.theme:
+                theme = theme_name_index
         rows.append(ui_row(String("Theme"), ui_choice(
             String("theme"), self._theme_names.copy(), theme,
         )))
@@ -447,8 +446,8 @@ struct Settings(Movable, UIDialog):
                     rows.append(ui_row(
                         String("Size"), self._area_size_steps(slot),
                     ))
-            for i in range(min(2, len(self._font_names))):
-                builtins.append(self._font_names[i])
+            for font_name_index in range(min(2, len(self._font_names))):
+                builtins.append(self._font_names[font_name_index])
         rows.append(ui_row(String(""), ui_preview(
             self.font_choice, self.cfg.font_size, builtins^,
             String(self.palette_version),
@@ -459,14 +458,13 @@ struct Settings(Movable, UIDialog):
         var keys = _ls_keys()
         var labels = _ls_labels()
         var rows = List[UINode]()
-        for i in range(len(keys)):
-            rows.append(ui_check(keys[i], labels[i], self._ls_get(keys[i])))
+        for key_index in range(len(keys)):
+            rows.append(ui_check(keys[key_index], labels[key_index], self._ls_get(keys[key_index])))
         return ui_vstack(rows^)
 
     def _languages_ui(self) -> UINode:
         var rows = List[List[String]]()
-        for i in range(len(self.languages_view)):
-            ref spec = self.languages_view[i]
+        for ref spec in self.languages_view:
             var servers = String("")
             for j in range(len(spec.candidates)):
                 if j > 0:
@@ -506,12 +504,12 @@ struct Settings(Movable, UIDialog):
     def _spelling_ui(self) -> UINode:
         var rows = List[List[String]]()
         var sel_installed = False
-        for i in range(len(self.dict_specs)):
-            var installed = language_dictionary_installed(self.dict_specs[i].language_id)
-            if i == self.selected_dict:
+        for spec_index in range(len(self.dict_specs)):
+            var installed = language_dictionary_installed(self.dict_specs[spec_index].language_id)
+            if spec_index == self.selected_dict:
                 sel_installed = installed
             rows.append([
-                self.dict_specs[i].display, self.dict_specs[i].language_id,
+                self.dict_specs[spec_index].display, self.dict_specs[spec_index].language_id,
                 String("Installed") if installed else String(""),
             ])
         var has = self.selected_dict >= 0 and self.selected_dict < len(self.dict_specs)
@@ -539,8 +537,8 @@ struct Settings(Movable, UIDialog):
 
     def _projects_ui(self) -> UINode:
         var rows = List[List[String]]()
-        for i in range(len(self.cfg.project_dirs)):
-            rows.append([self.cfg.project_dirs[i]])
+        for ref project_dir in self.cfg.project_dirs:
+            rows.append([project_dir])
         var has = self.selected_project_dir >= 0 \
             and self.selected_project_dir < len(self.cfg.project_dirs)
         var add = List[UINode]()
@@ -620,9 +618,9 @@ struct Settings(Movable, UIDialog):
             rows.append(ui_row(k[0], ui_hstack(line^)))
         var order = dock_order_edges(self.cfg.dock_order)
         var order_rows = List[List[String]]()
-        for i in range(len(order)):
+        for rank in range(len(order)):
             order_rows.append([
-                String(i + 1) + String(". ") + edge_title(order[i]),
+                String(rank + 1) + String(". ") + edge_title(order[rank]),
             ])
         var moves = List[UINode]()
         moves.append(ui_button(
@@ -693,11 +691,11 @@ struct Settings(Movable, UIDialog):
     def _move_dock_edge(mut self, delta: Int):
         """Move the selected edge of the order list up or down."""
         var order = dock_order_edges(self.cfg.dock_order)
-        var i = self.dock_order_sel
-        var j = i + delta
-        if i < 0 or i >= len(order) or j < 0 or j >= len(order):
+        var from_index = self.dock_order_sel
+        var j = from_index + delta
+        if from_index < 0 or from_index >= len(order) or j < 0 or j >= len(order):
             return
-        order.swap_elements(i, j)
+        order.swap_elements(from_index, j)
         self.cfg.dock_order = dock_order_spec(order)
         self.dock_order_sel = j
         self.dirty = True
@@ -766,21 +764,21 @@ struct Settings(Movable, UIDialog):
         elif key == String("auto_hide_tasks"):
             self.cfg.auto_hide_tasks = ui_bool(value)
         elif key == String("look"):
-            var i = ui_int(value)
-            if i < 0 or i > 2:
+            var look = ui_int(value)
+            if look < 0 or look > 2:
                 return
-            self.cfg.native_ui = i == 1
-            self.cfg.platinum_ui = i == 2
+            self.cfg.native_ui = look == 1
+            self.cfg.platinum_ui = look == 2
         elif key == String("theme"):
-            var i = ui_int(value)
-            if i < 0 or i >= len(self._theme_names):
+            var theme_name_index = ui_int(value)
+            if theme_name_index < 0 or theme_name_index >= len(self._theme_names):
                 return
-            self.cfg.theme = self._theme_names[i]
+            self.cfg.theme = self._theme_names[theme_name_index]
         elif key == String("font"):
-            var i = ui_int(value)
-            if i < 0 or i >= len(self._font_names):
+            var font_name_index = ui_int(value)
+            if font_name_index < 0 or font_name_index >= len(self._font_names):
                 return
-            self.font_choice = self._font_names[i]
+            self.font_choice = self._font_names[font_name_index]
         elif not self._ls_set(key, ui_bool(value)):
             return
         self.dirty = True
@@ -801,8 +799,8 @@ struct Settings(Movable, UIDialog):
             if slot >= 0 and slot < len(self.area_font_choices):
                 var names = List[String]()
                 names.append(same_as_font_label())
-                for i in range(len(self._font_names)):
-                    names.append(self._font_names[i])
+                for ref font_name in self._font_names:
+                    names.append(font_name)
                 self.font_chooser.open(
                     id, _area_font_title(slot), names^,
                     self.area_font_choices[slot],
@@ -880,8 +878,8 @@ struct Settings(Movable, UIDialog):
             return
         ref spec = self.languages_view[self.selected_language]
         var argvs = List[String]()
-        for i in range(len(spec.candidates)):
-            argvs.append(join_args(spec.candidates[i].argv))
+        for ref candidate in spec.candidates:
+            argvs.append(join_args(candidate.argv))
         var is_built_in = catalog_by_language(
             built_in_servers(), spec.language_id,
         ) >= 0
@@ -897,9 +895,9 @@ struct Settings(Movable, UIDialog):
             return
         var id = self.languages_view[self.selected_language].language_id
         var rebuilt = List[LanguageServerOverride]()
-        for i in range(len(self.cfg.language_servers)):
-            if self.cfg.language_servers[i].language_id != id:
-                rebuilt.append(self.cfg.language_servers[i].copy())
+        for ref server in self.cfg.language_servers:
+            if server.language_id != id:
+                rebuilt.append(server.copy())
         self.cfg.language_servers = rebuilt^
         self.dirty = True
         self._rebuild_languages_view()
@@ -933,20 +931,20 @@ struct Settings(Movable, UIDialog):
             return
         var rebuilt = List[LanguageServerOverride]()
         var replaced = False
-        for i in range(len(self.cfg.language_servers)):
-            if self.cfg.language_servers[i].language_id == entry.language_id:
+        for ref server in self.cfg.language_servers:
+            if server.language_id == entry.language_id:
                 rebuilt.append(entry.copy())
                 replaced = True
             else:
-                rebuilt.append(self.cfg.language_servers[i].copy())
+                rebuilt.append(server.copy())
         if not replaced:
             rebuilt.append(entry.copy())
         self.cfg.language_servers = rebuilt^
         self.dirty = True
         self._rebuild_languages_view()
-        for i in range(len(self.languages_view)):
-            if self.languages_view[i].language_id == entry.language_id:
-                self.selected_language = i
+        for language_index in range(len(self.languages_view)):
+            if self.languages_view[language_index].language_id == entry.language_id:
+                self.selected_language = language_index
                 break
 
     # --- spelling --------------------------------------------------------
@@ -977,9 +975,9 @@ struct Settings(Movable, UIDialog):
             return
         var path = String(StringSpan(unsafe_from_utf8=b[:n]))
         self.project_input = String("")
-        for i in range(len(self.cfg.project_dirs)):
-            if self.cfg.project_dirs[i] == path:
-                self.selected_project_dir = i
+        for project_dir_index in range(len(self.cfg.project_dirs)):
+            if self.cfg.project_dirs[project_dir_index] == path:
+                self.selected_project_dir = project_dir_index
                 return
         self.cfg.project_dirs.append(path^)
         self.selected_project_dir = len(self.cfg.project_dirs) - 1
@@ -1001,8 +999,8 @@ struct Settings(Movable, UIDialog):
 def _has_override(
     overrides: List[LanguageServerOverride], language_id: String,
 ) -> Bool:
-    for i in range(len(overrides)):
-        if overrides[i].language_id == language_id:
+    for ref override in overrides:
+        if override.language_id == language_id:
             return True
     return False
 

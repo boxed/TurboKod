@@ -340,9 +340,9 @@ struct InstallRunner(Movable):
         var tail = _last_lines(self.output, want)
         var inner_top = rect.a.y + 1
         var inner_left = rect.a.x + 2
-        for i in range(len(tail)):
+        for tail_item_index in range(len(tail)):
             _ = painter.put_text(
-                canvas, Point(inner_left, inner_top + i), tail[i], bg,
+                canvas, Point(inner_left, inner_top + tail_item_index), tail[tail_item_index], bg,
             )
 
     def _spinner_glyph(self) -> String:
@@ -385,6 +385,6 @@ def _last_lines(text: String, n: Int) -> List[String]:
             newest_first.append(t^)
         end = start - 1
     var lines = List[String]()
-    for i in range(len(newest_first)):
-        lines.append(newest_first[len(newest_first) - 1 - i])
+    for commit_index in range(len(newest_first)):
+        lines.append(newest_first[len(newest_first) - 1 - commit_index])
     return lines^

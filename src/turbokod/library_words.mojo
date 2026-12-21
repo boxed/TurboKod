@@ -41,8 +41,8 @@ def library_negatives_path(project_root: String) -> String:
 def _parse_into(content: String, mut out: Dict[String, Int]):
     """Merge ``key<TAB>day`` lines into ``out``, keeping the later day."""
     var lines = split_lines_no_trailing(content)
-    for i in range(len(lines)):
-        var parts = lines[i].split("\t")
+    for ref line in lines:
+        var parts = line.split("\t")
         if len(parts) != 2 or len(parts[0].as_bytes()) == 0:
             continue
         var key = String(parts[0])

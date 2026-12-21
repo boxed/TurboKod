@@ -112,11 +112,11 @@ def detect_claude_state(lines: List[String]) -> ClaudeState:
     # Build a lower-cased view of the tail rows once. Both the per-row
     # and the concatenated-rows checks read from this.
     var rows_lc = List[String]()
-    for i in range(start, n):
-        rows_lc.append(fold_ascii(lines[i]))
+    for line_index in range(start, n):
+        rows_lc.append(fold_ascii(lines[line_index]))
     var joined_bytes = List[UInt8]()
-    for i in range(len(rows_lc)):
-        var rb = rows_lc[i].as_bytes()
+    for ref row in rows_lc:
+        var rb = row.as_bytes()
         for k in range(len(rb)):
             joined_bytes.append(rb[k])
     var joined = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=joined_bytes.unsafe_ptr(), length=len(joined_bytes))))
@@ -305,10 +305,10 @@ def _join_lines(lines: List[String]) -> String:
     The separator keeps row boundaries significant (so re-splitting two
     rows into one can't alias)."""
     var out = List[UInt8]()
-    for i in range(len(lines)):
-        if i > 0:
+    for line_index in range(len(lines)):
+        if line_index > 0:
             out.append(UInt8(0x0A))
-        var rb = lines[i].as_bytes()
+        var rb = lines[line_index].as_bytes()
         for k in range(len(rb)):
             out.append(rb[k])
     return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=out.unsafe_ptr(), length=len(out))))
@@ -320,8 +320,8 @@ def _any_contains(rows_lc: List[String], joined: String, needle_lc: String) -> B
     the prepared lowercased haystacks so we don't redo that work per
     marker. The joined check catches markers that wrapped across rows
     in a narrow pane."""
-    for i in range(len(rows_lc)):
-        if needle_lc in rows_lc[i]:
+    for ref row in rows_lc:
+        if needle_lc in row:
             return True
     return needle_lc in joined
 
@@ -332,8 +332,7 @@ def _any_spinner_row(rows_lc: List[String]) -> Bool:
     distinguishes the working spinner row from the older welcome
     banner: both start with ``✻ ``, but only the spinner row carries
     the parenthesized timer block ``(Ns · …)``."""
-    for i in range(len(rows_lc)):
-        var row = rows_lc[i]
+    for ref row in rows_lc:
         if String("(") not in row:
             continue
         if _row_starts_with_any_spinner(row):
@@ -368,14 +367,14 @@ def _row_starts_with_glyph_space(row_lc: String, glyph: String) -> Bool:
     var gb = glyph.as_bytes()
     var n = len(b)
     var gl = len(gb)
-    var i = 0
-    while i < n and b[i] == UInt8(0x20):
-        i += 1
-    if i + gl + 1 > n:
+    var offset = 0
+    while offset < n and b[offset] == UInt8(0x20):
+        offset += 1
+    if offset + gl + 1 > n:
         return False
     for k in range(gl):
-        if b[i + k] != gb[k]:
+        if b[offset + k] != gb[k]:
             return False
-    return b[i + gl] == UInt8(0x20)
+    return b[offset + gl] == UInt8(0x20)
 
 

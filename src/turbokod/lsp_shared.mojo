@@ -281,9 +281,9 @@ struct LspChannel(Movable):
     def leave(mut self, sid: Int) -> Int:
         """Drop session ``sid`` and everything addressed to it. Returns how
         many sessions remain."""
-        var i = self._index_of(sid)
-        if i >= 0:
-            _ = self._sessions.pop(i)
+        var session_index = self._index_of(sid)
+        if session_index >= 0:
+            _ = self._sessions.pop(session_index)
         var k = 0
         while k < len(self._requests):
             if self._requests[k].owner == sid:
@@ -297,14 +297,14 @@ struct LspChannel(Movable):
 
     def roots(self) -> List[String]:
         var out = List[String](capacity=len(self._sessions))
-        for i in range(len(self._sessions)):
-            out.append(self._sessions[i].root)
+        for ref session in self._sessions:
+            out.append(session.root)
         return out^
 
     def _index_of(self, sid: Int) -> Int:
-        for i in range(len(self._sessions)):
-            if self._sessions[i].id == sid:
-                return i
+        for session_index in range(len(self._sessions)):
+            if self._sessions[session_index].id == sid:
+                return session_index
         return -1
 
     def supports_folder_changes(self) -> Bool:
@@ -406,9 +406,9 @@ struct LspChannel(Movable):
         return -1
 
     def _other_session(self, sid: Int) -> Int:
-        for i in range(len(self._sessions)):
-            if self._sessions[i].id != sid:
-                return self._sessions[i].id
+        for ref session in self._sessions:
+            if session.id != sid:
+                return session.id
         return sid
 
     # --- inbound -----------------------------------------------------------
@@ -439,13 +439,13 @@ struct LspChannel(Movable):
         for every one already queued. The message moves out — a tuple
         return would make the caller deep-copy it."""
         replay = False
-        var i = self._index_of(sid)
-        if i < 0:
+        var session_index = self._index_of(sid)
+        if session_index < 0:
             return Optional[LspIncoming]()
-        if self._sessions[i].pending() == 0:
+        if self._sessions[session_index].pending() == 0:
             self.pump()
-            # ``pump`` only appends to inboxes, so ``i`` still names ours.
-        return self._sessions[i].take(replay)
+            # ``pump`` only appends to inboxes, so ``session_index`` still names ours.
+        return self._sessions[session_index].take(replay)
 
     def pump(mut self) raises:
         """Move everything the server has sent into the inboxes."""
@@ -486,16 +486,16 @@ struct LspChannel(Movable):
             if method == String("workspace/workspaceFolders"):
                 # Only the channel knows every root.
                 var folders = json_array()
-                for i in range(len(self._sessions)):
-                    folders.append_owned(workspace_folder(self._sessions[i].root))
+                for ref session in self._sessions:
+                    folders.append_owned(workspace_folder(session.root))
                 self.client.send_response(msg.id.value(), folders)
                 return
             if _replayed_request(method):
                 if method.startswith(String("client/")):
                     self._registrations.append(msg.copy())
                 var first = self._sessions[0].id
-                for i in range(len(self._sessions)):
-                    var sid = self._sessions[i].id
+                for session_index in range(len(self._sessions)):
+                    var sid = self._sessions[session_index].id
                     self._deliver(sid, msg.copy(), sid != first)
                 return
             if method == String("window/showMessageRequest"):
@@ -515,12 +515,12 @@ struct LspChannel(Movable):
             if named >= 0:
                 self._deliver(named, msg^, False)
                 return
-            for i in range(len(self._sessions)):
-                self._deliver(self._sessions[i].id, msg.copy(), False)
+            for session_index in range(len(self._sessions)):
+                self._deliver(self._sessions[session_index].id, msg.copy(), False)
             return
         if _is_broadcast(method):
-            for i in range(len(self._sessions)):
-                self._deliver(self._sessions[i].id, msg.copy(), False)
+            for session_index in range(len(self._sessions)):
+                self._deliver(self._sessions[session_index].id, msg.copy(), False)
             return
         self._deliver(self._owner_of(first_uri), msg^, False)
 
@@ -533,10 +533,10 @@ struct LspChannel(Movable):
             return self._open[k].owner
         var best = -1
         var best_len = -1
-        for i in range(len(self._sessions)):
-            ref root = self._sessions[i].root
+        for ref session in self._sessions:
+            ref root = session.root
             if _uri_under(uri, root) and len(root.as_bytes()) > best_len:
-                best = self._sessions[i].id
+                best = session.id
                 best_len = len(root.as_bytes())
         if best >= 0:
             return best
@@ -555,23 +555,23 @@ struct LspChannel(Movable):
         — since a pop-up has no document field."""
         var best = -1
         var best_len = -1
-        for i in range(len(self._sessions)):
-            ref root = self._sessions[i].root
+        for ref session in self._sessions:
+            ref root = session.root
             if not root.startswith(String("file://")):
                 continue
             var path = String(root[byte=7:])
             var plen = len(path.as_bytes())
             if plen <= best_len or not _mentions_path(text, path):
                 continue
-            best = self._sessions[i].id
+            best = session.id
             best_len = plen
         return best
 
     def _deliver(mut self, sid: Int, var msg: LspIncoming, replay: Bool):
-        var i = self._index_of(sid)
-        if i < 0:
+        var session_index = self._index_of(sid)
+        if session_index < 0:
             return
-        self._sessions[i].push(msg^, replay)
+        self._sessions[session_index].push(msg^, replay)
 
 
 def workspace_folder(root_uri: String) -> JsonValue:
@@ -588,8 +588,8 @@ def server_key(language_id: String, argv: List[String]) -> String:
     (A per-project binary — a venv-local server — differs in argv, so it
     is never shared, which is right: it sees that project's packages.)"""
     var key = language_id
-    for i in range(len(argv)):
-        key = key + String("\x00") + argv[i]
+    for ref argument in argv:
+        key = key + String("\x00") + argument
     return key^
 
 
@@ -605,16 +605,16 @@ struct LspPool(Movable):
         self._channels = List[Int]()
 
     def find(self, key: String) -> Int:
-        for i in range(len(self._keys)):
-            if self._keys[i] == key:
-                return self._channels[i]
+        for key_index in range(len(self._keys)):
+            if self._keys[key_index] == key:
+                return self._channels[key_index]
         return 0
 
     def add(mut self, key: String, channel: Int):
         self.forget(channel)
-        for i in range(len(self._keys)):
-            if self._keys[i] == key:
-                self._channels[i] = channel
+        for key_index in range(len(self._keys)):
+            if self._keys[key_index] == key:
+                self._channels[key_index] = channel
                 return
         self._keys.append(key)
         self._channels.append(channel)
@@ -622,13 +622,13 @@ struct LspPool(Movable):
     def forget(mut self, channel: Int):
         """Stop offering ``channel`` to new sessions (it is closing, or a
         restart replaced it)."""
-        var i = 0
-        while i < len(self._channels):
-            if self._channels[i] == channel:
-                _ = self._keys.pop(i)
-                _ = self._channels.pop(i)
+        var channel_index = 0
+        while channel_index < len(self._channels):
+            if self._channels[channel_index] == channel:
+                _ = self._keys.pop(channel_index)
+                _ = self._channels.pop(channel_index)
             else:
-                i += 1
+                channel_index += 1
 
     def channel_count(self) -> Int:
         return len(self._channels)

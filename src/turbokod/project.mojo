@@ -109,8 +109,7 @@ struct GitignoreMatcher(Copyable, Movable):
         ``rel_path`` should use ``/`` separators and not start with ``/``.
         """
         var result = False
-        for i in range(len(self.patterns)):
-            var p = self.patterns[i]
+        for ref p in self.patterns:
             if p.dir_only and not is_dir:
                 continue
             if _gitignore_path_match(p, rel_path):
@@ -122,13 +121,13 @@ def _split_path_components(path: String) -> List[String]:
     var out = List[String]()
     var b = path.as_bytes()
     var start = 0
-    var i = 0
-    while i < len(b):
-        if b[i] == 0x2F:
-            if i > start:
-                out.append(String(StringSpan(unsafe_from_utf8=b[start:i])))
-            start = i + 1
-        i += 1
+    var offset = 0
+    while offset < len(b):
+        if b[offset] == 0x2F:
+            if offset > start:
+                out.append(String(StringSpan(unsafe_from_utf8=b[start:offset])))
+            start = offset + 1
+        offset += 1
     if start < len(b):
         out.append(String(StringSpan(unsafe_from_utf8=b[start:])))
     return out^
@@ -147,30 +146,30 @@ def _glob_match_at(pattern: String, pi: Int, text: String, ti: Int) -> Bool:
     # (including ``/``) matches itself.
     var pb = pattern.as_bytes()
     var tb = text.as_bytes()
-    var i = ti
+    var offset = ti
     var j = pi
     var star_after = -1  # pattern index right after the last '*' run
     var match_i = 0      # text index the '*' is currently matched up to
-    while i < len(tb):
+    while offset < len(tb):
         if j < len(pb) and pb[j] == 0x2A:
             while j < len(pb) and pb[j] == 0x2A:
                 j += 1
             star_after = j
-            match_i = i
+            match_i = offset
             continue
-        if j < len(pb) and tb[i] != 0x2F \
-                and (pb[j] == 0x3F or pb[j] == tb[i]):
-            i += 1
+        if j < len(pb) and tb[offset] != 0x2F \
+                and (pb[j] == 0x3F or pb[j] == tb[offset]):
+            offset += 1
             j += 1
             continue
-        if j < len(pb) and pb[j] == tb[i]:  # literal match (covers '/')
-            i += 1
+        if j < len(pb) and pb[j] == tb[offset]:  # literal match (covers '/')
+            offset += 1
             j += 1
             continue
         # Mismatch: extend the last '*' by one more non-slash byte.
         if star_after != -1 and tb[match_i] != 0x2F:
             match_i += 1
-            i = match_i
+            offset = match_i
             j = star_after
             continue
         return False
@@ -186,8 +185,8 @@ def _gitignore_path_match(p: GitignorePattern, rel: String) -> Bool:
         )
     # No slash: any single path component.
     var comps = _split_path_components(rel)
-    for i in range(len(comps)):
-        if _glob_match(p.glob, comps[i]):
+    for ref component in comps:
+        if _glob_match(p.glob, component):
             return True
     return False
 
@@ -316,14 +315,14 @@ def _git_ls_project_files(
         var bytes = cap.stdout.as_bytes()
         var n = len(bytes)
         var start = 0
-        for i in range(n):
-            if bytes[i] == 0:
+        for offset in range(n):
+            if bytes[offset] == 0:
                 # Skip ``dir/`` entries (``--directory`` output for a
                 # wholly-ignored directory) — only plain file paths pass.
-                if i > start and bytes[i - 1] != 0x2F:
-                    var rel = String(StringSpan(unsafe_from_utf8=bytes[start:i]))
+                if offset > start and bytes[offset - 1] != 0x2F:
+                    var rel = String(StringSpan(unsafe_from_utf8=bytes[start:offset]))
                     out.append(join_path(root, rel))
-                start = i + 1
+                start = offset + 1
         # No trailing NUL? Treat the tail as a final entry too.
         if start < n and bytes[n - 1] != 0x2F:
             var rel_tail = String(StringSpan(unsafe_from_utf8=bytes[start:n]))
@@ -425,13 +424,13 @@ struct FileIndexer(Movable):
             self.proc.stdout_fd, self.buf, 1024 * 1024, 65536,
         )[1] != DRAIN_OPEN
         var start = 0
-        for i in range(len(self.buf)):
-            if self.buf[i] == 0:
+        for offset in range(len(self.buf)):
+            if self.buf[offset] == 0:
                 # ``dir/`` entries (``--directory`` output in
                 # ignored-only mode) are dropped — see ``start``.
-                if i > start and self.buf[i - 1] != 0x2F:
+                if offset > start and self.buf[offset - 1] != 0x2F:
                     var rel = String(StringSpan(
-                        unsafe_from_utf8=self.buf[start:i],
+                        unsafe_from_utf8=self.buf[start:offset],
                     ))
                     new_paths.append(join_path(root, rel))
                     self.produced += 1
@@ -441,12 +440,12 @@ struct FileIndexer(Movable):
                         # Trim buf so we don't keep it around.
                         self.buf = List[UInt8]()
                         return new_paths^
-                start = i + 1
+                start = offset + 1
         # Drop consumed prefix from buf.
         if start > 0:
             var tail = List[UInt8]()
-            for i in range(start, len(self.buf)):
-                tail.append(self.buf[i])
+            for offset in range(start, len(self.buf)):
+                tail.append(self.buf[offset])
             self.buf = tail^
         # Reap the child if it has already exited (best-effort, avoids a
         # lingering zombie); the shim's atexit reaper catches it otherwise.
@@ -549,8 +548,8 @@ def walk_project_files(
                 # directories stay pruned — see ``_git_ls_files_argv``.
                 var ignored = _git_ls_project_files(root, ignored_only=True)
                 if ignored:
-                    for i in range(len(ignored.value())):
-                        files.append(ignored.value()[i])
+                    for ref path in ignored.value():
+                        files.append(path)
             return files^
     var matcher = load_project_gitignore(root) if respect_gitignore \
         else GitignoreMatcher()
@@ -566,8 +565,7 @@ def walk_project_files(
         var dir = root if len(rel_dir.as_bytes()) == 0 \
             else join_path(root, rel_dir)
         var raw = list_directory(dir)
-        for i in range(len(raw)):
-            var name = raw[i]
+        for ref name in raw:
             if name == String(".") or name == String("..") \
                     or name == String(".git"):
                 continue

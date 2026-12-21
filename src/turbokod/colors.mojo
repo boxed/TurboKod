@@ -400,10 +400,10 @@ def _apply_sgr(cur: Attr, base: Attr, params: List[Int]) -> Attr:
     if len(params) == 0:
         return base
     var a = cur
-    var i = 0
+    var param_index = 0
     var n = len(params)
-    while i < n:
-        var p = params[i]
+    while param_index < n:
+        var p = params[param_index]
         if p == 0:
             a = base
         elif p == 1:
@@ -431,27 +431,27 @@ def _apply_sgr(cur: Attr, base: Attr, params: List[Int]) -> Attr:
         elif p >= 30 and p <= 37:
             a = a.with_fg(UInt8(p - 30))
         elif p == 38:
-            if i + 2 < n and params[i + 1] == 5:
-                a = a.with_fg(UInt8(params[i + 2] & 0xFF))
-                i += 2
-            elif i + 4 < n and params[i + 1] == 2:
+            if param_index + 2 < n and params[param_index + 1] == 5:
+                a = a.with_fg(UInt8(params[param_index + 2] & 0xFF))
+                param_index += 2
+            elif param_index + 4 < n and params[param_index + 1] == 2:
                 a = a.with_fg_rgb(_pack_rgb(
-                    params[i + 2], params[i + 3], params[i + 4]
+                    params[param_index + 2], params[param_index + 3], params[param_index + 4]
                 ))
-                i += 4
+                param_index += 4
         elif p == 39:
             a = a.with_fg(base.fg)
         elif p >= 40 and p <= 47:
             a = a.with_bg(UInt8(p - 40))
         elif p == 48:
-            if i + 2 < n and params[i + 1] == 5:
-                a = a.with_bg(UInt8(params[i + 2] & 0xFF))
-                i += 2
-            elif i + 4 < n and params[i + 1] == 2:
+            if param_index + 2 < n and params[param_index + 1] == 5:
+                a = a.with_bg(UInt8(params[param_index + 2] & 0xFF))
+                param_index += 2
+            elif param_index + 4 < n and params[param_index + 1] == 2:
                 a = a.with_bg_rgb(_pack_rgb(
-                    params[i + 2], params[i + 3], params[i + 4]
+                    params[param_index + 2], params[param_index + 3], params[param_index + 4]
                 ))
-                i += 4
+                param_index += 4
         elif p == 49:
             a = a.with_bg(base.bg)
         elif p >= 90 and p <= 97:
@@ -459,7 +459,7 @@ def _apply_sgr(cur: Attr, base: Attr, params: List[Int]) -> Attr:
         elif p >= 100 and p <= 107:
             a = a.with_bg(UInt8(p - 100 + 8))
         # Unrecognized codes (e.g. 5 blink) are ignored.
-        i += 1
+        param_index += 1
     return a
 
 
@@ -479,12 +479,12 @@ def parse_sgr(text: String, base_attr: Attr) -> Tuple[String, List[ColorRun]]:
     var runs = List[ColorRun]()
     var cur = base_attr
     var run_start = 0
-    var i = 0
-    while i < n:
-        if Int(src[i]) == 0x1B:  # ESC
-            if i + 1 < n and Int(src[i + 1]) == 0x5B:  # '[' → CSI
+    var offset = 0
+    while offset < n:
+        if Int(src[offset]) == 0x1B:  # ESC
+            if offset + 1 < n and Int(src[offset + 1]) == 0x5B:  # '[' → CSI
                 # Scan to the final byte (0x40..0x7E ends a CSI sequence).
-                var j = i + 2
+                var j = offset + 2
                 while j < n and not (
                     Int(src[j]) >= 0x40 and Int(src[j]) <= 0x7E
                 ):
@@ -493,7 +493,7 @@ def parse_sgr(text: String, base_attr: Attr) -> Tuple[String, List[ColorRun]]:
                     # Parse the ';'-separated params between '[' and 'm',
                     # taking only the leading int of each ':'-subparam chunk.
                     var params = List[Int]()
-                    var k = i + 2
+                    var k = offset + 2
                     while k <= j:
                         var val = 0
                         while k < j and Int(src[k]) != 0x3B:  # until ';'
@@ -515,13 +515,13 @@ def parse_sgr(text: String, base_attr: Attr) -> Tuple[String, List[ColorRun]]:
                             runs.append(ColorRun(run_start, len(clean), cur))
                         run_start = len(clean)
                         cur = new
-                i = j + 1 if j < n else n
+                offset = j + 1 if j < n else n
                 continue
             else:
-                i += 1  # lone ESC / non-CSI escape: drop just the ESC byte
+                offset += 1  # lone ESC / non-CSI escape: drop just the ESC byte
                 continue
-        clean.append(src[i])
-        i += 1
+        clean.append(src[offset])
+        offset += 1
     if len(clean) > run_start and cur != base_attr:
         runs.append(ColorRun(run_start, len(clean), cur))
     var clean_str = String("")

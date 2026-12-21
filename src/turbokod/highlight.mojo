@@ -108,11 +108,11 @@ struct HighlightList(Copyable, Movable, Sized):
 
     def _attr_id(mut self, attr: Attr) -> UInt16:
         # Newest first: a run of tokens tends to repeat the last few.
-        var i = len(self.attrs) - 1
-        while i >= 0:
-            if self.attrs[i] == attr:
-                return UInt16(i)
-            i -= 1
+        var attr_index = len(self.attrs) - 1
+        while attr_index >= 0:
+            if self.attrs[attr_index] == attr:
+                return UInt16(attr_index)
+            attr_index -= 1
         if len(self.attrs) >= _MAX_SPAN:
             # More distinct attributes than an index can name (nothing
             # produces that many): the last one stands in.
@@ -143,10 +143,9 @@ struct HighlightList(Copyable, Movable, Sized):
         """Append ``other``'s highlights on rows ``[lo_row, hi_row)``,
         each moved down ``row_shift`` rows."""
         var remap = List[UInt16](capacity=len(other.attrs))
-        for i in range(len(other.attrs)):
-            remap.append(self._attr_id(other.attrs[i]))
-        for i in range(len(other.items)):
-            var p = other.items[i]
+        for ref attr in other.attrs:
+            remap.append(self._attr_id(attr))
+        for ref p in other.items:
             if Int(p.row) >= lo_row and Int(p.row) < hi_row:
                 self.items.append(_PackedHighlight(
                     Int32(Int(p.row) + row_shift), p.col_start, p.width,
@@ -164,24 +163,24 @@ struct HighlightList(Copyable, Movable, Sized):
 
     def to_list(self) -> List[Highlight]:
         var out = List[Highlight](capacity=len(self.items))
-        for i in range(len(self.items)):
-            out.append(self[i])
+        for item_index in range(len(self.items)):
+            out.append(self[item_index])
         return out^
 
     @staticmethod
     def from_list(hls: List[Highlight]) -> Self:
         var out = Self(capacity=len(hls))
-        for i in range(len(hls)):
-            out.append(hls[i])
+        for ref highlight in hls:
+            out.append(highlight)
         return out^
 
     def same_as(self, other: Self) -> Bool:
         """The same highlights in the same order."""
         if len(self.items) != len(other.items):
             return False
-        for i in range(len(self.items)):
-            var a = self.items[i]
-            var b = other.items[i]
+        for item_index in range(len(self.items)):
+            var a = self.items[item_index]
+            var b = other.items[item_index]
             if a.row != b.row or a.col_start != b.col_start \
                     or a.width != b.width \
                     or self.attrs[Int(a.attr)] != other.attrs[Int(b.attr)]:
@@ -388,9 +387,9 @@ struct GrammarStore(Movable):
         updated mid-session gets picked up without a cache-clearing
         sweep that would leak every other language's regexes.
         """
-        for i in range(len(self.keys)):
-            if self.keys[i] == key and self.paths[i] == path:
-                return i
+        for key_index in range(len(self.keys)):
+            if self.keys[key_index] == key and self.paths[key_index] == path:
+                return key_index
         return -1
 
     def ensure(mut self, key: String, path: String) raises -> Int:
@@ -411,8 +410,8 @@ struct GrammarStore(Movable):
 
     def release(mut self):
         """Free every compiled grammar and empty the store."""
-        for i in range(len(self.grammars)):
-            self.grammars[i].release()
+        for ref grammar in self.grammars:
+            grammar.release()
         self.keys = List[String]()
         self.paths = List[String]()
         self.grammars = List[Grammar]()
@@ -541,9 +540,9 @@ struct GrammarRegistry(Movable):
         ``_resolve_grammar_path`` to swap the default grammar for the
         one named in ``.turbokod/grammars.json``.
         """
-        for i in range(len(self.overrides)):
-            if self.overrides[i].ext == ext:
-                return self.overrides[i].language_id
+        for ref override in self.overrides:
+            if override.ext == ext:
+                return override.language_id
         return String("")
 
     def set_overrides(mut self, var overrides: List[GrammarOverride]):
@@ -744,15 +743,15 @@ def _track_marker_rows(
             and (n == n_before or last_edited >= 0):
         scan_from = first
         scan_to = last + 1
-        for i in range(len(cache.marker_rows)):
-            if Int(cache.marker_rows[i]) < first:
-                rows.append(cache.marker_rows[i])
+        for ref marker_row in cache.marker_rows:
+            if Int(marker_row) < first:
+                rows.append(marker_row)
     for r in range(scan_from, scan_to):
         if _find_language_marker(lines[r]):
             rows.append(Int32(r))
     if scan_to < n:
-        for i in range(len(cache.marker_rows)):
-            var r = Int(cache.marker_rows[i])
+        for ref marker_row in cache.marker_rows:
+            var r = Int(marker_row)
             if r >= tail_before:
                 rows.append(Int32(r + n - n_before))
     cache.marker_rows = rows^
@@ -794,9 +793,9 @@ def diff_row_highlights(
     )
     var after_buckets = _hl_buckets(after_hl, len(after_lines))
     var before_buckets = _hl_buckets(before_hl, len(before_lines))
-    for i in range(len(rows)):
-        var sr = rows[i].src_row
-        if rows[i].kind == DIFF_ROW_REMOVED:
+    for ref row in rows:
+        var sr = row.src_row
+        if row.kind == DIFF_ROW_REMOVED:
             if 0 <= sr and sr < len(before_buckets):
                 out.append(before_buckets[sr].copy())
             else:
@@ -873,8 +872,8 @@ def _overlays_may_apply(
     nothing."""
     if _is_markdown_ext(ext) or starts_with(cache_key, String("django")):
         return True
-    for i in range(len(lines)):
-        if _find_language_marker(lines[i]):
+    for ref line in lines:
+        if _find_language_marker(line):
             return True
     return False
 
@@ -1161,8 +1160,8 @@ def _size_hint(lines: List[String]) -> Int:
     """Room to make for the highlights of ``lines`` when there's no
     earlier pass to go by: one per 8 bytes of text, generous for code."""
     var bytes = 0
-    for i in range(len(lines)):
-        bytes += lines[i].byte_length()
+    for ref line in lines:
+        bytes += line.byte_length()
     return bytes // 8
 
 
@@ -1185,8 +1184,8 @@ def _has_nonempty_line(lines: List[String]) -> Bool:
     """Returns True if ``lines`` contains at least one non-empty
     line. Used to disambiguate "grammar produced nothing" from
     "input was empty so of course nothing was produced."""
-    for i in range(len(lines)):
-        if len(lines[i].as_bytes()) > 0:
+    for ref line in lines:
+        if len(line.as_bytes()) > 0:
             return True
     return False
 
@@ -1214,14 +1213,14 @@ def extension_of(path: String) -> String:
     or empty string when the basename has no extension."""
     var b = path.as_bytes()
     var n = len(b)
-    var i = n - 1
-    while i >= 0 and b[i] != 0x2E:
-        if b[i] == 0x2F:
+    var offset = n - 1
+    while offset >= 0 and b[offset] != 0x2E:
+        if b[offset] == 0x2F:
             return String("")
-        i -= 1
-    if i < 0:
+        offset -= 1
+    if offset < 0:
         return String("")
-    return fold_ascii(byte_slice(path, i + 1, n))
+    return fold_ascii(byte_slice(path, offset + 1, n))
 
 
 def line_comment_for_extension(ext: String) -> String:
@@ -1748,10 +1747,10 @@ def _md_fence_run(line: String, start: Int) -> _MdRun:
     var c = b[start]
     if c != 0x60 and c != 0x7E:  # ` or ~
         return _MdRun(c, 0)
-    var i = start
-    while i < n and b[i] == c:
-        i += 1
-    return _MdRun(c, i - start)
+    var offset = start
+    while offset < n and b[offset] == c:
+        offset += 1
+    return _MdRun(c, offset - start)
 
 
 def _md_only_ws_after(line: String, frm: Int) -> Bool:
@@ -1819,19 +1818,19 @@ def _md_find_tick_close(line: String, frm: Int, ticks: Int) -> Int:
     ``frm`` (the inline-code closer), or -1."""
     var b = line.as_bytes()
     var n = len(b)
-    var i = frm
-    while i < n:
-        if b[i] == 0x60:
+    var offset = frm
+    while offset < n:
+        if b[offset] == 0x60:
             var run = 0
-            var k = i
+            var k = offset
             while k < n and b[k] == 0x60:
                 run += 1
                 k += 1
             if run == ticks:
-                return i
-            i = k
+                return offset
+            offset = k
         else:
-            i += 1
+            offset += 1
     return -1
 
 
@@ -1930,36 +1929,36 @@ def _md_inline(
     default foreground)."""
     var b = line.as_bytes()
     var n = len(b)
-    var i = start
-    while i < n:
-        var c = b[i]
-        if c == 0x5C and i + 1 < n:  # backslash escape
-            i += 2
+    var offset = start
+    while offset < n:
+        var c = b[offset]
+        if c == 0x5C and offset + 1 < n:  # backslash escape
+            offset += 2
             continue
         if c == 0x60:  # inline code `...`
             var ticks = 0
-            var k = i
+            var k = offset
             while k < n and b[k] == 0x60:
                 ticks += 1
                 k += 1
             var close = _md_find_tick_close(line, k, ticks)
             if close >= 0:
-                out.append(Highlight(row, i, close + ticks, _md_code_attr()))
-                i = close + ticks
+                out.append(Highlight(row, offset, close + ticks, _md_code_attr()))
+                offset = close + ticks
                 continue
-            i = k
+            offset = k
             continue
-        if c == 0x5B or (c == 0x21 and i + 1 < n and b[i + 1] == 0x5B):
-            var used = _md_try_link(line, row, i, out)
+        if c == 0x5B or (c == 0x21 and offset + 1 < n and b[offset + 1] == 0x5B):
+            var used = _md_try_link(line, row, offset, out)
             if used > 0:
-                i += used
+                offset += used
                 continue
         if c == 0x2A or c == 0x5F:  # * or _
-            var used = _md_try_emphasis(line, row, i, out)
+            var used = _md_try_emphasis(line, row, offset, out)
             if used > 0:
-                i += used
+                offset += used
                 continue
-        i += 1
+        offset += 1
 
 
 def _highlight_markdown(lines: List[String]) -> HighlightList:
@@ -2061,7 +2060,7 @@ def _highlight_generic_line(
     """
     var b = line.as_bytes()
     var n = len(b)
-    var i = 0
+    var offset = 0
     var state = state_in
 
     # Pre-extract needle byte strings as ``List[UInt8]``. We can't pass
@@ -2091,21 +2090,21 @@ def _highlight_generic_line(
                 out.append(Highlight(row, 0, n, attr))
             return state
         out.append(Highlight(row, 0, found + len(block_close), attr))
-        i = found + len(block_close)
+        offset = found + len(block_close)
         state = _HL_NORMAL
 
-    while i < n:
-        var c = b[i]
+    while offset < n:
+        var c = b[offset]
 
         # Line comment: rest of line.
-        if len(line_comment) > 0 and _bytes_match_at(line, i, line_comment):
-            out.append(Highlight(row, i, n, highlight_comment_attr()))
+        if len(line_comment) > 0 and _bytes_match_at(line, offset, line_comment):
+            out.append(Highlight(row, offset, n, highlight_comment_attr()))
             return state
 
         # Block comment open (may span lines).
-        if len(block_open) > 0 and _bytes_match_at(line, i, block_open):
-            var start = i
-            var j = i + len(block_open)
+        if len(block_open) > 0 and _bytes_match_at(line, offset, block_open):
+            var start = offset
+            var j = offset + len(block_open)
             var found = -1
             while j + len(block_close) <= n:
                 if _bytes_match_at(line, j, block_close):
@@ -2118,7 +2117,7 @@ def _highlight_generic_line(
             out.append(Highlight(
                 row, start, found + len(block_close), highlight_comment_attr(),
             ))
-            i = found + len(block_close)
+            offset = found + len(block_close)
             continue
 
         # String literal. ``quote_bytes`` lists every byte that opens/closes a
@@ -2131,53 +2130,53 @@ def _highlight_generic_line(
                 break
         if is_quote:
             var quote = c
-            var start = i
-            i += 1
+            var start = offset
+            offset += 1
             var done = False
-            while i < n:
-                if b[i] == 0x5C and i + 1 < n:
-                    i += 2
+            while offset < n:
+                if b[offset] == 0x5C and offset + 1 < n:
+                    offset += 2
                     continue
-                if b[i] == quote:
-                    i += 1
+                if b[offset] == quote:
+                    offset += 1
                     done = True
                     break
-                i += 1
+                offset += 1
             if done:
-                out.append(Highlight(row, start, i, highlight_string_attr()))
+                out.append(Highlight(row, start, offset, highlight_string_attr()))
             else:
                 out.append(Highlight(row, start, n, highlight_string_attr()))
             continue
 
         # Identifier or keyword.
         if is_ascii_ident_start(c):
-            var start = i
-            while i < n and is_ascii_ident_byte(b[i]):
-                i += 1
-            var word = String(StringSpan(unsafe_from_utf8=b[start:i]))
+            var start = offset
+            while offset < n and is_ascii_ident_byte(b[offset]):
+                offset += 1
+            var word = String(StringSpan(unsafe_from_utf8=b[start:offset]))
             if word in spec.keywords:
-                out.append(Highlight(row, start, i, highlight_keyword_attr()))
+                out.append(Highlight(row, start, offset, highlight_keyword_attr()))
             else:
-                out.append(Highlight(row, start, i, highlight_ident_attr()))
+                out.append(Highlight(row, start, offset, highlight_ident_attr()))
             continue
 
         # Number.
         if is_ascii_digit(c):
-            var start = i
-            while i < n and (is_ascii_digit(b[i]) or b[i] == 0x2E):
-                i += 1
-            out.append(Highlight(row, start, i, highlight_number_attr()))
+            var start = offset
+            while offset < n and (is_ascii_digit(b[offset]) or b[offset] == 0x2E):
+                offset += 1
+            out.append(Highlight(row, start, offset, highlight_number_attr()))
             continue
 
         # Operator run.
         if _is_operator(c):
-            var start = i
-            while i < n and _is_operator(b[i]):
-                i += 1
-            out.append(Highlight(row, start, i, highlight_operator_attr()))
+            var start = offset
+            while offset < n and _is_operator(b[offset]):
+                offset += 1
+            out.append(Highlight(row, start, offset, highlight_operator_attr()))
             continue
 
-        i += 1
+        offset += 1
     return state
 
 
@@ -2385,9 +2384,9 @@ def _apply_intellij_injections(
     if _is_markdown_ext(ext):
         _apply_markdown_fence_injections(lines, hls, registry)
     var n = len(lines)
-    var i = 0
-    while i < n:
-        var marker_opt = _find_language_marker(lines[i])
+    var line_index = 0
+    while line_index < n:
+        var marker_opt = _find_language_marker(lines[line_index])
         if marker_opt:
             var marker = marker_opt.value()
             # Look at the rest of the marker line first so an inline
@@ -2395,7 +2394,7 @@ def _apply_intellij_injections(
             # the same line. Falls through to subsequent lines via
             # ``_find_string_body_after``.
             var body_opt = _find_string_body_after(
-                lines, i, marker.end_col,
+                lines, line_index, marker.end_col,
             )
             if body_opt:
                 var body = body_opt.value()
@@ -2404,8 +2403,8 @@ def _apply_intellij_injections(
                 )
                 # Skip past the body so a marker inside the injected
                 # body can't re-trigger.
-                i = body.end_row
-        i += 1
+                line_index = body.end_row
+        line_index += 1
 
 
 def _md_fence_info(line: String, start: Int) -> String:
@@ -2415,15 +2414,15 @@ def _md_fence_info(line: String, start: Int) -> String:
     only the leading word."""
     var b = line.as_bytes()
     var n = len(b)
-    var i = start
-    while i < n and (b[i] == 0x20 or b[i] == 0x09):
-        i += 1
-    var s = i
-    while i < n and b[i] != 0x20 and b[i] != 0x09:
-        i += 1
-    if i <= s:  # pragma: no mutate (i == s gives "" either way)
+    var offset = start
+    while offset < n and (b[offset] == 0x20 or b[offset] == 0x09):
+        offset += 1
+    var s = offset
+    while offset < n and b[offset] != 0x20 and b[offset] != 0x09:
+        offset += 1
+    if offset <= s:  # pragma: no mutate (offset == s gives "" either way)
         return String("")
-    return String(StringSpan(unsafe_from_utf8=b[s:i]))
+    return String(StringSpan(unsafe_from_utf8=b[s:offset]))
 
 
 def _apply_markdown_fence_injections(
@@ -2492,17 +2491,17 @@ def _find_language_marker(line: String) -> Optional[_LangMarker]:
     # The stdlib substring search, not a byte-at-a-time compare loop:
     # every edit scans every line of the buffer for a marker
     # (``_overlays_may_apply``), and almost none has one.
-    var i = line.find("language=").or_else(-1)
-    while i >= 0:
-        var j = i + nlen
+    var offset = line.find("language=").or_else(-1)
+    while offset >= 0:
+        var j = offset + nlen
         while j < n and _is_lang_char(b[j]):
             j += 1
-        if j > i + nlen:
-            var raw = String(StringSpan(unsafe_from_utf8=b[i + nlen:j]))
+        if j > offset + nlen:
+            var raw = String(StringSpan(unsafe_from_utf8=b[offset + nlen:j]))
             return Optional[_LangMarker](_LangMarker(
                 fold_ascii(raw), j,
             ))
-        i = line.find("language=", i + 1).or_else(-1)
+        offset = line.find("language=", offset + 1).or_else(-1)
     return Optional[_LangMarker]()
 
 
@@ -2794,8 +2793,8 @@ def _drop_highlights_in_body(
     itself is wiped so the injected grammar's highlights don't
     composite over a uniform string-red underneath."""
     var kept = HighlightList(capacity=len(hls))
-    for i in range(len(hls)):
-        var hl = hls[i]
+    for highlight_index in range(len(hls)):
+        var hl = hls[highlight_index]
         if hl.row < body.start_row or hl.row > body.end_row:
             kept.append(hl)
             continue

@@ -55,9 +55,9 @@ struct FontChooser(Movable, UIDialog):
         self.query = String("")
         self.choice = current
         self._refilter()
-        for i in range(len(self.matched)):
-            if self.names[self.matched[i]] == current:
-                self.selected = i
+        for matched_item_index in range(len(self.matched)):
+            if self.names[self.matched[matched_item_index]] == current:
+                self.selected = matched_item_index
 
     def close(mut self):
         self.active = False
@@ -66,15 +66,15 @@ struct FontChooser(Movable, UIDialog):
 
     def _refilter(mut self):
         self.matched = List[Int]()
-        for i in range(len(self.names)):
-            if contains_ci(self.names[i], self.query):
-                self.matched.append(i)
+        for name_index in range(len(self.names)):
+            if contains_ci(self.names[name_index], self.query):
+                self.matched.append(name_index)
         self.selected = 0 if len(self.matched) > 0 else -1
 
     def ui(self) -> UINode:
         var rows = List[List[String]]()
-        for i in range(len(self.matched)):
-            rows.append([self.names[self.matched[i]]])
+        for ref matched_item in self.matched:
+            rows.append([self.names[matched_item]])
         var body = List[UINode]()
         body.append(ui_text(
             String("query"), self.query, String("Search fonts"),

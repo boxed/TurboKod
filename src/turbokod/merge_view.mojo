@@ -187,8 +187,8 @@ struct MergeView(Movable):
     ):
         self.conflict_count = 0
         var states = List[ConflictState]()
-        for i in range(len(regions)):
-            if regions[i].is_conflict():
+        for ref region in regions:
+            if region.is_conflict():
                 self.conflict_count += 1
                 states.append(ConflictState(CHOICE_NONE, List[String]()))
         self.regions = regions^
@@ -228,9 +228,9 @@ struct MergeView(Movable):
     # --- resolution ------------------------------------------------------
 
     def _first_unresolved(self) -> Int:
-        for i in range(len(self.states)):
-            if self.states[i].choice == CHOICE_NONE:
-                return i
+        for state_index in range(len(self.states)):
+            if self.states[state_index].choice == CHOICE_NONE:
+                return state_index
         return -1
 
     # --- native host (macOS-style UI) ------------------------------------
@@ -350,9 +350,9 @@ struct MergeView(Movable):
 
     def _header_vrow_of(self, rows: List[RenderRow], ordinal: Int) -> Int:
         """Virtual-row index of the header for conflict ``ordinal``."""
-        for i in range(len(rows)):
-            if rows[i].kind == _ROW_HEADER and rows[i].ordinal == ordinal:
-                return i
+        for row_index in range(len(rows)):
+            if rows[row_index].kind == _ROW_HEADER and rows[row_index].ordinal == ordinal:
+                return row_index
         return -1
 
     def _layout(self, container_bounds: Rect) -> Rect:
@@ -464,25 +464,25 @@ struct MergeView(Movable):
     ):
         var spans = self._action_spans(content_x + 2)
         var choice = self.states[ordinal].choice
-        for i in range(len(spans)):
-            var sel = choice == spans[i].action
+        for span_index in range(len(spans)):
+            var sel = choice == spans[span_index].action
             var attr = Attr(BLACK, YELLOW) if sel else Attr(BLACK, CYAN)
             # spans align with the four buttons by index; pick the constant
             # directly instead of building a 4-element List every row.
             var label = _BTN_LOCAL
-            if i == 1:
+            if span_index == 1:
                 label = _BTN_DISK
-            elif i == 2:
+            elif span_index == 2:
                 label = _BTN_BOTH
-            elif i == 3:
+            elif span_index == 3:
                 label = _BTN_EDIT
-            _ = cp.put_text(canvas, Point(spans[i].x0, y), label, attr)
+            _ = cp.put_text(canvas, Point(spans[span_index].x0, y), label, attr)
 
     def _paint_footer(mut self, mut canvas: Canvas, painter: Painter, rect: Rect):
         var body = Attr(BLACK, LIGHT_GRAY)
         var resolved = 0
-        for i in range(len(self.states)):
-            if self.states[i].choice != CHOICE_NONE:
+        for ref state in self.states:
+            if state.choice != CHOICE_NONE:
                 resolved += 1
         var status: String
         if self.edit_mode:
@@ -686,11 +686,11 @@ struct MergeView(Movable):
         if self._rows_dirty:
             return
         var conflict_index = self.current
-        for i in range(len(self._rows_cache)):
-            if self._rows_cache[i].kind == _ROW_EDIT \
-                    and self._rows_cache[i].ordinal == conflict_index \
-                    and self._rows_cache[i].line_idx == self.edit_row:
-                self._rows_cache[i].text = \
+        for ref cached_row in self._rows_cache:
+            if cached_row.kind == _ROW_EDIT \
+                    and cached_row.ordinal == conflict_index \
+                    and cached_row.line_idx == self.edit_row:
+                cached_row.text = \
                     self.states[conflict_index].edited_lines[self.edit_row]
                 return
         self._rows_dirty = True
@@ -765,11 +765,11 @@ struct MergeView(Movable):
                     var row_ordinal = self._rows_cache[vrow].ordinal
                     if row_kind == _ROW_ACTIONBAR:
                         var spans = self._action_spans(content.a.x + 2)
-                        for i in range(len(spans)):
-                            if spans[i].x0 <= event.pos.x \
-                                    and event.pos.x < spans[i].x1:
+                        for ref span in spans:
+                            if span.x0 <= event.pos.x \
+                                    and event.pos.x < span.x1:
                                 self.current = row_ordinal
-                                self._set_choice(spans[i].action)
+                                self._set_choice(span.action)
                                 return True
                     elif row_ordinal >= 0:
                         # Click anywhere in a conflict block selects it.

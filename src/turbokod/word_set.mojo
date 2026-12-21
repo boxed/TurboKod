@@ -19,8 +19,8 @@ comptime _MIN_SLOTS = 64
 def _hash(w: Span[UInt8, _]) -> UInt32:
     """32-bit FNV-1a."""
     var h = UInt32(2166136261)
-    for i in range(len(w)):
-        h = (h ^ UInt32(w[i])) * UInt32(16777619)
+    for ref byte in w:
+        h = (h ^ UInt32(byte)) * UInt32(16777619)
     return h
 
 
@@ -80,8 +80,8 @@ struct WordSet(Copyable, Movable):
         var n = len(w)
         if off + n >= len(self.blob) or self.blob[off + n] != 0:
             return False
-        for i in range(n):
-            if self.blob[off + i] != w[i]:
+        for offset in range(n):
+            if self.blob[off + offset] != w[offset]:
                 return False
         return True
 
@@ -107,8 +107,8 @@ struct WordSet(Copyable, Movable):
         var n = len(w)
         if n == 0:
             return False
-        for i in range(n):
-            if w[i] == 0:
+        for offset in range(n):
+            if w[offset] == 0:
                 return False
         if (self.count + 1) * 4 > len(self.slots) * 3:
             self._rehash(max(len(self.slots) * 2, _MIN_SLOTS))

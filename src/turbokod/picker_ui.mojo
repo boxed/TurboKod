@@ -40,19 +40,19 @@ def picker_dialog(
     line (no room while empty), and Cancel / ``actions`` / Open."""
     var body = List[UINode]()
     body.append(query^)
-    for i in range(len(extra)):
-        body.append(extra[i].copy())
+    for ref extra_item in extra:
+        body.append(extra_item.copy())
     body.append(results^)
-    for i in range(len(code)):
-        body.append(code[i].copy())
+    for ref code_line in code:
+        body.append(code_line.copy())
     # Always there, so the tree keeps its shape as the status comes and goes
     # (the native projectors rebuild their views, and lose the field's
     # focus, on a new shape); empty, it takes no room in any look.
     body.append(ui_label(status^, UI_SECONDARY))
     var buttons = List[UINode]()
     buttons.append(ui_button(String("cancel"), String("Cancel"), UI_CANCEL))
-    for i in range(len(actions)):
-        buttons.append(actions[i].copy())
+    for ref action in actions:
+        buttons.append(action.copy())
     buttons.append(ui_button(String("open"), String("Open"), UI_DEFAULT))
     body.append(ui_buttons(buttons^))
     var d = ui_dialog(title^, String("cancel"), ui_vstack(body^))
@@ -70,8 +70,8 @@ def picker_query(
     field.flags |= UI_NAV
     var rows = List[UINode]()
     rows.append(ui_row(label^, field^))
-    for i in range(len(more)):
-        rows.append(more[i].copy())
+    for ref more_item in more:
+        rows.append(more_item.copy())
     return ui_form(rows^, 0)
 
 
@@ -91,8 +91,8 @@ def picker_list(
 
 def quick_open_rows(q: QuickOpen, first: Int, end: Int) -> List[List[String]]:
     var out = List[List[String]]()
-    for i in range(first, end):
-        var rel = q.entries[q.matched[i]]
+    for matched_item_index in range(first, end):
+        var rel = q.entries[q.matched[matched_item_index]]
         var dir = parent_path(rel)
         if dir == String("."):
             dir = String("")
@@ -102,8 +102,8 @@ def quick_open_rows(q: QuickOpen, first: Int, end: Int) -> List[List[String]]:
 
 def find_symbol_rows(f: FindSymbol, first: Int, end: Int) -> List[List[String]]:
     var out = List[List[String]]()
-    for i in range(first, end):
-        ref e = f.entries[i]
+    for entry_index in range(first, end):
+        ref e = f.entries[entry_index]
         var detail = project_relative(f.root, e.path) + String(":") + String(e.line)
         if len(e.container.as_bytes()) > 0:
             var joined = e.container + String(" — ") + detail
@@ -114,8 +114,8 @@ def find_symbol_rows(f: FindSymbol, first: Int, end: Int) -> List[List[String]]:
 
 def symbol_pick_rows(sp: SymbolPick, first: Int, end: Int) -> List[List[String]]:
     var out = List[List[String]]()
-    for i in range(first, end):
-        ref e = sp.entries[sp.matched[i]]
+    for matched_item_index in range(first, end):
+        ref e = sp.entries[sp.matched[matched_item_index]]
         var detail = String("line ") + String(e.line + 1)
         if len(e.container.as_bytes()) > 0:
             var joined = e.container + String(" · ") + detail
@@ -126,8 +126,8 @@ def symbol_pick_rows(sp: SymbolPick, first: Int, end: Int) -> List[List[String]]
 
 def reference_pick_rows(rp: ReferencePick, first: Int, end: Int) -> List[List[String]]:
     var out = List[List[String]]()
-    for i in range(first, end):
-        ref e = rp.entries[i]
+    for entry_index in range(first, end):
+        ref e = rp.entries[entry_index]
         var rel = project_relative(rp.project_root, e.path)
         out.append([basename(rel) + String(":") + String(e.line + 1), parent_path(rel)])
     return out^
@@ -135,8 +135,8 @@ def reference_pick_rows(rp: ReferencePick, first: Int, end: Int) -> List[List[St
 
 def doc_pick_rows(dp: DocPick, first: Int, end: Int) -> List[List[String]]:
     var out = List[List[String]]()
-    for i in range(first, end):
-        ref e = dp.entries[dp.matched[i]]
+    for matched_item_index in range(first, end):
+        ref e = dp.entries[dp.matched[matched_item_index]]
         out.append([e.name, e.type_name])
     return out^
 
@@ -148,11 +148,11 @@ def project_find_rows(
     var out = List[List[String]]()
     var spans = List[UISpan]()
     var qn = len(p.query.text.as_bytes())
-    for i in range(first, end):
-        var hit = p.row_hit(i)
-        out.append([hit[0], p.matches[i].rel + String(":") + String(p.matches[i].line_no)])
+    for found_index in range(first, end):
+        var hit = p.row_hit(found_index)
+        out.append([hit[0], p.matches[found_index].rel + String(":") + String(p.matches[found_index].line_no)])
         if hit[1] >= 0 and qn > 0:
-            spans.append(UISpan(i, 0, hit[1], hit[1] + qn, Int(WHITE), Int(RED)))
+            spans.append(UISpan(found_index, 0, hit[1], hit[1] + qn, Int(WHITE), Int(RED)))
     return (out^, spans^)
 
 

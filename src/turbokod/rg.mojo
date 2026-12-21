@@ -55,23 +55,23 @@ def parse_rg_row(line: String) -> Optional[Tuple[String, Int, Int, String]]:
     var b = line.as_bytes()
     if len(b) == 0:
         return None
-    var i = 0
-    while i < len(b) and b[i] != 0x00:
-        i += 1
-    var j = i + 1
+    var offset = 0
+    while offset < len(b) and b[offset] != 0x00:
+        offset += 1
+    var j = offset + 1
     while j < len(b) and Int(b[j]) >= 0x30 and Int(b[j]) <= 0x39:
         j += 1
-    if j == i + 1 or j >= len(b) or b[j] != 0x3A:
+    if j == offset + 1 or j >= len(b) or b[j] != 0x3A:
         return None
     var k = j + 1
     while k < len(b) and Int(b[k]) >= 0x30 and Int(b[k]) <= 0x39:
         k += 1
     if k == j + 1 or k >= len(b) or b[k] != 0x3A:
         return None
-    var line_no = parse_uint_range(b, i + 1, j)
+    var line_no = parse_uint_range(b, offset + 1, j)
     var col_no = parse_uint_range(b, j + 1, k)
     if line_no <= 0 or col_no <= 0:
         return None
-    var path = String(StringSpan(unsafe_from_utf8=b[0:i]))
+    var path = String(StringSpan(unsafe_from_utf8=b[0:offset]))
     var text = String(StringSpan(unsafe_from_utf8=b[k + 1:len(b)]))
     return (path^, line_no, col_no, text^)

@@ -294,8 +294,8 @@ def paint_title_commands(
         Point(x, p.y), String("- "), enforced_sep, max_x,
     )
     x += 2
-    for i in range(len(commands)):
-        var c = commands[i]
+    for command_index in range(len(commands)):
+        var c = commands[command_index]
         var label_cells = display_columns(c.label)
         if x + label_cells > max_x:
             break
@@ -307,7 +307,7 @@ def paint_title_commands(
             break
         x += advanced
         hits.append(TitleCommandHit(c.id, p.y, x0, x))
-        if i < len(commands) - 1:
+        if command_index < len(commands) - 1:
             if x + 1 > max_x:
                 break
             x += 1
@@ -321,8 +321,7 @@ def hit_title_command(
     when ``pos`` falls on no command. Mirror of ``hit_close_button``
     — kept as a free function so callers don't need a struct method
     just to do the contains-check on a list of rects."""
-    for i in range(len(hits)):
-        var h = hits[i]
+    for ref h in hits:
         if pos.y == h.y \
                 and pos.x >= h.x_start \
                 and pos.x < h.x_end:
@@ -450,10 +449,10 @@ def dock_preview_regions(spec: String, area: Rect) -> List[Tuple[UInt8, Rect]]:
 def dock_order_spec(edges: List[UInt8]) -> String:
     """``dock_order_edges``' inverse."""
     var out = String("")
-    for i in range(len(edges)):
-        if i > 0:
+    for offset in range(len(edges)):
+        if offset > 0:
             out += ","
-        out += edge_name(edges[i])
+        out += edge_name(edges[offset])
     return out^
 
 
@@ -989,57 +988,57 @@ def coalesce_dock_states(mut docks: List[PanelDock]):
     up instead of bringing them back."""
     var n = len(docks)
     var dragged = False
-    for i in range(n):
-        if docks[i].max_dragged:
+    for dock_index in range(n):
+        if docks[dock_index].max_dragged:
             dragged = True
-            docks[i].max_dragged = False
+            docks[dock_index].max_dragged = False
     var winner = -1
-    for i in range(n):
-        if docks[i].state == PANEL_STATE_MAXIMIZED and not docks[i].max_acked:
-            winner = i
+    for dock_index in range(n):
+        if docks[dock_index].state == PANEL_STATE_MAXIMIZED and not docks[dock_index].max_acked:
+            winner = dock_index
     # A pane maximized just now: every other pane yields to it, the ones
     # kept open beside the last maximized pane too.
     var fresh = winner >= 0
     if winner < 0:
-        for i in range(n):
-            if docks[i].state == PANEL_STATE_MAXIMIZED:
-                winner = i
+        for dock_index in range(n):
+            if docks[dock_index].state == PANEL_STATE_MAXIMIZED:
+                winner = dock_index
                 break
     var restored = False
     if winner >= 0:
-        for i in range(n):
-            if i != winner and docks[i].yielded != PANEL_STATE_NONE \
-                    and docks[i].state == PANEL_STATE_NORMAL:
+        for dock_index in range(n):
+            if dock_index != winner and docks[dock_index].yielded != PANEL_STATE_NONE \
+                    and docks[dock_index].state == PANEL_STATE_NORMAL:
                 restored = True
-                docks[i].yielded = PANEL_STATE_NONE
+                docks[dock_index].yielded = PANEL_STATE_NONE
         if restored:
             docks[winner].set_state(PANEL_STATE_NORMAL)
             winner = -1
     if winner < 0:
-        for i in range(n):
-            if docks[i].yielded != PANEL_STATE_NONE:
+        for dock_index in range(n):
+            if docks[dock_index].yielded != PANEL_STATE_NONE:
                 if not dragged:
-                    docks[i].set_state(docks[i].yielded)
-                docks[i].yielded = PANEL_STATE_NONE
-            docks[i].max_acked = False
-            docks[i].kept_open = False
+                    docks[dock_index].set_state(docks[dock_index].yielded)
+                docks[dock_index].yielded = PANEL_STATE_NONE
+            docks[dock_index].max_acked = False
+            docks[dock_index].kept_open = False
         return
     docks[winner].kept_open = False
-    for i in range(n):
-        if i == winner:
+    for dock_index in range(n):
+        if dock_index == winner:
             continue
-        docks[i].max_acked = False
-        if docks[i].kept_open:
-            if docks[i].state == PANEL_STATE_NORMAL and not fresh:
+        docks[dock_index].max_acked = False
+        if docks[dock_index].kept_open:
+            if docks[dock_index].state == PANEL_STATE_NORMAL and not fresh:
                 continue
-            docks[i].kept_open = False
-        if docks[i].state == PANEL_STATE_MAXIMIZED:
-            docks[i].yielded = PANEL_STATE_NORMAL
-        elif docks[i].state == PANEL_STATE_NORMAL:
-            docks[i].yielded = PANEL_STATE_NORMAL
+            docks[dock_index].kept_open = False
+        if docks[dock_index].state == PANEL_STATE_MAXIMIZED:
+            docks[dock_index].yielded = PANEL_STATE_NORMAL
+        elif docks[dock_index].state == PANEL_STATE_NORMAL:
+            docks[dock_index].yielded = PANEL_STATE_NORMAL
         else:
             continue
-        docks[i].set_state(PANEL_STATE_MINIMIZED)
+        docks[dock_index].set_state(PANEL_STATE_MINIMIZED)
     docks[winner].max_acked = True
     docks[winner].yielded = PANEL_STATE_NONE
 
@@ -1406,26 +1405,26 @@ struct DockedPanelStack(Movable):
         stored state. Otherwise returns each section's stored state
         verbatim."""
         var max_idx = -1
-        for i in range(len(self.sections)):
-            if self.sections[i].state == PANEL_STATE_MAXIMIZED:
-                max_idx = i
+        for section_index in range(len(self.sections)):
+            if self.sections[section_index].state == PANEL_STATE_MAXIMIZED:
+                max_idx = section_index
                 break
         var out = List[UInt8]()
-        for i in range(len(self.sections)):
+        for section_index in range(len(self.sections)):
             if max_idx >= 0:
-                if i == max_idx:
+                if section_index == max_idx:
                     out.append(PANEL_STATE_MAXIMIZED)
                 else:
                     out.append(PANEL_STATE_MINIMIZED)
             else:
-                out.append(self.sections[i].state)
+                out.append(self.sections[section_index].state)
         return out^
 
     def all_normal(self) -> Bool:
         """True iff every section is in PANEL_STATE_NORMAL — used by
         callers to decide whether splitter-drag should be active."""
-        for i in range(len(self.sections)):
-            if self.sections[i].state != PANEL_STATE_NORMAL:
+        for ref section in self.sections:
+            if section.state != PANEL_STATE_NORMAL:
                 return False
         return True
 
@@ -1452,8 +1451,8 @@ struct DockedPanelStack(Movable):
             content = n
         var states = self.effective_states()
         var any_non_normal = False
-        for i in range(n):
-            if states[i] != PANEL_STATE_NORMAL:
+        for state_index in range(n):
+            if states[state_index] != PANEL_STATE_NORMAL:
                 any_non_normal = True
                 break
         var heights = List[Int]()
@@ -1462,10 +1461,10 @@ struct DockedPanelStack(Movable):
         if any_non_normal:
             var n_min = 0
             var n_normal = 0
-            for i in range(n):
-                if states[i] == PANEL_STATE_MINIMIZED:
+            for state_index in range(n):
+                if states[state_index] == PANEL_STATE_MINIMIZED:
                     n_min += 1
-                elif states[i] == PANEL_STATE_NORMAL:
+                elif states[state_index] == PANEL_STATE_NORMAL:
                     n_normal += 1
             var leftover = content - n_min
             if leftover < 0: leftover = 0
@@ -1475,36 +1474,36 @@ struct DockedPanelStack(Movable):
                 if normal_share < 1: normal_share = 1
             else:
                 normal_share = 0
-            for i in range(n):
-                if states[i] == PANEL_STATE_MINIMIZED:
-                    heights[i] = 1
-                elif states[i] == PANEL_STATE_NORMAL:
-                    heights[i] = normal_share
+            for state_index in range(n):
+                if states[state_index] == PANEL_STATE_MINIMIZED:
+                    heights[state_index] = 1
+                elif states[state_index] == PANEL_STATE_NORMAL:
+                    heights[state_index] = normal_share
                 else:
-                    heights[i] = -1  # MAXIMIZED — fill leftover
+                    heights[state_index] = -1  # MAXIMIZED — fill leftover
             var used = 0
-            for i in range(n):
-                if heights[i] > 0:
-                    used += heights[i]
+            for height_index in range(n):
+                if heights[height_index] > 0:
+                    used += heights[height_index]
             var remaining = content - used
             if remaining < 1: remaining = 1
-            for i in range(n):
-                if heights[i] < 0:
-                    heights[i] = remaining
+            for height_index in range(n):
+                if heights[height_index] < 0:
+                    heights[height_index] = remaining
                     break
         else:
             var share = content // n
             if share < 1: share = 1
-            for i in range(n - 1):
-                heights[i] = share
+            for height_index in range(n - 1):
+                heights[height_index] = share
             var rest = content - share * (n - 1)
             if rest < 1: rest = 1
             heights[n - 1] = rest
         var y = top
-        for i in range(n):
+        for height_index in range(n):
             out.append(y)
-            out.append(heights[i])
-            y += heights[i] + 1  # +1 for splitter between sections
+            out.append(heights[height_index])
+            y += heights[height_index] + 1  # +1 for splitter between sections
         return out^
 
     def paint_headers(
@@ -1529,8 +1528,8 @@ struct DockedPanelStack(Movable):
         """
         var n = len(self.sections)
         var states = self.effective_states()
-        for i in range(n):
-            var top = layout[i * 2]
+        for section_index in range(n):
+            var top = layout[section_index * 2]
             # Header always paints, even when the section's effective
             # height is 1 (header-only): the title strip is the bit the
             # user clicks to restore.
@@ -1540,17 +1539,17 @@ struct DockedPanelStack(Movable):
             var p = Painter(header_rect)
             p.fill(canvas, header_rect, String(" "), section_attr)
             var marker: String
-            if focused_idx == i:
+            if focused_idx == section_index:
                 marker = String("> ")
             else:
                 marker = String("  ")
             _ = p.put_text(
                 canvas, Point(left, top),
-                marker + self.sections[i].title, section_attr,
+                marker + self.sections[section_index].title, section_attr,
             )
-            self.sections[i].chrome_hits = paint_panel_window_buttons(
+            self.sections[section_index].chrome_hits = paint_panel_window_buttons(
                 canvas, p, top, header_rect,
-                states[i], section_attr,
+                states[section_index], section_attr,
             )
 
     def toggle_max(mut self, idx: Int):
@@ -1564,11 +1563,11 @@ struct DockedPanelStack(Movable):
         if idx < 0 or idx >= len(self.sections):
             return
         if self.sections[idx].state == PANEL_STATE_MAXIMIZED:
-            for i in range(len(self.sections)):
-                self.sections[i].state = PANEL_STATE_NORMAL
+            for ref section in self.sections:
+                section.state = PANEL_STATE_NORMAL
             return
-        for i in range(len(self.sections)):
-            self.sections[i].state = PANEL_STATE_NORMAL
+        for ref section in self.sections:
+            section.state = PANEL_STATE_NORMAL
         self.sections[idx].state = PANEL_STATE_MAXIMIZED
 
     def toggle_min(mut self, idx: Int):
@@ -1585,9 +1584,9 @@ struct DockedPanelStack(Movable):
             return
         var states = self.effective_states()
         var effective = states[idx]
-        for i in range(len(self.sections)):
-            if i != idx and self.sections[i].state == PANEL_STATE_MAXIMIZED:
-                self.sections[i].state = PANEL_STATE_NORMAL
+        for section_index in range(len(self.sections)):
+            if section_index != idx and self.sections[section_index].state == PANEL_STATE_MAXIMIZED:
+                self.sections[section_index].state = PANEL_STATE_NORMAL
         if effective == PANEL_STATE_MINIMIZED:
             self.sections[idx].state = PANEL_STATE_NORMAL
             return
@@ -1595,9 +1594,9 @@ struct DockedPanelStack(Movable):
 
     def reset(mut self):
         """Restore every section to NORMAL. Useful on close/reopen."""
-        for i in range(len(self.sections)):
-            self.sections[i].state = PANEL_STATE_NORMAL
-            self.sections[i].chrome_hits = PanelChromeHits()
+        for ref section in self.sections:
+            section.state = PANEL_STATE_NORMAL
+            section.chrome_hits = PanelChromeHits()
 
     def hit_chrome(self, pos: Point) -> DockChromeHit:
         """Return the section + button under ``pos``. Returns a hit
@@ -1605,13 +1604,13 @@ struct DockedPanelStack(Movable):
         button. Hosts call this from ``handle_mouse`` and route to
         ``toggle_max`` / ``toggle_min``."""
         var out = DockChromeHit()
-        for i in range(len(self.sections)):
-            if self.sections[i].chrome_hits.on_max(pos):
-                out.section_idx = i
+        for section_index in range(len(self.sections)):
+            if self.sections[section_index].chrome_hits.on_max(pos):
+                out.section_idx = section_index
                 out.is_max = True
                 return out^
-            if self.sections[i].chrome_hits.on_min(pos):
-                out.section_idx = i
+            if self.sections[section_index].chrome_hits.on_min(pos):
+                out.section_idx = section_index
                 out.is_max = False
                 return out^
         return out^
@@ -1891,13 +1890,13 @@ struct Window(Copyable, Movable):
             # Content, left-aligned. The painter clips to ``self.rect``
             # on both axes; ``inner_h`` keeps us off the bottom border.
             var inner_h = self.rect.height() - 2
-            for i in range(len(self.content)):
-                if i >= inner_h:
+            for content_line_index in range(len(self.content)):
+                if content_line_index >= inner_h:
                     break
                 _ = painter.put_text(
                     canvas,
-                    Point(self.rect.a.x + 2, self.rect.a.y + 1 + i),
-                    self.content[i],
+                    Point(self.rect.a.x + 2, self.rect.a.y + 1 + content_line_index),
+                    self.content[content_line_index],
                     content_attr,
                 )
         # Editor windows get scroll bars + a row:col indicator, both integrated
@@ -1941,12 +1940,12 @@ struct Window(Copyable, Movable):
                 else Attr(EDITOR_FG, EDITOR_BG)
             self._paint_v_scrollbar(canvas, painter, bar_attr)
             return
-        for i in range(len(self.content)):
-            if i >= self.rect.height():
+        for content_line_index in range(len(self.content)):
+            if content_line_index >= self.rect.height():
                 break
             _ = painter.put_text(
-                canvas, Point(self.rect.a.x + 1, self.rect.a.y + i),
-                self.content[i], content_attr,
+                canvas, Point(self.rect.a.x + 1, self.rect.a.y + content_line_index),
+                self.content[content_line_index], content_attr,
             )
 
     # --- scroll bar geometry ----------------------------------------------
@@ -2180,19 +2179,19 @@ def compute_display_titles(windows: List[Window]) -> List[String]:
     title."""
     var titles = List[String](capacity=len(windows))
     var n = len(windows)
-    for i in range(n):
-        titles.append(windows[i].title)
-    for i in range(n):
-        if not windows[i].is_editor:
+    for window_index in range(n):
+        titles.append(windows[window_index].title)
+    for window_index in range(n):
+        if not windows[window_index].is_editor:
             continue
-        ref path_i = windows[i].editor.file_path
+        ref path_i = windows[window_index].editor.file_path
         if len(path_i.as_bytes()) == 0:
             continue
-        ref title_i = windows[i].title
+        ref title_i = windows[window_index].title
         var collides = False
         for j in range(n):
             # Title first: it almost always differs, and that settles it.
-            if i == j or not windows[j].is_editor \
+            if window_index == j or not windows[j].is_editor \
                     or windows[j].title != title_i:
                 continue
             ref path_j = windows[j].editor.file_path
@@ -2205,7 +2204,7 @@ def compute_display_titles(windows: List[Window]) -> List[String]:
         if len(parent_dir.as_bytes()) == 0 or parent_dir == String("/") \
                 or parent_dir == String("."):
             continue
-        titles[i] = parent_dir + String("/") + title_i
+        titles[window_index] = parent_dir + String("/") + title_i
     return titles^
 
 
@@ -2317,9 +2316,9 @@ struct WindowManager(Movable):
         """The code font's cell, in thousandths of the screen's."""
         self.code_scale_x = scale_x
         self.code_scale_y = scale_y
-        for i in range(len(self.windows)):
-            self.windows[i].code_scale_x = scale_x
-            self.windows[i].code_scale_y = scale_y
+        for ref window in self.windows:
+            window.code_scale_x = scale_x
+            window.code_scale_y = scale_y
 
     def add(mut self, var window: Window):
         window.code_scale_x = self.code_scale_x
@@ -2371,11 +2370,11 @@ struct WindowManager(Movable):
         self._apply_tabbed(workspace)
         if not self._has_last_workspace:
             self._clip_into(workspace)
-            for i in range(len(self.windows)):
-                self.windows[i]._baseline_rect = self.windows[i].rect
-                self.windows[i]._baseline_ws = workspace
-                self.windows[i]._has_baseline = True
-                self.windows[i]._last_observed_rect = self.windows[i].rect
+            for ref window in self.windows:
+                window._baseline_rect = window.rect
+                window._baseline_ws = workspace
+                window._has_baseline = True
+                window._last_observed_rect = window.rect
         elif self._last_workspace != workspace:
             var prev_ws = self._last_workspace
             self._scale_from_baselines(prev_ws, workspace)
@@ -2383,15 +2382,14 @@ struct WindowManager(Movable):
             self._rebase_user_changes(workspace)
         # Always clamp scrolls: layout might be unchanged but a buffer
         # could have shrunk underneath us between paints.
-        for i in range(len(self.windows)):
-            if self.windows[i].is_editor:
-                self.windows[i].editor.clamp_scroll(self.windows[i].editor_view())
+        for ref window in self.windows:
+            if window.is_editor:
+                window.editor.clamp_scroll(window.editor_view())
         self._last_workspace = workspace
         self._has_last_workspace = True
 
     def _apply_tabbed(mut self, workspace: Rect):
-        for i in range(len(self.windows)):
-            ref w = self.windows[i]
+        for ref w in self.windows:
             w.scroll_gutter = self.scroll_gutter if self.tabbed else 0
             w.grid_bar = self.grid_bar and self.tabbed
             if self.tabbed:
@@ -2421,11 +2419,11 @@ struct WindowManager(Movable):
         """
         self._last_workspace = workspace
         self._has_last_workspace = True
-        for i in range(len(self.windows)):
-            self.windows[i]._baseline_rect = self.windows[i].rect
-            self.windows[i]._baseline_ws = workspace
-            self.windows[i]._has_baseline = True
-            self.windows[i]._last_observed_rect = self.windows[i].rect
+        for ref window in self.windows:
+            window._baseline_rect = window.rect
+            window._baseline_ws = workspace
+            window._has_baseline = True
+            window._last_observed_rect = window.rect
 
     def _clip_into(mut self, workspace: Rect):
         """Move-and-clip fallback used on the first ``fit_into`` call,
@@ -2435,23 +2433,23 @@ struct WindowManager(Movable):
         it's larger than the workspace along an axis. Maximized windows
         pin to the workspace.
         """
-        for i in range(len(self.windows)):
-            if self.windows[i].is_maximized:
-                self.windows[i].rect = workspace
+        for ref window in self.windows:
+            if window.is_maximized:
+                window.rect = workspace
             else:
-                var w = self.windows[i].rect.width()
-                var h = self.windows[i].rect.height()
+                var w = window.rect.width()
+                var h = window.rect.height()
                 var ws_w = workspace.width()
                 var ws_h = workspace.height()
                 if w > ws_w: w = ws_w
                 if h > ws_h: h = ws_h
-                var ax = self.windows[i].rect.a.x
-                var ay = self.windows[i].rect.a.y
+                var ax = window.rect.a.x
+                var ay = window.rect.a.y
                 if ax < workspace.a.x: ax = workspace.a.x
                 if ay < workspace.a.y: ay = workspace.a.y
                 if ax + w > workspace.b.x: ax = workspace.b.x - w
                 if ay + h > workspace.b.y: ay = workspace.b.y - h
-                self.windows[i].rect = _fit_min_in_workspace(
+                window.rect = _fit_min_in_workspace(
                     Rect(ax, ay, ax + w, ay + h), workspace,
                 )
 
@@ -2467,24 +2465,24 @@ struct WindowManager(Movable):
         workspace as a fallback baseline so they still scale sensibly
         on this transition.
         """
-        for i in range(len(self.windows)):
-            if not self.windows[i]._has_baseline:
-                self.windows[i]._baseline_rect = self.windows[i].rect
-                self.windows[i]._baseline_ws = prev_ws
-                self.windows[i]._has_baseline = True
-            var base_ws = self.windows[i]._baseline_ws
+        for ref window in self.windows:
+            if not window._has_baseline:
+                window._baseline_rect = window.rect
+                window._baseline_ws = prev_ws
+                window._has_baseline = True
+            var base_ws = window._baseline_ws
             if base_ws.width() <= 0 or base_ws.height() <= 0:
                 base_ws = prev_ws
-            if self.windows[i].is_maximized:
-                self.windows[i].rect = new_ws
-                self.windows[i]._restore_rect = _scale_rect(
-                    self.windows[i]._restore_rect, base_ws, new_ws,
+            if window.is_maximized:
+                window.rect = new_ws
+                window._restore_rect = _scale_rect(
+                    window._restore_rect, base_ws, new_ws,
                 )
             else:
-                self.windows[i].rect = _scale_rect(
-                    self.windows[i]._baseline_rect, base_ws, new_ws,
+                window.rect = _scale_rect(
+                    window._baseline_rect, base_ws, new_ws,
                 )
-            self.windows[i]._last_observed_rect = self.windows[i].rect
+            window._last_observed_rect = window.rect
 
     def _rebase_user_changes(mut self, workspace: Rect):
         """Workspace unchanged since last pass. Any window whose rect
@@ -2495,16 +2493,16 @@ struct WindowManager(Movable):
         round-trip resizes can still scale from their original
         precision-preserving anchor.
         """
-        for i in range(len(self.windows)):
-            if self.windows[i].rect != self.windows[i]._last_observed_rect:
-                self.windows[i]._baseline_rect = self.windows[i].rect
-                self.windows[i]._baseline_ws = workspace
-                self.windows[i]._has_baseline = True
-            elif not self.windows[i]._has_baseline:
-                self.windows[i]._baseline_rect = self.windows[i].rect
-                self.windows[i]._baseline_ws = workspace
-                self.windows[i]._has_baseline = True
-            self.windows[i]._last_observed_rect = self.windows[i].rect
+        for ref window in self.windows:
+            if window.rect != window._last_observed_rect:
+                window._baseline_rect = window.rect
+                window._baseline_ws = workspace
+                window._has_baseline = True
+            elif not window._has_baseline:
+                window._baseline_rect = window.rect
+                window._baseline_ws = workspace
+                window._has_baseline = True
+            window._last_observed_rect = window.rect
 
 
     def shown(self, idx: Int) -> Bool:
@@ -2589,16 +2587,16 @@ struct WindowManager(Movable):
     def maximize_all(mut self, workspace: Rect):
         """Maximize every window into ``workspace``. Each window's pre-max
         rect is preserved in ``_restore_rect`` so ``restore_all`` can undo."""
-        for i in range(len(self.windows)):
-            if not self.windows[i].is_maximized:
-                self.windows[i].toggle_maximize(workspace)
+        for ref window in self.windows:
+            if not window.is_maximized:
+                window.toggle_maximize(workspace)
 
     def restore_all(mut self):
         """Drop every window out of maximized mode, back to its pre-max rect."""
-        for i in range(len(self.windows)):
-            if self.windows[i].is_maximized:
-                self.windows[i].rect = self.windows[i]._restore_rect
-                self.windows[i].is_maximized = False
+        for ref window in self.windows:
+            if window.is_maximized:
+                window.rect = window._restore_rect
+                window.is_maximized = False
 
     def focused_is_editor(self) -> Bool:
         if self.focused < 0 or self.focused >= len(self.windows):
@@ -2613,12 +2611,12 @@ struct WindowManager(Movable):
         are not surfaced.
         """
         var conflicts = List[Int]()
-        for i in range(len(self.windows)):
-            if not self.windows[i].is_editor:
+        for window_index in range(len(self.windows)):
+            if not self.windows[window_index].is_editor:
                 continue
-            var status = self.windows[i].editor.check_for_external_change()
+            var status = self.windows[window_index].editor.check_for_external_change()
             if status == EXT_CHANGE_CONFLICT:
-                conflicts.append(i)
+                conflicts.append(window_index)
         return conflicts^
 
     def _raise_in_z(mut self, idx: Int):
@@ -2651,10 +2649,10 @@ struct WindowManager(Movable):
         if first < 0:
             first = 0
         for k in range(first, len(self.z_order)):
-            var i = self.z_order[k]
-            var sub = subdued[i] if i < len(subdued) else False
-            var fwin = windows_active and (i == self.focused)
-            var title = titles[i]
+            var window_index = self.z_order[k]
+            var sub = subdued[window_index] if window_index < len(subdued) else False
+            var fwin = windows_active and (window_index == self.focused)
+            var title = titles[window_index]
             # While the pointer is over this window's title label,
             # reveal the file's full path in place of the centered
             # short name (armed in ``handle_mouse``; only file-backed
@@ -2667,15 +2665,15 @@ struct WindowManager(Movable):
             # keeps the centered path from being overpainted by the
             # indicator; longer paths tail-truncate with a leading
             # ``…`` so the filename end stays visible.
-            if i == self._title_hover_index and self.windows[i].is_editor:
-                var path = self.windows[i].editor.file_path
+            if window_index == self._title_hover_index and self.windows[window_index].is_editor:
+                var path = self.windows[window_index].editor.file_path
                 if len(path.as_bytes()) > 0:
-                    var num_len = display_columns(String(i + 1))
-                    var maxc = self.windows[i].rect.width() \
+                    var num_len = display_columns(String(window_index + 1))
+                    var maxc = self.windows[window_index].rect.width() \
                         - 2 * (num_len + 5) - 2
                     title = _fit_title_path(path, maxc)
-            self.windows[i].paint(
-                canvas, title, fwin, i + 1, sub,
+            self.windows[window_index].paint(
+                canvas, title, fwin, window_index + 1, sub,
             )
 
     def handle_key(mut self, event: Event) -> Bool:
@@ -2702,9 +2700,9 @@ struct WindowManager(Movable):
             self._title_hover_index = -1
             var k = len(self.z_order) - 1
             while k >= 0:
-                var i = self.z_order[k]
-                if self.windows[i].rect.contains(event.pos):
-                    return self.windows[i].handle_mouse_in_body(event)
+                var window_index = self.z_order[k]
+                if self.windows[window_index].rect.contains(event.pos):
+                    return self.windows[window_index].handle_mouse_in_body(event)
                 k -= 1
             return True
         # Bare hover (button=NONE, motion=True under xterm 1003 mode):
@@ -2783,9 +2781,9 @@ struct WindowManager(Movable):
         var clicked = -1
         var k = len(self.z_order) - 1
         while k >= 0:
-            var i = self.z_order[k]
-            if self.windows[i].rect.contains(event.pos):
-                clicked = i
+            var window_index = self.z_order[k]
+            if self.windows[window_index].rect.contains(event.pos):
+                clicked = window_index
                 break
             k -= 1
         if clicked < 0:

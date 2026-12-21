@@ -18,15 +18,15 @@ struct QueryMemory(Copyable, Movable):
         self._texts = List[String]()
 
     def get(self, root: String) -> String:
-        for i in range(len(self._roots)):
-            if self._roots[i] == root:
-                return self._texts[i]
+        for root_index in range(len(self._roots)):
+            if self._roots[root_index] == root:
+                return self._texts[root_index]
         return String("")
 
     def put(mut self, root: String, text: String):
-        for i in range(len(self._roots)):
-            if self._roots[i] == root:
-                self._texts[i] = text
+        for root_index in range(len(self._roots)):
+            if self._roots[root_index] == root:
+                self._texts[root_index] = text
                 return
         self._roots.append(root)
         self._texts.append(text)

@@ -177,8 +177,7 @@ def classify_dap_message(var v: JsonValue) -> DapIncoming:
         # One pass over the members; ``body`` / ``arguments`` move out of
         # the envelope (it's ours): a stackTrace or variables response
         # must not be cloned per hop.
-        for i in range(len(v.obj_v)):
-            ref m = v.obj_v[i]
+        for ref m in v.obj_v:
             if m.key == "seq":
                 if m.value.is_int():
                     seq = m.value.int_v

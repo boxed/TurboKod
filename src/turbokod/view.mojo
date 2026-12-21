@@ -321,11 +321,11 @@ struct FocusGroup(Movable):
             return -1
         if not event.pressed or event.motion:
             return -1
-        for i in range(len(self.slots)):
-            if not self.slots[i].visitable:
+        for slot_index in range(len(self.slots)):
+            if not self.slots[slot_index].visitable:
                 continue
-            if self.slots[i].rect.contains(event.pos):
-                return i
+            if self.slots[slot_index].rect.contains(event.pos):
+                return slot_index
         return -1
 
     def handle_click(mut self, event: Event) -> Int:

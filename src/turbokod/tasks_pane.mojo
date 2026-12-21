@@ -89,9 +89,9 @@ struct TaskRow(Copyable, Movable):
 
 def _current_path(rows: List[TaskRow]) -> String:
     """The path of the row marked current; empty when none is."""
-    for i in range(len(rows)):
-        if rows[i].current:
-            return rows[i].path
+    for ref row in rows:
+        if row.current:
+            return row.path
     return String("")
 
 
@@ -154,19 +154,19 @@ struct TasksPane(Movable, UIDialog):
         self.rows = rows^
         var follow = _current_path(self.rows) != was_current
         var pick = 0 if len(self.rows) > 0 else -1
-        for i in range(len(self.rows)):
-            if (follow and self.rows[i].current) \
-                    or (not follow and self.rows[i].path == keep):
-                pick = i
+        for row_index in range(len(self.rows)):
+            if (follow and self.rows[row_index].current) \
+                    or (not follow and self.rows[row_index].path == keep):
+                pick = row_index
                 break
         self._selected = pick
 
     def unseen_total(self) -> Int:
         """Pings waiting in the tasks this Desktop doesn't have open."""
         var n = 0
-        for i in range(len(self.rows)):
-            if not self.rows[i].current:
-                n += self.rows[i].unseen
+        for ref row in self.rows:
+            if not row.current:
+                n += row.unseen
         return n
 
     def header_title(self) -> String:
@@ -234,27 +234,27 @@ struct TasksPane(Movable, UIDialog):
             ))
         var rows = List[List[String]]()
         var spans = List[UISpan]()
-        for i in range(len(self.rows)):
-            ref row = self.rows[i]
+        for row_index in range(len(self.rows)):
+            ref row = self.rows[row_index]
             var mark = String("  ")
             if row.current:
                 mark = String("▶ ")
             elif row.unseen > 0:
                 mark = String("● ")
                 spans.append(UISpan(
-                    i, 0, 0, len(String("●").as_bytes()), UI_TONE | TONE_ATTENTION, -1,
+                    row_index, 0, 0, len(String("●").as_bytes()), UI_TONE | TONE_ATTENTION, -1,
                 ))
             var name = _row_name(row)
             if not row.live:
                 var at = len(mark.as_bytes())
                 spans.append(UISpan(
-                    i, 0, at, at + len(name.as_bytes()), UI_TONE | TONE_DIM, -1,
+                    row_index, 0, at, at + len(name.as_bytes()), UI_TONE | TONE_DIM, -1,
                 ))
             var status = row.status()
             var tone = _status_tone(row.claude)
             if tone > 0 and len(status.as_bytes()) > 0:
                 spans.append(UISpan(
-                    i, 1, 0, len(status.as_bytes()), UI_TONE | tone, -1,
+                    row_index, 1, 0, len(status.as_bytes()), UI_TONE | tone, -1,
                 ))
             var cells = List[String]()
             cells.append(mark + name)

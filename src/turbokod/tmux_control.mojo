@@ -165,16 +165,16 @@ struct TmuxControl(Copyable, Movable):
         self._commands.append(0x0A)
 
     def _send_input(mut self, data: Span[UInt8, _], paste: Bool):
-        var i = 0
-        while i < len(data):
-            var end = min(i + _INPUT_CHUNK, len(data))
+        var offset = 0
+        while offset < len(data):
+            var end = min(offset + _INPUT_CHUNK, len(data))
             var line = String("set-buffer -b ") + self.buffer + String(" \"") \
-                + quote_bytes(data[i:end]) + String("\" ; paste-buffer -d -r ")
+                + quote_bytes(data[offset:end]) + String("\" ; paste-buffer -d -r ")
             if paste:
                 line += String("-p ")
             line += String("-b ") + self.buffer + String(" -t ") + self.target
             self._command(line)
-            i = end
+            offset = end
 
     def _on_started(mut self):
         self.started = True
@@ -198,15 +198,14 @@ struct TmuxControl(Copyable, Movable):
             self._send_input(Span(held), False)
         var pastes = List[String]()
         swap(pastes, self._held_paste)
-        for i in range(len(pastes)):
-            self._send_input(pastes[i].as_bytes(), True)
+        for ref paste in pastes:
+            self._send_input(paste.as_bytes(), True)
 
     # --- what tmux sends -------------------------------------------------
 
     def feed(mut self, data: Span[UInt8, _], mut out: List[UInt8]):
         """Read the client's output; the program's bytes go to ``out``."""
-        for i in range(len(data)):
-            var b = data[i]
+        for ref b in data:
             if b == 0x0A:
                 var line = List[UInt8]()
                 swap(line, self._line)
@@ -291,15 +290,15 @@ struct TmuxControl(Copyable, Movable):
             # the normal screen is the saved one.
             var hist = max(len(self._capture) - height, 0)
             var normal = List[String]()
-            for i in range(hist):
-                normal.append(self._capture[i])
-            for i in range(len(saved)):
-                normal.append(saved[i])
+            for captured_row in range(hist):
+                normal.append(self._capture[captured_row])
+            for ref saved_item in saved:
+                normal.append(saved_item)
             s += _rows(normal)
             s += String("\x1b[?1049h\x1b[H\x1b[2J")
             var screen = List[String]()
-            for i in range(hist, len(self._capture)):
-                screen.append(self._capture[i])
+            for captured_row in range(hist, len(self._capture)):
+                screen.append(self._capture[captured_row])
             s += _rows(screen)
         else:
             s += _rows(self._capture)
@@ -332,28 +331,28 @@ struct TmuxControl(Copyable, Movable):
 
     def _on_output(mut self, line: Span[UInt8, _], mut out: List[UInt8]):
         # ``%output %<pane> <data>``
-        var i = len(String("%output ").as_bytes())
-        var pane_start = i
-        while i < len(line) and line[i] != 0x20:
-            i += 1
+        var offset = len(String("%output ").as_bytes())
+        var pane_start = offset
+        while offset < len(line) and line[offset] != 0x20:
+            offset += 1
         if len(self._pane.as_bytes()) > 0:
-            var pane = String(StringSpan(unsafe_from_utf8=line[pane_start:i]))
+            var pane = String(StringSpan(unsafe_from_utf8=line[pane_start:offset]))
             if pane != self._pane:
                 return
-        i += 1
+        offset += 1
         var decoded = List[UInt8]()
-        while i < len(line):
-            var b = line[i]
-            if b == 0x5C and i + 3 < len(line) and _is_octal(line[i + 1]) \
-                    and _is_octal(line[i + 2]) and _is_octal(line[i + 3]):
+        while offset < len(line):
+            var b = line[offset]
+            if b == 0x5C and offset + 3 < len(line) and _is_octal(line[offset + 1]) \
+                    and _is_octal(line[offset + 2]) and _is_octal(line[offset + 3]):
                 decoded.append(
-                    (line[i + 1] - 0x30) * 64 + (line[i + 2] - 0x30) * 8
-                    + (line[i + 3] - 0x30)
+                    (line[offset + 1] - 0x30) * 64 + (line[offset + 2] - 0x30) * 8
+                    + (line[offset + 3] - 0x30)
                 )
-                i += 4
+                offset += 4
                 continue
             decoded.append(b)
-            i += 1
+            offset += 1
         self._unwrap(Span(decoded), out)
 
     def _unwrap(mut self, data: Span[UInt8, _], mut out: List[UInt8]):
@@ -363,21 +362,21 @@ struct TmuxControl(Copyable, Movable):
         draws; in control mode the wrapper arrives as the program wrote
         it."""
         var prefix = String(_PASSTHROUGH).as_bytes()
-        var i = 0
-        while i < len(data):
-            var b = data[i]
+        var offset = 0
+        while offset < len(data):
+            var b = data[offset]
             if self._pt_state == 0:
                 if b == 0x1B:
                     self._pt_hold.append(b)
                     self._pt_state = 1
                 else:
                     out.append(b)
-                i += 1
+                offset += 1
             elif self._pt_state == 1:
                 var k = len(self._pt_hold)
                 if b == prefix[k]:
                     self._pt_hold.append(b)
-                    i += 1
+                    offset += 1
                     if len(self._pt_hold) == len(prefix):
                         self._pt_hold.clear()
                         self._pt_state = 2
@@ -392,7 +391,7 @@ struct TmuxControl(Copyable, Movable):
                     self._pt_state = 3
                 else:
                     out.append(b)
-                i += 1
+                offset += 1
             else:
                 if b == 0x1B:
                     out.append(0x1B)
@@ -403,7 +402,7 @@ struct TmuxControl(Copyable, Movable):
                     out.append(0x1B)
                     out.append(b)
                     self._pt_state = 2
-                i += 1
+                offset += 1
 
 
 def quote_bytes(data: Span[UInt8, _]) -> String:
@@ -411,8 +410,7 @@ def quote_bytes(data: Span[UInt8, _]) -> String:
     ASCII as is, everything else — and what tmux's parser would read
     (``\\ " $ ~ #`` and the like) — as a three-digit octal escape."""
     var out = List[UInt8]()
-    for i in range(len(data)):
-        var b = data[i]
+    for ref b in data:
         var plain = b > 0x20 and b < 0x7F and b != 0x5C and b != 0x22 \
             and b != 0x24 and b != 0x27 and b != 0x23 and b != 0x3B \
             and b != 0x7E and b != 0x7B and b != 0x7D
@@ -430,11 +428,11 @@ def _rows(lines: List[String]) -> String:
     """Captured rows as output: each from the default attributes, joined by
     CR LF (no newline after the last, so a full screen doesn't scroll)."""
     var s = String("")
-    for i in range(len(lines)):
-        if i > 0:
+    for line_index in range(len(lines)):
+        if line_index > 0:
             s += String("\r\n")
         s += String("\x1b[0m")
-        s += lines[i]
+        s += lines[line_index]
     s += String("\x1b[0m")
     return s^
 
@@ -449,8 +447,8 @@ def _after_space(line: String) -> String:
 def _has_prefix(b: List[UInt8], at: Int, prefix: Span[UInt8, _]) -> Bool:
     if len(b) - at < len(prefix):
         return False
-    for i in range(len(prefix)):
-        if b[at + i] != prefix[i]:
+    for offset in range(len(prefix)):
+        if b[at + offset] != prefix[offset]:
             return False
     return True
 

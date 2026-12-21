@@ -69,8 +69,7 @@ def load_view_states(project_root: String) -> List[StoredViewState]:
     if len(path.as_bytes()) == 0:
         return out^
     var arr = load_json_array(path, String("views"))
-    for i in range(arr.array_len()):
-        var node = arr.array_at(i)
+    for ref node in arr.arr_v:
         if not node.is_object():
             continue
         var raw_path = json_get_string(node, String("path"))
@@ -92,17 +91,17 @@ def encode_view_states(
     used both for the actual write and for change detection."""
     var root = json_object()
     var arr = json_array()
-    for i in range(len(views)):
+    for ref view in views:
         var v = json_object()
-        var rel = project_relative(project_root, views[i].path)
+        var rel = project_relative(project_root, view.path)
         v.put(String("path"), json_str(rel))
         v.put(
             String("cursor"),
-            json_int_pair(views[i].cursor_row, views[i].cursor_col),
+            json_int_pair(view.cursor_row, view.cursor_col),
         )
         v.put(
             String("scroll"),
-            json_int_pair(views[i].scroll_x, views[i].scroll_y),
+            json_int_pair(view.scroll_x, view.scroll_y),
         )
         arr.append(v)
     root.put(String("views"), arr)

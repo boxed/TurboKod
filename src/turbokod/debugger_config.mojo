@@ -209,8 +209,8 @@ def python_debugger_spec_for_venv(
     if len(venv_cands) == 0:
         return spec.copy()
     var combined = venv_cands^
-    for i in range(len(spec.candidates)):
-        combined.append(spec.candidates[i].copy())
+    for ref candidate in spec.candidates:
+        combined.append(candidate.copy())
     return DebuggerSpec(
         spec.language_id, combined^, spec.request_kind, spec.name,
     )
@@ -239,8 +239,7 @@ def python_venv_has_debugpy(venv_dir: String) -> Bool:
         return True
     var lib_dir = join_path(venv_dir, String("lib"))
     var entries = list_directory(lib_dir)
-    for i in range(len(entries)):
-        var name = entries[i]
+    for ref name in entries:
         # ``python3.X`` — a bare ``python`` isn't a version dir.
         if len(name.as_bytes()) <= 6 or not name.startswith("python"):
             continue
@@ -453,8 +452,8 @@ def _env_list_to_json(env: List[String]) -> JsonValue:
     """``["A=1", "B=x=y"]`` → ``{"A": "1", "B": "x=y"}``. A later
     duplicate key wins, matching what a shell ``export`` sequence does."""
     var o = json_object()
-    for i in range(len(env)):
-        var kv = split_env_entry(env[i])
+    for ref variable in env:
+        var kv = split_env_entry(variable)
         if len(kv[0].as_bytes()) == 0:
             continue
         o.put(kv[0], json_str(kv[1]))

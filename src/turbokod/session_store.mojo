@@ -147,8 +147,7 @@ def _int_array(value: JsonValue) -> List[Int]:
     var out = List[Int]()
     if not value.is_array():
         return out^
-    for i in range(value.array_len()):
-        var item = value.array_at(i)
+    for ref item in value.arr_v:
         if item.is_int():
             out.append(item.as_int())
     return out^
@@ -179,8 +178,8 @@ def load_session(project_root: String) -> Session:
     if not arr_v or not arr_v.value().is_array():
         return out^
     var arr = arr_v.value().copy()
-    for i in range(arr.array_len()):
-        var w = _parse_session_window(arr.array_at(i))
+    for ref element in arr.arr_v:
+        var w = _parse_session_window(element)
         if len(w.path.as_bytes()) == 0:
             continue
         out.windows.append(w^)
@@ -210,12 +209,12 @@ def encode_session(session: Session) -> String:
     var root = json_object()
     root.put(String("focused"), json_int(session.focused))
     var z = json_array()
-    for i in range(len(session.z_order)):
-        z.append(json_int(session.z_order[i]))
+    for ref shown_window in session.z_order:
+        z.append(json_int(shown_window))
     root.put(String("z_order"), z)
     var arr = json_array()
-    for i in range(len(session.windows)):
-        arr.append(_encode_session_window(session.windows[i]))
+    for ref window in session.windows:
+        arr.append(_encode_session_window(window))
     root.put(String("windows"), arr)
     return encode_json(root) + String("\n")
 

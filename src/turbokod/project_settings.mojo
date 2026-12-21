@@ -47,8 +47,8 @@ comptime _SECTION_GRAMMARS = 2
 def _format_command(act: OnSaveAction) -> String:
     """``<program> <args>`` on one line."""
     var line = act.program
-    for i in range(len(act.args)):
-        line += String(" ") + act.args[i]
+    for ref argument in act.args:
+        line += String(" ") + argument
     return line^
 
 
@@ -58,11 +58,11 @@ def grammar_options() -> List[String]:
     var options = List[String]()
     options.append(String(""))
     var bundled = bundled_grammar_languages()
-    for i in range(len(bundled)):
-        options.append(bundled[i])
+    for ref bundled_item in bundled:
+        options.append(bundled_item)
     var dls = built_in_downloadable_grammars()
-    for i in range(len(dls)):
-        var lang = dls[i].language_id
+    for ref link in dls:
+        var lang = link.language_id
         var dup = False
         for j in range(len(bundled)):
             if bundled[j] == lang:
@@ -77,15 +77,15 @@ def _choice_of(var options: List[String], value: String) -> Tuple[List[String], 
     """``options`` as a choice shows them — ``""`` as ``(none)``, plus
     ``value`` when it isn't one of them — and ``value``'s index."""
     var sel = -1
-    for i in range(len(options)):
-        if options[i] == value:
-            sel = i
+    for option_index in range(len(options)):
+        if options[option_index] == value:
+            sel = option_index
     if sel < 0:
         options.append(value)
         sel = len(options) - 1
     var shown = List[String]()
-    for i in range(len(options)):
-        shown.append(options[i] if len(options[i].as_bytes()) > 0 else String("(none)"))
+    for ref option in options:
+        shown.append(option if len(option.as_bytes()) > 0 else String("(none)"))
     return (shown^, sel)
 
 
@@ -93,15 +93,15 @@ def _pick(var options: List[String], current: String, value: String) -> String:
     """The option a choice's ``set`` index names (``options`` extended the
     way ``_choice_of`` extended them)."""
     var known = False
-    for i in range(len(options)):
-        if options[i] == current:
+    for ref option in options:
+        if option == current:
             known = True
     if not known:
         options.append(current)
-    var i = ui_int(value)
-    if i < 0 or i >= len(options):
+    var option_index = ui_int(value)
+    if option_index < 0 or option_index >= len(options):
         return current
-    return options[i]
+    return options[option_index]
 
 
 struct ProjectSettings(Movable, UIDialog):
@@ -224,9 +224,9 @@ struct ProjectSettings(Movable, UIDialog):
         if len(out.targets) == 0:
             return out^
         if len(self.targets_active_name.as_bytes()) > 0:
-            for i in range(len(out.targets)):
-                if out.targets[i].name == self.targets_active_name:
-                    out.active = i
+            for target_index in range(len(out.targets)):
+                if out.targets[target_index].name == self.targets_active_name:
+                    out.active = target_index
                     break
         if out.active < 0:
             out.active = self.selected_target if self.selected_target >= 0 else 0
@@ -237,8 +237,7 @@ struct ProjectSettings(Movable, UIDialog):
     def grammars_value(self) -> List[GrammarOverride]:
         """Override list for the host. Half-filled rows dropped."""
         var out = List[GrammarOverride]()
-        for i in range(len(self.grammars)):
-            var e = self.grammars[i].copy()
+        for ref e in self.grammars:
             if len(e.ext.as_bytes()) == 0 \
                     or len(e.language_id.as_bytes()) == 0:
                 continue
@@ -262,12 +261,12 @@ struct ProjectSettings(Movable, UIDialog):
     def _on_save_ui(self) -> UINode:
         var actions = self._on_save_union()
         var rows = List[List[String]]()
-        for i in range(len(actions)):
-            var lang = actions[i].language_id
+        for ref action in actions:
+            var lang = action.language_id
             rows.append([
-                String("1") if self._on_save_is_enabled(actions[i]) else String("0"),
+                String("1") if self._on_save_is_enabled(action) else String("0"),
                 lang if len(lang.as_bytes()) > 0 else String("(any)"),
-                _format_command(actions[i]),
+                _format_command(action),
             ])
         var has_row = self.selected_on_save_action >= 0 and self.selected_on_save_action < len(actions)
         var buttons = List[UINode]()
@@ -288,8 +287,7 @@ struct ProjectSettings(Movable, UIDialog):
 
     def _targets_ui(self) -> UINode:
         var rows = List[List[String]]()
-        for i in range(len(self.targets.targets)):
-            ref t = self.targets.targets[i]
+        for ref t in self.targets.targets:
             rows.append([t.name, t.program])
         var on = self.selected_target >= 0 and self.selected_target < len(self.targets.targets)
         var buttons = List[UINode]()
@@ -327,8 +325,8 @@ struct ProjectSettings(Movable, UIDialog):
 
     def _grammars_ui(self) -> UINode:
         var rows = List[List[String]]()
-        for i in range(len(self.grammars)):
-            rows.append([self.grammars[i].ext, self.grammars[i].language_id])
+        for ref grammar in self.grammars:
+            rows.append([grammar.ext, grammar.language_id])
         var on = self.selected_grammar >= 0 and self.selected_grammar < len(self.grammars)
         var buttons = List[UINode]()
         buttons.append(ui_button(String("grammar_add"), String("Add")))
@@ -443,8 +441,8 @@ struct ProjectSettings(Movable, UIDialog):
         no longer matches a library entry (a frozen copy whose library
         original was edited away — the 'new suggestion' case)."""
         var out = self.library.copy()
-        for i in range(len(self.project_actions)):
-            var pa = self.project_actions[i].copy()
+        for ref action in self.project_actions:
+            var pa = action.copy()
             var found = False
             for j in range(len(self.library)):
                 if on_save_equal(pa, self.library[j]):
@@ -455,8 +453,8 @@ struct ProjectSettings(Movable, UIDialog):
         return out^
 
     def _on_save_is_enabled(self, act: OnSaveAction) -> Bool:
-        for i in range(len(self.project_actions)):
-            if on_save_equal(act, self.project_actions[i]):
+        for ref action in self.project_actions:
+            if on_save_equal(act, action):
                 return True
         return False
 
@@ -467,10 +465,10 @@ struct ProjectSettings(Movable, UIDialog):
         var act = rows[row].copy()
         if self._on_save_is_enabled(act):
             var rebuilt = List[OnSaveAction]()
-            for i in range(len(self.project_actions)):
-                if on_save_equal(act, self.project_actions[i]):
+            for ref action in self.project_actions:
+                if on_save_equal(act, action):
                     continue
-                rebuilt.append(self.project_actions[i].copy())
+                rebuilt.append(action.copy())
             self.project_actions = rebuilt^
         else:
             self.project_actions.append(act^)
@@ -495,16 +493,16 @@ struct ProjectSettings(Movable, UIDialog):
             return
         var act = rows[self.selected_on_save_action].copy()
         var lib = List[OnSaveAction]()
-        for i in range(len(self.library)):
-            if on_save_equal(act, self.library[i]):
+        for ref action in self.library:
+            if on_save_equal(act, action):
                 continue
-            lib.append(self.library[i].copy())
+            lib.append(action.copy())
         self.library = lib^
         var pa = List[OnSaveAction]()
-        for i in range(len(self.project_actions)):
-            if on_save_equal(act, self.project_actions[i]):
+        for ref action in self.project_actions:
+            if on_save_equal(act, action):
                 continue
-            pa.append(self.project_actions[i].copy())
+            pa.append(action.copy())
         self.project_actions = pa^
         self.on_save_dirty = True
         var n = len(self._on_save_union())
@@ -525,22 +523,22 @@ struct ProjectSettings(Movable, UIDialog):
         else:
             var replaced = False
             var lib = List[OnSaveAction]()
-            for i in range(len(self.library)):
+            for ref action in self.library:
                 if not replaced \
-                        and on_save_equal(self._on_save_edit_original, self.library[i]):
+                        and on_save_equal(self._on_save_edit_original, action):
                     lib.append(entry.copy())
                     replaced = True
                 else:
-                    lib.append(self.library[i].copy())
+                    lib.append(action.copy())
             if not replaced:
                 lib.append(entry.copy())
             self.library = lib^
         self.on_save_dirty = True
         # Land the selection on the row we just touched.
         var rows = self._on_save_union()
-        for i in range(len(rows)):
-            if on_save_equal(rows[i], entry):
-                self.selected_on_save_action = i
+        for row_index in range(len(rows)):
+            if on_save_equal(rows[row_index], entry):
+                self.selected_on_save_action = row_index
                 break
 
     # --- targets ---------------------------------------------------------
@@ -576,8 +574,8 @@ struct ProjectSettings(Movable, UIDialog):
         while True:
             var candidate = base if n == 1 else base + String(" ") + String(n)
             var hit = False
-            for i in range(len(self.targets.targets)):
-                if self.targets.targets[i].name == candidate:
+            for ref target in self.targets.targets:
+                if target.name == candidate:
                     hit = True
                     break
             if not hit:

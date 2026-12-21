@@ -110,17 +110,17 @@ struct TabBar(Movable):
         self._widths = List[Int]()
         var total = 0
         var active_pos = -1
-        for i in range(len(items)):
-            var label = String(" ") + items[i].label + String(" ")
+        for item_index in range(len(items)):
+            var label = String(" ") + items[item_index].label + String(" ")
             var w = display_columns(label)
-            if i > 0:
+            if item_index > 0:
                 total += 1
             self._offsets.append(total)
             self._widths.append(w)
             total += w
             labels.append(label^)
-            if items[i].index == active_index:
-                active_pos = i
+            if items[item_index].index == active_index:
+                active_pos = item_index
         self._avail = avail
         self._max_scroll = total - avail if total > avail else 0
         if active_index != self._last_active \
@@ -133,26 +133,26 @@ struct TabBar(Movable):
                 self._reveal(active_pos)
         self._clamp()
         var row = Painter(Rect(left, y, right, y + 1))
-        for i in range(len(items)):
-            var x = left + self._offsets[i] - self.scroll
-            var end = x + self._widths[i]
+        for item_index in range(len(items)):
+            var x = left + self._offsets[item_index] - self.scroll
+            var end = x + self._widths[item_index]
             if end <= left:
                 continue
             if x >= right:
                 break
             var attr: Attr
-            if items[i].index == active_index:
+            if items[item_index].index == active_index:
                 attr = active_attr
-                if items[i].flagged:
+                if items[item_index].flagged:
                     attr = attr.with_bg(GREEN)
             else:
                 attr = bg
-                if items[i].flagged:
+                if items[item_index].flagged:
                     attr = attr.with_bg(LIGHT_GREEN)
-            _ = row.put_text(canvas, Point(x, y), labels[i], attr)
+            _ = row.put_text(canvas, Point(x, y), labels[item_index], attr)
             # Record only the cells the tab actually painted.
             self._hits.append(_TabHit(
-                max(x, left), min(end, right), items[i].index,
+                max(x, left), min(end, right), items[item_index].index,
             ))
         if self.scroll > 0:
             _ = painter.put_text(canvas, Point(rect.a.x, y), String("◄"), bg)
@@ -188,17 +188,17 @@ struct TabBar(Movable):
         into view."""
         var n = len(self._offsets)
         if forward:
-            for i in range(n):
-                if self._offsets[i] + self._widths[i] > self.scroll + self._avail:
-                    self._reveal(i)
+            for offset_index in range(n):
+                if self._offsets[offset_index] + self._widths[offset_index] > self.scroll + self._avail:
+                    self._reveal(offset_index)
                     return
         else:
-            var i = n - 1
-            while i >= 0:
-                if self._offsets[i] < self.scroll:
-                    self._reveal(i)
+            var offset_index = n - 1
+            while offset_index >= 0:
+                if self._offsets[offset_index] < self.scroll:
+                    self._reveal(offset_index)
                     return
-                i -= 1
+                offset_index -= 1
 
     def hit_test(self, pos: Point, rect: Rect) -> Int:
         """Return the index of the tab at ``pos``, or -1 if no tab was hit."""
@@ -206,8 +206,7 @@ struct TabBar(Movable):
             return -1
         if pos.y < rect.a.y or pos.y >= rect.b.y:
             return -1
-        for i in range(len(self._hits)):
-            var h = self._hits[i]
+        for ref h in self._hits:
             if h.start_x <= pos.x and pos.x < h.end_x:
                 return h.index
         return -1

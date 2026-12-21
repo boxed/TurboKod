@@ -117,8 +117,7 @@ def _register_push(req: JsonValue) raises -> JsonValue:
         var old = parse_json(read_file(path))
         var list = old.object_get(String("phones"))
         if list and list.value().is_array():
-            for i in range(list.value().array_len()):
-                var p = list.value().array_at(i)
+            for ref p in list.value().arr_v:
                 if json_get_string(p, String("phone"), String("")) != phone:
                     phones.append(p)
     except:
@@ -149,10 +148,10 @@ def _rgb(palette: List[UInt32], index: UInt8) -> Int:
 
 def _desktop_for_root(desks: List[Int], root: String) -> Int:
     """The Desktop that has ``root`` open; 0 when none has."""
-    for i in range(len(desks)):
-        ref d = _desk(desks[i])[]
+    for ref desk in desks:
+        ref d = _desk(desk)[]
         if d.project and d.project.value() == root:
-            return desks[i]
+            return desk
     return 0
 
 
@@ -167,8 +166,8 @@ def _summary(mut d: Desktop) -> JsonValue:
     o.put(String("dirty"), json_bool(d._project_dirty))
     o.put(String("unpushed"), json_int(d._project_unpushed))
     var editors = 0
-    for i in range(len(d.windows.windows)):
-        if d.windows.windows[i].is_editor:
+    for ref window in d.windows.windows:
+        if window.is_editor:
             editors += 1
     o.put(String("editors"), json_int(editors))
     return o^
@@ -177,8 +176,8 @@ def _summary(mut d: Desktop) -> JsonValue:
 def _projects(desks: List[Int]) -> JsonValue:
     """Every open project, in the host's window order."""
     var out = json_array()
-    for i in range(len(desks)):
-        ref d = _desk(desks[i])[]
+    for ref desk in desks:
+        ref d = _desk(desk)[]
         if not d.project:
             continue
         out.append_owned(_summary(d))
@@ -190,14 +189,14 @@ def _tasks(desks: List[Int], group: String) raises -> JsonValue:
     with what their Desktops publish when one has them open."""
     var out = json_array()
     var trees = list_worktrees(group)
-    for i in range(len(trees)):
-        ref t = trees[i]
+    for tree_index in range(len(trees)):
+        ref t = trees[tree_index]
         if t.bare or t.prunable:
             continue
         var o = json_object()
         o.put(String("path"), json_str(t.path))
         o.put(String("name"), json_str(t.name()))
-        o.put(String("main"), json_bool(i == 0))
+        o.put(String("main"), json_bool(tree_index == 0))
         var h = _desktop_for_root(desks, t.path)
         o.put(String("live"), json_bool(h != 0))
         if h != 0:
@@ -216,8 +215,7 @@ def _terminals(mut d: Desktop) -> JsonValue:
     var root = d.project.value()
     var out = json_array()
     var sessions = tmux_project_sessions(root)
-    for i in range(len(sessions)):
-        ref s = sessions[i]
+    for ref s in sessions:
         var o = json_object()
         o.put(String("session"), json_str(s.name))
         o.put(String("kind"), json_str(
@@ -259,8 +257,8 @@ def _claude_sessions(desks: List[Int]) -> JsonValue:
     the phone's "Needs you" list. Only tmux-backed panes, which are the
     ones a client can answer through (``tmux send-keys``)."""
     var out = json_array()
-    for i in range(len(desks)):
-        ref d = _desk(desks[i])[]
+    for ref desk in desks:
+        ref d = _desk(desk)[]
         if not d.project:
             continue
         var root = d.project.value()
@@ -284,8 +282,8 @@ def _claude_sessions(desks: List[Int]) -> JsonValue:
 def _editors(mut d: Desktop) -> JsonValue:
     """The open files, in window order, the focused one marked."""
     var out = json_array()
-    for i in range(len(d.windows.windows)):
-        ref w = d.windows.windows[i]
+    for window_index in range(len(d.windows.windows)):
+        ref w = d.windows.windows[window_index]
         if not w.is_editor:
             continue
         var o = json_object()
@@ -293,7 +291,7 @@ def _editors(mut d: Desktop) -> JsonValue:
         o.put(String("dirty"), json_bool(w.editor.dirty))
         o.put(String("row"), json_int(w.editor.selections[0].row))
         o.put(String("col"), json_int(w.editor.selections[0].col))
-        o.put(String("focused"), json_bool(i == d.windows.focused))
+        o.put(String("focused"), json_bool(window_index == d.windows.focused))
         out.append_owned(o^)
     return out^
 
@@ -316,10 +314,10 @@ def _ls(root: String, dir: String) raises -> JsonValue:
     var is_dirs = List[Bool]()
     list_project_dir(root, load_project_gitignore(root), path, names, is_dirs)
     var out = json_array()
-    for i in range(len(names)):
+    for name_index in range(len(names)):
         var o = json_object()
-        o.put(String("name"), json_str(names[i]))
-        o.put(String("dir"), json_bool(is_dirs[i]))
+        o.put(String("name"), json_str(names[name_index]))
+        o.put(String("dir"), json_bool(is_dirs[name_index]))
         out.append_owned(o^)
     return out^
 
@@ -332,11 +330,11 @@ def _recent_projects(desks: List[Int]) -> JsonValue:
     if len(desks) == 0:
         return out^
     var paths = _desk(desks[0])[]._project_menu_paths()
-    for i in range(len(paths)):
+    for ref path in paths:
         var o = json_object()
-        o.put(String("root"), json_str(paths[i]))
-        o.put(String("name"), json_str(basename(paths[i])))
-        o.put(String("open"), json_bool(_desktop_for_root(desks, paths[i]) != 0))
+        o.put(String("root"), json_str(path))
+        o.put(String("name"), json_str(basename(path)))
+        o.put(String("open"), json_bool(_desktop_for_root(desks, path) != 0))
         out.append_owned(o^)
     return out^
 
@@ -357,11 +355,11 @@ def _browse(dir_arg: String) raises -> JsonValue:
             names.append(entry[0])
     stable_sort(names, lambda (a, b): a.lower() < b.lower())
     var entries = json_array()
-    for i in range(len(names)):
+    for ref name in names:
         var o = json_object()
-        o.put(String("name"), json_str(names[i]))
+        o.put(String("name"), json_str(name))
         o.put(String("git"), json_bool(
-            stat_file(join_path(join_path(dir, names[i]), String(".git"))).ok
+            stat_file(join_path(join_path(dir, name), String(".git"))).ok
         ))
         entries.append_owned(o^)
     var o = json_object()
@@ -399,10 +397,10 @@ def _new_task(desks: List[Int], req: JsonValue) raises -> JsonValue:
     var group = json_get_string(req, String("group"), String(""))
     var h = _desktop_for_root(desks, group)
     if h == 0:
-        for i in range(len(desks)):
-            ref d = _desk(desks[i])[]
+        for ref desk in desks:
+            ref d = _desk(desk)[]
             if d.project and d.task_group() == group:
-                h = desks[i]
+                h = desk
                 break
     if h == 0:
         raise Error("no window of the repository is open: " + group)
@@ -513,10 +511,10 @@ def _text_json(
     o.put(String("open"), json_bool(open))
     o.put(String("dirty"), json_bool(ed.dirty))
     var text = String("")
-    for i in range(ed.buffer.line_count()):
-        if i > 0:
+    for line_index in range(ed.buffer.line_count()):
+        if line_index > 0:
             text += "\n"
-        text += ed.buffer.lines[i]
+        text += ed.buffer.lines[line_index]
     o.put(String("text"), json_str(text))
     o.put(String("row"), json_int(ed.selections[0].row if open else 0))
     o.put(String("col"), json_int(ed.selections[0].col if open else 0))
@@ -567,8 +565,7 @@ def _read(mut d: Desktop, path_arg: String) raises -> JsonValue:
     """A file's text: the open buffer when an editor has it (unsaved
     changes included), else the file on disk."""
     var path = _resolve(d.project.value(), path_arg)
-    for i in range(len(d.windows.windows)):
-        ref w = d.windows.windows[i]
+    for ref w in d.windows.windows:
         if w.is_editor and w.editor.file_path == path:
             return _text_json(w.editor, d, path, True)
     var info = stat_file(path)
@@ -631,12 +628,12 @@ def _symbols(mut d: Desktop, query: String, fresh: Bool) -> JsonValue:
     var hits = json_array()
     if ready and len(query.as_bytes()) > 0:
         var found = d.symbol_index.search(query, _SYMBOL_CAP)
-        for i in range(len(found)):
+        for ref found_item in found:
             var h = json_object()
-            h.put(String("name"), json_str(found[i].name))
-            h.put(String("path"), json_str(found[i].path))
-            h.put(String("line"), json_int(found[i].line))
-            h.put(String("column"), json_int(found[i].column))
+            h.put(String("name"), json_str(found_item.name))
+            h.put(String("path"), json_str(found_item.path))
+            h.put(String("line"), json_int(found_item.line))
+            h.put(String("column"), json_int(found_item.column))
             hits.append_owned(h^)
     o.put_owned(String("ready"), json_bool(ready))
     o.put_owned(String("hits"), hits^)
@@ -654,8 +651,8 @@ def _theme(desks: List[Int]) -> JsonValue:
     ref t = _desk(desks[0])[].active_theme
     o.put(String("name"), json_str(t.name))
     var ansi = json_array()
-    for i in range(16):
-        ansi.append_owned(json_int(Int(t.palette[i])))
+    for slot in range(16):
+        ansi.append_owned(json_int(Int(t.palette[slot])))
     o.put_owned(String("ansi"), ansi^)
     o.put(String("pane_fg"), json_int(_rgb(t.palette, PANE_FG)))
     o.put(String("pane_bg"), json_int(_rgb(t.palette, PANE_BG)))
@@ -663,8 +660,8 @@ def _theme(desks: List[Int]) -> JsonValue:
     o.put(String("editor_bg"), json_int(_rgb(t.palette, EDITOR_BG)))
     # All of it, for the phone's editor, which paints in palette indices.
     var palette = json_array()
-    for i in range(len(t.palette)):
-        palette.append_owned(json_int(Int(t.palette[i])))
+    for ref color in t.palette:
+        palette.append_owned(json_int(Int(color)))
     o.put_owned(String("palette"), palette^)
     return o^
 

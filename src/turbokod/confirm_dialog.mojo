@@ -117,12 +117,12 @@ struct ConfirmDialog(Movable):
         distinct letters — those are the answer keys."""
         self._buttons = List[ShadowButton]()
         self._keys = List[UInt32]()
-        for i in range(len(labels)):
+        for ref label in labels:
             self._buttons.append(ShadowButton(
-                String(" ") + labels[i] + String(" "), 0, 0, hotkey_col=1,
+                String(" ") + label + String(" "), 0, 0, hotkey_col=1,
             ))
             var key = UInt32(0)
-            var b = labels[i].as_bytes()
+            var b = label.as_bytes()
             if len(b) > 0:
                 key = _lower_ascii(UInt32(b[0]))
             self._keys.append(key)
@@ -192,25 +192,25 @@ struct ConfirmDialog(Movable):
         var by = rect.b.y - 3
         var gap = 2
         var total = 0
-        for i in range(len(self._buttons)):
-            if i > 0:
+        for button_index in range(len(self._buttons)):
+            if button_index > 0:
                 total += gap
-            total += self._buttons[i].total_width()
+            total += self._buttons[button_index].total_width()
         var bx = centered_row_start(rect, total)
-        for i in range(len(self._buttons)):
-            self._buttons[i].move_to(bx, by)
-            bx += self._buttons[i].total_width() + gap
+        for button_index in range(len(self._buttons)):
+            self._buttons[button_index].move_to(bx, by)
+            bx += self._buttons[button_index].total_width() + gap
             # Use hit_rect (face + shadow) so the focusable area matches
             # exactly where the button's own handle_mouse fires — otherwise
             # a click on a button's shadow cell fires the action without
             # moving focus there.
-            self._focus.update(i, self._buttons[i].hit_rect())
-        for i in range(len(self._buttons)):
-            var focused = self._focus.is_focused(i)
+            self._focus.update(button_index, self._buttons[button_index].hit_rect())
+        for button_index in range(len(self._buttons)):
+            var focused = self._focus.is_focused(button_index)
             var face = button_face(focused)
-            if i == self._destructive_index:
+            if button_index == self._destructive_index:
                 face = Attr(YELLOW if focused else WHITE, RED)
-            paint_shadow_button(canvas, self._buttons[i], face, LIGHT_GRAY)
+            paint_shadow_button(canvas, self._buttons[button_index], face, LIGHT_GRAY)
 
     def _resolve(mut self, choice: Int):
         self.choice = choice
@@ -237,9 +237,9 @@ struct ConfirmDialog(Movable):
             self._focus.cycle(backward=True)
             return True
         var lk = _lower_ascii(k)
-        for i in range(len(self._keys)):
-            if self._keys[i] != 0 and self._keys[i] == lk:
-                self._resolve(i)
+        for key_index in range(len(self._keys)):
+            if self._keys[key_index] != 0 and self._keys[key_index] == lk:
+                self._resolve(key_index)
                 return True
         return True
 
@@ -260,10 +260,10 @@ struct ConfirmDialog(Movable):
         # Hovering does NOT shift focus — the FocusGroup's hit-test
         # only fires on press-and-not-motion.
         _ = self._focus.handle_click(event)
-        for i in range(len(self._buttons)):
-            var s = self._buttons[i].handle_mouse(event)
+        for button_index in range(len(self._buttons)):
+            var s = self._buttons[button_index].handle_mouse(event)
             if s != BUTTON_NONE:
                 if s == BUTTON_FIRED:
-                    self._resolve(i)
+                    self._resolve(button_index)
                 return True
         return True   # swallow stray events while modal

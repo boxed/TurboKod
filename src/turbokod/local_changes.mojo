@@ -412,11 +412,11 @@ def _path_components(path: String) -> List[String]:
     var out = List[String]()
     var b = path.as_bytes()
     var s = 0
-    for i in range(len(b)):
-        if b[i] == 0x2F:
-            if i > s:
-                out.append(String(StringSpan(unsafe_from_utf8=b[s:i])))
-            s = i + 1
+    for offset in range(len(b)):
+        if b[offset] == 0x2F:
+            if offset > s:
+                out.append(String(StringSpan(unsafe_from_utf8=b[s:offset])))
+            s = offset + 1
     if s < len(b):
         out.append(String(StringSpan(unsafe_from_utf8=b[s:len(b)])))
     return out^
@@ -432,23 +432,23 @@ def _tree_order_less(a: List[String], b: List[String]) -> Bool:
     Case-insensitively-equal names fall through to "not less", which
     keeps the sort stable (git's own path order breaks the
     tie)."""
-    var i = 0
-    while i < len(a) and i < len(b):
-        var a_dir = (i < len(a) - 1)
-        var b_dir = (i < len(b) - 1)
-        if a[i] == b[i]:
+    var depth = 0
+    while depth < len(a) and depth < len(b):
+        var a_dir = (depth < len(a) - 1)
+        var b_dir = (depth < len(b) - 1)
+        if a[depth] == b[depth]:
             if a_dir != b_dir:
                 # Same name as both a directory and a file (can't
                 # coexist in a worktree, but renames can surface it):
                 # directory first, like everywhere else.
                 return a_dir
-            i += 1
+            depth += 1
             continue
         if a_dir != b_dir:
             return a_dir
-        if ci_less(a[i], b[i]):
+        if ci_less(a[depth], b[depth]):
             return True
-        if ci_less(b[i], a[i]):
+        if ci_less(b[depth], a[depth]):
             return False
         return False
     return len(a) < len(b)
@@ -461,8 +461,8 @@ def _sort_statuses_tree_order(mut statuses: List[GitFileStatus]):
     top-to-bottom without any row↔file remapping. Stable, so git's own
     path order breaks ties."""
     var comps = List[List[String]]()
-    for i in range(len(statuses)):
-        comps.append(_path_components(statuses[i].path))
+    for ref status in statuses:
+        comps.append(_path_components(status.path))
     permute(statuses, stable_order(comps, _tree_order_less))
 
 
@@ -582,8 +582,7 @@ struct RightPanel(Movable):
     def link_at(self, row: Int, cell: Int) -> String:
         """URL of the link covering cell column ``cell`` of ``row``, or an
         empty string when the position isn't on a link."""
-        for i in range(len(self.links)):
-            var l = self.links[i]
+        for ref l in self.links:
             if l.row == row and cell >= l.cell_start and cell < l.cell_end:
                 return l.url
         return String("")
@@ -654,12 +653,12 @@ def build_minimal_patch(
     if c0 != 0x2B and c0 != 0x2D:
         return String("")
     var header_end = -1
-    var i = 0
-    while i < len(lines):
-        if _line_starts_with_at_at(lines[i]):
-            header_end = i
+    var line_index = 0
+    while line_index < len(lines):
+        if _line_starts_with_at_at(lines[line_index]):
+            header_end = line_index
             break
-        i += 1
+        line_index += 1
     if header_end < 0:
         return String("")
     var hunk_start = -1
@@ -837,8 +836,8 @@ def _ascii_capitalize(s: String) -> String:
     if first >= 0x61 and first <= 0x7A:
         first = first - 32
     out.append(first)
-    for i in range(1, len(b)):
-        out.append(b[i])
+    for offset in range(1, len(b)):
+        out.append(b[offset])
     return String(StringSpan(unsafe_from_utf8=Span(out)))
 
 
@@ -851,15 +850,15 @@ def _author_abbrev(author: String) -> String:
     var b = author.as_bytes()
     var n = len(b)
     var words = List[String]()
-    var i = 0
-    while i < n:
-        while i < n and (b[i] == 0x20 or b[i] == 0x09):
-            i += 1
-        var s = i
-        while i < n and not (b[i] == 0x20 or b[i] == 0x09):
-            i += 1
-        if s < i:
-            words.append(String(StringSpan(unsafe_from_utf8=b[s:i])))
+    var offset = 0
+    while offset < n:
+        while offset < n and (b[offset] == 0x20 or b[offset] == 0x09):
+            offset += 1
+        var s = offset
+        while offset < n and not (b[offset] == 0x20 or b[offset] == 0x09):
+            offset += 1
+        if s < offset:
+            words.append(String(StringSpan(unsafe_from_utf8=b[s:offset])))
     if len(words) == 0:
         return String("  ")
     var first: String
@@ -947,17 +946,17 @@ def _seek_panel_to_stageable(mut panel: RightPanel, file_line: Int, h: Int):
     """
     var first_ge = -1
     var last_any = -1
-    for i in range(len(panel.lines)):
-        if panel.diff_line[i] < 0:
+    for line_index in range(len(panel.lines)):
+        if panel.diff_line[line_index] < 0:
             continue
-        if i >= len(panel.kind) or i >= len(panel.file_line):
+        if line_index >= len(panel.kind) or line_index >= len(panel.file_line):
             continue
-        var k = panel.kind[i]
+        var k = panel.kind[line_index]
         if k != _LINE_ADD and k != _LINE_REM and k != _LINE_REINDENT:
             continue
-        last_any = i
-        if first_ge < 0 and panel.file_line[i] >= file_line:
-            first_ge = i
+        last_any = line_index
+        if first_ge < 0 and panel.file_line[line_index] >= file_line:
+            first_ge = line_index
     var target = first_ge if first_ge >= 0 else last_any
     if target < 0:
         return
@@ -1066,9 +1065,9 @@ def _emit_info(mut panel: RightPanel, var text: String):
     link to follow."""
     var hits = extract_url_links(text)
     var row = len(panel.lines)
-    for i in range(len(hits)):
+    for ref hit in hits:
         panel.links.append(PanelLink(
-            row, hits[i].cell_start, hits[i].cell_end, hits[i].path,
+            row, hit.cell_start, hit.cell_end, hit.path,
         ))
     _emit_row(panel, text^, _LINE_INFO, -1, String(""), 0)
 
@@ -1094,8 +1093,7 @@ def _underline_row_links(
     screen row ``y`` starting at column ``body_x`` (exclusive right edge
     ``x_max``). Attr-only writes, so the glyphs the row already painted
     stay put and only their color + underline change."""
-    for i in range(len(panel.links)):
-        var l = panel.links[i]
+    for ref l in panel.links:
         if l.row != row:
             continue
         var x0 = body_x + l.cell_start
@@ -1108,13 +1106,13 @@ def _underline_row_links(
             painter.set_attr(canvas, x, y, attr)
 
 
-def _scan_uint(b: Span[UInt8, _], mut i: Int) -> Int:
-    """Read the decimal digits at ``b[i:]``, advancing ``i`` past them;
-    ``-1`` when there are none."""
-    var start = i
-    while i < len(b) and is_ascii_digit(b[i]):
-        i += 1
-    return parse_uint_range(b, start, i)
+def _scan_uint(b: Span[UInt8, _], mut offset: Int) -> Int:
+    """Read the decimal digits at ``b[offset:]``, advancing ``offset`` past
+    them; ``-1`` when there are none."""
+    var start = offset
+    while offset < len(b) and is_ascii_digit(b[offset]):
+        offset += 1
+    return parse_uint_range(b, start, offset)
 
 
 def _parse_hunk_starts(line: String, mut old_start: Int, mut new_start: Int):
@@ -1129,22 +1127,22 @@ def _parse_hunk_starts(line: String, mut old_start: Int, mut new_start: Int):
     var n = len(b)
     if n < 4 or Int(b[0]) != 0x40 or Int(b[1]) != 0x40:
         return
-    var i = 2
-    while i < n and Int(b[i]) == 0x20:
-        i += 1
+    var offset = 2
+    while offset < n and Int(b[offset]) == 0x20:
+        offset += 1
     # ``-a[,b]``
-    if i < n and Int(b[i]) == 0x2D:
-        i += 1
-        old_start = _scan_uint(b, i)
+    if offset < n and Int(b[offset]) == 0x2D:
+        offset += 1
+        old_start = _scan_uint(b, offset)
         # Skip the ``,b`` portion if present.
-        while i < n and Int(b[i]) != 0x20 and Int(b[i]) != 0x09:
-            i += 1
-    while i < n and (Int(b[i]) == 0x20 or Int(b[i]) == 0x09):
-        i += 1
+        while offset < n and Int(b[offset]) != 0x20 and Int(b[offset]) != 0x09:
+            offset += 1
+    while offset < n and (Int(b[offset]) == 0x20 or Int(b[offset]) == 0x09):
+        offset += 1
     # ``+c[,d]``
-    if i < n and Int(b[i]) == 0x2B:
-        i += 1
-        new_start = _scan_uint(b, i)
+    if offset < n and Int(b[offset]) == 0x2B:
+        offset += 1
+        new_start = _scan_uint(b, offset)
 
 
 def _first_change_line(diff_text: String) -> Int:
@@ -1158,8 +1156,7 @@ def _first_change_line(diff_text: String) -> Int:
     var src_lines = split_lines_no_trailing(diff_text)
     var new_line: Int = -1
     var old_line: Int = -1
-    for i in range(len(src_lines)):
-        var ln = src_lines[i]
+    for ref ln in src_lines:
         var b = ln.as_bytes()
         if len(b) >= 2 and Int(b[0]) == 0x40 and Int(b[1]) == 0x40:
             _parse_hunk_starts(ln, old_line, new_line)
@@ -1314,11 +1311,11 @@ def _emit_window_highlights(
     table entry (an i18n file) shouldn't cost every line around it its
     color."""
     var lines = List[String]()
-    for i in range(begin, end):
-        if len(side_lines[i].as_bytes()) > _HL_LONG_LINE:
+    for side_line_index in range(begin, end):
+        if len(side_lines[side_line_index].as_bytes()) > _HL_LONG_LINE:
             lines.append(String(""))
         else:
-            lines.append(side_lines[i])
+            lines.append(side_lines[side_line_index])
     var cache = HighlightCache()
     var hls = highlight_for_extension_cached(ext, lines, registry, cache)
     for h in range(len(hls)):
@@ -1421,11 +1418,11 @@ def _populate_diff_panel(
         len(after_text.as_bytes()) == 0 and not sides_from_diff
     )
     var skip_next = False
-    for i in range(len(src_lines)):
+    for src_line_index in range(len(src_lines)):
         if skip_next:    # the ``+`` half of a re-indented row
             skip_next = False
             continue
-        var ln = src_lines[i]
+        var ln = src_lines[src_line_index]
         var b = ln.as_bytes()
         # ``@@ -a,b +c,d @@`` resets both line counters.
         if len(b) >= 2 and Int(b[0]) == 0x40 and Int(b[1]) == 0x40:
@@ -1456,7 +1453,7 @@ def _populate_diff_panel(
         var c0 = Int(b[0]) if len(b) > 0 else 0x20
         if c0 == 0x5C:    # ``\ No newline at end of file``
             _emit_row(
-                panel, ln, _LINE_NONEWLINE, i, String(""), 0,
+                panel, ln, _LINE_NONEWLINE, src_line_index, String(""), 0,
             )
             display_to_after_row.append(-1)
             display_to_before_row.append(-1)
@@ -1465,7 +1462,7 @@ def _populate_diff_panel(
             var jump = new_line if new_line > 0 else 0
             _emit_row(
                 panel, _strip_first_byte_to_string(ln),
-                _LINE_ADD, i, file_path, jump,
+                _LINE_ADD, src_line_index, file_path, jump,
             )
             if sides_from_diff:
                 syn_after.append(_strip_first_byte_to_string(ln))
@@ -1480,15 +1477,15 @@ def _populate_diff_panel(
             continue
         # A ``-`` / ``+`` pair differing only in whitespace (what
         # ``realign_whitespace_changes`` lines up): one row, the new text.
-        if c0 == 0x2D and i + 1 < len(src_lines) \
-                and _is_reindent_pair(ln, src_lines[i + 1]):
+        if c0 == 0x2D and src_line_index + 1 < len(src_lines) \
+                and _is_reindent_pair(ln, src_lines[src_line_index + 1]):
             var jump = new_line if new_line > 0 else 0
             var old_text = _strip_first_byte_to_string(ln)
-            var new_text = _strip_first_byte_to_string(src_lines[i + 1])
+            var new_text = _strip_first_byte_to_string(src_lines[src_line_index + 1])
             _emit_row(
-                panel, new_text.copy(), _LINE_REINDENT, i + 1, file_path, jump,
+                panel, new_text.copy(), _LINE_REINDENT, src_line_index + 1, file_path, jump,
             )
-            panel.pair_line[len(panel.pair_line) - 1] = i
+            panel.pair_line[len(panel.pair_line) - 1] = src_line_index
             if sides_from_diff:
                 syn_before.append(old_text)
                 syn_after.append(new_text)
@@ -1508,7 +1505,7 @@ def _populate_diff_panel(
             var jump = new_line if new_line > 0 else 0
             _emit_row(
                 panel, _strip_first_byte_to_string(ln),
-                _LINE_REM, i, file_path, jump,
+                _LINE_REM, src_line_index, file_path, jump,
             )
             display_to_after_row.append(-1)
             if sides_from_diff:
@@ -1524,7 +1521,7 @@ def _populate_diff_panel(
         if c0 == 0x20:
             var jump = new_line if new_line > 0 else 0
             var text = _strip_first_byte_to_string(ln)
-            _emit_row(panel, text, _LINE_CTX, i, file_path, jump)
+            _emit_row(panel, text, _LINE_CTX, src_line_index, file_path, jump)
             if sides_from_diff:
                 syn_after.append(text)
                 syn_before.append(text)
@@ -1606,9 +1603,9 @@ def _file_chunk(diff: String, path: String) -> String:
     var chunks = parse_unified_diff_files(diff)
     if len(chunks) == 1:
         return chunks[0].diff
-    for i in range(len(chunks)):
-        if chunks[i].path == path:
-            return chunks[i].diff
+    for ref chunk in chunks:
+        if chunk.path == path:
+            return chunk.diff
     return String("")
 
 
@@ -2060,8 +2057,8 @@ struct LocalChanges(Movable):
         shrinking list can't scroll the pane past its end."""
         self.file_rows = List[FileRow]()
         var stack = List[String]()
-        for i in range(len(self.files)):
-            var comps = _path_components(self.files[i].path)
+        for file_index in range(len(self.files)):
+            var comps = _path_components(self.files[file_index].path)
             if len(comps) == 0:
                 continue
             var ndirs = len(comps) - 1
@@ -2077,7 +2074,7 @@ struct LocalChanges(Movable):
                     FileRow(-1, d, comps[d] + String("/")),
                 )
                 stack.append(comps[d])
-            self.file_rows.append(FileRow(i, ndirs, comps[ndirs]))
+            self.file_rows.append(FileRow(file_index, ndirs, comps[ndirs]))
         if self.scroll_files >= len(self.file_rows):
             self.scroll_files = len(self.file_rows) - 1
         if self.scroll_files < 0:
@@ -2112,8 +2109,7 @@ struct LocalChanges(Movable):
         worktree code and path per entry. Equal fingerprints mean the
         worktree/index state the modal renders is unchanged."""
         var fingerprint = String("")
-        for i in range(len(statuses)):
-            var s = statuses[i]
+        for ref s in statuses:
             fingerprint += String(Int(s.staged)) + "," + String(Int(s.worktree))
             fingerprint += ":" + s.path + "\n"
         return fingerprint^
@@ -2440,9 +2436,9 @@ struct LocalChanges(Movable):
 
     def _collapsed_path_at(self, li: Int) -> String:
         """The path whose diff placeholder is info row ``li``, or ``""``."""
-        for i in range(len(self._collapsed_rows)):
-            if self._collapsed_rows[i] == li:
-                return self._collapsed_paths[i]
+        for collapsed_row_index in range(len(self._collapsed_rows)):
+            if self._collapsed_rows[collapsed_row_index] == li:
+                return self._collapsed_paths[collapsed_row_index]
         return String("")
 
     def _expand_commit_diff(mut self, li: Int) -> Bool:
@@ -2600,8 +2596,8 @@ struct LocalChanges(Movable):
             return
         var lines = split_lines_no_trailing(merged_log)
         var count = 0
-        for i in range(len(lines)):
-            var b = lines[i].as_bytes()
+        for ref line in lines:
+            var b = line.as_bytes()
             if len(b) > 0 and b[0] != 0x20:
                 count += 1
         if count == 0:
@@ -2611,11 +2607,11 @@ struct LocalChanges(Movable):
         _emit_info(
             self.info, String("Merged ") + String(count) + plural,
         )
-        for i in range(len(lines)):
-            if len(lines[i].as_bytes()) == 0:
+        for ref line in lines:
+            if len(line.as_bytes()) == 0:
                 _emit_info(self.info, String(""))
             else:
-                _emit_info(self.info, String("  ") + lines[i])
+                _emit_info(self.info, String("  ") + line)
 
     def _ensure_file_diffs(mut self):
         """Fetch the focused file's staged and unstaged diffs, once.
@@ -2859,10 +2855,10 @@ struct LocalChanges(Movable):
         # Bottom hint.
         var hint = String(" ")
         var hints = self.hints()
-        for i in range(len(hints)):
-            if i > 0:
+        for hint_index in range(len(hints)):
+            if hint_index > 0:
                 hint += String("  ")
-            hint += hints[i].keys + String(":") + hints[i].label
+            hint += hints[hint_index].keys + String(":") + hints[hint_index].label
         hint += String(" ")
         var hx = bounds.b.x - display_columns(hint) - 1
         if hx < bounds.a.x + 1:
@@ -3128,11 +3124,11 @@ struct LocalChanges(Movable):
                 list_rect.height(), len(self._remotes),
             )
             var rows = List[String]()
-            for i in range(
+            for remote_index in range(
                 self._remote_scroll,
                 min(self._remote_scroll + list_rect.height(), len(self._remotes)),
             ):
-                rows.append(self._remotes[i])
+                rows.append(self._remotes[remote_index])
             var list_bg = Attr(BLACK, CYAN)
             body_p.fill(canvas, list_rect, String(" "), list_bg)
             paint_list_rows(
@@ -3350,11 +3346,11 @@ struct LocalChanges(Movable):
         var body_x = rect.a.x + 2
         var x_max = rect.b.x
         var link_attr = Attr(LIGHT_BLUE, LIGHT_GRAY, STYLE_UNDERLINE)
-        for i in range(view_h):
-            var idx = self.overlay_output_scroll + i
+        for visible_row in range(view_h):
+            var idx = self.overlay_output_scroll + visible_row
             if idx >= len(lines):
                 break
-            var y = rect.a.y + 1 + i
+            var y = rect.a.y + 1 + visible_row
             _ = painter.put_text(canvas, Point(body_x, y), lines[idx], text_attr)
             var hits = extract_url_links(lines[idx])
             for h in range(len(hits)):
@@ -3500,11 +3496,11 @@ struct LocalChanges(Movable):
         # component name — and no selection (they aren't files).
         var staged_attr   = Attr(LIGHT_GREEN, EDITOR_BG)
         var unstaged_attr = Attr(LIGHT_RED, EDITOR_BG)
-        for i in range(height):
-            var ridx = self.scroll_files + i
+        for visible_row in range(height):
+            var ridx = self.scroll_files + visible_row
             if ridx >= len(self.file_rows):
                 break
-            var y = top + i
+            var y = top + visible_row
             var row = self.file_rows[ridx]
             var stop = right + 1
             var name_x = left + 4 + 2 * row.indent
@@ -3567,8 +3563,7 @@ struct LocalChanges(Movable):
         # so the name column doesn't shift sideways as the pane scrolls.
         var gutter_w = 1
         if now > 0:
-            for i in range(len(self.branches)):
-                var b = self.branches[i]
+            for ref b in self.branches:
                 if b.is_current or b.committer_unix <= 0:
                     continue
                 var w = display_columns(format_age(now - b.committer_unix))
@@ -3582,11 +3577,11 @@ struct LocalChanges(Movable):
         # is for. The ``*`` goes back to a bare prefix so the current branch
         # is still identifiable.
         var narrow = name_x + 4 > right
-        for i in range(height):
-            var idx = self.scroll_branches + i
+        for visible_row in range(height):
+            var idx = self.scroll_branches + visible_row
             if idx >= len(self.branches):
                 break
-            var y = top + i
+            var y = top + visible_row
             var is_sel = (idx == self.sel_branch)
             var attr = self._row_attr(
                 is_sel, is_focused, list_attr, sel_active, sel_inactive,
@@ -3661,11 +3656,11 @@ struct LocalChanges(Movable):
         # Tags get their own color, sitting between the SHA and the
         # author — yellow, matching git's default tag decoration.
         var tag_attr     = Attr(LIGHT_YELLOW, EDITOR_BG)
-        for i in range(height):
-            var idx = self.scroll_commits + i
+        for visible_row in range(height):
+            var idx = self.scroll_commits + visible_row
             if idx >= len(self.commits):
                 break
-            var y = top + i
+            var y = top + visible_row
             var is_sel = (idx == self.sel_commit)
             var row_attr = self._row_attr(
                 is_sel, is_focused, list_attr, sel_active, sel_inactive,
@@ -3859,11 +3854,11 @@ struct LocalChanges(Movable):
         # Gutter occupies a single column at the panel's left edge for
         # diff body rows; banners / blanks / info rows render with no
         # gutter and start at the panel edge.
-        for i in range(height):
-            var idx = panel.scroll + i
+        for visible_row in range(height):
+            var idx = panel.scroll + visible_row
             if idx >= len(panel.lines):
                 break
-            var y = area.a.y + i
+            var y = area.a.y + visible_row
             var line = panel.lines[idx]
             var k = panel.kind[idx] if idx < len(panel.kind) else _LINE_INFO
             var is_cursor = (idx == panel.cursor and pane_focused)
@@ -4076,11 +4071,11 @@ struct LocalChanges(Movable):
         which doesn't have them), so scroll only gets nudged up when the
         new row sits above the viewport — the paint's own scroll window is
         unchanged otherwise."""
-        for i in range(len(self.branches)):
-            if self.branches[i].name == name:
-                self.sel_branch = i
-                if self.scroll_branches > i:
-                    self.scroll_branches = i
+        for branch_index in range(len(self.branches)):
+            if self.branches[branch_index].name == name:
+                self.sel_branch = branch_index
+                if self.scroll_branches > branch_index:
+                    self.scroll_branches = branch_index
                 return
 
     def _cycle_focus(mut self, direction: Int):
@@ -4112,12 +4107,12 @@ struct LocalChanges(Movable):
         var n = len(panes)
         # Info is two stops; the driving pane says which one we're on.
         var at = 6 if direction > 0 else 4
-        for i in range(n):
-            if panes[i] == self.focus and (
+        for pane_index in range(n):
+            if panes[pane_index] == self.focus and (
                 self.focus != _PANE_RIGHT_INFO
-                or drivers[i] == self.last_sidebar_focus
+                or drivers[pane_index] == self.last_sidebar_focus
             ):
-                at = i
+                at = pane_index
                 break
         var to = (at + (1 if direction > 0 else n - 1)) % n
         self.focus = panes[to]
@@ -4409,11 +4404,11 @@ struct LocalChanges(Movable):
         ):
             var labels = List[String]()
             if self.focus == _PANE_BRANCHES:
-                for i in range(len(self.branches)):
-                    labels.append(self.branches[i].name)
+                for ref branch in self.branches:
+                    labels.append(branch.name)
             else:
-                for i in range(len(self.commits)):
-                    labels.append(self.commits[i].subject)
+                for ref commit in self.commits:
+                    labels.append(commit.subject)
             var hit = type_ahead_pick(
                 self._type_ahead, labels, chr(Int(k)),
             )
@@ -4567,9 +4562,9 @@ struct LocalChanges(Movable):
         var prev_idx = self.sel_file
         self._reload_files()
         var new_idx = -1
-        for i in range(len(self.files)):
-            if self.files[i].path == kept_path:
-                new_idx = i
+        for file_index in range(len(self.files)):
+            if self.files[file_index].path == kept_path:
+                new_idx = file_index
                 break
         if new_idx < 0:
             new_idx = prev_idx
@@ -4635,10 +4630,10 @@ struct LocalChanges(Movable):
             new_top_sha = self.commits[0].short_sha
         var found_commit = False
         if len(kept_sha.as_bytes()) > 0:
-            for i in range(len(self.commits)):
-                if self.commits[i].short_sha == kept_sha:
-                    self.sel_commit = i
-                    self.scroll_commits = max(0, i - commit_off)
+            for commit_index in range(len(self.commits)):
+                if self.commits[commit_index].short_sha == kept_sha:
+                    self.sel_commit = commit_index
+                    self.scroll_commits = max(0, commit_index - commit_off)
                     found_commit = True
                     break
         if not found_commit:
@@ -4649,10 +4644,10 @@ struct LocalChanges(Movable):
             # New commits arrived: show them; the selection stays put.
             self.scroll_commits = 0
         if len(kept_branch.as_bytes()) > 0:
-            for i in range(len(self.branches)):
-                if self.branches[i].name == kept_branch:
-                    self.sel_branch = i
-                    self.scroll_branches = max(0, i - branch_off)
+            for branch_index in range(len(self.branches)):
+                if self.branches[branch_index].name == kept_branch:
+                    self.sel_branch = branch_index
+                    self.scroll_branches = max(0, branch_index - branch_off)
                     break
         if self.sel_file >= len(self.files):
             self.sel_file = len(self.files) - 1
@@ -4677,9 +4672,9 @@ struct LocalChanges(Movable):
         if self._refuse_if_git_busy():
             return
         var have_staged = False
-        for i in range(len(self.files)):
-            if Int(self.files[i].staged) != 0x20 \
-                    and Int(self.files[i].staged) != 0x3F:
+        for ref file in self.files:
+            if Int(file.staged) != 0x20 \
+                    and Int(file.staged) != 0x3F:
                 have_staged = True
                 break
         if not have_staged:
@@ -5060,9 +5055,9 @@ struct LocalChanges(Movable):
         # does the expected thing.
         var default = branch_push_remote(self.root, self._current_branch_name())
         self._remote_sel = 0
-        for i in range(len(self._remotes)):
-            if self._remotes[i] == default:
-                self._remote_sel = i
+        for remote_index in range(len(self._remotes)):
+            if self._remotes[remote_index] == default:
+                self._remote_sel = remote_index
                 break
         self._remote_scroll = 0
         self._type_ahead.reset()
@@ -5152,8 +5147,7 @@ struct LocalChanges(Movable):
         )
 
     def _has_local_branch(self, name: String) -> Bool:
-        for i in range(len(self.branches)):
-            var b = self.branches[i]
+        for ref b in self.branches:
             if not b.is_remote() and b.name == name:
                 return True
         return False
@@ -5255,9 +5249,9 @@ struct LocalChanges(Movable):
         """Name of the checked-out branch as the branch list reports it,
         or ``HEAD`` when nothing is tagged current (detached HEAD, or a
         list we haven't fetched yet). Only used for overlay wording."""
-        for i in range(len(self.branches)):
-            if self.branches[i].is_current:
-                return self.branches[i].name.copy()
+        for ref branch in self.branches:
+            if branch.is_current:
+                return branch.name.copy()
         return String("HEAD")
 
     def _confirm_merge_commit(mut self):
@@ -6253,9 +6247,9 @@ struct LocalChanges(Movable):
             self._submit_reword()
         elif ov == _OVERLAY_REMOTE_PICK:
             try:
-                var i = Int(text)
-                if i >= 0 and i < len(self._remotes):
-                    self._remote_sel = i
+                var remote_index = Int(text)
+                if remote_index >= 0 and remote_index < len(self._remotes):
+                    self._remote_sel = remote_index
                     self._push_to_selected_remote()
             except:
                 pass

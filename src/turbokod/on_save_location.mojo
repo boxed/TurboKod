@@ -59,51 +59,51 @@ def _rest(line: String, p: Int) -> String:
     """``line[p:]`` without the ``:`` / whitespace that separates a
     location from its message."""
     var bytes = line.as_bytes()
-    var i = p
-    while i < len(bytes) and (bytes[i] == 0x3A or bytes[i] == 0x20
-                              or bytes[i] == 0x09):
-        i += 1
+    var offset = p
+    while offset < len(bytes) and (bytes[offset] == 0x3A or bytes[offset] == 0x20
+                              or bytes[offset] == 0x09):
+        offset += 1
     var j = len(bytes)
-    while j > i and (bytes[j - 1] == 0x20 or bytes[j - 1] == 0x0D):
+    while j > offset and (bytes[j - 1] == 0x20 or bytes[j - 1] == 0x0D):
         j -= 1
-    return String(line[byte=i:j])
+    return String(line[byte=offset:j])
 
 
 def _line_col_after(bytes: Span[UInt8, _], start: Int) -> Tuple[Int, Int, Int]:
     """The first ``LINE:COL`` at or after ``start`` that follows a space
     or ``(``, as ``(line, col, end)``; line is -1 when there's none."""
-    var i = start
-    while i < len(bytes):
-        if is_ascii_digit(bytes[i]) and i > 0 \
-                and (bytes[i - 1] == 0x20 or bytes[i - 1] == 0x28):
-            var p = i
+    var offset = start
+    while offset < len(bytes):
+        if is_ascii_digit(bytes[offset]) and offset > 0 \
+                and (bytes[offset - 1] == 0x20 or bytes[offset - 1] == 0x28):
+            var p = offset
             var ln = scan_decimal(bytes, p)
             if p < len(bytes) and bytes[p] == 0x3A:
                 p += 1
                 var col = scan_decimal(bytes, p)
                 if col >= 0:
                     return (ln, col, p)
-            i = p
+            offset = p
             continue
-        i += 1
+        offset += 1
     return (-1, 0, 0)
 
 
 def _locate_in_line(line: String, saved_path: String) -> OnSaveLocation:
     var bytes = line.as_bytes()
     var n = len(bytes)
-    var i = 0
-    while i < n:
-        if not _is_path_byte(bytes[i]):
-            i += 1
+    var offset = 0
+    while offset < n:
+        if not _is_path_byte(bytes[offset]):
+            offset += 1
             continue
-        var tok_start = i
-        while i < n and _is_path_byte(bytes[i]):
-            i += 1
-        var token = String(line[byte=tok_start:i])
+        var tok_start = offset
+        while offset < n and _is_path_byte(bytes[offset]):
+            offset += 1
+        var token = String(line[byte=tok_start:offset])
         if not _matches_saved(token, saved_path):
             continue
-        var p = i
+        var p = offset
         # path:LINE[:COL]
         if p < n and bytes[p] == 0x3A:
             p += 1
@@ -114,7 +114,7 @@ def _locate_in_line(line: String, saved_path: String) -> OnSaveLocation:
                     p += 1
                     col = scan_decimal(bytes, p)
                 return OnSaveLocation(ln, col, _rest(line, p))
-        p = i
+        p = offset
         # path(LINE[,COL])
         if p < n and bytes[p] == 0x28:
             p += 1
@@ -129,7 +129,7 @@ def _locate_in_line(line: String, saved_path: String) -> OnSaveLocation:
                 return OnSaveLocation(ln, col, _rest(line, p))
         # File "path", line LINE — a traceback frame; what follows is
         # the function name, so the message is left to the caller.
-        p = i
+        p = offset
         if p < n and (bytes[p] == 0x22 or bytes[p] == 0x27):
             p += 1
         if line[byte=p:].startswith(", line "):
@@ -138,7 +138,7 @@ def _locate_in_line(line: String, saved_path: String) -> OnSaveLocation:
             if ln > 0:
                 return OnSaveLocation(ln, 0, String(""))
         # path ... LINE:COL (black, prettier)
-        var lc = _line_col_after(bytes, i)
+        var lc = _line_col_after(bytes, offset)
         if lc[0] > 0:
             return OnSaveLocation(lc[0], lc[1], _rest(line, lc[2]))
     return OnSaveLocation(0, 0, String(""))

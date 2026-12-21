@@ -249,10 +249,10 @@ struct Canvas(Copyable, Movable):
 
     def scale_of(self, slot: UInt8) -> Tuple[Int, Int]:
         """Area ``slot``'s cell size, in thousandths of this canvas's."""
-        var i = 2 * Int(slot)
-        if i < 0 or i + 1 >= len(self.area_scale):
+        var area_index = 2 * Int(slot)
+        if area_index < 0 or area_index + 1 >= len(self.area_scale):
             return (SCALE_ONE, SCALE_ONE)
-        return (self.area_scale[i], self.area_scale[i + 1])
+        return (self.area_scale[area_index], self.area_scale[area_index + 1])
 
     def sub_grid_size(self, slot: UInt8, rect: Rect) -> Tuple[Int, Int]:
         """How many of area ``slot``'s cells fit in ``rect``: its own
@@ -268,8 +268,8 @@ struct Canvas(Copyable, Movable):
         until something paints over them."""
         var sc = self.scale_of(slot)
         # The grid's host chrome, from its cells into this canvas's.
-        for i in range(len(grid.host_items)):
-            var it = grid.host_items[i].copy()
+        for ref host_item in grid.host_items:
+            var it = host_item.copy()
             it.x = rect.a.x * SCALE_ONE + it.x * sc[0] // SCALE_ONE
             it.y = rect.a.y * SCALE_ONE + it.y * sc[1] // SCALE_ONE
             it.w = it.w * sc[0] // SCALE_ONE
@@ -342,8 +342,8 @@ struct Canvas(Copyable, Movable):
 
     def clear(mut self, attr: Attr = default_attr()):
         var blank = Cell(String(" "), attr, 1, self.font)
-        for i in range(len(self.cells)):
-            self.cells[i] = blank
+        for cell_index in range(len(self.cells)):
+            self.cells[cell_index] = blank
         self.sub_grids = List[SubGrid]()
 
     def fill(mut self, rect: Rect, glyph: String, attr: Attr):
@@ -416,9 +416,9 @@ struct Canvas(Copyable, Movable):
             limit = max_x
         var bytes = text.as_bytes()
         var n = len(bytes)
-        var i = 0
-        while i < n and x < limit:
-            var b = Int(bytes[i])
+        var offset = 0
+        while offset < n and x < limit:
+            var b = Int(bytes[offset])
             if b == 0x09:    # TAB → fill spaces to next tab stop
                 var stop = x + TAB_WIDTH - ((x - tab_base) % TAB_WIDTH)
                 if stop > limit: stop = limit
@@ -429,7 +429,7 @@ struct Canvas(Copyable, Movable):
                         )
                     x += 1
                     advanced += 1
-                i += 1
+                offset += 1
                 continue
             var glyph: String
             var seq_len = utf8_codepoint_size(b)
@@ -445,14 +445,14 @@ struct Canvas(Copyable, Movable):
                     glyph = _control_picture_glyph(b)
                 else:
                     glyph = chr(b)
-            elif seq_len > 1 and i + seq_len <= n:
-                glyph = String(StringSpan(unsafe_from_utf8=bytes[i:i+seq_len]))
+            elif seq_len > 1 and offset + seq_len <= n:
+                glyph = String(StringSpan(unsafe_from_utf8=bytes[offset:offset+seq_len]))
             else:
                 # Stray continuation or truncated tail — show ``?``
                 # rather than losing the column to silence.
                 glyph = String("?")
                 seq_len = 1
-            var w = char_width(codepoint_at(text, i)[0])
+            var w = char_width(codepoint_at(text, offset)[0])
             if w == 2:
                 # A wide glyph needs two cells. If the second would fall
                 # past the limit, stop instead of painting a half glyph
@@ -477,7 +477,7 @@ struct Canvas(Copyable, Movable):
                     self.cells[self._index(x, y)] = Cell(glyph, attr, 1, self.font)
                 x += 1
                 advanced += 1
-            i += seq_len
+            offset += seq_len
         return advanced
 
     def set_attr(mut self, x: Int, y: Int, attr: Attr):
@@ -579,10 +579,10 @@ struct Canvas(Copyable, Movable):
         var rows = len(lines)
         if rows > inner.height():
             rows = inner.height()
-        for i in range(rows):
+        for line_index in range(rows):
             _ = self.put_text(
-                Point(inner.a.x, inner.a.y + i),
-                lines[i], attr, inner.b.x,
+                Point(inner.a.x, inner.a.y + line_index),
+                lines[line_index], attr, inner.b.x,
             )
         return rows
 
@@ -684,22 +684,22 @@ def wrap_to_width(text: String, width: Int) -> List[String]:
     # (\r, \t) is folded to a regular space so wrap-break logic and
     # the canvas writer both treat it as plain whitespace.
     var cps = List[String]()
-    var i = 0
-    while i < n:
-        var b = Int(bytes[i])
+    var offset = 0
+    while offset < n:
+        var b = Int(bytes[offset])
         if b == 0x0A:
             cps.append(String("\n"))
-            i += 1
+            offset += 1
             continue
         if b == 0x0D or b == 0x09:
             cps.append(String(" "))
-            i += 1
+            offset += 1
             continue
         var seq_len = utf8_codepoint_size(b)
-        if i + seq_len > n:
-            seq_len = n - i
-        cps.append(String(StringSpan(unsafe_from_utf8=bytes[i:i+seq_len])))
-        i += seq_len
+        if offset + seq_len > n:
+            seq_len = n - offset
+        cps.append(String(StringSpan(unsafe_from_utf8=bytes[offset:offset+seq_len])))
+        offset += seq_len
     var nc = len(cps)
     var pos = 0
     while pos < nc:
@@ -851,24 +851,24 @@ def utf8_cell_map(text: String, mut out: List[Int]) -> Int:
     var bytes = text.as_bytes()
     var n = len(bytes)
     var cell = 0
-    var i = 0
-    while i < n:
-        var b = Int(bytes[i])
+    var offset = 0
+    while offset < n:
+        var b = Int(bytes[offset])
         if b == 0x09:
             out.append(cell)
             cell += TAB_WIDTH - (cell % TAB_WIDTH)
-            i += 1
+            offset += 1
             continue
         if b < 0x80:  # ASCII is one cell: skip decoding (long lines)
             out.append(cell)
             cell += 1
-            i += 1
+            offset += 1
             continue
         var seq_len = utf8_codepoint_size(b)
-        if i + seq_len > n:
-            seq_len = n - i
+        if offset + seq_len > n:
+            seq_len = n - offset
         for _ in range(seq_len):
             out.append(cell)
-        cell += char_width(codepoint_at(text, i)[0])
-        i += seq_len
+        cell += char_width(codepoint_at(text, offset)[0])
+        offset += seq_len
     return cell

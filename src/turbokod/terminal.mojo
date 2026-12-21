@@ -281,8 +281,8 @@ struct Terminal:
         if tcgetattr(STDIN_FD, self._orig_termios) != 0:
             raise Error("tcgetattr failed — stdin is not a TTY")
         var raw = alloc_zero_buffer(TERMIOS_SIZE)
-        for i in range(TERMIOS_SIZE):
-            raw[i] = self._orig_termios[i]
+        for offset in range(TERMIOS_SIZE):
+            raw[offset] = self._orig_termios[offset]
         cfmakeraw(raw)
         if tcsetattr(STDIN_FD, TCSANOW, raw) != 0:
             raise Error("tcsetattr failed")
@@ -509,16 +509,16 @@ struct Terminal:
         # space-separated decimal byte values (ESC=27, '[' = 91, etc.).
         if tracing:
             var dump = String("    poll_event:read_bytes ")
-            for i in range(n):
-                dump += String(Int(self._read_buf[i]))
+            for offset in range(n):
+                dump += String(Int(self._read_buf[offset]))
                 dump += String(" ")
             dump += String("\n")
             self._trace(dump)
         var combined = List[UInt8]()
-        for i in range(len(self._pending)):
-            combined.append(self._pending[i])
-        for i in range(n):
-            combined.append(self._read_buf[i])
+        for ref pending_item in self._pending:
+            combined.append(pending_item)
+        for offset in range(n):
+            combined.append(self._read_buf[offset])
         self._pending = List[UInt8]()
         var total = len(combined)
         if tracing:
@@ -547,8 +547,8 @@ struct Terminal:
                     + String("\n"),
                 )
             if consumed <= 0:
-                for i in range(pos, total):
-                    self._pending.append(combined[i])
+                for offset in range(pos, total):
+                    self._pending.append(combined[offset])
                 break
             if parsed[0].kind != EVENT_NONE:
                 var ev = parsed[0]
@@ -881,11 +881,11 @@ def _parse_csi(data: String) -> Tuple[Event, Int]:
     # the parameter span (intermediates, private markers we don't speak)
     # means we drop the sequence — but we drop it whole, never piecemeal.
     var params = List[Int]()
-    var i = 2
+    var offset = 2
     var cur = 0
     var has_digit = False
-    while i < end:
-        var b = bytes[i]
+    while offset < end:
+        var b = bytes[offset]
         if b >= 0x30 and b <= 0x39:
             cur = cur * 10 + Int(b) - 0x30
             has_digit = True
@@ -895,7 +895,7 @@ def _parse_csi(data: String) -> Tuple[Event, Int]:
             has_digit = False
         else:
             return (Event(), consumed)
-        i += 1
+        offset += 1
     if has_digit:
         params.append(cur)
 
@@ -989,27 +989,27 @@ def _parse_sgr_mouse(data: String) -> Tuple[Event, Int]:
     would make every quit-on-Esc app randomly exit during fast scrolling.
     """
     var bytes = data.as_bytes()
-    var i = 3  # past `ESC [ <`
+    var offset = 3  # past `ESC [ <`
     var nums = List[Int]()
     var cur = 0
     var has_digit = False
-    while i < len(bytes):
-        var b = bytes[i]
+    while offset < len(bytes):
+        var b = bytes[offset]
         if b >= 0x30 and b <= 0x39:
             cur = cur * 10 + Int(b) - 0x30
             has_digit = True
-            i += 1
+            offset += 1
         elif b == 0x3B:  # ';'
             nums.append(cur)
             cur = 0
             has_digit = False
-            i += 1
+            offset += 1
         elif b == 0x4D or b == 0x6D:  # 'M' (press/drag) or 'm' (release)
             if has_digit:
                 nums.append(cur)
             if len(nums) < 3:
                 # Malformed (terminator before three numbers) — drop silently.
-                return (Event(), i + 1)
+                return (Event(), offset + 1)
             var raw = nums[0]
             var x = nums[1] - 1
             var y = nums[2] - 1
@@ -1038,11 +1038,11 @@ def _parse_sgr_mouse(data: String) -> Tuple[Event, Int]:
                 else:         button = MOUSE_BUTTON_NONE  # 1003 hover
             return (
                 Event.mouse_event(Point(x, y), button, pressed, motion, mods),
-                i + 1,
+                offset + 1,
             )
         else:
             # Unrecognized byte mid-sequence — drop silently.
-            return (Event(), i + 1)
+            return (Event(), offset + 1)
     # Ran off the end — partial sequence (split read). Defer to caller.
     return (Event(), 0)
 
@@ -1068,24 +1068,24 @@ def _parse_osc(data: String) -> Tuple[Event, Int]:
         return (Event(), 0)
     # Scan from index 2 for BEL or ESC \\ (the two ECMA-48 string
     # terminators OSC accepts).
-    var i = 2
+    var offset = 2
     var term_len = 0
-    while i < n:
-        var b = bytes[i]
+    while offset < n:
+        var b = bytes[offset]
         if b == 0x07:                        # BEL
             term_len = 1
             break
-        if b == 0x1B and i + 1 < n and bytes[i + 1] == 0x5C:  # ESC \\
+        if b == 0x1B and offset + 1 < n and bytes[offset + 1] == 0x5C:  # ESC \\
             term_len = 2
             break
-        i += 1
+        offset += 1
     if term_len == 0:
         # Either we hit a bare ESC at the end (could be the start of ST,
         # tail not yet read) or no terminator yet — defer.
         return (Event(), 0)
-    var consumed = i + term_len
+    var consumed = offset + term_len
     var body_start = 2
-    var body_end = i
+    var body_end = offset
     # Recognize ``Ps;__mvc_open:<path>``. ``Ps`` is decimal digits ended
     # by ``;``; we don't actually care which OSC code the host picked
     # (we tolerate 2 / 0 / 9 / private codes equally), only that the

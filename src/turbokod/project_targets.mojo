@@ -117,9 +117,9 @@ struct ProjectTargets(Movable):
         return Optional[RunTarget](self.targets[self.active].copy())
 
     def set_active_by_name(mut self, name: String) -> Bool:
-        for i in range(len(self.targets)):
-            if self.targets[i].name == name:
-                self.active = i
+        for target_index in range(len(self.targets)):
+            if self.targets[target_index].name == name:
+                self.active = target_index
                 return True
         return False
 
@@ -192,14 +192,14 @@ def split_env_field(text: String) -> List[String]:
     var b = text.as_bytes()
     var n = len(b)
     var start = 0
-    var i = 0
-    while i <= n:
-        if i == n or b[i] == 0x3B:    # ';'
-            var entry = String(StringSpan(unsafe_from_utf8=b[start:i]).strip())
+    var offset = 0
+    while offset <= n:
+        if offset == n or b[offset] == 0x3B:    # ';'
+            var entry = String(StringSpan(unsafe_from_utf8=b[start:offset]).strip())
             if len(entry.as_bytes()) > 0:
                 out.append(entry^)
-            start = i + 1
-        i += 1
+            start = offset + 1
+        offset += 1
     return out^
 
 
@@ -215,11 +215,11 @@ def split_env_entry(entry: String) -> Tuple[String, String]:
     transport wants a key/value object (DAP ``launch.env``) rather than
     the ``KEY=VALUE`` strings the shell spawn path exports directly."""
     var b = entry.as_bytes()
-    for i in range(len(b)):
-        if b[i] == 0x3D:    # '='
+    for offset in range(len(b)):
+        if b[offset] == 0x3D:    # '='
             return (
-                String(StringSpan(unsafe_from_utf8=b[0:i])),
-                String(StringSpan(unsafe_from_utf8=b[i + 1:len(b)])),
+                String(StringSpan(unsafe_from_utf8=b[0:offset])),
+                String(StringSpan(unsafe_from_utf8=b[offset + 1:len(b)])),
             )
     return (entry, String(""))
 
@@ -238,8 +238,8 @@ def load_project_targets(project_root: String) -> ProjectTargets:
     if not arr_v or not arr_v.value().is_array():
         return out^
     var arr = arr_v.value().copy()
-    for i in range(arr.array_len()):
-        var t = _parse_target(arr.array_at(i))
+    for ref element in arr.arr_v:
+        var t = _parse_target(element)
         if len(t.name.as_bytes()) == 0:
             continue
         out.targets.append(t^)
@@ -290,8 +290,8 @@ def write_all_targets(
     var root = json_object()
     root.put(String("active"), json_str(active_name))
     var arr = json_array()
-    for i in range(len(targets.targets)):
-        arr.append(_encode_target(targets.targets[i]))
+    for ref target in targets.targets:
+        arr.append(_encode_target(target))
     root.put(String("targets"), arr)
     return write_project_config_json(project_root, TARGETS_FILE, root)
 
@@ -416,16 +416,15 @@ def detect_project_language(project_root: String) -> String:
     py_markers.append(String("pyproject.toml"))
     py_markers.append(String("setup.py"))
     py_markers.append(String("setup.cfg"))
-    for i in range(len(py_markers)):
-        var info = stat_file(join_path(project_root, py_markers[i]))
+    for ref py_marker in py_markers:
+        var info = stat_file(join_path(project_root, py_marker))
         if info.is_file():
             return String("python")
     # Fall back to a top-level ``*.py`` scan. Skip into subdirs would
     # let a single vendored Python tool flip a non-Python project to
     # "python", so we look only at the root.
     var entries = list_directory(project_root)
-    for i in range(len(entries)):
-        var name = entries[i]
+    for ref name in entries:
         if name == String(".") or name == String(".."):
             continue
         if name.endswith(String(".py")):
@@ -439,13 +438,13 @@ def _split_lines(s: String) -> List[String]:
     var n = len(b)
     var out = List[String]()
     var start = 0
-    for i in range(n):
-        if Int(b[i]) == 0x0A:
-            var end = i
+    for offset in range(n):
+        if Int(b[offset]) == 0x0A:
+            var end = offset
             if end > start and Int(b[end - 1]) == 0x0D:
                 end -= 1
             out.append(String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=b.unsafe_ptr().unsafe_offset(start), length=end - start))))
-            start = i + 1
+            start = offset + 1
     if start < n:
         out.append(String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=b.unsafe_ptr().unsafe_offset(start), length=n - start))))
     return out^
@@ -461,9 +460,9 @@ def _key_before_sep(line: String) -> Tuple[String, Int]:
     """Find the first ``=`` or ``:`` in ``line``. Returns the stripped key
     before it and the separator's byte index, or ``("", -1)`` if none."""
     var b = line.as_bytes()
-    for i in range(len(b)):
-        if Int(b[i]) == 0x3D or Int(b[i]) == 0x3A:  # '=' or ':'
-            return (String(StringSpan(unsafe_from_utf8=b[0:i]).strip()), i)
+    for offset in range(len(b)):
+        if Int(b[offset]) == 0x3D or Int(b[offset]) == 0x3A:  # '=' or ':'
+            return (String(StringSpan(unsafe_from_utf8=b[0:offset]).strip()), offset)
     return (String(""), -1)
 
 
@@ -520,18 +519,18 @@ def _toml_quoted_tokens(s: String) -> List[String]:
     var b = s.as_bytes()
     var n = len(b)
     var out = List[String]()
-    var i = 0
-    while i < n:
-        var c = Int(b[i])
+    var offset = 0
+    while offset < n:
+        var c = Int(b[offset])
         if c == 0x22 or c == 0x27:  # opening quote
-            var j = i + 1
+            var j = offset + 1
             while j < n and Int(b[j]) != c:
                 j += 1
             if j < n:
-                out.append(String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=b.unsafe_ptr().unsafe_offset(i).unsafe_offset(1), length=j - i - 1))))
-                i = j + 1
+                out.append(String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=b.unsafe_ptr().unsafe_offset(offset).unsafe_offset(1), length=j - offset - 1))))
+                offset = j + 1
                 continue
-        i += 1
+        offset += 1
     return out^
 
 
@@ -541,18 +540,18 @@ def _toml_array_closed(s: String) -> Bool:
     so a glob like ``'test_[ab].py'`` doesn't read as a premature close."""
     var b = s.as_bytes()
     var n = len(b)
-    var i = 0
-    while i < n:
-        var c = Int(b[i])
+    var offset = 0
+    while offset < n:
+        var c = Int(b[offset])
         if c == 0x22 or c == 0x27:  # skip over a quoted string
-            var j = i + 1
+            var j = offset + 1
             while j < n and Int(b[j]) != c:
                 j += 1
-            i = j + 1
+            offset = j + 1
             continue
         if c == 0x5D:  # ']'
             return True
-        i += 1
+        offset += 1
     return False
 
 
@@ -688,9 +687,9 @@ def python_venv_dir(project_root: String) -> String:
     var conda_env = getenv_value(String("CONDA_PREFIX"))
     if len(conda_env.as_bytes()) > 0:
         dirs.append(conda_env)
-    for i in range(len(dirs)):
-        var py = join_path(dirs[i], String("bin/python"))
+    for ref dir in dirs:
+        var py = join_path(dir, String("bin/python"))
         var info = stat_file(py)
         if info.is_file():
-            return dirs[i]
+            return dir
     return String("")

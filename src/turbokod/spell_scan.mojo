@@ -130,11 +130,11 @@ def spell_scan_files(root: String) -> List[String]:
     flagged there. The sniff in ``_load_lines`` covers the rest."""
     var files = walk_project_files(root)
     var out = List[String]()
-    for i in range(len(files)):
-        if _is_translation_catalog(files[i]):
+    for ref file in files:
+        if _is_translation_catalog(file):
             continue
-        if not _in_binary_path(files[i], len(root.as_bytes())):
-            out.append(files[i])
+        if not _in_binary_path(file, len(root.as_bytes())):
+            out.append(file)
     return out^
 
 
@@ -149,13 +149,13 @@ def _in_binary_path(path: String, root_len: Int) -> Bool:
     ``Design.pxd/data/…`` — has a binary file extension."""
     var b = path.as_bytes()
     var seg = min(root_len, len(b))
-    for i in range(len(b) + 1):
-        if i == len(b) or b[i] == 0x2F:
-            if i > seg and _is_binary_name(
-                String(StringSpan(unsafe_from_utf8=b[seg:i])),
+    for offset in range(len(b) + 1):
+        if offset == len(b) or b[offset] == 0x2F:
+            if offset > seg and _is_binary_name(
+                String(StringSpan(unsafe_from_utf8=b[seg:offset])),
             ):
                 return True
-            seg = i + 1
+            seg = offset + 1
     return False
 
 
@@ -197,8 +197,8 @@ def _load_lines(path: String) -> Optional[List[String]]:
     if looks_binary(b, 8192):
         return Optional[List[String]]()
     var lines = split_lines_no_trailing(text)
-    for i in range(len(lines)):
-        if len(lines[i].as_bytes()) > SPELL_SCAN_MAX_LINE_BYTES:
+    for ref line in lines:
+        if len(line.as_bytes()) > SPELL_SCAN_MAX_LINE_BYTES:
             return Optional[List[String]]()
     return Optional[List[String]](lines^)
 
@@ -248,13 +248,13 @@ struct ProjectSpellScan(Movable):
         bytes, so the bar moves in step with the work rather than
         crawling through the big files and then jumping."""
         var sizes = List[Int](capacity=len(files))
-        for i in range(len(files)):
-            var info = stat_file(files[i])
+        for ref file in files:
+            var info = stat_file(file)
             sizes.append(Int(info.size) if info.ok else 0)
         _sort_by_size_desc(files, sizes)
         self.bytes_total = 0
-        for i in range(len(sizes)):
-            self.bytes_total += sizes[i]
+        for ref size in sizes:
+            self.bytes_total += size
         self.bytes_done = 0
         self.files = files^
         self.sizes = sizes^
@@ -264,8 +264,8 @@ struct ProjectSpellScan(Movable):
         self.words = List[SpellScanWord]()
         self.occurrences = List[List[SpellOccurrence]]()
         self.version += 1
-        for i in range(len(self._buckets)):
-            self._buckets[i] = List[Int]()
+        for bucket_index in range(len(self._buckets)):
+            self._buckets[bucket_index] = List[Int]()
 
     def clear(mut self):
         """Stop and drop the result — every project path, word and
@@ -277,8 +277,8 @@ struct ProjectSpellScan(Movable):
         self.words = List[SpellScanWord]()
         self.occurrences = List[List[SpellOccurrence]]()
         self.version += 1
-        for i in range(len(self._buckets)):
-            self._buckets[i] = List[Int]()
+        for bucket_index in range(len(self._buckets)):
+            self._buckets[bucket_index] = List[Int]()
 
     def progress(self) -> Float64:
         """Fraction of the project's bytes finished, 0..1."""
@@ -306,13 +306,13 @@ struct ProjectSpellScan(Movable):
                 continue
             ref ls = lines.value()
             var spans = misspelled_spans(ls, speller)
-            for i in range(len(spans)):
-                var lb = ls[spans[i][0]].as_bytes()
+            for ref span in spans:
+                var lb = ls[span[0]].as_bytes()
                 self._record(
                     String(StringSpan(
-                        unsafe_from_utf8=lb[spans[i][1]:spans[i][2]],
+                        unsafe_from_utf8=lb[span[1]:span[2]],
                     )),
-                    path, spans[i][0], spans[i][1],
+                    path, span[0], span[1],
                 )
             self.files_checked += 1
             if monotonic_ms() >= deadline:
@@ -331,24 +331,24 @@ struct ProjectSpellScan(Movable):
             gone[keys[k]] = True
         var kept = List[SpellScanWord]()
         var kept_occ = List[List[SpellOccurrence]]()
-        for i in range(len(self.words)):
-            if self.words[i].key not in gone:
-                kept.append(self.words[i])
-                kept_occ.append(self.occurrences[i].copy())
+        for word_index in range(len(self.words)):
+            if self.words[word_index].key not in gone:
+                kept.append(self.words[word_index])
+                kept_occ.append(self.occurrences[word_index].copy())
         self.words = kept^
         self.occurrences = kept_occ^
-        for i in range(len(self._buckets)):
-            self._buckets[i] = List[Int]()
-        for i in range(len(self.words)):
-            self._buckets[_bucket(self.words[i].key)].append(i)
+        for bucket_index in range(len(self._buckets)):
+            self._buckets[bucket_index] = List[Int]()
+        for word_index in range(len(self.words)):
+            self._buckets[_bucket(self.words[word_index].key)].append(word_index)
         self.version += 1
 
     def _record(mut self, word: String, path: String, row: Int, col: Int):
         var shown = _grouping_word(word)
         var key = spell_key(shown)
         var b = _bucket(key)
-        for i in range(len(self._buckets[b])):
-            var idx = self._buckets[b][i]
+        for ref bucket in self._buckets[b]:
+            var idx = bucket
             if self.words[idx].key == key:
                 self.words[idx].count += 1
                 self.version += 1

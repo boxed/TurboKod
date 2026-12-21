@@ -103,16 +103,16 @@ def stack_eq(a: List[Frame], b: List[Frame]) -> Bool:
     """
     if len(a) != len(b):
         return False
-    for i in range(len(a)):
-        if not frame_eq(a[i], b[i]):
+    for frame_index in range(len(a)):
+        if not frame_eq(a[frame_index], b[frame_index]):
             return False
     return True
 
 
 def copy_stack(s: List[Frame]) -> List[Frame]:
     var out = List[Frame]()
-    for i in range(len(s)):
-        out.append(s[i])
+    for ref frame in s:
+        out.append(frame)
     return out^
 
 
@@ -128,8 +128,8 @@ struct StackTable(Copyable, Movable):
 
     def __copyinit__(mut self, copy: Self):
         self.stacks = List[List[Frame]]()
-        for i in range(len(copy.stacks)):
-            self.stacks.append(copy_stack(copy.stacks[i]))
+        for ref stack in copy.stacks:
+            self.stacks.append(copy_stack(stack))
 
     def intern(mut self, stack: List[Frame], hint: Int) -> Int:
         """The index of ``stack``, added if new. ``hint`` is the previous
@@ -137,9 +137,9 @@ struct StackTable(Copyable, Movable):
         if hint >= 0 and hint < len(self.stacks) \
                 and stack_eq(stack, self.stacks[hint]):
             return hint
-        for i in range(len(self.stacks)):
-            if stack_eq(stack, self.stacks[i]):
-                return i
+        for stack_index in range(len(self.stacks)):
+            if stack_eq(stack, self.stacks[stack_index]):
+                return stack_index
         self.stacks.append(copy_stack(stack))
         return len(self.stacks) - 1
 
@@ -178,9 +178,9 @@ struct _CandidateMemo(Movable):
     def slot(mut self, grammar: Grammar, top_pattern: Int) -> Int:
         """Index in ``lists`` of the candidates under ``top_pattern``
         (-1: the empty stack), built on first use."""
-        for i in range(len(self.tops)):
-            if self.tops[i] == top_pattern:
-                return i
+        for top_index in range(len(self.tops)):
+            if self.tops[top_index] == top_pattern:
+                return top_index
         self.tops.append(top_pattern)
         self.lists.append(_candidates_under(grammar, top_pattern))
         return len(self.tops) - 1
@@ -319,8 +319,8 @@ def _tokenize_line(
             dyn_keys, dyn_regexes,
         )
     finally:
-        for i in range(len(dyn_regexes)):
-            dyn_regexes[i].release()
+        for ref dyn_regex in dyn_regexes:
+            dyn_regex.release()
 
 
 def _tokenize_line_scan(
@@ -696,21 +696,21 @@ def _tokenize_line_scan(
         var op_attr = highlight_operator_attr()
         var comment_fg = highlight_comment_attr().fg
         var string_fg = highlight_string_attr().fg
-        for i in range(n):
-            var c = Int(line_bytes[i])
+        for offset in range(n):
+            var c = Int(line_bytes[offset])
             if c != 0x28 and c != 0x29 and c != 0x5B and c != 0x5D \
                     and c != 0x7B and c != 0x7D:
                 continue
             var covered = False
             for k in range(hl_start, len(out)):
                 var h = out[k]
-                if h.col_start <= i and i < h.col_end:
+                if h.col_start <= offset and offset < h.col_end:
                     var f = h.attr.fg
                     if f == comment_fg or f == string_fg or f == op_attr.fg:
                         covered = True
                         break
             if not covered:
-                out.append(Highlight(row, i, i + 1, op_attr))
+                out.append(Highlight(row, offset, offset + 1, op_attr))
 
     # No release here: ``_tokenize_line`` owns ``dyn_regexes`` and frees
     # them in a ``finally``, so a raise on any path above still hands
@@ -929,17 +929,17 @@ def _unpack_groups(packed: String) -> List[String]:
     """Inverse of ``_pack_groups``."""
     var out = List[String]()
     var b = packed.as_bytes()
-    var i = 0
-    while i < len(b):
+    var offset = 0
+    while offset < len(b):
         var num = 0
-        while i < len(b) and Int(b[i]) >= 0x30 and Int(b[i]) <= 0x39:
-            num = num * 10 + (Int(b[i]) - 0x30)
-            i += 1
-        if i >= len(b) or Int(b[i]) != 0x3A:  # ':'
+        while offset < len(b) and Int(b[offset]) >= 0x30 and Int(b[offset]) <= 0x39:
+            num = num * 10 + (Int(b[offset]) - 0x30)
+            offset += 1
+        if offset >= len(b) or Int(b[offset]) != 0x3A:  # ':'
             break
-        i += 1  # skip ':'
-        out.append(byte_slice(packed, i, i + num))
-        i += num
+        offset += 1  # skip ':'
+        out.append(byte_slice(packed, offset, offset + num))
+        offset += num
     return out^
 
 
@@ -969,25 +969,25 @@ def _substitute_backrefs(src: String, groups: List[String]) -> String:
     same as TextMate, where an absent capture contributes nothing."""
     var b = src.as_bytes()
     var out = List[UInt8]()
-    var i = 0
-    while i < len(b):
-        var c = Int(b[i])
-        if c == 0x5C and i + 1 < len(b):
-            var d = Int(b[i + 1])
+    var offset = 0
+    while offset < len(b):
+        var c = Int(b[offset])
+        if c == 0x5C and offset + 1 < len(b):
+            var d = Int(b[offset + 1])
             if d >= 0x31 and d <= 0x39:  # '1'..'9'
                 var gi = d - 0x30
                 if gi < len(groups):
                     out.extend(regex_escape_literal(groups[gi]).as_bytes())
                 # else: out of range → empty substitution
-                i += 2
+                offset += 2
                 continue
             # Any other escape (incl. "\\") passes through verbatim.
-            out.append(b[i])
-            out.append(b[i + 1])
-            i += 2
+            out.append(b[offset])
+            out.append(b[offset + 1])
+            offset += 2
             continue
-        out.append(b[i])
-        i += 1
+        out.append(b[offset])
+        offset += 1
     return String(StringSpan(unsafe_from_utf8=Span(out)))
 
 
@@ -1175,8 +1175,8 @@ def _has_prefix(sb: Span[UInt8, _], lit: StaticString) -> Bool:
     var pb = lit.as_bytes()
     if len(pb) > len(sb):
         return False
-    for i in range(len(pb)):
-        if sb[i] != pb[i]:
+    for offset in range(len(pb)):
+        if sb[offset] != pb[offset]:
             return False
     return True
 

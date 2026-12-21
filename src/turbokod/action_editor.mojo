@@ -68,8 +68,8 @@ struct ActionEditor(Movable, UIDialog):
         action never silently changes its language."""
         var out = action_language_options()
         var known = False
-        for i in range(len(out)):
-            if out[i] == self.language_id:
+        for choice_index in range(len(out)):
+            if out[choice_index] == self.language_id:
                 known = True
         if not known:
             out.append(self.language_id)
@@ -79,10 +79,10 @@ struct ActionEditor(Movable, UIDialog):
         var langs = self.language_options()
         var shown = List[String]()
         var sel = 0
-        for i in range(len(langs)):
-            shown.append(langs[i] if len(langs[i].as_bytes()) > 0 else String("(any)"))
-            if langs[i] == self.language_id:
-                sel = i
+        for language_index in range(len(langs)):
+            shown.append(langs[language_index] if len(langs[language_index].as_bytes()) > 0 else String("(any)"))
+            if langs[language_index] == self.language_id:
+                sel = language_index
         var rows = List[UINode]()
         rows.append(ui_row(String("Language"), ui_choice(String("language"), shown^, sel)))
         rows.append(ui_row(String("Program"), ui_path(String("program"), self.program)))
@@ -108,9 +108,9 @@ struct ActionEditor(Movable, UIDialog):
     def ui_set(mut self, key: String, value: String):
         if key == String("language"):
             var langs = self.language_options()
-            var i = ui_int(value)
-            if i >= 0 and i < len(langs):
-                self.language_id = langs[i]
+            var language_index = ui_int(value)
+            if language_index >= 0 and language_index < len(langs):
+                self.language_id = langs[language_index]
         elif key == String("program"):
             self.program = value
         elif key == String("args"):
@@ -132,8 +132,8 @@ def action_language_options() -> List[String]:
     var options = List[String]()
     options.append(String(""))
     var specs = built_in_servers()
-    for i in range(len(specs)):
-        options.append(specs[i].language_id)
+    for ref spec in specs:
+        options.append(spec.language_id)
     if len(specs) == 0:
         for name in [
             "python", "rust", "typescript", "javascript", "go", "c", "cpp",

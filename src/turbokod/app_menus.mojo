@@ -371,18 +371,18 @@ def refresh_menu_visibility(mut d: Desktop):
     d.menu_bar.set_visible_by_label(String("Git"), git_visible)
     if not d.menu_bar.is_open():
         var has_extras = d.focused_editor_has_extra_carets()
-        for i in range(len(d.menu_bar.menus)):
-            if d.menu_bar.menus[i].label == String("Edit"):
+        for ref menu in d.menu_bar.menus:
+            if menu.label == String("Edit"):
                 # Only rebuild when the Fill item's presence actually
                 # changes. Swapping in fresh items every tick would drop
                 # the shortcut text ``_refresh_shortcuts`` stamped on the
                 # previous pass — and that stamper short-circuits when the
                 # action set is unchanged, so it never re-applies them.
                 var has_fill = False
-                for it in range(len(d.menu_bar.menus[i].items)):
-                    if d.menu_bar.menus[i].items[it].action == EDITOR_FILL:
+                for it in range(len(menu.items)):
+                    if menu.items[it].action == EDITOR_FILL:
                         has_fill = True
                         break
                 if has_fill != has_extras:
-                    d.menu_bar.menus[i].items = build_edit_items(has_extras)
+                    menu.items = build_edit_items(has_extras)
                 break

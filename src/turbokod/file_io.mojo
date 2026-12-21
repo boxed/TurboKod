@@ -266,11 +266,11 @@ def load_json_array(path: String, key: String) -> JsonValue:
     var loaded = load_json_object(path)
     if loaded:
         var root = loaded.take()
-        for i in range(len(root.obj_v)):
-            if root.obj_v[i].key == key:
-                if root.obj_v[i].value.is_array():
+        for ref member in root.obj_v:
+            if member.key == key:
+                if member.value.is_array():
                     var arr = json_array()
-                    swap(arr, root.obj_v[i].value)
+                    swap(arr, member.value)
                     return arr^
                 break
     return json_array()
@@ -390,9 +390,9 @@ def make_parent_dirs(path: String):
     including) its last component, so a fresh ``~/.config/turbokod`` or
     ``<project>/.turbokod`` exists before the first write."""
     var b = path.as_bytes()
-    for i in range(1, len(b)):
-        if b[i] == 0x2F:  # '/'
-            make_dir(byte_slice(path, 0, i))
+    for offset in range(1, len(b)):
+        if b[offset] == 0x2F:  # '/'
+            make_dir(byte_slice(path, 0, offset))
 
 
 def rename_path(src: String, dst: String) -> Bool:
@@ -428,11 +428,11 @@ def delete_tree(path: String, is_dir: Bool) -> Bool:
         return delete_path(path)
     var children = list_directory_typed(path)
     var ok = True
-    for i in range(len(children)):
-        var name = children[i][0]
+    for ref child in children:
+        var name = child[0]
         if name == String(".") or name == String(".."):
             continue
-        if not delete_tree(join_path(path, name), children[i][1]):
+        if not delete_tree(join_path(path, name), child[1]):
             ok = False
     if not ok:
         return False
@@ -474,16 +474,16 @@ def list_directory_typed(path: String) -> List[Tuple[String, Bool]]:
     # 4096 bytes covers the longest filename on every filesystem we care
     # about (HFS+/APFS: 255 codepoints, ext4: 255 bytes, NTFS: 255 chars).
     var name_buf = alloc_zero_buffer(4096)
-    for i in range(n_entries):
+    for entry_index in range(n_entries):
         var got = Int(external_call["tk_listdir_get_name", Int32](
-            Int32(i),
+            Int32(entry_index),
             name_buf.unsafe_ptr(),
             Int32(4096),
         ))
         if got > 0:
             var name = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=name_buf.unsafe_ptr(), length=got)))
             var dtype = Int(external_call["tk_listdir_get_type", Int32](
-                Int32(i),
+                Int32(entry_index),
             ))
             var is_dir: Bool
             if dtype == 4:                    # DT_DIR
@@ -576,14 +576,14 @@ def parent_path(path: String) -> String:
     # Strip trailing slashes (but leave at least one byte).
     while n > 1 and bytes[n - 1] == 0x2F:
         n -= 1
-    var i = n - 1
-    while i >= 0 and bytes[i] != 0x2F:
-        i -= 1
-    if i < 0:
+    var offset = n - 1
+    while offset >= 0 and bytes[offset] != 0x2F:
+        offset -= 1
+    if offset < 0:
         return String(".")
-    if i == 0:
+    if offset == 0:
         return String("/")
-    return String(StringSpan(unsafe_from_utf8=bytes[:i]))
+    return String(StringSpan(unsafe_from_utf8=bytes[:offset]))
 
 
 def ci_less(a: String, b: String) -> Bool:
@@ -598,9 +598,9 @@ def ci_less(a: String, b: String) -> Bool:
     var ab = a.as_bytes()
     var bb = b.as_bytes()
     var n = len(ab) if len(ab) < len(bb) else len(bb)
-    for i in range(n):
-        var ca = fold_byte(ab[i])
-        var cb = fold_byte(bb[i])
+    for offset in range(n):
+        var ca = fold_byte(ab[offset])
+        var cb = fold_byte(bb[offset])
         if ca != cb:
             return ca < cb
     return len(ab) < len(bb)
@@ -630,8 +630,8 @@ def sort_directory_listing(
 def looks_binary(b: Span[UInt8, _], sniff: Int) -> Bool:
     """A NUL byte in the first ``sniff`` bytes: binary, as far as text
     tools here are concerned."""
-    for i in range(min(len(b), sniff)):
-        if b[i] == 0:
+    for offset in range(min(len(b), sniff)):
+        if b[offset] == 0:
             return True
     return False
 
@@ -647,14 +647,14 @@ def basename(path: String) -> String:
         return path
     while n > 1 and bytes[n - 1] == 0x2F:
         n -= 1
-    var i = n - 1
-    while i >= 0 and bytes[i] != 0x2F:
-        i -= 1
-    if i < 0:
+    var offset = n - 1
+    while offset >= 0 and bytes[offset] != 0x2F:
+        offset -= 1
+    if offset < 0:
         return String(StringSpan(unsafe_from_utf8=bytes[:n]))
-    if i == 0 and n == 1:
+    if offset == 0 and n == 1:
         return String("/")
-    return String(StringSpan(unsafe_from_utf8=bytes[i + 1:n]))
+    return String(StringSpan(unsafe_from_utf8=bytes[offset + 1:n]))
 
 
 def find_git_project(start_path: String) -> Optional[String]:

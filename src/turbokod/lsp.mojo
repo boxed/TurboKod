@@ -96,10 +96,10 @@ def _build_envp_from_parent() -> ArgvBuffer:
     # fail with e.g. ``ModuleNotFoundError: No module named '_socket'``.
     # PYTHONHOME redirects sys.prefix; the child must keep its own.
     var pairs = List[String]()
-    for i in range(len(names)):
-        var v = getenv_value(names[i])
+    for ref name in names:
+        var v = getenv_value(name)
         if len(v.as_bytes()) > 0:
-            pairs.append(names[i] + String("=") + v)
+            pairs.append(name + String("=") + v)
     # Force unbuffered Python I/O for any spawned child. Without this,
     # ``python -m debugpy.adapter`` (and other Python-based servers)
     # default to *full* stdout buffering when stdout is a pipe — they
@@ -114,9 +114,9 @@ def _build_envp_from_parent() -> ArgvBuffer:
 def build_argv_buffer(args: List[String]) -> ArgvBuffer:
     var blob = List[UInt8]()
     var offsets = List[Int]()
-    for i in range(len(args)):
+    for ref argument in args:
         offsets.append(len(blob))
-        var b = args[i].as_bytes()
+        var b = argument.as_bytes()
         for k in range(len(b)):
             blob.append(b[k])
         blob.append(0)
@@ -126,8 +126,8 @@ def build_argv_buffer(args: List[String]) -> ArgvBuffer:
     var nptrs = len(args) + 1
     var pointers = alloc_zero_buffer(nptrs * 8)
     var pp = pointers.unsafe_ptr().unsafe_bitcast[Int]()
-    for i in range(len(args)):
-        pp[unsafe_offset=i] = Int(blob.unsafe_ptr()) + offsets[i]
+    for argument_index in range(len(args)):
+        pp[unsafe_offset=argument_index] = Int(blob.unsafe_ptr()) + offsets[argument_index]
     pp[unsafe_offset=len(args)] = 0
     return ArgvBuffer(blob^, pointers^)
 
@@ -301,13 +301,13 @@ def _drain_both_to_eof(out_fd: Int32, err_fd: Int32) -> Tuple[String, String]:
     var open = [True, True]
     while open[0] or open[1]:
         var progressed = False
-        for i in range(2):
-            if not open[i]:
+        for open_item_index in range(2):
+            if not open[open_item_index]:
                 continue
-            var r = drain_fd(fds[i], bufs[i], 1 << 20)
+            var r = drain_fd(fds[open_item_index], bufs[open_item_index], 1 << 20)
             if r[1] != DRAIN_OPEN:
-                open[i] = False
-            progressed = progressed or r[0] > 0 or not open[i]
+                open[open_item_index] = False
+            progressed = progressed or r[0] > 0 or not open[open_item_index]
         if not progressed:
             # Nothing ready: block briefly on whichever is still open.
             _ = poll_readable(fds[0] if open[0] else fds[1], Int32(20))
@@ -799,10 +799,10 @@ def _find_double_crlf(buf: List[UInt8], start: Int = 0) -> Int:
     after ``start``, or -1."""
     if len(buf) - start < 4:
         return -1
-    for i in range(start, len(buf) - 3):
-        if buf[i] == 0x0D and buf[i + 1] == 0x0A \
-                and buf[i + 2] == 0x0D and buf[i + 3] == 0x0A:
-            return i
+    for offset in range(start, len(buf) - 3):
+        if buf[offset] == 0x0D and buf[offset + 1] == 0x0A \
+                and buf[offset + 2] == 0x0D and buf[offset + 3] == 0x0A:
+            return offset
     return -1
 
 
@@ -812,17 +812,17 @@ def _parse_content_length(buf: List[UInt8], start: Int, hdr_end: Int) -> Int:
     not found / malformed."""
     var name = String("content-length")
     var nb = name.as_bytes()
-    var i = start
-    while i + len(nb) <= hdr_end:
+    var offset = start
+    while offset + len(nb) <= hdr_end:
         # Match the header name case-insensitively against the prefix
-        # starting at position ``i``.
+        # starting at position ``offset``.
         var ok = True
         for k in range(len(nb)):
-            if fold_byte(buf[i + k]) != nb[k]:
+            if fold_byte(buf[offset + k]) != nb[k]:
                 ok = False
                 break
         if ok:
-            var p = i + len(nb)
+            var p = offset + len(nb)
             # Skip optional ``: `` and any whitespace.
             if p < hdr_end and buf[p] == 0x3A:
                 p += 1
@@ -838,9 +838,9 @@ def _parse_content_length(buf: List[UInt8], start: Int, hdr_end: Int) -> Int:
                 return n
             return -1
         # Skip to the next line (header lines are separated by ``\r\n``).
-        while i < hdr_end and buf[i] != 0x0A:
-            i += 1
-        i += 1
+        while offset < hdr_end and buf[offset] != 0x0A:
+            offset += 1
+        offset += 1
     return -1
 
 
@@ -1009,8 +1009,7 @@ def classify_message(var v: JsonValue) -> LspIncoming:
     if v.is_object():
         # Each field moves straight out of the envelope's member: a whole
         # completion or diagnostics payload must not be cloned per message.
-        for i in range(len(v.obj_v)):
-            ref m = v.obj_v[i]
+        for ref m in v.obj_v:
             if m.key == String("id"):
                 id_opt = Optional[JsonValue](take_json(m.value))
             elif m.key == String("method"):
@@ -1231,17 +1230,17 @@ def file_uri_to_path(uri: String) -> String:
         return uri
     var ub = uri.as_bytes()
     var out = List[UInt8]()
-    var i = 7    # past ``file://``
-    while i < len(ub):
-        if ub[i] == 0x25 and i + 2 < len(ub):   # '%XX'
-            var hi = hex_digit_value(Int(ub[i + 1]))
-            var lo = hex_digit_value(Int(ub[i + 2]))
+    var offset = 7    # past ``file://``
+    while offset < len(ub):
+        if ub[offset] == 0x25 and offset + 2 < len(ub):   # '%XX'
+            var hi = hex_digit_value(Int(ub[offset + 1]))
+            var lo = hex_digit_value(Int(ub[offset + 2]))
             if hi >= 0 and lo >= 0:
                 out.append(UInt8((hi << 4) | lo))
-                i += 3
+                offset += 3
                 continue
-        out.append(ub[i])
-        i += 1
+        out.append(ub[offset])
+        offset += 1
     return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=out.unsafe_ptr(), length=len(out))))
 
 

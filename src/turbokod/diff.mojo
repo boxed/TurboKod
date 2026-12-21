@@ -83,8 +83,8 @@ def diff_lines(a: Span[String, _], b: Span[String, _]) -> List[DiffOp]:
             and same_text(a[n_all - 1 - tail], b[m_all - 1 - tail]):
         tail += 1
     var ops = List[DiffOp]()
-    for i in range(lo):
-        ops.append(DiffOp(OP_EQUAL, i, i))
+    for equal_row in range(lo):
+        ops.append(DiffOp(OP_EQUAL, equal_row, equal_row))
     var middle = _myers(a, b, lo, n_all - tail, lo, m_all - tail)
     for op in middle:
         ops.append(op)
@@ -149,8 +149,8 @@ def _myers(
     if found_d < 0:
         # too different: one block
         var block = List[DiffOp]()
-        for i in range(n):
-            block.append(DiffOp(OP_DELETE, a_lo + i, -1))
+        for deleted in range(n):
+            block.append(DiffOp(OP_DELETE, a_lo + deleted, -1))
         for j in range(m):
             block.append(DiffOp(OP_INSERT, -1, b_lo + j))
         return block^
@@ -193,10 +193,10 @@ def _myers(
     # (No common prefix is left at d=0: ``diff_lines`` matched it already.)
 
     var ops = List[DiffOp]()
-    var i = len(ops_rev) - 1
-    while i >= 0:
-        ops.append(ops_rev[i])
-        i -= 1
+    var op_index = len(ops_rev) - 1
+    while op_index >= 0:
+        ops.append(ops_rev[op_index])
+        op_index -= 1
     return ops^
 
 
@@ -265,22 +265,22 @@ def change_runs(
     var out = List[ChangeRun]()
     var a = a_start
     var b = b_start
-    var i = 0
+    var op_index = 0
     var n = len(ops)
-    while i < n:
-        if ops[i].kind == OP_EQUAL:
+    while op_index < n:
+        if ops[op_index].kind == OP_EQUAL:
             a += 1
             b += 1
-            i += 1
+            op_index += 1
             continue
         var a0 = a
         var b0 = b
-        while i < n and ops[i].kind != OP_EQUAL:
-            if ops[i].kind == OP_DELETE:
+        while op_index < n and ops[op_index].kind != OP_EQUAL:
+            if ops[op_index].kind == OP_DELETE:
                 a += 1
             else:
                 b += 1
-            i += 1
+            op_index += 1
         out.append(ChangeRun(a0, a, b0, b))
     return out^
 
@@ -323,14 +323,14 @@ def _codepoints_with_offsets(s: String) -> Tuple[List[String], List[Int]]:
     var offs = List[Int]()
     var b = s.as_bytes()
     var n = len(b)
-    var i = 0
-    while i < n:
-        offs.append(i)
-        var j = i + 1
+    var offset = 0
+    while offset < n:
+        offs.append(offset)
+        var j = offset + 1
         while j < n and (Int(b[j]) & 0xC0) == 0x80:
             j += 1
-        cps.append(String(StringSpan(unsafe_from_utf8=b[i:j])))
-        i = j
+        cps.append(String(StringSpan(unsafe_from_utf8=b[offset:j])))
+        offset = j
     offs.append(n)
     return (cps^, offs^)
 
@@ -350,13 +350,13 @@ def intraline_ranges(
     ref b_cp = bo[0]
     ref b_off = bo[1]
     var ops = diff_lines(a_cp, b_cp)
-    for i in range(len(ops)):
-        match ops[i].kind:
+    for op_index in range(len(ops)):
+        match ops[op_index].kind:
             case .delete:
-                var k = ops[i].a_index
+                var k = ops[op_index].a_index
                 _push_merged(old_out, a_off[k], a_off[k + 1])
             case .insert:
-                var k = ops[i].b_index
+                var k = ops[op_index].b_index
                 _push_merged(new_out, b_off[k], b_off[k + 1])
             case .equal:
                 pass
@@ -397,8 +397,8 @@ def _line_similarity(a: String, b: String) -> Float64:
         return 1.0
     var ops = diff_lines(a_cp, b_cp)
     var common = 0
-    for i in range(len(ops)):
-        if ops[i].kind == OP_EQUAL:
+    for op_index in range(len(ops)):
+        if ops[op_index].kind == OP_EQUAL:
             common += 1
     return Float64(common) / Float64(denom)
 
@@ -429,15 +429,15 @@ def diff_row_partner(rows: List[DiffRow]) -> List[Int]:
     var partner = List[Int]()
     for _ in range(len(rows)):
         partner.append(-1)
-    var i = 0
+    var row_index = 0
     var n = len(rows)
-    while i < n:
-        if rows[i].kind == DIFF_ROW_CONTEXT:
-            i += 1
+    while row_index < n:
+        if rows[row_index].kind == DIFF_ROW_CONTEXT:
+            row_index += 1
             continue
         var rem_idx = List[Int]()
         var add_idx = List[Int]()
-        var j = i
+        var j = row_index
         while j < n and rows[j].kind != DIFF_ROW_CONTEXT:
             if rows[j].kind == DIFF_ROW_REMOVED:
                 rem_idx.append(j)
@@ -451,7 +451,7 @@ def diff_row_partner(rows: List[DiffRow]) -> List[Int]:
             _pair_by_alignment(rows, rem_idx, add_idx, partner)
         else:
             _pair_by_similarity(rows, rem_idx, add_idx, partner)
-        i = j
+        row_index = j
     return partner^
 
 
@@ -658,23 +658,23 @@ def unified_diff(
     var out = String("--- ") + a_label + String("\n")
     out += String("+++ ") + b_label + String("\n")
 
-    var i = 0
+    var op_index = 0
     var n = len(ops)
-    while i < n:
+    while op_index < n:
         # Skip leading equals.
-        while i < n and ops[i].kind == OP_EQUAL:
-            i += 1
-        if i >= n:
+        while op_index < n and ops[op_index].kind == OP_EQUAL:
+            op_index += 1
+        if op_index >= n:
             break
         # Found a change. Back up to include up to ``context`` equal lines.
-        var hunk_start = i
+        var hunk_start = op_index
         var leading = 0
         while leading < context and hunk_start > 0 \
                 and ops[hunk_start - 1].kind == OP_EQUAL:
             hunk_start -= 1
             leading += 1
         # Extend forward, swallowing runs of equals shorter than 2*context.
-        var hunk_end = i + 1
+        var hunk_end = op_index + 1
         while hunk_end < n:
             if ops[hunk_end].kind != OP_EQUAL:
                 hunk_end += 1
@@ -742,7 +742,7 @@ def unified_diff(
                     out += String("+") + b_lines[ops[k].b_index] + String("\n")
                     out += _no_newline_note(b_lines, ops[k].b_index, b_open)
             j = run_end
-        i = hunk_end
+        op_index = hunk_end
     return out^
 
 
@@ -802,8 +802,8 @@ def _realign_hunk(body: List[String], mut out: List[String]):
     var old_open = List[Bool]()   # ends without a newline
     var new_open = List[Bool]()
     var last = 0x20
-    for i in range(len(body)):
-        var b = body[i].as_bytes()
+    for ref body_line in body:
+        var b = body_line.as_bytes()
         var c = Int(b[0]) if len(b) > 0 else 0x20
         if c == 0x5C:
             if last != 0x2B and len(old_open) > 0:
@@ -821,11 +821,11 @@ def _realign_hunk(body: List[String], mut out: List[String]):
             new_open.append(False)
         last = c
     var old_keys = List[String]()
-    for i in range(len(old_lines)):
-        old_keys.append(whitespace_key(old_lines[i]))
+    for ref old_line in old_lines:
+        old_keys.append(whitespace_key(old_line))
     var new_keys = List[String]()
-    for i in range(len(new_lines)):
-        new_keys.append(whitespace_key(new_lines[i]))
+    for ref new_line in new_lines:
+        new_keys.append(whitespace_key(new_line))
     var ops = diff_lines(old_keys, new_keys)
     var any_pair = False
     for op in ops:
@@ -834,8 +834,8 @@ def _realign_hunk(body: List[String], mut out: List[String]):
             any_pair = True
             break
     if not any_pair:
-        for i in range(len(body)):
-            out.append(body[i])
+        for ref body_line in body:
+            out.append(body_line)
         return
     var marker = String("\\ No newline at end of file")
     var j = 0
@@ -884,19 +884,19 @@ def realign_whitespace_changes(diff: String) -> String:
     var lines = split_lines_no_trailing(diff)
     var out = List[String]()
     var changed = False
-    var i = 0
-    while i < len(lines):
-        var b = lines[i].as_bytes()
+    var line_index = 0
+    while line_index < len(lines):
+        var b = lines[line_index].as_bytes()
         if not (len(b) >= 2 and b[0] == 0x40 and b[1] == 0x40):
-            out.append(lines[i])
-            i += 1
+            out.append(lines[line_index])
+            line_index += 1
             continue
-        out.append(lines[i])
-        i += 1
+        out.append(lines[line_index])
+        line_index += 1
         var body = List[String]()
-        while i < len(lines) and _is_body_line(lines[i]):
-            body.append(lines[i])
-            i += 1
+        while line_index < len(lines) and _is_body_line(lines[line_index]):
+            body.append(lines[line_index])
+            line_index += 1
         var before = len(out)
         _realign_hunk(body, out)
         if not changed:
@@ -978,9 +978,9 @@ def _equal_match_map(ops: List[DiffOp], a_len: Int) -> List[Int]:
     var out = List[Int]()
     for _ in range(a_len):
         out.append(-1)
-    for i in range(len(ops)):
-        if ops[i].kind == OP_EQUAL and ops[i].a_index >= 0:
-            out[ops[i].a_index] = ops[i].b_index
+    for ref op in ops:
+        if op.kind == OP_EQUAL and op.a_index >= 0:
+            out[op.a_index] = op.b_index
     return out^
 
 
@@ -994,8 +994,8 @@ def _slice_eq(
     if (a_hi - a_lo) != (b_hi - b_lo):
         return False
     var n = a_hi - a_lo
-    for i in range(n):
-        if a[a_lo + i] != b[b_lo + i]:
+    for compared in range(n):
+        if a[a_lo + compared] != b[b_lo + compared]:
             return False
     return True
 
@@ -1054,25 +1054,25 @@ def _diff3_walk(
     var i_prev = -1
     var oi_prev = -1
     var ti_prev = -1
-    var i = 0
+    var our_line_index = 0
     var n = len(base)
-    while i <= n:
+    while our_line_index <= n:
         var is_anchor = False
         var oi = 0
         var ti = 0
-        if i == n:
+        if our_line_index == n:
             is_anchor = True
             oi = len(ours)
             ti = len(theirs)
-        elif match_ours[i] >= 0 and match_theirs[i] >= 0:
+        elif match_ours[our_line_index] >= 0 and match_theirs[our_line_index] >= 0:
             is_anchor = True
-            oi = match_ours[i]
-            ti = match_theirs[i]
+            oi = match_ours[our_line_index]
+            ti = match_theirs[our_line_index]
         if not is_anchor:
-            i += 1
+            our_line_index += 1
             continue
         var b_lo = i_prev + 1
-        var b_hi = i
+        var b_hi = our_line_index
         var o_lo = oi_prev + 1
         var o_hi = oi
         var t_lo = ti_prev + 1
@@ -1090,14 +1090,14 @@ def _diff3_walk(
             kind = CHUNK_OURS
         else:
             kind = CHUNK_CONFLICT
-        var anchor_line = i if i < n else -1
+        var anchor_line = our_line_index if our_line_index < n else -1
         regions.append(_Diff3Region(
             kind, b_lo, b_hi, o_lo, o_hi, t_lo, t_hi, anchor_line,
         ))
-        i_prev = i
+        i_prev = our_line_index
         oi_prev = oi
         ti_prev = ti
-        i += 1
+        our_line_index += 1
     return regions^
 
 

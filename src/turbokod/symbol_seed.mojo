@@ -73,8 +73,8 @@ def seed_priority(path: String, is_definition: Bool) -> Int:
             else SEED_MENTION_IN_PROSE
     var depth = 0
     var b = path.as_bytes()
-    for i in range(len(b)):
-        if b[i] == 0x2F:
+    for ref byte in b:
+        if byte == 0x2F:
             depth += 1
     if depth >= (1 << _DEPTH_BITS):
         depth = (1 << _DEPTH_BITS) - 1
@@ -174,8 +174,8 @@ def _eq(word: Span[UInt8, _], lit: StringSpan) -> Bool:
     var lb = lit.as_bytes()
     if len(word) != len(lb):
         return False
-    for i in range(len(lb)):
-        if word[i] != lb[i]:
+    for offset in range(len(lb)):
+        if word[offset] != lb[offset]:
             return False
     return True
 
@@ -204,9 +204,9 @@ def file_kind(path: String) -> Int:
     if len(nb) == 0:
         return _KIND_PROSE
     var dot = -1
-    for i in range(len(nb)):
-        if nb[i] == 0x2E:
-            dot = i
+    for offset in range(len(nb)):
+        if nb[offset] == 0x2E:
+            dot = offset
     if dot <= 0:
         # Dotfile or no extension at all.
         return _KIND_PROSE
@@ -245,20 +245,20 @@ def _looks_like_test_path(path: String, name: String) -> Bool:
     var pb = path.as_bytes()
     var seg_start = 0
     var last_slash = -1
-    for i in range(len(pb)):
-        if pb[i] == 0x2F:
-            last_slash = i
-    for i in range(len(pb)):
-        if pb[i] == 0x2F:
-            if i > seg_start and i <= last_slash \
-                    and _is_test_dir_segment(pb[seg_start:i]):
+    for offset in range(len(pb)):
+        if pb[offset] == 0x2F:
+            last_slash = offset
+    for offset in range(len(pb)):
+        if pb[offset] == 0x2F:
+            if offset > seg_start and offset <= last_slash \
+                    and _is_test_dir_segment(pb[seg_start:offset]):
                 return True
-            seg_start = i + 1
+            seg_start = offset + 1
     var nb = name.as_bytes()
     var dot = -1
-    for i in range(len(nb)):
-        if nb[i] == 0x2E:
-            dot = i
+    for offset in range(len(nb)):
+        if nb[offset] == 0x2E:
+            dot = offset
     var stem = nb[0:dot] if dot > 0 else nb
     if _starts(stem, "test_") or _eq(stem, "test") or _eq(stem, "tests") \
             or _eq(stem, "conftest"):
@@ -281,8 +281,8 @@ def _starts(b: Span[UInt8, _], lit: StringSpan) -> Bool:
     var lb = lit.as_bytes()
     if len(b) < len(lb):
         return False
-    for i in range(len(lb)):
-        if b[i] != lb[i]:
+    for offset in range(len(lb)):
+        if b[offset] != lb[offset]:
             return False
     return True
 
@@ -292,8 +292,8 @@ def _ends(b: Span[UInt8, _], lit: StringSpan) -> Bool:
     if len(b) < len(lb):
         return False
     var off = len(b) - len(lb)
-    for i in range(len(lb)):
-        if b[off + i] != lb[i]:
+    for offset in range(len(lb)):
+        if b[off + offset] != lb[offset]:
             return False
     return True
 

@@ -68,8 +68,7 @@ def load_project_grammar_overrides(
     if not exts_v or not exts_v.value().is_object():
         return out^
     var exts = exts_v.value().copy()
-    for i in range(len(exts.obj_v)):
-        var member = exts.obj_v[i].copy()
+    for ref member in exts.obj_v:
         if not member.value.is_string():
             continue
         var ext = member.key

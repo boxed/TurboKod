@@ -185,8 +185,8 @@ struct FindResultsPane(Movable, UIDialog):
 
     def _marked_count(self) -> Int:
         var n = 0
-        for i in range(len(self.marked)):
-            if self.marked[i]:
+        for ref is_marked in self.marked:
+            if is_marked:
                 n += 1
         return n
 
@@ -220,9 +220,9 @@ struct FindResultsPane(Movable, UIDialog):
         """Push the hits to open: every marked row, or the cursor row when
         nothing is marked."""
         if self._marked_count() > 0:
-            for i in range(len(self.matches)):
-                if i < len(self.marked) and self.marked[i]:
-                    self.pending_opens.append(self.matches[i])
+            for found_index in range(len(self.matches)):
+                if found_index < len(self.marked) and self.marked[found_index]:
+                    self.pending_opens.append(self.matches[found_index])
         elif 0 <= self.selected and self.selected < len(self.matches):
             self.pending_opens.append(self.matches[self.selected])
 
@@ -245,13 +245,13 @@ struct FindResultsPane(Movable, UIDialog):
             return self.textsel.text()
         var out = String("")
         var first = True
-        for i in range(len(self.matches)):
-            var take = self.marked[i] if i < len(self.marked) else False
+        for found_index in range(len(self.matches)):
+            var take = self.marked[found_index] if found_index < len(self.marked) else False
             if self._marked_count() == 0:
-                take = i == self.selected
+                take = found_index == self.selected
             if not take:
                 continue
-            var m = self.matches[i]
+            var m = self.matches[found_index]
             if not first:
                 out += String("\n")
             first = False
@@ -277,9 +277,9 @@ struct FindResultsPane(Movable, UIDialog):
         """The selection as a ``UI_MULTI`` list's value: the marked rows,
         else the cursor row."""
         var rows = List[Int]()
-        for i in range(len(self.marked)):
-            if self.marked[i]:
-                rows.append(i)
+        for row in range(len(self.marked)):
+            if self.marked[row]:
+                rows.append(row)
         if len(rows) == 0:
             return String(self.selected)
         return ui_list_selection(self.anchor, self.selected, rows)
@@ -299,15 +299,15 @@ struct FindResultsPane(Movable, UIDialog):
         var rows = List[List[String]]()
         var spans = List[UISpan]()
         var qn = len(self.query.as_bytes())
-        for i in range(span[0], span[1]):
-            ref m = self.matches[i]
+        for found_index in range(span[0], span[1]):
+            ref m = self.matches[found_index]
             var text = String(m.line_text.lstrip(" \t"))
             if qn > 0:
                 var hit = find_hit(
                     text.as_bytes(), self.query.as_bytes(), self.whole_word,
                 )
                 if hit >= 0:
-                    spans.append(UISpan(i, 0, hit, hit + qn, Int(WHITE), Int(RED)))
+                    spans.append(UISpan(found_index, 0, hit, hit + qn, Int(WHITE), Int(RED)))
             var cells = List[String]()
             cells.append(text^)
             cells.append(m.rel + String(":") + String(m.line_no))
@@ -422,8 +422,8 @@ struct FindResultsPane(Movable, UIDialog):
         var hl_deadline = monotonic_ms() + _ROW_HL_BUDGET_MS
         # Re-stamp the selectable-row geometry for this frame.
         self.textsel.begin_frame()
-        for i in range(self._list_height):
-            var idx = self.scroll + i
+        for visible_row in range(self._list_height):
+            var idx = self.scroll + visible_row
             if idx >= len(self.matches):
                 break
             var m = self.matches[idx]
@@ -441,14 +441,14 @@ struct FindResultsPane(Movable, UIDialog):
                 force_plain = True
             var mark = String("✓") if is_marked else String("")
             var geom = paint_match_row(
-                canvas, panel, painter, body.a.y + i, m, is_sel, self.query,
+                canvas, panel, painter, body.a.y + visible_row, m, is_sel, self.query,
                 row_line, sel_line, hit_attr, hit_attr, row_path, sel_path,
                 registry, idx, hl_deadline,
                 self._row_hl_cache, self._row_hl_cached,
                 mark, force_plain, self.whole_word,
             )
             self.textsel.add_row(
-                idx, geom.text, body.a.y + i, geom.text_x,
+                idx, geom.text, body.a.y + visible_row, geom.text_x,
                 geom.byte_start, geom.byte_end, geom.clip_x,
             )
         self._bar.paint(

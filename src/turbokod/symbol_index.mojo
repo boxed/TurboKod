@@ -159,8 +159,8 @@ def _hash_bytes(b: Span[UInt8, _]) -> UInt64:
     O(unique^2 * len) in a re-scan of the growing segment, which a
     single large generated file could stretch into seconds."""
     var h = UInt64(0xCBF29CE484222325)
-    for i in range(len(b)):
-        h = (h ^ UInt64(b[i])) * UInt64(0x100000001B3)
+    for ref byte in b:
+        h = (h ^ UInt64(byte)) * UInt64(0x100000001B3)
     return h
 
 
@@ -293,10 +293,10 @@ struct SymbolIndex(Movable):
         """Live entries. Retired segments' entries are excluded, so this
         is what a query can actually return."""
         var n = 0
-        for i in range(len(self.segments)):
-            if self.segments[i].live:
-                n += Int(self.segments[i].entry_end) \
-                    - Int(self.segments[i].entry_start)
+        for ref segment in self.segments:
+            if segment.live:
+                n += Int(segment.entry_end) \
+                    - Int(segment.entry_start)
         return n
 
     def blob_bytes(self) -> Int:
@@ -311,14 +311,14 @@ struct SymbolIndex(Movable):
         if len(self._path_slots) == 0:
             return -1
         var mask = len(self._path_slots) - 1
-        var i = Int(_hash_bytes(path.as_bytes())) & mask
+        var path_slot_index = Int(_hash_bytes(path.as_bytes())) & mask
         while True:
-            var v = Int(self._path_slots[i])
+            var v = Int(self._path_slots[path_slot_index])
             if v == 0:
                 return -1
             if self.files[v - 1] == path:
                 return v - 1
-            i = (i + 1) & mask
+            path_slot_index = (path_slot_index + 1) & mask
 
     def _register_path(mut self, fid: Int):
         """Insert ``fid``'s path into the lookup table, growing first if
@@ -326,10 +326,10 @@ struct SymbolIndex(Movable):
         if (len(self.files) + 1) * 10 > len(self._path_slots) * 7:
             self._rehash_paths(_slot_capacity_for(len(self.files) + 1))
         var mask = len(self._path_slots) - 1
-        var i = Int(_hash_bytes(self.files[fid].as_bytes())) & mask
-        while Int(self._path_slots[i]) != 0:
-            i = (i + 1) & mask
-        self._path_slots[i] = Int32(fid + 1)
+        var path_slot_index = Int(_hash_bytes(self.files[fid].as_bytes())) & mask
+        while Int(self._path_slots[path_slot_index]) != 0:
+            path_slot_index = (path_slot_index + 1) & mask
+        self._path_slots[path_slot_index] = Int32(fid + 1)
 
     def _rehash_paths(mut self, cap: Int):
         var slots = List[Int32](capacity=cap)
@@ -337,10 +337,10 @@ struct SymbolIndex(Movable):
             slots.append(Int32(0))
         var mask = cap - 1
         for fid in range(len(self.files)):
-            var i = Int(_hash_bytes(self.files[fid].as_bytes())) & mask
-            while Int(slots[i]) != 0:
-                i = (i + 1) & mask
-            slots[i] = Int32(fid + 1)
+            var slot_index = Int(_hash_bytes(self.files[fid].as_bytes())) & mask
+            while Int(slots[slot_index]) != 0:
+                slot_index = (slot_index + 1) & mask
+            slots[slot_index] = Int32(fid + 1)
         self._path_slots = slots^
 
     def set_file_list(mut self, paths: List[String]):
@@ -355,22 +355,22 @@ struct SymbolIndex(Movable):
         for _ in range(len(self.files)):
             keep.append(False)
         var queued = List[Int32]()
-        for i in range(len(paths)):
-            var existing = self._file_id(paths[i])
+        for ref path in paths:
+            var existing = self._file_id(path)
             if existing >= 0:
                 keep[existing] = True
                 if self.file_segment[existing] < 0:
                     queued.append(Int32(existing))
                 continue
-            var fid = self._add_file(paths[i])
+            var fid = self._add_file(path)
             keep.append(True)
             queued.append(Int32(fid))
         # Retire whatever vanished from the roster.
-        for i in range(len(keep)):
-            if not keep[i]:
-                self._retire_segment(i)
-                self.file_mtime_sec[i] = Int64(-1)
-                self.file_mtime_nsec[i] = Int64(-1)
+        for kept_item_index in range(len(keep)):
+            if not keep[kept_item_index]:
+                self._retire_segment(kept_item_index)
+                self.file_mtime_sec[kept_item_index] = Int64(-1)
+                self.file_mtime_nsec[kept_item_index] = Int64(-1)
         # Room for the build up front. A 12k-file project measured about
         # 100 names and 830 blob bytes a file; lists that double their way
         # there leave as much again behind in outgrown blocks, and
@@ -408,8 +408,8 @@ struct SymbolIndex(Movable):
         """Queue every known file for a ``stat`` comparison. Cheap to
         call — the work happens in ``revalidate_step``."""
         var all = List[Int32](capacity=len(self.files))
-        for i in range(len(self.files)):
-            all.append(Int32(i))
+        for file_index in range(len(self.files)):
+            all.append(Int32(file_index))
         self.recheck = all^
 
     def revalidate_step(mut self, budget_files: Int) -> Bool:
@@ -552,23 +552,23 @@ struct SymbolIndex(Movable):
         # the line — a per-token scan would be quadratic on a one-line
         # minified file.
         var line_end = -1
-        var i = 0
+        var offset = 0
         var n = len(b)
-        while i < n:
-            var c = b[i]
+        while offset < n:
+            var c = b[offset]
             if c == 0x0A:
                 line += 1
-                i += 1
-                line_start = i
+                offset += 1
+                line_start = offset
                 line_end = -1
                 continue
             if not is_ascii_ident_byte(c):
-                i += 1
+                offset += 1
                 continue
-            var start = i
-            while i < n and is_ascii_ident_byte(b[i]):
-                i += 1
-            var span = b[start:i]
+            var start = offset
+            while offset < n and is_ascii_ident_byte(b[offset]):
+                offset += 1
+            var span = b[start:offset]
             if len(span) < SYMBOL_MIN_LEN or len(span) > SYMBOL_MAX_LEN:
                 continue
             # A token that opens with a digit is a number or a hex
@@ -585,12 +585,12 @@ struct SymbolIndex(Movable):
             if start == line_start \
                     or b[start - 1] == 0x20 or b[start - 1] == 0x09:
                 if line_end < 0:
-                    line_end = i
+                    line_end = offset
                     while line_end < n and b[line_end] != 0x0A:
                         line_end += 1
                 is_def = is_definition_site(
                     b[line_start:line_end], start - line_start,
-                    i - line_start,
+                    offset - line_start,
                 )
             var h = Int(_hash_bytes(span)) & mask
             var dup = False

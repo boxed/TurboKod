@@ -104,9 +104,9 @@ def list_worktrees(root: String) -> List[Worktree]:
         if Int(r.status) != 0:
             return List[Worktree]()
         var trees = parse_worktree_list(r.stdout)
-        for i in range(len(trees)):
-            if not trees[i].prunable:
-                trees[i].path = realpath_or_self(trees[i].path)
+        for ref tree in trees:
+            if not tree.prunable:
+                tree.path = realpath_or_self(tree.path)
         return trees^
     except:
         return List[Worktree]()

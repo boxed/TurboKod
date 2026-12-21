@@ -865,8 +865,7 @@ struct DapManager(Copyable, Movable):
 
     def _pick_argv(self, spec: DebuggerSpec) -> List[String]:
         """Return the first candidate whose argv[0] resolves on $PATH."""
-        for i in range(len(spec.candidates)):
-            var c = spec.candidates[i].copy()
+        for ref c in spec.candidates:
             if len(c.argv) == 0:
                 continue
             if len(which(c.argv[0]).as_bytes()) == 0:
@@ -1044,10 +1043,10 @@ struct DapManager(Copyable, Movable):
         No-op when no BP exists at that location — toggling enable on
         a non-existent BP has no obvious meaning, and the right-click
         menu only opens over an existing dot anyway."""
-        var i = self._bp_index(path, line)
-        if i < 0 or self._breakpoints[i].enabled == enabled:
+        var breakpoint_index = self._bp_index(path, line)
+        if breakpoint_index < 0 or self._breakpoints[breakpoint_index].enabled == enabled:
             return
-        self._breakpoints[i].enabled = enabled
+        self._breakpoints[breakpoint_index].enabled = enabled
         self._push_breakpoints_for_path(path)
 
     def set_breakpoint_wait_for(
@@ -1057,21 +1056,21 @@ struct DapManager(Copyable, Movable):
         ``(path, line)``. ``wait_for`` is the ``"<path>:<1-based-line>"``
         identifier of the BP that must be hit first; empty clears the
         dependency. No-op when no BP exists at that location."""
-        var i = self._bp_index(path, line)
-        if i < 0 or self._breakpoints[i].wait_for == wait_for:
+        var breakpoint_index = self._bp_index(path, line)
+        if breakpoint_index < 0 or self._breakpoints[breakpoint_index].wait_for == wait_for:
             return
         # Re-derive ``armed``: empty wait-for is always armed; non-empty
         # starts disarmed (the trigger has to fire again before the BP
         # goes live).
-        self._breakpoints[i].armed = len(wait_for.as_bytes()) == 0
-        self._breakpoints[i].wait_for = wait_for^
+        self._breakpoints[breakpoint_index].armed = len(wait_for.as_bytes()) == 0
+        self._breakpoints[breakpoint_index].wait_for = wait_for^
         self._push_breakpoints_for_path(path)
 
     def breakpoint_wait_for(self, path: String, line: Int) -> String:
         """Wait-for trigger key at ``(path, line)``, or empty string
         when none / no BP exists."""
-        var i = self._bp_index(path, line)
-        return self._breakpoints[i].wait_for if i >= 0 else String("")
+        var breakpoint_index = self._bp_index(path, line)
+        return self._breakpoints[breakpoint_index].wait_for if breakpoint_index >= 0 else String("")
 
     def arm_dependents(mut self, path: String, line: Int):
         """Mark every BP whose ``wait_for`` matches ``(path, line)`` as
@@ -1101,15 +1100,15 @@ struct DapManager(Copyable, Movable):
     def breakpoint_condition(self, path: String, line: Int) -> String:
         """Current condition for the breakpoint at ``(path, line)``,
         or empty string when none / unconditional."""
-        var i = self._bp_index(path, line)
-        return self._breakpoints[i].condition if i >= 0 else String("")
+        var breakpoint_index = self._bp_index(path, line)
+        return self._breakpoints[breakpoint_index].condition if breakpoint_index >= 0 else String("")
 
     def breakpoint_enabled(self, path: String, line: Int) -> Bool:
         """Enable state at ``(path, line)``. Defaults to True (the
         most common case) so callers can use this in expressions
         without first probing ``has_breakpoint``."""
-        var i = self._bp_index(path, line)
-        return self._breakpoints[i].enabled if i >= 0 else True
+        var breakpoint_index = self._bp_index(path, line)
+        return self._breakpoints[breakpoint_index].enabled if breakpoint_index >= 0 else True
 
     def breakpoints_for(self, path: String) -> List[Int]:
         """Return a copy of the breakpoint lines for ``path``, 0-based.
@@ -1183,9 +1182,9 @@ struct DapManager(Copyable, Movable):
 
     def _bp_index(self, path: String, line: Int) -> Int:
         """Index of the breakpoint at ``(path, line)`` in ``_breakpoints``, or -1."""
-        for i in range(len(self._breakpoints)):
-            if self._breakpoints[i].path == path and self._breakpoints[i].line == line:
-                return i
+        for breakpoint_index in range(len(self._breakpoints)):
+            if self._breakpoints[breakpoint_index].path == path and self._breakpoints[breakpoint_index].line == line:
+                return breakpoint_index
         return -1
 
     def _append_bp(mut self, path: String, line: Int, var condition: String):
@@ -1211,8 +1210,8 @@ struct DapManager(Copyable, Movable):
         """Send the full breakpoint set, one ``setBreakpoints`` per
         distinct source. Called once during the CONFIGURING transition."""
         var paths = self._distinct_breakpoint_paths()
-        for i in range(len(paths)):
-            self._send_set_breakpoints(paths[i])
+        for ref path in paths:
+            self._send_set_breakpoints(path)
 
     def _send_set_breakpoints(mut self, path: String):
         var built = self._set_breakpoints_args(path)
@@ -1457,13 +1456,13 @@ struct DapManager(Copyable, Movable):
         var keys = List[String]()
         if msg.ok():
             var vars = _parse_variables(msg.body)
-            for i in range(len(vars)):
+            for ref variable in vars:
                 if self._keys_stage == 0:
-                    if _is_key_name(vars[i].name):
-                        keys.append(vars[i].name)
-                elif _is_index_name(vars[i].name):
+                    if _is_key_name(variable.name):
+                        keys.append(variable.name)
+                elif _is_index_name(variable.name):
                     # Fallback list: element values are the key reprs.
-                    keys.append(vars[i].value)
+                    keys.append(variable.value)
         # Nothing keyed among the children: a dict-like that isn't a dict
         # (Django's ``request.session``, a ``UserDict`` wrapper, …) lists
         # its attributes there instead. In Python, ask it for its keys.
@@ -1751,9 +1750,9 @@ struct DapManager(Copyable, Movable):
                 var prior = self.state.name()
                 self._fail(String("adapter unresponsive for 15s in ") + prior)
                 return
-        var i = 0
-        while i < 32:
-            i += 1
+        var polls = 0
+        while polls < 32:
+            polls += 1
             var maybe: Optional[DapIncoming]
             try:
                 maybe = self.client.poll(Int32(0))
@@ -1926,14 +1925,14 @@ struct DapManager(Copyable, Movable):
         # now (wait-for gating and all) — a breakpoint set in shared code
         # (a Django view served from the forked child) has to fire here.
         var paths = self._distinct_breakpoint_paths()
-        for i in range(len(paths)):
-            var built = self._set_breakpoints_args(paths[i])
+        for ref path in paths:
+            var built = self._set_breakpoints_args(path)
             try:
                 _ = self._subprocess.client.send_request(
                     String("setBreakpoints"), built[0],
                 )
             except e:
-                print("dap: subprocess _configure setBreakpoints", paths[i], ":", String(e))
+                print("dap: subprocess _configure setBreakpoints", path, ":", String(e))
         # setExceptionBreakpoints — same defaults as parent.
         try:
             _ = self._subprocess.client.send_request(
@@ -2113,8 +2112,8 @@ struct DapManager(Copyable, Movable):
         if at < 0 or not b.obj_v[at].value.is_array():
             return
         ref arr = b.obj_v[at].value.arr_v
-        for i in range(len(arr)):
-            ref entry = arr[i]
+        for element_index in range(len(arr)):
+            ref entry = arr[element_index]
             if not entry.is_object():
                 continue
             var vi = entry.object_index(String("verified"))
@@ -2123,9 +2122,9 @@ struct DapManager(Copyable, Movable):
             if entry.obj_v[vi].value.as_bool():
                 continue
             var msg_text = json_get_string(entry, String("message"))
-            if i >= len(sent_lines):
+            if element_index >= len(sent_lines):
                 continue
-            var line = sent_lines[i]
+            var line = sent_lines[element_index]
             if line < 0:
                 # Oneshot — not the user's BP, no dialog.
                 continue
@@ -2252,12 +2251,12 @@ struct DapManager(Copyable, Movable):
         var b = text.as_bytes()
         var p = len(prefix.as_bytes())
         var nl = -1
-        var i = p
-        while i < len(b):
-            if b[i] == 0x0A:
-                nl = i
+        var offset = p
+        while offset < len(b):
+            if b[offset] == 0x0A:
+                nl = offset
                 break
-            i += 1
+            offset += 1
         var condition: String
         var traceback: String
         if nl < 0:
@@ -2555,11 +2554,11 @@ struct DapManager(Copyable, Movable):
         # adapter expects ``subProcessId`` so it can route to the right
         # child.
         var attach_args = json_object()
-        for i in range(len(b.obj_v)):
-            var k = b.obj_v[i].key
+        for ref member in b.obj_v:
+            var k = member.key
             if k == String("connect"):
                 continue
-            attach_args.put(k, b.obj_v[i].value)
+            attach_args.put(k, member.value)
         self._subprocess.pending_attach_args = attach_args^
         self.client.process.trace(
             String("debugpyAttach: opened ") + host + String(":")
@@ -2635,8 +2634,7 @@ def _parse_stack_trace(body_opt: Optional[JsonValue]) -> List[DapStackFrame]:
     if not at:
         return out^
     ref arr = body_opt.value().obj_v[at.value()].value.arr_v
-    for i in range(len(arr)):
-        ref f = arr[i]
+    for ref f in arr:
         if not f.is_object():
             continue
         if not _has_int(f, String("id")) or not _has_string(f, String("name")):
@@ -2699,8 +2697,8 @@ def _is_index_name(name: String) -> Bool:
     var b = name.as_bytes()
     if len(b) == 0:
         return False
-    for i in range(len(b)):
-        if b[i] < 0x30 or b[i] > 0x39:
+    for ref byte in b:
+        if byte < 0x30 or byte > 0x39:
             return False
     return True
 
@@ -2712,8 +2710,7 @@ def _parse_completions(body_opt: Optional[JsonValue]) -> List[DapCompletion]:
     if not at:
         return out^
     ref arr = body_opt.value().obj_v[at.value()].value.arr_v
-    for i in range(len(arr)):
-        ref t = arr[i]
+    for ref t in arr:
         if not t.is_object() or not _has_string(t, String("label")):
             continue
         var label = json_get_string(t, String("label"))
@@ -2735,8 +2732,7 @@ def _parse_scopes(body_opt: Optional[JsonValue]) -> List[DapScope]:
     if not at:
         return out^
     ref arr = body_opt.value().obj_v[at.value()].value.arr_v
-    for i in range(len(arr)):
-        ref s = arr[i]
+    for ref s in arr:
         if not s.is_object():
             continue
         if not _has_string(s, String("name")) \
@@ -2756,8 +2752,7 @@ def _parse_variables(body_opt: Optional[JsonValue]) -> List[DapVariable]:
     if not at:
         return out^
     ref arr = body_opt.value().obj_v[at.value()].value.arr_v
-    for i in range(len(arr)):
-        ref v = arr[i]
+    for ref v in arr:
         if not v.is_object() or not _has_string(v, String("name")):
             continue
         out.append(DapVariable(
@@ -2782,8 +2777,8 @@ def _debugpy_condition_property_args() -> JsonValue:
 def _exception_breakpoints_args(filters: List[String]) -> JsonValue:
     """``setExceptionBreakpoints`` arguments for ``filters``."""
     var arr = json_array()
-    for i in range(len(filters)):
-        arr.append(json_str(filters[i]))
+    for ref filter in filters:
+        arr.append(json_str(filter))
     var args = json_object()
     args.put(String("filters"), arr)
     return args^

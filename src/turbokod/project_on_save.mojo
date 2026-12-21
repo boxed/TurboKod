@@ -62,8 +62,7 @@ def load_project_on_save(project_root: String) -> List[OnSaveAction]:
     if len(path.as_bytes()) == 0:
         return out^
     var arr = load_json_array(path, String("actions"))
-    for i in range(arr.array_len()):
-        var item = arr.array_at(i)
+    for ref item in arr.arr_v:
         if not item.is_object():
             continue
         var act = OnSaveAction.from_json(item)

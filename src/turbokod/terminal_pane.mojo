@@ -698,8 +698,8 @@ struct TerminalPane(Copyable, Movable):
         self._run_rescan = False
         var prefix = run_exit_line_prefix(self.run_target)
         var rows = self.vt.tail_rows(self.vt.rows())
-        for i in range(len(rows) - 1, -1, -1):
-            var row = String(rows[i].strip())
+        for row_index in range(len(rows) - 1, -1, -1):
+            var row = String(rows[row_index].strip())
             if not row.startswith(prefix) or not row.endswith("]"):
                 continue
             var rb = row.as_bytes()

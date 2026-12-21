@@ -106,8 +106,8 @@ def load_drafts(project_root: String) -> List[StoredDraft]:
     if len(path.as_bytes()) == 0:
         return out^
     var arr = load_json_array(path, String("drafts"))
-    for i in range(arr.array_len()):
-        out.append(_parse_draft(arr.array_at(i)))
+    for ref element in arr.arr_v:
+        out.append(_parse_draft(element))
     return out^
 
 
@@ -129,8 +129,8 @@ def encode_drafts(drafts: List[StoredDraft]) -> String:
     one differs)."""
     var root = json_object()
     var arr = json_array()
-    for i in range(len(drafts)):
-        arr.append(_encode_draft(drafts[i]))
+    for ref draft in drafts:
+        arr.append(_encode_draft(draft))
     root.put(String("drafts"), arr)
     return encode_json(root) + String("\n")
 

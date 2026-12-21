@@ -15,8 +15,8 @@ def sorted_indices[
     """The indices ``0 ..< n`` in ``before`` order — a bottom-up merge sort,
     so indices neither is ``before`` the other keep their order."""
     var src = List[Int](capacity=n)
-    for i in range(n):
-        src.append(i)
+    for item_index in range(n):
+        src.append(item_index)
     var dst = src.copy()
     var width = 1
     while width < n:
@@ -24,17 +24,17 @@ def sorted_indices[
         while lo < n:
             var mid = min(lo + width, n)
             var hi = min(lo + 2 * width, n)
-            var i = lo
-            var j = mid
+            var left = lo
+            var right = mid
             for k in range(lo, hi):
                 # Take from the right run only when strictly before, so
                 # equal items keep their original order.
-                if i < mid and (j >= hi or not before(src[j], src[i])):
-                    dst[k] = src[i]
-                    i += 1
+                if left < mid and (right >= hi or not before(src[right], src[left])):
+                    dst[k] = src[left]
+                    left += 1
                 else:
-                    dst[k] = src[j]
-                    j += 1
+                    dst[k] = src[right]
+                    right += 1
             lo += 2 * width
         var t = src^
         src = dst^

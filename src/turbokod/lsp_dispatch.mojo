@@ -596,25 +596,25 @@ struct _PositionRemapper(Copyable, Movable):
     def invalidate(mut self, path: String):
         """Forget ``path``'s index: an open document's text changed, or it
         closed (and is read from disk from now on)."""
-        for i in range(len(self.paths)):
-            if self.paths[i] == path:
-                _ = self.paths.pop(i)
-                _ = self.tables.pop(i)
-                _ = self.from_disk.pop(i)
+        for path_index in range(len(self.paths)):
+            if self.paths[path_index] == path:
+                _ = self.paths.pop(path_index)
+                _ = self.tables.pop(path_index)
+                _ = self.from_disk.pop(path_index)
                 return
 
     def begin_walk(mut self):
         """Start a top-level walk: files read from disk may have changed
         since the last one, so their indexes (and misses) are dropped.
         Open documents' indexes stay until their text changes."""
-        var i = 0
-        while i < len(self.paths):
-            if self.from_disk[i]:
-                _ = self.paths.pop(i)
-                _ = self.tables.pop(i)
-                _ = self.from_disk.pop(i)
+        var document_index = 0
+        while document_index < len(self.paths):
+            if self.from_disk[document_index]:
+                _ = self.paths.pop(document_index)
+                _ = self.tables.pop(document_index)
+                _ = self.from_disk.pop(document_index)
             else:
-                i += 1
+                document_index += 1
         self.missing.clear()
 
     def _slot_for(mut self, path: String, docs: List[_OpenDoc]) -> Int:
@@ -625,17 +625,17 @@ struct _PositionRemapper(Copyable, Movable):
         against empty text."""
         if len(path.as_bytes()) == 0:
             return -1
-        for i in range(len(self.paths)):
-            if self.paths[i] == path:
-                return i
-        for i in range(len(docs)):
-            if docs[i].path == path:
+        for path_index in range(len(self.paths)):
+            if self.paths[path_index] == path:
+                return path_index
+        for ref byte in docs:
+            if byte.path == path:
                 self.paths.append(path)
-                self.tables.append(LineTable(docs[i].text.copy()))
+                self.tables.append(LineTable(byte.text.copy()))
                 self.from_disk.append(False)
                 return len(self.tables) - 1
-        for i in range(len(self.missing)):
-            if self.missing[i] == path:
+        for ref missing_item in self.missing:
+            if missing_item == path:
                 return -1
         try:
             var text = read_existing_file(path)
@@ -687,8 +687,8 @@ struct _PositionRemapper(Copyable, Movable):
         first Position under it and shared by the rest (a 500-edit
         formatting result resolves its document once, not 500 times)."""
         if v.is_array():
-            for i in range(len(v.arr_v)):
-                self._walk(v.arr_v[i], uri, slot, to_bytes, docs)
+            for ref element in v.arr_v:
+                self._walk(element, uri, slot, to_bytes, docs)
             return
         if not v.is_object():
             return
@@ -720,12 +720,12 @@ struct _PositionRemapper(Copyable, Movable):
         mut self, mut v: JsonValue, uri: String, mut slot: Int,
         to_bytes: Bool, docs: List[_OpenDoc],
     ):
-        for i in range(len(v.obj_v)):
+        for ref member in v.obj_v:
             # ``WorkspaceEdit.changes`` is a ``{uri: TextEdit[]}`` map — the
             # URI context for each group is the *key*, not a field.
-            if v.obj_v[i].key == String("changes") \
-                    and v.obj_v[i].value.is_object():
-                ref changes = v.obj_v[i].value
+            if member.key == String("changes") \
+                    and member.value.is_object():
+                ref changes = member.value
                 for k in range(len(changes.obj_v)):
                     var curi = changes.obj_v[k].key
                     var cslot = _SLOT_UNRESOLVED
@@ -733,7 +733,7 @@ struct _PositionRemapper(Copyable, Movable):
                         changes.obj_v[k].value, curi, cslot, to_bytes, docs,
                     )
                 continue
-            self._walk(v.obj_v[i].value, uri, slot, to_bytes, docs)
+            self._walk(member.value, uri, slot, to_bytes, docs)
 
 
 comptime _SLOT_UNRESOLVED = -2
@@ -855,16 +855,16 @@ struct _ResolveFanout(Copyable, Movable):
 
     def slot(self, id: String) -> Int:
         """Result slot the response ``id`` fills, or -1."""
-        for i in range(len(self._ids)):
-            if self._ids[i] == id:
-                return self._slots[i]
+        for request_id_index in range(len(self._ids)):
+            if self._ids[request_id_index] == id:
+                return self._slots[request_id_index]
         return -1
 
     def drop(mut self, id: String):
-        for i in range(len(self._ids)):
-            if self._ids[i] == id:
-                _ = self._ids.pop(i)
-                _ = self._slots.pop(i)
+        for request_id_index in range(len(self._ids)):
+            if self._ids[request_id_index] == id:
+                _ = self._ids.pop(request_id_index)
+                _ = self._slots.pop(request_id_index)
                 return
 
 
@@ -1709,17 +1709,17 @@ struct LspManager(Copyable, Movable):
         """The document URI recorded for ``id``, consuming the entry.
         Empty when unknown — the walk then relies on URIs carried in the
         payload itself and leaves positionless-context values alone."""
-        for i in range(len(self._req_uris)):
-            if self._req_uris[i].key == id:
-                return self._req_uris.pop(i).text
+        for req_uri_index in range(len(self._req_uris)):
+            if self._req_uris[req_uri_index].key == id:
+                return self._req_uris.pop(req_uri_index).text
         return String("")
 
     def _settle_awaited(mut self, id: String):
         """``id`` is no longer owed an answer: it came, or we cancelled
         the request (a server may answer a cancelled one or not)."""
-        for i in range(len(self._awaited)):
-            if self._awaited[i].id == id:
-                _ = self._awaited.pop(i)
+        for request_index in range(len(self._awaited)):
+            if self._awaited[request_index].id == id:
+                _ = self._awaited.pop(request_index)
                 return
 
     def silent_ms(self) -> Int:
@@ -1731,10 +1731,10 @@ struct LspManager(Copyable, Movable):
         doesn't count while it keeps talking — only silence does."""
         if self.state != _STATE_READY:
             return -1
-        for i in range(len(self._awaited)):
-            if self._awaited[i].sent_ms < self._last_rx_ms:
+        for ref request in self._awaited:
+            if request.sent_ms < self._last_rx_ms:
                 continue
-            return monotonic_ms() - self._awaited[i].sent_ms
+            return monotonic_ms() - request.sent_ms
         return -1
 
     def unresponsive_secs(self) -> Int:
@@ -1896,8 +1896,8 @@ struct LspManager(Copyable, Movable):
         # Capabilities registered before we joined.
         var regs = ch[].registrations()
         self._reply_muted = True
-        for i in range(len(regs)):
-            self._handle_server_request(regs[i])
+        for ref registration in regs:
+            self._handle_server_request(registration)
         self._reply_muted = False
 
     def _fall_back_to_private(mut self):
@@ -2060,8 +2060,8 @@ struct LspManager(Copyable, Movable):
         var ch = channel_at(self._channel)
         if not self._join_pending and Bool(ch[].init_result) \
                 and ch[].check_alive():
-            for i in range(len(self._docs)):
-                var path = self._docs[i].path.copy()
+            for document_index in range(len(self._docs)):
+                var path = self._docs[document_index].path.copy()
                 var params = json_object()
                 params.put_owned(String("textDocument"), self._text_doc(path))
                 try:
@@ -2420,8 +2420,8 @@ struct LspManager(Copyable, Movable):
         # frame, and copying the whole capabilities tree per step was the
         # cost.
         var keys = List[String]()
-        for i in range(len(path)):
-            keys.append(path[i])
+        for ref path_key in path:
+            keys.append(path_key)
         return _json_at_path(self._capabilities.value(), keys, 0)
 
     def _cap_bool(self, a: String, b: String, c: String = String("")) -> Bool:
@@ -2590,20 +2590,20 @@ struct LspManager(Copyable, Movable):
         """Give up on probes the server hasn't answered in time, so a
         wedged server can't stall Project ▸ Spelling's library check."""
         var now = monotonic_ms()
-        var i = 0
-        while i < len(self._libprobes):
-            if now - self._libprobes[i].sent_ms < _LIBPROBE_TIMEOUT_MS:
-                i += 1
+        var probe_index = 0
+        while probe_index < len(self._libprobes):
+            if now - self._libprobes[probe_index].sent_ms < _LIBPROBE_TIMEOUT_MS:
+                probe_index += 1
                 continue
-            var p = self._libprobes.pop(i)
+            var p = self._libprobes.pop(probe_index)
             self._libprobe_done.append(LibraryProbe(
                 p.word, Optional[FileLocation](), p.tag, False,
             ))
 
     def _libprobe_slot(self, id: String) -> Int:
-        for i in range(len(self._libprobes)):
-            if self._libprobes[i].id == id:
-                return i
+        for probe_index in range(len(self._libprobes)):
+            if self._libprobes[probe_index].id == id:
+                return probe_index
         return -1
 
     def _drop_pull_diags(mut self, path: String):
@@ -2778,14 +2778,13 @@ struct LspManager(Copyable, Movable):
         all — the stdlib, site-packages outside the project — stay."""
         var roots = channel_at(self._channel)[].roots()
         var root_paths = List[String]()
-        for i in range(len(roots)):
-            root_paths.append(_uri_to_path(roots[i]))
+        for ref root in roots:
+            root_paths.append(_uri_to_path(root))
         var own = _uri_to_path(self._root_uri)
         var kept = List[WorkspaceSymbolItem]()
         for k in range(len(items)):
             var owner = String("")
-            for i in range(len(root_paths)):
-                var r = root_paths[i]
+            for ref r in root_paths:
                 if (items[k].path == r or items[k].path.startswith(r + String("/"))) \
                         and len(r.as_bytes()) > len(owner.as_bytes()):
                     owner = r
@@ -3100,11 +3099,11 @@ struct LspManager(Copyable, Movable):
             return
         var raws = List[JsonValue]()
         var slots = List[Int]()
-        for i in range(len(self._ca_accum)):
-            ref a = self._ca_accum[i]
+        for code_action_index in range(len(self._ca_accum)):
+            ref a = self._ca_accum[code_action_index]
             if len(a.file_edits) == 0 and a.unresolved:
                 raws.append(a.unresolved.value().copy())
-                slots.append(i)
+                slots.append(code_action_index)
         self._ca_resolve = self._send_resolves(
             String("codeAction/resolve"), raws, slots,
         )
@@ -3314,8 +3313,7 @@ struct LspManager(Copyable, Movable):
         var more = prov.object_get(String("moreTriggerCharacter"))
         if more and more.value().is_array():
             var arr = more.value().copy()
-            for i in range(arr.array_len()):
-                var c = arr.array_at(i)
+            for ref c in arr.arr_v:
                 if c.is_string():
                     out = out + c.as_str()
         return out^
@@ -3734,14 +3732,14 @@ struct LspManager(Copyable, Movable):
         sent them), each answer to fill ``slots[i]``; the requests that
         went out."""
         var out = _ResolveFanout()
-        for i in range(len(raws)):
+        for raw_item_index in range(len(raws)):
             var rid: String
             try:
-                rid = self._send_request(method, raws[i])
+                rid = self._send_request(method, raws[raw_item_index])
             except:
                 continue
             if len(rid.as_bytes()) > 0:
-                out.add(rid, slots[i])
+                out.add(rid, slots[raw_item_index])
         return out^
 
     def _publish_document_links(mut self):
@@ -3754,9 +3752,9 @@ struct LspManager(Copyable, Movable):
         outright. A server that never answers the resolve therefore degrades
         to exactly the old behavior."""
         var out = List[TextEditEntry]()
-        for i in range(len(self._dl_accum)):
-            if len(self._dl_accum[i].new_text.as_bytes()) > 0:
-                out.append(self._dl_accum[i])
+        for ref link in self._dl_accum:
+            if len(link.new_text.as_bytes()) > 0:
+                out.append(link)
         self._doclinks.publish(out^)
 
     def has_pending_doclinks(self) -> Bool:
@@ -4016,9 +4014,9 @@ struct LspManager(Copyable, Movable):
         # bounded by "one framed message"; the safety cap stays as a
         # belt-and-braces guard against a runaway server, but well
         # above the realistic worst case.
-        var i = 0
-        while i < 256:
-            i += 1
+        var polls = 0
+        while polls < 256:
+            polls += 1
             var maybe: Optional[LspIncoming]
             try:
                 maybe = self._poll()
@@ -4858,8 +4856,8 @@ struct LspManager(Copyable, Movable):
                 if items_arr_opt:
                     var items_arr = items_arr_opt.value().copy()
                     n = items_arr.array_len()
-                    for i in range(n):
-                        var item = items_arr.array_at(i)
+                    for item_index in range(n):
+                        var item = items_arr.array_at(item_index)
                         var section = String("")
                         if item.is_object():
                             section = json_get_string(item, String("section"), section)
@@ -5329,10 +5327,10 @@ def _find_sphinx_source_dir(root: String) -> Optional[String]:
     candidates.append(join_path(root, String("docs")))
     candidates.append(join_path(root, String("doc")))
     candidates.append(root)
-    for i in range(len(candidates)):
-        var conf_path = join_path(candidates[i], String("conf.py"))
+    for ref candidate in candidates:
+        var conf_path = join_path(candidate, String("conf.py"))
         if stat_file(conf_path).ok:
-            return Optional[String](candidates[i])
+            return Optional[String](candidate)
     return Optional[String]()
 
 
@@ -5349,9 +5347,9 @@ def _python_for_sphinx(root: String, server_argv: List[String]) -> String:
     venv_candidates.append(join_path(root, String("venv/bin/python")))
     venv_candidates.append(join_path(root, String(".venv/bin/python3")))
     venv_candidates.append(join_path(root, String("venv/bin/python3")))
-    for i in range(len(venv_candidates)):
-        if stat_file(venv_candidates[i]).ok:
-            return venv_candidates[i]
+    for ref venv_candidate in venv_candidates:
+        if stat_file(venv_candidate).ok:
+            return venv_candidate
     # Fall back to the Python next to the server binary. e.g. when the
     # server resolved to ``/Users/x/.pyenv/versions/3.12.6/bin/esbonio``
     # we return ``/Users/x/.pyenv/versions/3.12.6/bin/python``.
@@ -5501,8 +5499,8 @@ def _parse_references_result(v: JsonValue) -> List[FileLocation]:
     var out = List[FileLocation]()
     if not v.is_array():
         return out^
-    for i in range(len(v.arr_v)):
-        var one = _parse_one_definition(v.arr_v[i])
+    for ref element in v.arr_v:
+        var one = _parse_one_definition(element)
         if one:
             out.append(one.value())
     return out^
@@ -5526,12 +5524,12 @@ def _parse_symbols_result(v: JsonValue) -> List[SymbolItem]:
     var first = v.array_at(0)
     if first.is_object() and first.object_has(String("location")):
         # Flat SymbolInformation[].
-        for i in range(v.array_len()):
-            _parse_symbol_information(v.array_at(i), out)
+        for ref element in v.arr_v:
+            _parse_symbol_information(element, out)
     else:
         # Hierarchical DocumentSymbol[].
-        for i in range(v.array_len()):
-            _parse_document_symbol(v.array_at(i), String(""), out)
+        for ref element in v.arr_v:
+            _parse_document_symbol(element, String(""), out)
     return out^
 
 
@@ -5564,8 +5562,8 @@ def _parse_document_symbol(
         else:
             sub_container = container + String(" > ") + name
         var children = children_opt.value().copy()
-        for i in range(children.array_len()):
-            _parse_document_symbol(children.array_at(i), sub_container, out)
+        for ref element in children.arr_v:
+            _parse_document_symbol(element, sub_container, out)
 
 
 def _parse_symbol_information(v: JsonValue, mut out: List[SymbolItem]):
@@ -5612,8 +5610,8 @@ def _parse_workspace_symbols_result(
     var out = List[WorkspaceSymbolItem]()
     if not v.is_array():
         return out^
-    for i in range(v.array_len()):
-        _parse_workspace_symbol(v.array_at(i), out)
+    for ref element in v.arr_v:
+        _parse_workspace_symbol(element, out)
     return out^
 
 
@@ -5696,8 +5694,7 @@ def _parse_completion_result(v: JsonValue) -> List[CompletionItem]:
 
 def _parse_completion_items(arr: JsonValue, mut out: List[CompletionItem]):
     """Append each well-formed ``CompletionItem`` in ``arr`` to ``out``."""
-    for i in range(len(arr.arr_v)):
-        ref entry = arr.arr_v[i]
+    for ref entry in arr.arr_v:
         if not entry.is_object():
             continue
         var li = entry.object_index(String("label"))
@@ -5791,15 +5788,15 @@ def _hover_contents_to_string(v: JsonValue) -> String:
         return json_get_string(v, String("value"))
     if v.is_array():
         var parts = List[String]()
-        for i in range(len(v.arr_v)):
-            var piece = _hover_contents_to_string(v.arr_v[i])
+        for ref element in v.arr_v:
+            var piece = _hover_contents_to_string(element)
             if len(piece.as_bytes()) > 0:
                 parts.append(piece^)
         if len(parts) == 0:
             return String("")
         var out = parts[0]
-        for i in range(1, len(parts)):
-            out = out + String("\n") + parts[i]
+        for part_index in range(1, len(parts)):
+            out = out + String("\n") + parts[part_index]
         return out^
     return String("")
 
@@ -5860,8 +5857,7 @@ def _parse_code_action_result(v: JsonValue) -> List[CodeAction]:
     var out = List[CodeAction]()
     if not v.is_array():
         return out^
-    for i in range(v.array_len()):
-        var entry = v.array_at(i)
+    for ref entry in v.arr_v:
         if not entry.is_object():
             continue
         # Only an entry without a string ``title`` is skipped. A raw
@@ -5943,8 +5939,7 @@ def _parse_workspace_edit(edit: JsonValue) -> WorkspaceEditParse:
     if dc_opt and dc_opt.value().is_array():
         var dc = dc_opt.value().copy()
         var unsupported = 0
-        for i in range(dc.array_len()):
-            var entry = dc.array_at(i)
+        for ref entry in dc.arr_v:
             if not entry.is_object():
                 continue
             # A ``kind`` string marks a resource operation (create / rename
@@ -6004,8 +5999,7 @@ def _parse_diagnostics_array(v: JsonValue) -> List[Diagnostic]:
     var out = List[Diagnostic]()
     if not v.is_array():
         return out^
-    for i in range(len(v.arr_v)):
-        ref entry = v.arr_v[i]
+    for ref entry in v.arr_v:
         if not entry.is_object():
             continue
         var ri = entry.object_index(String("range"))
@@ -6088,9 +6082,9 @@ def _first_nonempty_line(s: String) -> String:
     in a dedicated block below)."""
     var b = s.as_bytes()
     var start = 0
-    for i in range(len(b)):
-        if b[i] == 0x0A:
-            var seg = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=b.unsafe_ptr().unsafe_offset(start), length=i - start)))
+    for offset in range(len(b)):
+        if b[offset] == 0x0A:
+            var seg = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=b.unsafe_ptr().unsafe_offset(start), length=offset - start)))
             var trimmed = strip_trailing_newlines(seg)
             var tb = trimmed.as_bytes()
             var has_text = False
@@ -6101,7 +6095,7 @@ def _first_nonempty_line(s: String) -> String:
                     break
             if has_text:
                 return trimmed^
-            start = i + 1
+            start = offset + 1
     if start < len(b):
         return strip_trailing_newlines(String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=b.unsafe_ptr().unsafe_offset(start), length=len(b) - start))))
     return String("")
@@ -6139,8 +6133,7 @@ def _parse_inlay_hints(v: JsonValue) -> List[TextEditEntry]:
     var out = List[TextEditEntry]()
     if not v.is_array():
         return out^
-    for i in range(len(v.arr_v)):
-        ref e = v.arr_v[i]
+    for ref e in v.arr_v:
         var pi = e.object_index(String("position"))
         if pi < 0:
             continue
@@ -6170,8 +6163,7 @@ def _parse_code_lens(v: JsonValue) -> List[TextEditEntry]:
     var out = List[TextEditEntry]()
     if not v.is_array():
         return out^
-    for i in range(len(v.arr_v)):
-        ref e = v.arr_v[i]
+    for ref e in v.arr_v:
         var ri = e.object_index(String("range"))
         if ri < 0:
             continue
@@ -6197,8 +6189,7 @@ def _parse_inline_value_exprs(v: JsonValue) -> List[TextEditEntry]:
     var out = List[TextEditEntry]()
     if not v.is_array():
         return out^
-    for i in range(v.array_len()):
-        var e = v.array_at(i)
+    for ref e in v.arr_v:
         if not e.is_object():
             continue
         var t_opt = e.object_get(String("text"))
@@ -6228,8 +6219,7 @@ def _parse_folding_ranges(v: JsonValue) -> List[TextEditEntry]:
     var out = List[TextEditEntry]()
     if not v.is_array():
         return out^
-    for i in range(len(v.arr_v)):
-        ref e = v.arr_v[i]
+    for ref e in v.arr_v:
         var start_line = json_get_int(e, String("startLine"), -1)
         var end_line = json_get_int(e, String("endLine"), -1)
         if start_line < 0 or end_line <= start_line:
@@ -6246,8 +6236,7 @@ def _parse_inline_values(v: JsonValue) -> List[TextEditEntry]:
     var out = List[TextEditEntry]()
     if not v.is_array():
         return out^
-    for i in range(v.array_len()):
-        var e = v.array_at(i)
+    for ref e in v.arr_v:
         if not e.is_object():
             continue
         var t_opt = e.object_get(String("text"))
@@ -6319,8 +6308,7 @@ def _parse_monikers(v: JsonValue) -> String:
     if not v.is_array():
         return String("")
     var out = String("")
-    for i in range(v.array_len()):
-        var e = v.array_at(i)
+    for ref e in v.arr_v:
         if not e.is_object():
             continue
         var id_opt = e.object_get(String("identifier"))
@@ -6381,8 +6369,7 @@ def _parse_document_links_full(v: JsonValue) -> DocumentLinkParse:
     var out = DocumentLinkParse()
     if not v.is_array():
         return out^
-    for i in range(v.array_len()):
-        var e = v.array_at(i)
+    for ref e in v.arr_v:
         if not e.is_object():
             continue
         var rng_opt = e.object_get(String("range"))
@@ -6412,9 +6399,9 @@ def _parse_document_links(v: JsonValue) -> List[TextEditEntry]:
     """
     var parsed = _parse_document_links_full(v)
     var out = List[TextEditEntry]()
-    for i in range(len(parsed.links)):
-        if len(parsed.links[i].new_text.as_bytes()) > 0:
-            out.append(parsed.links[i])
+    for ref link in parsed.links:
+        if len(link.new_text.as_bytes()) > 0:
+            out.append(link)
     return out^
 
 
@@ -6448,8 +6435,7 @@ def _collect_unresolved_lenses(v: JsonValue) -> List[JsonValue]:
     var out = List[JsonValue]()
     if not v.is_array():
         return out^
-    for i in range(v.array_len()):
-        var e = v.array_at(i)
+    for ref e in v.arr_v:
         if not e.is_object() or not e.object_has(String("range")):
             continue
         if len(_codelens_title_of(e).as_bytes()) == 0:
@@ -6480,23 +6466,23 @@ def _color_unit_to_255(v: JsonValue) -> Int:
     if not v.is_float():
         return 0
     var b = v.as_str().as_bytes()
-    var i = 0
+    var offset = 0
     if len(b) > 0 and (b[0] == 0x2D):  # leading '-': clamp to 0
         return 0
     if len(b) > 0 and b[0] == 0x2B:
-        i = 1
+        offset = 1
     var intpart = 0
-    while i < len(b) and Int(b[i]) >= 0x30 and Int(b[i]) <= 0x39:
-        intpart = intpart * 10 + (Int(b[i]) - 0x30)
-        i += 1
+    while offset < len(b) and Int(b[offset]) >= 0x30 and Int(b[offset]) <= 0x39:
+        intpart = intpart * 10 + (Int(b[offset]) - 0x30)
+        offset += 1
     var frac = Float64(0.0)
     var scale = Float64(0.1)
-    if i < len(b) and b[i] == 0x2E:  # '.'
-        i += 1
-        while i < len(b) and Int(b[i]) >= 0x30 and Int(b[i]) <= 0x39:
-            frac += Float64(Int(b[i]) - 0x30) * scale
+    if offset < len(b) and b[offset] == 0x2E:  # '.'
+        offset += 1
+        while offset < len(b) and Int(b[offset]) >= 0x30 and Int(b[offset]) <= 0x39:
+            frac += Float64(Int(b[offset]) - 0x30) * scale
             scale *= 0.1
-            i += 1
+            offset += 1
     var val = Float64(intpart) + frac
     var out = Int(val * 255.0 + 0.5)
     if out < 0:
@@ -6513,8 +6499,7 @@ def _parse_document_colors(v: JsonValue) -> List[Highlight]:
     var out = List[Highlight]()
     if not v.is_array():
         return out^
-    for i in range(len(v.arr_v)):
-        ref e = v.arr_v[i]
+    for ref e in v.arr_v:
         var ci = e.object_index(String("color"))
         var rni = e.object_index(String("range"))
         if ci < 0 or not e.obj_v[ci].value.is_object() or rni < 0:
@@ -6575,8 +6560,7 @@ def _parse_hierarchy_result(v: JsonValue) -> List[FileLocation]:
     var out = List[FileLocation]()
     if not v.is_array():
         return out^
-    for i in range(v.array_len()):
-        var e = v.array_at(i)
+    for ref e in v.arr_v:
         if not e.is_object():
             continue
         var item = e.copy()
@@ -6661,8 +6645,7 @@ def _parse_document_highlights(v: JsonValue) -> List[TextEditEntry]:
     var out = List[TextEditEntry]()
     if not v.is_array():
         return out^
-    for i in range(len(v.arr_v)):
-        ref e = v.arr_v[i]
+    for ref e in v.arr_v:
         var ri = e.object_index(String("range"))
         if ri < 0:
             continue
@@ -6730,11 +6713,11 @@ def _watched_changes_params(
     A missing type defaults to "changed"."""
     var params = json_object()
     var changes = json_array()
-    for i in range(len(paths)):
+    for path_index in range(len(paths)):
         var change = json_object()
-        change.put(String("uri"), json_str(_path_to_uri(paths[i])))
+        change.put(String("uri"), json_str(_path_to_uri(paths[path_index])))
         change.put(
-            String("type"), json_int(types[i] if i < len(types) else 2),
+            String("type"), json_int(types[path_index] if path_index < len(types) else 2),
         )
         changes.append(change)
     params.put(String("changes"), changes)

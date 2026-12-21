@@ -232,24 +232,24 @@ def parse_editorconfig(dir: String, contents: String) -> EditorConfigFile:
     var file = EditorConfigFile(dir)
     var bytes = contents.as_bytes()
     var n = len(bytes)
-    var i = 0
+    var line_start = 0
     var has_section = False
     var current_pat = String("")
     var current_keys = List[String]()
     var current_values = List[String]()
-    while i < n:
+    while line_start < n:
         # Find end of line.
-        var j = i
+        var j = line_start
         while j < n and bytes[j] != 0x0A:
             j += 1
         var line_end = j
         # Strip trailing \r.
-        if line_end > i and bytes[line_end - 1] == 0x0D:
+        if line_end > line_start and bytes[line_end - 1] == 0x0D:
             line_end -= 1
-        var raw = byte_slice(contents, i, line_end)
+        var raw = byte_slice(contents, line_start, line_end)
         var line = String(raw.strip())
         var lb = line.as_bytes()
-        i = j + 1   # advance past the \n
+        line_start = j + 1   # advance past the \n
         if len(lb) == 0:
             continue
         if lb[0] == 0x23 or lb[0] == 0x3B:    # '#' or ';'
@@ -316,16 +316,16 @@ def _split_alts(bytes: Span[UInt8, _], start: Int, end: Int) -> List[String]:
     var alts = List[String]()
     var depth = 0
     var seg_start = start
-    var i = start
-    while i < end:
-        if bytes[i] == 0x7B:
+    var offset = start
+    while offset < end:
+        if bytes[offset] == 0x7B:
             depth += 1
-        elif bytes[i] == 0x7D:
+        elif bytes[offset] == 0x7D:
             depth -= 1
-        elif bytes[i] == 0x2C and depth == 0:
-            alts.append(_bytes_slice_to_string(bytes, seg_start, i))
-            seg_start = i + 1
-        i += 1
+        elif bytes[offset] == 0x2C and depth == 0:
+            alts.append(_bytes_slice_to_string(bytes, seg_start, offset))
+            seg_start = offset + 1
+        offset += 1
     alts.append(_bytes_slice_to_string(bytes, seg_start, end))
     return alts^
 
@@ -338,11 +338,11 @@ def _expand_alternations(pat: String) -> List[String]:
     ``[...]`` — no more ``{}``.
     """
     var bytes = pat.as_bytes()
-    var i = 0
-    while i < len(bytes):
-        if bytes[i] == 0x7B:    # '{'
+    var offset = 0
+    while offset < len(bytes):
+        if bytes[offset] == 0x7B:    # '{'
             var depth = 1
-            var end = i + 1
+            var end = offset + 1
             while end < len(bytes) and depth > 0:
                 if bytes[end] == 0x7B:
                     depth += 1
@@ -353,8 +353,8 @@ def _expand_alternations(pat: String) -> List[String]:
                 end += 1
             if end >= len(bytes):
                 break    # unclosed brace; treat the rest as literal
-            var alts = _split_alts(bytes, i + 1, end)
-            var prefix = byte_slice(pat, 0, i)
+            var alts = _split_alts(bytes, offset + 1, end)
+            var prefix = byte_slice(pat, 0, offset)
             var suffix = byte_slice(pat, end + 1, len(bytes))
             var out = List[String]()
             for k in range(len(alts)):
@@ -363,7 +363,7 @@ def _expand_alternations(pat: String) -> List[String]:
                 for jj in range(len(sub)):
                     out.append(sub[jj])
             return out^
-        i += 1
+        offset += 1
     var single = List[String]()
     single.append(pat)
     return single^
@@ -479,8 +479,8 @@ def _pattern_has_internal_slash(pat: String) -> Bool:
     """A path separator anywhere except a single trailing slash. Trailing
     slashes are stripped by the caller, so this stays simple."""
     var bytes = pat.as_bytes()
-    for i in range(len(bytes)):
-        if bytes[i] == 0x2F:
+    for ref byte in bytes:
+        if byte == 0x2F:
             return True
     return False
 
@@ -511,8 +511,8 @@ def match_section(pattern: String, rel_path: String) -> Bool:
         var joined = String("**/") + pat
         pat = joined^
     var alts = _expand_alternations(pat)
-    for i in range(len(alts)):
-        if _glob_match_one(alts[i], rel_path):
+    for ref alt in alts:
+        if _glob_match_one(alt, rel_path):
             return True
     return False
 
@@ -593,9 +593,9 @@ def load_editorconfig_for_path(file_path: String) -> EditorConfig:
             break
         dir = parent
     # Apply furthest-from-file first, closest last (so closer wins).
-    var i = len(collected) - 1
-    while i >= 0:
-        var f = collected[i].copy()
+    var file_index = len(collected) - 1
+    while file_index >= 0:
+        var f = collected[file_index].copy()
         var rel = _relative_path(abs_file, f.dir)
         for s in range(len(f.sections)):
             var sec = f.sections[s].copy()
@@ -603,5 +603,5 @@ def load_editorconfig_for_path(file_path: String) -> EditorConfig:
                 continue
             for kv in range(len(sec.keys)):
                 resolved._set(sec.keys[kv], sec.values[kv])
-        i -= 1
+        file_index -= 1
     return resolved^

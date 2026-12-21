@@ -306,11 +306,11 @@ struct TestResultsView(Copyable, Movable):
         var n = len(self.report.tests)
         if n == 0:
             return
-        var i = max(0, min(index, n - 1))
-        if i != self.selected:
+        var test_index = max(0, min(index, n - 1))
+        if test_index != self.selected:
             self._detail_scroll = 0
             self.clear_selection()
-        self.selected = i
+        self.selected = test_index
         self._picked = True
         self._reveal = True
 
@@ -318,11 +318,11 @@ struct TestResultsView(Copyable, Movable):
         if self._picked:
             return
         ref tests = self.report.tests
-        for i in range(len(tests)):
-            if tests[i].outcome == OUTCOME_FAILED \
-                    or tests[i].outcome == OUTCOME_ERROR:
-                if self.selected != i:
-                    self.selected = i
+        for test_index in range(len(tests)):
+            if tests[test_index].outcome == OUTCOME_FAILED \
+                    or tests[test_index].outcome == OUTCOME_ERROR:
+                if self.selected != test_index:
+                    self.selected = test_index
                     self._detail_scroll = 0
                     self.clear_selection()
                     self._reveal = True
@@ -442,12 +442,12 @@ struct TestResultsView(Copyable, Movable):
         o.put(String("count"), json_int(len(r.tests)))
         var all = generation != r.generation
         var rows = json_array()
-        for i in range(len(r.tests)):
-            ref t = r.tests[i]
+        for test_index in range(len(r.tests)):
+            ref t = r.tests[test_index]
             if not all and t.stamp <= version:
                 continue
             var row = json_array()
-            row.append(json_int(i))
+            row.append(json_int(test_index))
             row.append(json_int(Int(t.outcome)))
             row.append(json_str(t.id))
             rows.append(row)
@@ -459,8 +459,8 @@ struct TestResultsView(Copyable, Movable):
         o.put(String("done"), json_int(r.done()))
         o.put(String("failed"), json_int(r.failed()))
         var counts = json_array()
-        for i in range(len(r.counts)):
-            counts.append(json_int(r.counts[i]))
+        for ref count in r.counts:
+            counts.append(json_int(count))
         o.put(String("counts"), counts)
         var st = self._status_line(self._running, self._exited, self._exit_code)
         o.put(String("status"), json_str(st[0]))
@@ -562,11 +562,11 @@ struct TestResultsView(Copyable, Movable):
             self._list_scroll = n - rows
         self._list_scroll = max(0, min(self._list_scroll, n - rows))
         var right = area.b.x - canvas.scroll_bar_cells  # the scroll bar's
-        for i in range(rows):
-            var ti = self._list_scroll + i
+        for visible_row in range(rows):
+            var ti = self._list_scroll + visible_row
             if ti >= n:
                 break
-            var y = area.a.y + i
+            var y = area.a.y + visible_row
             var icon = outcome_icon(tests[ti].outcome)
             var sel = ti == self.selected
             var text_attr = Attr(BLACK, LIGHT_GRAY) if sel \
@@ -599,12 +599,12 @@ struct TestResultsView(Copyable, Movable):
         self._layout_detail(right - x0)
         var total = len(self._rows)
         self._detail_scroll = max(0, min(self._detail_scroll, total - rows))
-        for i in range(rows):
-            var ri = self._detail_scroll + i
+        for visible_row in range(rows):
+            var ri = self._detail_scroll + visible_row
             if ri >= total:
                 break
             ref row = self._rows[ri]
-            var y = g.a.y + i
+            var y = g.a.y + visible_row
             var adv = grid.put_text(Point(x0, y), row.text, row.attr, max_x=right)
             var span = self._selected_cells(ri)
             for x in range(x0 + span[0], min(x0 + span[1], right)):
@@ -693,8 +693,8 @@ struct TestResultsView(Copyable, Movable):
         _count_seg(segs, OUTCOME_XFAILED, r.count(OUTCOME_XFAILED))
         _count_seg(segs, OUTCOME_XPASSED, r.count(OUTCOME_XPASSED))
         var right_w = 0
-        for i in range(len(segs)):
-            right_w += display_columns(segs[i][0]) + 2
+        for ref segment in segs:
+            right_w += display_columns(segment[0]) + 2
         var done = r.done()
         var left = String(" ") + String(done)
         if r.total >= 0:
@@ -707,14 +707,14 @@ struct TestResultsView(Copyable, Movable):
         if r.total > 0 and bar_w >= 4:
             var fill = min(done, r.total) * bar_w // r.total
             var fg = LIGHT_RED if r.failed() > 0 else LIGHT_GREEN
-            for i in range(bar_w):
-                if i < fill:
-                    canvas.set(x + i, y, Cell(String("█"), Attr(fg, PANE_BG)))
+            for filled_cells in range(bar_w):
+                if filled_cells < fill:
+                    canvas.set(x + filled_cells, y, Cell(String("█"), Attr(fg, PANE_BG)))
                 else:
-                    canvas.set(x + i, y, Cell(String("░"), Attr(DARK_GRAY, PANE_BG)))
+                    canvas.set(x + filled_cells, y, Cell(String("░"), Attr(DARK_GRAY, PANE_BG)))
             x += bar_w + 1
-        for i in range(len(segs)):
-            x += canvas.put_text(Point(x, y), segs[i][0], segs[i][1], max_x=right_edge)
+        for ref segment in segs:
+            x += canvas.put_text(Point(x, y), segment[0], segment[1], max_x=right_edge)
             x += 2
 
     def _status_line(
@@ -1002,10 +1002,10 @@ def _word_cells(text: String, col: Int) -> Tuple[Int, Int]:
     var widths = List[Int]()
     var word = List[Bool]()
     var b = text.as_bytes()
-    var i = 0
+    var offset = 0
     var cell = 0
-    while i < len(b):
-        var cp = codepoint_at(text, i)
+    while offset < len(b):
+        var cp = codepoint_at(text, offset)
         var c = cp[0]
         var w = char_width(c)
         starts.append(cell)
@@ -1015,7 +1015,7 @@ def _word_cells(text: String, col: Int) -> Tuple[Int, Int]:
             or (c >= 0x41 and c <= 0x5A) or (c >= 0x61 and c <= 0x7A)
         )
         cell += w
-        i += cp[1]
+        offset += cp[1]
     var k = -1
     for j in range(len(starts)):
         if starts[j] <= col and col < starts[j] + widths[j]:
@@ -1058,29 +1058,29 @@ def clean_output(text: String) -> String:
     and carriage returns removed, tabs as four spaces."""
     var b = text.as_bytes()
     var out = List[UInt8]()
-    var i = 0
-    while i < len(b):
-        var c = b[i]
+    var offset = 0
+    while offset < len(b):
+        var c = b[offset]
         if c == 0x1B:
             # CSI: ESC [ params… final (0x40..0x7E); anything else: ESC x.
-            if i + 1 < len(b) and b[i + 1] == 0x5B:
-                i += 2
-                while i < len(b) and (b[i] < 0x40 or b[i] > 0x7E):
-                    i += 1
-                i += 1
+            if offset + 1 < len(b) and b[offset + 1] == 0x5B:
+                offset += 2
+                while offset < len(b) and (b[offset] < 0x40 or b[offset] > 0x7E):
+                    offset += 1
+                offset += 1
             else:
-                i += 2
+                offset += 2
             continue
         if c == 0x0D:
-            i += 1
+            offset += 1
             continue
         if c == 0x09:
             for _ in range(4):
                 out.append(0x20)
-            i += 1
+            offset += 1
             continue
         out.append(c)
-        i += 1
+        offset += 1
     return String(StringSpan(unsafe_from_utf8=Span(out)))
 
 
@@ -1104,17 +1104,17 @@ def wrap_cells(line: String, width: Int) -> List[String]:
         return out^
     var start = 0
     var cells = 0
-    var i = 0
-    while i < len(b):
-        var cp = codepoint_at(line, i)
+    var offset = 0
+    while offset < len(b):
+        var cp = codepoint_at(line, offset)
         var step = cp[1]
         var cw = char_width(cp[0])
-        if cells + cw > width and i > start:
-            out.append(String(StringSpan(unsafe_from_utf8=b[start:i])))
-            start = i
+        if cells + cw > width and offset > start:
+            out.append(String(StringSpan(unsafe_from_utf8=b[start:offset])))
+            start = offset
             cells = 0
         cells += cw
-        i += step
+        offset += step
     out.append(String(StringSpan(unsafe_from_utf8=b[start:len(b)])))
     return out^
 

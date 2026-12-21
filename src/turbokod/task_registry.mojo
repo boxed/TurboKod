@@ -176,41 +176,41 @@ struct TaskRegistry(Movable):
     def publish(mut self, var s: TaskSummary):
         """Record ``s``, replacing what its owner published before (the
         owner may have switched projects)."""
-        for i in range(len(self.summaries)):
-            if self.summaries[i].owner == s.owner:
-                self.summaries[i] = s^
+        for summary_index in range(len(self.summaries)):
+            if self.summaries[summary_index].owner == s.owner:
+                self.summaries[summary_index] = s^
                 return
         self.summaries.append(s^)
 
     def forget(mut self, owner: Int):
         """The Desktop ``owner`` has closed, or is leaving this registry
         for another."""
-        var i = 0
-        while i < len(self.summaries):
-            if self.summaries[i].owner == owner:
-                _ = self.summaries.pop(i)
+        var summary_index = 0
+        while summary_index < len(self.summaries):
+            if self.summaries[summary_index].owner == owner:
+                _ = self.summaries.pop(summary_index)
             else:
-                i += 1
+                summary_index += 1
 
     def find(self, root: String) -> Optional[TaskSummary]:
         """The summary of the task at ``root``, when a Desktop has it
         open."""
         if len(root.as_bytes()) == 0:
             return None
-        for i in range(len(self.summaries)):
-            if self.summaries[i].root == root:
-                return self.summaries[i].copy()
+        for ref summary in self.summaries:
+            if summary.root == root:
+                return summary.copy()
         return None
 
     def request(mut self, op: TaskOp, path: String):
         """Ask the host to act on the task at ``path``. A repeated
         request replaces the earlier one for the same path."""
-        var i = 0
-        while i < len(self.requests):
-            if self.requests[i].path == path:
-                _ = self.requests.pop(i)
+        var request_index = 0
+        while request_index < len(self.requests):
+            if self.requests[request_index].path == path:
+                _ = self.requests.pop(request_index)
             else:
-                i += 1
+                request_index += 1
         self.requests.append(TaskRequest(op, path))
 
     def take_request(mut self) -> Optional[TaskRequest]:
@@ -228,9 +228,9 @@ struct TaskRegistry(Movable):
     def take_start(mut self, path: String) -> String:
         """The command waiting for ``path`` (``set_start``), removed;
         empty when there is none."""
-        for i in range(len(self._starts)):
-            if self._starts[i].path == path:
-                return self._starts.pop(i).command
+        for start_index in range(len(self._starts)):
+            if self._starts[start_index].path == path:
+                return self._starts.pop(start_index).command
         return String("")
 
 
@@ -240,18 +240,18 @@ struct TaskRegistry(Movable):
         doesn't have ``path`` open (``take_removal``) — not the one that
         asked, when that one is the task going away: the host closes
         it."""
-        for i in range(len(self._removals)):
-            if self._removals[i].path == path:
+        for ref removal in self._removals:
+            if removal.path == path:
                 return
         self._removals.append(_PendingRemoval(main_root, path))
 
     def take_removal(mut self, main_root: String, own_root: String) -> String:
         """A removal queued for ``main_root``'s repository that a Desktop
         on ``own_root`` can run, removed; empty when there is none."""
-        for i in range(len(self._removals)):
-            if self._removals[i].main_root == main_root \
-                    and self._removals[i].path != own_root:
-                return self._removals.pop(i).path
+        for removal_index in range(len(self._removals)):
+            if self._removals[removal_index].main_root == main_root \
+                    and self._removals[removal_index].path != own_root:
+                return self._removals.pop(removal_index).path
         return String("")
 
 

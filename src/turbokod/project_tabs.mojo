@@ -63,20 +63,19 @@ def _parent_name(path: String) -> String:
     var n = len(b)
     while n > 1 and b[n - 1] == 0x2F:
         n -= 1
-    var i = n - 1
-    while i >= 0 and b[i] != 0x2F:
-        i -= 1
-    if i <= 0:
+    var offset = n - 1
+    while offset >= 0 and b[offset] != 0x2F:
+        offset -= 1
+    if offset <= 0:
         return String("")
-    return basename(String(StringSpan(unsafe_from_utf8=b[:i])))
+    return basename(String(StringSpan(unsafe_from_utf8=b[:offset])))
 
 
 def project_tabs(summaries: List[TaskSummary], own: Int) -> List[ProjectTab]:
     """The tabs, in the order their first member was opened. ``own`` is
     the asking Desktop's owner id: its tab is ``current`` and shows it."""
     var tabs = List[ProjectTab]()
-    for i in range(len(summaries)):
-        ref s = summaries[i]
+    for ref s in summaries:
         var key = summary_tab_key(s)
         var at = -1
         for j in range(len(tabs)):
@@ -104,10 +103,10 @@ def project_tabs(summaries: List[TaskSummary], own: Int) -> List[ProjectTab]:
         ref t = tabs[j]
         if t.key.startswith(NO_PROJECT_PREFIX):
             var label = String("Untitled")
-            for i in range(len(summaries)):
-                if _show_path(summaries[i]) == t.key:
-                    if len(summaries[i].label.as_bytes()) > 0:
-                        label = summaries[i].label
+            for ref summary in summaries:
+                if _show_path(summary) == t.key:
+                    if len(summary.label.as_bytes()) > 0:
+                        label = summary.label
                     break
             t.title = label
         else:
