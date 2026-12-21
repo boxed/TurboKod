@@ -21,9 +21,8 @@ from .events import Event, EVENT_KEY, MOD_CTRL, MOD_META
 from .posix import getenv_value, strip_macos_malloc_debug_env
 
 
-# Result tags for ``clipboard_chord``. Plain ``UInt8`` constants in the
-# Event-discriminant style — we don't get enums, and a returned struct
-# would force every caller through a copy.
+# Result tags for ``clipboard_chord``: plain ``UInt8`` constants in the
+# Event-discriminant style.
 comptime CLIP_NONE       = UInt8(0)
 comptime CLIP_COPY       = UInt8(1)
 comptime CLIP_CUT        = UInt8(2)
