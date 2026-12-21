@@ -97,14 +97,14 @@ struct FileDialog(Movable):
     ``" Open Project "``) so the same dialog reads correctly in
     either mode."""
     var _open_button: ShadowButton
-    # Listing height as last painted. ``compute_dialog_rect`` shrinks the
-    # dialog on a short screen, so keyboard scrolling must use this rather
-    # than the nominal ``_LIST_HEIGHT`` or the selection scrolls off-view.
-    var _list_h: Int
     """Persistent " Open <X> " button for dirs-only mode. Press
     latch lives here so the button can't lose its captured state
     between paints. Repositioned to the right edge of the buttons
     row on every paint."""
+    # Listing height as last painted. ``compute_dialog_rect`` shrinks the
+    # dialog on a short screen, so keyboard scrolling must use this rather
+    # than the nominal ``_LIST_HEIGHT`` or the selection scrolls off-view.
+    var _list_h: Int
 
     def __init__(out self):
         self._list_h = _LIST_HEIGHT

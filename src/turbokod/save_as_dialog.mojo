@@ -125,13 +125,13 @@ struct SaveAsDialog(Movable):
     """Auto-center placement + title-bar move-by-drag. Reset on every
     ``open`` so a freshly-invoked dialog starts centered."""
     var _save_button: ShadowButton
+    """Persistent " Save " button on the input row. Press-latch state
+    lives here so the button can't drop a captured press between
+    paints — repositioned each paint via ``move_to``."""
     # Listing height as last painted. ``compute_dialog_rect`` shrinks the
     # dialog on a short screen, so keyboard scrolling must use this rather
     # than the nominal ``_LIST_HEIGHT`` or the selection scrolls off-view.
     var _list_h: Int
-    """Persistent " Save " button on the input row. Press-latch state
-    lives here so the button can't drop a captured press between
-    paints — repositioned each paint via ``move_to``."""
 
     @no_inline
     def __deinit__(deinit self):
