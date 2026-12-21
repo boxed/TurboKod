@@ -95,15 +95,15 @@ def clipboard_copy(text: String):
     strip_macos_malloc_debug_env()
     var cmd = _copy_command() + String("\0")
     var mode = String("w\0")
-    var fp = external_call["popen", Int](cmd.unsafe_ptr(), mode.unsafe_ptr())
-    if fp == 0:
+    var pipe = external_call["popen", Int](cmd.unsafe_ptr(), mode.unsafe_ptr())
+    if pipe == 0:
         return
     var bytes = text.as_bytes()
     if len(bytes) > 0:
         _ = external_call["fwrite", UInt](
-            text.unsafe_ptr(), UInt(1), UInt(len(bytes)), fp,
+            text.unsafe_ptr(), UInt(1), UInt(len(bytes)), pipe,
         )
-    _ = external_call["pclose", Int32](fp)
+    _ = external_call["pclose", Int32](pipe)
 
 
 def clipboard_paste() -> String:
@@ -113,8 +113,8 @@ def clipboard_paste() -> String:
     strip_macos_malloc_debug_env()
     var cmd = _paste_command() + String("\0")
     var mode = String("r\0")
-    var fp = external_call["popen", Int](cmd.unsafe_ptr(), mode.unsafe_ptr())
-    if fp == 0:
+    var pipe = external_call["popen", Int](cmd.unsafe_ptr(), mode.unsafe_ptr())
+    if pipe == 0:
         return String("")
     var out = List[UInt8]()
     var chunk = List[UInt8]()
@@ -122,13 +122,13 @@ def clipboard_paste() -> String:
         chunk.append(0)
     while True:
         var n = Int(external_call["fread", UInt](
-            chunk.unsafe_ptr(), UInt(1), UInt(1024), fp,
+            chunk.unsafe_ptr(), UInt(1), UInt(1024), pipe,
         ))
         if n <= 0:
             break
         for i in range(n):
             out.append(chunk[i])
-    _ = external_call["pclose", Int32](fp)
+    _ = external_call["pclose", Int32](pipe)
     if len(out) == 0:
         return String("")
     return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=out.unsafe_ptr(), length=len(out))))

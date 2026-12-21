@@ -50,7 +50,7 @@ def open_url(url: String):
     var cmd = opener + String(" ") + shell_single_quote(url) \
         + String(" >/dev/null 2>&1 &\0")
     var mode = String("r\0")
-    var fp = external_call["popen", Int](cmd.unsafe_ptr(), mode.unsafe_ptr())
-    if fp == 0:
+    var pipe = external_call["popen", Int](cmd.unsafe_ptr(), mode.unsafe_ptr())
+    if pipe == 0:
         return
-    _ = external_call["pclose", Int32](fp)
+    _ = external_call["pclose", Int32](pipe)

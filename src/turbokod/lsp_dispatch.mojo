@@ -4367,8 +4367,8 @@ struct LspManager(Copyable, Movable):
                 self._hierarchy.id = String("")
                 if msg.result and msg.result.value().is_array() \
                         and msg.result.value().array_len() > 0:
-                    var fp = json_object()
-                    fp.put_owned(
+                    var hierarchy_params = json_object()
+                    hierarchy_params.put_owned(
                         String("item"),
                         take_json(msg.result.value().arr_v[0]),
                     )
@@ -4377,7 +4377,7 @@ struct LspManager(Copyable, Movable):
                     var hier_method = self._hierarchy_followup
                     try:
                         self._inflight_hier_followup_id = \
-                            self._send_request(hier_method, fp)
+                            self._send_request(hier_method, hierarchy_params)
                     except:
                         self._inflight_hier_followup_id = String("")
                         self._hierarchy.finish(List[FileLocation]())

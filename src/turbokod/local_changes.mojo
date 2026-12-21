@@ -2111,12 +2111,12 @@ struct LocalChanges(Movable):
         """A compact, order-stable digest of ``git status`` rows — staged +
         worktree code and path per entry. Equal fingerprints mean the
         worktree/index state the modal renders is unchanged."""
-        var fp = String("")
+        var fingerprint = String("")
         for i in range(len(statuses)):
             var s = statuses[i]
-            fp += String(Int(s.staged)) + "," + String(Int(s.worktree))
-            fp += ":" + s.path + "\n"
-        return fp^
+            fingerprint += String(Int(s.staged)) + "," + String(Int(s.worktree))
+            fingerprint += ":" + s.path + "\n"
+        return fingerprint^
 
     def _poll_external_change(mut self):
         """While the modal is open, watch for git state that changed on disk
@@ -2156,9 +2156,9 @@ struct LocalChanges(Movable):
     def _poll_compare(mut self, statuses: List[GitFileStatus]):
         """Reload when the polled ``git status`` or the ``.git`` metadata
         differ from what the panels show."""
-        var fp = LocalChanges._status_fingerprint(statuses)
+        var fingerprint = LocalChanges._status_fingerprint(statuses)
         var state = git_state_mtimes(self.root)
-        if fp == self._poll_status_fp and state.equals(self._poll_state):
+        if fingerprint == self._poll_status_fp and state.equals(self._poll_state):
             return
         # ``_refresh_full`` reloads every panel, clamps the selections, and
         # re-seeds the poll baseline through ``_reload_files``.

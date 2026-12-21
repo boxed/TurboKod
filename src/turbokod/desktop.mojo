@@ -5645,7 +5645,7 @@ struct Desktop(Movable):
                     is_review_win or self.config.git_changes or self.config.minimap
                 )
                 if want_git_data and have_git:
-                    var fp = self.windows.windows[i].editor.file_path
+                    var file_path = self.windows.windows[i].editor.file_path
                     # Step 1: fetch HEAD content once per file. Bracket
                     # the spawn with the loaded flag so untracked / new
                     # files don't re-spawn ``git show`` every paint.
@@ -5654,7 +5654,7 @@ struct Desktop(Movable):
                     # nothing on screen is waiting — restoring a session
                     # of twenty tabs spent 180 ms here before its first
                     # frame.
-                    var wants_head = len(fp.as_bytes()) > 0 \
+                    var wants_head = len(file_path.as_bytes()) > 0 \
                         and not self.windows.windows[i].editor._git_head_loaded
                     var fetch_now = wants_head and self.windows.shown(i)
                     if wants_head and not fetch_now:
@@ -5664,7 +5664,7 @@ struct Desktop(Movable):
                         else:
                             self._git_heads_pending = True
                     if fetch_now:
-                        var head = fetch_head_text(root, fp)
+                        var head = fetch_head_text(root, file_path)
                         if head:
                             self.windows.windows[i].editor.set_git_head_text(
                                 head.value(), True,
@@ -7624,8 +7624,8 @@ struct Desktop(Movable):
             if not self.windows.windows[idx].editor.merge_pending:
                 continue
             var regions = self.windows.windows[idx].editor.consume_merge_regions()
-            var fp = self.windows.windows[idx].editor.file_path
-            self.merge_view.open(regions^, idx, fp^)
+            var file_path = self.windows.windows[idx].editor.file_path
+            self.merge_view.open(regions^, idx, file_path^)
             self.merge_view._ensure_current_visible(screen)
             return
 
@@ -8933,12 +8933,12 @@ struct Desktop(Movable):
             if self.windows.windows[i]._transient:
                 win_to_session.append(-1)
                 continue
-            var fp = self.windows.windows[i].editor.file_path
-            if len(fp.as_bytes()) == 0:
+            var file_path = self.windows.windows[i].editor.file_path
+            if len(file_path.as_bytes()) == 0:
                 win_to_session.append(-1)
                 continue
             var sw = SessionWindow()
-            sw.path = project_relative(root, fp)
+            sw.path = project_relative(root, file_path)
             sw.win = self._stored_window(i)
             # A window the tabbed layout maximized is saved as the framed
             # window it goes back to, so the layout survives a restart
@@ -8975,8 +8975,8 @@ struct Desktop(Movable):
             return
         # Runs every paint: don't build and encode the set just to find
         # it equal to the last write.
-        var fp = self.dap.breakpoints_fingerprint()
-        if self._breakpoints_fp_valid and fp == self._breakpoints_fp:
+        var fingerprint = self.dap.breakpoints_fingerprint()
+        if self._breakpoints_fp_valid and fingerprint == self._breakpoints_fp:
             return
         var snapshot = self.dap.stored_breakpoints()
         var encoded = encode_breakpoints(self.project.value(), snapshot)
@@ -8984,7 +8984,7 @@ struct Desktop(Movable):
             if not save_breakpoints(self.project.value(), snapshot):
                 return
             self._last_breakpoints_json = encoded
-        self._breakpoints_fp = fp
+        self._breakpoints_fp = fingerprint
         self._breakpoints_fp_valid = True
 
     def _find_view_state(self, path: String) -> Int:
@@ -9042,15 +9042,15 @@ struct Desktop(Movable):
         # same exclusion as the session snapshot.
         if self.windows.windows[idx]._transient:
             return
-        var fp = self.windows.windows[idx].editor.file_path
-        if len(fp.as_bytes()) == 0:
+        var file_path = self.windows.windows[idx].editor.file_path
+        if len(file_path.as_bytes()) == 0:
             return
         ref ed = self.windows.windows[idx].editor
         var row = ed.selections[0].row
         var col = ed.selections[0].col
         var sx = ed.scroll_x
         var sy = ed.scroll_y
-        var vs_idx = self._find_view_state(fp)
+        var vs_idx = self._find_view_state(file_path)
         if vs_idx >= 0:
             ref vs = self._view_states[vs_idx]
             if vs.cursor_row == row and vs.cursor_col == col \
@@ -9061,7 +9061,7 @@ struct Desktop(Movable):
             vs.scroll_x = sx
             vs.scroll_y = sy
         else:
-            self._view_states.append(StoredViewState(fp, row, col, sx, sy))
+            self._view_states.append(StoredViewState(file_path, row, col, sx, sy))
             self._view_states_grew = True
         self._view_states_dirty = True
 
@@ -9125,13 +9125,13 @@ struct Desktop(Movable):
             return
         # Runs every paint: don't build and encode the session just to
         # find it equal to the last write.
-        var fps = self._session_fingerprint()
-        var fp = fps[0]
-        if self._session_fp_valid and fp == self._session_fp:
+        var fingerprints = self._session_fingerprint()
+        var fingerprint = fingerprints[0]
+        if self._session_fp_valid and fingerprint == self._session_fp:
             return
         var now_ms = monotonic_ms()
         var same_shape = self._session_fp_valid \
-            and fps[1] == self._session_shape_fp
+            and fingerprints[1] == self._session_shape_fp
         if not now and same_shape \
                 and now_ms - self._session_saved_ms < _UI_STATE_SAVE_MS:
             return
@@ -9142,8 +9142,8 @@ struct Desktop(Movable):
                 return
             self._last_session_json = encoded
             self._session_saved_ms = now_ms
-        self._session_fp = fp
-        self._session_shape_fp = fps[1]
+        self._session_fp = fingerprint
+        self._session_shape_fp = fingerprints[1]
         self._session_fp_valid = True
 
     def _session_fingerprint(self) -> Tuple[UInt64, UInt64]:
@@ -12881,9 +12881,9 @@ struct Desktop(Movable):
                     self.windows.windows[dlw].editor.set_document_links(dls^)
             # foldingRange → mark foldable block starts on the editor.
             if self.lsp_managers[i].has_pending_folding():
-                var fp = self.lsp_managers[i].pending_folding_path()
+                var file_path = self.lsp_managers[i].pending_folding_path()
                 var frs = self.lsp_managers[i].take_folding_ranges()
-                var fw = self._find_window_for_path(fp)
+                var fw = self._find_window_for_path(file_path)
                 if fw >= 0:
                     self.windows.windows[fw].editor.set_fold_regions(frs^)
             # moniker → status-bar string (cross-repo symbol identity).
@@ -16713,8 +16713,8 @@ struct Desktop(Movable):
         for i in range(len(self.windows.windows)):
             if not self.windows.windows[i].is_editor:
                 continue
-            ref fp = self.windows.windows[i].editor.file_path
-            if len(fp.as_bytes()) > 0 and realpath(fp) == canon:
+            ref file_path = self.windows.windows[i].editor.file_path
+            if len(file_path.as_bytes()) > 0 and realpath(file_path) == canon:
                 return i
         return -1
 
@@ -16897,9 +16897,9 @@ struct Desktop(Movable):
         var focused_canon = String("")
         var fidx = self._focused_editor_idx()
         if fidx >= 0:
-            var fp = self.windows.windows[fidx].editor.file_path
-            if len(fp.as_bytes()) > 0:
-                focused_canon = realpath_or_self(fp)
+            var file_path = self.windows.windows[fidx].editor.file_path
+            if len(file_path.as_bytes()) > 0:
+                focused_canon = realpath_or_self(file_path)
         var root = self._project_root()
         var rel_entries = List[String]()
         var abs_entries = List[String]()
