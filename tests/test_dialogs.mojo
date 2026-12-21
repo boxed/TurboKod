@@ -2297,9 +2297,8 @@ def test_find_misspelled_runs_keeps_unicode_letters_in_word() raises:
     var runs2 = find_misspelled_runs(s2, String("Godkänn"))
     assert_equal(len(runs2), 1)
     var rng = runs2[0]
-    # 7 bytes: G(1) o(1) d(1) k(1) ä(2) n(1) n(1) = wait, that's 8.
-    # ``ä`` is U+00E4 = 2 bytes (0xC3 0xA4). G=1, o=1, d=1, k=1, ä=2,
-    # n=1, n=1 → 8 bytes total. Run covers all of them.
+    # 8 bytes: G o d k (1 each), ä (2: 0xC3 0xA4), n n (1 each). The run
+    # covers all of them.
     assert_equal(rng[0], 0)
     assert_equal(rng[1], 8)
 
