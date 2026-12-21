@@ -1961,12 +1961,10 @@ struct Editor(Copyable, Movable):
     var _dc_anchor_end: Int
     var _tc_active: Bool
     var _tc_anchor_row: Int
-    # TextMate grammar cache. Refreshing highlights re-loads the grammar
-    # via this slot; a cold load is ~100 ms for the bundled rust grammar
-    # so we *really* want hits here on every keystroke. Reset on copy
-    # because the cached ``Grammar`` isn't ``ImplicitlyCopyable`` (its
-    # ``OnigRegex`` list aliases libonig handles); the next refresh will
-    # rebuild it from the file path.
+    # Per-buffer incremental tokenizer state: the last pass's highlights
+    # and each row's end-of-line scope stack, so an edit re-tokenizes from
+    # the dirty row. The grammars themselves live in the shared
+    # ``GrammarRegistry`` that ``flush_highlights`` is handed.
     var _hl_cache: HighlightCache
     # Compiled search state for Find / Find-Next / Replace. Cached rather
     # than rebuilt per call because a compiled regex is never reclaimed
