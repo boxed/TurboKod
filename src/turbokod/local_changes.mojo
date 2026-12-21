@@ -6179,9 +6179,9 @@ struct LocalChanges(Movable):
         var body_x = self._diff_left(container_bounds)
         return self.info.link_at(row, pos.x - body_x)
 
-    # --- native host (macOS-style UI) ------------------------------------
+    # --- native host (macOS-style and Mac OS 9 looks) ---------------------
     #
-    # The host shows this view as a native sheet. It never re-implements
+    # The host shows this view in a native window of its own. It never re-implements
     # an operation: it moves focus / selection here and then sends the
     # same key the grid would (``native_key``), or answers an overlay
     # (``native_answer``) through the method its Enter calls.
