@@ -1077,11 +1077,9 @@ def test_shutdown_poll_bounds_a_server_that_never_answers() raises:
     assert_false(m.is_ready())
 
 
-def test_shutdown_is_idempotent_and_survives_a_dead_server() raises:
-    """A second ``shutdown`` must be a no-op, and shutting down a server
-    that already died must not stall for the handshake budget. The bound
-    exists so a wedged server costs a capped stall, but a *dead* one should
-    cost nothing at all — the write fails and we bail immediately."""
+def test_shutdown_is_idempotent() raises:
+    """A repeated ``shutdown`` must be a no-op that returns at once, not
+    another wait for the handshake budget."""
     var dir = _scratch_dir(String("shutdown_twice"))
     var path = dir + String("/emdash.py")
     var text = _emdash_buffer()
