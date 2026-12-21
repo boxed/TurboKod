@@ -8901,7 +8901,7 @@ struct Editor(Copyable, Movable):
 
         A trailing row whose selection ends at column 0 is excluded —
         users select whole lines via Shift+Down, which lands the
-        anchor on the *next* row's column 0, but they don't
+        caret on the *next* row's column 0, but they don't
         intuitively expect a caret on that uninvolved row."""
         var top: Int
         var bot: Int
