@@ -1,17 +1,18 @@
 """High-level LSP wiring: state machine, didOpen/didChange tracking,
 definition requests + responses, diagnostics.
 
-``LspManager`` owns one LSP server (right now: ``mojo-lsp-server`` for
-``.mojo`` files). It:
+``LspManager`` owns one language server (the ``argv`` given to
+``start_with``; the host keeps one manager per language). It:
 
 * spawns the server on demand and drives the ``initialize`` →
   ``initialized`` handshake asynchronously (no blocking the UI loop);
 * tracks which documents have been ``didOpen``'d, with a per-doc version
-  counter, and bumps a ``didChange`` (full-document sync) just before
-  every ``textDocument/definition`` so the server sees the buffer's
-  current state;
-* parses ``textDocument/publishDiagnostics`` notifications and parks
-  them keyed by URI so the host can drain per-buffer in ``lsp_tick``;
+  counter, and sends a ``didChange`` (full-document sync) before any
+  request about a document whose text changed, so the server sees the
+  buffer's current state;
+* parses ``textDocument/publishDiagnostics`` notifications (and pull
+  reports) and parks them keyed by path so the host can drain
+  per-buffer in ``Desktop.lsp_tick``;
 * lets the host poll a single ``tick`` per frame, returning one
   ``FileLocation`` when the matching response arrives.
 
