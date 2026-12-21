@@ -1585,9 +1585,9 @@ def test_editor_invalidate_spell_drops_overlay_after_word_added() raises:
 
 def test_editor_spell_uses_curly_colored_underline_on_supported_terminal() raises:
     """When the host terminal advertises support (we spoof
-    ``TERM_PROGRAM=iTerm.app``) the spell highlight keeps the comment
-    cyan foreground and gets a separate curly red underline channel —
-    the VS-Code-squiggle look."""
+    ``TERM_PROGRAM=iTerm.app``) the spell highlight leaves the
+    foreground alone (the comment stays cyan on screen) and gets a
+    separate curly red underline channel — the VS-Code-squiggle look."""
     # Force-detect support by setting iTerm2's env var (any other
     # supporting terminal's vars that happen to be set only agree), and
     # put the old value back afterwards.
@@ -1615,8 +1615,8 @@ def _check_spell_curly_underline() raises:
     ed.flush_highlights(registry, speller)
     assert_equal(len(ed.spell_highlights), 1)
     var sh = ed.spell_highlights[0]
-    # Curly + underline bits set, separate red underline color, fg
-    # stays the comment's cyan (i.e. *not* LIGHT_RED).
+    # Curly + underline bits set, separate red underline color, and the
+    # fg is not LIGHT_RED (paint keeps the cell's syntax color).
     assert_true((sh.attr.style & STYLE_UNDERLINE) != 0)
     assert_true((sh.attr.style & STYLE_UNDERLINE_CURLY) != 0)
     assert_equal(sh.attr.underline_color, Int16(LIGHT_RED))
