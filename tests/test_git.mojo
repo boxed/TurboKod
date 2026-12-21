@@ -1957,7 +1957,7 @@ def test_diff_row_partner_skips_dissimilar_in_restructure() raises:
 
 
 def test_diff_row_partner_big_run_pairs_reindented_lines() raises:
-    """A change run too big for the similarity search (here 30 removed x 21
+    """A change run too big for the similarity search (here 30 removed x 22
     added) used to be paired by position, so every removed row was placed
     above an unrelated added one and the review editor showed the block as a
     remove/add zigzag. Now the lines that only lost an indent level pair with
