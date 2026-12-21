@@ -295,18 +295,18 @@ struct DebugPane(Copyable, Movable):
     # popup lists the targets matching the word before the cursor, so an
     # answer to a slightly older keystroke still filters correctly.
     var pending_completion: Bool
-    var _cmp_items: List[DapCompletion]
-    var _cmp_open: Bool
-    var _cmp_sel: Int       # index into the *visible* (filtered) list
-    var _cmp_first: Int     # first visible row painted (the list scrolls)
-    var _cmp_rect: Rect     # popup as last painted; empty when not shown
+    var _completion_items: List[DapCompletion]
+    var _completion_open: Bool
+    var _completion_selected: Int       # index into the *visible* (filtered) list
+    var _completion_first_row: Int     # first visible row painted (the list scrolls)
+    var _completion_rect: Rect     # popup as last painted; empty when not shown
     # Key completion inside ``expr[`` / ``expr['``: the popup offers the
-    # container's keys instead of names. ``_cmp_anchor`` is where the typed
+    # container's keys instead of names. ``_completion_anchor`` is where the typed
     # key starts (the quote, if any) — the span the filter matches and an
     # accept replaces; -1 in plain name mode. ``pending_keys_expr`` asks the
     # host for ``expr``'s keys; ``_keys_for`` / ``_key_names`` cache the
     # answer so typing more of the key just re-filters.
-    var _cmp_anchor: Int
+    var _completion_anchor: Int
     var pending_keys_expr: String
     var _keys_for: String
     var _key_names: List[String]
@@ -402,12 +402,12 @@ struct DebugPane(Copyable, Movable):
         self.repl_hist_idx = 0
         self.pending_repl_expr = String("")
         self.pending_completion = False
-        self._cmp_items = List[DapCompletion]()
-        self._cmp_open = False
-        self._cmp_sel = 0
-        self._cmp_first = 0
-        self._cmp_rect = Rect.empty()
-        self._cmp_anchor = -1
+        self._completion_items = List[DapCompletion]()
+        self._completion_open = False
+        self._completion_selected = 0
+        self._completion_first_row = 0
+        self._completion_rect = Rect.empty()
+        self._completion_anchor = -1
         self.pending_keys_expr = String("")
         self._keys_for = String("")
         self._key_names = List[String]()
@@ -701,7 +701,7 @@ struct DebugPane(Copyable, Movable):
         line still starts with that text (the user only typed on since) —
         an answer for text that was since deleted or changed would offer
         completions for something no longer there."""
-        if not self.repl_enabled or self._cmp_anchor >= 0:
+        if not self.repl_enabled or self._completion_anchor >= 0:
             return   # gone, or the cursor is in a key position now
         var cur = self.repl_input.text.as_bytes()
         var t = text.as_bytes()
@@ -711,10 +711,10 @@ struct DebugPane(Copyable, Movable):
         for i in range(len(t)):
             if t[i] != cur[i]:
                 return
-        self._cmp_items = items^
-        self._cmp_sel = 0
-        self._cmp_first = 0
-        self._cmp_open = len(self._visible_completions()) > 0
+        self._completion_items = items^
+        self._completion_selected = 0
+        self._completion_first_row = 0
+        self._completion_open = len(self._visible_completions()) > 0
 
     def consume_keys_request(mut self) -> String:
         """Container expression whose keys the popup wants, or ``""``."""
@@ -730,7 +730,7 @@ struct DebugPane(Copyable, Movable):
             return
         self._keys_for = expr
         self._key_names = names^
-        self._cmp_anchor = ctx.value()[1]
+        self._completion_anchor = ctx.value()[1]
         self._refresh_key_items(ctx.value()[2])
 
     def _refresh_key_items(mut self, quote: UInt8):
@@ -749,10 +749,10 @@ struct DebugPane(Copyable, Movable):
             items.append(DapCompletion(
                 label, label + String("]"), String("key"), -1, 0,
             ))
-        self._cmp_items = items^
-        self._cmp_sel = 0
-        self._cmp_first = 0
-        self._cmp_open = len(self._visible_completions()) > 0
+        self._completion_items = items^
+        self._completion_selected = 0
+        self._completion_first_row = 0
+        self._completion_open = len(self._visible_completions()) > 0
 
     def _key_context(self) -> Optional[Tuple[String, Int, UInt8]]:
         """When the cursor sits on a subscript key — ``expr[``, ``expr['ab``,
@@ -812,16 +812,16 @@ struct DebugPane(Copyable, Movable):
         var ctx = self._key_context()
         if ctx:
             self.pending_completion = False   # a name answer is moot now
-            self._cmp_anchor = ctx.value()[1]
+            self._completion_anchor = ctx.value()[1]
             if ctx.value()[0] != self._keys_for:
                 self._close_completions()
-                self._cmp_anchor = ctx.value()[1]
+                self._completion_anchor = ctx.value()[1]
                 self.pending_keys_expr = ctx.value()[0]
             else:
                 self._refresh_key_items(ctx.value()[2])
             return
         self.pending_keys_expr = String("")   # left the key position
-        if self._cmp_anchor >= 0:
+        if self._completion_anchor >= 0:
             self._close_completions()
             self._keys_for = String("")
         var b = self.repl_input.text.as_bytes()
@@ -835,24 +835,24 @@ struct DebugPane(Copyable, Movable):
     def completion_labels(self) -> List[String]:
         """Labels currently offered by the popup (empty when it's closed)."""
         var out = List[String]()
-        if not self._cmp_open:
+        if not self._completion_open:
             return out^
         var vis = self._visible_completions()
         for i in range(len(vis)):
-            out.append(self._cmp_items[vis[i]].label)
+            out.append(self._completion_items[vis[i]].label)
         return out^
 
     def _close_completions(mut self):
-        self._cmp_open = False
-        self._cmp_items = List[DapCompletion]()
-        self._cmp_rect = Rect.empty()
-        self._cmp_anchor = -1
+        self._completion_open = False
+        self._completion_items = List[DapCompletion]()
+        self._completion_rect = Rect.empty()
+        self._completion_anchor = -1
 
     def _word_start(self) -> Int:
         """Byte offset where the text being completed starts: the key
         anchor in a subscript, else the identifier ending at the cursor."""
-        if self._cmp_anchor >= 0:
-            return min(self._cmp_anchor, self.repl_input.cursor)
+        if self._completion_anchor >= 0:
+            return min(self._completion_anchor, self.repl_input.cursor)
         var b = self.repl_input.text.as_bytes()
         var i = min(self.repl_input.cursor, len(b))
         while i > 0 and _is_ident_byte(b[i - 1]):
@@ -866,12 +866,12 @@ struct DebugPane(Copyable, Movable):
         var b = self.repl_input.text.as_bytes()
         var ws = self._word_start()
         var we = min(self.repl_input.cursor, len(b))
-        for i in range(len(self._cmp_items)):
-            var lb = self._cmp_items[i].label.as_bytes()
+        for i in range(len(self._completion_items)):
+            var lb = self._completion_items[i].label.as_bytes()
             if len(lb) < we - ws:
                 continue
             # Keys match exactly; names case-insensitively (like debugpy).
-            var exact = self._cmp_anchor >= 0
+            var exact = self._completion_anchor >= 0
             var ok = True
             for k in range(we - ws):
                 if (lb[k] != b[ws + k]) if exact \
@@ -886,10 +886,10 @@ struct DebugPane(Copyable, Movable):
         """Replace the word before the cursor with the selected target's
         text (or the adapter's own span when it gave one)."""
         var vis = self._visible_completions()
-        if self._cmp_sel < 0 or self._cmp_sel >= len(vis):
+        if self._completion_selected < 0 or self._completion_selected >= len(vis):
             self._close_completions()
             return
-        var item = self._cmp_items[vis[self._cmp_sel]]
+        var item = self._completion_items[vis[self._completion_selected]]
         var b = self.repl_input.text.as_bytes()
         var end = min(self.repl_input.cursor, len(b))
         # Always the word before the cursor — not the adapter's ``start``:
@@ -900,7 +900,7 @@ struct DebugPane(Copyable, Movable):
         var ins = item.text
         # Don't double a ``]`` the user already typed after the cursor.
         var ib = ins.as_bytes()
-        if self._cmp_anchor >= 0 and end < len(b) and b[end] == 0x5D \
+        if self._completion_anchor >= 0 and end < len(b) and b[end] == 0x5D \
                 and len(ib) > 0 and ib[len(ib) - 1] == 0x5D:
             var trimmed = String(StringSpan(unsafe_from_utf8=ib[0:len(ib) - 1]))
             ins = trimmed^
@@ -919,17 +919,17 @@ struct DebugPane(Copyable, Movable):
     def _completion_key(mut self, event: Event) -> Bool:
         """Keys the open popup claims: Up/Down pick, Tab/Enter accept, Esc
         closes. False when the popup isn't showing anything."""
-        if not self._cmp_open:
+        if not self._completion_open:
             return False
         var n = len(self._visible_completions())
         if n == 0:
             self._close_completions()
             return False
         if event.key == KEY_UP:
-            self._cmp_sel = n - 1 if self._cmp_sel <= 0 else self._cmp_sel - 1
+            self._completion_selected = n - 1 if self._completion_selected <= 0 else self._completion_selected - 1
             return True
         if event.key == KEY_DOWN:
-            self._cmp_sel = 0 if self._cmp_sel >= n - 1 else self._cmp_sel + 1
+            self._completion_selected = 0 if self._completion_selected >= n - 1 else self._completion_selected + 1
             return True
         if event.key == KEY_TAB or event.key == KEY_ENTER:
             self._accept_completion()
@@ -1216,8 +1216,8 @@ struct DebugPane(Copyable, Movable):
                     self.focused,
                 )
         self._last_repl_y = repl_y
-        self._cmp_rect = Rect.empty()
-        if repl_y >= 0 and self._cmp_open:
+        self._completion_rect = Rect.empty()
+        if repl_y >= 0 and self._completion_open:
             self._paint_completions(canvas, painter, panel, repl_y)
 
     def _paint_columns(
@@ -1343,17 +1343,17 @@ struct DebugPane(Copyable, Movable):
         var rows = min(n, 8, repl_y - panel.a.y - 1)
         if rows <= 0:
             return
-        if self._cmp_sel >= n:
-            self._cmp_sel = n - 1
-        if self._cmp_sel < self._cmp_first:
-            self._cmp_first = self._cmp_sel
-        if self._cmp_sel >= self._cmp_first + rows:
-            self._cmp_first = self._cmp_sel - rows + 1
+        if self._completion_selected >= n:
+            self._completion_selected = n - 1
+        if self._completion_selected < self._completion_first_row:
+            self._completion_first_row = self._completion_selected
+        if self._completion_selected >= self._completion_first_row + rows:
+            self._completion_first_row = self._completion_selected - rows + 1
         var label_w = 0
         var type_w = 0
         for i in range(n):
-            label_w = max(label_w, display_columns(self._cmp_items[vis[i]].label))
-            type_w = max(type_w, display_columns(self._cmp_items[vis[i]].type_name))
+            label_w = max(label_w, display_columns(self._completion_items[vis[i]].label))
+            type_w = max(type_w, display_columns(self._completion_items[vis[i]].type_name))
         var w = label_w + 2 + (type_w + 2 if type_w > 0 else 0)
         w = min(w, panel.width())
         var b = self.repl_input.text.as_bytes()
@@ -1365,7 +1365,7 @@ struct DebugPane(Copyable, Movable):
         if x < panel.a.x:
             x = panel.a.x
         var rect = Rect(x, repl_y - rows, x + w, repl_y)
-        self._cmp_rect = rect
+        self._completion_rect = rect
         var attr = Attr(BLACK, LIGHT_GRAY)
         var sel_attr = Attr(BLACK, LIGHT_GREEN)
         var type_attr = Attr(WHITE, DARK_GRAY)
@@ -1373,12 +1373,12 @@ struct DebugPane(Copyable, Movable):
         pop.fill(canvas, rect, String(" "), attr)
         var type_x = rect.b.x - type_w - 1
         for r in range(rows):
-            var vi = self._cmp_first + r
+            var vi = self._completion_first_row + r
             if vi >= n:
                 break
-            var item = self._cmp_items[vis[vi]]
+            var item = self._completion_items[vis[vi]]
             var y = rect.a.y + r
-            var row_attr = sel_attr if vi == self._cmp_sel else attr
+            var row_attr = sel_attr if vi == self._completion_selected else attr
             pop.fill(canvas, Rect(rect.a.x, y, rect.b.x, y + 1), String(" "), row_attr)
             _ = pop.put_text(canvas, Point(rect.a.x + 1, y), item.label, row_attr)
             if type_w > 0 and len(item.type_name.as_bytes()) > 0:
@@ -1417,19 +1417,19 @@ struct DebugPane(Copyable, Movable):
         # drag above — drag-state owners get first dibs.
         if self.output.selection.dragging:
             return self.output.handle_mouse(self._out_frame.map(event))
-        if self._cmp_open and self._cmp_rect.contains(event.pos):
+        if self._completion_open and self._completion_rect.contains(event.pos):
             if event.button == MOUSE_BUTTON_LEFT and event.pressed \
                     and not event.motion:
                 self.focused = True
-                self._cmp_sel = self._cmp_first + (event.pos.y - self._cmp_rect.a.y)
+                self._completion_selected = self._completion_first_row + (event.pos.y - self._completion_rect.a.y)
                 self._accept_completion()
             elif event.pressed and (event.button == MOUSE_WHEEL_UP
                                     or event.button == MOUSE_WHEEL_DOWN):
                 var n = len(self._visible_completions())
                 var d = -1 if event.button == MOUSE_WHEEL_UP else 1
-                self._cmp_sel = max(0, min(n - 1, self._cmp_sel + d))
+                self._completion_selected = max(0, min(n - 1, self._completion_selected + d))
             return True
-        if self._cmp_open and event.button == MOUSE_BUTTON_LEFT \
+        if self._completion_open and event.button == MOUSE_BUTTON_LEFT \
                 and event.pressed and not event.motion:
             self._close_completions()
         if not panel.contains(event.pos):
@@ -1532,7 +1532,7 @@ struct DebugPane(Copyable, Movable):
                 # Tab with no popup up asks for completions explicitly.
                 var ctx = self._key_context()
                 if ctx:
-                    self._cmp_anchor = ctx.value()[1]
+                    self._completion_anchor = ctx.value()[1]
                     self.pending_keys_expr = ctx.value()[0]
                 else:
                     self.pending_completion = True

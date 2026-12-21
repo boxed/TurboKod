@@ -115,8 +115,8 @@ def test_debug_pane_console_completions() raises:
     var canvas = Canvas(80, 20)
     pane.visible = True
     pane.paint(canvas, Rect(0, 0, 80, 20))
-    assert_true(pane._cmp_rect.height() == 2)
-    assert_equal(pane._cmp_rect.b.y, pane._last_repl_y)
+    assert_true(pane._completion_rect.height() == 2)
+    assert_equal(pane._completion_rect.b.y, pane._last_repl_y)
     # Typing narrows the same answer; Down/Up walk it.
     _ = pane.handle_key(Event.key_event(UInt32(ord("a")), MOD_NONE))
     assert_equal(len(pane.completion_labels()), 2)
