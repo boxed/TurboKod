@@ -315,10 +315,8 @@ struct CompletionItem(Copyable, Movable):
     field — auxiliary edits applied alongside the primary insert. The
     canonical use is auto-imports: a completion for ``foo_func`` may
     ship an additional edit that inserts ``from bar import foo_func\\n``
-    at the top of the file. Empty for the common case. The presence of
-    a ``List`` field is what forces a hand-rolled ``__copyinit__`` here
-    (and prevents ``@fieldwise_init`` synthesis) — same trade-off as
-    ``_DiagnosticBucket``.
+    at the top of the file. Empty for the common case. The ``List``
+    field keeps this ``Copyable`` rather than ``ImplicitlyCopyable``.
     """
     var label: String
     var insert_text: String
@@ -459,8 +457,8 @@ struct CodeActionFileEdit(Copyable, Movable):
     LSP's WorkspaceEdit groups edits per URI via the ``changes`` map
     (``{uri: TextEdit[]}``). We normalize that into a flat list of
     ``CodeActionFileEdit`` — one per file — so the host can iterate
-    without re-walking the JSON. Hand-rolled ``__copyinit__`` because
-    the nested ``List`` blocks ``ImplicitlyCopyable``.
+    without re-walking the JSON. ``Copyable`` but not
+    ``ImplicitlyCopyable``: the nested ``List`` is copied explicitly.
     """
     var uri: String
     var edits: List[TextEditEntry]
