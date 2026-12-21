@@ -2052,7 +2052,7 @@ struct Desktop(Movable):
     """The main checkout of the open project's repository: what its tasks
     are grouped under. Empty with no project."""
     var _last_tasks_poll_ms: Int
-    var _task_trees: List[Worktree]
+    var _worktrees: List[Worktree]
     """The repository's worktrees as last listed (every
     ``_TASKS_POLL_MS`` while the Tasks panel is open)."""
     var new_task_dialog: NewTaskDialog
@@ -2498,7 +2498,7 @@ struct Desktop(Movable):
         self._task_owner = self._own_tasks.new_owner()
         self._task_main_root = String("")
         self._last_tasks_poll_ms = 0
-        self._task_trees = List[Worktree]()
+        self._worktrees = List[Worktree]()
         self.new_task_dialog = NewTaskDialog()
         self.task_runner = InstallRunner()
         self._task_runner_path = String("")
@@ -8779,7 +8779,7 @@ struct Desktop(Movable):
         self._pending_restore = True
         self._attach_tmux_panes()
         self._task_main_root = String("")
-        self._task_trees = List[Worktree]()
+        self._worktrees = List[Worktree]()
         self._last_tasks_poll_ms = 0
         # A task just made for this worktree: its Claude, with the
         # task's prompt (``_on_task_runner_done``).
@@ -14785,11 +14785,11 @@ struct Desktop(Movable):
         var now = monotonic_ms()
         if self._last_tasks_poll_ms == 0 or now - self._last_tasks_poll_ms >= _TASKS_POLL_MS:
             self._last_tasks_poll_ms = now
-            self._task_trees = list_worktrees(self.project.value())
+            self._worktrees = list_worktrees(self.project.value())
         var own = self.project.value()
         var rows = List[TaskRow]()
-        for i in range(len(self._task_trees)):
-            ref t = self._task_trees[i]
+        for i in range(len(self._worktrees)):
+            ref t = self._worktrees[i]
             if t.bare or t.prunable:
                 continue
             var row = TaskRow(
@@ -14922,9 +14922,9 @@ struct Desktop(Movable):
             self._say_error(String("A task is still being made or removed"))
             return
         var branch = String("")
-        for i in range(len(self._task_trees)):
-            if self._task_trees[i].path == path:
-                branch = self._task_trees[i].branch
+        for i in range(len(self._worktrees)):
+            if self._worktrees[i].path == path:
+                branch = self._worktrees[i].branch
         var name = branch if len(branch.as_bytes()) > 0 else basename(path)
         var msg = String("Remove task ") + name + String("? Its worktree ") \
             + path + String(" is deleted and its terminals closed; the branch stays.")
