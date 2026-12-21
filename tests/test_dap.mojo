@@ -2000,8 +2000,9 @@ def test_dap_reset_for_restart_closes_the_previous_sessions_fds() raises:
     adapter's descriptors back.
 
     ``reset_for_restart`` replaces ``client`` wholesale, so whatever the
-    old one held is unreachable the moment it returns. Its four callers
-    all gate on ``is_failed() or is_terminated()`` — precisely the
+    old one held is unreachable the moment it returns. Its one caller,
+    ``Desktop._reset_debug_slot``, gates on
+    ``is_failed() or is_terminated()`` — precisely the
     states where the preceding ``if is_active(): shutdown()`` doesn't
     fire — and the child is still up in those states (watchdog trip,
     rejected ``initialize``, or the ``terminated`` event that ends every
