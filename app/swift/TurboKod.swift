@@ -2271,16 +2271,16 @@ final class CellView: NSView {
         // position is the one we last applied, so a running ease keeps its
         // target; anything else (another window, the core scrolled under us)
         // starts over from where the editor really is.
-        let prevWin = smoothWindowIndex, prevVisualRow = smoothVisualRow
+        let previousWindowIndex = smoothWindowIndex, previousVisualRow = smoothVisualRow
         let wasRunning = springRunning
         seedSmooth(r)
         smoothActive = false
-        if !wasRunning || prevWin != r.windowIndex || abs(prevVisualRow - smoothVisualRow) > 0.01 {
+        if !wasRunning || previousWindowIndex != r.windowIndex || abs(previousVisualRow - smoothVisualRow) > 0.01 {
             cancelSpring()
             springTarget = smoothVisualRow
         }
         if isScrollDebug {
-            FileHandle.standardError.write("DBGWHEEL win=\(r.windowIndex) prevWin=\(prevWin) lines=\(smoothVisualRow) prev=\(prevVisualRow) max=\(smoothMax) target=\(springTarget) running=\(wasRunning) sinceStep=\(CACurrentMediaTime() - springLastStep)\n".data(using: .utf8)!)
+            FileHandle.standardError.write("DBGWHEEL win=\(r.windowIndex) previousWindowIndex=\(previousWindowIndex) lines=\(smoothVisualRow) prev=\(previousVisualRow) max=\(smoothMax) target=\(springTarget) running=\(wasRunning) sinceStep=\(CACurrentMediaTime() - springLastStep)\n".data(using: .utf8)!)
         }
         // One line per unit of line-based delta (positive = up). The core's
         // old path forced 3 lines a notch; this honors the OS granularity.
