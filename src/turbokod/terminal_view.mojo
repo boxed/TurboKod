@@ -263,7 +263,7 @@ struct GridSelection(Copyable, Movable):
 
     # --- screen→grid mapping -------------------------------------------
 
-    def grid_xy_for_pos(self, vt: Vt, pos: Point) -> Tuple[Int, Int]:
+    def grid_row_col_at(self, vt: Vt, pos: Point) -> Tuple[Int, Int]:
         """Convert a screen position to ``(row, col)`` in the VT grid,
         the row absolute (see the struct docstring). Out-of-body positions
         clamp to the nearest edge — that's what you want for a drag that
@@ -343,7 +343,7 @@ struct GridSelection(Copyable, Movable):
         return max(-_EDGE_SCROLL_MAX, min(rows, _EDGE_SCROLL_MAX))
 
     def begin_drag(mut self, vt: Vt, pos: Point):
-        var rc = self.grid_xy_for_pos(vt, pos)
+        var rc = self.grid_row_col_at(vt, pos)
         self.sel_anchor_r = rc[0]
         self.sel_anchor_c = rc[1]
         self.sel_focus_r  = rc[0]
@@ -360,7 +360,7 @@ struct GridSelection(Copyable, Movable):
         # While a double-/triple-click drag is in flight the moving end
         # snaps to whole-word / whole-line boundaries.
         self._drag_pos = pos
-        var rc = self.grid_xy_for_pos(vt, pos)
+        var rc = self.grid_row_col_at(vt, pos)
         if self._drag_line:
             self._extend_line_drag(vt, rc[0])
         elif self._drag_word:
@@ -413,7 +413,7 @@ struct GridSelection(Copyable, Movable):
 
     def select_word_at(mut self, vt: Vt, pos: Point):
         """Select the word under ``pos`` and arm a word-snapped drag."""
-        var rc = self.grid_xy_for_pos(vt, pos)
+        var rc = self.grid_row_col_at(vt, pos)
         var r = rc[0]
         var c = rc[1]
         if c >= vt.cols(): c = vt.cols() - 1
@@ -454,7 +454,7 @@ struct GridSelection(Copyable, Movable):
     def select_line_at(mut self, vt: Vt, pos: Point):
         """Select the full visual row at ``pos`` (triple-click) and arm
         a line-snapped drag."""
-        var rc = self.grid_xy_for_pos(vt, pos)
+        var rc = self.grid_row_col_at(vt, pos)
         var r = rc[0]
         self.sel_anchor_r = r
         self.sel_anchor_c = 0
@@ -751,7 +751,7 @@ def cursor_keys_to_click(vt: Vt, sel: GridSelection, pos: Point) -> String:
     scrollback, or when the cursor is already there."""
     if vt.view_offset() != 0:
         return String("")
-    var rc = sel.grid_xy_for_pos(vt, pos)
+    var rc = sel.grid_row_col_at(vt, pos)
     var cols = vt.cols()
     var tr = rc[0] - view_top(vt)
     var tc = min(rc[1], cols - 1)
