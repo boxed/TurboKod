@@ -5660,7 +5660,7 @@ def test_branch_pane_o_refuses_main_and_a_non_github_remote() raises:
     assert_true(String("base branch") in lc.overlay_message)
     lc._close_overlay()
 
-    # ``/tmp`` isn't a repo, so ``feature-x`` has no remote to resolve.
+    # ``_not_a_repo()`` isn't a repo, so ``feature-x`` has no remote to resolve.
     lc.sel_branch = 1                       # feature-x
     assert_true(lc.handle_key(_key(UInt32(ord("o"))), screen, registry))
     assert_equal(len(lc.consume_open_url().as_bytes()), 0)
