@@ -1573,14 +1573,14 @@ def test_editor_invalidate_spell_drops_overlay_after_word_added() raises:
     assert_equal(len(ed.spell_highlights), 1)
     # Teach the speller about "helo", then ask the editor to redo
     # the spell pass on the next flush.
-    var udp = user_dict_path()
-    _ = external_call["unlink", Int32]((udp + String("\0")).unsafe_ptr())
+    var user_dictionary_file = user_dict_path()
+    _ = external_call["unlink", Int32]((user_dictionary_file + String("\0")).unsafe_ptr())
     _ = speller.add_user_word(String("helo"))
     ed.invalidate_spell()
     ed.flush_highlights(registry, speller)
     assert_equal(len(ed.spell_highlights), 0)
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
-    _ = external_call["unlink", Int32]((udp + String("\0")).unsafe_ptr())
+    _ = external_call["unlink", Int32]((user_dictionary_file + String("\0")).unsafe_ptr())
 
 
 def test_editor_spell_uses_curly_colored_underline_on_supported_terminal() raises:

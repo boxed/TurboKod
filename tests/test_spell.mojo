@@ -243,8 +243,8 @@ def test_speller_library_words_persist_and_reload() raises:
     dictionary, and a fresh ``load_default`` picks it up."""
     var path = library_words_path()
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
-    var udp = user_dict_path()
-    _ = external_call["unlink", Int32]((udp + String("\0")).unsafe_ptr())
+    var user_dictionary_file = user_dict_path()
+    _ = external_call["unlink", Int32]((user_dictionary_file + String("\0")).unsafe_ptr())
     var s = Speller()
     var seed = List[String]()
     seed.append(String("hello"))
@@ -255,7 +255,7 @@ def test_speller_library_words_persist_and_reload() raises:
     assert_true(s.check_word(String("rmtree")))
     assert_true(s.word_version() > v)
     assert_equal(read_file(path), String("rmtree\n"))
-    assert_false(stat_file(udp).ok)
+    assert_false(stat_file(user_dictionary_file).ok)
     # Already known: the file isn't appended to again.
     assert_true(s.add_library_word(String("rmtree")))
     assert_equal(read_file(path), String("rmtree\n"))
@@ -270,8 +270,8 @@ def test_spellers_sharing_a_base_hold_one_word_set() raises:
     (``Speller.shared``): what one loads the other knows, and a word added
     through one changes the other's ``word_version`` so its editors
     re-check. Project words stay per speller."""
-    var udp = user_dict_path()
-    _ = external_call["unlink", Int32]((udp + String("\0")).unsafe_ptr())
+    var user_dictionary_file = user_dict_path()
+    _ = external_call["unlink", Int32]((user_dictionary_file + String("\0")).unsafe_ptr())
     var base = new_spell_base()
     assert_true(base != 0)
     var a = Speller()
@@ -293,7 +293,7 @@ def test_spellers_sharing_a_base_hold_one_word_set() raises:
     # A speller without the base is untouched.
     var alone = Speller()
     assert_false(alone.is_loaded())
-    _ = external_call["unlink", Int32]((udp + String("\0")).unsafe_ptr())
+    _ = external_call["unlink", Int32]((user_dictionary_file + String("\0")).unsafe_ptr())
     free_spell_base(base)
 
 
