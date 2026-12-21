@@ -1023,7 +1023,7 @@ struct ReviewMode(Movable):
         if mid_hi <= mid_lo:
             return
         var mid_w = mid_hi - mid_lo
-        var cur_file = self.cur_file + 1 if total > 0 else 0
+        var file_number = self.cur_file + 1 if total > 0 else 0
         # Line-weighted fill: each file's / change's share of the bar is
         # proportional to how many lines it touches. ``num`` = changed lines
         # through the current change (all prior files + the current file up
@@ -1051,7 +1051,7 @@ struct ReviewMode(Movable):
                 Rect(mid_lo + filled, y, mid_hi, y + 1), String(" "), empty_bg,
             )
         var counter = (
-            String("file ") + String(cur_file) + String(" of ")
+            String("file ") + String(file_number) + String(" of ")
             + String(total)
         )
         if self.change_total > 0:
