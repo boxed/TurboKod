@@ -302,8 +302,8 @@ struct GitOutputMatcher(Movable):
                 continue
 
     def __init__(out self):
-        """Matcher that recognizes nothing — every output is worth
-        showing. The state an idle ``LocalChanges`` holds."""
+        """Matcher that recognizes nothing — any non-blank output is
+        worth showing."""
         self.regexes = List[OnigRegex]()
 
     def release(mut self):
