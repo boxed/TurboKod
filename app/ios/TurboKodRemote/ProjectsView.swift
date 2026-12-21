@@ -86,7 +86,8 @@ private struct TaskRow: View {
     }
 }
 
-/// The first screen: one row per repository, however many of its tasks
+/// A connected Mac's screen (`ConnectionView`): one row per repository,
+/// however many of its tasks
 /// are open (in the Mac app each open task is a window of its own).
 struct ProjectsView: View {
     @ObservedObject var conn: Connection
