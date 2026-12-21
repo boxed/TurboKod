@@ -1980,8 +1980,8 @@ def fetch_merged_commits(
     and without the mainline history it was merged into. ``^@`` covers
     every parent, so an octopus merge lists all of its sides.
 
-    Empty string for a non-merge commit (its ``^2`` doesn't resolve, git
-    exits non-zero, and :func:`_git_stdout` maps that to ``""``)."""
+    Empty string for a non-merge commit: its only parent is its ``^1``,
+    so ``--not`` excludes everything ``^@`` named."""
     if len(project_root.as_bytes()) == 0 or len(sha.as_bytes()) == 0:
         return String("")
     var args = string_list(
