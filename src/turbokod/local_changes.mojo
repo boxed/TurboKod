@@ -3489,9 +3489,9 @@ struct LocalChanges(Movable):
             return
         # Per-column status colors. Selected rows always use the row attr
         # so the selection bar reads as one block (same trick as the
-        # commits pane). Untracked entries (XY == "??") get a single
-        # red ``?`` in both columns; the name stays normal so the eye
-        # picks up "this is new" without losing the name.
+        # commits pane). Untracked entries (XY == "??") show ``?`` in both
+        # columns, colored like any other status (green, then red); the name
+        # stays normal so the eye picks up "this is new" without losing it.
         #
         # Rows come from ``file_rows`` (tree view): the X/Y status chars
         # stay pinned at the left edge so the columns scan vertically,
