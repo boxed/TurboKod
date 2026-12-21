@@ -562,7 +562,7 @@ def test_is_ready_gates_the_fast_path() raises:
 
 def test_compaction_preserves_every_live_entry() raises:
     """Repeated re-indexing accumulates dead segments; compaction
-    rewrites the blob and every offset in it. If ``ent_off`` and the
+    rewrites the blob and every offset in it. If ``entry_offset`` and the
     segment table drift apart, queries return the wrong names — so this
     checks content, not just counts."""
     var files = List[Tuple[String, String]]()

@@ -193,8 +193,8 @@ struct _Segment(ImplicitlyCopyable, Movable):
     var file_id: Int32
     var blob_start: Int32
     var blob_end: Int32
-    var ent_start: Int32    # first entry ordinal owned by this segment
-    var ent_end: Int32      # one past the last
+    var entry_start: Int32    # first entry ordinal owned by this segment
+    var entry_end: Int32      # one past the last
     var live: Bool
 
 
@@ -213,16 +213,16 @@ struct SymbolIndex(Movable):
     # ascending (segments only ever append), which is what lets
     # ``_entry_at`` binary-search a raw hit offset back to an entry.
     # An entry's length and segment are not stored: names sit back to
-    # back, so the next entry's offset gives the length (``_ent_len``),
-    # and segments own consecutive entries (``_ent_seg``). The two lists
+    # back, so the next entry's offset gives the length (``_entry_length``),
+    # and segments own consecutive entries (``_entry_segment``). The two lists
     # were 8 of an entry's 21 bytes of bookkeeping.
-    var ent_off: List[Int32]
-    var ent_line: List[Int32]
-    var ent_col: List[Int32]
-    # True when ``(ent_line, ent_col)`` is a definition-shaped occurrence
+    var entry_offset: List[Int32]
+    var entry_line: List[Int32]
+    var entry_col: List[Int32]
+    # True when ``(entry_line, entry_col)`` is a definition-shaped occurrence
     # (``class Name``, ``def Name``, ``Name = …`` at column 0, …) rather
     # than the first mention. See ``symbol_seed.mojo``.
-    var ent_def: List[Bool]
+    var entry_is_definition: List[Bool]
 
     # --- per-file bookkeeping ---
     var files: List[String]
@@ -231,11 +231,11 @@ struct SymbolIndex(Movable):
     var file_mtime_nsec: List[Int64]
     # ``seed_priority`` of the file for a mention / a definition,
     # computed once at registration so ``search`` does no path work.
-    var file_prio_use: List[Int32]
-    var file_prio_def: List[Int32]
+    var file_mention_priority: List[Int32]
+    var file_definition_priority: List[Int32]
     # Index into ``segments``, or -1 when the file is known but has no
     # live segment (never indexed, unreadable, binary, or too large).
-    var file_seg: List[Int32]
+    var file_segment: List[Int32]
     # Open-addressed path -> ``file id + 1`` (0 means empty), sized to a
     # power of two so the probe is a mask rather than a modulo. Exists
     # only so ``_file_id`` is not a linear scan; see ``_hash_bytes``.
@@ -254,17 +254,17 @@ struct SymbolIndex(Movable):
         self.root = String("")
         self.blob = List[UInt8]()
         self.blob.append(0)
-        self.ent_off = List[Int32]()
-        self.ent_line = List[Int32]()
-        self.ent_col = List[Int32]()
-        self.ent_def = List[Bool]()
+        self.entry_offset = List[Int32]()
+        self.entry_line = List[Int32]()
+        self.entry_col = List[Int32]()
+        self.entry_is_definition = List[Bool]()
         self.files = List[String]()
         self.file_size = List[Int64]()
         self.file_mtime_sec = List[Int64]()
         self.file_mtime_nsec = List[Int64]()
-        self.file_prio_use = List[Int32]()
-        self.file_prio_def = List[Int32]()
-        self.file_seg = List[Int32]()
+        self.file_mention_priority = List[Int32]()
+        self.file_definition_priority = List[Int32]()
+        self.file_segment = List[Int32]()
         self._path_slots = List[Int32]()
         self.segments = List[_Segment]()
         self.dead_bytes = 0
@@ -295,8 +295,8 @@ struct SymbolIndex(Movable):
         var n = 0
         for i in range(len(self.segments)):
             if self.segments[i].live:
-                n += Int(self.segments[i].ent_end) \
-                    - Int(self.segments[i].ent_start)
+                n += Int(self.segments[i].entry_end) \
+                    - Int(self.segments[i].entry_start)
         return n
 
     def blob_bytes(self) -> Int:
@@ -359,7 +359,7 @@ struct SymbolIndex(Movable):
             var existing = self._file_id(paths[i])
             if existing >= 0:
                 keep[existing] = True
-                if self.file_seg[existing] < 0:
+                if self.file_segment[existing] < 0:
                     queued.append(Int32(existing))
                 continue
             var fid = self._add_file(paths[i])
@@ -377,11 +377,11 @@ struct SymbolIndex(Movable):
         # capacity never written to costs nothing.
         var expect = min(len(queued), _RESERVE_MAX_FILES)
         if expect > 0:
-            var ents = len(self.ent_off) + expect * 128
-            self.ent_off.reserve(ents)
-            self.ent_line.reserve(ents)
-            self.ent_col.reserve(ents)
-            self.ent_def.reserve(ents)
+            var expected_entries = len(self.entry_offset) + expect * 128
+            self.entry_offset.reserve(expected_entries)
+            self.entry_line.reserve(expected_entries)
+            self.entry_col.reserve(expected_entries)
+            self.entry_is_definition.reserve(expected_entries)
             self.blob.reserve(len(self.blob) + expect * 1024)
         self.pending = queued^
         self.built = len(self.pending) == 0
@@ -433,7 +433,7 @@ struct SymbolIndex(Movable):
                 self.file_mtime_sec[fid] = Int64(-1)
                 self.file_mtime_nsec[fid] = Int64(-1)
                 continue
-            if self.file_seg[fid] >= 0 \
+            if self.file_segment[fid] >= 0 \
                     and info.size == self.file_size[fid] \
                     and info.mtime_sec == self.file_mtime_sec[fid] \
                     and info.mtime_nsec == self.file_mtime_nsec[fid]:
@@ -481,9 +481,9 @@ struct SymbolIndex(Movable):
         self.file_size.append(Int64(0))
         self.file_mtime_sec.append(Int64(-1))
         self.file_mtime_nsec.append(Int64(-1))
-        self.file_prio_use.append(Int32(seed_priority(path, False)))
-        self.file_prio_def.append(Int32(seed_priority(path, True)))
-        self.file_seg.append(Int32(-1))
+        self.file_mention_priority.append(Int32(seed_priority(path, False)))
+        self.file_definition_priority.append(Int32(seed_priority(path, True)))
+        self.file_segment.append(Int32(-1))
         var fid = len(self.files) - 1
         self._register_path(fid)
         return fid
@@ -521,21 +521,21 @@ struct SymbolIndex(Movable):
         """Mark this file's segment dead. Its bytes stay in ``blob``
         (offsets of every other segment must not move) and are reclaimed
         by ``compact``."""
-        var sid = Int(self.file_seg[fid])
+        var sid = Int(self.file_segment[fid])
         if sid < 0:
             return
         if self.segments[sid].live:
             self.segments[sid].live = False
             self.dead_bytes += Int(self.segments[sid].blob_end) \
                 - Int(self.segments[sid].blob_start)
-        self.file_seg[fid] = Int32(-1)
+        self.file_segment[fid] = Int32(-1)
 
     def _add_segment(mut self, fid: Int, b: Span[UInt8, _]):
         """Tokenize ``b`` and append its unique identifiers as a fresh
         segment owned by ``fid``."""
         var seg_id = len(self.segments)
         var blob_start = len(self.blob)
-        var ent_start = len(self.ent_off)
+        var entry_start = len(self.entry_offset)
         # Within-file dedupe table, discarded when the segment closes.
         # Holds ``entry ordinal + 1``. Sized from the byte count because
         # no distinct-identifier estimate is available up front, and one
@@ -596,51 +596,51 @@ struct SymbolIndex(Movable):
             var dup = False
             while Int(slots[h]) != 0:
                 var e = Int(slots[h]) - 1
-                if self._ent_len(e) == len(span) \
+                if self._entry_length(e) == len(span) \
                         and self._entry_equals(e, span):
                     dup = True
                     # The first mention was recorded; a definition
                     # further down the file is the better seed. Only
                     # the first definition upgrades — ``Name = …`` on
                     # line 3 is not improved by another on line 300.
-                    if is_def and not self.ent_def[e]:
-                        self.ent_line[e] = Int32(line)
-                        self.ent_col[e] = Int32(start - line_start + 1)
-                        self.ent_def[e] = True
+                    if is_def and not self.entry_is_definition[e]:
+                        self.entry_line[e] = Int32(line)
+                        self.entry_col[e] = Int32(start - line_start + 1)
+                        self.entry_is_definition[e] = True
                     break
                 h = (h + 1) & mask
             if dup:
                 continue
-            slots[h] = Int32(len(self.ent_off) + 1)
-            self.ent_off.append(Int32(len(self.blob)))
-            self.ent_line.append(Int32(line))
-            self.ent_col.append(Int32(start - line_start + 1))
-            self.ent_def.append(is_def)
+            slots[h] = Int32(len(self.entry_offset) + 1)
+            self.entry_offset.append(Int32(len(self.blob)))
+            self.entry_line.append(Int32(line))
+            self.entry_col.append(Int32(start - line_start + 1))
+            self.entry_is_definition.append(is_def)
             for k in range(len(span)):
                 self.blob.append(span[k])
             self.blob.append(0)
         self.segments.append(_Segment(
             Int32(fid), Int32(blob_start), Int32(len(self.blob)),
-            Int32(ent_start), Int32(len(self.ent_off)), True,
+            Int32(entry_start), Int32(len(self.entry_offset)), True,
         ))
-        self.file_seg[fid] = Int32(seg_id)
+        self.file_segment[fid] = Int32(seg_id)
 
-    def _ent_len(self, e: Int) -> Int:
+    def _entry_length(self, e: Int) -> Int:
         """Bytes in entry ``e``'s name: up to the NUL before the next
         entry's (or the end of the blob)."""
         var end = len(self.blob)
-        if e + 1 < len(self.ent_off):
-            end = Int(self.ent_off[e + 1])
-        return end - Int(self.ent_off[e]) - 1
+        if e + 1 < len(self.entry_offset):
+            end = Int(self.entry_offset[e + 1])
+        return end - Int(self.entry_offset[e]) - 1
 
-    def _ent_seg(self, e: Int) -> Int:
+    def _entry_segment(self, e: Int) -> Int:
         """The segment owning entry ``e``. Segments are in entry order,
         each a consecutive run, so this is a binary search."""
         var lo = 0
         var hi = len(self.segments) - 1
         while lo < hi:
             var mid = (lo + hi + 1) // 2
-            if Int(self.segments[mid].ent_start) <= e:
+            if Int(self.segments[mid].entry_start) <= e:
                 lo = mid
             else:
                 hi = mid - 1
@@ -649,7 +649,7 @@ struct SymbolIndex(Movable):
     def _entry_equals(self, e: Int, name: Span[UInt8, _]) -> Bool:
         """Byte-compare entry ``e``'s name against ``name``. The caller
         checks lengths first — that is the cheap discriminator."""
-        var off = Int(self.ent_off[e])
+        var off = Int(self.entry_offset[e])
         for k in range(len(name)):
             if self.blob[off + k] != name[k]:
                 return False
@@ -659,7 +659,7 @@ struct SymbolIndex(Movable):
         """Rewrite ``blob`` without dead segments, once they are more
         than ``_COMPACT_DEAD_PERCENT`` percent of it.
 
-        Every offset in ``ent_off`` and ``segments`` is rebuilt, so this
+        Every offset in ``entry_offset`` and ``segments`` is rebuilt, so this
         must not run while a query is mid-scan — it is called from the
         end of a revalidation sweep, never from ``search``.
         """
@@ -683,27 +683,27 @@ struct SymbolIndex(Movable):
             var seg = self.segments[s]
             var new_sid = len(new_segments)
             var blob_start = len(new_blob)
-            var ent_start = len(new_off)
-            for e in range(Int(seg.ent_start), Int(seg.ent_end)):
-                var off = Int(self.ent_off[e])
-                var ln = self._ent_len(e)
+            var entry_start = len(new_off)
+            for e in range(Int(seg.entry_start), Int(seg.entry_end)):
+                var off = Int(self.entry_offset[e])
+                var ln = self._entry_length(e)
                 new_off.append(Int32(len(new_blob)))
-                new_line.append(self.ent_line[e])
-                new_col.append(self.ent_col[e])
-                new_def.append(self.ent_def[e])
+                new_line.append(self.entry_line[e])
+                new_col.append(self.entry_col[e])
+                new_def.append(self.entry_is_definition[e])
                 for k in range(off, off + ln):
                     new_blob.append(self.blob[k])
                 new_blob.append(0)
             new_segments.append(_Segment(
                 seg.file_id, Int32(blob_start), Int32(len(new_blob)),
-                Int32(ent_start), Int32(len(new_off)), True,
+                Int32(entry_start), Int32(len(new_off)), True,
             ))
-            self.file_seg[Int(seg.file_id)] = Int32(new_sid)
+            self.file_segment[Int(seg.file_id)] = Int32(new_sid)
         self.blob = new_blob^
-        self.ent_off = new_off^
-        self.ent_line = new_line^
-        self.ent_col = new_col^
-        self.ent_def = new_def^
+        self.entry_offset = new_off^
+        self.entry_line = new_line^
+        self.entry_col = new_col^
+        self.entry_is_definition = new_def^
         self.segments = new_segments^
         self.dead_bytes = 0
 
@@ -712,14 +712,14 @@ struct SymbolIndex(Movable):
     def _entry_at(self, off: Int) -> Int:
         """Entry ordinal whose name contains blob offset ``off``.
 
-        ``ent_off`` is ascending because segments only append, so this
+        ``entry_offset`` is ascending because segments only append, so this
         is a binary search. Off the hot path — it runs once per hit, not
         once per byte."""
         var lo = 0
-        var hi = len(self.ent_off)
+        var hi = len(self.entry_offset)
         while lo + 1 < hi:
             var mid = (lo + hi) // 2
-            if Int(self.ent_off[mid]) <= off:
+            if Int(self.entry_offset[mid]) <= off:
                 lo = mid
             else:
                 hi = mid
@@ -746,7 +746,7 @@ struct SymbolIndex(Movable):
         """
         var out = List[SymbolHit]()
         var nb = needle.as_bytes()
-        if len(nb) == 0 or len(self.ent_off) == 0:
+        if len(nb) == 0 or len(self.entry_offset) == 0:
             return out^
         # Dedupe across segments: the blob is deduped only within a file,
         # so a name legitimately appears once per file that mentions it,
@@ -769,8 +769,8 @@ struct SymbolIndex(Movable):
             if at < 0:
                 break
             var e = self._entry_at(at)
-            var off = Int(self.ent_off[e])
-            var ln = self._ent_len(e)
+            var off = Int(self.entry_offset[e])
+            var ln = self._entry_length(e)
             # Resume past this entry's terminating NUL whether or not we
             # keep it, so progress is guaranteed.
             pos = off + ln + 1
@@ -780,18 +780,18 @@ struct SymbolIndex(Movable):
             # not results.
             if at < off or at + len(nb) > off + ln:
                 continue
-            var seg = self._ent_seg(e)
+            var seg = self._entry_segment(e)
             if not self.segments[seg].live:
                 continue
             var name_span = Span(self.blob)[off:off + ln]
             var fid = Int(self.segments[seg].file_id)
-            var prio = self.file_prio_def[fid] if self.ent_def[e] \
-                else self.file_prio_use[fid]
+            var prio = self.file_definition_priority[fid] if self.entry_is_definition[e] \
+                else self.file_mention_priority[fid]
             var h = Int(_hash_bytes(name_span)) & mask
             var dup = False
             while Int(slots[h]) != 0:
                 var prev = Int(slots[h]) - 1
-                if self._ent_len(prev) == ln \
+                if self._entry_length(prev) == ln \
                         and self._entry_equals(prev, name_span):
                     dup = True
                     var k = Int(slot_out[h])
@@ -800,7 +800,7 @@ struct SymbolIndex(Movable):
                         out_prio[k] = prio
                         out[k] = SymbolHit(
                             out[k].name, self.files[fid],
-                            Int(self.ent_line[e]), Int(self.ent_col[e]),
+                            Int(self.entry_line[e]), Int(self.entry_col[e]),
                         )
                     break
                 h = (h + 1) & mask
@@ -812,8 +812,8 @@ struct SymbolIndex(Movable):
             out.append(SymbolHit(
                 String(StringSpan(unsafe_from_utf8=name_span)),
                 self.files[fid],
-                Int(self.ent_line[e]),
-                Int(self.ent_col[e]),
+                Int(self.entry_line[e]),
+                Int(self.entry_col[e]),
             ))
         return out^
 
@@ -837,19 +837,19 @@ struct SymbolIndex(Movable):
             if at < 0:
                 break
             var e = self._entry_at(at)
-            var off = Int(self.ent_off[e])
-            var ln = self._ent_len(e)
+            var off = Int(self.entry_offset[e])
+            var ln = self._entry_length(e)
             pos = off + ln + 1
-            if at != off or ln != len(nb) or not self.ent_def[e]:
+            if at != off or ln != len(nb) or not self.entry_is_definition[e]:
                 continue
-            var seg = self._ent_seg(e)
+            var seg = self._entry_segment(e)
             if not self.segments[seg].live:
                 continue
             var fid = Int(self.segments[seg].file_id)
-            var prio = self.file_prio_def[fid]
+            var prio = self.file_definition_priority[fid]
             var hit = SymbolHit(
                 name, self.files[fid],
-                Int(self.ent_line[e]), Int(self.ent_col[e]),
+                Int(self.entry_line[e]), Int(self.entry_col[e]),
             )
             # Insertion sort: a name is defined in a handful of files.
             var k = len(out)

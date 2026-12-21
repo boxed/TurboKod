@@ -99,7 +99,7 @@ sweep over a few MB instead of a subprocess over tens of MB.
 **per-file segments** and deduped only *within* a file. Parallel arrays
 give each entry its blob offset, length, first-occurrence line/column,
 and owning segment. A hit offset maps back to an entry by binary search
-on `ent_off` (ascending, because segments only ever append).
+on `entry_offset` (ascending, because segments only ever append).
 
 The obvious alternative is one globally-deduped table. It is smaller —
 2.1 MB against 4.2 MB measured by shell, before the code's own
@@ -239,10 +239,10 @@ Both search paths rank through the same function so they agree:
 
 - **Index.** `_add_segment` records one occurrence per name per file —
   the first mention, upgraded in place to the first definition-shaped
-  occurrence (`ent_def`). `search` dedupes names across segments and
+  occurrence (`entry_is_definition`). `search` dedupes names across segments and
   keeps the best-priority location rather than the first segment's.
   The file's two priorities are computed at roster registration
-  (`file_prio_use` / `file_prio_def`), so the query path never touches
+  (`file_mention_priority` / `file_definition_priority`), so the query path never touches
   a path string. The definition check itself only runs for tokens that
   open a line or follow whitespace, and finds the line end once per
   line, so a one-line minified file stays linear.
@@ -335,7 +335,7 @@ the whole query at once, so `FIND_SYMBOL_RESULT_CAP` now truncates a
 
 - **Memory: ~25 MB per index** on that repo (9.9 MB blob plus 1.17M
   entries × 13 bytes of parallel arrays — an entry's length and segment
-  are derived, not stored: `_ent_len`, `_ent_seg`). Only paid when Find Symbol is
+  are derived, not stored: `_entry_length`, `_entry_segment`). Only paid when Find Symbol is
   actually used — the index is built lazily on first picker open, never
   on project open.
 - **It is per-`Desktop`, so per-window.** Four windows on one project

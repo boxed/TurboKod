@@ -177,7 +177,7 @@ window-sized view, so it still has a second buffer.
   bytes of string headers each: 2.9 MB for a 19k-line file, kept after
   the gutter was hidden.
 - **Symbol index.** An entry's name length and owning segment are derived
-  (`_ent_len` from the next entry's offset, `_ent_seg` by binary search
+  (`_entry_length` from the next entry's offset, `_entry_segment` by binary search
   over the segments) rather than stored: 13 bytes of bookkeeping an
   entry instead of 21. The lists are reserved from the file count when a
   build starts and sized from the live count in `compact`, so they don't
