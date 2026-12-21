@@ -2345,10 +2345,10 @@ def test_project_settings_grammars_add_remove() raises:
     assert_true(ps.grammars_dirty)
     ps.ui_set(String("gr_ext"), String("html"))
     assert_equal(ps.grammars[0].ext, String("html"))
-    assert_equal(len(ps.grammars_install_check), 0)   # not on a keystroke
+    assert_equal(len(ps.grammar_install_queue), 0)   # not on a keystroke
     ps.ui_set(String("gr_lang"), String("1"))
     assert_true(len(ps.grammars[0].language_id.as_bytes()) > 0)
-    assert_equal(len(ps.grammars_install_check), 1)
+    assert_equal(len(ps.grammar_install_queue), 1)
     ps.ui_act(String("gr_remove"))
     assert_equal(len(ps.grammars), 0)
 

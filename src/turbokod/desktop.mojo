@@ -15902,8 +15902,8 @@ struct Desktop(Movable):
             # Nudge to download any just-picked grammar that isn't installed.
             # Copy the queue out first — ``_maybe_prompt_grammar_install``
             # takes ``mut self``, which can't alias a read of a field on it.
-            var checks = self.project_settings.grammars_install_check.copy()
-            self.project_settings.grammars_install_check = List[String]()
+            var checks = self.project_settings.grammar_install_queue.copy()
+            self.project_settings.grammar_install_queue = List[String]()
             self.project_settings.ack_grammars_dirty()
             for i in range(len(checks)):
                 self._maybe_prompt_grammar_install(checks[i])

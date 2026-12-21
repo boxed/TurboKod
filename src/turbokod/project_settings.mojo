@@ -145,7 +145,7 @@ struct ProjectSettings(Movable, UIDialog):
     # Grammars.
     var grammars: List[GrammarOverride]
     var selected_gr: Int
-    var grammars_install_check: List[String]
+    var grammar_install_queue: List[String]
     """Extensions whose grammar was just picked — the host drains these and
     offers to download any uninstalled grammar."""
 
@@ -173,7 +173,7 @@ struct ProjectSettings(Movable, UIDialog):
         self.tg_env = String("")
         self.grammars = List[GrammarOverride]()
         self.selected_gr = -1
-        self.grammars_install_check = List[String]()
+        self.grammar_install_queue = List[String]()
 
     def open(
         mut self,
@@ -412,7 +412,7 @@ struct ProjectSettings(Movable, UIDialog):
                 # Offer the download only when a grammar is actually
                 # picked, not on every extension keystroke.
                 if len(e.ext.as_bytes()) > 0 and len(e.language_id.as_bytes()) > 0:
-                    self.grammars_install_check.append(e.ext)
+                    self.grammar_install_queue.append(e.ext)
 
     def ui_act(mut self, id: String):
         if id == String("close"):
