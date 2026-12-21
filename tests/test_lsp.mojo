@@ -581,7 +581,8 @@ def test_lsp_parse_text_edits_and_apply_formats_buffer() raises:
     """``_parse_text_edits`` reads a bare ``TextEdit[]`` (the formatting
     response shape) and ``Editor.apply_text_edits`` applies it — sorted
     descending so multiple edits don't shift each other. Models a tiny
-    reformat: collapse double spaces and add a trailing newline split."""
+    reformat: shrink a two-space run to one space and strip a line's
+    two-space indent."""
     var v = parse_json(String(
         "["
         + "{\"range\":{\"start\":{\"line\":0,\"character\":3},"
