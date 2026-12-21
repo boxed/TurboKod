@@ -2,12 +2,11 @@
 
 A ``Window`` is a value-typed widget: title, rect, and a list of content lines.
 A ``WindowManager`` owns a stack of them and handles the tedious bits — z-order,
-focus, click-to-front, drag-by-title-bar, resize-by-grip, close-by-button — so
+focus, click-to-front, drag-by-title-bar, resize-by-border, close-by-button — so
 the application code only has to construct them and react to higher-level events.
 
 Visual style is hard-coded to classic Turbo Vision: white border on blue, yellow
-content text, ``[■]`` close in the top-left, window number in the top-right,
-``◢`` resize grip in the bottom-right.
+content text, ``[■]`` close in the top-left, window number in the top-right.
 """
 
 from std.collections.list import List
@@ -2110,7 +2109,7 @@ struct Window(Copyable, Movable):
         return hit_close_button(Point(self.rect.a.x, self.rect.a.y), p)
 
     def maximize_button_hit(self, p: Point) -> Bool:
-        # The `[↑]` / `[↓]` triplet sits one cell in from the right corner.
+        # The `[▲]` / `[▼]` triplet sits one cell in from the right corner.
         if self.frameless:
             return False
         return p.y == self.rect.a.y and self.rect.b.x - 4 <= p.x and p.x <= self.rect.b.x - 2

@@ -859,9 +859,8 @@ struct Selection(ImplicitlyCopyable, Movable):
 
     Coordinates are byte offsets matching the Editor's column model.
     A read-only view whose hit-test produces *cell* offsets converts
-    via the ``VisualLine`` it landed on (``byte_start +
-    bytes_for_cells_before(seg, n)``) before storing into a
-    ``Selection``.
+    via the ``VisualLine`` it landed on (``byte_of_cell_in(line,
+    byte_start, byte_end, n)``) before storing into a ``Selection``.
     """
     var active: Bool
     var dragging: Bool

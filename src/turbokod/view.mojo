@@ -7,14 +7,14 @@ and concrete widget structs that hold state. A real "view hierarchy" with
 parent/child dispatch is a TODO — for now this layer is enough to compose
 windowed UIs out of plain functions and small structs.
 
-This file is intentionally bare. The `widgets` module (or just direct calls
-into Canvas) gives you immediate-mode drawing if you don't want to build
-state-bearing widget structs.
+This file is intentionally bare. Direct calls into Canvas give you
+immediate-mode drawing if you don't want to build state-bearing widget
+structs.
 
 Widget API conventions
 ----------------------
 The stateful widgets (`Dropdown`, `ListBox`, `TextField`, `TabBar`,
-`MenuBar`, `Status`, …) don't share a trait, but new ones should follow
+`MenuBar`, `StatusBar`, …) don't share a trait, but new ones should follow
 the same shape so a host can route through them uniformly:
 
 * **Paint** is ``paint(mut canvas, bounds, focused, …)``. Name the
@@ -175,8 +175,7 @@ struct RowCursor(Copyable, Movable):
     spacing by writing the obvious thing.
 
     Use ``place(height)`` for normal controls (label + field row, list,
-    button row), and ``skip(rows)`` for explicit extra whitespace beyond
-    the automatic gap.
+    button row).
 
     ```
     var c = RowCursor(rect.a.y + 1)
@@ -235,7 +234,7 @@ struct FocusGroup(Movable):
     dialog's lifetime — fields are allocated once in ``__init__`` (a
     fixed-size list), then their rect + ``visitable`` are updated each
     paint via ``update``. The focused index survives paints; if it
-    points to a slot that becomes non-visitable, call ``reconcile`` to
+    points to a slot that becomes non-visitable, call ``cycle`` to
     advance to the next visitable one.
 
     The group does NOT forward events to widgets — that's still the
@@ -275,7 +274,7 @@ struct FocusGroup(Movable):
     def focus(mut self, idx: Int):
         """Seed focus on slot ``idx``. Does nothing if the slot isn't
         visitable yet — open() callers that focus a slot whose
-        visitability depends on first paint should call ``reconcile``
+        visitability depends on first paint should call ``cycle``
         afterward, or just pass a slot that's always visitable."""
         if 0 <= idx and idx < len(self.slots) and self.slots[idx].visitable:
             self.focused = idx
