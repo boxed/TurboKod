@@ -41,7 +41,7 @@ var failures = 0
 func check(_ ok: Bool, _ what: String, line: Int = #line) {
     if !ok { failures += 1; print("FAIL line \(line): \(what)") }
 }
-func requests() -> [(url: String, headers: [String: String], body: [String: Any])] {
+func takeRequests() -> [(url: String, headers: [String: String], body: [String: Any])] {
     Thread.sleep(forTimeInterval: 0.3)
     return Catch.lock.withLock { defer { Catch.seen = [] }; return Catch.seen }
 }
@@ -82,7 +82,7 @@ func session(_ name: String, _ claude: String) -> [String: String] {
 // Already waiting when the app starts: no alert, but the activity starts.
 sessions = [session("alpha", "blocked")]
 tick()
-var r = requests()
+var r = takeRequests()
 check(r.count == 1, "one request at start, got \(r.count)")
 check(r.first?.url == "https://api.sandbox.push.apple.com/3/device/start1", "push-to-start token: \(r.first?.url ?? "")")
 check(r.first?.headers["apns-push-type"] == "liveactivity", "liveactivity type")
@@ -112,13 +112,13 @@ if let auth = r.first?.headers["Authorization"], auth.hasPrefix("bearer ") {
 
 // Nothing changed: nothing sent.
 tick()
-check(requests().isEmpty, "quiet while nothing changes")
+check(takeRequests().isEmpty, "quiet while nothing changes")
 
 // A second session starts waiting: an alert, and (no activity token yet,
 // one already started) no second start.
 sessions.append(session("beta", "blocked"))
 tick()
-r = requests()
+r = takeRequests()
 let alerts = r.filter { $0.headers["apns-push-type"] == "alert" }
 check(alerts.count == 1, "one alert, got \(alerts.count)")
 check(alerts.first?.url.hasSuffix("/dev1") == true, "alert to the device token")
@@ -131,27 +131,27 @@ check(r.count == 1, "no second start: \(r.count) requests")
 try phones(activity: "act1")
 sessions[0]["claude"] = "working"
 tick()
-r = requests()
+r = takeRequests()
 check(r.count == 1 && r[0].url.hasSuffix("/act1") && aps(r[0])["event"] as? String == "update",
       "update to the activity: \(r.map(\.url))")
 
 // Nothing waits any more: the activity ends, and isn't updated after.
 sessions = []
 tick()
-r = requests()
+r = takeRequests()
 check(r.count == 1 && aps(r[0])["event"] as? String == "end", "end: \(r.map { aps($0)["event"] ?? "" })")
 sessions = [session("gamma", "blocked")]
 tick()
-r = requests()
+r = takeRequests()
 check(r.contains { $0.url.hasSuffix("/start1") && aps($0)["event"] as? String == "start" },
       "started again, not the ended one updated: \(r.map(\.url))")
 check(!r.contains { $0.url.hasSuffix("/act1") }, "nothing to the ended activity")
 
 // The keychain locks: one alert, which the phone opens on this Mac's unlock.
-_ = requests()
+_ = takeRequests()
 keychain["locked"] = true
 tick()
-r = requests()
+r = takeRequests()
 check(r.count == 1, "one request for the lock, got \(r.count)")
 check(r.first?.url.hasSuffix("/dev1") == true && r.first?.headers["apns-push-type"] == "alert",
       "an alert to the device: \(r.map(\.url))")
@@ -159,22 +159,22 @@ check(r.first?.body["kind"] as? String == "keychain", "kind: \(r.first?.body ?? 
 check(r.first?.body["host"] as? String == "test-mac", "host: \(r.first?.body ?? [:])")
 check(aps(r.first ?? ("", [:], [:]))["thread-id"] as? String == "keychain", "keychain thread")
 tick()
-check(requests().isEmpty, "told once per lock")
+check(takeRequests().isEmpty, "told once per lock")
 keychain["locked"] = false
 tick()
-check(requests().isEmpty, "nothing on unlocking")
+check(takeRequests().isEmpty, "nothing on unlocking")
 keychain["known"] = false
 keychain["locked"] = true
 tick()
-check(requests().isEmpty, "nothing while macOS won't say")
+check(takeRequests().isEmpty, "nothing while macOS won't say")
 keychain["known"] = true
 tick()
-check(requests().count == 1, "locked again: told again")
+check(takeRequests().count == 1, "locked again: told again")
 
 // Locked when the app starts: told, unlike Claude already waiting.
 let fresh = ClaudePush(configDirectory: home, configuration: config)
 fresh.tick(ask: answer)
-r = requests()
+r = takeRequests()
 check(r.contains { $0.body["kind"] as? String == "keychain" }, "locked at the first look is told")
 
 print(failures == 0 ? "claude_push_check: OK" : "claude_push_check: \(failures) failed")
