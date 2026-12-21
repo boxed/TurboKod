@@ -179,9 +179,7 @@ void tk_desktop_native_choice_answer(int64_t h, int64_t index);
 int64_t tk_desktop_ui(int64_t h, int64_t out_ptr, int64_t cap);
 int32_t tk_desktop_ui_event(int64_t h, int64_t ptr, int64_t len);
 void tk_desktop_native_color_answer(int64_t h, int64_t rgb, int64_t mode, int64_t ok);
-// macOS-style UI tab strip: _native_ui is 1 while the mode is on; _tabs writes
-// {"focused": i, "tabs": [{"title", "path", "dirty"}]} (same buffer contract
-// as _native_dialog); _tab_select / _tab_close act on a window index.
+// 1 while the macOS-style UI is on.
 int32_t tk_desktop_native_ui(int64_t h);
 int64_t tk_desktop_focused_file(int64_t h, int64_t out_ptr, int64_t cap);
 int64_t tk_remote_ask(int64_t handles_ptr, int64_t n, int64_t req_ptr, int64_t req_len, int64_t out_ptr,
@@ -199,27 +197,15 @@ int64_t tk_desktop_frame_info(int64_t h, int64_t cols, int64_t out_ptr, int64_t 
 // its JSON {kind, title, cols, rows, resizable}; the rest drive its surface.
 int64_t tk_desktop_dialog_window(int64_t h, int64_t cols, int64_t rows,
                                  int64_t out_ptr, int64_t cap);
+// macOS-style UI tab strip: _tabs writes {"focused": i, "tabs": [{"title",
+// "path", "dirty"}]} (same buffer contract as _native_dialog); _tab_select /
+// _tab_close act on a window index.
 int64_t tk_desktop_tabs(int64_t h, int64_t out_ptr, int64_t cap);
 int32_t tk_desktop_tab_select(int64_t h, int64_t idx, int64_t cols, int64_t rows);
 void tk_desktop_tab_close(int64_t h, int64_t idx);
 // The status bar's parts in bottom-row cell columns, for the host's redraw:
 // {"git": [a, b], "message": [a, b], "targets": [[a, b, active]]}.
 int64_t tk_desktop_status_layout(int64_t h, int64_t out_ptr, int64_t cap);
-// First-launch welcome window: _needed is 1 until answered; _options writes
-// {themes, builtin_fonts, native_ui, theme, font, font_size}; _apply takes
-// {native_ui, theme, font, font_size} JSON (done = 1 marks it answered).
-// macOS-style UI popups as NSMenu: _popup writes {kind, x, y, items: [{label,
-// code, enabled}]} (anchor in cells; 0 = none up), _popup_choose answers it
-// (code 0 = dismissed) and returns a host action code.
-// macOS-style UI find bar: _take_find_request is a one-shot {mode, seed, case,
-// word, regex} when Find / Replace was asked for; tk_desktop_find runs a bar
-// button {op: next|prev|replace|replace_all|mark|unmark, find, replace, …}.
-// macOS-style UI file tree: _tree writes {x, y, w, h (cells), root, selected,
-// focused, entries: [[name, depth, is_dir, expanded, modified, path]]} (0 = not
-// shown natively); _tree_act: op 0 select, 1 toggle, 2 open, 3 menu at (x, y).
-// macOS-style UI Git history sheet: _history {title, selected, entries: [[sha,
-// author, date, subject, pushed]]} (0 = not up), _history_patch one entry's
-// patch, _history_act op 0 = select idx, 1 = close.
 // macOS-style UI merge sheet (file changed on disk under unsaved edits):
 // _merge {file, current, conflicts: [{ours, theirs, before, after, choice,
 // edited}]} (0 = not up); _merge_choose conflict ci with 1 yours / 2 disk /
@@ -228,9 +214,15 @@ int64_t tk_desktop_status_layout(int64_t h, int64_t out_ptr, int64_t cap);
 int64_t tk_desktop_merge(int64_t h, int64_t out_ptr, int64_t cap);
 void tk_desktop_merge_choose(int64_t h, int64_t ci, int64_t choice, int64_t ptr, int64_t len);
 int32_t tk_desktop_merge_finish(int64_t h, int64_t apply, int64_t cols, int64_t rows);
+// macOS-style UI Git history sheet: _history {title, selected, entries: [[sha,
+// author, date, subject, pushed]]} (0 = not up), _history_patch one entry's
+// patch, _history_act op 0 = select idx, 1 = close.
 int64_t tk_desktop_history(int64_t h, int64_t out_ptr, int64_t cap);
 int64_t tk_desktop_history_patch(int64_t h, int64_t idx, int64_t out_ptr, int64_t cap);
 void tk_desktop_history_act(int64_t h, int64_t op, int64_t idx);
+// macOS-style UI file tree: _tree writes {x, y, w, h (cells), root, selected,
+// focused, entries: [[name, depth, is_dir, expanded, modified, path]]} (0 = not
+// shown natively); _tree_act: op 0 select, 1 toggle, 2 open, 3 menu at (x, y).
 int64_t tk_desktop_tree(int64_t h, int64_t cols, int64_t rows, int64_t out_ptr, int64_t cap);
 int64_t tk_desktop_tree_stamp(int64_t h, int64_t cols, int64_t rows);
 // macOS-style UI review mode: _review {mode: picker {tab, labels, cursor} |
@@ -279,8 +271,14 @@ int64_t tk_desktop_debug_inspect(int64_t h, int64_t panels, int64_t cols, int64_
 void tk_desktop_debug_inspect_act(int64_t h, int64_t op, int64_t row, int64_t ptr, int64_t len);
 void tk_desktop_review_act(int64_t h, int64_t op, int64_t arg);
 void tk_desktop_tree_act(int64_t h, int64_t op, int64_t idx, int64_t x, int64_t y);
+// macOS-style UI find bar: _take_find_request is a one-shot {mode, seed, case,
+// word, regex} when Find / Replace was asked for; tk_desktop_find runs a bar
+// button {op: next|prev|replace|replace_all|mark|unmark, find, replace, …}.
 int64_t tk_desktop_take_find_request(int64_t h, int64_t out_ptr, int64_t cap);
 void tk_desktop_find(int64_t h, int64_t ptr, int64_t len);
+// macOS-style UI popups as NSMenu: _popup writes {kind, x, y, items: [{label,
+// code, enabled}]} (anchor in cells; 0 = none up), _popup_choose answers it
+// (code 0 = dismissed) and returns a host action code.
 int64_t tk_desktop_popup(int64_t h, int64_t out_ptr, int64_t cap);
 int32_t tk_desktop_popup_choose(int64_t h, int64_t code);
 // macOS-style UI git view (a native window over LocalChanges). _git writes the
@@ -306,6 +304,9 @@ void tk_desktop_set_git_window_key(int64_t h, int64_t on);
 // The Turbo Vision look's git window is docked over the project window
 // (its dock box shows ▼) rather than floating (▲).
 void tk_desktop_set_git_docked(int64_t h, int64_t on);
+// First-launch welcome window: _needed is 1 until answered; _options writes
+// {themes, builtin_fonts, native_ui, theme, font, font_size}; _apply takes
+// {native_ui, theme, font, font_size} JSON (done = 1 marks it answered).
 int32_t tk_desktop_welcome_needed(int64_t h);
 int64_t tk_desktop_welcome_options(int64_t h, int64_t out_ptr, int64_t cap);
 void tk_desktop_welcome_apply(int64_t h, int64_t ptr, int64_t len, int64_t done);
