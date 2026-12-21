@@ -277,8 +277,9 @@ static void on_program_status(GhosttyTerminal t, void *ud,
   s->gen++;
 }
 
-// A new shell prompt means the program that reported ``working`` or
-// ``blocked`` is gone; ``done`` and ``error`` stay until they're seen.
+// A new shell prompt means the program that reported ``working``,
+// ``blocked`` or ``idle`` is gone; ``done`` and ``error`` stay until
+// they're seen.
 static void on_semantic_prompt(GhosttyTerminal t, void *ud,
                                const GhosttyTerminalSemanticPrompt *e) {
   (void)t;
