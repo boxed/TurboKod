@@ -52,7 +52,7 @@ def test_rst_grammar_paints_each_construct() raises:
     var saw_comment = False
     var saw_italic_ident = False
     var saw_bold_keyword = False
-    var saw_role_ident = False
+    var saw_role_string = False
     var saw_list_op = False
     var saw_field_ident = False
 
@@ -72,7 +72,7 @@ def test_rst_grammar_paints_each_construct() raises:
         if h.row == 8 and a == highlight_keyword_attr():
             saw_bold_keyword = True
         if h.row == 8 and a == highlight_string_attr():
-            saw_role_ident = True
+            saw_role_string = True
         if h.row == 10 and a == highlight_operator_attr():
             saw_list_op = True
         if h.row == 11 and a == highlight_ident_attr():
@@ -90,7 +90,7 @@ def test_rst_grammar_paints_each_construct() raises:
         raise Error(String("missing emphasis highlight"))
     if not saw_bold_keyword:
         raise Error(String("missing strong highlight"))
-    if not saw_role_ident:
+    if not saw_role_string:
         raise Error(String("missing role/interpreted-text highlight"))
     if not saw_list_op:
         raise Error(String("missing list-marker highlight"))
