@@ -13124,8 +13124,10 @@ struct Desktop(Movable):
             )
 
     def _retry_lsp_for_language(mut self, lang: String):
-        """After a successful install, re-attempt LSP startup for any
-        editors whose language matches ``lang``. Cheap: ``open_file`` and
+        """Re-attempt LSP startup for every editor whose language is
+        ``lang``: after an install, a restart (``_restart_lsp_at``) or a
+        changed argv (``_rebuild_lsp_specs``), so the new server gets the
+        open files. Cheap: ``open_file`` and
         ``_maybe_lsp_open`` both go through ``_ensure_lsp_for_extension``
         and stay no-ops if the binary is still missing.
         """
