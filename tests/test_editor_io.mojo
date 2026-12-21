@@ -673,10 +673,10 @@ def test_editor_gutter_drag_motion_does_not_toggle() raises:
     assert_false(Bool(ed.consume_breakpoint_toggle()))
 
 
-def test_editor_blame_gutter_widens_total_gutter() raises:
-    """``set_blame`` enables the gutter; the editor's overall left
-    margin grows to make room for ``<sha> <author>`` (8+1+14+1 = 24
-    cells). Toggling off shrinks the margin back."""
+def test_editor_set_blame_sizes_the_blame_gutter() raises:
+    """``set_blame`` enables the gutter and sizes it for
+    ``<sha> <author>`` (8+1+14+1 = 24 cells); toggling off makes it
+    zero-width."""
     var ed = Editor(String("alpha\nbeta\n"))
     var bl = List[BlameLine]()
     bl.append(_blame(String("12345678"), String("Anders")))
@@ -765,10 +765,9 @@ def test_blame_gutter_click_past_blame_data_still_toggles_breakpoint() raises:
     assert_equal(row.value(), 2)
 
 
-def test_editor_git_changes_gutter_widens_total_gutter() raises:
-    """``set_git_changes`` flips the column on; the editor's overall
-    left margin grows by exactly one cell. ``invalidate_git_changes``
-    drops the cache so the gutter goes away again."""
+def test_editor_set_git_changes_sizes_the_change_gutter() raises:
+    """``set_git_changes`` makes the change column one cell wide;
+    ``invalidate_git_changes`` drops it again."""
     var ed = Editor(String("alpha\nbeta\ngamma\n"))
     ed.git_changes_visible = True
     var marks = List[Int]()
