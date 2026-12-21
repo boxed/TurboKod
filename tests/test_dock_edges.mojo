@@ -39,7 +39,7 @@ in-grid menu bar and rows 28 and 29 the tab and status bars, so the docks
 run 1..28."""
 
 
-def _same(a: Rect, b: Rect) raises:
+def _assert_same_rect(a: Rect, b: Rect) raises:
     assert_equal(
         String(a.a.x, ",", a.a.y, ",", a.b.x, ",", a.b.y),
         String(b.a.x, ",", b.a.y, ",", b.b.x, ",", b.b.y),
@@ -94,9 +94,9 @@ def test_side_columns_take_the_full_height_beside_the_workspace() raises:
     d.test_pane.dock.set_edge(EDGE_RIGHT)
     # Each column is its default 50 cells, with a divider column between
     # it and the workspace.
-    _same(d.debug_pane_rect(_WIDE), Rect(0, 1, 50, 28))
-    _same(d.test_pane_rect(_WIDE), Rect(150, 1, 200, 28))
-    _same(d.workspace_rect(_WIDE), Rect(51, 1, 149, 28))
+    _assert_same_rect(d.debug_pane_rect(_WIDE), Rect(0, 1, 50, 28))
+    _assert_same_rect(d.test_pane_rect(_WIDE), Rect(150, 1, 200, 28))
+    _assert_same_rect(d.workspace_rect(_WIDE), Rect(51, 1, 149, 28))
 
 
 def test_side_column_sits_inside_the_file_tree() raises:
@@ -106,7 +106,7 @@ def test_side_column_sits_inside_the_file_tree() raises:
     d.debug_pane.dock.set_edge(EDGE_LEFT)
     d.test_pane.visible = False
     var tree = d.file_tree.width
-    _same(d.debug_pane_rect(_WIDE), Rect(tree, 1, tree + 50, 28))
+    _assert_same_rect(d.debug_pane_rect(_WIDE), Rect(tree, 1, tree + 50, 28))
     assert_equal(d.workspace_rect(_WIDE).a.x, tree + 51)
 
 
@@ -114,21 +114,21 @@ def test_top_region_and_bottom_stack_share_the_middle() raises:
     var d = _two_panes()
     d.debug_pane.dock.set_edge(EDGE_TOP)
     # The top region is its default 12 rows, then a divider row.
-    _same(d.debug_pane_rect(_WIDE), Rect(0, 1, 200, 13))
+    _assert_same_rect(d.debug_pane_rect(_WIDE), Rect(0, 1, 200, 13))
     # The test pane keeps the bottom: 10 rows above the tab bar.
     d.test_pane.dock.preferred_height = 10
-    _same(d.test_pane_rect(_WIDE), Rect(0, 18, 200, 28))
-    _same(d.workspace_rect(_WIDE), Rect(0, 14, 200, 18))
+    _assert_same_rect(d.test_pane_rect(_WIDE), Rect(0, 18, 200, 28))
+    _assert_same_rect(d.workspace_rect(_WIDE), Rect(0, 14, 200, 18))
     # Maximized at the bottom, it fills up to the top region, not over it.
     d.test_pane.dock.set_state(PANEL_STATE_MAXIMIZED)
-    _same(d.test_pane_rect(_WIDE), Rect(0, 14, 200, 28))
+    _assert_same_rect(d.test_pane_rect(_WIDE), Rect(0, 14, 200, 28))
 
 
 def test_bottom_stack_spans_between_the_side_columns() raises:
     var d = _two_panes()
     d.debug_pane.dock.set_edge(EDGE_LEFT)
-    _same(d.test_pane_rect(_WIDE), Rect(51, 14, 200, 28))
-    _same(d.workspace_rect(_WIDE), Rect(51, 1, 200, 14))
+    _assert_same_rect(d.test_pane_rect(_WIDE), Rect(51, 14, 200, 28))
+    _assert_same_rect(d.workspace_rect(_WIDE), Rect(51, 1, 200, 14))
 
 
 def test_panels_on_one_side_stack_and_fill_it() raises:
@@ -136,14 +136,14 @@ def test_panels_on_one_side_stack_and_fill_it() raises:
     d.debug_pane.dock.set_edge(EDGE_LEFT)
     d.test_pane.dock.set_edge(EDGE_LEFT)
     # The first keeps its height; the last absorbs the rest.
-    _same(d.debug_pane_rect(_WIDE), Rect(0, 1, 50, 15))
-    _same(d.test_pane_rect(_WIDE), Rect(0, 15, 50, 28))
+    _assert_same_rect(d.debug_pane_rect(_WIDE), Rect(0, 1, 50, 15))
+    _assert_same_rect(d.test_pane_rect(_WIDE), Rect(0, 15, 50, 28))
     # Maximized, a panel fills its column; the other rolls up beside it.
     d.test_pane.dock.set_state(PANEL_STATE_MAXIMIZED)
     _paint(d)
     assert_equal(Int(d.debug_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
-    _same(d.debug_pane_rect(_WIDE), Rect(0, 1, 50, 2))
-    _same(d.test_pane_rect(_WIDE), Rect(0, 2, 50, 28))
+    _assert_same_rect(d.debug_pane_rect(_WIDE), Rect(0, 1, 50, 2))
+    _assert_same_rect(d.test_pane_rect(_WIDE), Rect(0, 2, 50, 28))
     # The bottom stack is untouched by a maximize on another edge.
     assert_equal(d.workspace_rect(_WIDE).b.y, 28)
 
@@ -159,9 +159,9 @@ def test_side_column_divider_drags_in_cells() raises:
     _ = d.handle_event(_release(Point(70, 10)), _WIDE)
     assert_equal(d.config.dock_left_cols, 70)
     _paint(d)
-    _same(d.debug_pane_rect(_WIDE), Rect(0, 1, 70, 28))
+    _assert_same_rect(d.debug_pane_rect(_WIDE), Rect(0, 1, 70, 28))
     # The width is cells, not a share: a wider window keeps it.
-    _same(d.debug_pane_rect(Rect(0, 0, 300, 30)), Rect(0, 1, 70, 28))
+    _assert_same_rect(d.debug_pane_rect(Rect(0, 0, 300, 30)), Rect(0, 1, 70, 28))
 
 
 def test_splitter_inside_a_side_column_resizes_the_panel_above() raises:
@@ -178,7 +178,7 @@ def test_splitter_inside_a_side_column_resizes_the_panel_above() raises:
     _ = d.handle_event(_drag_to(Point(157, 20)), _WIDE)
     _ = d.handle_event(_release(Point(157, 20)), _WIDE)
     assert_equal(d.debug_pane.dock.preferred_height, 19)
-    _same(d.test_pane_rect(_WIDE), Rect(150, 20, 200, 28))
+    _assert_same_rect(d.test_pane_rect(_WIDE), Rect(150, 20, 200, 28))
 
 
 def test_rolled_up_side_column_collapses_to_a_strip() raises:
@@ -450,7 +450,7 @@ def test_floating_panels_dock_home_without_a_panel_window() raises:
     assert_equal(Int(d.debug_pane.dock.home_edge), Int(EDGE_LEFT))
     # No panel window: it docks on its home edge.
     assert_equal(d.panels_visible_count(), 0)
-    _same(d.debug_pane_rect(_WIDE), Rect(0, 1, 50, 28))
+    _assert_same_rect(d.debug_pane_rect(_WIDE), Rect(0, 1, 50, 28))
     # With one, it's there and nowhere in the project window.
     d.float_allowed = True
     assert_equal(d.panels_visible_count(), 1)
@@ -458,7 +458,7 @@ def test_floating_panels_dock_home_without_a_panel_window() raises:
     assert_equal(d.workspace_rect(_WIDE).a.x, 0)
     var slots = d._panel_window_slots(Rect(0, 0, 80, 40))
     assert_equal(len(slots), 1)
-    _same(slots[0].rect, Rect(0, 0, 80, 40))
+    _assert_same_rect(slots[0].rect, Rect(0, 0, 80, 40))
 
 
 def test_closing_the_panel_window_closes_its_panels() raises:
@@ -609,14 +609,14 @@ def test_the_first_edge_in_the_order_takes_its_whole_side() raises:
     d.debug_pane.dock.set_edge(EDGE_LEFT)
     # Default order: the left column runs the full height, the bottom
     # stack fits beside it.
-    _same(d.debug_pane_rect(_WIDE), Rect(0, 1, 50, 28))
-    _same(d.test_pane_rect(_WIDE), Rect(51, 14, 200, 28))
+    _assert_same_rect(d.debug_pane_rect(_WIDE), Rect(0, 1, 50, 28))
+    _assert_same_rect(d.test_pane_rect(_WIDE), Rect(51, 14, 200, 28))
     # Bottom first: the bottom stack runs the full width, the left column
     # stops above it.
     d.config.dock_order = String("bottom,left,right,top")
-    _same(d.test_pane_rect(_WIDE), Rect(0, 14, 200, 28))
-    _same(d.debug_pane_rect(_WIDE), Rect(0, 1, 50, 14))
-    _same(d.workspace_rect(_WIDE), Rect(51, 1, 200, 14))
+    _assert_same_rect(d.test_pane_rect(_WIDE), Rect(0, 14, 200, 28))
+    _assert_same_rect(d.debug_pane_rect(_WIDE), Rect(0, 1, 50, 14))
+    _assert_same_rect(d.workspace_rect(_WIDE), Rect(51, 1, 200, 14))
 
 
 def test_top_before_the_sides_spans_the_window() raises:
@@ -624,17 +624,17 @@ def test_top_before_the_sides_spans_the_window() raises:
     d.debug_pane.dock.set_edge(EDGE_TOP)
     d.test_pane.dock.set_edge(EDGE_RIGHT)
     d.config.dock_order = String("top,left,right,bottom")
-    _same(d.debug_pane_rect(_WIDE), Rect(0, 1, 200, 13))
-    _same(d.test_pane_rect(_WIDE), Rect(150, 14, 200, 28))
+    _assert_same_rect(d.debug_pane_rect(_WIDE), Rect(0, 1, 200, 13))
+    _assert_same_rect(d.test_pane_rect(_WIDE), Rect(150, 14, 200, 28))
 
 
 def test_dock_preview_cuts_in_order() raises:
     var regs = dock_preview_regions(String("left,top"), Rect(0, 0, 40, 20))
     assert_equal(len(regs), 5)
     assert_equal(Int(regs[0][0]), Int(EDGE_LEFT))
-    _same(regs[0][1], Rect(0, 0, 10, 20))
+    _assert_same_rect(regs[0][1], Rect(0, 0, 10, 20))
     assert_equal(Int(regs[1][0]), Int(EDGE_TOP))
-    _same(regs[1][1], Rect(10, 0, 40, 5))
+    _assert_same_rect(regs[1][1], Rect(10, 0, 40, 5))
     assert_equal(Int(regs[4][0]), Int(DOCK_PREVIEW_EDITOR))
 
 

@@ -16,7 +16,7 @@ from turbokod.split_area import SplitArea
 from support import setup_test_env
 
 
-def _same(a: Rect, b: Rect) raises:
+def _assert_same_rect(a: Rect, b: Rect) raises:
     assert_equal(
         String(a.a.x, ",", a.a.y, ",", a.b.x, ",", a.b.y),
         String(b.a.x, ",", b.a.y, ",", b.b.x, ",", b.b.y),
@@ -41,12 +41,12 @@ def test_split_lays_out_two_halves_and_a_divider() raises:
     var s = SplitArea(400)
     var h = s.layout(Rect(0, 2, 81, 10), True)
     # 80 cells for the halves: 32 + divider + 48.
-    _same(h[0], Rect(0, 2, 32, 10))
-    _same(h[1], Rect(33, 2, 81, 10))
-    _same(s.divider_rect(), Rect(32, 2, 33, 10))
+    _assert_same_rect(h[0], Rect(0, 2, 32, 10))
+    _assert_same_rect(h[1], Rect(33, 2, 81, 10))
+    _assert_same_rect(s.divider_rect(), Rect(32, 2, 33, 10))
     var v = s.layout(Rect(0, 0, 40, 11), False)
-    _same(v[0], Rect(0, 0, 40, 4))
-    _same(v[1], Rect(0, 5, 40, 11))
+    _assert_same_rect(v[0], Rect(0, 0, 40, 4))
+    _assert_same_rect(v[1], Rect(0, 5, 40, 11))
 
 
 def test_split_keeps_each_halfs_minimum() raises:
@@ -150,8 +150,8 @@ def test_split_fixed_cells_keeps_its_size_as_the_area_grows() raises:
     # A first half fixed at 8 rows, stacked.
     var t = SplitArea(fixed_cells=8)
     var v = t.layout(Rect(0, 1, 40, 31), False)
-    _same(v[0], Rect(0, 1, 40, 9))
-    _same(v[1], Rect(0, 10, 40, 31))
+    _assert_same_rect(v[0], Rect(0, 1, 40, 9))
+    _assert_same_rect(v[1], Rect(0, 10, 40, 31))
 
 
 def test_split_fixed_cells_drag_writes_cells_and_double_click_resets() raises:
