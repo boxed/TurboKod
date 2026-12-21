@@ -1063,8 +1063,8 @@ def on_save_failure_message(
     return msg^
 
 
-# Tool-panel kinds for the floating-panels window layout. See
-# `Desktop._panel_window_slots`.
+# Tool-panel kinds (``PanelSlot.kind``): with an index, the ``(kind, idx)``
+# that names a panel.
 comptime PANEL_KIND_TERMINAL = 0
 comptime PANEL_KIND_DEBUG    = 1
 comptime PANEL_KIND_TEST     = 2
@@ -1077,13 +1077,14 @@ comptime PANEL_KIND_TASKS = 4
 
 @fieldwise_init
 struct PanelSlot(ImplicitlyCopyable, Movable):
-    """One tool panel's placement inside the floating-panels window.
+    """One tool panel's placement on a surface: the project window
+    (``_dock_slots``) or the floating panels' window
+    (``_panel_window_slots``).
 
     ``kind`` is one of the ``PANEL_KIND_*`` constants; ``idx`` is the
     ``terminal_panes`` index for ``PANEL_KIND_TERMINAL`` (0 otherwise).
-    ``rect`` is the panel's slice of the panel window, top-to-bottom in
-    stack order. Both ``paint_panels`` and ``handle_panels_event`` walk
-    the same slot list so paint and hit-testing never disagree.
+    ``rect`` is the panel's slice of that surface, in stack order. Paint
+    and hit-testing walk the same slot list so they never disagree.
 
     ``edge`` is the ``EDGE_*`` the panel is laid out on: the bottom
     stack's panels resize by their own header, the others (top, left,
