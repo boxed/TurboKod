@@ -566,7 +566,7 @@ def test_git_view_stays_modal_in_the_terminal() raises:
     d.local_changes.release()
 
 
-def test_native_find_asks_for_the_bar_instead_of_the_prompt() raises:
+def test_native_replace_asks_for_the_bar_instead_of_the_prompt() raises:
     var d = _native_desktop(String("foo\nbar\nfoo\n"))
     _ = d.dispatch_action(EDITOR_REPLACE, _SCREEN)
     assert_false(d.prompt.active)
