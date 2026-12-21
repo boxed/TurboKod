@@ -2627,7 +2627,7 @@ struct LocalChanges(Movable):
         whole file as additions.
 
         The result is cached on the ``FileEntry`` so the line-level
-        staging and discard paths (which read ``fe.unstaged_diff``) and
+        staging and discard paths (which read ``file.unstaged_diff``) and
         a repaint don't respawn git. ``_reload_files`` rebuilds
         ``self.files`` from scratch, which drops the cache exactly when
         the file's contents may have changed.
@@ -2641,32 +2641,32 @@ struct LocalChanges(Movable):
             return
         if self.files[self.sel_file].diffs_loaded:
             return
-        var fe = self.files[self.sel_file]
-        if fe.is_untracked():
-            if _untracked_size_over_limit(self.root, fe.path) > 0:
+        var file = self.files[self.sel_file]
+        if file.is_untracked():
+            if _untracked_size_over_limit(self.root, file.path) > 0:
                 # Not diffed: see ``_UNTRACKED_DIFF_MAX_BYTES``. The panel
                 # says so instead (``_build_files_right_panels``).
                 self.files[self.sel_file].diffs_loaded = True
                 return
-            var text = compute_untracked_diff(self.root, fe.path)
+            var text = compute_untracked_diff(self.root, file.path)
             if len(text.as_bytes()) == 0:
                 return
             self.files[self.sel_file].unstaged_diff = \
-                _file_chunk(text, fe.path)
+                _file_chunk(text, file.path)
             self.files[self.sel_file].diffs_loaded = True
             return
-        if Int(fe.staged) != 0x20:
+        if Int(file.staged) != 0x20:
             self.files[self.sel_file].staged_diff = realign_whitespace_changes(
                 _file_chunk(
-                    compute_staged_diff(self.root, fe.path, fe.orig_path),
-                    fe.path,
+                    compute_staged_diff(self.root, file.path, file.orig_path),
+                    file.path,
                 ),
             )
-        if Int(fe.worktree) != 0x20:
+        if Int(file.worktree) != 0x20:
             self.files[self.sel_file].unstaged_diff = realign_whitespace_changes(
                 _file_chunk(
-                    compute_unstaged_diff(self.root, fe.path, fe.orig_path),
-                    fe.path,
+                    compute_unstaged_diff(self.root, file.path, file.orig_path),
+                    file.path,
                 ),
             )
         self.files[self.sel_file].diffs_loaded = True
@@ -2687,7 +2687,7 @@ struct LocalChanges(Movable):
         see scope context that ends or starts outside the visible
         hunks (block comments, triple-quoted strings, …)."""
         self._ensure_file_diffs()
-        var fe = self.files[self.sel_file]
+        var file = self.files[self.sel_file]
         # Banner width is a hint only — the painter clips long banners
         # at the panel edge, so a generous fixed width keeps the dashes
         # filling the row at any panel size we render at.
@@ -2697,13 +2697,13 @@ struct LocalChanges(Movable):
         # Either fetch may fail (untracked file → no index entry,
         # binary / missing file → no worktree text) — both gracefully
         # degrade to "no full-file highlights for that side".
-        var untracked = fe.is_untracked()
+        var untracked = file.is_untracked()
         if untracked:
             _emit_info(
                 self.unstaged,
                 String(" (untracked — press Space on the file to stage it)"),
             )
-            var big = _untracked_size_over_limit(self.root, fe.path)
+            var big = _untracked_size_over_limit(self.root, file.path)
             if big > 0:
                 _emit_info(
                     self.unstaged,
@@ -2717,28 +2717,28 @@ struct LocalChanges(Movable):
         # file), and a file with changes in both columns used to pay it
         # twice.
         var index_text = String("")
-        if len(fe.unstaged_diff.as_bytes()) > 0 \
-                or len(fe.staged_diff.as_bytes()) > 0:
-            index_text = fetch_blob_text(self.root, String(""), fe.path)
-        if len(fe.unstaged_diff.as_bytes()) > 0:
+        if len(file.unstaged_diff.as_bytes()) > 0 \
+                or len(file.staged_diff.as_bytes()) > 0:
+            index_text = fetch_blob_text(self.root, String(""), file.path)
+        if len(file.unstaged_diff.as_bytes()) > 0:
             var after: String
             try:
-                after = read_file(join_path(self.root, fe.path))
+                after = read_file(join_path(self.root, file.path))
             except:
                 after = String("")
             _populate_diff_panel(
-                self.unstaged, fe.unstaged_diff, fe.path,
+                self.unstaged, file.unstaged_diff, file.path,
                 index_text, after, banner_w, registry,
             )
         elif not untracked:
             _emit_info(self.unstaged, String(" (no unstaged changes)"))
         # Staged panel. "After" is the index blob, "before" is HEAD.
-        if len(fe.staged_diff.as_bytes()) > 0:
+        if len(file.staged_diff.as_bytes()) > 0:
             var before = fetch_blob_text(
-                self.root, String("HEAD"), fe.path,
+                self.root, String("HEAD"), file.path,
             )
             _populate_diff_panel(
-                self.staged, fe.staged_diff, fe.path,
+                self.staged, file.staged_diff, file.path,
                 before, index_text, banner_w, registry,
             )
         else:
@@ -3524,13 +3524,13 @@ struct LocalChanges(Movable):
             canvas.fill(
                 Rect(left, y, right + 1, y + 1), String(" "), row_attr,
             )
-            var fe = self.files[row.file_idx]
+            var file = self.files[row.file_idx]
             var x = left + 1
             # Two status chars: X (staged column, green) then Y
             # (worktree column, red). Spaces stay invisible against the
             # row background.
-            var x_char = _byte_to_string(fe.staged)
-            var y_char = _byte_to_string(fe.worktree)
+            var x_char = _byte_to_string(file.staged)
+            var y_char = _byte_to_string(file.worktree)
             var x_attr = row_attr if is_sel else staged_attr
             var y_attr = row_attr if is_sel else unstaged_attr
             x += canvas.put_text(Point(x, y), x_char, x_attr, stop)
@@ -4475,12 +4475,12 @@ struct LocalChanges(Movable):
         change (including untracked ``??``); otherwise unstage what's in
         the index. ``add`` covers the first case across modified and
         untracked uniformly, so we don't branch on the file kind."""
-        var fe = self.files[idx]
-        var path = fe.path
+        var file = self.files[idx]
+        var path = file.path
         var ok: Bool
-        if Int(fe.worktree) != 0x20:    # has unstaged change → stage
+        if Int(file.worktree) != 0x20:    # has unstaged change → stage
             ok = stage_file(self.root, path)
-        elif Int(fe.staged) != 0x20:    # only staged → unstage
+        elif Int(file.staged) != 0x20:    # only staged → unstage
             ok = unstage_file(self.root, path)
         else:
             return
@@ -4502,12 +4502,12 @@ struct LocalChanges(Movable):
         if self.sel_file < 0 or self.sel_file >= len(self.files):
             return
         self._ensure_file_diffs()
-        var fe = self.files[self.sel_file]
+        var file = self.files[self.sel_file]
         var source_diff: String
         if reverse:
-            source_diff = fe.staged_diff
+            source_diff = file.staged_diff
         else:
-            source_diff = fe.unstaged_diff
+            source_diff = file.unstaged_diff
         var patch = build_minimal_patch(
             source_diff, diff_line_idx, reverse, pair_line_idx,
         )
@@ -4529,7 +4529,7 @@ struct LocalChanges(Movable):
                 anchor = self.unstaged.file_line[c]
         if not apply_patch_to_index(self.root, patch, reverse):
             return
-        var acted_path = fe.path
+        var acted_path = file.path
         self._refresh_after_mutation(acted_path)
         self._pending_cursor_path = acted_path
         self._pending_cursor_line = anchor
@@ -4783,18 +4783,18 @@ struct LocalChanges(Movable):
         if self.sel_file < 0 or self.sel_file >= len(self.files):
             self._show_status(String("No file selected."), False)
             return
-        var fe = self.files[self.sel_file]
+        var file = self.files[self.sel_file]
         self.overlay = _OVERLAY_REVERT_CONFIRM
         self.overlay_input = TextField()
-        var untracked = fe.is_untracked()
+        var untracked = file.is_untracked()
         if untracked:
             self.overlay_action = String("delete")
             self.overlay_message = \
-                String("Delete untracked file ") + fe.path + String("?")
+                String("Delete untracked file ") + file.path + String("?")
         else:
             self.overlay_action = String("discard")
             self.overlay_message = \
-                String("Discard ALL local changes for ") + fe.path \
+                String("Discard ALL local changes for ") + file.path \
                 + String(" (staged + worktree)?")
 
     def _open_discard_line_confirm(mut self):
@@ -5678,20 +5678,20 @@ struct LocalChanges(Movable):
         if self.sel_file < 0 or self.sel_file >= len(self.files):
             self._close_overlay()
             return
-        var fe = self.files[self.sel_file]
-        var untracked = fe.is_untracked()
+        var file = self.files[self.sel_file]
+        var untracked = file.is_untracked()
         var argv = List[String]()
         if untracked:
             argv.append(String("clean"))
             argv.append(String("-f"))
             argv.append(String("--"))
-            argv.append(fe.path)
+            argv.append(file.path)
         else:
             argv.append(String("checkout"))
             argv.append(String("HEAD"))
             argv.append(String("--"))
-            argv.append(fe.path)
-        self._git_revert_path = fe.path
+            argv.append(file.path)
+        self._git_revert_path = file.path
         self._git_revert_untracked = untracked
         self._close_overlay()
         self._start_git_op(
