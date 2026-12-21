@@ -102,7 +102,7 @@ def jump_shortcuts(
     return out^
 
 
-def jump_button_x(labels: List[ShadowButton], i: Int, start_x: Int) -> Int:
+def jump_button_x(buttons: List[ShadowButton], i: Int, start_x: Int) -> Int:
     """Column where button ``i`` starts, laid out left-to-right from
     ``start_x``. Pure arithmetic over the persistent button labels so
     paint / click-mapping don't have to rebuild the whole shortcut row
@@ -113,7 +113,7 @@ def jump_button_x(labels: List[ShadowButton], i: Int, start_x: Int) -> Int:
     plus one column of separation before the next."""
     var x = start_x
     for j in range(i):
-        x += display_columns(labels[j].label) + 2
+        x += display_columns(buttons[j].label) + 2
     return x
 
 
@@ -168,10 +168,10 @@ struct DirBrowser(Movable):
         changes the *count*, which the persistent table can't
         absorb on its own."""
         self._jump_buttons = List[ShadowButton]()
-        var labels = jump_shortcuts(0, self.project)
-        for i in range(len(labels)):
+        var shortcuts = jump_shortcuts(0, self.project)
+        for i in range(len(shortcuts)):
             self._jump_buttons.append(
-                ShadowButton(labels[i].label, 0, 0),
+                ShadowButton(shortcuts[i].label, 0, 0),
             )
 
     def set_project(mut self, project: Optional[String]):
@@ -303,9 +303,9 @@ struct DirBrowser(Movable):
                 # Resolve the destination path lazily — only the fired
                 # button needs ``$HOME`` resolved, so the FFI lookup
                 # happens here rather than per paint / motion.
-                var layout = jump_shortcuts(row.a.x, self.project)
-                if i < len(layout):
-                    self.jump_to(layout[i].path)
+                var shortcuts = jump_shortcuts(row.a.x, self.project)
+                if i < len(shortcuts):
+                    self.jump_to(shortcuts[i].path)
             return True
         return False
 
