@@ -46,7 +46,7 @@ from .colors import Attr, BLACK, BLUE, CYAN, WHITE
 # label or rebuild a bordered strip can match the field color
 # without re-hardcoding the constants.
 
-def text_field_bg() -> Attr:
+def text_field_attr() -> Attr:
     return Attr(BLACK, CYAN)
 
 def text_field_sel_attr() -> Attr:
@@ -715,7 +715,7 @@ struct TextField(Copyable, Movable):
         Every dialog with an editable input strip routes through this
         method so the cyan-field idiom is consistent across the app.
         """
-        var attr = text_field_bg()
+        var attr = text_field_attr()
         var sel_attr = text_field_sel_attr()
         var painter = Painter(rect)
         painter.fill(canvas, rect, String(" "), attr)
