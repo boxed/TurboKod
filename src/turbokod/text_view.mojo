@@ -282,29 +282,29 @@ def wrap_lines(
     var out = List[VisualLine]()
     if content_w < 1:
         return out^
-    var br = start_line
-    if br < 0:
-        br = 0
+    var line_idx = start_line
+    if line_idx < 0:
+        line_idx = 0
     var n_lines = len(lines)
     if end_line >= 0 and end_line < n_lines:
         n_lines = end_line
-    while br < n_lines:
+    while line_idx < n_lines:
         if max_rows >= 0 and len(out) >= max_rows:
             break
-        var line = lines[br]
+        var line = lines[line_idx]
         var line_n = len(line.as_bytes())
         if line_n == 0:
-            out.append(VisualLine(br, 0, 0, 0, 0, 0))
-            br += 1
+            out.append(VisualLine(line_idx, 0, 0, 0, 0, 0))
+            line_idx += 1
             continue
         var cont_indent = 0
         if indent_size > 0:
             cont_indent = _hanging_indent(line, indent_size, content_w)
         _ = _wrap_one_line_into(
-            out, br, line, 0, line_n, content_w,
+            out, line_idx, line, 0, line_n, content_w,
             0, cont_indent, 0, word_aware, max_rows,
         )
-        br += 1
+        line_idx += 1
     return out^
 
 
@@ -392,21 +392,21 @@ def smart_wrap_lines(
     var out = List[VisualLine]()
     if content_w < 1:
         return out^
-    var br = start_line
-    if br < 0:
-        br = 0
+    var line_idx = start_line
+    if line_idx < 0:
+        line_idx = 0
     var n_lines = len(lines)
     if end_line >= 0 and end_line < n_lines:
         n_lines = end_line
-    while br < n_lines:
+    while line_idx < n_lines:
         if max_rows >= 0 and len(out) >= max_rows:
             break
-        var line = lines[br]
+        var line = lines[line_idx]
         var bytes = line.as_bytes()
         var line_n = len(bytes)
         if line_n == 0:
-            out.append(VisualLine(br, 0, 0, 0, 0, 0))
-            br += 1
+            out.append(VisualLine(line_idx, 0, 0, 0, 0, 0))
+            line_idx += 1
             continue
         # Display width in cells: emoji and East-Asian wide text count
         # two, everything else one (``char_width``).
@@ -416,27 +416,27 @@ def smart_wrap_lines(
         # without scanning. When the trigger is on (>= 0) we must scan even a
         # fitting line to count its commas.
         if not overflow and comma_threshold < 0:
-            out.append(VisualLine(br, 0, line_n, 0, cols, 0))
-            br += 1
+            out.append(VisualLine(line_idx, 0, line_n, 0, cols, 0))
+            line_idx += 1
             continue
         var groups = _scan_html_groups(line) if html_attr \
             else _scan_groups(line, line_comment)
         if groups.in_str:
             # Still inside a string at end-of-line: no structure to trust.
             _emit_whole_line(
-                out, br, line, cols, overflow,
+                out, line_idx, line, cols, overflow,
                 _hanging_indent(line, indent_size, content_w), content_w,
                 max_rows,
             )
-            br += 1
+            line_idx += 1
             continue
         var shape = _SmartShape(
             content_w, indent_size, leading_indent_bytes(line),
             comma_threshold, max_rows,
         )
         _finish_groups(groups, line, comma_threshold)
-        _ = _smart_span(out, br, line, groups, shape, 0, line_n, -1, 0, 0)
-        br += 1
+        _ = _smart_span(out, line_idx, line, groups, shape, 0, line_n, -1, 0, 0)
+        line_idx += 1
     return out^
 
 
@@ -754,7 +754,7 @@ struct _SmartShape(ImplicitlyCopyable, Movable):
 
 
 def _smart_span(
-    mut out: List[VisualLine], br: Int, line: String, g: _Groups,
+    mut out: List[VisualLine], line_idx: Int, line: String, g: _Groups,
     shape: _SmartShape, lo: Int, hi: Int, parent: Int, level: Int,
     cell_offset: Int,
 ) -> Int:
@@ -780,13 +780,13 @@ def _smart_span(
             pick = k
             break
     if pick < 0:
-        return _smart_leaf(out, br, line, shape, lo, hi, ind, level, fits,
+        return _smart_leaf(out, line_idx, line, shape, lo, hi, ind, level, fits,
                            cell_offset)
     var close = g.close[pick]
     var end = close if close >= 0 else hi
     var first = g.first[pick]
     var head_fits = ind + cells_between(line, lo, first) <= shape.content_w
-    var off = _smart_leaf(out, br, line, shape, lo, first, ind, level,
+    var off = _smart_leaf(out, line_idx, line, shape, lo, first, ind, level,
                           head_fits, cell_offset)
     var starts = List[Int]()
     starts.append(first)
@@ -795,16 +795,16 @@ def _smart_span(
             starts.append(s)
     for z in range(len(starts)):
         var item_end = starts[z + 1] if z + 1 < len(starts) else end
-        off = _smart_span(out, br, line, g, shape, starts[z], item_end,
+        off = _smart_span(out, line_idx, line, g, shape, starts[z], item_end,
                           pick, level + 1, off)
     if close >= 0:
-        off = _smart_span(out, br, line, g, shape, close, hi, parent, level,
+        off = _smart_span(out, line_idx, line, g, shape, close, hi, parent, level,
                           off)
     return off
 
 
 def _smart_leaf(
-    mut out: List[VisualLine], br: Int, line: String, shape: _SmartShape,
+    mut out: List[VisualLine], line_idx: Int, line: String, shape: _SmartShape,
     lo: Int, hi: Int, ind: Int, level: Int, fits: Bool, cell_offset: Int,
 ) -> Int:
     """``[lo, hi)`` as one row at ``ind`` when it ``fits`` (trailing
@@ -814,10 +814,10 @@ def _smart_leaf(
         return cell_offset
     if fits:
         var cells = cells_between(line, lo, hi)
-        out.append(VisualLine(br, lo, hi, cell_offset, cells, ind))
+        out.append(VisualLine(line_idx, lo, hi, cell_offset, cells, ind))
         return cell_offset + cells
     return _wrap_one_line_into(
-        out, br, line, lo, hi, shape.content_w, ind,
+        out, line_idx, line, lo, hi, shape.content_w, ind,
         shape.indent(level + 1), cell_offset, True, shape.max_rows,
     )
 
@@ -832,7 +832,7 @@ def _trim_end(line: String, lo: Int, hi: Int) -> Int:
 
 
 def _emit_whole_line(
-    mut out: List[VisualLine], br: Int, line: String, cols: Int,
+    mut out: List[VisualLine], line_idx: Int, line: String, cols: Int,
     overflow: Bool, indent: Int, content_w: Int, max_rows: Int,
 ):
     """A line with nothing to break at: word-wrapped (continuations at
@@ -840,11 +840,11 @@ def _emit_whole_line(
     var line_n = len(line.as_bytes())
     if overflow:
         _ = _wrap_one_line_into(
-            out, br, line, 0, line_n, content_w, 0, indent, 0, True,
+            out, line_idx, line, 0, line_n, content_w, 0, indent, 0, True,
             max_rows,
         )
     else:
-        out.append(VisualLine(br, 0, line_n, 0, cols, 0))
+        out.append(VisualLine(line_idx, 0, line_n, 0, cols, 0))
 
 
 @fieldwise_init
