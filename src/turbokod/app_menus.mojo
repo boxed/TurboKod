@@ -124,7 +124,8 @@ def build_menus(mut d: Desktop, native: Bool):
     definition both frontends use — the terminal paints it in-grid, the
     macOS host mirrors it as an NSMenu — so a menu change shows up in both.
     ``native`` adds the items only a windowing host can act on (New
-    window, Floating panels)."""
+    window, Float Panel, Floating git window, the three looks, Projects
+    as Tabs)."""
     var ham = List[MenuItem]()
     ham.append(MenuItem(String("Settings"), APP_SETTINGS, icon=String("gearshape")))
     ham.append(MenuItem.separator())
@@ -328,7 +329,8 @@ def build_menus(mut d: Desktop, native: Bool):
 
 def refresh_menu_visibility(mut d: Desktop):
     """Per-tick menu upkeep shared by both frontends: show Edit / View /
-    Git only where they apply, keep the Floating-panels checkmark in step,
+    Git only where they apply, keep the Dock Panel and Floating git window
+    checkmarks in step,
     and add or drop Edit ▸ Fill... as the focused editor gains or loses
     extra carets."""
     # While a session restore is pending, the editor windows don't exist
