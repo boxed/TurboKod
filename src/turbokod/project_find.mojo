@@ -828,7 +828,7 @@ def _project_find_argv(
 ) -> List[String]:
     """Build the ``rg`` argv for one project-wide find.
 
-    Split out from ``ProjectFindRunner.start`` so the flag set is
+    Split out from ``_RgRunner.start`` so the flag set is
     assertable without spawning a child — the bug this guards
     against (a missing ``--hidden``, so nothing under ``.github/``
     was ever searched) is invisible in any test that only checks
