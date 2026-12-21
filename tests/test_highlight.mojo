@@ -735,7 +735,7 @@ def test_textmate_rust_grammar_paints_keywords_and_strings() raises:
 
 def test_textmate_brackets_paint_as_operators() raises:
     """``()`` / ``[]`` / ``{}`` must be painted with the operator attr
-    in TextMate-tokenized files. The vendored Python grammar doesn't
+    in TextMate-tokenized files. The bundled (hand-rolled) Python grammar doesn't
     tag brackets at all, so without the post-pass they fall through
     uncolored — the bug this test guards against.
 
