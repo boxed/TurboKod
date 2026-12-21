@@ -878,8 +878,9 @@ struct PanelDock(Copyable, Movable):
 
     def effective_height(self, container_bounds: Rect, bottom_chrome_h: Int) -> Int:
         """Rendered height accounting for the state machine.
-        NORMAL → ``preferred_height``. MINIMIZED → 1 (header only).
-        MAXIMIZED → fill the workspace above the bottom chrome."""
+        NORMAL → ``preferred_height``. MINIMIZED → ``header_rows()`` (the
+        header only). MAXIMIZED → fill the workspace above the bottom
+        chrome."""
         if self.state == PANEL_STATE_MINIMIZED:
             return self.header_rows()
         if self.state == PANEL_STATE_MAXIMIZED:
