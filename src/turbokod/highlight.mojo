@@ -1,16 +1,15 @@
-"""Phase-1 syntax highlighter: in-process tokenizer for Mojo / Python files.
+"""Syntax highlighting: TextMate grammars (``tm_grammar`` /
+``tm_tokenizer``), with a generic per-language tokenizer and a bespoke
+Markdown one as fallbacks, plus the ``language=`` / Markdown-fence
+injection and Django-tag overlays.
 
-The render pipeline is intentionally minimal:
+The render pipeline:
 
-  1. ``highlight_for_extension(ext, buffer)`` returns a flat
-     ``List[Highlight]`` for a buffer.
-  2. ``Editor`` stores that list and overlays it during ``paint`` between
+  1. ``sync_highlights`` (an ``Editor``, incrementally, through a kept
+     ``GrammarRegistry`` and ``HighlightCache``) or the one-off
+     ``highlight_for_extension`` produces a buffer's ``Highlight`` spans.
+  2. ``Editor`` stores them and overlays them during ``paint`` between
      the plain text pass and the selection pass.
-
-This is the placeholder until a real LSP client lands. The data model
-(``Highlight``: a per-row span with an ``Attr``) is identical to what
-LSP semantic-token responses will eventually populate, so swapping the
-producer in Phase 3 won't churn any consumers.
 """
 
 from std.collections.list import List
