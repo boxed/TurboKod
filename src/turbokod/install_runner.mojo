@@ -79,7 +79,7 @@ struct InstallRunner(Movable):
     # child runs (" · 45/120 · 1 failed"), when it was started with
     # ``report_tests`` and something in it — a git hook running pytest —
     # reports. Empty otherwise.
-    var detail: String
+    var title_suffix: String
     # Where such a child reports (``test_report.mojo``); the file is
     # deleted when the child is reaped or terminated.
     var report: TestReport
@@ -108,7 +108,7 @@ struct InstallRunner(Movable):
         self.label = String("")
         self.command = String("")
         self.title_prefix = String("Installing ")
-        self.detail = String("")
+        self.title_suffix = String("")
         self.report = TestReport()
         self.last_report = TestReport()
         self.process = LspProcess()
@@ -137,7 +137,7 @@ struct InstallRunner(Movable):
         self.label = label^
         self.command = command^
         self.title_prefix = title_prefix^
-        self.detail = String("")
+        self.title_suffix = String("")
         self.output = String("")
         self.full_screen = False
         self._spinner_anchor_ms = monotonic_ms()
@@ -157,7 +157,7 @@ struct InstallRunner(Movable):
         With ``report_tests`` the child gets ``TEST_REPORT_URL`` and
         the bundled pytest plugin (``reporting_env``, through
         ``/usr/bin/env``, on top of the allowlist ``LspProcess.spawn``
-        passes on), and ``tick`` follows the report into ``detail``: a
+        passes on), and ``tick`` follows the report into ``title_suffix``: a
         git command whose hook runs the tests shows their progress."""
         if self.active:
             raise Error("install runner already active")
@@ -217,7 +217,7 @@ struct InstallRunner(Movable):
     def _poll_report(mut self):
         """Read what the child's tests reported since the last tick."""
         if self.report.poll():
-            self.detail = self.report.progress_suffix()
+            self.title_suffix = self.report.progress_suffix()
 
     def _drain_fd(mut self, fd: Int32):
         """Read everything currently available on ``fd`` into ``output``.
@@ -321,7 +321,7 @@ struct InstallRunner(Movable):
         # the right end of the row.
         var spin = self._spinner_glyph()
         var title = String(" ") + self.title_prefix + self.label \
-            + self.detail + String(" ")
+            + self.title_suffix + String(" ")
         var tx = rect.a.x + 1
         paint_window_title_at(canvas, Point(tx, rect.a.y), title, bg, bg)
         var sx = rect.b.x - 3

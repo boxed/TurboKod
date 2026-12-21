@@ -6393,7 +6393,7 @@ struct LocalChanges(Movable):
         (``git commit · 45/120 · 1 failed``); empty while idle."""
         if not self._is_git_busy():
             return String("")
-        return self.git_runner.label + self.git_runner.detail
+        return self.git_runner.label + self.git_runner.title_suffix
 
     def native_typed_prefix(self) -> String:
         if self.overlay != _OVERLAY_DELETE_REMOTE_TYPED:

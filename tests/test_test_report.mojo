@@ -658,11 +658,11 @@ def test_install_runner_follows_a_git_hooks_test_report() raises:
     var path = r.report.path.copy()
     assert_true(len(path.as_bytes()) > 0)
     var waited = 0
-    while r.detail != String(" · 1/2") and waited < 5000:
+    while r.title_suffix != String(" · 1/2") and waited < 5000:
         _ = r.tick()
         sleep_ms(5)
         waited += 5
-    assert_equal(r.detail, String(" · 1/2"))
+    assert_equal(r.title_suffix, String(" · 1/2"))
     assert_true(r.is_active())
     # The hook got the plugin too, so a pytest in it would report.
     assert_true(r.report.tests[0].id.endswith(String("-p turbokod_pytest")))
@@ -676,7 +676,7 @@ def test_install_runner_follows_a_git_hooks_test_report() raises:
     assert_true(Bool(result))
     assert_true(result.value().ok())
     assert_false(stat_file(path).ok)
-    assert_equal(r.detail, String(""))
+    assert_equal(r.title_suffix, String(""))
     _rm_rf(dir)
 
 
