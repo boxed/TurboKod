@@ -22,8 +22,8 @@ from .stable_sort import sorted_indices
 
 
 # Per-line change status for the editor's git-changes gutter.
-# 0 = unchanged, 1 = added (run of +s with no preceding -),
-# 2 = modified (run of +s following one or more -s).
+# 0 = unchanged, 1 = added (an inserted line no removed line pairs with),
+# 2 = modified (an inserted line paired with a removed one in the same run).
 comptime GIT_CHANGE_NONE: Int = 0
 comptime GIT_CHANGE_ADDED: Int = 1
 comptime GIT_CHANGE_MODIFIED: Int = 2
@@ -429,9 +429,10 @@ def diff_buffer_marks(
     of ``GIT_CHANGE_NONE/ADDED/MODIFIED``) and the per-row pure-deletion
     markers in a single pass.
 
-    Heuristic for added vs. modified: a run of inserts inside a single
-    hunk is *modified* when at least one delete preceded it within the
-    same run, otherwise *added*. This matches the VS Code / IntelliJ
+    Heuristic for added vs. modified: in each run of changes the
+    ``min(#deletes, #inserts)`` inserts most similar to a removed line
+    (``_line_pair_score``) are *modified* and the rest *added*, whatever
+    order Myers emitted them in. This matches the VS Code / IntelliJ
     change-bar convention.
 
     A non-equal run that consists *only* of deletes (no inserts) is a
