@@ -61,7 +61,7 @@ extension TaskInfo {
     }
 }
 
-/// The task's row: its name, what its Claude is doing and its unsaved /
+/// The task's row: its name, what its Claude is doing and its uncommitted /
 /// unpushed work; a task no window has open is grayed out and can't be
 /// opened from here.
 private struct TaskRow: View {

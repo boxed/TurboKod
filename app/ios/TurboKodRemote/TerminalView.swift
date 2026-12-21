@@ -264,7 +264,6 @@ final class TerminalCanvas: UIView, UIKeyInput {
     }
 }
 
-/// The keys a phone keyboard lacks, above it.
 /// A key bar modifier: off, on for the next key, or locked on.
 enum Latch {
     case off, once, locked

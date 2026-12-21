@@ -43,7 +43,8 @@ struct CellFace: Equatable {
         sizes.min { abs(CGFloat($0) - px) < abs(CGFloat($1) - px) } ?? defaultPx
     }
 
-    /// Whether the original pixels, scaled up, are drawn (else the outlines).
+    /// The whole number the original 16 px pixels are scaled up by; 0 when
+    /// the outlines are drawn instead.
     var upscale: Int { px % 32 == 0 ? 0 : px / 16 }
 
     static func font(points: CGFloat) -> UIFont {

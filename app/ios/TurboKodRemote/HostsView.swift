@@ -159,6 +159,6 @@ struct ConnectionView: View {
         .navigationDestination(for: RepoInfo.self) { RepoView(conn: conn, repo: $0) }
         .task { await conn.start() }
         // No disconnect on disappear: pushing a project hides this view too.
-        // The connection closes when this view's `Connection` goes away.
+        // The connection stays: `Connections` keeps it for the app's life.
     }
 }

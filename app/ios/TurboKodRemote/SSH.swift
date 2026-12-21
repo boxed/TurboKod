@@ -92,7 +92,8 @@ final class SSHConnection: @unchecked Sendable {
         self.channel = channel
     }
 
-    /// The last holder let go (the connection screen was popped): hang up,
+    /// The last holder let go (a reconnect replaced it, or its `Connection`
+    /// went away): hang up,
     /// which closes every session on it too.
     deinit { channel.close(promise: nil) }
 
