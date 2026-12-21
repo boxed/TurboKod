@@ -997,7 +997,7 @@ def test_debug_pane_run_mode_swaps_title() raises:
     assert_equal(c.get(8, 0).glyph, String("n"))
 
 
-def test_debug_pane_run_mode_hides_inspect_divider() raises:
+def test_debug_pane_run_mode_hides_output_divider() raises:
     """RUN mode collapses Stack/Locals (always empty there) so Output
     fills the pane. The ``─ Output ─`` divider row that DEBUG paints
     between the two sections must NOT be drawn — a row of ``─``
