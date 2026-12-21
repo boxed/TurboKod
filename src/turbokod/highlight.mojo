@@ -1413,8 +1413,6 @@ struct HoverRequest(ImplicitlyCopyable, Movable):
 
 
 comptime _HL_IN_BLOCK_COMMENT = 5
-# Subset-of-keywords colored with the "operator" attr to make types stand
-# out from control flow. Per-language; filled in by the spec.
 
 
 struct LangSpec(Copyable, Movable):
