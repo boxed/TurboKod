@@ -15738,7 +15738,8 @@ final class RetroShadow {
         sync()
     }
 
-    /// Take the shadow off for good, handing the owner back the system's.
+    /// Take the shadow off for good; with `restoreSystemShadow`, hand the
+    /// owner back the system's.
     func detach(restoreSystemShadow: Bool = false) {
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
