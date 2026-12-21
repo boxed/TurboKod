@@ -247,7 +247,7 @@ struct MergeView(Movable):
         self.current = ci
         self._rows_dirty = True
 
-    def native_unresolved(self) -> Int:
+    def native_first_unresolved(self) -> Int:
         """The first conflict without a choice, or -1 when all have one."""
         return self._first_unresolved()
 

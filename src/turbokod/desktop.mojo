@@ -11548,7 +11548,7 @@ struct Desktop(Movable):
         if not apply:
             self._on_merge_cancel(screen)
             return True
-        var first = self.merge_view.native_unresolved()
+        var first = self.merge_view.native_first_unresolved()
         if first >= 0:
             self.merge_view.current = first
             return False
