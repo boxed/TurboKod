@@ -138,7 +138,7 @@ def test_pasting_lines_at_the_start_of_a_line_pushes_its_mark_down() raises:
     assert_equal(_marked(ed.buffer), "3")
 
 
-def test_typing_and_enter_through_the_editor() raises:
+def test_enter_and_backspace_through_the_editor() raises:
     var ed = _editor(String("first\nsecond"), 1)
     ed.move_to(0, 5, False)
     _press(ed, KEY_ENTER)
