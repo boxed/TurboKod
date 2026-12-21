@@ -1877,10 +1877,10 @@ struct Editor(Copyable, Movable):
     # here"); clicking it opens the same revert popup, restoring the lines.
     var git_deleted_below: List[Bool]
     # Right-side minimap gutter. When True, the right-edge column paints
-    # a whole-file projection of uncommitted-change markers (independent
-    # of ``scroll_y``). The gutter is zero-width whenever there's no
-    # source data to project — currently the git_change_lines list — so
-    # turning this on outside a git repo is a silent no-op.
+    # a whole-file projection of row markers (independent
+    # of ``scroll_y``). The gutter is zero-width whenever there's nothing
+    # to project — no bookmarks, git changes, spell flags or diagnostics
+    # (``_right_gutter``).
     var minimap_visible: Bool
     # ``_git_head_lines`` caches the file's content at HEAD so the
     # gutter can re-diff against the in-memory buffer on every edit
@@ -5438,9 +5438,10 @@ struct Editor(Copyable, Movable):
     def _right_gutter(self) -> Int:
         """Width of the right-side gutter in cells. A single column
         reserved on the right edge of the editor for at-a-glance row
-        annotations: gray squares for uncommitted-change lines, yellow
-        squares for spell issues, plus red/yellow/blue/dim squares for
-        LSP diagnostics. Zero when no annotation source is active so
+        annotations (``_minimap_attr_for_slice``): magenta squares for
+        bookmarks, text-colored ones for uncommitted-change lines, cyan for
+        spell issues, plus red/yellow/blue/dark-gray for LSP errors /
+        warnings / info / hints. Zero when no annotation source is active so
         editors with nothing to show give the full width back to text."""
         if not self.minimap_visible:
             return 0
