@@ -23,6 +23,7 @@ set (``Desktop._sync_settings``) and writes the config to disk.
 
 from std.collections.list import List
 from .catalog import catalog_by_language, catalog_by_extension
+from .cell import FONT_CODE, FONT_DEBUGGER, FONT_SLOTS, FONT_TERMINAL, FONT_UI
 
 from .config import (
     LanguageServerOverride, MAX_FONT_SIZE, MIN_FONT_SIZE, TurbokodConfig,
@@ -338,11 +339,11 @@ struct Settings(Movable, UIDialog):
         var own = self.cfg.area_font_sizes[slot]
         var size = own if own > 0 else self._font_size_shown()
         # The code's own size is the Font's; its default is the cell's.
-        var same = String("Default Size") if slot == 1 \
+        var same = String("Default Size") if slot == Int(FONT_CODE) \
             else String("Same as Font")
         var steps = List[UINode]()
         steps.append(ui_label(
-            String(size) + String(" pt") if own > 0 or slot == 1 else same,
+            String(size) + String(" pt") if own > 0 or slot == Int(FONT_CODE) else same,
         ))
         steps.append(ui_button(
             String("area_smaller_") + String(slot), String("Smaller"),
@@ -428,19 +429,21 @@ struct Settings(Movable, UIDialog):
                 ))
                 rows.append(ui_row(String("Size"), ui_hstack(steps^)))
             else:
-                rows.append(ui_row(String("Size"), self._area_size_steps(1)))
+                rows.append(ui_row(
+                    String("Size"), self._area_size_steps(Int(FONT_CODE)),
+                ))
             var areas = List[Int]()
-            areas.append(2)
-            areas.append(3)
+            areas.append(Int(FONT_TERMINAL))
+            areas.append(Int(FONT_DEBUGGER))
             if not tv_look:
-                areas.append(0)
+                areas.append(Int(FONT_UI))
             for k in range(len(areas)):
                 var slot = areas[k]
                 rows.append(ui_row(_area_font_title(slot), _font_pick(
                     String("pick_font_") + String(slot),
                     self.area_font_choices[slot],
                 )))
-                if slot != 0:
+                if slot != Int(FONT_UI):
                     rows.append(ui_row(
                         String("Size"), self._area_size_steps(slot),
                     ))
@@ -1008,7 +1011,7 @@ def _has_override(
 
 def _same_as_font_for_all() -> List[String]:
     var out = List[String]()
-    for _ in range(4):
+    for _ in range(FONT_SLOTS):
         out.append(same_as_font_label())
     return out^
 
@@ -1024,9 +1027,9 @@ def _font_pick(var key: String, var current: String) -> UINode:
 
 def _area_font_title(slot: Int) -> String:
     """The Settings row label for area ``slot``'s font."""
-    if slot == 2:
+    if slot == Int(FONT_TERMINAL):
         return String("Terminal font")
-    if slot == 3:
+    if slot == Int(FONT_DEBUGGER):
         return String("Debugger font")
     return String("UI font")
 
