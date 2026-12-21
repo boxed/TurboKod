@@ -235,16 +235,16 @@ struct MergeView(Movable):
 
     # --- native host (macOS-style UI) ------------------------------------
 
-    def native_choose(mut self, ci: Int, choice: Int, var edited: List[String]):
-        """Resolve conflict ``ci``: ``CHOICE_LOCAL`` / ``_DISK`` / ``_BOTH``,
+    def native_choose(mut self, conflict_index: Int, choice: Int, var edited: List[String]):
+        """Resolve conflict ``conflict_index``: ``CHOICE_LOCAL`` / ``_DISK`` / ``_BOTH``,
         or ``CHOICE_EDIT`` with the edited lines (set directly — the grid's
         ``_set_choice`` would open its in-grid line editor)."""
-        if ci < 0 or ci >= len(self.states):
+        if conflict_index < 0 or conflict_index >= len(self.states):
             return
-        self.states[ci].choice = choice
+        self.states[conflict_index].choice = choice
         if choice == CHOICE_EDIT:
-            self.states[ci].edited_lines = edited^
-        self.current = ci
+            self.states[conflict_index].edited_lines = edited^
+        self.current = conflict_index
         self._rows_dirty = True
 
     def native_first_unresolved(self) -> Int:
@@ -260,13 +260,13 @@ struct MergeView(Movable):
         else:
             self.current = first
 
-    def _choice_lines(self, ri: Int, ci: Int) -> List[String]:
-        """The lines conflict ``ci`` (region ``ri``) resolves to under its
+    def _choice_lines(self, region_index: Int, conflict_index: Int) -> List[String]:
+        """The lines conflict ``conflict_index`` (region ``region_index``) resolves to under its
         current choice. Unpicked resolves like LOCAL."""
-        var ch = self.states[ci].choice
+        var ch = self.states[conflict_index].choice
         if ch == CHOICE_EDIT:
-            return self.states[ci].edited_lines.copy()
-        guard case .conflict(ref ours, ref theirs, _) = self.regions[ri] else:
+            return self.states[conflict_index].edited_lines.copy()
+        guard case .conflict(ref ours, ref theirs, _) = self.regions[region_index] else:
             return List[String]()
         if ch == CHOICE_DISK:
             return theirs.copy()
@@ -280,14 +280,14 @@ struct MergeView(Movable):
         conflict's chosen resolution. Joined with ``\\n`` so the host can
         feed it straight to ``TextBuffer(...)``."""
         var out = List[String]()
-        var ci = 0
-        for ri in range(len(self.regions)):
-            match self.regions[ri]:
+        var conflict_index = 0
+        for region_index in range(len(self.regions)):
+            match self.regions[region_index]:
                 case .stable(ref lines):
                     out.extend(lines.copy())
                 case .conflict(_, _, _):
-                    out.extend(self._choice_lines(ri, ci))
-                    ci += 1
+                    out.extend(self._choice_lines(region_index, conflict_index))
+                    conflict_index += 1
         var text = String("\n").join(out)
         return text^
 
@@ -303,36 +303,36 @@ struct MergeView(Movable):
 
     def _build_rows(self) -> List[RenderRow]:
         var rows = List[RenderRow]()
-        var ci = 0
-        for ri in range(len(self.regions)):
-            match self.regions[ri]:
+        var conflict_index = 0
+        for region_index in range(len(self.regions)):
+            match self.regions[region_index]:
                 case .stable(ref lines):
                     for j in range(len(lines)):
                         rows.append(RenderRow(_ROW_TEXT, lines[j], -1, -1))
                 case .conflict(ref ours, ref theirs, _):
-                    var st_choice = self.states[ci].choice
-                    var hdr = String("── Conflict ") + String(ci + 1) \
+                    var st_choice = self.states[conflict_index].choice
+                    var hdr = String("── Conflict ") + String(conflict_index + 1) \
                         + String("/") + String(self.conflict_count) + String(" ──")
                     if st_choice != CHOICE_NONE:
                         hdr += String("  ✓")
-                    rows.append(RenderRow(_ROW_HEADER, hdr^, ci, -1))
+                    rows.append(RenderRow(_ROW_HEADER, hdr^, conflict_index, -1))
                     if st_choice == CHOICE_EDIT:
-                        ref ed = self.states[ci].edited_lines
+                        ref ed = self.states[conflict_index].edited_lines
                         if len(ed) == 0:
-                            rows.append(RenderRow(_ROW_EDIT, String(""), ci, 0))
+                            rows.append(RenderRow(_ROW_EDIT, String(""), conflict_index, 0))
                         else:
                             for j in range(len(ed)):
-                                rows.append(RenderRow(_ROW_EDIT, ed[j], ci, j))
+                                rows.append(RenderRow(_ROW_EDIT, ed[j], conflict_index, j))
                     else:
                         rows.append(RenderRow(
-                            _ROW_LABEL, String("LOCAL (your edits):"), ci, -1))
+                            _ROW_LABEL, String("LOCAL (your edits):"), conflict_index, -1))
                         for j in range(len(ours)):
-                            rows.append(RenderRow(_ROW_LOCAL, ours[j], ci, -1))
-                        rows.append(RenderRow(_ROW_LABEL, String("ON DISK:"), ci, -1))
+                            rows.append(RenderRow(_ROW_LOCAL, ours[j], conflict_index, -1))
+                        rows.append(RenderRow(_ROW_LABEL, String("ON DISK:"), conflict_index, -1))
                         for j in range(len(theirs)):
-                            rows.append(RenderRow(_ROW_DISK, theirs[j], ci, -1))
-                    rows.append(RenderRow(_ROW_ACTIONBAR, String(""), ci, -1))
-                    ci += 1
+                            rows.append(RenderRow(_ROW_DISK, theirs[j], conflict_index, -1))
+                    rows.append(RenderRow(_ROW_ACTIONBAR, String(""), conflict_index, -1))
+                    conflict_index += 1
         return rows^
 
     def _action_spans(self, content_x: Int) -> List[_Span]:
@@ -536,26 +536,26 @@ struct MergeView(Movable):
     def _enter_edit_mode(mut self):
         if self.conflict_count == 0:
             return
-        var ci = self.current
-        var ri = self._current_region_index()
+        var conflict_index = self.current
+        var region_index = self._current_region_index()
         # Seed the editable lines from what the current choice resolves to.
-        var seed = self._choice_lines(ri, ci)
+        var seed = self._choice_lines(region_index, conflict_index)
         if len(seed) == 0:
             seed.append(String(""))
-        self.states[ci].edited_lines = seed^
-        self.states[ci].choice = CHOICE_EDIT
+        self.states[conflict_index].edited_lines = seed^
+        self.states[conflict_index].choice = CHOICE_EDIT
         self._rows_dirty = True
         self.edit_mode = True
         self.edit_row = 0
         self.edit_col = 0
 
     def _current_region_index(self) -> Int:
-        var ci = 0
-        for ri in range(len(self.regions)):
-            if self.regions[ri].is_conflict():
-                if ci == self.current:
-                    return ri
-                ci += 1
+        var conflict_index = 0
+        for region_index in range(len(self.regions)):
+            if self.regions[region_index].is_conflict():
+                if conflict_index == self.current:
+                    return region_index
+                conflict_index += 1
         return 0
 
     def handle_key(mut self, event: Event) -> Bool:
@@ -611,17 +611,17 @@ struct MergeView(Movable):
 
     def _edit_key(mut self, event: Event):
         var k = event.key
-        var ci = self.current
+        var conflict_index = self.current
         if k == KEY_ESC:
             self.edit_mode = False
             return
         if k == KEY_LEFT:
             if self.edit_col > 0:
                 self.edit_col = prev_codepoint_start(
-                    self.states[ci].edited_lines[self.edit_row], self.edit_col)
+                    self.states[conflict_index].edited_lines[self.edit_row], self.edit_col)
             return
         if k == KEY_RIGHT:
-            var line = self.states[ci].edited_lines[self.edit_row]
+            var line = self.states[conflict_index].edited_lines[self.edit_row]
             if self.edit_col < len(line.as_bytes()):
                 self.edit_col += utf8_codepoint_size(
                     Int(line.as_bytes()[self.edit_col]))
@@ -632,7 +632,7 @@ struct MergeView(Movable):
                 self._clamp_edit_col()
             return
         if k == KEY_DOWN:
-            if self.edit_row < len(self.states[ci].edited_lines) - 1:
+            if self.edit_row < len(self.states[conflict_index].edited_lines) - 1:
                 self.edit_row += 1
                 self._clamp_edit_col()
             return
@@ -640,7 +640,7 @@ struct MergeView(Movable):
             self.edit_col = 0
             return
         if k == KEY_END:
-            self.edit_col = len(self.states[ci].edited_lines[self.edit_row].as_bytes())
+            self.edit_col = len(self.states[conflict_index].edited_lines[self.edit_row].as_bytes())
             return
         if k == KEY_BACKSPACE:
             self._edit_backspace()
@@ -670,12 +670,12 @@ struct MergeView(Movable):
             self.edit_col -= 1
 
     def _edit_insert(mut self, s: String):
-        var ci = self.current
-        var line = self.states[ci].edited_lines[self.edit_row]
+        var conflict_index = self.current
+        var line = self.states[conflict_index].edited_lines[self.edit_row]
         var b = line.as_bytes()
         var head = String(StringSpan(unsafe_from_utf8=b[0:self.edit_col]))
         var tail = String(StringSpan(unsafe_from_utf8=b[self.edit_col:len(b)]))
-        self.states[ci].edited_lines[self.edit_row] = head + s + tail
+        self.states[conflict_index].edited_lines[self.edit_row] = head + s + tail
         self.edit_col += len(s.as_bytes())
         self._patch_edit_row()
 
@@ -685,46 +685,46 @@ struct MergeView(Movable):
         file's lines) needn't be rebuilt per keystroke."""
         if self._rows_dirty:
             return
-        var ci = self.current
+        var conflict_index = self.current
         for i in range(len(self._rows_cache)):
             if self._rows_cache[i].kind == _ROW_EDIT \
-                    and self._rows_cache[i].ordinal == ci \
+                    and self._rows_cache[i].ordinal == conflict_index \
                     and self._rows_cache[i].line_idx == self.edit_row:
                 self._rows_cache[i].text = \
-                    self.states[ci].edited_lines[self.edit_row]
+                    self.states[conflict_index].edited_lines[self.edit_row]
                 return
         self._rows_dirty = True
 
     def _edit_backspace(mut self):
-        var ci = self.current
+        var conflict_index = self.current
         if self.edit_col > 0:
-            var line = self.states[ci].edited_lines[self.edit_row]
+            var line = self.states[conflict_index].edited_lines[self.edit_row]
             var b = line.as_bytes()
             var start = prev_codepoint_start(line, self.edit_col)
             var head = String(StringSpan(unsafe_from_utf8=b[0:start]))
             var tail = String(StringSpan(unsafe_from_utf8=b[self.edit_col:len(b)]))
-            self.states[ci].edited_lines[self.edit_row] = head + tail
+            self.states[conflict_index].edited_lines[self.edit_row] = head + tail
             self.edit_col = start
             self._patch_edit_row()
             return
         elif self.edit_row > 0:
             # Join with the previous line.
-            var prev = self.states[ci].edited_lines[self.edit_row - 1]
-            var cur = self.states[ci].edited_lines[self.edit_row]
+            var prev = self.states[conflict_index].edited_lines[self.edit_row - 1]
+            var cur = self.states[conflict_index].edited_lines[self.edit_row]
             self.edit_col = len(prev.as_bytes())
-            self.states[ci].edited_lines[self.edit_row - 1] = prev + cur
-            _ = self.states[ci].edited_lines.pop(self.edit_row)
+            self.states[conflict_index].edited_lines[self.edit_row - 1] = prev + cur
+            _ = self.states[conflict_index].edited_lines.pop(self.edit_row)
             self.edit_row -= 1
         self._rows_dirty = True
 
     def _edit_split(mut self):
-        var ci = self.current
-        var line = self.states[ci].edited_lines[self.edit_row]
+        var conflict_index = self.current
+        var line = self.states[conflict_index].edited_lines[self.edit_row]
         var b = line.as_bytes()
         var head = String(StringSpan(unsafe_from_utf8=b[0:self.edit_col]))
         var tail = String(StringSpan(unsafe_from_utf8=b[self.edit_col:len(b)]))
-        self.states[ci].edited_lines[self.edit_row] = head
-        self.states[ci].edited_lines.insert(self.edit_row + 1, tail)
+        self.states[conflict_index].edited_lines[self.edit_row] = head
+        self.states[conflict_index].edited_lines.insert(self.edit_row + 1, tail)
         self.edit_row += 1
         self.edit_col = 0
         self._rows_dirty = True

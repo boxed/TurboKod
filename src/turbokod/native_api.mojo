@@ -2049,36 +2049,36 @@ def tk_desktop_merge(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     o.put(String("file"), json_str(m.file_path))
     o.put(String("current"), json_int(m.current))
     var cs = json_array()
-    var ci = 0
-    for ri in range(len(m.regions)):
-        guard case .conflict(ref ours, ref theirs, _) = m.regions[ri] else:
+    var conflict_index = 0
+    for region_index in range(len(m.regions)):
+        guard case .conflict(ref ours, ref theirs, _) = m.regions[region_index] else:
             continue
         var c = json_object()
         c.put(String("ours"), json_string_array(ours))
         c.put(String("theirs"), json_string_array(theirs))
         var before = json_array()
-        if ri > 0:
-            if case .stable(ref ls) = m.regions[ri - 1]:
+        if region_index > 0:
+            if case .stable(ref ls) = m.regions[region_index - 1]:
                 before = json_string_array(ls[max(0, len(ls) - 3):])
         var after = json_array()
-        if ri + 1 < len(m.regions):
-            if case .stable(ref ls) = m.regions[ri + 1]:
+        if region_index + 1 < len(m.regions):
+            if case .stable(ref ls) = m.regions[region_index + 1]:
                 after = json_string_array(ls[:min(3, len(ls))])
         c.put(String("before"), before)
         c.put(String("after"), after)
-        c.put(String("choice"), json_int(m.states[ci].choice))
-        c.put(String("edited"), json_string_array(m.states[ci].edited_lines))
+        c.put(String("choice"), json_int(m.states[conflict_index].choice))
+        c.put(String("edited"), json_string_array(m.states[conflict_index].edited_lines))
         cs.append(c)
-        ci += 1
+        conflict_index += 1
     o.put(String("conflicts"), cs)
     return _write_out(encode_json(o), out_ptr, cap)
 
 
 @export
 def tk_desktop_merge_choose(
-    h: Int, ci: Int, choice: Int, ptr: Int, n: Int,
+    h: Int, conflict_index: Int, choice: Int, ptr: Int, n: Int,
 ) abi("C"):
-    """Resolve conflict ``ci``: 1 yours, 2 on disk, 3 both, 4 edited (the
+    """Resolve conflict ``conflict_index``: 1 yours, 2 on disk, 3 both, 4 edited (the
     JSON string array carries the edited lines)."""
     if h == 0:
         return
@@ -2090,7 +2090,7 @@ def tk_desktop_merge_choose(
                 edited.append(a.array_at(i).as_str())
         except:
             return
-    _desk(h)[].merge_view.native_choose(ci, choice, edited^)
+    _desk(h)[].merge_view.native_choose(conflict_index, choice, edited^)
 
 
 @export
