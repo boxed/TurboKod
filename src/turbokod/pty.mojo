@@ -23,7 +23,7 @@ from .lsp import build_argv_buffer
 from .tmux_control import TmuxControl
 from .posix import (
     close_fd, kill_pid, poll_readable, reap_child, SIGTERM, untrack_child,
-    waitpid_nohang,
+
 )
 
 
@@ -250,17 +250,18 @@ struct PtyProcess(Copyable, Movable):
         """SIGTERM the child, reap it, and close the master fd. Safe to
         call more than once; subsequent calls are no-ops.
 
-        The reap is a bounded ``waitpid_nohang`` loop, not the single
+        The reap is ``reap_child`` (a 1 ms sleep between polls, up to its
+        budget), not the single
         poll this used to do. A single poll runs microseconds after the
         ``kill``, long before the shell has actually died, so it always
         returned 0 — and since we ``untrack_child`` regardless, the
         shim's exit reaper never revisited it either. Every terminal-pane
         close and every test run left a zombie for the life of the
         process. We can't use ``waitpid_blocking`` here (this runs on the
-        UI thread and a wedged child would hang the editor), so we spin a
-        few times and fall back to the exit reaper if the child is
-        somehow still up — the master fd is closed either way, which is
-        what makes the child see EOF and quit.
+        UI thread and a wedged child would hang the editor). A child still
+        up after the budget is untracked all the same (see the comment at
+        the call) and nothing revisits it; the master fd is closed either
+        way, which is what makes the child see EOF and quit.
 
         Each half is guarded by *its own* sentinel (``pid > 0``,
         ``master_fd >= 0``) rather than by ``alive``. ``alive`` answers "is
