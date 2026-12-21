@@ -2348,9 +2348,8 @@ def _apply_django_template_overlay(
 # Recognized string openings: ``"..."``, ``'...'``, `````...`````, plus
 # triple variants ``"""..."""`` / ``'''...'''``. Backslash escapes are
 # honored for single-char strings; triple-quoted strings span lines.
-# Unterminated strings extend to end-of-buffer (single) / end-of-line
-# (single-char) — same fallback the host tokenizer uses, just without
-# the escape-counting bookkeeping.
+# Unterminated strings extend to end-of-buffer (triple) / end-of-line
+# (single-char) — same fallback the host tokenizer uses.
 
 
 @fieldwise_init
@@ -2705,7 +2704,7 @@ def _inject_grammar(
 ):
     """Tokenize ``body`` with the grammar for ``lang`` and overlay the
     resulting highlights onto ``hls``. Drops any existing highlights
-    whose range falls entirely inside the body so the injected
+    that overlap the body so the injected
     grammar's colors aren't muddied by the host's string-attr paint
     underneath."""
     var ext = _ext_for_language(lang)
@@ -2790,10 +2789,11 @@ def _slice_body_lines(
 def _drop_highlights_in_body(
     mut hls: HighlightList, body: _StringBody,
 ):
-    """Filter out highlights whose range lies inside the body. We
-    keep the open/close quote highlights (they sit *outside* the
-    body bounds by construction) so the visual cue that ``" ... "``
-    is a string is preserved on the surrounding bytes; the body
+    """Filter out highlights that overlap the body. One that lies
+    wholly outside it — a grammar's separate open/close quote span — is
+    kept, so the visual cue that ``" ... "`` is a string is preserved on
+    the surrounding bytes; a single span over quotes and body together
+    goes with the body. The body
     itself is wiped so the injected grammar's highlights don't
     composite over a uniform string-red underneath."""
     var kept = HighlightList(capacity=len(hls))
