@@ -20200,7 +20200,7 @@ struct Desktop(Movable):
             )
 
     def _wait_for_options_excluding(
-        self, self_path: String, self_line: Int,
+        self, edited_path: String, edited_line: Int,
     ) -> List[String]:
         """Build the list of trigger-BP keys for the wait-for dropdown,
         excluding the BP being edited (a BP can't depend on itself).
@@ -20214,7 +20214,7 @@ struct Desktop(Movable):
             var b = self.dap.breakpoint_at(i)
             var p = b.path
             var l = b.line
-            if p == self_path and l == self_line:
+            if p == edited_path and l == edited_line:
                 continue
             out.append(p + String(":") + String(l + 1))
         return out^
