@@ -76,7 +76,7 @@ final class EditorDoc: @unchecked Sendable {
     }
 
     /// Highlight spans: 0 when the language has no grammar here.
-    var highlights: Int {
+    var highlightCount: Int {
         core.lock.lock()
         defer { core.lock.unlock() }
         return Int(tk_ios_doc_highlights(handle))

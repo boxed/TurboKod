@@ -28,7 +28,7 @@ final class EditorCoreTests: XCTestCase {
         let doc = EditorDoc(text: "def f(x):\n\(long)\n", path: "/p/x.py")
         doc.setView(view, wrap: true)
         doc.layout(cols: 40)
-        XCTAssertGreaterThan(doc.highlights, 0, "the python grammar loaded")
+        XCTAssertGreaterThan(doc.highlightCount, 0, "the python grammar loaded")
         // The long line wraps: more visual rows than lines.
         XCTAssertGreaterThan(doc.rows, 3)
         XCTAssertEqual(doc.width, 40)
