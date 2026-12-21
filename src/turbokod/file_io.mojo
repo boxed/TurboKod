@@ -148,8 +148,6 @@ def read_existing_file(path: String) raises -> String:
     read, taken as empty, would be saved over with what was typed into it.
     """
     var c_path = path + String("\0")
-    # stat before open: ``stat_file`` can raise, and doing it while we hold
-    # an open descriptor would leak it on the way out.
     var info = stat_file(path)
     var fd = external_call["open", Int32](c_path.unsafe_ptr(), O_RDONLY)
     if fd < 0:
