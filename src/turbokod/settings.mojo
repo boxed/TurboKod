@@ -4,11 +4,13 @@
   the open-document cap, keyword-argument compression, caret blink;
 * **Appearance** — theme, and on the native macOS frontend the font, its
   size and the look (classic or macOS-style UI), over a live preview;
-* **Language Features** — the per-feature language-server gates;
+* **LSP Features** — the per-feature language-server gates;
 * **Languages** — each language's server priority (``LanguageEditor`` on
   top for Add / Edit);
 * **Spelling** — the downloadable dictionaries;
-* **Projects** — the folders Quick open project lists.
+* **Projects** — the folders Quick open project lists;
+* **Panels** — where each kind of tool panel docks, whether it
+  auto-hides, and the order the docked edges cut the window in.
 
 Plain state plus a declarative UI (``ui`` / ``ui_set`` / ``ui_act``, see
 ``ui_tree.mojo``). In the terminal it's a dialog over the workspace; on
@@ -123,8 +125,6 @@ struct Settings(Movable, UIDialog):
     """Smart wrap's comma trigger as typed: digits, empty = off."""
     var max_windows_text: String
     """The open-document cap as typed: digits, empty = no limit."""
-
-    # Language Features.
 
     # Appearance.
     var _theme_names: List[String]
