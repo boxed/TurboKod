@@ -757,7 +757,7 @@ def build_minimal_patch(
     return String(StringSpan(unsafe_from_utf8=Span(out)))
 
 
-def _first_useful_line(text: String) -> String:
+def _last_nonempty_line(text: String) -> String:
     """Return the *last* non-empty line of ``text``, trimmed of trailing
     whitespace. Git's structured ops (``commit`` / ``push`` / ``pull`` /
     ``checkout``) write their headline result on the last meaningful
@@ -5744,7 +5744,7 @@ struct LocalChanges(Movable):
         # rest report success on stdout and the error on stderr. We
         # collapse the captured output to a single trimmed line for the
         # status flash and prefer stdout on success / stderr on failure.
-        var summary = _first_useful_line(r.output)
+        var summary = _last_nonempty_line(r.output)
         # Straight-history integration is a chain of git commands; keep
         # this step's output, start the next one, and report nothing until
         # the chain either finishes or stops on a failure.
@@ -5761,7 +5761,7 @@ struct LocalChanges(Movable):
             # A clean chain reports through its own one-liner below —
             # git's per-step chatter names the topic branch it rewrote,
             # which reads like the wrong thing happened.
-            summary = String("") if routine else _first_useful_line(r.output)
+            summary = String("") if routine else _last_nonempty_line(r.output)
         var fallback: String
         if op == _GITOP_COMMIT:
             fallback = String("commit ok") if ok else String("commit failed")
