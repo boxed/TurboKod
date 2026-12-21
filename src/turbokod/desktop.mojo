@@ -14240,11 +14240,9 @@ struct Desktop(Movable):
                     self.breakpoint_error.set_error(e.message)
                     continue
                 if self.breakpoint_error.active:
-                    # A second BP errored while the first dialog was up
-                    # — buffer the message until the user closes the
-                    # current dialog. Simpler than queuing properly:
-                    # ignore subsequent errors, the next setBreakpoints
-                    # round will resurface them.
+                    # A second BP errored while the first dialog was up.
+                    # Drop it rather than queue it: the next
+                    # setBreakpoints round resurfaces it.
                     continue
                 var cond = self.dap.breakpoint_condition(e.path, e.line)
                 self.breakpoint_error.open(
