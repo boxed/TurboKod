@@ -9129,19 +9129,19 @@ struct Editor(Copyable, Movable):
         var pre_dirty_row_multi = self.selections[0].row
         if self.selections[0].anchor_row < pre_dirty_row_multi:
             pre_dirty_row_multi = self.selections[0].anchor_row
-        var post_dirty_row_multi = self.selections[0].row
-        if self.selections[0].anchor_row > post_dirty_row_multi:
-            post_dirty_row_multi = self.selections[0].anchor_row
+        var pre_dirty_row_multi_max = self.selections[0].row
+        if self.selections[0].anchor_row > pre_dirty_row_multi_max:
+            pre_dirty_row_multi_max = self.selections[0].anchor_row
         for i in range(1, len(self.selections)):
             var c = self.selections[i]
             if c.row < pre_dirty_row_multi:
                 pre_dirty_row_multi = c.row
             if c.anchor_row < pre_dirty_row_multi:
                 pre_dirty_row_multi = c.anchor_row
-            if c.row > post_dirty_row_multi:
-                post_dirty_row_multi = c.row
-            if c.anchor_row > post_dirty_row_multi:
-                post_dirty_row_multi = c.anchor_row
+            if c.row > pre_dirty_row_multi_max:
+                pre_dirty_row_multi_max = c.row
+            if c.anchor_row > pre_dirty_row_multi_max:
+                pre_dirty_row_multi_max = c.anchor_row
         if k == KEY_LEFT:
             if word:
                 self._multi_move(2, extend, view.height(), self._content_width(view))
@@ -9195,7 +9195,7 @@ struct Editor(Copyable, Movable):
                     and self._all_carets_inline_safe(1):
                 self._push_undo()
                 self._multi_edit_inline(String(""), 1)
-                self._buffer_edited(pre_dirty_row_multi, post_dirty_row_multi)
+                self._buffer_edited(pre_dirty_row_multi, pre_dirty_row_multi_max)
             elif self.has_extra_carets() and self._all_carets_col0():
                 # Every caret sits at column 0: backspace joins each
                 # caret's row into the row above. A run of consecutive
@@ -9237,7 +9237,7 @@ struct Editor(Copyable, Movable):
                     and self._all_carets_inline_safe(2):
                 self._push_undo()
                 self._multi_edit_inline(String(""), 2)
-                self._buffer_edited(pre_dirty_row_multi, post_dirty_row_multi)
+                self._buffer_edited(pre_dirty_row_multi, pre_dirty_row_multi_max)
             else:
                 # Single-caret fallback. As with backspace, push once
                 # capturing extras so a single undo walks back to the
@@ -9360,7 +9360,7 @@ struct Editor(Copyable, Movable):
                     self.move_to(
                         self.selections[0].row, self.selections[0].col + indent_n, False,
                     )
-                self._buffer_edited(pre_dirty_row_multi, post_dirty_row_multi)
+                self._buffer_edited(pre_dirty_row_multi, pre_dirty_row_multi_max)
         elif chord == CLIP_SELECT_ALL:
             self.select_all()
         elif chord == CLIP_COPY:
@@ -9407,7 +9407,7 @@ struct Editor(Copyable, Movable):
                 self._typing_active = True
                 self._typing_last_ms = now
                 self._typing_kind = _RUN_INSERT
-                self._buffer_edited(pre_dirty_row_multi, post_dirty_row_multi)
+                self._buffer_edited(pre_dirty_row_multi, pre_dirty_row_multi_max)
             else:
                 # Cross-row selections + multi-caret typing isn't
                 # supported; snapshot the multi-state so undo can
