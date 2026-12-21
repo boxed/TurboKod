@@ -212,7 +212,7 @@ def test_typing_three_carets_same_row() raises:
     ed._add_caret(Caret(0, 5, 5, 0, 5))
     var view = _view()
     _ = ed.handle_key(Event.key_event(UInt32(0x58), MOD_NONE), view)
-    # "hello" → "Xhel" at col 0 → "XhelXlo" at col 3 (now 4 after first
+    # "hello" → "Xhello" at col 0 → "XhelXlo" at col 3 (now 4 after first
     # X) → "XhelXloX" at col 5 (now 7 after two X's). Each caret was
     # processed at its original byte position; after all three inserts
     # the line has three Xs interleaved.
@@ -430,7 +430,7 @@ def test_cmd_right_jumps_each_caret_to_line_end() raises:
 
 
 def test_cmd_left_smart_home_each_caret() raises:
-    # Three carets at col 6 on lines with varying indentation:
+    # Three carets past the indent (cols 4, 6, 4) on lines with varying indentation:
     #   row 0: no indent
     #   row 1: 4-space indent
     #   row 2: 2-space indent
