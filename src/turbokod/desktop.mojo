@@ -6273,7 +6273,8 @@ struct Desktop(Movable):
         self._sync_dock_sizes()
         self._coalesce_dock_states()
         # Drive any per-frame timers before drawing — the project-find
-        # widget runs its 200 ms debounce off this clock.
+        # widget runs its debounce (``_DEBOUNCE_MS`` in project_find.mojo)
+        # off this clock.
         self.project_find.tick(monotonic_ms())
         # FindSymbol either answers from the identifier index or streams
         # rg output across frames. ``_pump_find_symbol`` owns that choice
