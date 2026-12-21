@@ -12098,7 +12098,7 @@ final class MenuClosure: NSObject {
 
 final class EditorScroller: NSView {
     private weak var cellView: CellView?
-    private var win = 0
+    private var winIdx = 0
     private var cur = 0.0, maxv = 0.0, rows = 1.0
     private var lastData = Data()
     private var hovering = false
@@ -12119,7 +12119,7 @@ final class EditorScroller: NSView {
     func update(_ o: [String: Any]) -> Bool {
         guard let data = try? JSONSerialization.data(withJSONObject: o), data != lastData else { return false }
         lastData = data
-        win = o["win"] as? Int ?? 0
+        winIdx = o["winIdx"] as? Int ?? 0
         cur = Double(o["cur"] as? Int ?? 0) / 1000
         maxv = Double(o["max"] as? Int ?? 0) / 1000
         rows = Double(max(o["h"] as? Int ?? 1, 1))
@@ -12166,7 +12166,7 @@ final class EditorScroller: NSView {
         guard let v = cellView, v.handle != 0 else { return }
         let travel = bounds.height - knob.height - 4
         let frac = travel > 0 ? min(max(y / travel, 0), 1) : 0
-        tk_editor_minimap_to(v.handle, Int64(win), Int64(frac * 1_000_000))
+        tk_editor_minimap_to(v.handle, Int64(winIdx), Int64(frac * 1_000_000))
         cur = Double(frac) * maxv
         needsDisplay = true
         v.redraw()
@@ -16177,7 +16177,7 @@ final class PlatinumTabStrip: NSView {
 /// the core leaves clear at the editor's right (`Window.gutter`).
 final class PlatinumScroller: NSView {
     private weak var cellView: CellView?
-    private var win = 0
+    private var winIdx = 0
     /// Position and maximum in visual rows; `page` rows on screen.
     private var cur = 0.0, maxv = 0.0, page = 1.0
     private var lastData = Data()
@@ -16221,7 +16221,7 @@ final class PlatinumScroller: NSView {
     private func go(to v: Double) {
         guard let cv = cellView, cv.handle != 0, maxv > 0 else { return }
         let n = min(max(v, 0), maxv)
-        tk_editor_minimap_to(cv.handle, Int64(win), Int64(n / maxv * 1_000_000))
+        tk_editor_minimap_to(cv.handle, Int64(winIdx), Int64(n / maxv * 1_000_000))
         cur = n
         display()
         cv.invalidateFrame()
