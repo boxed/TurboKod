@@ -5638,13 +5638,13 @@ struct Editor(Copyable, Movable):
             return False
         return True
 
-    def clear_minimap_hover(mut self):
+    def clear_tooltip(mut self):
         self._tooltip_kind = 0
         self._tooltip_buf_row = -1
         self._tooltip_label = String("")
         self._tooltip_below = False
 
-    def _update_minimap_hover(mut self, pos: Point, view: Rect):
+    def _update_tooltip(mut self, pos: Point, view: Rect):
         """Refresh hover-tooltip state from a mouse position.
 
         Two hit surfaces, in order:
@@ -5663,20 +5663,20 @@ struct Editor(Copyable, Movable):
         resting on a word in the text area, so ``consume_hover_request``
         can emit a ``textDocument/hover`` request once the dwell
         elapses."""
-        self.clear_minimap_hover()
+        self.clear_tooltip()
         if self._is_minimap_hit(pos, view):
             self._clear_hover_candidate()
-            self._update_minimap_hover_from_minimap(pos, view)
+            self._update_tooltip_from_minimap(pos, view)
             return
         # One layout for both: resolving lays the text area out.
         var resolved = self._resolve_text_area_buf_pos(pos, view)
-        self._update_minimap_hover_from_text_area(pos, resolved)
+        self._update_tooltip_from_text_area(pos, resolved)
         self._update_hover_candidate(pos, resolved)
 
-    def _update_minimap_hover_from_minimap(
+    def _update_tooltip_from_minimap(
         mut self, pos: Point, view: Rect,
     ):
-        """Minimap-column branch of ``_update_minimap_hover``."""
+        """Minimap-column branch of ``_update_tooltip``."""
         var sy = pos.y - view.a.y
         var rng = self._minimap_buf_range_for_screen_row(sy, view.height())
         var mark = self._minimap_first_mark(rng[0], rng[1])
@@ -5699,11 +5699,11 @@ struct Editor(Copyable, Movable):
                 buf_row,
             )
 
-    def _update_minimap_hover_from_text_area(
+    def _update_tooltip_from_text_area(
         mut self, pos: Point,
         resolved: Optional[Tuple[Int, Int, Int, Int, Int]],
     ):
-        """Text-area branch of ``_update_minimap_hover``: hit-test the
+        """Text-area branch of ``_update_tooltip``: hit-test the
         cursor against per-cell diagnostic ranges and spell highlights,
         and (when something hits) anchor the tooltip immediately below
         the underlined span with the box's left edge aligned to the
@@ -8098,7 +8098,7 @@ struct Editor(Copyable, Movable):
         if not self._suppress_overlays:
             # Paint the right-side minimap tooltip last so it overlays
             # everything else in the editor's view. The hover state is set
-            # by ``_update_minimap_hover`` on bare-hover events; when no
+            # by ``_update_tooltip`` on bare-hover events; when no
             # mark is hovered this is a no-op.
             self.paint_minimap_tooltip(canvas, view)
             # LSP hover popup (mouse-dwell type info). Painted right after
@@ -10258,7 +10258,7 @@ struct Editor(Copyable, Movable):
         # Don't touch typing state or selection — the user hasn't
         # actually clicked.
         if event.button == MOUSE_BUTTON_NONE:
-            self._update_minimap_hover(event.pos, view)
+            self._update_tooltip(event.pos, view)
             return True
         # Any actual mouse interaction breaks an active typing run —
         # clicking, dragging or scrolling means the user has shifted
@@ -10285,7 +10285,7 @@ struct Editor(Copyable, Movable):
         if event.button == MOUSE_BUTTON_LEFT \
                 and event.pressed and not event.motion:
             if self._try_minimap_click(event.pos, view):
-                self.clear_minimap_hover()
+                self.clear_tooltip()
                 return True
         # Wheel events scroll the view without moving the cursor. Holding
         # Shift turns the wheel into a *horizontal* scroll (matching the

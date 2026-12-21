@@ -2707,7 +2707,7 @@ struct WindowManager(Movable):
                 k2 -= 1
             for j in range(len(self.windows)):
                 if self.windows[j].is_editor and j != hit:
-                    self.windows[j].editor.clear_minimap_hover()
+                    self.windows[j].editor.clear_tooltip()
             # Title-bar full-path reveal: arm only when the pointer is
             # on the topmost window's title *label* (the filename itself,
             # not the whole title row) AND that window is a file-backed
