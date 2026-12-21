@@ -1,8 +1,9 @@
 """Spell checking a whole buffer, and a whole project.
 
 ``misspelled_spans`` runs ``find_misspelled_runs`` over every line,
-minus rows an IntelliJ ``noinspection`` directive covers. It's what the
-editor squiggles and what ``ProjectSpellScan`` counts, so Project ▸
+minus rows an IntelliJ ``noinspection`` directive covers. It applies the
+rules the editor squiggles by (``Editor._refresh_spell``, which runs them
+incrementally) and is what ``ProjectSpellScan`` counts, so Project ▸
 Spelling lists exactly the words the editor underlines. Neither looks
 at syntax highlighting: identifiers are checked like prose, split at
 underscores, digits and camelCase boundaries.
