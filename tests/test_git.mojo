@@ -3560,11 +3560,6 @@ def _rev_list(dir: String, rev: String) raises -> List[String]:
     return split_lines_no_trailing(_git_capture(dir, a^))
 
 
-def _current_branch(dir: String) raises -> String:
-    var a = string_list(String("rev-parse"), String("--abbrev-ref"), String("HEAD"))
-    var lines = split_lines_no_trailing(_git_capture(dir, a^))
-    return lines[0].copy() if len(lines) > 0 else String("")
-
 
 def _is_ancestor_of_main(dir: String, branch: String) raises -> Bool:
     """The plain-ancestry check on its own, so the test above can show
@@ -3780,7 +3775,7 @@ def test_rebase_preserves_current_branch_shas() raises:
     assert_equal(lc._git_op, _GITOP_NONE)
 
     # Back on main, and every commit main already had kept its SHA.
-    assert_equal(_current_branch(dir), String("main"))
+    assert_equal(current_branch_name(dir), String("main"))
     var main_after = _rev_list(dir, String("main"))
     assert_equal(len(main_after), 3)
     for i in range(len(main_before)):
@@ -3841,7 +3836,7 @@ def test_rebase_onto_the_main_line_rewrites_the_topic_branch() raises:
     assert_equal(lc._git_op, _GITOP_NONE)
 
     # Still on forum — no checkout dance — and main is untouched.
-    assert_equal(_current_branch(dir), String("forum"))
+    assert_equal(current_branch_name(dir), String("forum"))
     assert_equal(_rev_list(dir, String("main")), main_before)
     # forum now contains main's commit *and* its own, on one line.
     assert_equal(read_file(join_path(dir, String("m.txt"))), String("m\n"))
