@@ -17533,18 +17533,18 @@ struct Desktop(Movable):
                 # where the parser gave up, often the line's last character,
                 # which is where the caret sits after the edit that broke it.
                 var text = ed.buffer.line(row)
-                var width = len(text.as_bytes())
+                var end_col = len(text.as_bytes())
                 var col = 0
-                while col < width and (text.as_bytes()[col] == 0x20
+                while col < end_col and (text.as_bytes()[col] == 0x20
                                        or text.as_bytes()[col] == 0x09):
                     col += 1
-                if col == width:
+                if col == end_col:
                     col = 0
                 var msg = loc.message
                 if len(msg.as_bytes()) == 0:
                     msg = String("failed here")
                 diags.append(Diagnostic(
-                    row, col, row, width, DIAG_SEVERITY_ERROR,
+                    row, col, row, end_col, DIAG_SEVERITY_ERROR,
                     msg, pa.label, String(ON_SAVE_DIAGNOSTIC_CODE),
                 ))
                 ed.show_save_notice(row, pa.label + String(": ") + msg)
