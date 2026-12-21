@@ -1025,8 +1025,8 @@ def test_parse_csi_modify_other_keys_normalizes_ctrl_q() raises:
 
 
 def test_parse_csi_modify_other_keys_ctrl_shift_f() raises:
-    """``ESC[27;6;102~`` is Ctrl+Shift+F. Shift is preserved (so the
-    project-find hotkey can match it); only plain Ctrl+letter is normalized."""
+    """``ESC[27;6;102~`` is Ctrl+Shift+F. Shift is preserved, so the
+    chord stays distinct from Ctrl+F; only plain Ctrl+letter is normalized."""
     var ev = parse_input(String("\x1b[27;6;102~"))
     assert_true(ev[0].kind == EVENT_KEY)
     assert_equal(Int(ev[0].key), Int(ord("f")))
@@ -1116,9 +1116,9 @@ def test_parse_osc_partial_defers() raises:
 
 
 def test_parse_csi_modify_other_keys_cmd_letter_keeps_meta() raises:
-    """``ESC[27;9;115~`` is the meta-bit form (mod = 1 + 8) of Cmd+S that
-    the native Rust host emits for ``super_key()``. The parser surfaces
-    it as ``(ord('s'), MOD_META)`` so Cmd+S and Ctrl+S can be bound to
+    """``ESC[27;9;115~`` is the meta-bit form (mod = 1 + 8) of Cmd+S in
+    xterm's modifyOtherKeys=2 encoding. The parser surfaces it as
+    ``(ord('s'), MOD_META)`` so Cmd+S and Ctrl+S can be bound to
     different actions."""
     var ev = parse_input(String("\x1b[27;9;115~"))
     assert_true(ev[0].kind == EVENT_KEY)
