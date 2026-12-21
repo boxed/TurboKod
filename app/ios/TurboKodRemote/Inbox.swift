@@ -46,11 +46,12 @@ final class Connections {
 
 /// What a Claude session's pane shows, and what can be answered to it.
 struct ClaudeCard: Identifiable, Hashable {
-    var host: String
+    /// The Mac's name as the app shows it (`MacHost.name`, else its hostname).
+    var hostDisplayName: String
     var session: ClaudeSession
     /// The pane's last lines, blank ones at the end dropped.
     var lines: [String]
-    var id: String { host + "\u{1F}" + session.session }
+    var id: String { hostDisplayName + "\u{1F}" + session.session }
 
     /// A prompt's numbered choices (`❯ 1. Yes`), from its last lines.
     var options: [(n: String, label: String)] {
@@ -142,7 +143,7 @@ struct InboxSection: View {
                                     ProgressView().controlSize(.small)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(title(card.session))
-                                        if showHost { Text(card.host).font(.caption).foregroundStyle(.secondary) }
+                                        if showHost { Text(card.hostDisplayName).font(.caption).foregroundStyle(.secondary) }
                                     }
                                 }
                             }
@@ -155,7 +156,7 @@ struct InboxSection: View {
     }
 
     private func conn(_ card: ClaudeCard) -> Connection? {
-        conns.first { $0.host.id.uuidString == card.host || hostName($0) == card.host }
+        conns.first { hostName($0) == card.hostDisplayName }
     }
 
     private func hostName(_ c: Connection) -> String { c.host.name.isEmpty ? c.host.hostname : c.host.name }
@@ -169,7 +170,7 @@ struct InboxSection: View {
             let need = sessions.filter { $0.claude != "working" }
             let panes = await ClaudePanes.capture(conn, need.map(\.session))
             for s in sessions {
-                let card = ClaudeCard(host: hostName(conn), session: s, lines: panes[s.session] ?? [])
+                let card = ClaudeCard(hostDisplayName: hostName(conn), session: s, lines: panes[s.session] ?? [])
                 if s.claude == "working" { busy.append(card) } else { waiting.append(card) }
             }
         }
@@ -236,7 +237,7 @@ struct ClaudeCardView: View {
                     Circle().fill(stateColor).frame(width: 9, height: 9)
                     Text(title(card.session)).font(.headline)
                     Spacer()
-                    Text(showHost ? "\(card.host) · \(stateText)" : stateText)
+                    Text(showHost ? "\(card.hostDisplayName) · \(stateText)" : stateText)
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }

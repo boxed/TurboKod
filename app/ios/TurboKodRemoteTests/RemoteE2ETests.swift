@@ -196,12 +196,12 @@ final class RemoteE2ETests: XCTestCase {
 
     func testClaudePromptOptions() {
         let s = ClaudeSession(root: "/r/sentry", name: "sentry", group: "/r/dryft", session: "dryft-claude", claude: "blocked")
-        let card = ClaudeCard(host: "Sangha", session: s, lines: Self.claudePrompt)
+        let card = ClaudeCard(hostDisplayName: "Sangha", session: s, lines: Self.claudePrompt)
         XCTAssertEqual(card.options.map(\.n), ["1", "2", "3"])
         XCTAssertEqual(card.options.map(\.label),
                        ["Yes", "Yes, allow all edits during this session", "No, and tell Claude what to do"])
         XCTAssertEqual(title(s), "dryft · sentry")
-        XCTAssertTrue(ClaudeCard(host: "x", session: s, lines: ["Shall I commit?", "> "]).options.isEmpty)
+        XCTAssertTrue(ClaudeCard(hostDisplayName: "x", session: s, lines: ["Shall I commit?", "> "]).options.isEmpty)
     }
 
     /// The Live Activity's content as the Mac's `ClaudePush` sends it.
@@ -226,10 +226,10 @@ final class RemoteE2ETests: XCTestCase {
 
     func testRenderTheInbox() async throws {
         let conn = Connection(host: MacHost(name: "Sangha", hostname: "sangha.local", user: "u"))
-        let blocked = ClaudeCard(host: "Sangha", session: ClaudeSession(
+        let blocked = ClaudeCard(hostDisplayName: "Sangha", session: ClaudeSession(
             root: "/r/sentry", name: "sentry", group: "/r/dryft", session: "a", claude: "blocked"),
             lines: Self.claudePrompt)
-        let idle = ClaudeCard(host: "Sangha", session: ClaudeSession(
+        let idle = ClaudeCard(hostDisplayName: "Sangha", session: ClaudeSession(
             root: "/r/turbokod", name: "turbokod", group: "/r/turbokod", session: "b", claude: "idle"),
             lines: ["⏺ All 14 suites pass. Shall I also run make ios-e2e", "  before committing?", "",
                     "> ", "  ? for shortcuts"])
