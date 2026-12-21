@@ -145,7 +145,7 @@ def _rgb(palette: List[UInt32], index: UInt8) -> Int:
     return Int(palette[Int(index)])
 
 
-def _find_project(desks: List[Int], root: String) -> Int:
+def _desk_for_root(desks: List[Int], root: String) -> Int:
     """The Desktop that has ``root`` open; 0 when none has."""
     for i in range(len(desks)):
         ref d = _desk(desks[i])[]
@@ -196,7 +196,7 @@ def _tasks(desks: List[Int], group: String) raises -> JsonValue:
         o.put(String("path"), json_str(t.path))
         o.put(String("name"), json_str(t.name()))
         o.put(String("main"), json_bool(i == 0))
-        var h = _find_project(desks, t.path)
+        var h = _desk_for_root(desks, t.path)
         o.put(String("live"), json_bool(h != 0))
         if h != 0:
             ref d = _desk(h)[]
@@ -320,7 +320,7 @@ def _recent_projects(desks: List[Int]) -> JsonValue:
         var o = json_object()
         o.put(String("root"), json_str(paths[i]))
         o.put(String("name"), json_str(basename(paths[i])))
-        o.put(String("open"), json_bool(_find_project(desks, paths[i]) != 0))
+        o.put(String("open"), json_bool(_desk_for_root(desks, paths[i]) != 0))
         out.append_owned(o^)
     return out^
 
@@ -381,7 +381,7 @@ def _new_task(desks: List[Int], req: JsonValue) raises -> JsonValue:
     it's done, with Claude started on ``prompt``. The answer is its path,
     which ``tasks`` lists once the worktree exists."""
     var group = json_get_string(req, String("group"), String(""))
-    var h = _find_project(desks, group)
+    var h = _desk_for_root(desks, group)
     if h == 0:
         for i in range(len(desks)):
             ref d = _desk(desks[i])[]
@@ -655,7 +655,7 @@ def _theme(desks: List[Int]) -> JsonValue:
 
 def _project_desk(desks: List[Int], req: JsonValue) raises -> Int:
     var root = json_get_string(req, String("project"), String(""))
-    var h = _find_project(desks, root)
+    var h = _desk_for_root(desks, root)
     if h == 0:
         raise Error("project not open: " + root)
     return h
