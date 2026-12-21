@@ -698,7 +698,7 @@ def replace_in_project(
             var new_text: String
             if opts.regex:
                 var pair = _regex_replace_count(
-                    text, searcher.rx.value(), replacement,
+                    text, searcher.regex.value(), replacement,
                 )
                 new_text = pair[0]
                 count = pair[1]

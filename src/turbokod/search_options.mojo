@@ -148,21 +148,21 @@ struct LineSearcher(ImplicitlyCopyable, Movable):
     the per-line libonig fallback and the result line numbers, and it is
     the reason this stops at ~4x rather than ~50x.
 
-    ``fast`` and ``rx`` are not exclusive — a case-insensitive literal
+    ``fast`` and ``regex`` are not exclusive — a case-insensitive literal
     search sets both and decides per line. A case-sensitive literal
-    search needs no regex at all (``rx`` is None), and regex / whole-word
+    search needs no regex at all (``regex`` is None), and regex / whole-word
     modes have no fast path (``fast`` is False)."""
 
     var needle: String
     """The needle, ASCII-folded when the search is case-insensitive.
     Folded once here, never per line or per candidate."""
     var fast: Bool
-    var ci: Bool
-    var rx: Optional[OnigRegex]
+    var case_insensitive: Bool
+    var regex: Optional[OnigRegex]
 
     def __init__(out self, needle: String, opts: SearchOptions):
-        self.rx = build_search_regex(needle, opts)
-        self.ci = not opts.case_sensitive
+        self.regex = build_search_regex(needle, opts)
+        self.case_insensitive = not opts.case_sensitive
         var nb = needle.as_bytes()
         self.fast = (
             len(nb) > 0
@@ -170,13 +170,13 @@ struct LineSearcher(ImplicitlyCopyable, Movable):
             and not opts.whole_word
             and (opts.case_sensitive or is_ascii(nb))
         )
-        self.needle = fold_ascii(needle) if self.ci else needle
+        self.needle = fold_ascii(needle) if self.case_insensitive else needle
 
     def usable(self) -> Bool:
         """False when this searcher can never match — an empty needle,
         or a regex the user typed that libonig refused to compile.
         Callers treat it as "no matches" rather than erroring."""
-        return self.fast or Bool(self.rx)
+        return self.fast or Bool(self.regex)
 
     def release(mut self):
         """Hand this searcher's compiled regex back to libonig.
@@ -195,9 +195,9 @@ struct LineSearcher(ImplicitlyCopyable, Movable):
         when the searcher is being replaced or is going out of scope.
         Double release is harmless (the shim's free-one is a no-op once
         the pair has left its registry)."""
-        if self.rx:
-            self.rx.value().release()
-            self.rx = Optional[OnigRegex]()
+        if self.regex:
+            self.regex.value().release()
+            self.regex = Optional[OnigRegex]()
         self.fast = False
 
     def _fast_find(self, lb: Span[UInt8, _], start: Int) -> Int:
@@ -209,7 +209,7 @@ struct LineSearcher(ImplicitlyCopyable, Movable):
         ``is_ascii`` first and then searching reads every line twice."""
         if not self.fast:
             return _NO_FAST_PATH
-        if not self.ci:
+        if not self.case_insensitive:
             return find_exact(lb, self.needle.as_bytes(), start)
         var scan = scan_folded(lb, self.needle.as_bytes(), start)
         if not scan.ascii_only:
@@ -224,9 +224,9 @@ struct LineSearcher(ImplicitlyCopyable, Movable):
         )
 
     def _regex_span(self, line: String, start: Int) -> Optional[MatchSpan]:
-        if not self.rx:
+        if not self.regex:
             return Optional[MatchSpan]()
-        var m = self.rx.value().search_at(line, start)
+        var m = self.regex.value().search_at(line, start)
         guard case .some(mv) = m else:
             return Optional[MatchSpan]()
         if mv.start < 0 or mv.end < mv.start:
@@ -252,7 +252,7 @@ struct LineSearcher(ImplicitlyCopyable, Movable):
         var at = self._fast_find(lb, start)
         if at != _NO_FAST_PATH:
             return self._span_of(at)
-        if not self.rx:
+        if not self.regex:
             return Optional[MatchSpan]()
         return self._regex_span(String(StringSpan(unsafe_from_utf8=lb)), start)
 

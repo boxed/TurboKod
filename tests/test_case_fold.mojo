@@ -417,21 +417,21 @@ def test_searcher_cache_reuses_the_compiled_regex() raises:
     var opts = SearchOptions(False, False, False)   # case-insensitive
     var cache = SearcherCache()
     var first = cache.get(String("selection"), opts)
-    assert_true(Bool(first.rx))
-    var reg = first.rx.value()._reg
+    assert_true(Bool(first.regex))
+    var reg = first.regex.value()._reg
     for _ in range(5):
         var again = cache.get(String("selection"), opts)
-        assert_equal(again.rx.value()._reg, reg)
+        assert_equal(again.regex.value()._reg, reg)
     # Hits alone must not have grown the registry either.
     var live = onig_tracked_count()
     # A different needle is a miss, and so is the same needle under
     # different toggles. Both compile — and both free their predecessor,
     # so the cache holds exactly one live regex throughout.
     var other = cache.get(String("other"), opts)
-    assert_true(Bool(other.rx))
+    assert_true(Bool(other.regex))
     assert_equal(onig_tracked_count(), live)
     var reworded = cache.get(String("other"), SearchOptions(False, True, False))
-    assert_true(Bool(reworded.rx))
+    assert_true(Bool(reworded.regex))
     assert_equal(onig_tracked_count(), live)
     # Ten more distinct needles: still one live regex, not eleven. This is
     # the regression the eviction release exists for — typing into the Find
