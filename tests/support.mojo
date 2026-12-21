@@ -107,7 +107,7 @@ def _hl_lines(*texts: String) -> List[String]:
     return out^
 
 
-def _hl_set(hls: List[Highlight]) -> List[Highlight]:
+def _sorted_highlights(hls: List[Highlight]) -> List[Highlight]:
     """Sort-of-canonicalize a Highlight list: sort by (row, col_start,
     col_end). Two passes that agree should produce equal lists post-sort
     even if they emit highlights in slightly different orders."""

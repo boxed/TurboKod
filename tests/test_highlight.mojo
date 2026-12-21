@@ -47,7 +47,7 @@ from turbokod.tm_tokenizer import (
 from turbokod.geometry import Rect
 
 from support import (
-    _hl_lines, _hl_set, _key, _temp_path, _test_home, setup_test_env,
+    _hl_lines, _sorted_highlights, _key, _temp_path, _test_home, setup_test_env,
 )
 
 
@@ -888,9 +888,9 @@ def test_highlight_list_round_trips_and_splices() raises:
 
 def _assert_same_highlights(got: List[Highlight], want: List[Highlight]) raises:
     """``got`` and ``want`` hold the same spans in the same colors, up to
-    emission order (both sorted by ``_hl_set``)."""
-    var a = _hl_set(got)
-    var b = _hl_set(want)
+    emission order (both sorted by ``_sorted_highlights``)."""
+    var a = _sorted_highlights(got)
+    var b = _sorted_highlights(want)
     assert_equal(len(a), len(b))
     for i in range(len(a)):
         assert_equal(a[i].row, b[i].row)

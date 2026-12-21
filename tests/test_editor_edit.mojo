@@ -52,7 +52,7 @@ from turbokod.geometry import Point, Rect
 from turbokod.window import Window
 
 from support import (
-    _hl_set, _key, _spell_with_dict, _temp_path, _VIEW, setup_test_env,
+    _sorted_highlights, _key, _spell_with_dict, _temp_path, _VIEW, setup_test_env,
 )
 
 
@@ -833,8 +833,8 @@ def test_editor_rename_multirow_refreshes_all_highlights() raises:
     assert_true(ed.apply_text_edits(edits^))
     ed.flush_highlights(registry, speller)
 
-    var s_incr = _hl_set(ed.highlights.to_list())
-    var s_full = _hl_set(highlight_for_extension(String("rs"), ed.buffer.lines))
+    var s_incr = _sorted_highlights(ed.highlights.to_list())
+    var s_full = _sorted_highlights(highlight_for_extension(String("rs"), ed.buffer.lines))
     assert_equal(len(s_incr), len(s_full))
     for i in range(len(s_incr)):
         assert_equal(s_incr[i].row, s_full[i].row)
