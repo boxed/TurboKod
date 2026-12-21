@@ -301,8 +301,9 @@ def save_active_target(
 ) -> Bool:
     """Persist the currently active selection to disk. Creates the
     ``.turbokod`` directory if needed. Targets list contents themselves
-    aren't rewritten — we only update the ``active`` pointer, leaving
-    user-authored fields (comments, key order) untouched.
+    aren't rewritten — we only update the ``active`` pointer; every other
+    key, legacy ones included, survives in its order. The formatting
+    doesn't: the file comes back as one line of JSON.
 
     The simpler-than-it-looks approach: re-parse the existing file,
     swap its ``active`` field, re-encode. If the file doesn't exist
