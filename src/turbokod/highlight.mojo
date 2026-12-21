@@ -2233,10 +2233,12 @@ def _bytes_match_at(line: String, i: Int, needle: List[UInt8]) -> Bool:
 
 @fieldwise_init
 struct _DjangoTag(ImplicitlyCopyable, Movable):
-    """An opener/closer byte-pair for one Django template-tag form.
+    """An opener/closer byte-pair for one Django template-tag form:
+    ``open2`` is the opener's second byte (the first is always ``{``),
+    ``close1`` the closer's first (the second is always ``}``).
     ``comment`` selects the comment color (for ``{# #}``) over the
     keyword color (for ``{{ }}`` / ``{% %}``)."""
-    var open1: UInt8
+    var open2: UInt8
     var close1: UInt8
     var comment: Bool
 
@@ -2278,12 +2280,12 @@ def _apply_django_template_overlay(
             var matched = -1
             for fi in range(len(forms)):
                 # First form opens on ``{{``; the other two on ``{%`` /
-                # ``{#`` where ``open1`` is the *second* byte.
+                # ``{#`` where ``open2`` is the *second* byte.
                 if fi == 0:
                     if nb == 0x7B:
                         matched = 0
                         break
-                elif nb == forms[fi].open1:
+                elif nb == forms[fi].open2:
                     matched = fi
                     break
             if matched < 0:
