@@ -2537,8 +2537,7 @@ def test_fetch_git_status_expands_untracked_directories() raises:
     directory, and a directory row is useless to the Local-changes view:
     it has no diff, can't be opened, and hides how many files the folder
     brought in. ``fetch_git_status`` passes ``--untracked-files=all`` to
-    prevent that; this pins the behavior. Skipped silently when git is
-    unavailable."""
+    prevent that; this pins the behavior."""
     var dir = _temp_path(String("_status_uall"))
     _rm_rf(dir)
     _ensure_dir(dir)
@@ -2586,8 +2585,7 @@ def test_local_changes_files_panel_is_a_tree() raises:
     (dirs first at every level, then case-insensitive, so flat file
     indices walk the painted tree top-to-bottom), the derived
     ``file_rows`` (labels / indents / file back-references), and that
-    directory rows carry ``file_idx == -1``. Skipped silently when git
-    is unavailable."""
+    directory rows carry ``file_idx == -1``."""
     var dir = _temp_path(String("_files_tree"))
     _rm_rf(dir)
     _ensure_dir(dir)
@@ -2651,9 +2649,7 @@ def test_local_changes_untracked_file_shows_its_whole_contents() raises:
     walks the index — so before ``compute_untracked_diff`` the panel held
     nothing but the "press Space to stage it" note. That note stays (the
     file really isn't tracked), followed by the synthesized
-    ``/dev/null`` → worktree diff.
-
-    Skipped silently when ``git`` isn't on PATH."""
+    ``/dev/null`` → worktree diff."""
     var dir = _temp_path(String("_untracked_diff"))
     _rm_rf(dir)
     _ensure_dir(dir)
