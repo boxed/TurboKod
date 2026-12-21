@@ -5,7 +5,6 @@ Also smoke-tests the pyenv-shim resolver predicate that the rST LSP spawn
 relies on.
 """
 
-from std.collections.list import List
 from std.testing import TestSuite
 
 from turbokod.desktop import _lsp_bypass_pyenv_shim
