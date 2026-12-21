@@ -8657,8 +8657,9 @@ struct Desktop(Movable):
         """Keep at most ``config.max_open_windows`` file-backed editor
         documents open in this project, closing the least-recently-
         focused *clean* document(s) when over. Never evicts the focused
-        document or one with unsaved changes — if every over-cap document
-        is dirty or focused we leave the count above the cap rather than
+        document or one with uncommitted changes (unsaved, or saved but
+        different from HEAD) — if every over-cap document is changed or
+        focused we leave the count above the cap rather than
         risk losing edits (the user has been warned only by the count
         itself; data safety wins). A ``cap`` of ``0`` disables the limit.
         """
@@ -8688,7 +8689,7 @@ struct Desktop(Movable):
                     victim_ms = ms
             if victim < 0:
                 # Nothing safe to evict — every over-cap document is
-                # focused or has unsaved changes. Stop rather than loop.
+                # focused or has uncommitted changes. Stop rather than loop.
                 return
             self._close_editor_window_at(victim)
 
