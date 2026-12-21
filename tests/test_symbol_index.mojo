@@ -238,7 +238,7 @@ def test_search_respects_the_cap() raises:
     _rm_rf(root)
 
 
-def test_binary_and_oversized_files_are_skipped() raises:
+def test_binary_files_are_skipped() raises:
     var files = List[Tuple[String, String]]()
     files.append((String("bin.dat"), String("head\x00zzunique_bin\n")))
     files.append((String("ok.py"), String("zzunique_txt = 1\n")))
