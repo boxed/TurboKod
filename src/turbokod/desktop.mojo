@@ -6669,9 +6669,9 @@ struct Desktop(Movable):
         Project: ``detect_project_from(path)`` runs first so the project
         menu reflects the new file's repo on the same frame.
 
-        If the file is a Mojo source file, the LSP server is spawned (once)
-        and notified about the new document so cmd+click goto-definition
-        works without any extra wiring on the host side.
+        The language server for the file's language is started (once) and
+        told about the new document (``_maybe_lsp_open``), so cmd+click
+        goto-definition works without any extra wiring on the host side.
 
         If a window for the same file is already open, focus is moved
         to that window and a second copy is **not** created — re-opening
