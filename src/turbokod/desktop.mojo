@@ -17477,8 +17477,8 @@ struct Desktop(Movable):
 
         For each pending child:
           * drain stdout / stderr so the child can't backpressure on a
-            full pipe buffer (we discard the bytes — on-save actions
-            report success via exit code, not stdout);
+            full pipe buffer (the head of each is kept: a failure is
+            located from it, success is the exit code);
           * non-blocking ``waitpid``; on exit, close the pipes, flash a
             status-bar message, and reload the saved file so the buffer
             adopts any in-place rewrites the formatter made.
