@@ -805,7 +805,7 @@ def prev_codepoint_start(s: String, col: Int) -> Int:
     ``utf8_step_forward``'s forward clamp, and the same past-EOL
     tolerance ``codepoint_at`` has. A ``col`` past the end (a caret
     column left over from a longer version of the line, a multi-caret
-    ``row_shift`` that overshot) then walks back from the last byte
+    ``col_shift`` that overshot) then walks back from the last byte
     instead of indexing out of bounds, which aborts the process."""
     if col <= 0:
         return 0
