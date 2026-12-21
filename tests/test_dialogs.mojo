@@ -2659,7 +2659,7 @@ def test_replace_all_in_project_keeps_to_the_scope_and_globs() raises:
     d.project_find.set_field(String("scope"), String("docs"), 0)
     d.project_find.set_field(String("glob"), String("*.md"), 0)
     d.project_find.set_field(String("replace"), String("bar"), 0)
-    d.project_find.do_replace = True
+    d.project_find.replace_all_requested = True
     d._after_project_find(Rect(0, 0, 100, 40))
     assert_equal(read_file(dir + "/docs/a.md"), String("bar\n"))
     assert_equal(read_file(dir + "/docs/b.txt"), String("foo\n"))

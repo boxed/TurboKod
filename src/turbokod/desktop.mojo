@@ -11252,7 +11252,7 @@ struct Desktop(Movable):
             self._key_window_for_pane(
                 self._is_floating(self.find_results_pane.dock),
             )
-        elif self.project_find.do_replace:
+        elif self.project_find.replace_all_requested:
             # Replace All: swap ``query`` → ``replace`` in the files the
             # search finds (the streamed result list was the live
             # preview), surface the summary window, and close. Those files
@@ -11740,7 +11740,7 @@ struct Desktop(Movable):
                 or len(self.project_find.matches) == 0:
             return
         if name == String("replace_all") and self.project_find.replace_mode:
-            self.project_find.do_replace = True
+            self.project_find.replace_all_requested = True
         elif name == String("send_to_panel"):
             self.project_find.send_to_panel = True
         else:

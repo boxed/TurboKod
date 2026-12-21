@@ -125,7 +125,7 @@ struct ProjectFind(Movable):
     # ``replace_in_project`` over ``query`` → ``replace``, and closes the
     # dialog. Mutually exclusive with ``send_to_panel`` (that's find-mode
     # only).
-    var do_replace: Bool
+    var replace_all_requested: Bool
     # The last query per project root, for an open that can't resume
     # (another project's state is up): ``close`` stores it.
     var _queries: QueryMemory
@@ -158,7 +158,7 @@ struct ProjectFind(Movable):
         self._runner = _RgRunner()
         self._truncated = False
         self.send_to_panel = False
-        self.do_replace = False
+        self.replace_all_requested = False
 
     def open_replace(
         mut self,
@@ -214,7 +214,7 @@ struct ProjectFind(Movable):
             self.active = True
             self.submitted = False
             self.send_to_panel = False
-            self.do_replace = False
+            self.replace_all_requested = False
             # ``close`` dropped the previewed file; load it again.
             self._refresh_context_for_selection()
             return
@@ -254,7 +254,7 @@ struct ProjectFind(Movable):
         self.active = True
         self.submitted = False
         self.send_to_panel = False
-        self.do_replace = False
+        self.replace_all_requested = False
 
     def close(mut self):
         """Hide the dialog and stop any in-flight ``rg`` child, but
@@ -266,7 +266,7 @@ struct ProjectFind(Movable):
         self.active = False
         self.submitted = False
         self.send_to_panel = False
-        self.do_replace = False
+        self.replace_all_requested = False
         # Any pending debounce belongs to the just-closed session;
         # the next open decides whether to fire a fresh search.
         self._query_dirty_at_ms = 0
