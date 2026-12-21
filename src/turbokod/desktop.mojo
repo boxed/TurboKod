@@ -360,8 +360,8 @@ comptime _PA_GRAMMAR_INSTALL  = String("grammar:install")
 # spec's ``install_hint``, and a yes-answer must retry the deferred
 # ``dap.start`` once the install completes.
 comptime _PA_DEBUGPY_INSTALL  = String("debugpy:install")
-# "Open settings view" — surfaces the fullscreen Settings widget the
-# host wires into the hamburger menu. Routed through dispatch_action
+# "Open settings view" — opens Settings, the item the host wires into
+# the hamburger menu. Routed through dispatch_action
 # so the host doesn't need to manually toggle ``settings.open()``.
 comptime APP_SETTINGS         = String("app:settings")
 comptime EDITOR_REPLACE       = String("edit:replace")
@@ -1430,9 +1430,9 @@ struct Desktop(Movable):
     # by the Project-Settings sync; ``_run_on_save_actions`` walks this, not
     # the global library in ``config.on_save_actions``.
     var project_on_save: List[OnSaveAction]
-    # Fullscreen Settings view (hamburger ▸ Settings). Independent of
-    # the modal stack — paints over the workspace but leaves the menu
-    # bar and status bar untouched. Edits are mirrored back into
+    # Settings (hamburger ▸ Settings, Cmd+,): a declarative dialog over
+    # the workspace in the terminal, a window of its own on macOS
+    # (``settings_detached``). Edits are mirrored back into
     # ``self.config`` and persisted whenever ``settings.dirty`` is True.
     var settings: Settings
     # True when the host renders Settings in its own native window (macOS
@@ -5205,9 +5205,7 @@ struct Desktop(Movable):
         """Tell the Desktop the Settings view renders in a separate host
         window. The main surface stops painting the in-grid overlay and
         stops routing events to it; the host drives the second surface via
-        ``paint_settings`` / ``handle_settings_event``. The companion flag
-        on ``Settings`` makes it fill the whole surface instead of its
-        movable in-grid bounds."""
+        ``paint_settings`` / ``handle_settings_event``."""
         self.settings_detached = on
 
     def paint_settings(mut self, mut canvas: Canvas, screen: Rect):
