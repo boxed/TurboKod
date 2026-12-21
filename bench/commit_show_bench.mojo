@@ -7,7 +7,7 @@ from std.sys import argv
 
 from turbokod.geometry import Rect
 from turbokod.highlight import GrammarRegistry
-from turbokod.local_changes import LocalChanges, _PANE_COMMITS
+from turbokod.local_changes import LocalChanges, _PANE_COMMITS, _PANE_RIGHT_INFO
 from turbokod.posix import monotonic_ms
 
 
@@ -29,7 +29,7 @@ def main():
     var row = lc._collapsed_rows[0]
     lc.info.scroll = row - 5
     lc.info.cursor = row
-    lc.native_open(5, row)
+    lc.native_open(_PANE_RIGHT_INFO, row)
     t0 = monotonic_ms()
     lc.native_panels(registry, bounds)
     t1 = monotonic_ms()
