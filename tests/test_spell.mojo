@@ -126,7 +126,7 @@ def test_speller_set_project_loads_idea_dictionary() raises:
     """Words inside ``<project>/.idea/dictionaries/*.xml`` should be
     treated as correctly spelled — that's the team's shared vocabulary
     of names and domain terms. ``set_project`` folds them into
-    ``project_buckets`` alongside ``.turbokod/dictionary.txt``."""
+    ``project_words`` alongside ``.turbokod/dictionary.txt``."""
     var dir = _temp_path(String("_idea_dict"))
     var idea = dir + String("/.idea")
     var dicts = idea + String("/dictionaries")
@@ -155,7 +155,7 @@ def test_speller_set_project_loads_idea_dictionary() raises:
     seed.append(String("hello"))
     s.load_words(seed)
     s.set_project(dir)
-    # Project-specific words should now be looked up via project_buckets.
+    # Project-specific words should now be looked up via project_words.
     assert_true(s.check_word(String("turbokod")))
     assert_true(s.check_word(String("aarrgh")))
     # Case-insensitive lookup still works.
@@ -426,7 +426,7 @@ def test_speller_load_default_layers_user_language_dictionaries() raises:
 
 
 def test_speller_reload_drops_removed_dictionary() raises:
-    """``reload`` must rebuild the bucket set from disk so removing the
+    """``reload`` must rebuild the main word set from disk so removing the
     on-disk wordlist makes its words fall back to "misspelled" without
     restarting the editor. Used by Settings ▸ Spell-check ▸ Remove."""
     var home = getenv_value(String("HOME"))
@@ -459,7 +459,7 @@ def test_speller_reload_drops_removed_dictionary() raises:
 
 def test_speller_add_project_word_persists_in_project_dir() raises:
     """``add_project_word`` writes ``<project>/.turbokod/dictionary.txt``
-    and updates ``project_buckets`` in memory. ``set_project`` must
+    and updates ``project_words`` in memory. ``set_project`` must
     have been called first; without it the call is a no-op."""
     var dir = _temp_path(String("_proj_dict"))
     _ = external_call["mkdir", Int32](
