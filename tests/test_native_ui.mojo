@@ -1223,7 +1223,7 @@ def test_context_menu_separators_divide_groups_and_are_skipped() raises:
     assert_equal(m.selected, 2)
     _ = m.handle_key(Event.key_event(KEY_UP))
     assert_equal(m.selected, 0)
-    _ = m.handle_key(Event.key_event(KEY_UP))     # wraps past the end
+    _ = m.handle_key(Event.key_event(KEY_UP))     # wraps past the start, to the last item
     assert_equal(m.selected, 2)
     m.selected = 1
     _ = m.handle_key(Event.key_event(KEY_ENTER))
