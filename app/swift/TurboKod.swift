@@ -4367,7 +4367,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
 
     // Action codes the Mojo core bubbles up when an action can't be
     // handled below the frontend boundary — mirrors the ACT_* constants
-    // in native_api.mojo (kept in sync by hand; the C ABI is plain Int32).
+    // in host_abi.mojo (kept in sync by hand; the C ABI is plain Int32).
     enum HostAction: Int32 {
         case none        = 0   // ACT_NONE — handled inside Desktop
         case quit        = 1   // ACT_QUIT
