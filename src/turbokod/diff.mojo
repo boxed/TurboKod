@@ -4,16 +4,16 @@ Used by:
 
 * the editor's "Compare selection with clipboard" feature (unified diff)
 * the editor's external-change handling: when a file changed on disk
-  while the buffer is dirty, we run a 3-way merge against the on-disk
-  text we last saw (``disk_baseline``) and apply the merged result. If
-  the merge has conflicts, ``<<<<<<< / ======= / >>>>>>>`` markers are
-  embedded in the output, mirroring git's conflict format.
+  while the buffer is dirty, we run a 3-way merge (``diff3_regions``)
+  against the on-disk text we last saw (``disk_baseline``). A clean
+  merge is applied; one with conflicts goes to the interactive
+  ``MergeView``.
 
 The algorithm is the classic Myers O((N+M)D) shortest-edit-script with
 the forward V-array; trace-back is reconstructed from snapshots of V at
-each ``d``. We don't need the linear-space refinement — clipboard /
-selection / file inputs are at most a few thousand lines, where the
-snapshot approach (O(D·(N+M)) memory) is comfortable.
+each ``d``, each holding only the diagonals ``[-d, d]``. We don't need
+the linear-space refinement: the snapshots are O(D²) memory, and
+``_DIFF_MAX_D`` caps D.
 
 Output is GNU-style unified diff with three lines of context, including
 ``@@ -l,c +l,c @@`` hunk headers and ``--- ``/``+++ `` file labels.
@@ -925,10 +925,10 @@ def realign_whitespace_changes(diff: String) -> String:
 # both sides changed but produced identical results auto-merge; chunks
 # where the two sides diverged become conflicts.
 #
-# The output is a flat ``List[String]``. Conflicts are surfaced as
-# git-style ``<<<<<<< / ======= / >>>>>>>`` marker lines so the user
-# resolves them in a normal editor view — no separate merge widget
-# needed.
+# ``diff3_merge`` renders the chunks as a flat ``List[String]`` with
+# git-style ``<<<<<<< / ======= / >>>>>>>`` marker lines; ``diff3_regions``
+# returns them as ``MergeRegion``s, which is what the editor uses
+# (conflicts are resolved in ``MergeView``).
 
 
 @fieldwise_init
