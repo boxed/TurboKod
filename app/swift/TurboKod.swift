@@ -33,12 +33,11 @@ func fingerprint(_ bytes: UnsafeRawBufferPointer) -> UInt64 {
     return UInt64(bitPattern: Int64(h.finalize()))
 }
 
-// The bundled IBM VGA fonts, both with a 1:2 cell and the same vertical
-// metrics, so 16pt gives an 8×16pt cell either way:
-// - TurboKodVGA16x32.ttf (the default): a 16×32 redraw of the VGA font as
-//   outlines, plus the original 8×16 pixels as an embedded 16px bitmap
-//   strike. Core Text picks the strike when a cell is 16 device pixels tall
-//   (16pt on a 1x screen) and the 16×32 outlines otherwise (Retina, 32px+).
+// The bundled IBM VGA font, TurboKodVGA16x32.ttf: a 1:2 cell, so 16pt gives
+// an 8×16pt cell. A 16×32 redraw of the VGA font as outlines, plus embedded
+// bitmap strikes of the original 8×16 pixels (16px) and a 12×24 (24px).
+// Core Text picks a strike when a cell is 16 or 24 device pixels tall and
+// the outlines otherwise (`bundledFontCrisp`).
 let BUNDLED_FONT_FILE = "TurboKodVGA16x32.ttf"
 // Family names of the bundled fonts, kept out of the system font list:
 // they're registered in-process, so FontCatalog would otherwise list them
