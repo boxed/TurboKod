@@ -251,7 +251,7 @@ def test_match_row_paints_non_ascii_as_one_cell_each() raises:
 def test_pane_selection_maps_columns_across_multibyte_glyphs() raises:
     """A drag over a row with non-ASCII selects what the pointer is on.
 
-    ``PaneRow`` mapped byte to column as ``text_x + (b - byte_start)``,
+    ``SelectableRow`` mapped byte to column as ``text_x + (b - byte_start)``,
     so every multi-byte glyph to the left of the pointer skewed the
     result by a column and a click could land mid-sequence."""
     var sel = PaneTextSelect()

@@ -1,7 +1,7 @@
 """Mouse-drag text selection for the Find Results pane's rows.
 
 A selection is tracked as ``(key, byte)`` pairs; a row's bytes map to
-screen columns through its ``RunCells`` (``PaneRow.run_cells``), since a
+screen columns through its ``RunCells`` (``SelectableRow.run_cells``), since a
 byte is one column only for ASCII. Rows don't wrap, so none of
 ``TextLog``'s (text_view.mojo) ``VisualLine`` machinery is needed.
 
@@ -30,7 +30,7 @@ from .text_view import ordered_span
 
 
 @fieldwise_init
-struct PaneRow(ImplicitlyCopyable, Movable):
+struct SelectableRow(ImplicitlyCopyable, Movable):
     """On-screen geometry of one painted, selectable text row.
 
     Byte↔column goes through ``run_cells`` (``RunCells`` over the
@@ -69,7 +69,7 @@ struct PaneTextSelect(Movable):
     var anchor_byte: Int
     var cursor_key: Int
     var cursor_byte: Int
-    var _rows: List[PaneRow]
+    var _rows: List[SelectableRow]
 
     def __init__(out self):
         self.active = False
@@ -79,20 +79,20 @@ struct PaneTextSelect(Movable):
         self.anchor_byte = 0
         self.cursor_key = 0
         self.cursor_byte = 0
-        self._rows = List[PaneRow]()
+        self._rows = List[SelectableRow]()
 
     # --- per-frame layout -------------------------------------------------
 
     def begin_frame(mut self):
         """Drop last frame's row geometry; ``add_row`` repopulates it."""
-        self._rows = List[PaneRow]()
+        self._rows = List[SelectableRow]()
 
     def add_row(
         mut self, key: Int, text: String, y: Int, text_x: Int,
         byte_start: Int, byte_end: Int, clip_x: Int,
     ):
         self._rows.append(
-            PaneRow(key, text, y, text_x, byte_start, byte_end, clip_x)
+            SelectableRow(key, text, y, text_x, byte_start, byte_end, clip_x)
         )
 
     def clear(mut self):
