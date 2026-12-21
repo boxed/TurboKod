@@ -106,9 +106,9 @@ def main():
 
 
 def breakdown(root: String, files: List[String]):
-    """Split the per-move cost into its two halves: the ``git show``
-    spawns that fetch each side's full text, and the full-file
-    tokenize that colors the diff body."""
+    """Split the per-move cost into its parts: the two ``git show``
+    spawns that fetch the index and HEAD texts, the worktree read, and
+    the full-file tokenize that colors the diff body."""
     var registry = GrammarRegistry()
     var t_blob = 0
     var t_read = 0
@@ -129,7 +129,7 @@ def breakdown(root: String, files: List[String]):
             work = String("")
         t1 = monotonic_ms()
         t_read += t1 - t0
-        # Tokenize both sides, exactly as the panel builder does.
+        # Tokenize all three texts (worktree, index, HEAD), as the panel builder does.
         t0 = monotonic_ms()
         for side in [work, after, head]:
             if len(side.as_bytes()) == 0 or len(side.as_bytes()) > 64 * 1024:
