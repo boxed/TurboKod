@@ -1108,8 +1108,7 @@ adopted, so the next check tries again."""
 struct Caret(ImplicitlyCopyable, Movable):
     """One caret + its anchor + remembered cell column.
 
-    The editor's primary caret lives in ``Editor.cursor_*``/``anchor_*`` /
-    ``desired_col``; this struct mirrors the same five fields so any
+    The editor's primary caret is ``Editor.selections[0]``, and any
     operation can be expressed as "set the primary to this caret, run
     the existing single-caret code, capture the result". Additional
     carets follow the primary in ``Editor.selections``; a list of one is
@@ -1400,8 +1399,8 @@ def _history_pop(mut stack: List[EditorSnapshot]) -> EditorSnapshot:
 struct Editor(Copyable, Movable):
     """Pure-Mojo text editor widget.
 
-    Cursor model: a *primary* cursor at ``(cursor_row, cursor_col)`` plus an
-    ``anchor`` at the same coordinates when there is no selection. Any movement
+    Cursor model: a *primary* cursor, ``selections[0]`` at ``(row, col)``, plus its
+    anchor ``(anchor_row, anchor_col)``, at the same coordinates when there is no selection. Any movement
     can be performed *with* or *without* the Shift modifier; with Shift we keep
     the anchor fixed (extending the selection), without Shift we collapse the
     anchor to the new cursor position. Word movement (Ctrl) and selection
