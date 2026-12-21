@@ -501,9 +501,10 @@ comptime EDITOR_TOGGLE_STICKY_SCROLL = String("view:sticky_scroll")
 # the focused editor's file the first time it's switched on, then re-uses
 # the cached attribution for subsequent toggles in the same session.
 comptime EDITOR_TOGGLE_BLAME        = String("git:blame")
-# ``GIT_LOCAL_CHANGES`` runs ``git diff HEAD`` for the active project and
-# opens the unified diff as a read-only window. Untracked files are not
-# included — only modifications against the last commit.
+# ``GIT_LOCAL_CHANGES`` opens the git view (``LocalChanges``) for the active
+# project: its modified and untracked files, branches and commits, with
+# staging and committing. A window of its own in the native app, an in-grid
+# modal in the terminal (``_git_modal``).
 comptime GIT_LOCAL_CHANGES          = String("git:local_changes")
 comptime GIT_REVIEW                 = String("git:review")
 comptime GIT_REVIEW_NAMES           = String("git:review-names")
@@ -2721,7 +2722,7 @@ struct Desktop(Movable):
             char_key("n"), MOD_META | MOD_ALT, TASKS_NEW, HKG_FILES,
             "New task",
         )
-        # Ctrl+G — open the diff viewer (project-wide ``git diff HEAD``).
+        # Ctrl+G — open the git view (Git ▸ Local changes).
         self._bind(
             ctrl_key("g"), MOD_CTRL, GIT_LOCAL_CHANGES, HKG_GIT, "Show diff viewer",
         )
