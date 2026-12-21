@@ -37,11 +37,12 @@ struct TabBarItem(ImplicitlyCopyable, Movable):
     """One painted tab. ``index`` is the caller-supplied index
     routed back through ``hit_test`` on click — the window manager's
     array index or a project tab's, we don't care what it represents.
-    ``dirty`` recolors the background to flag uncommitted changes —
-    matches the ``*`` marker convention used on window borders."""
+    ``flagged`` tints the background green: the window tab bar sets it
+    for a file with unsaved or uncommitted changes, the project tab bar
+    for a project that wants the user (``ProjectTab.attention``)."""
     var label: String
     var index: Int
-    var dirty: Bool
+    var flagged: Bool
 
 
 @fieldwise_init
@@ -142,11 +143,11 @@ struct TabBar(Movable):
             var attr: Attr
             if items[i].index == active_index:
                 attr = active_attr
-                if items[i].dirty:
+                if items[i].flagged:
                     attr = attr.with_bg(GREEN)
             else:
                 attr = bg
-                if items[i].dirty:
+                if items[i].flagged:
                     attr = attr.with_bg(LIGHT_GREEN)
             _ = row.put_text(canvas, Point(x, y), labels[i], attr)
             # Record only the cells the tab actually painted.
