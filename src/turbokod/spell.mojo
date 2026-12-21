@@ -214,7 +214,7 @@ struct Speller(Movable):
     one window is known in all of them."""
     var project_words: WordSet
     var _project_version: Int
-    # Path of the project dictionary currently in ``project_words``;
+    # Root of the project whose dictionaries are in ``project_words``;
     # empty means "no project loaded." Tracked so ``set_project`` can
     # short-circuit re-load when the project hasn't actually changed.
     var project_root: String
