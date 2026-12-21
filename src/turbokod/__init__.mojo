@@ -128,7 +128,7 @@ from .lsp import (
 from .language_config import (
     LanguageSpec, ServerCandidate, built_in_servers,
 )
-from .lsp_dispatch import DefinitionResolved, LspManager, SymbolItem
+from .lsp_dispatch import FileLocation, LspManager, SymbolItem
 from .dap import (
     DAP_EVENT, DAP_REQUEST, DAP_RESPONSE,
     DapClient, DapIncoming, classify_dap_message, dap_initialize_arguments,

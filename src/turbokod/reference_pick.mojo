@@ -11,13 +11,13 @@ picker doesn't have to model a loading state or a "no results" view.
 
 from std.collections.list import List
 
-from .lsp_dispatch import DefinitionResolved
+from .lsp_dispatch import FileLocation
 
 
 struct ReferencePick(Movable):
     var active: Bool
     var submitted: Bool
-    var entries: List[DefinitionResolved]
+    var entries: List[FileLocation]
     var word: String
     var project_root: String     # for displaying paths relative to the project
     var selected: Int
@@ -29,7 +29,7 @@ struct ReferencePick(Movable):
     def __init__(out self):
         self.active = False
         self.submitted = False
-        self.entries = List[DefinitionResolved]()
+        self.entries = List[FileLocation]()
         self.word = String("")
         self.project_root = String("")
         self.selected = 0
@@ -38,7 +38,7 @@ struct ReferencePick(Movable):
         self.selected_character = 0
 
     def open(
-        mut self, var entries: List[DefinitionResolved],
+        mut self, var entries: List[FileLocation],
         var word: String, var project_root: String,
     ):
         """Open the picker with ``entries``. ``word`` is shown in the

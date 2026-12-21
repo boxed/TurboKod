@@ -13,7 +13,7 @@ definition requests + responses, diagnostics.
 * parses ``textDocument/publishDiagnostics`` notifications and parks
   them keyed by URI so the host can drain per-buffer in ``lsp_tick``;
 * lets the host poll a single ``tick`` per frame, returning one
-  ``DefinitionResolved`` when the matching response arrives.
+  ``FileLocation`` when the matching response arrives.
 
 Limitations on purpose: no semantic tokens (the TextMate highlighter
 owns coloring), and no concurrent definition requests (a fresh request
@@ -189,8 +189,8 @@ comptime _CA_RESOLVE_TIMEOUT_MS = 2000
 
 
 @fieldwise_init
-struct DefinitionResolved(ImplicitlyCopyable, Movable):
-    """A definition response that resolved to a concrete file location."""
+struct FileLocation(ImplicitlyCopyable, Movable):
+    """A place in a file: path, 0-based line, byte column."""
     var path: String
     var line: Int        # 0-based, like ``Editor.cursor_row``
     var character: Int   # 0-based byte offset on that line
@@ -227,7 +227,7 @@ struct LibraryProbe(ImplicitlyCopyable, Movable):
     """A library-word probe's answer: where ``word`` is defined (None
     when the server found nothing), and the ``tag`` it was sent with."""
     var word: String
-    var location: Optional[DefinitionResolved]
+    var location: Optional[FileLocation]
     var tag: Int
     var answered: Bool
     """False when the server never answered (``_LIBPROBE_TIMEOUT_MS``),
@@ -987,7 +987,7 @@ struct LspManager(Copyable, Movable):
     # implementation / declaration). Parked target + origin word, kept
     # separate from the definition slot so it never triggers the
     # cmd-click → references chaining the definition path does.
-    var _nav: _Slot[Optional[DefinitionResolved]]
+    var _nav: _Slot[Optional[FileLocation]]
     var _nav_word: String
     # Background ``textDocument/definition``s asking whether misspelled
     # words are library symbols (``Desktop._maybe_probe_library_word``,
@@ -1003,10 +1003,10 @@ struct LspManager(Copyable, Movable):
     var _prepare_rename: _Slot[String]
     var _prepare_rename_state: Int
     # ``textDocument/references`` — list-of-locations form of definition.
-    # Parked as ``DefinitionResolved`` rows (same shape, different list).
+    # Parked as ``FileLocation`` rows (same shape, different list).
     # ``_references.ready`` distinguishes "no response yet" from
     # "empty list".
-    var _references: _Slot[List[DefinitionResolved]]
+    var _references: _Slot[List[FileLocation]]
     var _ref_word: String
     var _symbols: _Slot[List[SymbolItem]]
     # ``workspace/symbol`` — parallel to the document-symbol fields but
@@ -1164,7 +1164,7 @@ struct LspManager(Copyable, Movable):
     # method to fire on the prepared item; the final locations are parked
     # in ``_hierarchy`` (whose id is the prepare request's) and surfaced
     # through the references picker.
-    var _hierarchy: _Slot[List[DefinitionResolved]]
+    var _hierarchy: _Slot[List[FileLocation]]
     var _inflight_hier_followup_id: String
     var _hierarchy_followup: String
     var _hierarchy_word: String
@@ -1300,13 +1300,13 @@ struct LspManager(Copyable, Movable):
         self._watches_files = False
         self._log_on = False
         self._log_checked_ms = -_LOG_RECHECK_MS
-        self._nav = _Slot[Optional[DefinitionResolved]]()
+        self._nav = _Slot[Optional[FileLocation]]()
         self._nav_word = String("")
         self._libprobes = List[_InflightProbe]()
         self._libprobe_done = List[LibraryProbe]()
         self._prepare_rename = _Slot[String]()
         self._prepare_rename_state = 0
-        self._references = _Slot[List[DefinitionResolved]]()
+        self._references = _Slot[List[FileLocation]]()
         self._ref_word = String("")
         self._symbols = _Slot[List[SymbolItem]]()
         self._ws_symbols = _Slot[List[WorkspaceSymbolItem]]()
@@ -1356,7 +1356,7 @@ struct LspManager(Copyable, Movable):
         self._server_message = String("")
         self._has_server_message = False
         self._selrange = _EditSlot()
-        self._hierarchy = _Slot[List[DefinitionResolved]]()
+        self._hierarchy = _Slot[List[FileLocation]]()
         self._inflight_hier_followup_id = String("")
         self._hierarchy_followup = String("")
         self._hierarchy_word = String("")
@@ -2539,7 +2539,7 @@ struct LspManager(Copyable, Movable):
     def nav_word(self) -> String:
         return self._nav_word
 
-    def take_nav_target(mut self) -> Optional[DefinitionResolved]:
+    def take_nav_target(mut self) -> Optional[FileLocation]:
         """Move out the parked navigation target (None if the server
         returned no location). Clears the pending flag either way."""
         var out = self._nav.take()
@@ -2597,7 +2597,7 @@ struct LspManager(Copyable, Movable):
                 continue
             var p = self._libprobes.pop(i)
             self._libprobe_done.append(LibraryProbe(
-                p.word, Optional[DefinitionResolved](), p.tag, False,
+                p.word, Optional[FileLocation](), p.tag, False,
             ))
 
     def _libprobe_slot(self, id: String) -> Int:
@@ -2687,7 +2687,7 @@ struct LspManager(Copyable, Movable):
         """True iff a parsed references response is parked for ``take``."""
         return self._references.ready
 
-    def take_references(mut self) -> List[DefinitionResolved]:
+    def take_references(mut self) -> List[FileLocation]:
         """Move the parked references list out of the manager. Pair with
         ``has_pending_references()`` — the flag is cleared either way."""
         var out = self._references.take()
@@ -3876,7 +3876,7 @@ struct LspManager(Copyable, Movable):
     def hierarchy_word(self) -> String:
         return self._hierarchy_word
 
-    def take_hierarchy(mut self) -> List[DefinitionResolved]:
+    def take_hierarchy(mut self) -> List[FileLocation]:
         var out = self._hierarchy.take()
         return out^
 
@@ -3934,19 +3934,19 @@ struct LspManager(Copyable, Movable):
 
     # --- frame-tick driver -------------------------------------------------
 
-    def tick(mut self) -> Optional[DefinitionResolved]:
+    def tick(mut self) -> Optional[FileLocation]:
         """Drive the state machine one step.
 
         Drains every framed message currently available, advancing the
         handshake on ``initialize`` responses, surfacing the first
-        ``DefinitionResolved`` from the in-flight request id, and
+        ``FileLocation`` from the in-flight request id, and
         parking ``textDocument/publishDiagnostics`` payloads on the
         per-URI bucket list; ``window/logMessage``, ``$/progress`` and the
         other notifications and server requests are routed to their own
         handlers below.
         """
         if self.state == _STATE_NOT_STARTED or self.state == _STATE_FAILED:
-            return Optional[DefinitionResolved]()
+            return Optional[FileLocation]()
         # Continue draining any outbound bytes that the previous
         # ``write_message`` couldn't push in one shot (server stopped
         # reading stdin mid-frame). Without this a backlog never
@@ -3956,7 +3956,7 @@ struct LspManager(Copyable, Movable):
         if self._join_pending:
             self._complete_join()
             if self._join_pending or self.state == _STATE_FAILED:
-                return Optional[DefinitionResolved]()
+                return Optional[FileLocation]()
         self._pump_writes()
         self._expire_library_probes()
         # If the outbound queue overflowed, the server isn't draining
@@ -3974,7 +3974,7 @@ struct LspManager(Copyable, Movable):
                     + String(" outbound overflow; ")
                     + String("failure_reason=") + self.failure_reason,
                 )
-            return Optional[DefinitionResolved]()
+            return Optional[FileLocation]()
         # Capture anything the server has written to stderr since the
         # last tick — useful diagnostic context for the info window even
         # while alive, and the *only* clue we have when the server dies
@@ -4004,8 +4004,8 @@ struct LspManager(Copyable, Movable):
                     String("✗ lsp ") + self._language_id
                     + String(" exited; failure_reason=") + self.failure_reason,
                 )
-            return Optional[DefinitionResolved]()
-        var resolved = Optional[DefinitionResolved]()
+            return Optional[FileLocation]()
+        var resolved = Optional[FileLocation]()
         # Drain every framed message currently sitting in the kernel
         # pipe buffer. The previous cap of 16 was too low for the
         # diagnostics-fanout case (a large project may publish
@@ -4089,7 +4089,7 @@ struct LspManager(Copyable, Movable):
                 var default_uri = self._take_req_uri(id)
                 self._from_wire(msg.result.value(), default_uri)
             if id == self._inflight_def_id:
-                var loc = Optional[DefinitionResolved]()
+                var loc = Optional[FileLocation]()
                 if msg.result:
                     loc = _parse_definition_result(msg.result.value())
                 if self._logging():
@@ -4214,7 +4214,7 @@ struct LspManager(Copyable, Movable):
                 self._rename.finish(rename_edits^)
                 continue
             if self._nav.owns(id):
-                var nav = Optional[DefinitionResolved]()
+                var nav = Optional[FileLocation]()
                 if msg.result:
                     nav = _parse_definition_result(msg.result.value())
                 var nav_found = String("no")
@@ -4229,7 +4229,7 @@ struct LspManager(Copyable, Movable):
                 continue
             var lp_slot = self._libprobe_slot(id)
             if lp_slot >= 0:
-                var probe = Optional[DefinitionResolved]()
+                var probe = Optional[FileLocation]()
                 if msg.result:
                     probe = _parse_definition_result(msg.result.value())
                 var p = self._libprobes.pop(lp_slot)
@@ -4380,14 +4380,14 @@ struct LspManager(Copyable, Movable):
                             self._send_request(hier_method, fp)
                     except:
                         self._inflight_hier_followup_id = String("")
-                        self._hierarchy.finish(List[DefinitionResolved]())
+                        self._hierarchy.finish(List[FileLocation]())
                 else:
                     # No symbol here → empty result so the host can notice.
-                    self._hierarchy.finish(List[DefinitionResolved]())
+                    self._hierarchy.finish(List[FileLocation]())
                 continue
             if len(self._inflight_hier_followup_id.as_bytes()) > 0 \
                     and id == self._inflight_hier_followup_id:
-                var hits = List[DefinitionResolved]()
+                var hits = List[FileLocation]()
                 if msg.result:
                     hits = _parse_hierarchy_result(msg.result.value())
                 self._hierarchy.finish(hits^)
@@ -5453,23 +5453,23 @@ def _parse_prepare_rename_placeholder(v: JsonValue) -> String:
     return String("")
 
 
-def _parse_definition_result(v: JsonValue) -> Optional[DefinitionResolved]:
+def _parse_definition_result(v: JsonValue) -> Optional[FileLocation]:
     """``textDocument/definition`` can return null, a single Location, or
     an array of Location/LocationLink. Pick the first usable hit."""
     if v.is_null():
-        return Optional[DefinitionResolved]()
+        return Optional[FileLocation]()
     if v.is_array():
         if v.array_len() == 0:
-            return Optional[DefinitionResolved]()
+            return Optional[FileLocation]()
         return _parse_one_definition(v.arr_v[0])
     if v.is_object():
         return _parse_one_definition(v)
-    return Optional[DefinitionResolved]()
+    return Optional[FileLocation]()
 
 
-def _parse_one_definition(v: JsonValue) -> Optional[DefinitionResolved]:
+def _parse_one_definition(v: JsonValue) -> Optional[FileLocation]:
     if not v.is_object():
-        return Optional[DefinitionResolved]()
+        return Optional[FileLocation]()
     # LocationLink: ``targetUri`` + ``targetSelectionRange`` (preferred) or
     # ``targetRange``. Plain Location: ``uri`` + ``range``.
     var ui = v.object_index(String("uri"))
@@ -5481,24 +5481,24 @@ def _parse_one_definition(v: JsonValue) -> Optional[DefinitionResolved]:
     if ri < 0:
         ri = v.object_index(String("targetRange"))
     if ui < 0 or ri < 0 or not v.obj_v[ui].value.is_string():
-        return Optional[DefinitionResolved]()
+        return Optional[FileLocation]()
     var path = _uri_to_path(v.obj_v[ui].value.str_v)
     if len(path.as_bytes()) == 0:
-        return Optional[DefinitionResolved]()
+        return Optional[FileLocation]()
     var start = _start_pos_of(v.obj_v[ri].value)
     if start[0] < 0:
-        return Optional[DefinitionResolved]()
-    return Optional[DefinitionResolved](DefinitionResolved(
+        return Optional[FileLocation]()
+    return Optional[FileLocation](FileLocation(
         path, start[0], start[1],
     ))
 
 
-def _parse_references_result(v: JsonValue) -> List[DefinitionResolved]:
+def _parse_references_result(v: JsonValue) -> List[FileLocation]:
     """``textDocument/references`` returns ``Location[] | null``. Each
     entry has the same shape ``_parse_one_definition`` accepts (uri +
     range, no LocationLink variant in the spec), so we reuse that
     parser per element and skip malformed entries silently."""
-    var out = List[DefinitionResolved]()
+    var out = List[FileLocation]()
     if not v.is_array():
         return out^
     for i in range(len(v.arr_v)):
@@ -6543,36 +6543,36 @@ def _parse_document_colors(v: JsonValue) -> List[Highlight]:
     return out^
 
 
-def _hierarchy_item_location(item: JsonValue) -> Optional[DefinitionResolved]:
+def _hierarchy_item_location(item: JsonValue) -> Optional[FileLocation]:
     """A CallHierarchyItem / TypeHierarchyItem → a jump location, using its
     ``uri`` + ``selectionRange`` (falling back to ``range``).start."""
     if not item.is_object():
-        return Optional[DefinitionResolved]()
+        return Optional[FileLocation]()
     var uri_opt = item.object_get(String("uri"))
     if not uri_opt or not uri_opt.value().is_string():
-        return Optional[DefinitionResolved]()
+        return Optional[FileLocation]()
     var path = _uri_to_path(uri_opt.value().as_str())
     if len(path.as_bytes()) == 0:
-        return Optional[DefinitionResolved]()
+        return Optional[FileLocation]()
     var rng_opt = item.object_get(String("selectionRange"))
     if not rng_opt or not rng_opt.value().is_object():
         rng_opt = item.object_get(String("range"))
     if not rng_opt or not rng_opt.value().is_object():
-        return Optional[DefinitionResolved]()
+        return Optional[FileLocation]()
     var start = _start_pos_of(rng_opt.value())
     if start[0] < 0:
-        return Optional[DefinitionResolved]()
-    return Optional[DefinitionResolved](DefinitionResolved(
+        return Optional[FileLocation]()
+    return Optional[FileLocation](FileLocation(
         path, start[0], start[1],
     ))
 
 
-def _parse_hierarchy_result(v: JsonValue) -> List[DefinitionResolved]:
+def _parse_hierarchy_result(v: JsonValue) -> List[FileLocation]:
     """Parse a hierarchy follow-up result into jump locations. Handles
     ``CallHierarchyIncomingCall[]`` (each wraps a ``from`` item),
     ``CallHierarchyOutgoingCall[]`` (each wraps a ``to`` item), and a bare
     item array (``typeHierarchy/supertypes`` / ``subtypes``)."""
-    var out = List[DefinitionResolved]()
+    var out = List[FileLocation]()
     if not v.is_array():
         return out^
     for i in range(v.array_len()):

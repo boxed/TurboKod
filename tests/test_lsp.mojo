@@ -26,7 +26,7 @@ from turbokod.lsp import (
 from turbokod.lsp_dispatch import (
     CodeAction, CodeActionFileEdit, CompletionItem, DIAG_SEVERITY_ERROR,
     DIAG_SEVERITY_HINT, DIAG_SEVERITY_INFO, DIAG_SEVERITY_WARNING, Diagnostic,
-    DefinitionResolved, LspManager, _STATE_READY, TextEditEntry,
+    FileLocation, LspManager, _STATE_READY, TextEditEntry,
     _parse_additional_text_edits, _parse_code_action_result,
     _parse_completion_result, _parse_diagnostics_array, _parse_code_lens,
     _collect_unresolved_lenses, _codelens_title_of, _codelens_row_of,
@@ -1646,7 +1646,7 @@ def test_lsp_parse_hover_result_empty_when_no_contents() raises:
 
 def test_lsp_parse_references_result_list_of_locations() raises:
     """``textDocument/references`` always returns ``Location[]`` (or
-    null). Each entry has uri+range; parse one ``DefinitionResolved``
+    null). Each entry has uri+range; parse one ``FileLocation``
     per entry, anchored at the range start. Malformed entries (missing
     uri or range) are skipped, not crashed on."""
     var v = parse_json(String(

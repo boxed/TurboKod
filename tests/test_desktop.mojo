@@ -47,7 +47,7 @@ from turbokod.project_on_save import (
 from turbokod.install_runner import InstallRunner
 from turbokod.json import parse_json
 from turbokod.lsp_dispatch import (
-    CodeActionFileEdit, CompletionItem, DefinitionResolved, LspManager,
+    CodeActionFileEdit, CompletionItem, FileLocation, LspManager,
     TextEditEntry, _path_to_uri,
 )
 from turbokod.lsp import LspProcess
@@ -221,7 +221,7 @@ def test_open_file_at_golden_when_already_open() raises:
     )                                            # already-open = golden too
     # ``_jump_to`` (goto-definition / references / nav) defaults to golden
     # for an already-open file too — the regression the user hit.
-    d._jump_to(DefinitionResolved(path, 1000, 0), screen)
+    d._jump_to(FileLocation(path, 1000, 0), screen)
     assert_equal(len(d.windows.windows), idx + 1)
     assert_equal(
         d.windows.windows[idx].editor.selections[0].row
@@ -230,7 +230,7 @@ def test_open_file_at_golden_when_already_open() raises:
     )
     # …and the debugger opt-out (``golden=False``) does NOT golden-center:
     # a small step from the current line keeps minimal edge scroll.
-    d._jump_to(DefinitionResolved(path, 1005, 0), screen, golden=False)
+    d._jump_to(FileLocation(path, 1005, 0), screen, golden=False)
     assert_equal(
         d.windows.windows[idx].editor.selections[0].row
             - d.windows.windows[idx].editor.scroll_y,
@@ -241,7 +241,7 @@ def test_open_file_at_golden_when_already_open() raises:
     # minimal edge scroll. Short lines wrap to one visual row each, so the
     # buffer-row offset equals the visual-row offset = ``above``.
     d.windows.windows[idx].editor.wrap_mode = WRAP_SOFT
-    d._jump_to(DefinitionResolved(path, 2000, 0), screen)
+    d._jump_to(FileLocation(path, 2000, 0), screen)
     assert_equal(
         d.windows.windows[idx].editor.selections[0].row
             - d.windows.windows[idx].editor.scroll_y,

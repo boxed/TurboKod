@@ -168,7 +168,7 @@ from .language_config import (
     dependency_dirs_for_language_id, LanguageSpec,
 )
 from .lsp_dispatch import (
-    CodeAction, CodeActionFileEdit, DefinitionResolved, DIAG_SEVERITY_ERROR,
+    CodeAction, CodeActionFileEdit, FileLocation, DIAG_SEVERITY_ERROR,
     Diagnostic, LibraryProbe,
     LspManager,
     TextEditEntry, WorkspaceSymbolItem, uri_to_path,
@@ -11223,7 +11223,7 @@ struct Desktop(Movable):
             # Open (or focus) the file, then move the cursor to the
             # 1-based line number reported by ``find_in_project``.
             self._jump_to(
-                DefinitionResolved(path, line_no - 1, 0), screen,
+                FileLocation(path, line_no - 1, 0), screen,
             )
         elif self.project_find.send_to_panel:
             # Dock the current result set into the persistent pane,
@@ -11605,7 +11605,7 @@ struct Desktop(Movable):
             var character = self.symbol_pick.selected_character
             var path = self.symbol_pick.path
             self.symbol_pick.close()
-            self._jump_to(DefinitionResolved(path, line, character), screen)
+            self._jump_to(FileLocation(path, line, character), screen)
 
     def _after_reference_pick(mut self, screen: Rect) raises:
         if self.reference_pick.submitted:
@@ -11613,7 +11613,7 @@ struct Desktop(Movable):
             var line = self.reference_pick.selected_line
             var character = self.reference_pick.selected_character
             self.reference_pick.close()
-            self._jump_to(DefinitionResolved(path, line, character), screen)
+            self._jump_to(FileLocation(path, line, character), screen)
 
     def _after_doc_pick(mut self, screen: Rect) raises:
         if self.doc_pick.submitted:
@@ -14018,7 +14018,7 @@ struct Desktop(Movable):
                         # The pane keeps the keyboard, so the next frame
                         # is a click away.
                         self._jump_to(
-                            DefinitionResolved(fpath, fline, 0),
+                            FileLocation(fpath, fline, 0),
                             screen, golden=True, focus_editor=False,
                         )
                     break
@@ -14105,7 +14105,7 @@ struct Desktop(Movable):
         if len(fopens) > 0:
             for i in range(len(fopens)):
                 self._jump_to(
-                    DefinitionResolved(fopens[i].path, fopens[i].line_no - 1, 0),
+                    FileLocation(fopens[i].path, fopens[i].line_no - 1, 0),
                     screen,
                 )
             # Opening hands focus to the last-opened editor window; drop the
@@ -14126,7 +14126,7 @@ struct Desktop(Movable):
                     # Debugger stop: minimal scroll, no golden re-anchor —
                     # stepping line-by-line shouldn't yank the view.
                     self._jump_to(
-                        DefinitionResolved(
+                        FileLocation(
                             frames[0].path, frames[0].line, 0,
                         ),
                         screen, golden=False,
@@ -16492,7 +16492,7 @@ struct Desktop(Movable):
         return (running, debugging)
 
     def _jump_to(
-        mut self, target: DefinitionResolved, screen: Rect,
+        mut self, target: FileLocation, screen: Rect,
         golden: Bool = True, focus_editor: Bool = True,
     ):
         """Focus the window for ``target.path`` (opening it if needed) and
@@ -16546,7 +16546,7 @@ struct Desktop(Movable):
                 self._focus_editors()
 
     def _click_landed_at_definition(
-        self, lsp_idx: Int, target: DefinitionResolved,
+        self, lsp_idx: Int, target: FileLocation,
     ) -> Bool:
         """True iff the cmd+click that produced ``target`` was already at
         the definition site (same file, same line, click column inside
@@ -16602,7 +16602,7 @@ struct Desktop(Movable):
         self._say(String("Finding references…"))
 
     def _on_references_resolved(
-        mut self, var refs: List[DefinitionResolved],
+        mut self, var refs: List[FileLocation],
         word: String, screen: Rect,
     ):
         """Route a ``textDocument/references`` response: 0 → status bar
@@ -16866,7 +16866,7 @@ struct Desktop(Movable):
     def _jump_to_nav(mut self, p: NavPoint, screen: Rect):
         """Nav-history back/forward: a deliberate jump like any other, so
         it goes through ``_jump_to`` (golden-centered, window raised)."""
-        self._jump_to(DefinitionResolved(p.file_path, p.row, p.col), screen)
+        self._jump_to(FileLocation(p.file_path, p.row, p.col), screen)
 
     def _open_recent_picker(mut self):
         """Open the QuickOpen picker over the recents list, skipping the
@@ -17890,7 +17890,7 @@ struct Desktop(Movable):
             self._find_symbol_collected = List[WorkspaceSymbolItem]()
             self._find_symbol_hit_path = String("")
             self._jump_to(
-                DefinitionResolved(path, line, col), screen,
+                FileLocation(path, line, col), screen,
             )
             return
         # A row read off the qualifier's class body is the member's
@@ -17906,7 +17906,7 @@ struct Desktop(Movable):
                 if at:
                     self.find_symbol.close()
                     self._find_symbol_pending_lsps = List[Int]()
-                    self._jump_to(DefinitionResolved(
+                    self._jump_to(FileLocation(
                         path, at.value()[0] - 1, at.value()[1] - 1,
                     ), screen)
                     return
@@ -17974,7 +17974,7 @@ struct Desktop(Movable):
             self.find_symbol.close()
             self._find_symbol_pending_lsps = List[Int]()
             self._jump_to(
-                DefinitionResolved(path, line, col), screen,
+                FileLocation(path, line, col), screen,
             )
             return
         self._find_symbol_pending_lsps = pending^
@@ -18111,7 +18111,7 @@ struct Desktop(Movable):
             self._find_symbol_hit_path = String("")
             if len(hit_path.as_bytes()) > 0:
                 self._jump_to(
-                    DefinitionResolved(hit_path, hit_line, hit_col),
+                    FileLocation(hit_path, hit_line, hit_col),
                     screen,
                 )
             return
@@ -18121,7 +18121,7 @@ struct Desktop(Movable):
             self._find_symbol_pending_lsps = List[Int]()
             self._find_symbol_hit_path = String("")
             self._jump_to(
-                DefinitionResolved(it.path, it.line, it.character), screen,
+                FileLocation(it.path, it.line, it.character), screen,
             )
             return
         var choices = List[FindSymbolMatch]()

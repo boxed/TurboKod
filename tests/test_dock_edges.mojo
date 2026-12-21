@@ -18,7 +18,7 @@ from turbokod.desktop import (
     Desktop, PANEL_KIND_DEBUG, PANEL_KIND_FIND_RESULTS, PANEL_KIND_TEST,
 )
 from turbokod.file_io import write_file
-from turbokod.lsp_dispatch import DefinitionResolved
+from turbokod.lsp_dispatch import FileLocation
 from turbokod.events import (
     Event, KEY_ESC, MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT,
 )
@@ -394,7 +394,7 @@ def test_jumping_to_a_file_focuses_the_editor_and_hides_panels() raises:
     d.test_pane.dock.auto_hide = True
     # Find in Project / Find Symbol / the pickers jump through ``_jump_to``.
     d._focus_dock(DOCK_TEST_PANE)
-    d._jump_to(DefinitionResolved(path, 1, 0), _WIDE)
+    d._jump_to(FileLocation(path, 1, 0), _WIDE)
     assert_false(d.test_pane.focused)
     assert_equal(Int(d.test_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
     assert_true(d.main_focus_request)
@@ -408,7 +408,7 @@ def test_jumping_to_a_file_focuses_the_editor_and_hides_panels() raises:
     assert_equal(Int(d.test_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
     # A stack-frame click in the debug pane keeps the pane's keyboard.
     d._focus_dock(DOCK_TEST_PANE)
-    d._jump_to(DefinitionResolved(path, 0, 0), _WIDE, focus_editor=False)
+    d._jump_to(FileLocation(path, 0, 0), _WIDE, focus_editor=False)
     assert_true(d.test_pane.focused)
     assert_equal(Int(d.test_pane.dock.state), Int(PANEL_STATE_NORMAL))
 

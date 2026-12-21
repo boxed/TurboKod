@@ -32,7 +32,7 @@ from turbokod.desktop import Desktop
 from turbokod.file_io import delete_path, read_file, stat_file, write_file
 from turbokod.json import JsonValue, json_get_string, parse_json
 from turbokod.lsp_dispatch import (
-    CompletionItem, DefinitionResolved, Diagnostic, LspManager, uri_to_path,
+    CompletionItem, FileLocation, Diagnostic, LspManager, uri_to_path,
 )
 from turbokod.string_utils import split_lines_no_trailing
 from turbokod.posix import getcwd_path, monotonic_ms, sleep_ms, which
@@ -107,7 +107,7 @@ def _pump(mut m: LspManager, rounds: Int = 60):
 
 def _pump_definition(
     mut m: LspManager, rounds: Int = 60,
-) -> Optional[DefinitionResolved]:
+) -> Optional[FileLocation]:
     """``_pump`` for a definition request: the resolved target comes out
     of whichever ``tick`` drained the reply, so keep it."""
     for _ in range(rounds):
@@ -115,7 +115,7 @@ def _pump_definition(
         if got:
             return got
         _ = external_call["usleep", Int32](UInt32(5_000))
-    return Optional[DefinitionResolved]()
+    return Optional[FileLocation]()
 
 
 def _log_messages(path: String) raises -> List[JsonValue]:
