@@ -8425,7 +8425,7 @@ class GitViewBase: NSObject {
 /// along the bottom, from the same hint list the grid paints as text.
 final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelegate, NSTextViewDelegate,
                            NSWindowDelegate {
-    private let panel: NSWindow
+    private let window: NSWindow
     private var placement: GitWindowPlacement?
     private let branchLabel = NSTextField(labelWithString: "")
     private let rootLabel = NSTextField(labelWithString: "")
@@ -8446,13 +8446,13 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
     private var dismissed = false
 
     override init(view: CellView) {
-        panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720),
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720),
                          styleMask: [.titled, .closable, .miniaturizable, .resizable],
                          backing: .buffered, defer: true)
         super.init(view: view)
-        panel.isReleasedWhenClosed = false
-        panel.title = "Local changes"
-        panel.delegate = self
+        window.isReleasedWhenClosed = false
+        window.title = "Local changes"
+        window.delegate = self
         build()
         addDockButton()
     }
@@ -8592,7 +8592,7 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
             bar.topAnchor.constraint(equalTo: split.bottomAnchor, constant: 10),
             bar.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -12),
         ])
-        panel.contentView = content
+        window.contentView = content
     }
 
     private var splitView: NSSplitView?
@@ -8600,11 +8600,11 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
     private var rightSplit: NSSplitView?
 
     func present(in win: NSWindow) {
-        let p = GitWindowPlacement(window: panel, parent: win, project: view?.project)
-        p.defaultFrame = { [weak panel] pw in
+        let p = GitWindowPlacement(window: window, parent: win, project: view?.project)
+        p.defaultFrame = { [weak window] pw in
             let room = pw.contentLayoutRect.size
             let content = NSSize(width: max(760, room.width - 40), height: max(480, room.height - 30))
-            let size = panel?.frameRect(forContentRect: NSRect(origin: .zero, size: content)).size ?? content
+            let size = window?.frameRect(forContentRect: NSRect(origin: .zero, size: content)).size ?? content
             let pf = pw.frame
             return NSRect(x: floor(pf.midX - size.width / 2), y: pf.maxY - 30 - size.height,
                           width: size.width, height: size.height)
@@ -8612,8 +8612,8 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
         p.onDockChange = { [weak self] docked in self?.showDockButton(docked) }
         placement = p
         p.start()
-        panel.contentView?.layoutSubtreeIfNeeded()
-        splitView?.setPosition(min(380, panel.frame.width * 0.34), ofDividerAt: 0)
+        window.contentView?.layoutSubtreeIfNeeded()
+        splitView?.setPosition(min(380, window.frame.width * 0.34), ofDividerAt: 0)
         if let l = leftSplit {
             // Files get the most room, then the commits, like the grid.
             let h = l.frame.height
@@ -8621,8 +8621,8 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
             l.setPosition(h * 0.66, ofDividerAt: 1)
         }
         if let r = rightSplit { r.setPosition(r.frame.height * 0.55, ofDividerAt: 0) }
-        panel.makeKeyAndOrderFront(nil)
-        panel.makeFirstResponder(filesTable)
+        window.makeKeyAndOrderFront(nil)
+        window.makeFirstResponder(filesTable)
     }
 
     /// The title bar's dock button: floats the window off the project
@@ -8641,7 +8641,7 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
         let acc = NSTitlebarAccessoryViewController()
         acc.view = holder
         acc.layoutAttribute = .trailing
-        panel.addTitlebarAccessoryViewController(acc)
+        window.addTitlebarAccessoryViewController(acc)
     }
 
     private func showDockButton(_ docked: Bool) {
@@ -8658,8 +8658,8 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
         dismissed = true
         placement?.stop()
         placement = nil
-        panel.attachedSheet.map { panel.endSheet($0) }
-        panel.orderOut(nil)    // not close(): see AppController.windowShouldClose
+        window.attachedSheet.map { window.endSheet($0) }
+        window.orderOut(nil)    // not close(): see AppController.windowShouldClose
     }
 
     // MARK: state
@@ -8670,7 +8670,7 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
         let branch = st["branch"] as? String ?? ""
         branchLabel.stringValue = branch.isEmpty ? "(detached)" : branch
         rootLabel.stringValue = st["root"] as? String ?? ""
-        panel.title = st["title"] as? String ?? "Local changes"
+        window.title = st["title"] as? String ?? "Local changes"
         let busy = st["busy"] as? Bool ?? false
         if busy { spinner.startAnimation(nil) } else { spinner.stopAnimation(nil) }
         flashLabel.stringValue = noteText(st)
@@ -8693,7 +8693,7 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
         syncing = false
         rebuildActions(st["hints"] as? [[Any]] ?? [], busy: busy)
         refreshPanels()
-        if let content = panel.contentView {
+        if let content = window.contentView {
             syncTests(st, over: content, frame: content.bounds, platinum: false)
         }
         showOverlayIfNeeded(st["overlay"] as? [String: Any] ?? [:])
@@ -8979,7 +8979,7 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
         if overlayIsTests { overlayShown = ""; return }
         guard let spec = Self.alertSpec(ov) else { overlayShown = ""; return }
         let kind = spec.kind, s = spec.spec
-        guard kind != overlayShown, panel.attachedSheet == nil else { return }
+        guard kind != overlayShown, window.attachedSheet == nil else { return }
         overlayShown = kind
         let alert = NSAlert()
         alert.messageText = s.title ?? s.message
@@ -9012,7 +9012,7 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
             button.hasDestructiveAction = b.destructive
             if b.key == "cancel" { button.keyEquivalent = "\u{1b}" }
         }
-        alert.beginSheetModal(for: panel) { [weak self] r in
+        alert.beginSheetModal(for: window) { [weak self] r in
             guard let self = self else { return }
             let i = r.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
             self.answerOverlay(i >= 0 && i < s.buttons.count ? s.buttons[i].key : "cancel", text())
@@ -16659,7 +16659,7 @@ extension GitSurface {
 
 extension GitController: GitSurface {
     var look: String { "macos" }
-    var gitWindow: NSWindow { panel }
+    var gitWindow: NSWindow { window }
     var gitPlacement: GitWindowPlacement? { placement }
 }
 
