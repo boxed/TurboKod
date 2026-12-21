@@ -1209,8 +1209,8 @@ struct LspManager(Copyable, Movable):
     # Server-driven ``workspace/applyEdit`` (e.g. after executeCommand):
     # the parsed WorkspaceEdit, parked for the host to apply project-wide.
     # We optimistically reply ``applied: true`` and apply next frame.
-    var _resolved_applyedit: List[CodeActionFileEdit]
-    var _has_resolved_applyedit: Bool
+    var _applyedit_file_edits: List[CodeActionFileEdit]
+    var _applyedit_pending: Bool
     var _root_uri: String
     var _language_id: String
     var _argv: List[String]      # captured argv from start_with for the info dialog
@@ -1373,8 +1373,8 @@ struct LspManager(Copyable, Movable):
         self._show_doc_external = False
         self._show_doc_line = 0
         self._show_doc_char = 0
-        self._resolved_applyedit = List[CodeActionFileEdit]()
-        self._has_resolved_applyedit = False
+        self._applyedit_file_edits = List[CodeActionFileEdit]()
+        self._applyedit_pending = False
         self._root_uri = String("")
         self._language_id = String("")
         self._argv = List[String]()
@@ -3922,14 +3922,14 @@ struct LspManager(Copyable, Movable):
         return was
 
     def has_pending_applyedit(self) -> Bool:
-        return self._has_resolved_applyedit
+        return self._applyedit_pending
 
     def take_applyedit(mut self) -> List[CodeActionFileEdit]:
         """Move out a server-driven ``workspace/applyEdit`` payload (parsed
         per-file edit groups). The host applies it project-wide."""
-        var out = self._resolved_applyedit^
-        self._resolved_applyedit = List[CodeActionFileEdit]()
-        self._has_resolved_applyedit = False
+        var out = self._applyedit_file_edits^
+        self._applyedit_file_edits = List[CodeActionFileEdit]()
+        self._applyedit_pending = False
         return out^
 
     # --- frame-tick driver -------------------------------------------------
@@ -4952,8 +4952,8 @@ struct LspManager(Copyable, Movable):
                         edits = _parse_workspace_edit_file_edits(edit_opt.value())
                 var edit_count = len(edits)
                 var applied = edit_count > 0
-                self._resolved_applyedit = edits^
-                self._has_resolved_applyedit = applied
+                self._applyedit_file_edits = edits^
+                self._applyedit_pending = applied
                 var resp = json_object()
                 resp.put(String("applied"), json_bool(applied))
                 self._log_server_request(
