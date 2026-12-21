@@ -1253,7 +1253,7 @@ def test_editor_multiline_diagnostic_tooltip_renders_each_line() raises:
         Event.mouse_event(Point(7, 0), MOUSE_BUTTON_NONE, True, True),
         view,
     )
-    assert_equal(ed._minimap_hover_kind, 3)
+    assert_equal(ed._tooltip_kind, 3)
     var canvas = Canvas(80, 20)
     canvas.fill(view, String(" "), default_attr())
     ed.paint(canvas, view, False)

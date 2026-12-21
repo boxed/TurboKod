@@ -2006,32 +2006,31 @@ struct Editor(Copyable, Movable):
     # second Alt-tap — once the user edits or clicks, the saved
     # selection is stale and abandoned.
     var _block_edit_origin: Optional[Caret]
-    # Hover-tooltip state. Originally minimap-only (hence the field
-    # prefix), now also drives in-text hover popups for spell flags and
-    # LSP diagnostic underlines: hovering over a misspelled word or a
-    # warning/error squiggle in the editor surface produces the same
-    # tooltip box as the minimap-mark hover.
-    # ``_minimap_hover_kind`` is 0 when nothing is hovered,
+    # Hover-tooltip state, for minimap marks and for in-text hovers over
+    # spell flags and LSP diagnostic underlines: hovering over a
+    # misspelled word or a warning/error squiggle in the editor surface
+    # produces the same tooltip box as the minimap-mark hover.
+    # ``_tooltip_kind`` is 0 when nothing is hovered,
     # 1=git-change mark, 2=spell flag, 3..6=LSP diagnostic
     # (error/warning/info/hint).
-    # ``_minimap_hover_buf_row`` is the buffer row the tooltip describes;
-    # ``_minimap_hover_word`` is the label payload (misspelled word for
+    # ``_tooltip_buf_row`` is the buffer row the tooltip describes;
+    # ``_tooltip_label`` is the label payload (misspelled word for
     # kind=2, full diagnostic message for kind=3..6, empty for kind=1);
-    # ``_minimap_hover_x/y`` are the screen coords used to anchor the
+    # ``_tooltip_x/y`` are the screen coords used to anchor the
     # tooltip box — for minimap-source hovers that's the cursor pos
     # (tooltip floats above-left); for text-area-source hovers that's
     # the leftmost cell of the underlined span and the row immediately
     # below it (tooltip floats below the underline, left-aligned).
-    # ``_minimap_hover_below`` selects which fallback the paint code
+    # ``_tooltip_below`` selects which fallback the paint code
     # uses if the preferred placement doesn't fit. Updated by hover
     # events flowing through ``handle_mouse``; consumed by
     # ``paint_minimap_tooltip`` after the main editor paint pass.
-    var _minimap_hover_kind: Int
-    var _minimap_hover_buf_row: Int
-    var _minimap_hover_word: String
-    var _minimap_hover_x: Int
-    var _minimap_hover_y: Int
-    var _minimap_hover_below: Bool
+    var _tooltip_kind: Int
+    var _tooltip_buf_row: Int
+    var _tooltip_label: String
+    var _tooltip_x: Int
+    var _tooltip_y: Int
+    var _tooltip_below: Bool
     # LSP completion popup. ``pending_completion_request`` is set when
     # the user invokes completion (Ctrl+Space) — the host polls
     # ``consume_completion_request`` and dispatches to its LSP
@@ -2256,12 +2255,12 @@ struct Editor(Copyable, Movable):
         self._box_anchor_row = 0
         self._box_anchor_cell = 0
         self._block_edit_origin = Optional[Caret]()
-        self._minimap_hover_kind = 0
-        self._minimap_hover_buf_row = -1
-        self._minimap_hover_word = String("")
-        self._minimap_hover_x = 0
-        self._minimap_hover_y = 0
-        self._minimap_hover_below = False
+        self._tooltip_kind = 0
+        self._tooltip_buf_row = -1
+        self._tooltip_label = String("")
+        self._tooltip_x = 0
+        self._tooltip_y = 0
+        self._tooltip_below = False
         self.pending_completion_request = Optional[CompletionRequest]()
         self.pending_signature_help = Optional[HoverRequest]()
         self.pending_on_type = Optional[HoverRequest]()
@@ -5642,10 +5641,10 @@ struct Editor(Copyable, Movable):
         return True
 
     def clear_minimap_hover(mut self):
-        self._minimap_hover_kind = 0
-        self._minimap_hover_buf_row = -1
-        self._minimap_hover_word = String("")
-        self._minimap_hover_below = False
+        self._tooltip_kind = 0
+        self._tooltip_buf_row = -1
+        self._tooltip_label = String("")
+        self._tooltip_below = False
 
     def _update_minimap_hover(mut self, pos: Point, view: Rect):
         """Refresh hover-tooltip state from a mouse position.
@@ -5689,16 +5688,16 @@ struct Editor(Copyable, Movable):
         var buf_row = mark[1]
         if buf_row < 0:
             buf_row = rng[0]
-        self._minimap_hover_kind = kind
-        self._minimap_hover_buf_row = buf_row
-        self._minimap_hover_x = pos.x
-        self._minimap_hover_y = pos.y
+        self._tooltip_kind = kind
+        self._tooltip_buf_row = buf_row
+        self._tooltip_x = pos.x
+        self._tooltip_y = pos.y
         if kind == 2:
-            self._minimap_hover_word = self._minimap_first_misspelled_word(
+            self._tooltip_label = self._minimap_first_misspelled_word(
                 buf_row
             )
         elif kind == 3 or kind == 4 or kind == 5 or kind == 6:
-            self._minimap_hover_word = self._minimap_first_diagnostic_message(
+            self._tooltip_label = self._minimap_first_diagnostic_message(
                 buf_row,
             )
 
@@ -5738,10 +5737,10 @@ struct Editor(Copyable, Movable):
                 row, span_start, seg_byte_start, seg_byte_end, seg_x0,
                 pos.y,
             )
-            self._minimap_hover_kind = kind
-            self._minimap_hover_buf_row = row
+            self._tooltip_kind = kind
+            self._tooltip_buf_row = row
             var label = _diag_label(diag)
-            self._minimap_hover_word = label^
+            self._tooltip_label = label^
             return
         # Spell hit test. Spell highlights are stored as
         # ``Highlight(row, col_start, col_end, attr)`` so the same
@@ -5756,9 +5755,9 @@ struct Editor(Copyable, Movable):
                 row, sh.col_start, seg_byte_start, seg_byte_end, seg_x0,
                 pos.y,
             )
-            self._minimap_hover_kind = 2
-            self._minimap_hover_buf_row = row
-            self._minimap_hover_word = byte_slice(
+            self._tooltip_kind = 2
+            self._tooltip_buf_row = row
+            self._tooltip_label = byte_slice(
                 self.buffer.line(row), sh.col_start, sh.col_end,
             )
             return
@@ -5966,9 +5965,9 @@ struct Editor(Copyable, Movable):
         var cell_off = _seg_cell_of_byte(
             line, seg_byte_start, seg_byte_end, span_start,
         )
-        self._minimap_hover_x = seg_x0 + cell_off
-        self._minimap_hover_y = screen_y + 1
-        self._minimap_hover_below = True
+        self._tooltip_x = seg_x0 + cell_off
+        self._tooltip_y = screen_y + 1
+        self._tooltip_below = True
 
     def _resolve_text_area_buf_pos(
         self, pos: Point, view: Rect,
@@ -6270,40 +6269,40 @@ struct Editor(Copyable, Movable):
         can report the *exact same* rect — the macOS smooth-scroll compositor
         re-blits that rect from the main frame on top of the body overdraw, so
         the painted box and the reported rect must agree cell-for-cell."""
-        if self._minimap_hover_kind == 0:
+        if self._tooltip_kind == 0:
             return None
         var label: String
-        if self._minimap_hover_kind == 1:
+        if self._tooltip_kind == 1:
             label = String("Modified line ") \
-                + String(self._minimap_hover_buf_row + 1)
-        elif self._minimap_hover_kind == 2:
-            if len(self._minimap_hover_word.as_bytes()) > 0:
+                + String(self._tooltip_buf_row + 1)
+        elif self._tooltip_kind == 2:
+            if len(self._tooltip_label.as_bytes()) > 0:
                 label = String("Suspected spelling error: ") \
-                    + self._minimap_hover_word
+                    + self._tooltip_label
             else:
                 label = String("Suspected spelling error on line ") \
-                    + String(self._minimap_hover_buf_row + 1)
-        elif self._minimap_hover_kind == 3 \
-                or self._minimap_hover_kind == 4 \
-                or self._minimap_hover_kind == 5 \
-                or self._minimap_hover_kind == 6:
+                    + String(self._tooltip_buf_row + 1)
+        elif self._tooltip_kind == 3 \
+                or self._tooltip_kind == 4 \
+                or self._tooltip_kind == 5 \
+                or self._tooltip_kind == 6:
             var prefix: String
-            if self._minimap_hover_kind == 3:
+            if self._tooltip_kind == 3:
                 prefix = String("Error: ")
-            elif self._minimap_hover_kind == 4:
+            elif self._tooltip_kind == 4:
                 prefix = String("Warning: ")
-            elif self._minimap_hover_kind == 5:
+            elif self._tooltip_kind == 5:
                 prefix = String("Info: ")
             else:
                 prefix = String("Hint: ")
-            if len(self._minimap_hover_word.as_bytes()) > 0:
-                label = prefix + self._minimap_hover_word
+            if len(self._tooltip_label.as_bytes()) > 0:
+                label = prefix + self._tooltip_label
             else:
                 label = prefix + String("line ") \
-                    + String(self._minimap_hover_buf_row + 1)
-        elif self._minimap_hover_kind == 7:
+                    + String(self._tooltip_buf_row + 1)
+        elif self._tooltip_kind == 7:
             label = String("Bookmark on line ") \
-                + String(self._minimap_hover_buf_row + 1)
+                + String(self._tooltip_buf_row + 1)
         else:
             return None
         # Reserve 2 cells on the right of ``view`` for the drop-shadow
@@ -6317,7 +6316,7 @@ struct Editor(Copyable, Movable):
         var h = size[1]
         if w == 0 or h == 0:
             return None
-        # Two anchor modes, selected by ``_minimap_hover_below``:
+        # Two anchor modes, selected by ``_tooltip_below``:
         #
         # * Text-area hover (below=True): tooltip top-left is the
         #   anchor — the leftmost cell of the underlined span on the
@@ -6330,14 +6329,14 @@ struct Editor(Copyable, Movable):
         #   the cursor toward the text body.
         var bx: Int
         var by: Int
-        if self._minimap_hover_below:
-            bx = self._minimap_hover_x
-            by = self._minimap_hover_y
+        if self._tooltip_below:
+            bx = self._tooltip_x
+            by = self._tooltip_y
             # No room below? Flip above the underline. The underline
             # itself sits at hover_y - 1, so the tooltip's bottom must
             # land at hover_y - 2 (one row of padding above the line).
             if by + h > view.b.y:
-                by = self._minimap_hover_y - 1 - h
+                by = self._tooltip_y - 1 - h
             if by < view.a.y:
                 by = view.a.y
             if bx + w > view.b.x:
@@ -6345,12 +6344,12 @@ struct Editor(Copyable, Movable):
             if bx < view.a.x:
                 bx = view.a.x
         else:
-            bx = self._minimap_hover_x - w
+            bx = self._tooltip_x - w
             if bx < view.a.x:
                 bx = view.a.x
             if bx + w > view.b.x:
                 bx = view.b.x - w
-            by = self._minimap_hover_y - 1
+            by = self._tooltip_y - 1
             if by < view.a.y:
                 by = view.a.y
             if by + h > view.b.y:
@@ -6386,7 +6385,7 @@ struct Editor(Copyable, Movable):
         minimap tooltip is up, which suppresses it). Shared by
         ``paint_hover_popup`` and ``active_overlay_bounds`` — see
         ``_minimap_tooltip_layout`` for why they must agree."""
-        if self._minimap_hover_kind != 0:
+        if self._tooltip_kind != 0:
             return None
         if len(self._hover_result_text.as_bytes()) == 0:
             return None
@@ -6443,7 +6442,7 @@ struct Editor(Copyable, Movable):
         if self._save_notice_row < 0 \
                 or self._save_notice_row >= self.buffer.line_count():
             return None
-        if self._minimap_hover_kind != 0 \
+        if self._tooltip_kind != 0 \
                 or len(self._hover_result_text.as_bytes()) > 0:
             return None
         var line = self.buffer.line(self._save_notice_row).as_bytes()

@@ -590,7 +590,7 @@ def test_editor_active_overlay_bounds_covers_painted_tooltip() raises:
         Point(39, 0), MOUSE_BUTTON_NONE, True, True,
     )
     _ = ed.handle_mouse(hover, view)
-    assert_equal(ed._minimap_hover_kind, 2)
+    assert_equal(ed._tooltip_kind, 2)
     var bounds_opt = ed.active_overlay_bounds(view)
     assert_true(Bool(bounds_opt))
     var bounds = bounds_opt.value()
@@ -682,7 +682,7 @@ def test_editor_long_diagnostic_tooltip_through_window() raises:
         Point(8, 1), MOUSE_BUTTON_NONE, True, True,
     )
     _ = w.handle_mouse_in_body(hover)
-    assert_equal(w.editor._minimap_hover_kind, 3)
+    assert_equal(w.editor._tooltip_kind, 3)
     var canvas = Canvas(64, 14)
     canvas.fill(Rect(0, 0, 64, 14), String(" "), default_attr())
     w.paint(canvas, String("scratch.py"), True, 1)
@@ -715,7 +715,7 @@ def test_editor_long_diagnostic_tooltip_fills_popup_interior() raises:
         Event.mouse_event(Point(7, 0), MOUSE_BUTTON_NONE, True, True),
         view,
     )
-    assert_equal(ed._minimap_hover_kind, 3)
+    assert_equal(ed._tooltip_kind, 3)
     var canvas = Canvas(60, 12)
     canvas.fill(view, String(" "), default_attr())
     ed.paint(canvas, view, False)

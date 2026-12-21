@@ -1705,9 +1705,9 @@ def test_editor_minimap_hover_records_spell_word() raises:
         Point(39, 0), MOUSE_BUTTON_NONE, True, True,
     )
     _ = ed.handle_mouse(hover, view)
-    assert_equal(ed._minimap_hover_kind, 2)
-    assert_equal(ed._minimap_hover_buf_row, 0)
-    assert_equal(ed._minimap_hover_word, String("helo"))
+    assert_equal(ed._tooltip_kind, 2)
+    assert_equal(ed._tooltip_buf_row, 0)
+    assert_equal(ed._tooltip_label, String("helo"))
     # Hover past end-of-line on a clean column — no spell underline
     # there and no minimap mark, so the state must clear. (A column
     # that falls *on* the spell word now keeps the tooltip alive
@@ -1717,8 +1717,8 @@ def test_editor_minimap_hover_records_spell_word() raises:
         Point(30, 0), MOUSE_BUTTON_NONE, True, True,
     )
     _ = ed.handle_mouse(hover_off, view)
-    assert_equal(ed._minimap_hover_kind, 0)
-    assert_equal(ed._minimap_hover_buf_row, -1)
+    assert_equal(ed._tooltip_kind, 0)
+    assert_equal(ed._tooltip_buf_row, -1)
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
@@ -1757,7 +1757,7 @@ def test_editor_text_hover_over_diagnostic_records_kind_and_message() raises:
     editor surface itself, not the minimap) must populate the same
     hover state the minimap-mark hover does so the tooltip can render.
     A warning at columns [3, 7) on row 0 → cursor at (3, 0) is on it;
-    expect kind=4 and the diagnostic's message in ``_minimap_hover_word``."""
+    expect kind=4 and the diagnostic's message in ``_tooltip_label``."""
     var ed = Editor(String("alpha beta gamma"))
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
@@ -1770,10 +1770,10 @@ def test_editor_text_hover_over_diagnostic_records_kind_and_message() raises:
         Point(3, 0), MOUSE_BUTTON_NONE, True, True,
     )
     _ = ed.handle_mouse(hover, view)
-    assert_equal(ed._minimap_hover_kind, 4)
-    assert_equal(ed._minimap_hover_buf_row, 0)
+    assert_equal(ed._tooltip_kind, 4)
+    assert_equal(ed._tooltip_buf_row, 0)
     assert_equal(
-        ed._minimap_hover_word, String("[pyright] unused identifier"),
+        ed._tooltip_label, String("[pyright] unused identifier"),
     )
 
 
@@ -1793,13 +1793,13 @@ def test_editor_text_hover_off_diagnostic_clears_state() raises:
         Event.mouse_event(Point(3, 0), MOUSE_BUTTON_NONE, True, True),
         view,
     )
-    assert_equal(ed._minimap_hover_kind, 3)
+    assert_equal(ed._tooltip_kind, 3)
     # Now hover one cell past the diagnostic's end (col 7 is exclusive).
     _ = ed.handle_mouse(
         Event.mouse_event(Point(8, 0), MOUSE_BUTTON_NONE, True, True),
         view,
     )
-    assert_equal(ed._minimap_hover_kind, 0)
+    assert_equal(ed._tooltip_kind, 0)
 
 
 def test_editor_text_hover_picks_most_severe_diagnostic_on_overlap() raises:
@@ -1827,20 +1827,20 @@ def test_editor_text_hover_picks_most_severe_diagnostic_on_overlap() raises:
         Event.mouse_event(Point(5, 0), MOUSE_BUTTON_NONE, True, True),
         view,
     )
-    assert_equal(ed._minimap_hover_kind, 3)
-    assert_equal(ed._minimap_hover_word, String("[t] err"))
+    assert_equal(ed._tooltip_kind, 3)
+    assert_equal(ed._tooltip_label, String("[t] err"))
     # Cell 4 has hint + warning but not error: warning wins.
     _ = ed.handle_mouse(
         Event.mouse_event(Point(4, 0), MOUSE_BUTTON_NONE, True, True),
         view,
     )
-    assert_equal(ed._minimap_hover_kind, 4)
+    assert_equal(ed._tooltip_kind, 4)
     # Cell 10 has only the hint.
     _ = ed.handle_mouse(
         Event.mouse_event(Point(10, 0), MOUSE_BUTTON_NONE, True, True),
         view,
     )
-    assert_equal(ed._minimap_hover_kind, 6)
+    assert_equal(ed._tooltip_kind, 6)
 
 
 def test_editor_text_hover_over_spell_word_records_word() raises:
@@ -1864,9 +1864,9 @@ def test_editor_text_hover_over_spell_word_records_word() raises:
         Event.mouse_event(Point(4, 0), MOUSE_BUTTON_NONE, True, True),
         view,
     )
-    assert_equal(ed._minimap_hover_kind, 2)
-    assert_equal(ed._minimap_hover_buf_row, 0)
-    assert_equal(ed._minimap_hover_word, String("helo"))
+    assert_equal(ed._tooltip_kind, 2)
+    assert_equal(ed._tooltip_buf_row, 0)
+    assert_equal(ed._tooltip_label, String("helo"))
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
@@ -1886,7 +1886,7 @@ def test_editor_text_hover_past_eol_clears_state() raises:
         Event.mouse_event(Point(20, 0), MOUSE_BUTTON_NONE, True, True),
         view,
     )
-    assert_equal(ed._minimap_hover_kind, 0)
+    assert_equal(ed._tooltip_kind, 0)
 
 
 def test_editor_text_hover_diagnostic_renders_tooltip() raises:
@@ -1906,7 +1906,7 @@ def test_editor_text_hover_diagnostic_renders_tooltip() raises:
         Event.mouse_event(Point(7, 0), MOUSE_BUTTON_NONE, True, True),
         view,
     )
-    assert_equal(ed._minimap_hover_kind, 3)
+    assert_equal(ed._tooltip_kind, 3)
     var canvas = Canvas(60, 5)
     canvas.fill(view, String(" "), default_attr())
     ed.paint(canvas, view, False)
@@ -1944,19 +1944,19 @@ def test_editor_text_hover_anchor_aligns_with_underline_left() raises:
         Event.mouse_event(Point(8, 0), MOUSE_BUTTON_NONE, True, True),
         view,
     )
-    assert_equal(ed._minimap_hover_kind, 3)
-    assert_true(ed._minimap_hover_below)
+    assert_equal(ed._tooltip_kind, 3)
+    assert_true(ed._tooltip_below)
     # Anchor x = leftmost cell of underline (6); y = row directly below
     # the underline (0 + 1 = 1).
-    assert_equal(ed._minimap_hover_x, 6)
-    assert_equal(ed._minimap_hover_y, 1)
+    assert_equal(ed._tooltip_x, 6)
+    assert_equal(ed._tooltip_y, 1)
 
 
 def test_editor_minimap_hover_keeps_above_left_anchor() raises:
     """Minimap-source hovers must keep their original above-left
     anchoring — the new below-the-underline behavior is text-area-only.
     A hover on the right-edge minimap column should leave
-    ``_minimap_hover_below`` at False so paint uses the legacy
+    ``_tooltip_below`` at False so paint uses the legacy
     placement."""
     var words = List[String]()
     words.append(String("hello"))
@@ -1972,11 +1972,11 @@ def test_editor_minimap_hover_keeps_above_left_anchor() raises:
         Event.mouse_event(Point(39, 0), MOUSE_BUTTON_NONE, True, True),
         view,
     )
-    assert_equal(ed._minimap_hover_kind, 2)
-    assert_false(ed._minimap_hover_below)
+    assert_equal(ed._tooltip_kind, 2)
+    assert_false(ed._tooltip_below)
     # Minimap path stores cursor pos verbatim.
-    assert_equal(ed._minimap_hover_x, 39)
-    assert_equal(ed._minimap_hover_y, 0)
+    assert_equal(ed._tooltip_x, 39)
+    assert_equal(ed._tooltip_y, 0)
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
