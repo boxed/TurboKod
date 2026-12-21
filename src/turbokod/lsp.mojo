@@ -579,9 +579,9 @@ struct LspProcess(Copyable, Movable):
         of getting smeared across several 50 ms editor ticks. None return
         means no full message is framed yet — call again later.
 
-        Scratch buffer is 64 KB to match the typical pipe-buffer size on
-        macOS / Linux — a single ``read(2)`` drains a fully-buffered
-        pipe in one shot, instead of needing 16 syscalls.
+        Each ``read(2)`` asks for up to 64 KB, straight into
+        ``_read_buffer``'s spare capacity, to match the typical pipe-buffer
+        size on macOS / Linux — one call drains a fully-buffered pipe.
         """
         # Drain anything already in the buffer first.
         var prefab = self._extract_one_message()
