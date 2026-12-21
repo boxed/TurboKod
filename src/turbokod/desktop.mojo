@@ -20472,8 +20472,9 @@ struct Desktop(Movable):
         window and, if it returned a request, open ``spell_menu``
         anchored at the misspelled word's screen position.
 
-        The anchor is approximate: we don't account for tabs, wide
-        characters, or the gutter widths — ``AnchoredMenu._rect`` clamps
+        The anchor is approximate: it doesn't account for the gutter width
+        (tabs and wide glyphs are counted, through the row's byte→cell map
+        below) — ``AnchoredMenu._rect`` clamps
         to the screen bounds and flips above the cursor row when
         there isn't enough space below, so a few cells of slop is
         cosmetic, not a correctness issue."""
