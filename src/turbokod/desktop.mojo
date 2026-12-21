@@ -10695,7 +10695,7 @@ struct Desktop(Movable):
         """What the dialog window shows: the bottom open declarative
         dialog's name. Empty while there's none, or outside the Turbo Vision
         look in the native app. (The git view has a window of its own,
-        ``git_window``.)"""
+        ``git_window_open``.)"""
         if not self.dialogs_windowed():
             return String("")
         var surfaces = self.ui_surfaces()
@@ -10780,7 +10780,7 @@ struct Desktop(Movable):
         frontends), so it owns the screen and the input."""
         return self.local_changes.active and not self.git_windowed()
 
-    def git_window(self) -> Bool:
+    def git_window_open(self) -> Bool:
         """The Turbo Vision look's git window is up."""
         return self.local_changes.active and self.dialogs_windowed()
 
@@ -11962,7 +11962,7 @@ struct Desktop(Movable):
             self.handle_settings_event(ev, screen)
         elif self._git_window_owns_input():
             # The native looks' git windows take their chords themselves.
-            if self.git_window():
+            if self.git_window_open():
                 try:
                     var git_screen = self._git_screen
                     self.handle_git_window_event(ev, git_screen)

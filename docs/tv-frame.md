@@ -101,7 +101,7 @@ in [floating-panels.md](floating-panels.md#the-windows-frame-per-look).
 ## Dialog windows
 
 The git view gets a non-modal window of its own (`TVGitWindow`, a `.git`
-`CellView`: `Desktop.git_window`, `paint_git_window`,
+`CellView`: `Desktop.git_window_open`, `paint_git_window`,
 `handle_git_window_event`, `tk_desktop_surface_*` with `HOST_SURFACE_GIT`),
 not the dialog window below; see
 the git view section of [native-ui.md](native-ui.md).

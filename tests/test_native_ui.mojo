@@ -535,7 +535,7 @@ def test_git_view_is_its_own_cell_window_in_the_turbo_vision_look() raises:
     var d = _native_desktop(String("x\n"))
     d.config.native_ui = False
     d.local_changes.open(root)
-    assert_true(d.git_window())
+    assert_true(d.git_window_open())
     assert_false(d.native_git_active())
     assert_equal(d.dialog_window(), String(""))
     # The workspace is live behind it.
@@ -545,7 +545,7 @@ def test_git_view_is_its_own_cell_window_in_the_turbo_vision_look() raises:
     canvas.clear(default_attr())
     d.paint_git_window(canvas, _SCREEN)
     d.handle_git_window_event(Event.key_event(KEY_ESC), _SCREEN)
-    assert_false(d.git_window())
+    assert_false(d.git_window_open())
     d.local_changes.release()
 
 

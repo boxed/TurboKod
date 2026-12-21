@@ -1867,13 +1867,13 @@ def tk_desktop_dialog_window(
 
 @export
 def tk_desktop_git_window(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
-    """The Turbo Vision look's git window (``Desktop.git_window``) as JSON
+    """The Turbo Vision look's git window (``Desktop.git_window_open``) as JSON
     ``{"title"}``; nothing (0) while it isn't up. Same buffer contract as
     ``tk_desktop_native_dialog``."""
     if h == 0:
         return 0
     ref d = _desk(h)[]
-    if not d.git_window():
+    if not d.git_window_open():
         return 0
     var o = json_object()
     o.put(String("title"), json_str(d.git_window_title()))
