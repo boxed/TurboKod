@@ -1,9 +1,10 @@
-"""Per-window tab strip rendered above the status bar.
+"""A tab strip: one tab per open window above the status bar, or one per
+project on the top row (``Desktop._paint_project_tab_bar``).
 
-One tab per open window in display order; the focused window's tab is
-reverse-video so it stands out at a glance. A left-button click on a
-tab returns its window index so the host can promote that window to
-the top of the z-order.
+Tabs are in display order; the focused one is reverse-video so it stands
+out at a glance. A left-button click on a tab returns the tab's index so
+the host can act on it (promote that window to the top of the z-order,
+show that project).
 
 When the tabs don't fit, the strip scrolls: the focused tab is scrolled
 into view whenever focus moves (or the tab list or the width changes),
@@ -33,13 +34,13 @@ comptime _WHEEL_COLS = 3
 
 @fieldwise_init
 struct TabBarItem(ImplicitlyCopyable, Movable):
-    """One painted tab. ``window_idx`` is the caller-supplied index
-    routed back through ``hit_test`` on click — typically the window
-    manager's array index, but we don't care what it represents.
+    """One painted tab. ``index`` is the caller-supplied index
+    routed back through ``hit_test`` on click — the window manager's
+    array index or a project tab's, we don't care what it represents.
     ``dirty`` recolors the background to flag uncommitted changes —
     matches the ``*`` marker convention used on window borders."""
     var label: String
-    var window_idx: Int
+    var index: Int
     var dirty: Bool
 
 
@@ -47,7 +48,7 @@ struct TabBarItem(ImplicitlyCopyable, Movable):
 struct _TabHit(ImplicitlyCopyable, Movable):
     var a_x: Int
     var b_x: Int
-    var window_idx: Int
+    var index: Int
 
 
 struct TabBar(Movable):
@@ -82,10 +83,10 @@ struct TabBar(Movable):
         mut canvas: Canvas,
         rect: Rect,
         items: List[TabBarItem],
-        active_idx: Int,
+        active_index: Int,
     ):
         """Paint ``items`` across ``rect`` (typically a single row).
-        ``active_idx`` is the window index of the focused tab (or -1
+        ``active_index`` is the index of the focused tab (or -1
         for none). Pass an empty rect to paint nothing — the host
         decides when the bar is visible."""
         self._hits = List[_TabHit]()
@@ -117,14 +118,14 @@ struct TabBar(Movable):
             self._widths.append(w)
             total += w
             labels.append(label^)
-            if items[i].window_idx == active_idx:
+            if items[i].index == active_index:
                 active_pos = i
         self._avail = avail
         self._max_scroll = total - avail if total > avail else 0
-        if active_idx != self._last_active \
+        if active_index != self._last_active \
                 or len(items) != self._last_count \
                 or avail != self._last_avail:
-            self._last_active = active_idx
+            self._last_active = active_index
             self._last_count = len(items)
             self._last_avail = avail
             if active_pos >= 0:
@@ -139,7 +140,7 @@ struct TabBar(Movable):
             if x >= right:
                 break
             var attr: Attr
-            if items[i].window_idx == active_idx:
+            if items[i].index == active_index:
                 attr = active_attr
                 if items[i].dirty:
                     attr = attr.with_bg(GREEN)
@@ -150,7 +151,7 @@ struct TabBar(Movable):
             _ = row.put_text(canvas, Point(x, y), labels[i], attr)
             # Record only the cells the tab actually painted.
             self._hits.append(_TabHit(
-                max(x, left), min(end, right), items[i].window_idx,
+                max(x, left), min(end, right), items[i].index,
             ))
         if self.scroll > 0:
             _ = painter.put_text(canvas, Point(rect.a.x, y), String("◄"), bg)
@@ -199,7 +200,7 @@ struct TabBar(Movable):
                 i -= 1
 
     def hit_test(self, pos: Point, rect: Rect) -> Int:
-        """Return the window index at ``pos``, or -1 if no tab was hit."""
+        """Return the index of the tab at ``pos``, or -1 if no tab was hit."""
         if rect.width() <= 0 or rect.height() <= 0:
             return -1
         if pos.y < rect.a.y or pos.y >= rect.b.y:
@@ -207,11 +208,11 @@ struct TabBar(Movable):
         for i in range(len(self._hits)):
             var h = self._hits[i]
             if h.a_x <= pos.x and pos.x < h.b_x:
-                return h.window_idx
+                return h.index
         return -1
 
     def handle_mouse(mut self, event: Event, rect: Rect) -> Int:
-        """Match-on-press click routing. Returns the clicked window
+        """Match-on-press click routing. Returns the clicked tab's
         index, ``TAB_BAR_CONSUMED`` for the bar's own scrolling (an
         arrow, a wheel turn over it), or -1 when the event missed."""
         if event.kind != EVENT_MOUSE:
