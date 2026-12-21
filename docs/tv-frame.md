@@ -31,7 +31,7 @@ never set `host_owns_menu`, which `Desktop.tv_frame()` requires.
 - The in-grid tab bar is always on (it's the only way to switch windows),
   directly over the status bar, and like it outside the frame. The row above
   it is the frame's bottom border, painted by `_paint_frame_bottom`; the file
-  tree stops above that (`FileTree.bottom`). `_frame_rows` gates all of it on a screen tall enough.
+  tree stops above that (`FileTree.bottom`). `_has_frame_bottom` gates all of it on a screen tall enough.
 - When the tabs don't fit, the bar scrolls (`TabBar.scroll`): the focused tab
   is scrolled into view whenever focus moves, a tab opens or closes, or the
   bar's width changes; the wheel scrolls it by hand (a trackpad swipe over it

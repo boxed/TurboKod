@@ -3005,7 +3005,7 @@ struct Desktop(Movable):
         tab bar adds another when the View toggle is on, but only
         if the screen is tall enough to host both rows above the
         menu bar."""
-        if self._frame_rows(screen):
+        if self._has_frame_bottom(screen):
             return 3
         if self.config.tab_bar and not self.host_tabs() \
                 and screen.b.y - 2 >= 1:
@@ -3969,7 +3969,7 @@ struct Desktop(Movable):
         tab per open window. Empty when the View toggle is off."""
         # The tabbed Turbo Vision look switches windows only here, so the
         # bar is always on; it sits below the frame, over the status bar.
-        if self._frame_rows(screen):
+        if self._has_frame_bottom(screen):
             return Rect(0, screen.b.y - 2, screen.b.x, screen.b.y - 1)
         if not self.config.tab_bar or self.host_tabs():
             return Rect.empty()
@@ -6408,7 +6408,7 @@ struct Desktop(Movable):
         # under a host-owned menu the panel starts at the top edge so it
         # doesn't show a blank row above its title.
         self.file_tree.top = 0 if self.host_owns_menu else 1
-        self.file_tree.bottom = 3 if self._frame_rows(screen) else 1
+        self.file_tree.bottom = 3 if self._has_frame_bottom(screen) else 1
         # Sync which files carry uncommitted changes so the tree can
         # tint their rows with the tab bar's dirty colors.
         # (`set_modified_paths` only stores — and bumps the tree's version —
@@ -6441,7 +6441,7 @@ struct Desktop(Movable):
             if not self.host_owns_menu:
                 self.menu_bar.paint(canvas, screen)
             self._paint_tab_bar(canvas, screen)
-            if self._frame_rows(screen):
+            if self._has_frame_bottom(screen):
                 self._paint_frame_bottom(canvas, screen)
             self.status_bar.paint(canvas, screen)
             # Non-modal install-progress popup. Sits between the workspace
@@ -10529,7 +10529,7 @@ struct Desktop(Movable):
         return self.host_owns_menu and not self.native_ui() \
             and not self.platinum_ui()
 
-    def _frame_rows(self, screen: Rect) -> Bool:
+    def _has_frame_bottom(self, screen: Rect) -> Bool:
         """``tv_frame`` on a screen with room for the frame's bottom border
         over the tab bar and the status bar."""
         return self.tv_frame() and screen.b.y >= 6
@@ -10599,7 +10599,7 @@ struct Desktop(Movable):
         if cols < 12 or rows < 4:
             return
         # The Desktop's grid: one cell in at the sides, below the title.
-        var tabs = self._frame_rows(Rect(0, 0, cols - 2, rows - 1))
+        var tabs = self._has_frame_bottom(Rect(0, 0, cols - 2, rows - 1))
         var below = 2 if tabs else 1
         var border = self._frame_attr()
         var painter = Painter(outer)
