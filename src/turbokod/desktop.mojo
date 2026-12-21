@@ -20459,8 +20459,7 @@ struct Desktop(Movable):
 
         Returns an empty list when no scope has been fetched (the
         program isn't paused or hasn't reached a stop yet) — the
-        dialog renders ``(no locals — not paused at this BP)`` in
-        that case."""
+        dialog then leaves its Locals section out."""
         var out = List[String]()
         for i in range(len(self._dap_locals_cache)):
             var v = self._dap_locals_cache[i]
