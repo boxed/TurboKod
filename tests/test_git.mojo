@@ -49,7 +49,7 @@ from turbokod.local_changes import (
     _OVERLAY_MERGE_CHOICE, _OVERLAY_NONE, _OVERLAY_REMOTE_PICK,
     _OVERLAY_OUTPUT, _OVERLAY_STATUS,
     _PANE_BRANCHES, _PANE_COMMITS, _PANE_FILES, _PANE_RIGHT_STAGED,
-    _PANE_RIGHT_INFO, _PANE_RIGHT_UNSTAGED, _LINE_ADD, _LINE_REM
+    _PANE_RIGHT_INFO, _PANE_RIGHT_UNSTAGED, _LINE_ADD, _LINE_INFO, _LINE_REM
 )
 from turbokod.git_output import (
     GIT_OUT_BRANCH_DELETE, GIT_OUT_CHECKOUT, GIT_OUT_COMMIT, GIT_OUT_MERGE,
@@ -5737,7 +5737,7 @@ def test_commit_info_file_summary_rows_point_at_their_diff() raises:
     var starts = List[Int]()
     var summary = 0
     for i in range(len(lc.info.lines)):
-        if Int(lc.info.kind[i]) == 2 and len(lc.info.file_path[i].as_bytes()) > 0:
+        if lc.info.kind[i] == _LINE_INFO and len(lc.info.file_path[i].as_bytes()) > 0:
             summary += 1
             starts.append(lc.info.file_line[i])
             assert_true(lc.info.file_line[i] > i)
@@ -5770,7 +5770,7 @@ def test_commit_info_leaves_out_huge_diffs_until_asked() raises:
     assert_true(len(lc.info.lines) < 100)
     var small_laid_out = False
     for i in range(len(lc.info.lines)):
-        if Int(lc.info.kind[i]) == 4 and lc.info.lines[i] == String("b"):
+        if lc.info.kind[i] == _LINE_ADD and lc.info.lines[i] == String("b"):
             small_laid_out = True
     assert_true(small_laid_out)
     assert_false(lc._expand_commit_diff(lc._collapsed_rows[0] + 1))
