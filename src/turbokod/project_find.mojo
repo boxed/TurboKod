@@ -114,13 +114,15 @@ struct ProjectFind(Movable):
     # whole picture.
     var _truncated: Bool
     # Output flag, set when the user asks to dock the current result set
-    # into the persistent Find Results pane (via the title-bar ``[ Panel ]``
-    # button or Cmd+Enter). The host polls it the same frame it polls
+    # into the persistent Find Results pane (the picker's Send to Panel
+    # button, ``picker_action("send_to_panel")``). The host polls it the
+    # same frame it polls
     # ``submitted``, hands ``matches`` / ``query`` / ``root`` to the pane,
     # and closes the dialog. ``matches`` is left intact for the handoff.
     var panel_requested: Bool
     # Replace-mode output flag: set when the user fires Replace All (the
-    # title-bar ``[ Replace All ]`` button or Cmd+Enter). The host polls it
+    # picker's Replace All button, ``picker_action("replace_all")``). The
+    # host polls it
     # the same frame it polls ``submitted`` / ``panel_requested``, runs
     # ``replace_in_project`` over ``query`` → ``replace``, and closes the
     # dialog. Mutually exclusive with ``panel_requested`` (that's find-mode

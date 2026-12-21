@@ -2052,7 +2052,7 @@ struct Desktop(Movable):
     # pane owns its child process; there's no separate session slot.
     var test_pane: TestPane
     # Persistent Find-in-Project results, docked alongside the test pane.
-    # Populated from the Cmd+Shift+F modal's ``[ Panel ]`` action; hidden
+    # Populated from Find in Project's Send to Panel button; hidden
     # until the user sends a result set to it.
     var find_results_pane: FindResultsPane
     # The repository's tasks (its worktrees) and what each is doing; see

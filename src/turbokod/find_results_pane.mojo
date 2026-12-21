@@ -2,7 +2,7 @@
 Find-in-Project results.
 
 The Cmd+Shift+F modal (``ProjectFind``) is the live-search entry point;
-when the user clicks its ``[ Panel ]`` button (or hits Cmd+Enter) the host
+when the user clicks its Send to Panel button the host
 hands the current result set to this pane so they can keep it open and
 triage it while working — the modal closes, the hits live on.
 
@@ -15,8 +15,8 @@ each in its own editor window.
 
 It wraps a ``PanelDock`` for chrome (title row, min/max/close,
 resize) exactly like the debug / test panes, so the docking + floating
-layout machinery treats it as just another tool pane. Row rendering reuses
-``project_find.paint_match_row`` so the list looks identical to the modal's.
+layout machinery treats it as just another tool pane. Rows are painted by
+``project_find.paint_match_row``.
 
 In the macOS-style and Mac OS 9 looks the body is the host's own list
 instead (``HOST_UI``): ``ui`` describes it as the Find in Project picker's
