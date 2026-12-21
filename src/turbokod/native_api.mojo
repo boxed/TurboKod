@@ -2851,7 +2851,7 @@ def _git_state_json(mut d: Desktop) -> String:
     ov.put(String("remotes"), json_string_array(g._remotes))
     ov.put(String("remote_sel"), json_int(g._remote_sel))
     ov.put(String("prefix"), json_str(g.native_typed_prefix()))
-    ov.put(String("into_main"), json_bool(g.native_merge_into_main()))
+    ov.put(String("into_main"), json_bool(g.native_merge_branch_is_main()))
     o.put(String("overlay"), ov)
     return encode_json(o)
 

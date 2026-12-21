@@ -1850,7 +1850,7 @@ struct LocalChanges(Movable):
     # choice box can describe the direction it will actually take
     # without spawning git every frame; ``_confirm_merge_rebase``
     # decides for real.
-    var _merge_target_is_main: Bool
+    var _merge_branch_is_main: Bool
     # Which side the last rebase rewrote — only used to name the branch
     # that moved in the success flash.
     var _rebase_rewrote_current: Bool
@@ -1981,7 +1981,7 @@ struct LocalChanges(Movable):
         self._rebase_onto = String("")
         self._rebase_log = String("")
         self._rebase_noisy = False
-        self._merge_target_is_main = False
+        self._merge_branch_is_main = False
         self._rebase_rewrote_current = False
         self._discard_diff_idx = -1
         self._discard_pair_idx = -1
@@ -3237,10 +3237,10 @@ struct LocalChanges(Movable):
         whole reason someone would pick this answer by mistake, so it
         follows the real direction rather than describing one of them."""
         var key_attr = Attr(LIGHT_RED, body.bg)
-        var target = self._git_merge_branch.copy()
+        var selected = self._git_merge_branch.copy()
         var current = self._current_branch_name()
         # Selected is the main line → we rewrite *current* onto it.
-        var moves_current = self._merge_target_is_main
+        var moves_current = self._merge_branch_is_main
         var last_row = by + box_h - 2      # the hint row; body stops above it
         var y = by + 1
         _ = body_p.put_text(canvas, Point(bx + 2, y), self.overlay_message, body)
@@ -3268,11 +3268,11 @@ struct LocalChanges(Movable):
             y += 1
         if y < last_row:
             # Whichever branch this names is the one whose commits get
-            # new SHAs. It used to say "replays <current> onto <target>"
+            # new SHAs. It used to say "replays <current> onto <selected>"
             # unconditionally, which is backwards for the three-command
             # shape and was the sentence most likely to be trusted.
-            var replayed = current if moves_current else target
-            var base = target if moves_current else current
+            var replayed = current if moves_current else selected
+            var base = selected if moves_current else current
             _ = body_p.put_text(
                 canvas, Point(bx + 6, y),
                 String("replays ") + replayed + String(" onto ") + base
@@ -5219,11 +5219,11 @@ struct LocalChanges(Movable):
         if self._refuse_if_git_busy():
             return False
         self._git_merge_branch = br.name.copy()
-        # Whether the straight-history answer is even on the table, so
-        # the choice box can say so without spawning git every frame.
-        # ``_confirm_merge_rebase`` does its own check — this one only
-        # decides what the user is shown.
-        self._merge_target_is_main = br.name == main_line_branch(self.root)
+        # Whether the selected branch is the main line, so the choice box
+        # can name the branch the straight-history answer rewrites without
+        # spawning git every frame. ``_confirm_merge_rebase`` does its own
+        # check — this one only decides what the user is shown.
+        self._merge_branch_is_main = br.name == main_line_branch(self.root)
         return True
 
     def _run_rebase(mut self):
@@ -6397,8 +6397,8 @@ struct LocalChanges(Movable):
             return String("")
         return self._remote_delete_prefix()
 
-    def native_merge_into_main(self) -> Bool:
-        return self._merge_target_is_main
+    def native_merge_branch_is_main(self) -> Bool:
+        return self._merge_branch_is_main
 
     def native_panels(
         mut self, mut registry: GrammarRegistry, bounds: Rect,
