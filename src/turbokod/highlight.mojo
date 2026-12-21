@@ -2056,7 +2056,7 @@ def _highlight_generic_line(
     state so block comments can span multiple lines without us having
     to re-scan from the top of the buffer.
 
-    The match order mirrors the existing Mojo/Python tokenizer: block
+    The match order: block
     comment continuation first, then per-character: line comment,
     block-comment open, string, identifier/keyword, number, operator
     run. Unknown bytes are skipped silently (i.e. left uncolored), so
@@ -2126,7 +2126,7 @@ def _highlight_generic_line(
 
         # String literal. ``quote_bytes`` lists every byte that opens/closes a
         # string. Backslash escapes consume the next byte. Unterminated
-        # strings color to end-of-line — same fallback as Mojo/Python.
+        # strings color to end-of-line.
         var is_quote = False
         for q in range(len(quote_bytes)):
             if c == quote_bytes[q]:

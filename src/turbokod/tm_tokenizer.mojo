@@ -1193,7 +1193,8 @@ def _scope_attr_bytes(scope: Span[UInt8, _]) -> Optional[Attr]:
     """Map a single TextMate scope to an Attr by prefix. Compares
     against static literals, so no per-call ``String`` is built.
 
-    The list mirrors what the existing Mojo/Python tokenizer paints,
+    The list maps scopes onto the token roles the generic tokenizer
+    (``highlight._highlight_generic_line``) paints,
     plus a few TextMate-isms. Order matters only when one prefix is
     a prefix of another (e.g. ``keyword.operator`` before
     ``keyword`` would matter — listed first here).
