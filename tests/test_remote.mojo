@@ -6,6 +6,7 @@ from std.ffi import external_call
 from std.sys import size_of
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
 
+from turbokod.colors import PANE_BG
 from turbokod.desktop import Desktop
 from turbokod.file_io import delete_path, join_path, parent_path, read_file, stat_file, write_file
 from turbokod.geometry import Rect
@@ -142,7 +143,7 @@ def test_theme_sends_the_ansi_colors_and_pane_defaults() raises:
     assert_equal(ansi.array_len(), 16)
     ref p = _desk(h)[].active_theme.palette
     assert_equal(ansi.array_at(1).as_int(), Int(p[1]))
-    assert_equal(json_get_int(r, String("pane_bg"), -1), Int(p[25]))
+    assert_equal(json_get_int(r, String("pane_bg"), -1), Int(p[Int(PANE_BG)]))
     assert_equal(json_get_string(r, String("name")), _desk(h)[].active_theme.name)
     var palette = r.object_get(String("palette")).value().copy()
     assert_equal(palette.array_len(), 256)
