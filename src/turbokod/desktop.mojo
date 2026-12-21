@@ -14842,7 +14842,7 @@ struct Desktop(Movable):
         var tabs = self.project_tab_list()
         if idx < 0 or idx >= len(tabs) or tabs[idx].current:
             return
-        registry_at(self.task_registry)[].request(TaskOp.show, tabs[idx].show)
+        registry_at(self.task_registry)[].request(TaskOp.show, tabs[idx].show_path)
 
     def _paint_project_tab_bar(mut self, mut canvas: Canvas, screen: Rect):
         if not self._project_tab_row():

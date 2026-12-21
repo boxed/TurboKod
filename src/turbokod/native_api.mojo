@@ -315,7 +315,7 @@ def tk_desktop_project_tabs(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     for i in range(len(list)):
         var t = json_object()
         t.put(String("title"), json_str(list[i].title))
-        t.put(String("path"), json_str(list[i].show))
+        t.put(String("path"), json_str(list[i].show_path))
         t.put(String("dirty"), json_bool(list[i].attention))
         t.put(String("key"), json_str(list[i].key))
         tabs.append(t)

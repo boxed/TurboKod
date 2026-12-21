@@ -27,7 +27,7 @@ struct ProjectTab(Copyable, Movable):
     """What the tab stands for: the repository's main checkout, the
     project, or ``#<owner>`` for a window with no project."""
     var title: String
-    var show: String
+    var show_path: String
     """The ``show`` request's path for a click: the member last in
     front (its project, or ``#<owner>``)."""
     var attention: Bool
@@ -92,10 +92,10 @@ def project_tabs(summaries: List[TaskSummary], own: Int) -> List[ProjectTab]:
             tabs[at].attention = True
         if s.owner == own:
             tabs[at].current = True
-            tabs[at].show = _show_path(s)
+            tabs[at].show_path = _show_path(s)
             tabs[at]._seq = s.focus_seq
         elif not tabs[at].current and s.focus_seq > tabs[at]._seq:
-            tabs[at].show = _show_path(s)
+            tabs[at].show_path = _show_path(s)
             tabs[at]._seq = s.focus_seq
     # Titles: the repository's (or project's) folder, then the task on
     # show when it isn't the main checkout; a window with no project goes
@@ -128,10 +128,10 @@ def project_tabs(summaries: List[TaskSummary], own: Int) -> List[ProjectTab]:
                 tabs[j].title = tabs[j].title + String(" (") + parent \
                     + String(")")
         if not tabs[j].key.startswith(NO_PROJECT_PREFIX) \
-                and tabs[j].show != tabs[j].key \
-                and len(tabs[j].show.as_bytes()) > 0:
+                and tabs[j].show_path != tabs[j].key \
+                and len(tabs[j].show_path.as_bytes()) > 0:
             tabs[j].title = tabs[j].title + String(" · ") \
-                + basename(tabs[j].show)
+                + basename(tabs[j].show_path)
     return tabs^
 
 
