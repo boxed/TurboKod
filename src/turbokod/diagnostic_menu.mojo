@@ -23,8 +23,8 @@ comptime DIAG_MENU_ACTION_NONE      = 0
 comptime DIAG_MENU_ACTION_COPY      = 1
 
 
-comptime NATIVE_FIX_BASE = 100
-"""Action codes of the quick-fix rows: ``NATIVE_FIX_BASE + i`` picks the
+comptime DIAG_MENU_ACTION_FIX_BASE = 100
+"""Action codes of the quick-fix rows: ``DIAG_MENU_ACTION_FIX_BASE + i`` picks the
 ``i``-th fix."""
 
 
@@ -55,13 +55,13 @@ def diagnostic_menu_items(
     fix_titles: List[String], loading_fixes: Bool,
 ) -> List[NativeMenuItem]:
     """The menu's rows, top to bottom: one per quick fix (answering
-    ``NATIVE_FIX_BASE + index``), a disabled ``Loading fixes…`` while the
+    ``DIAG_MENU_ACTION_FIX_BASE + index``), a disabled ``Loading fixes…`` while the
     code-action request is in flight, and ``Copy message`` last. The
     first pickable row is selected — the first fix once any arrived,
     since that's why the user opened the menu."""
     var out = List[NativeMenuItem]()
     for i in range(len(fix_titles)):
-        out.append(NativeMenuItem(fix_titles[i], NATIVE_FIX_BASE + i, True))
+        out.append(NativeMenuItem(fix_titles[i], DIAG_MENU_ACTION_FIX_BASE + i, True))
     if loading_fixes:
         out.append(NativeMenuItem(_LABEL_LOADING, DIAG_MENU_ACTION_NONE, False))
     out.append(NativeMenuItem(_LABEL_COPY, DIAG_MENU_ACTION_COPY, True))

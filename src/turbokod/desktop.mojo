@@ -94,7 +94,7 @@ from .test_gutter_menu import (
     TEST_ACTION_DEBUG, TEST_ACTION_RUN, test_menu_items,
 )
 from .diagnostic_menu import (
-    DIAG_MENU_ACTION_COPY, NATIVE_FIX_BASE, diagnostic_menu_items,
+    DIAG_MENU_ACTION_COPY, DIAG_MENU_ACTION_FIX_BASE, diagnostic_menu_items,
 )
 from .context_menu import (
     CTX_MENU_ACTION_CALLEES, CTX_MENU_ACTION_CALLERS,
@@ -1661,7 +1661,7 @@ struct Desktop(Movable):
     var _diag_menu_editor_idx: Int
     # Code-action list parked alongside the open diagnostic menu so the
     # submit handler can find the chosen action's edits by its fix row's
-    # index (``NATIVE_FIX_BASE + i``), one row per entry.
+    # index (``DIAG_MENU_ACTION_FIX_BASE + i``), one row per entry.
     var _diag_menu_actions: List[CodeAction]
     # Right-click symbol-actions popup (Rename / Definition / References)
     # and the click context it was opened with, mirroring the diagnostic
@@ -18877,8 +18877,8 @@ struct Desktop(Movable):
             clipboard_copy(msg)
             self._say(String("Copied diagnostic message"))
             return
-        if act >= NATIVE_FIX_BASE:
-            var fix_idx = act - NATIVE_FIX_BASE
+        if act >= DIAG_MENU_ACTION_FIX_BASE:
+            var fix_idx = act - DIAG_MENU_ACTION_FIX_BASE
             if fix_idx >= len(actions):
                 return
             if editor_idx < 0 or editor_idx >= len(self.windows.windows):
