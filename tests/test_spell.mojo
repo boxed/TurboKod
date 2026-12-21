@@ -68,7 +68,7 @@ def test_speller_strips_common_suffixes() raises:
     assert_true(s.check_word(String("dishes")))  # plural -es
     assert_true(s.check_word(String("walked")))  # past tense
     assert_true(s.check_word(String("walking"))) # gerund
-    assert_true(s.check_word(String("loved")))   # foo+d
+    assert_true(s.check_word(String("loved")))   # love + d
     assert_true(s.check_word(String("loving")))  # drop-e + ing
     assert_false(s.check_word(String("foob")))
 
