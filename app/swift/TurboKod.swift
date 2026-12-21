@@ -14279,7 +14279,7 @@ final class PText: PNode {
         browse?.needsDisplay = true
     }
 
-    func setFocused(_ on: Bool) { needsDisplay = true }
+    func focusChanged() { needsDisplay = true }
 
     override func activeChanged() { field.textColor = live ? .black : Platinum.disabled }
 
@@ -16524,11 +16524,11 @@ final class PlatinumDialog: NSObject, DeclarativeSurface, NSTextFieldDelegate {
     }
 
     func controlTextDidBeginEditing(_ obj: Notification) {
-        ((obj.object as? NSView)?.superview as? PText)?.setFocused(true)
+        ((obj.object as? NSView)?.superview as? PText)?.focusChanged()
     }
 
     func controlTextDidEndEditing(_ obj: Notification) {
-        ((obj.object as? NSView)?.superview as? PText)?.setFocused(false)
+        ((obj.object as? NSView)?.superview as? PText)?.focusChanged()
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy sel: Selector) -> Bool {
