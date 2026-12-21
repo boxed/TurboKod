@@ -63,8 +63,8 @@ enum DapState(ImplicitlyCopyable, Equatable, Writable):
     """Got ``initialized`` event, sent ``setBreakpoints`` +
     ``configurationDone``, waiting for that response."""
     case running
-    """Configuration done — the debuggee is running. ``is_stopped`` flips
-    true while a ``stopped`` event is unacknowledged."""
+    """Configuration done — the debuggee is running. ``is_stopped`` is
+    true from a ``stopped`` event until the next ``continued`` one."""
     case terminated
     """Adapter signaled session end."""
     case failed
