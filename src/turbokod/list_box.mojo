@@ -446,7 +446,7 @@ struct ListBox(Copyable, Movable):
         """Paint the labels of rows ``scroll``, ``scroll + 1``, … (what
         ``prepare`` returned as first). All drawing is clipped to
         ``bounds``. When the items don't fit, a scroll bar takes the
-        right column and the rows the rest."""
+        right ``canvas.scroll_bar_cells`` columns and the rows the rest."""
         var painter = Painter(bounds)
         painter.fill(canvas, bounds, String(" "), body_attr)
         if bounds.height() <= 0:

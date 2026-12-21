@@ -359,7 +359,7 @@ struct ScrollBarArea(Copyable, Movable):
     @staticmethod
     def overflows(area: Rect, total: Int) -> Bool:
         """Whether ``paint`` will draw a bar over ``area`` — so the view
-        can lay its rows out one column narrower."""
+        can lay its rows out ``canvas.scroll_bar_cells`` columns narrower."""
         return area.height() >= 3 and total > area.height()
 
     def paint(
