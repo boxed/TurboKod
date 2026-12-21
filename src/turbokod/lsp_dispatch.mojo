@@ -6407,7 +6407,8 @@ def _parse_document_links(v: JsonValue) -> List[TextEditEntry]:
     ``documentLink/resolve``, and an underlined range that does nothing on
     click is worse than no underline. The resolve path uses
     ``_parse_document_links_full`` instead, which keeps them as fillable
-    slots, and re-publishes through this same filter once the targets land.
+    slots, and ``_publish_document_links`` applies the same filter each
+    time it re-publishes.
     """
     var parsed = _parse_document_links_full(v)
     var out = List[TextEditEntry]()
