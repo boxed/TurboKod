@@ -17856,25 +17856,26 @@ struct Desktop(Movable):
         """Resolve the picker's selected entry through the LSP's
         workspace symbol index.
 
-        Two-step flow: step one is the rg-derived name list, step two
+        Two-step flow: step one is the name list (from the identifier
+        index, or ``rg`` while it is cold), step two
         is the LSP's location chooser. Which step we're in is decided
         by ``find_symbol.is_choosing()``.
 
         Step one (name pick) sends ``workspace/symbol(name)`` on
         *every* ready LSP — a multi-language project (Python + Elm,
         say) typically has one definition per language, and asking
-        only the LSP that owns the rg hit would silently drop the
+        only the LSP that owns the textual hit would silently drop the
         other language's match. Responses stream back through the
         tick loop into ``_find_symbol_collected``; once every
-        pending LSP has reported, the resolver picks 0 → rg hit
+        pending LSP has reported, the resolver picks 0 → textual-hit
         fallback, 1 → direct jump, ≥2 → chooser.
 
         Step two (chooser pick) takes the selected location and jumps
         directly — no further LSP roundtrip, since the workspace
         symbol entry already carries the definition site.
 
-        Every error path falls back to the rg hit so the user always
-        lands somewhere useful.
+        Every error path falls back to the textual hit, when it verified,
+        so the user lands somewhere useful.
         """
         if not self.find_symbol.active:
             return
@@ -18054,9 +18055,9 @@ struct Desktop(Movable):
 
         Three outcomes:
         - **0 items**: no server returned a definition under the
-          exact name. Fall back to the rg textual hit so the user
-          still lands inside source — same fallback the rg-only
-          flow used to do.
+          exact name. Fall back to the verified textual hit
+          (``_find_symbol_hit_path``; none when it didn't verify) so the
+          user still lands inside source.
         - **1 item**: skip the chooser, jump directly. The common
           "one definition, no ambiguity" case (functions,
           single-class modules).
