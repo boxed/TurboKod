@@ -848,7 +848,7 @@ def test_settings_grid_layout_fits_the_screen() raises:
                 assert_true(f.b.x <= size[0] and f.b.y <= size[1])
 
 
-def test_settings_open_empty_parks_selection_at_minus_one() raises:
+def test_project_settings_on_save_empty_parks_selection_at_minus_one() raises:
     """Project Settings on-save with an empty library: selection = -1 so
     Edit / Remove skip themselves in the focus walk."""
     var ps = _ps_open(List[OnSaveAction](), List[OnSaveAction]())
@@ -857,7 +857,7 @@ def test_settings_open_empty_parks_selection_at_minus_one() raises:
     assert_equal(ps.selected_os, -1)
 
 
-def test_settings_remove_marks_dirty() raises:
+def test_project_settings_on_save_remove_marks_dirty() raises:
     """Removing the highlighted library entry shrinks the library, raises
     ``on_save_dirty``, and moves the selection to -1 when it empties."""
     var lib = List[OnSaveAction]()
@@ -873,7 +873,7 @@ def test_settings_remove_marks_dirty() raises:
     assert_true(ps.on_save_dirty)
 
 
-def test_settings_editor_submit_appends_new_entry() raises:
+def test_project_settings_on_save_editor_submit_appends_new_entry() raises:
     """Add → edit fields → submit appends to the library *and* enables it
     for the project (a copy into project_actions), raising on_save_dirty."""
     var ps = _ps_open(List[OnSaveAction](), List[OnSaveAction]())
@@ -891,7 +891,7 @@ def test_settings_editor_submit_appends_new_entry() raises:
     assert_true(ps.on_save_dirty)
 
 
-def test_settings_editor_submit_replaces_existing_entry() raises:
+def test_project_settings_on_save_editor_submit_replaces_existing_entry() raises:
     """Editing a library entry replaces it in place. With frozen-snapshot
     semantics an already-enabled project copy is left untouched, so the
     edited entry surfaces as a fresh (unticked) suggestion row alongside
@@ -1263,7 +1263,7 @@ def test_settings_languages_list_type_to_jump() raises:
     assert_equal(s.selected_language, expected)
 
 
-def test_settings_actions_list_type_to_jump() raises:
+def test_project_settings_on_save_table_type_to_jump() raises:
     """Type-to-jump in the Project Settings On-save table (the grid
     projector's table type-ahead): typing a letter selects the first row
     whose language starts with it; a letter matching nothing keeps it."""
