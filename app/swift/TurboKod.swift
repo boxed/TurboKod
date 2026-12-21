@@ -14963,25 +14963,25 @@ class PlatinumFrameView: NSView {
 /// closes, zooms or minimizes from the Window menu.
 final class MainWindow: NSWindow {
     private var unzoomed: NSRect?
-    var platinum: Bool { !styleMask.contains(.titled) }
+    var borderless: Bool { !styleMask.contains(.titled) }
     /// Borderless and zoomed to fill the screen.
     var filled: Bool { unzoomed != nil && frame.size == screen?.visibleFrame.size }
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
 
     override func performClose(_ sender: Any?) {
-        guard platinum else { return super.performClose(sender) }
+        guard borderless else { return super.performClose(sender) }
         if delegate?.windowShouldClose?(self) ?? true { close() }
     }
 
     override func performMiniaturize(_ sender: Any?) {
-        guard platinum else { return super.performMiniaturize(sender) }
+        guard borderless else { return super.performMiniaturize(sender) }
         // The Mac OS 9 look rolls the window up rather than into the Dock.
         if let pf = contentView as? PlatinumMainFrame { pf.toggleShade() } else { miniaturize(sender) }
     }
 
     override func performZoom(_ sender: Any?) {
-        guard platinum else { return super.performZoom(sender) }
+        guard borderless else { return super.performZoom(sender) }
         MainWindow.toggleFill(self, &unzoomed)
     }
 
