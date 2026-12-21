@@ -70,7 +70,7 @@ interesting happened (``git_output.GitOutputMatchers``, which holds the
 per-subcommand regexes for what "boring" looks like):
 
 * *Routine success* — the spinner closes and a one-line summary lands on
-  the sub-title row (``flash_message``), ageing out after ``_FLASH_MS``.
+  the sub-title row (``flash_message``), aging out after ``_FLASH_MS``.
   Nothing to dismiss: the panels have already refreshed to show the
   result, so a modal would charge a keystroke for a confirmation.
 * *Success with something to say* — a ``pre-push`` hook, or a Dokku-style
@@ -3828,7 +3828,7 @@ struct LocalChanges(Movable):
         var painter = Painter(area)
         var cursor_active = Attr(BLACK, YELLOW)
         # Base text color for diff body rows: ``SYN_IDENT``, the editor's
-        # untokenised baseline (``editor.mojo`` paint), so the overlay
+        # untokenized baseline (``editor.mojo`` paint), so the overlay
         # colors exactly the scopes the editor would and plain text
         # matches the editor under every theme. (A fixed ANSI slot only
         # happened to match under the default theme.)
@@ -3940,7 +3940,7 @@ struct LocalChanges(Movable):
                 )
                 # Keep URLs marked on the cursor row too, but as an
                 # underline over the selection colors rather than the
-                # blue link attr — recolouring would swallow the cursor.
+                # blue link attr — recoloring would swallow the cursor.
                 if len(panel.links) > 0:
                     _underline_row_links(
                         canvas, painter, panel, idx, y, body_x,
