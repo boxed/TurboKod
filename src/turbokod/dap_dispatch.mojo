@@ -1009,7 +1009,7 @@ struct DapManager(Copyable, Movable):
     def toggle_breakpoint(mut self, path: String, line: Int):
         """Add or remove an unconditional breakpoint at ``(path, line)``.
 
-        Lines are 0-based here (matching ``Editor.cursor_row``); we add
+        Lines are 0-based here (matching ``Caret.row``); we add
         +1 on the wire because DAP's default is 1-based and we keep the
         adapter configured with ``linesStartAt1=false`` in
         ``initialize``... but adapters disagree on whether they honor

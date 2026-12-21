@@ -1,6 +1,6 @@
 """LSP position-encoding conversion: byte columns ↔ wire ``character``.
 
-The editor reasons in **byte** columns (``Editor.cursor_col`` is a byte
+The editor reasons in **byte** columns (``Caret.col`` is a byte
 offset into the line; see the cell↔byte converters in ``string_utils``).
 LSP's ``Position.character`` is *not* a byte offset — it is an offset in
 whatever unit the server and client negotiated:

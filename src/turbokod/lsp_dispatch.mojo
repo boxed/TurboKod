@@ -192,7 +192,7 @@ comptime _CA_RESOLVE_TIMEOUT_MS = 2000
 struct FileLocation(ImplicitlyCopyable, Movable):
     """A place in a file: path, 0-based line, byte column."""
     var path: String
-    var line: Int        # 0-based, like ``Editor.cursor_row``
+    var line: Int        # 0-based, like ``Caret.row``
     var character: Int   # 0-based byte offset on that line
 
 
@@ -376,7 +376,7 @@ struct Diagnostic(ImplicitlyCopyable, Movable):
     buffer-relative coordinates the editor can paint directly.
 
     ``start_row`` / ``start_col`` and ``end_row`` / ``end_col`` are
-    0-based, like ``Editor.cursor_row``. ``severity`` is the LSP
+    0-based, like ``Caret.row``. ``severity`` is the LSP
     integer (1=Error, 2=Warning, 3=Info, 4=Hint) — keep it as the raw
     int so unknown future severities don't get silently dropped.
     ``source`` is the diagnostic-producing tool ("pyright", "rustc",
