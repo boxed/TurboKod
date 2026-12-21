@@ -1507,7 +1507,7 @@ def test_lsp_parse_workspace_edit_prefers_document_changes() raises:
     assert_equal(parsed.file_edits[0].edits[0].new_text, String("modern"))
 
 
-def test_lsp_parse_text_edit_array_skips_snippet_edits() raises:
+def test_lsp_parse_text_edits_skips_snippet_edits() raises:
     """A ``SnippetTextEdit`` carries ``snippet`` instead of ``newText`` and
     is skipped: inserting its raw ``$1`` placeholders as literal text would
     be worse than not applying the edit."""
