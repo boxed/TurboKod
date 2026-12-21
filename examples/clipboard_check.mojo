@@ -1,8 +1,8 @@
 """Verify the system clipboard round-trips from a native (non-TTY) process.
 
 The Desktop's copy/paste goes through clipboard.mojo (pbcopy/pbpaste via
-popen), which is frontend-independent — it works the same whether driven by
-Terminal or NativeFrontend. This confirms it end to end.
+popen), which is frontend-independent — it works the same under the
+terminal frontend and the native macOS host. This confirms it end to end.
 """
 
 from turbokod.clipboard import clipboard_copy, clipboard_paste
