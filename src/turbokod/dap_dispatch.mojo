@@ -435,7 +435,7 @@ struct SubprocessAttach(Copyable, Movable):
     # session-scoped — a subprocess-issued frameId sent through the parent
     # socket fails with ``Wrong ID sent from the client`` — so they go out
     # here, demuxed against this session's own seq counter.
-    var rq: _InspectRequests
+    var inspect_requests: _InspectRequests
     var got_initialized_event: Bool
     var pending_attach_args: JsonValue
 
@@ -452,7 +452,7 @@ struct SubprocessAttach(Copyable, Movable):
         self.inflight_initialize = 0
         self.inflight_attach = 0
         self.inflight_config_done = 0
-        self.rq = _InspectRequests()
+        self.inspect_requests = _InspectRequests()
         self.got_initialized_event = False
         self.pending_attach_args = JsonValue()
 
@@ -489,8 +489,8 @@ struct DapManager(Copyable, Movable):
     var _inflight_launch: Int
     var _inflight_config_done: Int
     # Inspect requests in flight on the parent session (the subprocess
-    # has its own, ``_subprocess.rq``).
-    var _rq: _InspectRequests
+    # has its own, ``_subprocess.inspect_requests``).
+    var _inspect_requests: _InspectRequests
 
     # Capabilities returned by the adapter (parked from initialize response).
     var _supports_configuration_done: Bool
@@ -498,7 +498,7 @@ struct DapManager(Copyable, Movable):
     # ``supportsCompletionsRequest`` from the capabilities — gates the
     # console's completion requests.
     var _supports_completions: Bool
-    # Console completions: one request in flight at a time (``rq.
+    # Console completions: one request in flight at a time (``inspect_requests.
     # completions``), the newest answer parked in
     # ``_completions`` until the host drains it. ``_completions_text`` /
     # ``_completions_column`` echo what the answer is for, so the host can
@@ -531,7 +531,7 @@ struct DapManager(Copyable, Movable):
     var _launch_request_kind: DapRequestKind
 
     # Client-side breakpoint state, in the order the user set them.
-    var _bps: List[DapBreakpoint]
+    var _breakpoints: List[DapBreakpoint]
     # Demux table for ``setBreakpoints`` responses. Each entry parks
     # the source path of a sent request; the response carries a
     # parallel ``breakpoints`` array we line up by index against the
@@ -672,12 +672,12 @@ struct DapManager(Copyable, Movable):
         self._inflight_initialize = 0
         self._inflight_launch = 0
         self._inflight_config_done = 0
-        self._rq = _InspectRequests()
+        self._inspect_requests = _InspectRequests()
         self._supports_configuration_done = True
         self._supports_terminate_request = False
         self._got_initialized_event = False
         self._launch_request_kind = DAP_REQUEST_LAUNCH
-        self._bps = List[DapBreakpoint]()
+        self._breakpoints = List[DapBreakpoint]()
         self._inflight_set_breakpoints = List[_InflightSetBreakpoints]()
         self._bp_errors = List[DapBreakpointError]()
         self._exception_filters = _default_exception_filters()
@@ -947,7 +947,7 @@ struct DapManager(Copyable, Movable):
         accumulated this run.
 
         Kept across restarts:
-          * Breakpoints (``_bps``)
+          * Breakpoints (``_breakpoints``)
           * Exception filter selection (``_exception_filters``)
 
         Their ``armed`` latch is reset — wait-for BPs need to re-observe their
@@ -993,14 +993,14 @@ struct DapManager(Copyable, Movable):
         # list of field defaults, where this used to be a third copy of it
         # that a new field had to be remembered in.
         var fresh = DapManager()
-        swap(fresh._bps, self._bps)
+        swap(fresh._breakpoints, self._breakpoints)
         swap(fresh._exception_filters, self._exception_filters)
         swap(fresh._stderr_log, self._stderr_log)
         # Reset the per-session ``armed`` latches: dependent BPs go
         # back to "armed iff no wait-for". Without this a BP that was
         # armed by its trigger in run N would stay live in run N+1
         # before the trigger re-fires.
-        for ref b in fresh._bps:
+        for ref b in fresh._breakpoints:
             b.armed = len(b.wait_for.as_bytes()) == 0
         self = fresh^
 
@@ -1018,7 +1018,7 @@ struct DapManager(Copyable, Movable):
         """
         var found = self._bp_index(path, line)
         if found >= 0:
-            _ = self._bps.pop(found)
+            _ = self._breakpoints.pop(found)
         else:
             self._append_bp(path, line, String(""))
         self._push_breakpoints_for_path(path)
@@ -1034,7 +1034,7 @@ struct DapManager(Copyable, Movable):
         if found < 0:
             self._append_bp(path, line, condition^)
         else:
-            self._bps[found].condition = condition^
+            self._breakpoints[found].condition = condition^
         self._push_breakpoints_for_path(path)
 
     def set_breakpoint_enabled(
@@ -1045,9 +1045,9 @@ struct DapManager(Copyable, Movable):
         a non-existent BP has no obvious meaning, and the right-click
         menu only opens over an existing dot anyway."""
         var i = self._bp_index(path, line)
-        if i < 0 or self._bps[i].enabled == enabled:
+        if i < 0 or self._breakpoints[i].enabled == enabled:
             return
-        self._bps[i].enabled = enabled
+        self._breakpoints[i].enabled = enabled
         self._push_breakpoints_for_path(path)
 
     def set_breakpoint_wait_for(
@@ -1058,20 +1058,20 @@ struct DapManager(Copyable, Movable):
         identifier of the BP that must be hit first; empty clears the
         dependency. No-op when no BP exists at that location."""
         var i = self._bp_index(path, line)
-        if i < 0 or self._bps[i].wait_for == wait_for:
+        if i < 0 or self._breakpoints[i].wait_for == wait_for:
             return
         # Re-derive ``armed``: empty wait-for is always armed; non-empty
         # starts disarmed (the trigger has to fire again before the BP
         # goes live).
-        self._bps[i].armed = len(wait_for.as_bytes()) == 0
-        self._bps[i].wait_for = wait_for^
+        self._breakpoints[i].armed = len(wait_for.as_bytes()) == 0
+        self._breakpoints[i].wait_for = wait_for^
         self._push_breakpoints_for_path(path)
 
     def breakpoint_wait_for(self, path: String, line: Int) -> String:
         """Wait-for trigger key at ``(path, line)``, or empty string
         when none / no BP exists."""
         var i = self._bp_index(path, line)
-        return self._bps[i].wait_for if i >= 0 else String("")
+        return self._breakpoints[i].wait_for if i >= 0 else String("")
 
     def arm_dependents(mut self, path: String, line: Int):
         """Mark every BP whose ``wait_for`` matches ``(path, line)`` as
@@ -1089,7 +1089,7 @@ struct DapManager(Copyable, Movable):
         """
         var key = path + String(":") + String(line + 1)
         var changed_paths = List[String]()
-        for ref b in self._bps:
+        for ref b in self._breakpoints:
             if b.wait_for != key or b.armed:
                 continue
             b.armed = True
@@ -1102,21 +1102,21 @@ struct DapManager(Copyable, Movable):
         """Current condition for the breakpoint at ``(path, line)``,
         or empty string when none / unconditional."""
         var i = self._bp_index(path, line)
-        return self._bps[i].condition if i >= 0 else String("")
+        return self._breakpoints[i].condition if i >= 0 else String("")
 
     def breakpoint_enabled(self, path: String, line: Int) -> Bool:
         """Enable state at ``(path, line)``. Defaults to True (the
         most common case) so callers can use this in expressions
         without first probing ``has_breakpoint``."""
         var i = self._bp_index(path, line)
-        return self._bps[i].enabled if i >= 0 else True
+        return self._breakpoints[i].enabled if i >= 0 else True
 
     def breakpoints_for(self, path: String) -> List[Int]:
         """Return a copy of the breakpoint lines for ``path``, 0-based.
         Includes disabled breakpoints — the gutter still draws them
         (in gray) so the user knows they're parked there."""
         var out = List[Int]()
-        for ref b in self._bps:
+        for ref b in self._breakpoints:
             if b.path == path:
                 out.append(b.line)
         return out^
@@ -1133,7 +1133,7 @@ struct DapManager(Copyable, Movable):
         lines.clear()
         enabled.clear()
         conditional.clear()
-        for ref b in self._bps:
+        for ref b in self._breakpoints:
             if b.path == path:
                 lines.append(b.line)
                 enabled.append(b.enabled)
@@ -1144,7 +1144,7 @@ struct DapManager(Copyable, Movable):
         allocating — the per-frame "has it changed since the last save?"
         check."""
         var h = fnv_start()
-        for ref b in self._bps:
+        for ref b in self._breakpoints:
             h = fnv_str(h, b.path)
             h = fnv_int(h, b.line)
             h = fnv_str(h, b.condition)
@@ -1153,15 +1153,15 @@ struct DapManager(Copyable, Movable):
         return h
 
     def breakpoint_count(self) -> Int:
-        return len(self._bps)
+        return len(self._breakpoints)
 
     def breakpoint_at(self, idx: Int) -> DapBreakpoint:
-        return self._bps[idx]
+        return self._breakpoints[idx]
 
     def stored_breakpoints(self) -> List[StoredBreakpoint]:
         """The breakpoint set as ``breakpoint_store`` persists it."""
         var out = List[StoredBreakpoint]()
-        for ref b in self._bps:
+        for ref b in self._breakpoints:
             out.append(b.stored())
         return out^
 
@@ -1174,29 +1174,29 @@ struct DapManager(Copyable, Movable):
         CONFIGURING transition. ``armed`` is derived — empty ``wait_for``
         is always armed; non-empty starts disarmed until the trigger fires
         this session."""
-        self._bps = List[DapBreakpoint]()
+        self._breakpoints = List[DapBreakpoint]()
         for ref b in stored:
-            self._bps.append(DapBreakpoint.from_stored(b))
+            self._breakpoints.append(DapBreakpoint.from_stored(b))
 
     def has_breakpoint(self, path: String, line: Int) -> Bool:
         return self._bp_index(path, line) >= 0
 
     def _bp_index(self, path: String, line: Int) -> Int:
-        """Index of the breakpoint at ``(path, line)`` in ``_bps``, or -1."""
-        for i in range(len(self._bps)):
-            if self._bps[i].path == path and self._bps[i].line == line:
+        """Index of the breakpoint at ``(path, line)`` in ``_breakpoints``, or -1."""
+        for i in range(len(self._breakpoints)):
+            if self._breakpoints[i].path == path and self._breakpoints[i].line == line:
                 return i
         return -1
 
     def _append_bp(mut self, path: String, line: Int, var condition: String):
         """Add an enabled, armed, trigger-less breakpoint."""
-        self._bps.append(
+        self._breakpoints.append(
             DapBreakpoint(path, line, condition^, True, String(""), True),
         )
 
     def _distinct_breakpoint_paths(self) -> List[String]:
         """Unique source paths that currently hold a breakpoint."""
-        return _bp_paths(self._bps)
+        return _bp_paths(self._breakpoints)
 
     def _push_breakpoints_for_path(mut self, path: String):
         """Send ``setBreakpoints`` for ``path`` if the adapter is in a
@@ -1255,7 +1255,7 @@ struct DapManager(Copyable, Movable):
         # order, so the response demux can map ``breakpoints[i]`` back
         # to a ``(path, line)`` pair.
         var sent_lines = List[Int]()
-        for ref b in self._bps:
+        for ref b in self._breakpoints:
             if b.path != path:
                 continue
             # Disabled BPs stay in the local list (so the user keeps
@@ -1348,8 +1348,8 @@ struct DapManager(Copyable, Movable):
         var seq = self._send_inspect(via_sub, String("evaluate"), args)
         if seq == 0:
             return False
-        ref rq = self._requests(via_sub)
-        rq.evals.append(_PendingEval(seq, expression^, context^, False))
+        ref inspect_requests = self._requests(via_sub)
+        inspect_requests.evals.append(_PendingEval(seq, expression^, context^, False))
         return True
 
     # --- completions (debug console) --------------------------------------
@@ -1887,7 +1887,7 @@ struct DapManager(Copyable, Movable):
                     return
                 self._subprocess.state = _STATE_RUNNING
                 return
-            _ = self._on_inspect_answer(self._subprocess.rq.claim(rseq), msg)
+            _ = self._on_inspect_answer(self._subprocess.inspect_requests.claim(rseq), msg)
             return
         # Reverse requests: answer not-supported so the subprocess
         # debugpy isn't blocked.
@@ -2000,7 +2000,7 @@ struct DapManager(Copyable, Movable):
             self._on_config_done_response(msg)
             self._inflight_config_done = 0
             return
-        if self._on_inspect_answer(self._rq.claim(rseq), msg):
+        if self._on_inspect_answer(self._inspect_requests.claim(rseq), msg):
             return
         # ``setBreakpoints`` response: per-BP verified flag + optional
         # message. We only surface the negative case — a verified=false
@@ -2191,11 +2191,11 @@ struct DapManager(Copyable, Movable):
 
     def _requests(
         mut self, via_sub: Bool,
-    ) -> ref[self._rq, self._subprocess.rq] _InspectRequests:
+    ) -> ref[self._inspect_requests, self._subprocess.inspect_requests] _InspectRequests:
         """The in-flight table of the session an inspect request goes to."""
         if via_sub:
-            return self._subprocess.rq
-        return self._rq
+            return self._subprocess.inspect_requests
+        return self._inspect_requests
 
     def _send_inspect(
         mut self, via_sub: Bool, command: String, args: JsonValue,
@@ -2316,8 +2316,8 @@ struct DapManager(Copyable, Movable):
         var seq = self._send_inspect(via_sub, String("evaluate"), args)
         if seq == 0:
             return False
-        ref rq = self._requests(via_sub)
-        rq.evals.append(_PendingEval(seq, expression^, String(""), True))
+        ref inspect_requests = self._requests(via_sub)
+        inspect_requests.evals.append(_PendingEval(seq, expression^, String(""), True))
         return True
 
     def has_test_evaluations(self) -> Bool:
