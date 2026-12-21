@@ -5546,7 +5546,7 @@ struct Desktop(Movable):
             self._project_branch = String("")
         # Caret-blink phase, computed once for the whole frame. When
         # blinking is off the caret is always shown. When on, the caret
-        # is solid for the first half of each ~530 ms cycle measured from
+        # is solid for the first ~530 ms half of each cycle measured from
         # the last input, so it reads as steady while typing and only
         # blinks once the user pauses. Both frontends repaint often enough
         # (terminal: ≤50 ms present loop; Swift: 50 ms pollFrame) to catch
@@ -10297,7 +10297,7 @@ struct Desktop(Movable):
 
     @staticmethod
     def _caret_on_at(now_ms: Int, last_input_ms: Int) -> Bool:
-        """Caret-blink phase: solid for the first half of each ~530 ms cycle
+        """Caret-blink phase: solid for the first ~530 ms half of each cycle
         measured from the last input, hidden for the second half. Pulled out
         of ``paint`` so the math is unit-testable and shared with the
         reset-on-input logic. Both args are ``monotonic_ms()`` readings; right
