@@ -8473,7 +8473,7 @@ struct Editor(Copyable, Movable):
                 return False
         var pre_dirty_row = carets[0].row
         self._push_undo()
-        self._multi_replace_inline(texts, 0)
+        self._multi_replace_inline(texts, _RUN_INSERT)
         self._buffer_edited(pre_dirty_row)
         return True
 
