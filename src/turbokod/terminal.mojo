@@ -79,10 +79,10 @@ comptime SEQ_MODIFY_KEYS_OFF = String("\x1b[>1m\x1b[>2m\x1b[>4m")
 # new OSC. The shape names map to ``winit::CursorIcon`` variants.
 comptime POINTER_SHAPE_PREFIX = String("\x1b]2;__mvc_cursor:")
 comptime POINTER_SHAPE_SUFFIX = String("\x07")
-# C0 BEL — emitted as feedback for an unhandled chord (Ctrl+/Cmd+letter
-# that isn't bound to anything). Real terminals honor their user's
-# bell preference (audible / visible / off); the native host wrapper
-# eats the byte without effect today but does no harm.
+# C0 BEL: ``beep`` sends it for an unhandled chord (Ctrl+/Cmd+letter
+# that isn't bound to anything), ``Terminal.bell`` for a ping that lands
+# while the user is elsewhere. Real terminals honor their user's bell
+# preference (audible / visible / off).
 comptime SEQ_BELL = String("\x07")
 
 
@@ -317,7 +317,7 @@ struct Terminal:
         a tab marker — so it's how a ping reaches a user who has
         switched away from the terminal."""
         if self._started:
-            write_string(STDOUT_FD, String("\x07"))
+            write_string(STDOUT_FD, SEQ_BELL)
 
     def set_pointer_shape(mut self, shape: String) raises:
         """Ask the host to display ``shape`` as the mouse-pointer icon.
