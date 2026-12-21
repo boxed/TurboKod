@@ -14047,7 +14047,7 @@ final class PForm: PNode {
 }
 
 final class PLabel: PNode {
-    private static let wrap: CGFloat = 440
+    private static let wrapWidth: CGFloat = 440
     private var text: String { node["text"] as? String ?? "" }
     private var font: NSFont { has(UIFlag.SECONDARY) ? Platinum.app : Platinum.system }
     private var color: NSColor {
@@ -14063,7 +14063,7 @@ final class PLabel: PNode {
                       height: CGFloat(max(1, lines.count)) * Platinum.lineHeight(font))
     }
 
-    override func fit() -> NSSize { measure(Self.wrap) }
+    override func fit() -> NSSize { measure(Self.wrapWidth) }
 
     override func draw(_ dirtyRect: NSRect) {
         if has(UIFlag.HEADING) {
