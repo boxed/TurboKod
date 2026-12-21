@@ -166,26 +166,27 @@ def _is_space(c: UInt8) -> Bool:
     return c == 0x20 or c == 0x09
 
 
-def _code_mask(line: Span[UInt8, _], mut in_triple: Int, c_like: Bool) -> List[Bool]:
+def _code_mask(line: Span[UInt8, _], mut open_block: Int, c_like: Bool) -> List[Bool]:
     """Per byte: is it code (not inside a comment or string literal)?
-    ``in_triple`` carries an open triple-quoted string across lines — 0
-    when none, else the quote byte — and ``-1`` an open ``/* */``."""
+    ``open_block`` carries an open triple-quoted string or ``/* */``
+    comment across lines — 0 when none, the quote byte for a string, and
+    ``-1`` for the comment."""
     var n = len(line)
     var mask = List[Bool](length=n, fill=False)
     var i = 0
     while i < n:
         var c = line[i]
-        if in_triple == -1:
+        if open_block == -1:
             if c == 0x2A and i + 1 < n and line[i + 1] == 0x2F:
-                in_triple = 0
+                open_block = 0
                 i += 2
             else:
                 i += 1
             continue
-        if in_triple > 0:
-            if c == UInt8(in_triple) and i + 2 < n \
+        if open_block > 0:
+            if c == UInt8(open_block) and i + 2 < n \
                     and line[i + 1] == c and line[i + 2] == c:
-                in_triple = 0
+                open_block = 0
                 i += 3
             else:
                 i += 1
@@ -193,14 +194,14 @@ def _code_mask(line: Span[UInt8, _], mut in_triple: Int, c_like: Bool) -> List[B
         if c == 0x2F and i + 1 < n and line[i + 1] == 0x2F:
             break   # // comment
         if c == 0x2F and i + 1 < n and line[i + 1] == 0x2A:
-            in_triple = -1
+            open_block = -1
             i += 2
             continue
         if c == 0x23 and not c_like:
             break   # # comment
         if c == 0x22 or c == 0x27 or c == 0x60:
             if i + 2 < n and line[i + 1] == c and line[i + 2] == c:
-                in_triple = Int(c)
+                open_block = Int(c)
                 i += 3
                 continue
             # A single-line literal: skip to its unescaped close.
@@ -375,12 +376,12 @@ def find_definitions(
     var out = List[NameDef]()
     var c_like = _is_c_like(path)
     var lines = split_lines_no_trailing(text)
-    var in_triple = 0
+    var open_block = 0
     var ps = _ParamState()
     for row in range(len(lines)):
         var line = lines[row].as_bytes()
         var n = len(line)
-        var mask = _code_mask(line, in_triple, c_like)
+        var mask = _code_mask(line, open_block, c_like)
         var wanted = row < len(rows_wanted) and rows_wanted[row]
         var found = List[NameDef]()
         var start = 0
