@@ -1788,12 +1788,14 @@ struct Desktop(Movable):
     # The prompt is one-shot per language: once the user says yes or no,
     # opening another file of the same language doesn't re-nag.
     var _lsp_install_prompted: List[String]
-    # Venv directories we've already auto-installed the Python LSP into
-    # for this session. Starting a Python debug session in a venv
-    # triggers a one-shot ``pip install pyright`` so the editor's LSP
-    # features cover venv-installed packages — but only once per venv,
-    # so re-running Ctrl+D doesn't keep firing pip.
-    var _venv_lsp_installed: List[String]
+    # Venv directories we've started a Python LSP install into this
+    # session (marked before the install starts, so a failed one isn't
+    # retried). Starting a Python debug session in a venv with no Python
+    # LSP triggers a one-shot ``pip install ty`` (the spec's
+    # ``install_hint``) so the editor's LSP features cover venv-installed
+    # packages — but only once per venv, so re-running Ctrl+D doesn't
+    # keep firing pip.
+    var _venv_lsp_install_started: List[String]
     # Venv directories we've already prompted the user about installing
     # debugpy into. One-prompt-per-venv-per-session — re-asking on every
     # F5 after the user said no would be hostile, and re-asking after a
@@ -2445,7 +2447,7 @@ struct Desktop(Movable):
         self.library_negatives = LibraryNegatives()
         self._libprobe_docs = Dict[String, String]()
         self._lsp_install_prompted = List[String]()
-        self._venv_lsp_installed = List[String]()
+        self._venv_lsp_install_started = List[String]()
         self._debugpy_install_prompted = List[String]()
         self._pending_dap_program = String("")
         self._pending_dap_cwd = String("")
@@ -18545,8 +18547,8 @@ struct Desktop(Movable):
             if len(which(probes[i]).as_bytes()) > 0:
                 return
         # Already kicked off in this session?
-        for i in range(len(self._venv_lsp_installed)):
-            if self._venv_lsp_installed[i] == venv_dir:
+        for i in range(len(self._venv_lsp_install_started)):
+            if self._venv_lsp_install_started[i] == venv_dir:
                 return
         if self.install_runner.is_active():
             return
@@ -18564,7 +18566,7 @@ struct Desktop(Movable):
                 package = byte_slice(
                     hint, len(prefix.as_bytes()), len(hint.as_bytes()),
                 )
-        self._venv_lsp_installed.append(venv_dir)
+        self._venv_lsp_install_started.append(venv_dir)
         # Quoted: a project folder named like "My Projects" split the path
         var cmd = shell_single_quote(py) + String(" -m pip install ") + package
         try:
