@@ -9014,7 +9014,7 @@ struct Editor(Copyable, Movable):
         # cursor-line edit could touch. The dirty-row marker the
         # tokenizer reads must be ``<=`` the actual lowest changed
         # row, so we take the min of cursor + anchor *before* any
-        # mutation moves them, and use that for ``_mark_hl_dirty``
+        # mutation moves them, and pass that to ``_buffer_edited``
         # below. Subsequent moves of the cursor don't matter — we
         # already captured the floor.
         var pre_dirty_row = self.selections[0].row
@@ -9471,9 +9471,9 @@ struct Editor(Copyable, Movable):
             else:
                 self.close_completion_popup()
         # Re-tokenize only when this keystroke actually mutated the
-        # buffer. Mutating branches set ``_highlights_dirty`` via
-        # ``_mark_hl_dirty`` next to their existing ``self.dirty =
-        # True`` write; the actual tokenization is deferred to the
+        # buffer. Mutating branches report the rows they changed to
+        # ``_buffer_edited``, which sets ``dirty`` and calls
+        # ``_mark_hl_dirty``; the actual tokenization is deferred to the
         # render path's ``Editor.flush_highlights`` call so we don't
         # need a ``GrammarRegistry`` parameter on every edit method.
         return True
