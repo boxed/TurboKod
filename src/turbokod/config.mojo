@@ -539,11 +539,12 @@ def _on_parse_failed(path: String) -> ConfigLoad:
 def _config_from_json(root: JsonValue) raises -> TurbokodConfig:
     """Parse a config object into a ``TurbokodConfig``.
 
-    Raises on anything it can't read, and only ever returns a *fully*
-    parsed config — a mid-parse error must not yield a half-merged hybrid
-    of file values and defaults. Callers decide what a failure means:
-    ``load_config`` moves the file aside for recovery, while the
-    merge-on-save and change-watcher paths just skip this round.
+    Raises only when ``root`` isn't a JSON object. A key that is missing
+    or holds the wrong type keeps its default (the ``json_get_*``
+    accessors fall back), so one bad value doesn't cost the rest of the
+    file. Callers decide what a raise means: ``load_config`` moves the
+    file aside for recovery, while the merge-on-save and change-watcher
+    paths just skip this round.
     """
     var cfg = TurbokodConfig()
     if not root.is_object():
