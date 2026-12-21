@@ -6334,8 +6334,8 @@ struct Editor(Copyable, Movable):
             bx = self._tooltip_x
             by = self._tooltip_y
             # No room below? Flip above the underline. The underline
-            # itself sits at hover_y - 1, so the tooltip's bottom must
-            # land at hover_y - 2 (one row of padding above the line).
+            # sits at ``_tooltip_y - 1``, so the tooltip's last row is
+            # ``_tooltip_y - 2``, directly above it.
             if by + h > view.b.y:
                 by = self._tooltip_y - 1 - h
             if by < view.a.y:
