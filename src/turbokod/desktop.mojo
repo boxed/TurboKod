@@ -15794,7 +15794,7 @@ struct Desktop(Movable):
             self.config.project_dirs = self.settings.cfg.project_dirs.copy()
             # Apply a theme change live (retints chrome + syntax) before
             # persisting. ``set_theme`` updates ``config.theme`` too, so the
-            # ``save_config`` below writes the new name.
+            # ``_persist_config`` below writes the new name.
             if self.settings.cfg.theme != self.config.theme:
                 var new_theme = self.settings.cfg.theme.copy()
                 self.set_theme(new_theme)
