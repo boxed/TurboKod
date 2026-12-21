@@ -529,7 +529,7 @@ def test_backspace_deletes_selection_at_each_caret() raises:
     assert_equal(ed.buffer.line(1), String("hello "))
 
 
-def test_delete_replaces_selection_at_each_caret() raises:
+def test_delete_key_deletes_selection_at_each_caret() raises:
     # Same idea as backspace but using forward Delete.
     var ed = Editor(String("abc\ndef\n"))
     ed.selections[0].anchor_row = 0
