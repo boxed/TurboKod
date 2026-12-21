@@ -412,6 +412,7 @@ final class RemoteE2ETests: XCTestCase {
             if !paneUp { try await Task.sleep(for: .milliseconds(100)) }
         }
         XCTAssertTrue(paneUp, "the pane's tmux session \(pane.session) is up")
+        try await remote.terminalSeen(session: pane.session)
 
         // The terminal: a tmux client on a pty, through the Mac's emulator,
         // drawn by the canvas the app shows it in.

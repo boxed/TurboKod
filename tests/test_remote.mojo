@@ -16,6 +16,7 @@ from turbokod.json import (
 from turbokod.posix import monotonic_ms, realpath_or_self, sleep_ms
 from turbokod.remote_api import REMOTE_PROTOCOL, push_registry_path, remote_respond
 from turbokod.string_utils import starts_with, string_list
+from turbokod.terminal_pane import TerminalPane
 from support import _ensure_dir, _rm_rf, _run_git, _temp_path, setup_test_env
 
 
@@ -333,6 +334,38 @@ def test_symbols_build_the_index_across_requests() raises:
     assert_equal(json_get_string(hit, String("name")), String("greet"))
     assert_equal(json_get_string(hit, String("path")), join_path(root, String("app.py")))
     assert_equal(json_get_int(hit, String("line"), 0), 1)
+    _free_desktop(h)
+
+
+def _projects_unseen(desks: List[Int]) raises -> Int:
+    var projects = _result(desks, String("{\"id\": 1, \"op\": \"projects\"}"))
+    return json_get_int(projects.array_at(0), String("unseen"), -1)
+
+
+def test_terminal_seen_clears_the_pings_of_that_terminal() raises:
+    """Looking at a terminal on the phone takes its pings off the project's
+    bell; another terminal's stay."""
+    var root = _project(String("remote_seen"))
+    var h = _heap_desktop()
+    _desk(h)[].open_project(root)
+    var desks = List[Int]()
+    desks.append(h)
+    for name in ["app-claude", "app-shell"]:
+        var pane = TerminalPane()
+        pane.tmux_session = String(name)
+        pane.attention_events = 1
+        _desk(h)[].terminal_panes.append(pane^)
+    assert_equal(_desk(h)[].take_attention_events(), 2)
+    assert_equal(_projects_unseen(desks), 2)
+    _ = _result(desks, String("{\"id\": 2, \"op\": \"terminal_seen\", \"session\": \"app-claude\"}"))
+    assert_equal(_projects_unseen(desks), 1)
+    assert_equal(_desk(h)[].terminal_panes[0].dock.attention_unseen, 0)
+    assert_equal(_desk(h)[].terminal_panes[1].dock.attention_unseen, 1)
+    # A session no pane shows changes nothing, and none at all is an error.
+    _ = _result(desks, String("{\"id\": 3, \"op\": \"terminal_seen\", \"session\": \"gone\"}"))
+    assert_equal(_projects_unseen(desks), 1)
+    var none = _ask(desks, String("{\"id\": 4, \"op\": \"terminal_seen\"}"))
+    assert_false(json_get_bool(none, String("ok"), True))
     _free_desktop(h)
 
 

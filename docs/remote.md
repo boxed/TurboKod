@@ -82,6 +82,7 @@ they don't know.
 | `register_push` | `phone`, `device`, `start`, `activity`, `env`, `topic` | `{phones}`: keeps a phone's APNs tokens (the device's, the one that starts its Live Activity, the running activity's; empty for none) in `~/.config/turbokod/remote/push.json`, replacing what that phone registered before |
 | `follow` | `project`, `path`, `change` | `{path, change, dirty, row, col, anchor_row, anchor_col, top, file?}`: the focused editor (`path` empty when none), its buffer's change count, selection and top line; `file` (as `read` answers) only when `path` at `change` isn't its current state |
 | `claude_sessions` | | `[{root, name, group, session, claude}]`: every tmux-backed Claude pane in every window, with what it's doing (`idle`, `working`, `blocked`, `failed`) |
+| `terminal_seen` | `session` | `{}`: the user looked at the terminal on that tmux session, so its pings are seen: it leaves `unseen` (the phone's bell) and the Mac's Dock badge. The phone sends it when it attaches to a terminal and when it leaves it |
 | `recent_projects` | | `[{root, name, open}]`: what the Project menu lists (`Desktop._project_menu_paths`) |
 | `browse` | `dir` (optional: `$HOME`) | `{dir, parent, entries: [{name, git}]}`: the folders anywhere on the Mac, dotfolders left out, `git` for a checkout |
 | `open_project` | `path` | `{root}`: asks the app to open it, as `tk <path>` does |
@@ -99,7 +100,7 @@ compress_kwargs, indent_size}`, the settings plus the file's `.editorconfig`
 indent. A file over 8 MB is refused, since the answer is built on the host's
 main thread.
 
-`open_project`, `new_project`, `new_task`, `new_terminal` and `unlock_keychain` are the requests that change anything. A window can only
+`open_project`, `new_project`, `new_task`, `new_terminal`, `terminal_seen` and `unlock_keychain` are the requests that change anything. A window can only
 be made by the host, so the answer just queues the path in the shim
 (`tk_rsock_request_open`); the Swift host takes the queue right after
 `tk_remote_poll` (`tk_remote_take_open`) and opens each path through

@@ -605,14 +605,26 @@ final class TerminalController: UIViewController {
                 guard visible, attachedOn == conn.generation, session == nil else { s.close(); return }
                 session = s
                 _ = canvas.becomeFirstResponder()
+                markSeen()
             } catch {
                 status.text = error.localizedDescription
             }
         }
     }
 
+    /// Clear the terminal's pings on the Mac, which can't tell that the
+    /// user is looking at it here. A Mac too old to know the request
+    /// refuses it, and the bell stays as it did.
+    private func markSeen() {
+        guard let remote = conn.remote else { return }
+        let session = terminal.session
+        Task { try? await remote.terminalSeen(session: session) }
+    }
+
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        // What pinged while it was on screen.
+        if session != nil { markSeen() }
         visible = false
         // Closing the channel hangs up the tmux client: a detach.
         session?.close()

@@ -253,6 +253,12 @@ final class RemoteClient {
     func terminals(project: String) async throws -> [TerminalInfo] {
         try await request("terminals", ["project": project], as: [TerminalInfo].self)
     }
+    struct TerminalSeen: Decodable {}
+    /// The user looked at the terminal on `session` here: its pings are
+    /// seen on the Mac too, which is what the bell counts.
+    func terminalSeen(session: String) async throws {
+        _ = try await request("terminal_seen", ["session": session], as: TerminalSeen.self)
+    }
     func editors(project: String) async throws -> [EditorInfo] {
         try await request("editors", ["project": project], as: [EditorInfo].self)
     }

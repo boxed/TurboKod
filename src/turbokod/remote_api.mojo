@@ -15,13 +15,14 @@ Terminals aren't relayed: tmux is already where they live, so the client
 attaches to the session itself over a second SSH channel. This only says
 which sessions are the project's.
 
-Read-only but for six things: ``open_project`` asks the host to open a
+Read-only but for seven things: ``open_project`` asks the host to open a
 project window, as ``tk <path>`` does, ``new_project`` makes a folder and
 opens it so, ``new_task`` makes a task, as File ▸ New task… does,
 ``new_terminal`` opens a terminal or Claude pane, as File ▸ New terminal
 pane and File ▸ New Claude pane do, ``unlock_keychain`` unlocks the login
-keychain, and ``register_push`` keeps a phone's push tokens in
-``remote/push.json``. Nothing else changes a Desktop, the disk or the Mac. A
+keychain, ``register_push`` keeps a phone's push tokens in
+``remote/push.json``, and ``terminal_seen`` clears the pings of a terminal
+the user looked at on the phone. Nothing else changes a Desktop, the disk or the Mac. A
 file goes out as text; the phone highlights, wraps and paints it with its
 own build of the editor.
 """
@@ -237,6 +238,20 @@ def _terminals(mut d: Desktop) -> JsonValue:
         o.put(String("claude"), json_str(claude.name()))
         out.append_owned(o^)
     return out^
+
+
+def _terminal_seen(desks: List[Int], session: String) raises -> JsonValue:
+    """The user is looking at the terminal on tmux session ``session`` on
+    the phone, so its pings are seen, as ``Desktop.mark_attention_seen``
+    says of the Mac's window. Only that pane's: the phone shows one
+    terminal, not the window. A session no pane shows has no pings."""
+    if len(session.as_bytes()) == 0:
+        raise Error("no session")
+    for desk in desks:
+        for ref pane in _desk(desk)[].terminal_panes:
+            if pane.tmux_session == session:
+                pane.dock.attention_unseen = 0
+    return json_object()
 
 
 def _claude_sessions(desks: List[Int]) -> JsonValue:
@@ -688,6 +703,8 @@ def _answer(desks: List[Int], req: JsonValue) raises -> JsonValue:
         return _unlock_keychain(json_get_string(req, String("password"), String("")))
     if op == String("claude_sessions"):
         return _claude_sessions(desks)
+    if op == String("terminal_seen"):
+        return _terminal_seen(desks, json_get_string(req, String("session"), String("")))
     if op == String("new_task"):
         return _new_task(desks, req)
     if op == String("new_terminal"):
