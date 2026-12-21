@@ -988,13 +988,14 @@ tokenizing a multi-megabyte buffer is too slow to redo on width/mode change."""
 
 
 comptime _TYPING_DEBOUNCE_MS = 800
-comptime _RUN_INSERT = 0
-comptime _RUN_BACKSPACE = 1
-comptime _RUN_DELETE = 2
 """How long a typing run can pause before the next keystroke starts a new
 undo step. 800 ms feels right in practice — fast enough that "type sentence,
 think for a moment, type next sentence" produces two undo steps, slow enough
 that a single sentence rarely splits."""
+
+comptime _RUN_INSERT = 0
+comptime _RUN_BACKSPACE = 1
+comptime _RUN_DELETE = 2
 
 
 comptime _ALT_TAP_HOLD_MS = 600
