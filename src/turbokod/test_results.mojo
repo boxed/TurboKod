@@ -144,7 +144,7 @@ struct TestResultsView(Copyable, Movable):
     it follows the newest test."""
     var _list_bar: ScrollBarArea
     var _list_rect: Rect
-    """Where the list was last painted, in grid cells (``Rect.empty``
+    """Where the list was last painted, in screen cells (``Rect.empty``
     when it wasn't)."""
     var _detail_scroll: Int
     var _detail_bar: ScrollBarArea
@@ -383,7 +383,7 @@ struct TestResultsView(Copyable, Movable):
         else:
             self._paint_detail(canvas, bg, content_font)
 
-    def _paint_for_host(mut self, mut grid: Canvas, area: Rect):
+    def _paint_for_host(mut self, mut canvas: Canvas, area: Rect):
         """The native looks: the same layout, the regions as host items
         over blank cells, the divider the split's own item."""
         var w = area.width()
@@ -393,7 +393,7 @@ struct TestResultsView(Copyable, Movable):
         self._follow_first_failure()
         var top = min(2, h)
         self._host_region(
-            grid, HOST_TEST_HEADER,
+            canvas, HOST_TEST_HEADER,
             Rect(area.a.x, area.a.y, area.b.x, area.a.y + top),
         )
         if h - top <= 0 or w < 4:
@@ -407,21 +407,21 @@ struct TestResultsView(Copyable, Movable):
         if is_landscape(w, h - top):
             self.split_tall.hide()
             halves = self.split_wide.layout(body, True)
-            self.split_wide.paint(grid)
+            self.split_wide.paint(canvas)
         else:
             self.split_wide.hide()
             halves = self.split_tall.layout(body, False)
-            self.split_tall.paint(grid)
+            self.split_tall.paint(canvas)
         self._list_rect = halves[0]
         self._detail_rect = halves[1]
-        self._host_region(grid, HOST_TEST_LIST, halves[0])
+        self._host_region(canvas, HOST_TEST_LIST, halves[0])
         if not halves[1].is_empty():
-            self._host_region(grid, HOST_TEST_DETAIL, halves[1])
+            self._host_region(canvas, HOST_TEST_DETAIL, halves[1])
 
-    def _host_region(self, mut grid: Canvas, kind: HostKind, r: Rect):
-        grid.add_host_item(HostItem(
-            kind, (r.a.x - grid.origin.x) * SCALE_ONE,
-            (r.a.y - grid.origin.y) * SCALE_ONE,
+    def _host_region(self, mut canvas: Canvas, kind: HostKind, r: Rect):
+        canvas.add_host_item(HostItem(
+            kind, (r.a.x - canvas.origin.x) * SCALE_ONE,
+            (r.a.y - canvas.origin.y) * SCALE_ONE,
             r.width() * SCALE_ONE, r.height() * SCALE_ONE, False, False,
             0, 0, Attr(WHITE, PANE_BG), self.host_tag, String(""),
         ))
@@ -547,7 +547,7 @@ struct TestResultsView(Copyable, Movable):
                 0, 0, 0, text, 0, True,
             ))
 
-    def _paint_list(mut self, mut grid: Canvas):
+    def _paint_list(mut self, mut canvas: Canvas):
         var area = self._list_rect
         var rows = area.height()
         ref tests = self.report.tests
@@ -561,7 +561,7 @@ struct TestResultsView(Copyable, Movable):
         elif self.selected < 0 and not self._list_moved:
             self._list_scroll = n - rows
         self._list_scroll = max(0, min(self._list_scroll, n - rows))
-        var right = area.b.x - grid.scroll_bar_cells  # the scroll bar's
+        var right = area.b.x - canvas.scroll_bar_cells  # the scroll bar's
         for i in range(rows):
             var ti = self._list_scroll + i
             if ti >= n:
@@ -573,16 +573,16 @@ struct TestResultsView(Copyable, Movable):
                 else Attr(WHITE, PANE_BG)
             if sel:
                 for x in range(area.a.x, right):
-                    grid.set(x, y, Cell(String(" "), text_attr))
+                    canvas.set(x, y, Cell(String(" "), text_attr))
             var icon_attr = Attr(icon[1], LIGHT_GRAY if sel else PANE_BG)
             if sel and icon[1] == LIGHT_GRAY:
                 icon_attr = Attr(BLACK, LIGHT_GRAY)
-            _ = grid.put_text(Point(area.a.x + 1, y), icon[0], icon_attr, max_x=right)
-            _ = grid.put_text(
+            _ = canvas.put_text(Point(area.a.x + 1, y), icon[0], icon_attr, max_x=right)
+            _ = canvas.put_text(
                 Point(area.a.x + 3, y), tests[ti].id, text_attr, max_x=right,
             )
         self._list_bar.paint(
-            grid, area, n, self._list_scroll, Attr(PANE_FG, PANE_BG),
+            canvas, area, n, self._list_scroll, Attr(PANE_FG, PANE_BG),
         )
 
     def _paint_detail(mut self, mut canvas: Canvas, bg: Attr, font: UInt8):
@@ -672,7 +672,7 @@ struct TestResultsView(Copyable, Movable):
             _append_wrapped(self._rows, t.output, String(""), width, dim)
 
     def _paint_progress(
-        self, mut grid: Canvas, area: Rect, running: Bool, started: Bool,
+        self, mut canvas: Canvas, area: Rect, running: Bool, started: Bool,
     ):
         """The first row: ``45/120 [█████░░░░] ✓ 40  ✗ 3  ↷ 2``."""
         ref r = self.report
@@ -681,7 +681,7 @@ struct TestResultsView(Copyable, Movable):
         var right_edge = area.b.x
         if not r.reporting():
             var msg = _waiting_message(running, started)
-            _ = grid.put_text(
+            _ = canvas.put_text(
                 Point(x0 + 1, y), msg, Attr(LIGHT_GRAY, PANE_BG), max_x=right_edge,
             )
             return
@@ -700,7 +700,7 @@ struct TestResultsView(Copyable, Movable):
         if r.total >= 0:
             left = left + String("/") + String(r.total)
         left = left + String(" ")
-        var x = x0 + grid.put_text(
+        var x = x0 + canvas.put_text(
             Point(x0, y), left, Attr(WHITE, PANE_BG, STYLE_BOLD), max_x=right_edge,
         )
         var bar_w = right_edge - x - right_w - 1
@@ -709,12 +709,12 @@ struct TestResultsView(Copyable, Movable):
             var fg = LIGHT_RED if r.failed() > 0 else LIGHT_GREEN
             for i in range(bar_w):
                 if i < fill:
-                    grid.set(x + i, y, Cell(String("█"), Attr(fg, PANE_BG)))
+                    canvas.set(x + i, y, Cell(String("█"), Attr(fg, PANE_BG)))
                 else:
-                    grid.set(x + i, y, Cell(String("░"), Attr(DARK_GRAY, PANE_BG)))
+                    canvas.set(x + i, y, Cell(String("░"), Attr(DARK_GRAY, PANE_BG)))
             x += bar_w + 1
         for i in range(len(segs)):
-            x += grid.put_text(Point(x, y), segs[i][0], segs[i][1], max_x=right_edge)
+            x += canvas.put_text(Point(x, y), segs[i][0], segs[i][1], max_x=right_edge)
             x += 2
 
     def _status_line(
