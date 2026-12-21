@@ -23,7 +23,7 @@ from .highlight import (
     highlight_for_extension_cached,
 )
 from .new_names import NewName
-from .review_mode import ReviewMode
+from .review_mode import REVIEW_TAB_BRANCHES, REVIEW_TAB_COUNT, ReviewMode
 from .string_utils import byte_slice, split_lines_no_trailing
 from .ui_tree import (
     UIDialog,
@@ -108,7 +108,7 @@ struct NamesReview(Movable, UIDialog):
         self.change_tab = List[Int]()
         self.change_idx = List[Int]()
         var start = 0
-        for t in range(2):
+        for t in range(REVIEW_TAB_COUNT):
             for i in range(self.model.changeset_count(t)):
                 if self.model.changeset_key(t, i) == last:
                     start = len(self.change_tab)
@@ -203,7 +203,7 @@ struct NamesReview(Movable, UIDialog):
             if cut >= 0:
                 head = byte_slice(label, 0, cut)
                 rest = byte_slice(label, cut + 2, len(label.as_bytes()))
-            if self.change_tab[c] == 1:
+            if self.change_tab[c] == REVIEW_TAB_BRANCHES:
                 var joined = String("branch ") + head
                 head = joined^
             var r = List[String]()

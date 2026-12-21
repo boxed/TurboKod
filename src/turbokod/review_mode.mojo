@@ -81,8 +81,9 @@ comptime _SRC_COMMIT:   Int = 2
 comptime _SRC_BRANCH:   Int = 3
 
 # --- picker tabs ------------------------------------------------------------
-comptime _TAB_COMMITS:  Int = 0
-comptime _TAB_BRANCHES: Int = 1
+comptime REVIEW_TAB_COMMITS:  Int = 0
+comptime REVIEW_TAB_BRANCHES: Int = 1
+comptime REVIEW_TAB_COUNT:    Int = 2
 
 # Number of recent commits offered in the picker.
 comptime _COMMIT_LIMIT: Int = 30
@@ -262,7 +263,7 @@ struct ReviewMode(Movable):
         self.picker_ref = List[String]()
         self.picker_pushed = List[Bool]()
         self.picker_list = ListBox()
-        self.picker_tab = _TAB_COMMITS
+        self.picker_tab = REVIEW_TAB_COMMITS
         self._tab_labels = List[List[String]]()
         self._tab_kind = List[List[Int]]()
         self._tab_ref = List[List[String]]()
@@ -314,7 +315,7 @@ struct ReviewMode(Movable):
         # Pre-select the changeset we last reviewed (if it's still listed,
         # on whichever tab), so Enter resumes it; otherwise start at the top
         # of the Commits tab.
-        var tab = _TAB_COMMITS
+        var tab = REVIEW_TAB_COMMITS
         for t in range(len(self._tab_labels)):
             for i in range(len(self._tab_labels[t])):
                 if self._key_for(self._tab_kind[t][i], self._tab_ref[t][i]) \
@@ -939,7 +940,7 @@ struct ReviewMode(Movable):
         )
         if n == 0 and rows_shown > 0:
             var empty = String("No commits to review")
-            if self.picker_tab == _TAB_BRANCHES:
+            if self.picker_tab == REVIEW_TAB_BRANCHES:
                 empty = String("No branches to compare") \
                     if len(self.main_branch.as_bytes()) > 0 \
                     else String("No main/master branch to compare with")
@@ -1107,7 +1108,7 @@ struct ReviewMode(Movable):
         elif event.key == KEY_RIGHT:
             self._show_tab(self.picker_tab + 1)
         elif event.key == KEY_TAB:
-            self._show_tab((self.picker_tab + 1) % 2)
+            self._show_tab((self.picker_tab + 1) % REVIEW_TAB_COUNT)
         elif event.key == KEY_ENTER:
             self._start_review()
         else:
