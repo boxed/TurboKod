@@ -9,8 +9,8 @@ from std.testing import TestSuite, assert_equal, assert_false, assert_true
 from turbokod.editor import Caret, Editor
 from turbokod.lsp_dispatch import TextEditEntry
 from turbokod.events import (
-    Event, KEY_BACKSPACE, KEY_DOWN, KEY_LEFT, KEY_RIGHT, MOD_ALT, MOD_CTRL,
-    MOD_KEY_ALT, MOD_META, MOD_NONE, MOD_SHIFT,
+    Event, KEY_BACKSPACE, KEY_DELETE, KEY_DOWN, KEY_ENTER, KEY_HOME, KEY_LEFT,
+    KEY_RIGHT, MOD_ALT, MOD_CTRL, MOD_KEY_ALT, MOD_META, MOD_NONE, MOD_SHIFT,
 )
 from turbokod.geometry import Point, Rect
 
@@ -108,7 +108,7 @@ def test_backspace_at_every_caret() raises:
     # Move all carets to col 1 first.
     _ = ed.handle_key(Event.key_event(KEY_RIGHT, MOD_NONE), view)
     # Backspace at every caret.
-    _ = ed.handle_key(Event.key_event(UInt32(0xE003), MOD_NONE), view)
+    _ = ed.handle_key(Event.key_event(KEY_BACKSPACE, MOD_NONE), view)
     # Each line lost its first byte.
     assert_equal(ed.buffer.line(0), String("aa"))
     assert_equal(ed.buffer.line(1), String("bb"))
@@ -122,7 +122,7 @@ def test_collapse_extras_on_enter() raises:
     var view = _view()
     # Enter collapses extras down to the primary. After Enter, only one
     # caret remains.
-    _ = ed.handle_key(Event.key_event(UInt32(0xE001), MOD_NONE), view)
+    _ = ed.handle_key(Event.key_event(KEY_ENTER, MOD_NONE), view)
     assert_equal(ed.caret_count(), 1)
 
 
@@ -137,7 +137,7 @@ def test_undo_restores_extras() raises:
     _ = ed.handle_key(Event.key_event(UInt32(0x58), MOD_NONE), view)
     assert_equal(ed.buffer.line(0), String("Xaaa"))
     # Now collapse to single caret somehow (Enter does it).
-    _ = ed.handle_key(Event.key_event(UInt32(0xE001), MOD_NONE), view)
+    _ = ed.handle_key(Event.key_event(KEY_ENTER, MOD_NONE), view)
     assert_equal(ed.caret_count(), 1)
     # Undo the Enter → extras come back.
     _ = ed.undo()
@@ -164,7 +164,7 @@ def test_carets_merge_when_movement_collides() raises:
     assert_equal(ed.caret_count(), 2)
     var view = _view()
     # Home on both → both land at col 0 → dedupe to one.
-    _ = ed.handle_key(Event.key_event(UInt32(0xE014), MOD_NONE), view)
+    _ = ed.handle_key(Event.key_event(KEY_HOME, MOD_NONE), view)
     assert_equal(ed.caret_count(), 1)
 
 
@@ -175,7 +175,7 @@ def test_three_carets_delete_inline() raises:
     var view = _view()
     # Carets at col 0 of rows 0/1/2. Delete deletes one byte forward
     # from each. After: "aa\nbb\ncc\n".
-    _ = ed.handle_key(Event.key_event(UInt32(0xE019), MOD_NONE), view)
+    _ = ed.handle_key(Event.key_event(KEY_DELETE, MOD_NONE), view)
     assert_equal(ed.buffer.line(0), String("aa"))
     assert_equal(ed.buffer.line(1), String("bb"))
     assert_equal(ed.buffer.line(2), String("cc"))
@@ -224,7 +224,7 @@ def test_ctrl_alt_down_adds_caret() raises:
     var view = _view()
     # Ctrl+Alt+Down should stamp a caret one row below the primary.
     _ = ed.handle_key(
-        Event.key_event(UInt32(0xE011), MOD_CTRL | MOD_ALT), view,
+        Event.key_event(KEY_DOWN, MOD_CTRL | MOD_ALT), view,
     )
     assert_equal(ed.caret_count(), 2)
 
@@ -291,7 +291,7 @@ def test_alt_press_with_intervening_key_is_not_a_tap() raises:
     # selection spanning rows, so a tap would still have something to
     # convert.
     _ = ed.handle_key(
-        Event.key_event(UInt32(0xE013), MOD_ALT | MOD_SHIFT), view,
+        Event.key_event(KEY_RIGHT, MOD_ALT | MOD_SHIFT), view,
     )
     assert_true(ed.selections[0].row != ed.selections[0].anchor_row)
     _ = ed.handle_mod_key(Event.mod_key_event(MOD_KEY_ALT, False))
@@ -312,9 +312,9 @@ def test_column_mode_tap_then_hold_draws_cursors() raises:
     # Hold begins (column mode armed).
     _ = ed.handle_mod_key(Event.mod_key_event(MOD_KEY_ALT, True))
     # Alt+Down: stamps a caret on the row below.
-    _ = ed.handle_key(Event.key_event(UInt32(0xE011), MOD_ALT), view)
+    _ = ed.handle_key(Event.key_event(KEY_DOWN, MOD_ALT), view)
     assert_equal(ed.caret_count(), 2)
-    _ = ed.handle_key(Event.key_event(UInt32(0xE011), MOD_ALT), view)
+    _ = ed.handle_key(Event.key_event(KEY_DOWN, MOD_ALT), view)
     assert_equal(ed.caret_count(), 3)
     # Releasing Alt exits column mode but keeps the carets.
     _ = ed.handle_mod_key(Event.mod_key_event(MOD_KEY_ALT, False))
@@ -327,7 +327,7 @@ def test_alt_hold_without_prior_tap_does_not_enter_column_mode() raises:
     var ed = Editor(String("aaa\nbbb\nccc\n"))
     var view = _view()
     _ = ed.handle_mod_key(Event.mod_key_event(MOD_KEY_ALT, True))
-    _ = ed.handle_key(Event.key_event(UInt32(0xE011), MOD_ALT), view)
+    _ = ed.handle_key(Event.key_event(KEY_DOWN, MOD_ALT), view)
     # Caret count still one — no column-mode stamping.
     assert_equal(ed.caret_count(), 1)
 
@@ -524,7 +524,7 @@ def test_backspace_deletes_selection_at_each_caret() raises:
     # Extra: select "world" on row 1.
     ed._add_caret(Caret(1, 11, 11, 1, 6))
     var view = _view()
-    _ = ed.handle_key(Event.key_event(UInt32(0xE003), MOD_NONE), view)
+    _ = ed.handle_key(Event.key_event(KEY_BACKSPACE, MOD_NONE), view)
     assert_equal(ed.buffer.line(0), String(" world"))
     assert_equal(ed.buffer.line(1), String("hello "))
 
@@ -538,7 +538,7 @@ def test_delete_key_deletes_selection_at_each_caret() raises:
     ed.selections[0].col = 2  # selects "ab"
     ed._add_caret(Caret(1, 2, 2, 1, 0))  # selects "de"
     var view = _view()
-    _ = ed.handle_key(Event.key_event(UInt32(0xE019), MOD_NONE), view)
+    _ = ed.handle_key(Event.key_event(KEY_DELETE, MOD_NONE), view)
     assert_equal(ed.buffer.line(0), String("c"))
     assert_equal(ed.buffer.line(1), String("f"))
 
@@ -554,7 +554,7 @@ def test_delete_and_backspace_skip_carets_with_nothing_to_delete() raises:
     ed._add_caret(Caret(1, 0, 0, 1, 0))
     ed._add_caret(Caret(2, 0, 0, 2, 0))
     var view = _view()
-    _ = ed.handle_key(Event.key_event(UInt32(0xE019), MOD_NONE), view)
+    _ = ed.handle_key(Event.key_event(KEY_DELETE, MOD_NONE), view)
     assert_equal(ed.buffer.line(0), String("bc"))
     assert_equal(ed.buffer.line(1), String(""))
     assert_equal(ed.buffer.line(2), String("yz"))
