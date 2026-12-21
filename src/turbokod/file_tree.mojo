@@ -473,7 +473,7 @@ struct FileTree(Movable):
             painter.set(canvas, sep_x, y, Cell(sep_glyph, bg, 1))
         # Blank the whole content column first so the rows below the last
         # entry carry the panel background instead of whatever the canvas
-        # default left there (an uninitialised cell paints black).
+        # default left there (an uninitialized cell paints black).
         painter.fill(
             canvas, Rect(content_x, area.a.y, content_end, area.b.y),
             String(" "), bg,
