@@ -135,8 +135,8 @@ for f in "${suites[@]}"; do
     printf '%s\n' "$out" | grep -v '^ *PASS ' | head -60 | sed 's/^/        /'
   else
     n=$(printf '%s' "$summary" | sed -n 's/.* \([0-9]*\) passed .*/\1/p')
-    secs=$(printf '%s' "$summary" | sed -n 's/^Summary \[ *\([0-9]*\)\.[0-9]* \].*/\1/p')
-    printf '  ok    %-22s %s tests (%ss)\n' "$name" "${n:-?}" "$(( ${secs:-0} / 1000 ))"
+    elapsed_ms=$(printf '%s' "$summary" | sed -n 's/^Summary \[ *\([0-9]*\)\.[0-9]* \].*/\1/p')
+    printf '  ok    %-22s %s tests (%ss)\n' "$name" "${n:-?}" "$(( ${elapsed_ms:-0} / 1000 ))"
     total=$(( total + ${n:-0} ))
   fi
 done
