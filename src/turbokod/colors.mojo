@@ -119,7 +119,8 @@ comptime STYLE_UNDERLINE_CURLY = UInt8(1 << 6)
 # --- Color-mode bits ---------------------------------------------------------
 #
 # ``Attr`` normally carries 8-bit palette indices for fg/bg. When a cell wants a
-# 24-bit truecolor instead — only pty-sourced terminal-pane cells do today — the
+# 24-bit truecolor instead (terminal-pane output, a ``38;2`` SGR color in a tool
+# pane, a color swatch, a blended fade) the
 # matching bit in ``color_mode`` is set and the real ``0xRRGGBB`` lives in
 # ``fg_rgb`` / ``bg_rgb``. The index field still holds the nearest-256 fold (see
 # ``with_fg_rgb`` / ``with_bg_rgb``), so the 256-color terminal path degrades for
