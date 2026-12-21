@@ -889,7 +889,7 @@ def _path_has_entry(path: String, entry: String) -> Bool:
     return False
 
 
-def _dir_exists(path: String) -> Bool:
+def _path_exists(path: String) -> Bool:
     """``access(path, F_OK)`` — true when the entry exists. Cheap pre-check
     so we don't add nonexistent dirs to ``$PATH`` (every later ``which``
     call would then stat a path it'll never find)."""
@@ -931,7 +931,7 @@ def prepend_user_bin_dirs_to_path() -> Int:
     var added = 0
     for i in range(len(dirs)):
         var d = dirs[i]
-        if not _dir_exists(d):
+        if not _path_exists(d):
             continue
         if _path_has_entry(path, d):
             continue
