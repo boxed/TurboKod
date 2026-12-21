@@ -519,15 +519,6 @@ def test_tmux_test_run() raises:
     _rm_rf(root)
 
 
-def _newlines(text: String) -> Int:
-    var n = 0
-    var b = text.as_bytes()
-    for i in range(len(b)):
-        if b[i] == 0x0A:
-            n += 1
-    return n
-
-
 def _feed(mut c: TmuxControl, text: String) -> String:
     var out = List[UInt8]()
     c.feed(text.as_bytes(), out)
