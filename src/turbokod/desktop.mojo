@@ -3642,7 +3642,7 @@ struct Desktop(Movable):
             self.test_pane.dock, screen, self._bottom_chrome_height(screen),
         )
 
-    def _bottom_pane_term_size(self) -> Tuple[Int, Int]:
+    def _debug_pane_term_size(self) -> Tuple[Int, Int]:
         """Terminal ``(cols, rows)`` to advertise to a child process whose
         output streams into the run/debug pane. Children spawned by
         ``RunSession`` run on a pipe, not a pty, so they can't query the
@@ -6235,7 +6235,7 @@ struct Desktop(Movable):
     def paint(mut self, mut canvas: Canvas, screen: Rect):
         # Remember the live screen rect so spawn-time code running in a
         # key handler (before the next paint) can size child terminals
-        # to the actual pane width — see ``_bottom_pane_term_size``.
+        # to the actual pane width — see ``_debug_pane_term_size``.
         self._last_screen = screen
         self._sync_host_chrome()
         self._sync_dock_sizes()
@@ -15796,7 +15796,7 @@ struct Desktop(Movable):
             .console,
         )
         var args = target.args.copy()
-        var term = self._bottom_pane_term_size()
+        var term = self._debug_pane_term_size()
         try:
             self.run_session.start(
                 String(target.name), program, args, cwd,
