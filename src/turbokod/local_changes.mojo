@@ -518,7 +518,7 @@ struct RightPanel(Movable):
     # row's run starts in it (one entry per line plus an end sentinel),
     # so a paint reads just its visible rows' highlights.
     var hl_row_start: List[Int]
-    var hl_indexed: Int
+    var hl_indexed_count: Int
     var links: List[PanelLink]
     var scroll: Int
     var cursor: Int
@@ -529,7 +529,7 @@ struct RightPanel(Movable):
         each row's run starts. A no-op while nothing was added since the
         last call."""
         var n = len(self.lines)
-        if self.hl_indexed == len(self.highlights) \
+        if self.hl_indexed_count == len(self.highlights) \
                 and len(self.hl_row_start) == n + 1:
             return
         var starts = List[Int](length=n + 1, fill=0)
@@ -551,7 +551,7 @@ struct RightPanel(Movable):
                 next[r] += 1
         self.highlights = ordered^
         self.hl_row_start = starts^
-        self.hl_indexed = kept
+        self.hl_indexed_count = kept
 
     def jump_target(self, li: Int) -> Tuple[String, Int]:
         """The ``(path, line)`` row ``li`` maps to, or ``("", 0)`` —
@@ -569,7 +569,7 @@ struct RightPanel(Movable):
         self.file_line = List[Int]()
         self.highlights = List[Highlight]()
         self.hl_row_start = List[Int]()
-        self.hl_indexed = -1
+        self.hl_indexed_count = -1
         self.links = List[PanelLink]()
         self.scroll = 0
         self.cursor = 0
