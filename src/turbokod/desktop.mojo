@@ -19645,7 +19645,7 @@ struct Desktop(Movable):
                 var lines = compute_blame(path)
                 self.windows.windows[idx].editor.set_blame(lines^)
             except e:
-                # Git missing or file not in a repo: leave the toggle off
+                # Git couldn't be spawned: leave the toggle off
                 # rather than blowing up. Logged so the silent-toggle-noop
                 # is diagnosable.
                 print("desktop: compute_blame", path, ":", String(e))

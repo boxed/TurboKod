@@ -321,8 +321,9 @@ def compute_blame(file_path: String) raises -> List[BlameLine]:
 
     ``file_path`` may be relative or absolute; we ``realpath`` it so git's
     cwd doesn't matter. Returns an empty list when the file isn't in a
-    git repository, when git isn't installed, or when git exits non-zero
-    for any reason — a missing blame is a soft failure, not a crash.
+    git repository or when git exits non-zero for any reason — a missing
+    blame is a soft failure, not a crash. Raises only when git can't be
+    spawned (not on ``PATH``).
     """
     var abs_path = realpath(file_path)
     if len(abs_path.as_bytes()) == 0:
