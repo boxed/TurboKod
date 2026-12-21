@@ -2,7 +2,7 @@
 127.0.0.1:2222 (scratch host key, scratch authorized key, ForceCommand
 putting sessions in a scratch HOME), the real `tk` script in that HOME, a
 headless TurboKod (libturbokod.dylib via ctypes) answering its remote socket,
-and a tmux session tagged as the project's. Everything under this directory.
+and a tmux session tagged as the project's. Everything under tmp/ios_e2e.
 
 Writes tmp/ios_e2e/env.sh (TK_E2E_* for the test) and serves until
 tmp/ios_e2e/stop appears or the deadline passes. RSS + time capped. Run by

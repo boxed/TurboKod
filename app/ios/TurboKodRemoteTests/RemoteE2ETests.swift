@@ -4,7 +4,7 @@ import XCTest
 import CryptoKit
 @testable import TurboKod
 
-/// The phone's whole stack against a scratch Mac (tmp/ios_e2e/host.py): a
+/// The phone's whole stack against a scratch Mac (app/ios/e2e/host.py): a
 /// user-level sshd, `tk --remote` in a scratch HOME, a headless TurboKod
 /// answering it and a tmux session tagged as the project's.
 @MainActor

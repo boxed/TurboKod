@@ -57,7 +57,7 @@ ios:
 
 # The iOS app's whole stack against a scratch Mac on this one: a user-level
 # sshd on 127.0.0.1:2222, `tk --remote` in a scratch HOME, a headless
-# TurboKod and a tmux session (tmp/ios_e2e/host.py), driven by the XCTest in
+# TurboKod and a tmux session (app/ios/e2e/host.py), driven by the XCTest in
 # app/ios/TurboKodRemoteTests in the simulator ($(IOS_SIM), a device id).
 IOS_SIM ?= iPhone 17 Pro
 ios-e2e: ios app
