@@ -1670,7 +1670,7 @@ struct Editor(Copyable, Movable):
     # host opens the breakpoint-context dialog. ``anchor_*`` is the
     # clicked cell so the dialog opens near the click; ``row`` is the
     # buffer row the BP sits on.
-    var pending_breakpoint_menu: Optional[GutterMenuRequest]
+    var pending_breakpoint_dialog: Optional[GutterMenuRequest]
     # Right-click anywhere in the gutter sets this — the host opens the
     # gutter menu (Toggle Blame / Copy Location / Toggle Bookmark /
     # Toggle Breakpoint) for ``row``, anchored at the clicked cell.
@@ -2180,7 +2180,7 @@ struct Editor(Copyable, Movable):
         self.breakpoint_conditional = List[Bool]()
         self.exec_line = -1
         self.pending_breakpoint_toggle = Optional[Int]()
-        self.pending_breakpoint_menu = Optional[GutterMenuRequest]()
+        self.pending_breakpoint_dialog = Optional[GutterMenuRequest]()
         self.pending_gutter_menu = Optional[GutterMenuRequest]()
         self.pending_git_revert = Optional[GitRevertRequest]()
         self.pending_blame_info = Optional[BlameInfoRequest]()
@@ -4373,15 +4373,15 @@ struct Editor(Copyable, Movable):
         self.pending_breakpoint_toggle = Optional[Int]()
         return row
 
-    def consume_breakpoint_menu(
+    def consume_breakpoint_dialog_request(
         mut self,
     ) -> Optional[GutterMenuRequest]:
         """Return any pending breakpoint-dialog request (the gutter
         menu's Edit Breakpoint row) and clear the slot. The host opens
         the breakpoint-context dialog anchored at the request's screen
         cell."""
-        var req = self.pending_breakpoint_menu
-        self.pending_breakpoint_menu = Optional[GutterMenuRequest]()
+        var req = self.pending_breakpoint_dialog
+        self.pending_breakpoint_dialog = Optional[GutterMenuRequest]()
         return req
 
     def consume_gutter_menu(mut self) -> Optional[GutterMenuRequest]:

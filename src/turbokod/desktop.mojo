@@ -19774,7 +19774,7 @@ struct Desktop(Movable):
         elif act == CTX_MENU_ACTION_TOGGLE_BREAKPOINT:
             self.dap.toggle_breakpoint(path, row)
         elif act == CTX_MENU_ACTION_EDIT_BREAKPOINT:
-            self.windows.windows[idx].editor.pending_breakpoint_menu = \
+            self.windows.windows[idx].editor.pending_breakpoint_dialog = \
                 Optional[GutterMenuRequest](
                     GutterMenuRequest(row, anchor.x, anchor.y),
                 )
@@ -20164,15 +20164,15 @@ struct Desktop(Movable):
         self._say(String("LSP[") + lang + String("]: restarting…"))
 
     def _maybe_open_breakpoint_dialog(mut self):
-        """Drain ``Editor.consume_breakpoint_menu`` on every editor
-        window. Right-clicking a BP dot in the gutter sets the request;
+        """Drain ``Editor.consume_breakpoint_dialog_request`` on every editor
+        window. The gutter menu's Edit Breakpoint row sets the request;
         we look up the BP's current state in the DAP manager and open
         the dialog seeded with it."""
         for i in range(len(self.windows.windows)):
             if not self.windows.windows[i].is_editor:
                 continue
             var req_opt = self.windows.windows[i] \
-                .editor.consume_breakpoint_menu()
+                .editor.consume_breakpoint_dialog_request()
             guard case .some(req) = req_opt else:
                 continue
             var path = self.windows.windows[i].editor.file_path
