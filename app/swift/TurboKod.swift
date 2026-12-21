@@ -5533,7 +5533,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     // Place the panel window beside the main window by default — to the right,
     // overflowing onto an external display when there is one, since that's the
     // common roaming target. Used only when no per-config panel frame is saved.
-    private func defaultPanelFrame(besides mainWin: NSWindow) -> NSRect {
+    private func defaultPanelFrame(beside mainWin: NSWindow) -> NSRect {
         let mf = mainWin.frame
         let screen = mainWin.screen ?? NSScreen.main
         let w: CGFloat = 720, h = mf.height
@@ -5580,7 +5580,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         } else {
             pv = makeSurfaceView(for: mainView, surface: .panels)
             win = UnconstrainedWindow(
-                contentRect: frame ?? defaultPanelFrame(besides: mainWin),
+                contentRect: frame ?? defaultPanelFrame(beside: mainWin),
                 styleMask: [.titled, .closable, .miniaturizable, .resizable],
                 backing: .buffered, defer: false)
             win.delegate = self
