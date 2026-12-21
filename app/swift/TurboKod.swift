@@ -658,9 +658,6 @@ enum CellSurface {
     }
 }
 
-/// The process-wide language-server pool every window's Desktop shares
-/// (`tk_lsp_pool_new`). A `static let` rather than a top-level constant:
-/// constants below `app.run()` in this file read 0.
 /// The one-shot window requests `tk_desktop_take_window_requests` drains.
 enum WindowRequest {
     static let panelFocus: Int32 = 1
@@ -670,6 +667,9 @@ enum WindowRequest {
     static let panelsFloat: Int32 = 16
 }
 
+/// The process-wide language-server pool every window's Desktop shares
+/// (`tk_lsp_pool_new`). A `static let` rather than a top-level constant:
+/// constants below `app.run()` in this file read 0.
 enum SharedLsp {
     static let pool: Int64 = tk_lsp_pool_new()
 }
@@ -2703,10 +2703,6 @@ final class UnconstrainedWindow: NSWindow {
 
 // MARK: - App controller: windows + Mojo desktops + render timer
 
-/// What the host lays over or beside one `CellView` in its look — sheets,
-/// frames, bars, overlays — kept together so the view's window closing
-/// drops it in one go (`AppController.dropOverlays`). Fields are per look;
-/// most are nil at any time.
 /// One sub-grid of a frame as laid out: `tk_desktop_sub_grid_info`'s
 /// `[slot, x, y, w, h, cols, rows]` and its `n` packed cells.
 final class SubGridFrame {
@@ -2717,6 +2713,10 @@ final class SubGridFrame {
     deinit { buf.deallocate() }
 }
 
+/// What the host lays over or beside one `CellView` in its look — sheets,
+/// frames, bars, overlays — kept together so the view's window closing
+/// drops it in one go (`AppController.dropOverlays`). Fields are per look;
+/// most are nil at any time.
 final class ViewChrome {
 
     /// macOS-style UI: the native sheet showing the view's core dialog (see
@@ -3031,8 +3031,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     private var ptyPollQueued = false
     private var ptyBehind = 0
 
-    /// A pty has output (main queue, from the wake callback), or the last
-    /// tick left some behind.
     /// A remote client asked something: answer from every window's Desktop,
     /// ordered-out task windows included (docs/remote.md).
     func remoteWake() {
@@ -3052,6 +3050,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         }
     }
 
+    /// A pty has output (main queue, from the wake callback), or the last
+    /// tick left some behind.
     func ptyWake() {
         if ptyPollQueued { return }
         let frame = ptyBehind >= Self.ptyFloodTicks ? Self.ptyFloodFrame : Self.ptyFrame
@@ -3760,10 +3760,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         NSApp.mainMenu = mainMenu
     }
 
-    /// Pull the latest snapshot from Mojo and rebuild NSMenu when it changes.
-    /// Called from the per-frame timer; cheap on the steady state (one
-    /// snapshot + FNV-1a hash compare). Skipped while AppKit is tracking an
-    /// open NSMenu so the dropdown isn't ripped out mid-click.
     // Whichever Mojo Desktop should source the macOS menu bar right now —
     // the key window's view's Desktop when one is focused, otherwise any
     // open window's view, and finally the always-alive chrome Desktop when
@@ -3797,6 +3793,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         }
     }
 
+    /// Pull the latest snapshot from Mojo and rebuild NSMenu when it changes.
+    /// Called from the per-frame timer; cheap on the steady state (one
+    /// snapshot + fingerprint compare). Skipped while AppKit is tracking an
+    /// open NSMenu so the dropdown isn't ripped out mid-click.
     @discardableResult
     func refreshMenu() -> Bool {
         let h = menuHandle()
@@ -4624,9 +4624,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         return URL(fileURLWithPath: p).resolvingSymlinksInPath().path
     }
 
-    // Pull the path the Mojo Desktop queued when the user picked a
-    // recent project from the right-aligned Project menu. Returns nil
-    // when no path is queued (the usual case for File ▸ New window).
     // MARK: tasks (docs/tasks.md)
 
     private func coreText(_ fn: (Int64, Int64) -> Int64) -> String? {
@@ -4846,6 +4843,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         return !w.isVisible && !w.isMiniaturized
     }
 
+    // Pull the path the Mojo Desktop queued when the user picked a
+    // recent project from the right-aligned Project menu. Returns nil
+    // when no path is queued (the usual case for File ▸ New window).
     private func takePendingNewWindowProject(_ h: Int64) -> String? {
         var buf = [UInt8](repeating: 0, count: 1024)
         return readCoreData(&buf, { tk_desktop_take_pending_new_window_project(h, $0, $1) })
@@ -9520,8 +9520,6 @@ extension FileTreeOverlay: NSMenuDelegate {
 
 // MARK: - code preview (welcome window, Settings ▸ Appearance)
 
-/// A few lines of code painted through a theme's editor and syntax slots
-/// (EDITOR_BG / EDITOR_FG = 16 / 17, SYN_* = 18…24) in a given font.
 /// The docked edges cutting a window in the order `order` (the config's
 /// `dock_order`: edge names, first first), each edge with a panel on it, the
 /// editors in what's left — the core's `dock_preview_regions`, drawn.
@@ -9596,6 +9594,8 @@ final class DockPreview: NSView {
     }
 }
 
+/// A few lines of code painted through a theme's editor and syntax slots
+/// (EDITOR_BG / EDITOR_FG = 16 / 17, SYN_* = 18…24) in a given font.
 final class CodePreview: NSTextView {
     static let sizes = [0, 11, 12, 13, 14, 15, 16, 18, 20, 24]
 
@@ -10323,8 +10323,6 @@ final class ReviewBar: NSVisualEffectView {
 // resize handle, so this view lets every click that isn't on a button fall
 // through to the cell view (`hitTest`).
 
-/// Read a core JSON export into `buf` (growing it when the core reports
-/// a longer payload than fits). Nil when the core had nothing to say.
 /// A core-fed JSON array of objects (empty when there was none).
 func jsonList(_ data: Data?) -> [[String: Any]] {
     data.flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [[String: Any]] } ?? []
@@ -10397,6 +10395,8 @@ func uiTreeShape(_ n: [String: Any]) -> String {
     return s
 }
 
+/// Read a core JSON export into `buf` (growing it when the core reports
+/// a longer payload than fits). Nil when the core had nothing to say.
 func readCoreData(_ buf: inout [UInt8], _ fill: (Int64, Int64) -> Int64) -> Data? {
     var n = 0
     while true {
@@ -10440,7 +10440,6 @@ enum TestOutcome {
     static let labels = ["passed", "failed", "errors", "skipped", "xfail", "xpass"]
 }
 
-/// What a native results view's three parts are fed from the core.
 /// The results-view tag of a git op's tests (the core's `GIT_TESTS_TAG`).
 enum GitTests { static let tag = -1 }
 
@@ -10539,6 +10538,7 @@ final class GitTestsLayer: NSView {
     override func mouseDown(with event: NSEvent) {}
 }
 
+/// What a native results view's three parts are fed from the core.
 protocol TestHeaderView: NSView { func show(_ state: [String: Any]) }
 protocol TestListView: NSView {
     func show(rows: [(Int, String)], selected: Int, followNewest: Bool)
@@ -10640,15 +10640,15 @@ final class TestResultsHost {
     }
 }
 
-/// A tool pane's declarative body (`HOST_UI`, `tk_desktop_pane_ui`),
-/// projected over the pane's cells in the window's look: the AppKit
-/// projector's views or Platinum's, embedded instead of in a sheet. What
-/// the user does goes back through `tk_desktop_pane_ui_event`.
 /// A plain container with a top-left origin, like the cell view's.
 final class FlippedView: NSView {
     override var isFlipped: Bool { true }
 }
 
+/// A tool pane's declarative body (`HOST_UI`, `tk_desktop_pane_ui`),
+/// projected over the pane's cells in the window's look: the AppKit
+/// projector's views or Platinum's, embedded instead of in a sheet. What
+/// the user does goes back through `tk_desktop_pane_ui_event`.
 final class PaneUIHost {
     private weak var cellView: CellView?
     let tag: Int
@@ -12785,11 +12785,6 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
 }
 
 
-/// A `UI_LIST` in the macOS look: a table over the window of rows the core
-/// sends (`first` …), reporting where its view is (`<key>@top`) so the next
-/// window covers it. Cells are a primary text (with the core's colored
-/// spans) over a detail; a code view is monospace on the editor colors,
-/// with its marked line revealed at the golden ratio.
 /// A `UI_MULTI` list's selection value, as `ui_list_selection` in
 /// `ui_tree.mojo` writes it: `row`, the range `anchor:row`, or — when the
 /// selection isn't that range (a Cmd-click) — `anchor:row:r,r,…`.
@@ -12830,6 +12825,11 @@ final class PaneTable: NSTableView {
     }
 }
 
+/// A `UI_LIST` in the macOS look: a table over the window of rows the core
+/// sends (`first` …), reporting where its view is (`<key>@top`) so the next
+/// window covers it. Cells are a primary text (with the core's colored
+/// spans) over a detail; a code view is monospace on the editor colors,
+/// with its marked line revealed at the golden ratio.
 final class DeclarativeList: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     let code: Bool
     let multi: Bool
@@ -13181,8 +13181,6 @@ enum Platinum {
     /// window's frame goes flat and its controls draw dimmed.
     static func active(_ v: NSView) -> Bool { v.window?.isKeyWindow ?? false }
 
-    /// A window's key state changed: redraw everything in it in the new
-    /// state (a `PNode` also restyles its AppKit fields).
     /// Calls `onChange` when `win` gains or loses key. The caller keeps
     /// the tokens and removes them when the window goes: a block observer
     /// isn't removed by `removeObserver(self)`.
@@ -13192,6 +13190,8 @@ enum Platinum {
         }
     }
 
+    /// A window's key state changed: redraw everything in it in the new
+    /// state (a `PNode` also restyles its AppKit fields).
     static func activeChanged(_ v: NSView) {
         v.needsDisplay = true
         (v as? PNode)?.activeChanged()
@@ -13255,12 +13255,12 @@ enum Platinum {
 
     static func lineHeight(_ font: NSFont) -> CGFloat { ceil(font.ascender - font.descender) }
 
+    private struct Run { let font: CTFont; let glyphs: [CGGlyph]; let xs: [CGFloat] }
+
     /// One line laid out the way a bitmap font sets it: CoreText picks the
     /// glyphs (and fallback fonts for ✓, ⌘ …), then every advance is
     /// rounded to a whole point. Geneva's outlines have fractional advances
     /// that, unantialiased, smear the spacing; whole points keep it even.
-    private struct Run { let font: CTFont; let glyphs: [CGGlyph]; let xs: [CGFloat] }
-
     ///
     /// Rounding the advances alone isn't enough for Geneva: its outlines
     /// sit at fractional offsets, and unantialiased a glyph covers fewer
