@@ -83,7 +83,7 @@ def _blame(short_sha: String, author: String) -> BlameLine:
     metadata the detail popup shows (full sha, mail, time, summary) is left
     empty — tests that need it fill the fields in directly."""
     var bl = BlameLine()
-    bl.commit = short_sha
+    bl.short_sha = short_sha
     bl.author = author
     return bl^
 

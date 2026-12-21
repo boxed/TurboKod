@@ -81,7 +81,7 @@ struct BlamePopup(Movable):
             # zero SHA / epoch timestamp that would only mislead.
             self.head_rows.append(_LABEL_UNCOMMITTED)
         else:
-            self.head_rows.append(bl.commit)
+            self.head_rows.append(bl.short_sha)
             var who = bl.author
             if len(bl.author_mail.as_bytes()) > 0:
                 who += String(" ") + bl.author_mail

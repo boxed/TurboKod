@@ -43,7 +43,7 @@ comptime _ZERO_SHA = String("0000000000000000000000000000000000000000")
 struct BlameLine(ImplicitlyCopyable, Movable):
     """One source line's blame attribution.
 
-    ``commit`` is the 8-char short SHA (or ``"0" * 8`` for not-yet-committed
+    ``short_sha`` is the 8-char short SHA (or ``"0" * 8`` for not-yet-committed
     lines) and ``author`` the commit author name (or ``"Not Committed Yet"``)
     — those two are what the gutter paints. The rest is what the click-through
     popup shows: the full ``sha`` (also what a follow-up ``git show`` needs),
@@ -51,7 +51,7 @@ struct BlameLine(ImplicitlyCopyable, Movable):
     timestamp as unix seconds plus its ``+HHMM`` zone, and ``summary`` — the
     subject line of the commit message.
     """
-    var commit: String
+    var short_sha: String
     var author: String
     var sha: String
     var author_mail: String
@@ -61,7 +61,7 @@ struct BlameLine(ImplicitlyCopyable, Movable):
 
     def __init__(out self):
         """Empty record — used to pad gaps in the per-source-line list."""
-        self.commit = String("")
+        self.short_sha = String("")
         self.author = String("")
         self.sha = String("")
         self.author_mail = String("")
@@ -121,7 +121,7 @@ struct BlameTable(Copyable, Movable, Sized):
 
 
 def _same_blame(a: BlameLine, b: BlameLine) -> Bool:
-    return a.sha == b.sha and a.commit == b.commit and a.author == b.author \
+    return a.sha == b.sha and a.short_sha == b.short_sha and a.author == b.author \
         and a.author_mail == b.author_mail and a.author_time == b.author_time \
         and a.author_tz == b.author_tz and a.summary == b.summary
 
@@ -130,7 +130,7 @@ def _blame_key(bl: BlameLine) -> String:
     """Every field, NUL-separated: two lines share a record only when all
     of it is the same."""
     var sep = String("\0")
-    return bl.sha + sep + bl.commit + sep + bl.author + sep \
+    return bl.sha + sep + bl.short_sha + sep + bl.author + sep \
         + bl.author_mail + sep + String(bl.author_time) + sep \
         + bl.author_tz + sep + bl.summary
 
@@ -284,7 +284,7 @@ def parse_blame_porcelain(text: String) -> List[BlameLine]:
             if cur < 0:
                 var fresh = BlameLine()
                 fresh.sha = sha
-                fresh.commit = String(StringSpan(unsafe_from_utf8=lb[:8]))
+                fresh.short_sha = String(StringSpan(unsafe_from_utf8=lb[:8]))
                 commits.append(sha^)
                 metas.append(fresh^)
                 cur = len(commits) - 1

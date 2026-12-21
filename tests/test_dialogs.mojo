@@ -97,7 +97,7 @@ def _blame_of(
 ) -> BlameLine:
     var bl = BlameLine()
     bl.sha = sha
-    bl.commit = sha
+    bl.short_sha = sha
     bl.author = author
     bl.author_mail = mail
     bl.author_time = when
@@ -163,7 +163,7 @@ def test_blame_popup_falls_back_to_summary_and_flags_uncommitted() raises:
 
     var fresh = BlameLine()
     fresh.sha = String("0000000000000000000000000000000000000000")
-    fresh.commit = String("00000000")
+    fresh.short_sha = String("00000000")
     fresh.author = String("Not Committed Yet")
     p.open(fresh, String(""), 1700086400, Point(0, 0))
     assert_equal(len(p.head_rows), 1)

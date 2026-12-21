@@ -737,7 +737,7 @@ def test_blame_gutter_click_requests_commit_details() raises:
     assert_true(Bool(req_opt))
     var req = req_opt.value()
     assert_equal(req.row, 1)
-    assert_equal(req.blame.commit, String("bbbbbbbb"))
+    assert_equal(req.blame.short_sha, String("bbbbbbbb"))
     assert_equal(req.blame.author, String("Bob"))
     assert_equal(req.anchor_x, 2)
     assert_equal(req.anchor_y, 1)

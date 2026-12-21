@@ -7417,7 +7417,7 @@ struct Editor(Copyable, Movable):
                         Rect(bx, sy_g, bx + blame_gutter - 1, sy_g + 1),
                     )
                     _ = bl_p.put_text(
-                        canvas, Point(bx, sy_g), bl.commit, ln_attr,
+                        canvas, Point(bx, sy_g), bl.short_sha, ln_attr,
                     )
                     var ax = bx + 8 + 1
                     _ = bl_p.put_text(
@@ -10474,7 +10474,7 @@ struct Editor(Copyable, Movable):
                     g.blame > 0 and rel_x >= g.blame_x()
                     and rel_x < g.blame_x() + g.blame
                     and row >= 0 and row < len(self.blame_lines)
-                    and len(self.blame_lines[row].commit.as_bytes()) > 0
+                    and len(self.blame_lines[row].short_sha.as_bytes()) > 0
                 )
                 if test_idx >= 0:
                     self.pending_test_run = Optional[TestRunRequest](

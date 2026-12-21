@@ -1365,9 +1365,9 @@ def test_git_blame_parses_two_line_porcelain() raises:
     )
     var lines = parse_blame_porcelain(text)
     assert_equal(len(lines), 2)
-    assert_equal(lines[0].commit, String("aaaaaaaa"))
+    assert_equal(lines[0].short_sha, String("aaaaaaaa"))
     assert_equal(lines[0].author, String("Alice"))
-    assert_equal(lines[1].commit, String("bbbbbbbb"))
+    assert_equal(lines[1].short_sha, String("bbbbbbbb"))
     assert_equal(lines[1].author, String("Bob"))
 
 
@@ -1390,7 +1390,7 @@ def test_git_blame_captures_commit_detail_metadata() raises:
     var lines = parse_blame_porcelain(text)
     assert_equal(len(lines), 1)
     assert_equal(lines[0].sha, sha)
-    assert_equal(lines[0].commit, String("abcdef01"))
+    assert_equal(lines[0].short_sha, String("abcdef01"))
     assert_equal(lines[0].author, String("Anders Hovmöller"))
     assert_equal(lines[0].author_mail, String("<anders@example.com>"))
     assert_equal(lines[0].author_time, 1755500000)
@@ -1468,9 +1468,9 @@ def test_git_blame_propagates_cached_author_for_repeated_sha() raises:
     )
     var lines = parse_blame_porcelain(input)
     assert_equal(len(lines), 2)
-    assert_equal(lines[0].commit, String("cccccccc"))
+    assert_equal(lines[0].short_sha, String("cccccccc"))
     assert_equal(lines[0].author, String("Carol"))
-    assert_equal(lines[1].commit, String("cccccccc"))
+    assert_equal(lines[1].short_sha, String("cccccccc"))
     assert_equal(lines[1].author, String("Carol"))
 
 
@@ -1487,7 +1487,7 @@ def test_git_blame_marks_uncommitted_with_zero_sha_and_placeholder() raises:
     )
     var lines = parse_blame_porcelain(text)
     assert_equal(len(lines), 1)
-    assert_equal(lines[0].commit, String("00000000"))
+    assert_equal(lines[0].short_sha, String("00000000"))
     assert_equal(lines[0].author, String("Not Committed Yet"))
     # ``is_uncommitted`` is what stops the popup spawning a ``git log`` for
     # an object that doesn't exist.
@@ -5788,12 +5788,12 @@ def test_blame_table_keeps_one_record_per_commit() raises:
     line (a ``BlameLine`` per line was 152 bytes of headers each), and
     still reads a line at a time."""
     var a = BlameLine()
-    a.commit = String("aaaaaaaa")
+    a.short_sha = String("aaaaaaaa")
     a.sha = String("aaaaaaaa00000000000000000000000000000000")
     a.author = String("Ada")
     a.summary = String("first")
     var b = BlameLine()
-    b.commit = String("bbbbbbbb")
+    b.short_sha = String("bbbbbbbb")
     b.sha = String("bbbbbbbb00000000000000000000000000000000")
     b.author = String("Bob")
     var lines = List[BlameLine]()
@@ -5807,8 +5807,8 @@ def test_blame_table_keeps_one_record_per_commit() raises:
     assert_equal(len(table.commits), 3)
     assert_equal(table[0].author, String("Ada"))
     assert_equal(table[1].summary, String("first"))
-    assert_equal(table[2].commit, String("bbbbbbbb"))
-    assert_equal(table[3].commit, String(""))
+    assert_equal(table[2].short_sha, String("bbbbbbbb"))
+    assert_equal(table[3].short_sha, String(""))
     assert_equal(table[4].sha, a.sha)
     assert_equal(len(BlameTable()), 0)
 
