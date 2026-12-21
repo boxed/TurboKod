@@ -470,7 +470,7 @@ def find_definitions(
     return out^
 
 
-def identifier_set(text: String, mut into: Dict[String, Bool]):
+def add_identifiers(text: String, mut into: Dict[String, Bool]):
     """Add every ASCII identifier in ``text`` to ``into``."""
     var b = text.as_bytes()
     var n = len(b)
@@ -505,7 +505,7 @@ def new_names_in(
     ``paths`` / ``befores`` / ``afters``, in file then row order."""
     var known = Dict[String, Bool]()
     for i in range(len(befores)):
-        identifier_set(befores[i], known)
+        add_identifiers(befores[i], known)
     var out = List[NewName]()
     for f in range(len(paths)):
         var defs = find_definitions(
