@@ -183,8 +183,9 @@ struct ProjectFind(Movable):
     ):
         """Open the Find-in-Project dialog.
 
-        State (query, results, selection, scroll, context) is preserved
-        across opens — closing and reopening lands the user back where
+        State (query, replace text, results, selection) is preserved
+        across opens (the previewed file is read again) — closing and
+        reopening lands the user back where
         they left off. A non-empty ``prefill`` (typically the editor's
         current selection) overrides the saved query and kicks off a
         fresh search; an empty prefill against the same project root
@@ -207,7 +208,7 @@ struct ProjectFind(Movable):
         var have_saved = len(self.query.text.as_bytes()) > 0
         # Resume path: no new prefill, same project, and we have a
         # prior query — keep everything (query / replace / matches /
-        # scroll / selected / context) and just re-select the query text
+        # selected) and just re-select the query text
         # so a type-over still replaces it.
         if not has_prefill and same_root and have_saved:
             self.root = root^
@@ -260,7 +261,7 @@ struct ProjectFind(Movable):
 
     def close(mut self):
         """Hide the dialog and stop any in-flight ``rg`` child, but
-        keep query / results / selection / scroll so the next ``open()``
+        keep query / results / selection so the next ``open()``
         can resume where the user left off."""
         if self.active:
             self._queries.put(self.root, self.query.text)
@@ -304,7 +305,7 @@ struct ProjectFind(Movable):
                 # Append any newly-parsed matches into the public list.
                 # The runner only ever appends, so this is just a tail
                 # copy from runner.drain_new() to keep the snapshot in
-                # sync without disturbing ``selected`` / ``scroll``.
+                # sync without disturbing ``selected``.
                 var fresh = self._runner.drain_new()
                 if len(fresh) > 0:
                     var was_empty = len(self.matches) == 0
