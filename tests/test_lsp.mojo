@@ -19,7 +19,8 @@ from turbokod.json import (
 from turbokod.type_ahead import TypeAhead, type_ahead_pick
 from turbokod.lsp import (
     LSP_NOTIFICATION, LSP_REQUEST, LSP_RESPONSE, LspClient, LspIncoming,
-    LspProcess, _drop_prefix, _find_double_crlf, _parse_content_length,
+    LspProcess, _BUF_CAP_GUARD, _drop_prefix, _find_double_crlf,
+    _parse_content_length,
     capture_command,
     classify_message, lsp_initialize_params
 )
@@ -1913,11 +1914,10 @@ def test_lsp_write_overflow_resets_queue_and_latches_flag() raises:
     """
     var p = LspProcess()
     # Seed the queue at exactly the 16 MB cap by hand — much faster
-    # than building a >32 MB payload byte by byte through
+    # than building a >16 MB payload byte by byte through
     # ``append_string_bytes``. Then any further ``write_message``
     # tips us past the strict ``>`` cap and trips the overflow latch.
-    comptime CAP_AT: Int = 16 * 1024 * 1024
-    for _ in range(CAP_AT):
+    for _ in range(_BUF_CAP_GUARD):
         p._pending_write.append(UInt8(0))
     assert_false(p.write_overflowed())
     p.write_message(String("tipover"))
