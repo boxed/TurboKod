@@ -564,8 +564,9 @@ def _compile_pattern(
     node: JsonValue, mut b: _GrammarBuild, scope_prefix: String = String(""),
 ) raises -> Int:
     """Append a pattern (and any nested ones) to ``b.patterns``,
-    compiling regexes into ``b.regexes`` along the way. Returns the
-    index of the newly added pattern.
+    recording its regex sources in ``b.regex_sources`` (compiled on first
+    use by ``Grammar.regex``). Returns the index of the newly added
+    pattern.
 
     Nested ``patterns`` arrays are flattened: each child pattern
     becomes its own entry in the flat list, and the parent's
