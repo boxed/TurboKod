@@ -16196,7 +16196,7 @@ final class PlatinumScroller: NSView {
     func update(_ o: [String: Any]) -> Bool {
         guard let data = try? JSONSerialization.data(withJSONObject: o), data != lastData else { return false }
         lastData = data
-        winIdx = o["winIdx"] as? Int ?? 0
+        windowIndex = o["win"] as? Int ?? 0
         cur = Double(o["cur"] as? Int ?? 0) / 1000
         maxv = Double(o["max"] as? Int ?? 0) / 1000
         page = Double(max(o["h"] as? Int ?? 1, 1))
