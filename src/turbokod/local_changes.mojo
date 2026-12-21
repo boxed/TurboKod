@@ -822,7 +822,7 @@ def _take_after_first_char(s: String) -> String:
     return String(StringSpan(unsafe_from_utf8=b[_first_char_len(b):len(b)]))
 
 
-def _ascii_upper_str(s: String) -> String:
+def _ascii_capitalize(s: String) -> String:
     """Uppercase the leading ASCII letter of ``s`` and return the result.
     Non-ASCII chars are passed through unchanged — fine for the
     abbreviation pass, since author initials that are already uppercase
@@ -871,7 +871,7 @@ def _author_abbrev(author: String) -> String:
     else:
         first = _take_first_char(words[0])
         second = _take_first_char(words[len(words) - 1])
-    return _ascii_upper_str(first) + _ascii_upper_str(second)
+    return _ascii_capitalize(first) + _ascii_capitalize(second)
 
 
 def _author_color(author: String) -> UInt8:
