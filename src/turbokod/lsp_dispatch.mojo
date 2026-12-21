@@ -950,7 +950,7 @@ struct LspManager(Copyable, Movable):
     # Empty string is the "no request in flight" sentinel.
     var _init_id: String
     var _inflight_def_id: String
-    var _inflight_word: String       # surfaced via status_summary() while pending
+    var _inflight_word: String       # surfaced via inflight_word() while pending
     var _definition_not_found: Bool            # latched when a response had no location
     # Word from a definition request whose response *just* arrived empty.
     # One-shot: ``take_empty_word()`` returns it and clears, so the host
