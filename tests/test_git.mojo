@@ -58,7 +58,8 @@ from turbokod.git_output import (
 )
 from turbokod.project import GitignoreMatcher
 from turbokod.string_utils import (
-    display_columns, split_lines_no_trailing, starts_with, string_list,
+    display_columns, split_lines, split_lines_no_trailing, starts_with,
+    string_list,
 )
 from turbokod.lsp import capture_command
 from turbokod.git_changes import (
@@ -99,22 +100,6 @@ from support import (
 )
 
 
-def _lines_from(text: String) -> List[String]:
-    """Mirror ``TextBuffer.__init__`` for tests that need a plain
-    ``List[String]`` line view of a string (used by ``diff3_merge``
-    cases below)."""
-    var out = List[String]()
-    var b = text.as_bytes()
-    var start = 0
-    var i = 0
-    while i < len(b):
-        if b[i] == 0x0A:
-            out.append(String(StringSpan(unsafe_from_utf8=b[start:i])))
-            start = i + 1
-        i += 1
-    out.append(String(StringSpan(unsafe_from_utf8=b[start:len(b)])))
-    return out^
-
 
 def _conflict_count(regions: List[MergeRegion]) -> Int:
     var n = 0
@@ -127,9 +112,9 @@ def _conflict_count(regions: List[MergeRegion]) -> Int:
 def _single_conflict_view() raises -> MergeView:
     """A MergeView seeded from one conflict: base a/b/c, ours edits b to
     OURS, theirs edits b to THEIRS."""
-    var base = _lines_from(String("a\nb\nc\n"))
-    var ours = _lines_from(String("a\nOURS\nc\n"))
-    var theirs = _lines_from(String("a\nTHEIRS\nc\n"))
+    var base = split_lines(String("a\nb\nc\n"))
+    var ours = split_lines(String("a\nOURS\nc\n"))
+    var theirs = split_lines(String("a\nTHEIRS\nc\n"))
     var regions = diff3_regions(base, ours, theirs)
     var mv = MergeView()
     mv.open(regions^, 0, String("f.txt"))
@@ -349,9 +334,9 @@ def _local_changes_with_commit_url() raises -> LocalChanges:
 
 def test_diff3_merge_clean_when_only_ours_changed() raises:
     """If theirs equals base, the merge takes ours unmodified."""
-    var base = _lines_from(String("a\nb\nc\n"))
-    var ours = _lines_from(String("a\nB\nc\n"))
-    var theirs = _lines_from(String("a\nb\nc\n"))
+    var base = split_lines(String("a\nb\nc\n"))
+    var ours = split_lines(String("a\nB\nc\n"))
+    var theirs = split_lines(String("a\nb\nc\n"))
     var m = diff3_merge(base, ours, theirs)
     assert_equal(m.conflicts, 0)
     assert_equal(m.first_conflict_row, -1)
@@ -362,9 +347,9 @@ def test_diff3_merge_clean_when_only_ours_changed() raises:
 
 def test_diff3_merge_clean_when_only_theirs_changed() raises:
     """Symmetric: if ours equals base, the merge takes theirs."""
-    var base = _lines_from(String("a\nb\nc\n"))
-    var ours = _lines_from(String("a\nb\nc\n"))
-    var theirs = _lines_from(String("a\nB\nc\n"))
+    var base = split_lines(String("a\nb\nc\n"))
+    var ours = split_lines(String("a\nb\nc\n"))
+    var theirs = split_lines(String("a\nB\nc\n"))
     var m = diff3_merge(base, ours, theirs)
     assert_equal(m.conflicts, 0)
     for i in range(len(theirs)):
@@ -373,12 +358,12 @@ def test_diff3_merge_clean_when_only_theirs_changed() raises:
 
 def test_diff3_merge_clean_when_changes_disjoint() raises:
     """Both sides changed, but in different regions — auto-merges."""
-    var base = _lines_from(String("a\nb\nc\nd\ne\n"))
-    var ours = _lines_from(String("A\nb\nc\nd\ne\n"))
-    var theirs = _lines_from(String("a\nb\nc\nd\nE\n"))
+    var base = split_lines(String("a\nb\nc\nd\ne\n"))
+    var ours = split_lines(String("A\nb\nc\nd\ne\n"))
+    var theirs = split_lines(String("a\nb\nc\nd\nE\n"))
     var m = diff3_merge(base, ours, theirs)
     assert_equal(m.conflicts, 0)
-    var want = _lines_from(String("A\nb\nc\nd\nE\n"))
+    var want = split_lines(String("A\nb\nc\nd\nE\n"))
     assert_equal(len(m.lines), len(want))
     for i in range(len(want)):
         assert_equal(m.lines[i], want[i])
@@ -386,21 +371,21 @@ def test_diff3_merge_clean_when_changes_disjoint() raises:
 
 def test_diff3_merge_identical_changes_dont_conflict() raises:
     """When both sides edit the same region to the same result, take it."""
-    var base = _lines_from(String("a\nb\nc\n"))
-    var ours = _lines_from(String("a\nB\nc\n"))
-    var theirs = _lines_from(String("a\nB\nc\n"))
+    var base = split_lines(String("a\nb\nc\n"))
+    var ours = split_lines(String("a\nB\nc\n"))
+    var theirs = split_lines(String("a\nB\nc\n"))
     var m = diff3_merge(base, ours, theirs)
     assert_equal(m.conflicts, 0)
-    var want = _lines_from(String("a\nB\nc\n"))
+    var want = split_lines(String("a\nB\nc\n"))
     for i in range(len(want)):
         assert_equal(m.lines[i], want[i])
 
 
 def test_diff3_merge_conflict_when_both_edit_same_line() raises:
     """Same base line, two different changes → conflict markers."""
-    var base = _lines_from(String("a\nb\nc\n"))
-    var ours = _lines_from(String("a\nOURS\nc\n"))
-    var theirs = _lines_from(String("a\nTHEIRS\nc\n"))
+    var base = split_lines(String("a\nb\nc\n"))
+    var ours = split_lines(String("a\nOURS\nc\n"))
+    var theirs = split_lines(String("a\nTHEIRS\nc\n"))
     var m = diff3_merge(base, ours, theirs,
         String("local"), String("disk"))
     assert_equal(m.conflicts, 1)
@@ -433,9 +418,9 @@ def test_diff3_merge_conflict_when_both_edit_same_line() raises:
 def test_diff3_regions_all_stable_when_only_ours_changed() raises:
     """Only ours diverged from base → one STABLE region == ours, no
     conflicts."""
-    var base = _lines_from(String("a\nb\nc\n"))
-    var ours = _lines_from(String("a\nB\nc\n"))
-    var theirs = _lines_from(String("a\nb\nc\n"))
+    var base = split_lines(String("a\nb\nc\n"))
+    var ours = split_lines(String("a\nB\nc\n"))
+    var theirs = split_lines(String("a\nb\nc\n"))
     var regions = diff3_regions(base, ours, theirs)
     assert_equal(_conflict_count(regions), 0)
     # Reassemble the stable text and compare to ours.
@@ -452,9 +437,9 @@ def test_diff3_regions_all_stable_when_only_ours_changed() raises:
 def test_diff3_regions_conflict_boundaries() raises:
     """Both sides edit the same middle line → STABLE [a], CONFLICT,
     STABLE [c, ''] (trailing empty line from the final newline)."""
-    var base = _lines_from(String("a\nb\nc\n"))
-    var ours = _lines_from(String("a\nOURS\nc\n"))
-    var theirs = _lines_from(String("a\nTHEIRS\nc\n"))
+    var base = split_lines(String("a\nb\nc\n"))
+    var ours = split_lines(String("a\nOURS\nc\n"))
+    var theirs = split_lines(String("a\nTHEIRS\nc\n"))
     var regions = diff3_regions(base, ours, theirs)
     assert_equal(_conflict_count(regions), 1)
     assert_equal(len(regions), 3)
@@ -476,9 +461,9 @@ def test_diff3_regions_conflict_boundaries() raises:
 
 def test_diff3_regions_multiple_conflicts() raises:
     """Two separated conflicts keep the stable text between them."""
-    var base = _lines_from(String("a\nb\nc\nd\ne\n"))
-    var ours = _lines_from(String("a\nB1\nc\nD1\ne\n"))
-    var theirs = _lines_from(String("a\nB2\nc\nD2\ne\n"))
+    var base = split_lines(String("a\nb\nc\nd\ne\n"))
+    var ours = split_lines(String("a\nB1\nc\nD1\ne\n"))
+    var theirs = split_lines(String("a\nB2\nc\nD2\ne\n"))
     var regions = diff3_regions(base, ours, theirs)
     assert_equal(_conflict_count(regions), 2)
     # Find the stable region sitting between the two conflicts and
@@ -2721,7 +2706,7 @@ def test_local_changes_untracked_file_shows_its_whole_contents() raises:
     # that one line in the index and leaves the other two unstaged
     # (status ``AM``). This is the payoff of caching a genuine unified
     # diff rather than only rendering the file's text.
-    var diff_lines_of = _lines_from(stored)
+    var diff_lines_of = split_lines(stored)
     var target = -1
     for i in range(len(diff_lines_of)):
         if diff_lines_of[i] == String("+second line"):
