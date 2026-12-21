@@ -202,7 +202,7 @@ struct TestPane(Copyable, Movable):
         self._mirror_generation = source_generation
         return new_run
 
-    def _show_results(self) -> Bool:
+    def _showing_results(self) -> Bool:
         """The body is the results view once the runner reports (the
         terminal grid until then, and for a runner that never does); and
         always for a mirrored run, which has no output of the pane's."""
@@ -419,7 +419,7 @@ struct TestPane(Copyable, Movable):
                 not r.finished, True, r.finished, r.exit_code,
             )
             return
-        if self._show_results():
+        if self._showing_results():
             self.scroll_bar.hide()
             paint_results_grid(
                 canvas, bar_area, bg, self.results,
@@ -445,24 +445,24 @@ struct TestPane(Copyable, Movable):
     def pointer_shape(self, pos: Point) -> String:
         """The results view's resize cursor over (or while dragging) its
         divider; empty elsewhere. ``pos`` is a screen cell."""
-        if not self.visible or not self._show_results():
+        if not self.visible or not self._showing_results():
             return String("")
         return self.results.pointer_shape(pos)
 
     # --- copy / selection delegates ------------------------------------
 
     def has_selection(self) -> Bool:
-        if self._show_results():
+        if self._showing_results():
             return self.results.has_selection()
         return self.sel.has_selection()
 
     def selected_text(self) -> String:
-        if self._show_results():
+        if self._showing_results():
             return self.results.selected_text()
         return self.sel.selected_text(self.vt)
 
     def copy_selection_to_clipboard(self) -> Bool:
-        if self._show_results():
+        if self._showing_results():
             return self.results.copy_selection_to_clipboard()
         return self.sel.copy_to_clipboard(self.vt)
 
@@ -482,7 +482,7 @@ struct TestPane(Copyable, Movable):
             if cr.focus_request:
                 self.focused = True
             return True
-        if not self._show_results():
+        if not self._showing_results():
             var delta = scrollback_bar_delta(
                 self.scroll_bar, event, self.vt, self.vt.scrollback_rows(),
             )
@@ -491,7 +491,7 @@ struct TestPane(Copyable, Movable):
                 self.vt.scroll_view_by(delta.value())
                 return True
         # The results view takes screen cells (it maps its own grid).
-        if self._show_results():
+        if self._showing_results():
             return results_handle_mouse(
                 self.results, event, panel.contains(event.pos), self.focused,
                 self.link_click,
@@ -553,7 +553,7 @@ struct TestPane(Copyable, Movable):
                 return True
             self.pty.write_all(String("\x1b"))
             return True
-        if self._show_results() and self.results.handle_key(event):
+        if self._showing_results() and self.results.handle_key(event):
             return True
         # Everything else — scrollback, copy, and the keystroke itself
         # (Ctrl+C, ``q`` to quit a pager pytest spawned, pdb input, …).

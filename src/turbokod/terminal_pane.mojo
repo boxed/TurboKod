@@ -459,7 +459,7 @@ struct TerminalPane(Copyable, Movable):
         self._run_scan_after_ms = monotonic_ms() + _RUN_EXIT_GRACE_MS
         self._run_rescan = True
 
-    def _show_results(self) -> Bool:
+    def _showing_results(self) -> Bool:
         """A tests pane's body is the results view once the runner
         reports; the terminal until then, and for one that never does."""
         return self.tests and self.results.report.reporting()
@@ -868,7 +868,7 @@ struct TerminalPane(Copyable, Movable):
             if self.pty.alive:
                 _ = self.pty.set_winsize(bw, bh)
         self.sel.set_frame(canvas, body, bw, bh)
-        if self._show_results():
+        if self._showing_results():
             # The results take the whole body, scroll-bar column included:
             # they bring their own bar.
             self.scroll_bar.hide()
@@ -903,24 +903,24 @@ struct TerminalPane(Copyable, Movable):
     def pointer_shape(self, pos: Point) -> String:
         """The results view's resize cursor over (or while dragging) its
         divider; empty elsewhere. ``pos`` is a screen cell."""
-        if not self.visible or not self._show_results():
+        if not self.visible or not self._showing_results():
             return String("")
         return self.results.pointer_shape(pos)
 
     # --- copy / selection delegates ------------------------------------
 
     def has_selection(self) -> Bool:
-        if self._show_results():
+        if self._showing_results():
             return self.results.has_selection()
         return self.sel.has_selection()
 
     def selected_text(self) -> String:
-        if self._show_results():
+        if self._showing_results():
             return self.results.selected_text()
         return self.sel.selected_text(self._view())
 
     def copy_selection_to_clipboard(self) -> Bool:
-        if self._show_results():
+        if self._showing_results():
             return self.results.copy_selection_to_clipboard()
         return self.sel.copy_to_clipboard(self._view())
 
@@ -956,7 +956,7 @@ struct TerminalPane(Copyable, Movable):
             self.scroll_view_by(delta.value())
             return True
         # The results view takes screen cells (it maps its own grid).
-        if self._show_results():
+        if self._showing_results():
             return results_handle_mouse(
                 self.results, event, panel.contains(event.pos), self.focused,
                 self.link_click,
@@ -1064,7 +1064,7 @@ struct TerminalPane(Copyable, Movable):
         if event.key == KEY_ESC and event.mods == MOD_NONE:
             self.pty.write_all(String("\x1b"))
             return True
-        if self._show_results() and self.results.handle_key(event):
+        if self._showing_results() and self.results.handle_key(event):
             return True
         if (event.key == KEY_PAGEUP or event.key == KEY_PAGEDOWN) \
                 and (event.mods & MOD_SHIFT) != 0:

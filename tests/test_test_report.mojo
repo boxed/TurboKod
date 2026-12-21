@@ -599,7 +599,7 @@ def test_test_pane_hands_the_child_the_report_file() raises:
     var path = _temp_path(String("pane-report.jsonl"))
     pane.run(String("/bin/sh"), args, String("/"), report_path=path)
     # The terminal output until the runner reports, the results after.
-    assert_false(pane._show_results())
+    assert_false(pane._showing_results())
     var waited = 0
     while pane.running() and waited < 5000:
         pane.tick()
@@ -610,7 +610,7 @@ def test_test_pane_hands_the_child_the_report_file() raises:
     assert_equal(pane.results.report.failed(), 1)
     assert_equal(pane.results.report.tests[0].output, String("why"))
     assert_true(pane.header_title().endswith(" · 1/1 · 1 failed"))
-    assert_true(pane._show_results())
+    assert_true(pane._showing_results())
     pane.close()
     pane.release()
     assert_false(stat_file(path).ok)
@@ -727,7 +727,7 @@ def test_test_pane_mirrors_a_run_from_elsewhere() raises:
         pane.header_title(),
         String("Tests — running (git commit) · 2/4 · 1 failed"),
     )
-    assert_true(pane._show_results())
+    assert_true(pane._showing_results())
     var g = pane.results.report.generation
     _feed(r, String('{"event": "finish", "exit_code": 1}\n'))
     assert_false(pane.mirror(r.path, r.copy(), String("git commit")))
