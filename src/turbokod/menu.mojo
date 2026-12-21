@@ -394,7 +394,7 @@ struct MenuBar(Movable):
         var sel_attr = Attr(BLACK, GREEN)
         var sel_key  = Attr(WHITE, GREEN)
         # Drop shadow paints into cells *outside* ``rect`` (one row
-        # below + one column right), so it intentionally bypasses the
+        # below + two columns right), so it intentionally bypasses the
         # dropdown's clip; the helper has its own bounds.
         paint_drop_shadow(canvas, rect)
         var painter = Painter(rect)
