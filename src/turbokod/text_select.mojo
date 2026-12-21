@@ -20,7 +20,7 @@ the stamped rows alone (no separate backing-line list needed).
 from std.collections.list import List
 
 from .canvas import Canvas, RunCells
-from .clipboard import clipboard_copy
+
 from .colors import Attr
 from .events import Event, EVENT_MOUSE, MOUSE_BUTTON_LEFT
 from .geometry import Point, Rect
@@ -147,14 +147,6 @@ struct PaneTextSelect(Movable):
             if hi > lo:
                 out += byte_slice(row.text, lo, hi)
         return out^
-
-    def copy(self) -> Bool:
-        """Push the selection to the clipboard; False when empty."""
-        var t = self.text()
-        if len(t.as_bytes()) == 0:
-            return False
-        clipboard_copy(t)
-        return True
 
     # --- hit-test ---------------------------------------------------------
 
