@@ -330,7 +330,7 @@ def _has_locale() -> Bool:
         or len(getenv_value(String("LANG")).as_bytes()) > 0
 
 
-def run_exit_line(target: String) -> String:
+def run_exit_line_prefix(target: String) -> String:
     """The start of the line a run pane prints when its command exits:
     ``[<target> exited with <status>]``. ``TerminalPane`` watches its grid
     for it."""
@@ -340,7 +340,7 @@ def run_exit_line(target: String) -> String:
 def _run_wrapper(command: String, target: String) -> String:
     """The ``sh -c`` script around a run target's ``command``.
 
-    It prints ``run_exit_line`` itself and then idles, rather than letting
+    It prints ``run_exit_line_prefix`` itself and then idles, rather than letting
     the pane die under tmux's ``remain-on-exit``: tmux paints its
     dead-pane line after a linefeed on the bottom row, which scrolls the
     top row of the output out of view — the whole output, for a

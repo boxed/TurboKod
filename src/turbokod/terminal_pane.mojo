@@ -62,7 +62,7 @@ from .test_results import (
     TestResultsView, tests_title,
 )
 from .tmux_session import (
-    prepare_tmux_socket_dir, run_exit_line, tmux_attach_argv, tmux_binary,
+    prepare_tmux_socket_dir, run_exit_line_prefix, tmux_attach_argv, tmux_binary,
     tmux_kill_session, tmux_respawn, tmux_socket_path, tmux_stop,
 )
 from .tmux_control import TmuxControl
@@ -688,14 +688,14 @@ struct TerminalPane(Copyable, Movable):
 
     def _scan_run_exit(mut self):
         """Look for the ``[<target> exited with …]`` line (see
-        ``run_exit_line``). Runs on new output, and once more after the
+        ``run_exit_line_prefix``). Runs on new output, and once more after the
         grace window — a run that exits before then may print nothing
         afterwards."""
         var now = monotonic_ms()
         if now < self._run_scan_after_ms:
             return
         self._run_rescan = False
-        var prefix = run_exit_line(self.run_target)
+        var prefix = run_exit_line_prefix(self.run_target)
         var rows = self.vt.tail_rows(self.vt.rows())
         for i in range(len(rows) - 1, -1, -1):
             var row = String(rows[i].strip())
