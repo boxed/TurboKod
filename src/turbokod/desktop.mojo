@@ -11629,8 +11629,9 @@ struct Desktop(Movable):
 
     def native_tree_shown(self) -> Bool:
         """The native source list is laid over the tree's cells — not while
-        a full-screen tool (git view, Find in Project, history, merge,
-        review) owns the window, or it would float over that tool."""
+        a full-screen tool (history, merge, review) owns the window, or it
+        would float over that tool. (The git view has a window of its own
+        here.)"""
         return self.native_ui() and self.file_tree.visible \
             and not self._fullscreen_modal_active() \
             and not self.history.active and not self.merge_view.active \
