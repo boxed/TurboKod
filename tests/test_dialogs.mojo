@@ -1099,7 +1099,7 @@ def test_settings_language_editor_round_trip() raises:
     s.open(TurbokodConfig(), String("py"))
     s.ui_act(String("lang_edit"))
     assert_true(s.language_editor.active)
-    assert_true(s.language_editor.is_existing)
+    assert_true(s.language_editor.is_built_in)
     var n = len(s.language_editor.candidates)
     var first = s.language_editor.candidates[0]
     s.language_editor.ui_act(String("add"))

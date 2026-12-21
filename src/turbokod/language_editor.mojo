@@ -3,7 +3,7 @@
 Opened from Settings ▸ Languages, on top of it, to add a language or to
 change the server priority of an existing one: the language id, its file
 types, and the server command lines in priority order (top first). For a
-built-in language (``is_existing``) the id and file types are read-only.
+built-in language (``is_built_in``) the id and file types are read-only.
 
 Plain state plus a declarative UI (``ui`` / ``ui_set`` / ``ui_act``, see
 ``ui_tree.mojo``); the grid and native projectors draw it.
@@ -24,7 +24,7 @@ from .ui_tree import (
 struct LanguageEditor(Movable, UIDialog):
     var active: Bool
     var submitted: Bool
-    var is_existing: Bool
+    var is_built_in: Bool
     """A built-in language: only the server priority is editable."""
     var language_id: String
     var file_types: String
@@ -39,7 +39,7 @@ struct LanguageEditor(Movable, UIDialog):
     def __init__(out self):
         self.active = False
         self.submitted = False
-        self.is_existing = False
+        self.is_built_in = False
         self.language_id = String("")
         self.file_types = String("")
         self.candidates = List[String]()
@@ -49,11 +49,11 @@ struct LanguageEditor(Movable, UIDialog):
 
     def open(
         mut self, var language_id: String, file_types: List[String],
-        var candidates: List[String], is_existing: Bool,
+        var candidates: List[String], is_built_in: Bool,
     ):
         self = LanguageEditor()
         self.active = True
-        self.is_existing = is_existing
+        self.is_built_in = is_built_in
         self.adding = len(language_id.as_bytes()) == 0
         self.language_id = language_id^
         self.file_types = String(" ").join(file_types)
@@ -79,11 +79,11 @@ struct LanguageEditor(Movable, UIDialog):
         var head = List[UINode]()
         head.append(ui_row(String("Language id"), ui_text(
             String("language_id"), self.language_id, String("python"),
-            not self.is_existing,
+            not self.is_built_in,
         )))
         head.append(ui_row(String("File types"), ui_text(
             String("file_types"), self.file_types, String("py pyi"),
-            not self.is_existing,
+            not self.is_built_in,
         )))
         var rows = List[List[String]]()
         for i in range(len(self.candidates)):
@@ -123,9 +123,9 @@ struct LanguageEditor(Movable, UIDialog):
         return ui_dialog(title^, String("cancel"), ui_vstack(body^))
 
     def ui_set(mut self, key: String, value: String):
-        if key == String("language_id") and not self.is_existing:
+        if key == String("language_id") and not self.is_built_in:
             self.language_id = value
-        elif key == String("file_types") and not self.is_existing:
+        elif key == String("file_types") and not self.is_built_in:
             self.file_types = value
         elif key == String("command"):
             self.command = value

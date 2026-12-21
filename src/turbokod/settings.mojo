@@ -879,11 +879,11 @@ struct Settings(Movable, UIDialog):
         var argvs = List[String]()
         for i in range(len(spec.candidates)):
             argvs.append(join_args(spec.candidates[i].argv))
-        var is_existing = catalog_by_language(
+        var is_built_in = catalog_by_language(
             built_in_servers(), spec.language_id,
         ) >= 0
         self.language_editor.open(
-            spec.language_id, spec.file_types, argvs^, is_existing,
+            spec.language_id, spec.file_types, argvs^, is_built_in,
         )
 
     def _remove_language_override(mut self):
