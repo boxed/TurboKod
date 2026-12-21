@@ -27,13 +27,13 @@ def _set_caret(mut ed: Editor, row: Int, col: Int):
 
 def _selection(ed: Editor) -> Tuple[Int, Int, Int, Int]:
     """Normalize selection to (start_row, start_col, end_row, end_col)."""
-    var sr = ed.selections[0].anchor_row
-    var sc = ed.selections[0].anchor_col
-    var er = ed.selections[0].row
-    var ec = ed.selections[0].col
-    if (sr > er) or (sr == er and sc > ec):
-        return (er, ec, sr, sc)
-    return (sr, sc, er, ec)
+    var anchor_row = ed.selections[0].anchor_row
+    var anchor_col = ed.selections[0].anchor_col
+    var cursor_row = ed.selections[0].row
+    var cursor_col = ed.selections[0].col
+    if (anchor_row > cursor_row) or (anchor_row == cursor_row and anchor_col > cursor_col):
+        return (cursor_row, cursor_col, anchor_row, anchor_col)
+    return (anchor_row, anchor_col, cursor_row, cursor_col)
 
 
 def test_cmd_up_on_caret_selects_word() raises:
