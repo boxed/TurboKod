@@ -403,7 +403,7 @@ Unlike the ``rg`` path's old cap this is a *ranked* top-N rather than
 whole query at once, so truncation now drops the worst matches instead
 of whichever files rg reached first."""
 # LSP completion request. Default-bound to Ctrl+Space, but routed
-# through the action table so users can rebind via the action editor
+# through the action table so it can be rebound (``register_hotkey``)
 # — macOS hijacks Ctrl+Space for "Select previous input source" by
 # default, so many users will want Ctrl+J / Alt+/ / Cmd+. instead.
 comptime EDITOR_COMPLETE      = String("edit:complete")
@@ -12193,9 +12193,10 @@ struct Desktop(Movable):
             var fidx = self._focused_editor_idx()
             if fidx >= 0:
                 # Stamp the same pending request the editor's own
-                # Ctrl+Space binding would emit. Doing it here means
-                # the action editor can rebind the trigger to any key
-                # without us needing to teach each handler.
+                # Ctrl+Space binding would emit. Doing it here means any
+                # binding of the action (Ctrl+J by default, or one added
+                # with ``register_hotkey``) triggers it without us needing
+                # to teach each handler.
                 ref ed = self.windows.windows[fidx].editor
                 var start_col = ed.completion_prefix_start()
                 ed.pending_completion_request = Optional[CompletionRequest](
