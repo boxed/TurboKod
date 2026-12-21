@@ -15,12 +15,13 @@ Terminals aren't relayed: tmux is already where they live, so the client
 attaches to the session itself over a second SSH channel. This only says
 which sessions are the project's.
 
-Read-only but for five things: ``open_project`` asks the host to open a
+Read-only but for six things: ``open_project`` asks the host to open a
 project window, as ``tk <path>`` does, ``new_project`` makes a folder and
 opens it so, ``new_task`` makes a task, as File ▸ New task… does,
 ``new_terminal`` opens a terminal or Claude pane, as File ▸ New terminal
-pane and File ▸ New Claude pane do, and ``unlock_keychain`` unlocks the
-login keychain. Nothing else changes a Desktop, the disk or the Mac. A
+pane and File ▸ New Claude pane do, ``unlock_keychain`` unlocks the login
+keychain, and ``register_push`` keeps a phone's push tokens in
+``remote/push.json``. Nothing else changes a Desktop, the disk or the Mac. A
 file goes out as text; the phone highlights, wraps and paints it with its
 own build of the editor.
 """
