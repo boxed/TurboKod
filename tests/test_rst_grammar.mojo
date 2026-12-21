@@ -9,6 +9,7 @@ from std.collections.list import List
 from std.testing import TestSuite
 
 from turbokod.desktop import _lsp_bypass_pyenv_shim
+from turbokod.string_utils import string_list
 from turbokod.highlight import (
     highlight_comment_attr, highlight_for_extension,
     highlight_ident_attr, highlight_keyword_attr, highlight_operator_attr,
@@ -16,15 +17,8 @@ from turbokod.highlight import (
 )
 
 
-def _lines(*texts: String) -> List[String]:
-    var out = List[String]()
-    for t in texts:
-        out.append(String(t))
-    return out^
-
-
 def test_rst_grammar_paints_each_construct() raises:
-    var lines = _lines(
+    var lines = string_list(
         String("Section Title"),
         String("============="),
         String(""),
