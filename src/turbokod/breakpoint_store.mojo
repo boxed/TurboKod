@@ -54,11 +54,9 @@ struct StoredBreakpoint(ImplicitlyCopyable, Movable):
     ``wait_for`` identifies a *trigger* breakpoint as
     ``"<full-path>:<1-based-line>"`` — when set, this BP stays inert
     until the trigger fires once in the current session. Empty string
-    means "no dependency" (the default). The trigger key uses absolute
-    paths since the cross-BP reference doesn't survive the session
-    save anyway: each session reloads breakpoints, the wait_for is
-    only consulted while debugging, and absolute paths remove ambiguity
-    between two files with the same basename."""
+    means "no dependency" (the default). It is saved as is: unlike
+    ``path`` it isn't made project-relative, so a wait-for stops
+    matching its trigger once the project directory moves."""
     var path: String
     var line: Int
     var condition: String
