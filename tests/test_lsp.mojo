@@ -475,10 +475,10 @@ def test_lsp_parse_code_action_result_quickfix_with_workspace_edit() raises:
     assert_equal(te.new_text, String("from typing import Any\n"))
 
 
-def test_lsp_parse_code_action_result_skips_bare_commands() raises:
-    """Entries without a ``title`` aren't valid CodeActions, and bare
-    ``Command`` entries (no inline ``edit``) are silently skipped so the
-    quickfix popup doesn't show actions we have no way to apply yet."""
+def test_lsp_parse_code_action_result_keeps_command_only_actions() raises:
+    """Entries without a ``title`` aren't valid CodeActions and are
+    dropped; a ``Command``-only entry (no inline ``edit``) is kept, with
+    its command."""
     var v = parse_json(String(
         "["
         + "{\"command\":\"server.fix\",\"arguments\":[1]},"
