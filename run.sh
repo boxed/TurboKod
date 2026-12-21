@@ -100,7 +100,6 @@ env_prefix="$(resolve_env_prefix)"
 ensure_shim run.sh || exit 1
 shim_lib="$SHIM_LIB"
 
-
 # After ``ensure_shim``: a shim rebuild (or a libghostty-vt bump under it)
 # must make this binary stale *this* run, not the next one.
 needs_build=1
