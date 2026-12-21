@@ -12688,7 +12688,7 @@ struct Desktop(Movable):
             self._maybe_request_doc_highlight(idx)
             self._maybe_request_selection_range(idx)
             self._maybe_request_folding(idx)
-            self._maybe_request_doc_features(idx)
+            self._maybe_request_document_features(idx)
             self._maybe_request_completion_resolve(idx)
             self._maybe_probe_library_word(idx)
         self._library_check_step()
@@ -13169,7 +13169,7 @@ struct Desktop(Movable):
             path, req.row, req.col, text^, req.manual,
         )
 
-    def _maybe_request_doc_features(mut self, win_idx: Int):
+    def _maybe_request_document_features(mut self, win_idx: Int):
         """Request inlay hints, code lens, document colors and document
         links for the focused buffer when the debounce key
         (``(path, linecount)``) changes. Gated per feature by its ``lsp_*``
@@ -15743,7 +15743,7 @@ struct Desktop(Movable):
             #  - turned OFF: clear the stale overlay on every editor (paint
             #    has no gate, so it'd keep showing the last response);
             #  - turned ON: invalidate the debounce key so the next
-            #    ``_maybe_request_doc_features`` actually re-requests
+            #    ``_maybe_request_document_features`` actually re-requests
             #    instead of short-circuiting on the unchanged buffer.
             var inlay_changed = (
                 self.settings.cfg.lsp_inlay_hints != self.config.lsp_inlay_hints
