@@ -963,7 +963,7 @@ def test_status_bar_paints_branch_left_of_git_indicators() raises:
     assert_equal(canvas.get(1, y).glyph, String("m"))
     assert_equal(canvas.get(4, y).glyph, String("n"))
     assert_equal(canvas.get(1, y).attr.fg, BLUE)
-    # Then the dirty dot, two columns past the branch's last glyph.
+    # Then the dirty dot, after a two-column gap.
     assert_equal(canvas.get(7, y).glyph, String("●"))
     # A click on the branch name is a click on the cluster.
     assert_true(sb.hit_test_git(Point(1, y), screen))
