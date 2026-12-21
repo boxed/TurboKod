@@ -543,8 +543,9 @@ let STYLE_UNDERLINE_CURLY: UInt32 = 1 << 6
 // per-cell fg_rgb / bg_rgb words instead of a palette index.
 let FG_TRUECOLOR: UInt32 = 1 << 0
 let BG_TRUECOLOR: UInt32 = 1 << 1
-// Per-cell word stride of the layout buffer (native_api.mojo _pack_canvas):
-// [codepoint, fg|bg<<8|style<<16|color_mode<<24, underline, fg_rgb, bg_rgb].
+// Per-cell word stride of the layout buffer (host_abi.mojo pack_canvas):
+// [codepoint|font<<21|width<<24|sub<<26, fg|bg<<8|style<<16|color_mode<<24,
+// underline_color, fg_rgb, bg_rgb].
 let CELL_WORDS = 5
 // Reserved palette index for the editor background (colors.mojo EDITOR_BG).
 // The smooth-scroll composite fills the clip with this before drawing the
