@@ -3983,9 +3983,9 @@ struct Desktop(Movable):
             return self.debug_pane.select_all_input()
         if not t.is_editor():
             return False
-        var fe = self._focused_editor_idx()
-        if fe >= 0:
-            self.windows.windows[fe].editor.select_all()
+        var editor_index = self._focused_editor_idx()
+        if editor_index >= 0:
+            self.windows.windows[editor_index].editor.select_all()
             return True
         return False
 
@@ -10591,9 +10591,9 @@ struct Desktop(Movable):
     def frame_path(self) -> String:
         """What the frame's proxy icon stands for: the focused file, else
         the project. Empty for neither."""
-        var fe = self._focused_editor_idx()
-        if fe >= 0:
-            var path = self.windows.windows[fe].editor.file_path
+        var editor_index = self._focused_editor_idx()
+        if editor_index >= 0:
+            var path = self.windows.windows[editor_index].editor.file_path
             if len(path.as_bytes()) > 0:
                 return path^
         if self.project:
@@ -10603,8 +10603,8 @@ struct Desktop(Movable):
     def frame_title(self) -> String:
         """``file — project``, or whichever of them there is."""
         var project = basename(self.project.value()) if self.project else String("")
-        var fe = self._focused_editor_idx()
-        var name = self.windows.windows[fe].title if fe >= 0 else String("")
+        var editor_index = self._focused_editor_idx()
+        var name = self.windows.windows[editor_index].title if editor_index >= 0 else String("")
         if len(name.as_bytes()) > 0 and len(project.as_bytes()) > 0:
             return name + String(" — ") + project
         if len(name.as_bytes()) > 0:
@@ -12151,11 +12151,11 @@ struct Desktop(Movable):
             if len(self._last_search.as_bytes()) == 0:
                 self._open_find_prompt()
                 return Optional[String]()
-            var idx = self._focused_editor_idx()
-            if idx >= 0:
+            var editor_index = self._focused_editor_idx()
+            if editor_index >= 0:
                 var needle = self._last_search
                 var opts = self._last_search_opts
-                self._find_step(idx, needle, opts, action == EDITOR_FIND_NEXT)
+                self._find_step(editor_index, needle, opts, action == EDITOR_FIND_NEXT)
             return Optional[String]()
         if action == EDITOR_REPLACE:
             self._open_replace_prompt()
@@ -12192,14 +12192,14 @@ struct Desktop(Movable):
             self._open_find_symbol()
             return Optional[String]()
         if action == EDITOR_COMPLETE:
-            var fidx = self._focused_editor_idx()
-            if fidx >= 0:
+            var editor_index = self._focused_editor_idx()
+            if editor_index >= 0:
                 # Stamp the same pending request the editor's own
                 # Ctrl+Space binding would emit. Doing it here means any
                 # binding of the action (Ctrl+J by default, or one added
                 # with ``register_hotkey``) triggers it without us needing
                 # to teach each handler.
-                ref ed = self.windows.windows[fidx].editor
+                ref ed = self.windows.windows[editor_index].editor
                 var start_col = ed.completion_prefix_start()
                 ed.pending_completion_request = Optional[CompletionRequest](
                     CompletionRequest(
@@ -12212,9 +12212,9 @@ struct Desktop(Movable):
             self._open_doc_pick(screen)
             return Optional[String]()
         if action == EDITOR_TOGGLE_COMMENT:
-            var fe = self._focused_editor_idx()
-            if fe >= 0:
-                ref ed = self.windows.windows[fe].editor
+            var editor_index = self._focused_editor_idx()
+            if editor_index >= 0:
+                ref ed = self.windows.windows[editor_index].editor
                 # Prefer the catalog-derived comment marker (sourced from
                 # Helix's languages.toml — there is no LSP method for
                 # comment syntax) over the editor's hard-coded fallback.
@@ -12228,14 +12228,14 @@ struct Desktop(Movable):
                 ed.toggle_comment(prefix)
             return Optional[String]()
         if action == EDITOR_TOGGLE_CASE:
-            var fe = self._focused_editor_idx()
-            if fe >= 0:
-                self.windows.windows[fe].editor.toggle_case()
+            var editor_index = self._focused_editor_idx()
+            if editor_index >= 0:
+                self.windows.windows[editor_index].editor.toggle_case()
             return Optional[String]()
         if action == EDITOR_SORT_LINES:
-            var fe = self._focused_editor_idx()
-            if fe >= 0:
-                self.windows.windows[fe].editor.sort_lines()
+            var editor_index = self._focused_editor_idx()
+            if editor_index >= 0:
+                self.windows.windows[editor_index].editor.sort_lines()
             return Optional[String]()
         if action.startswith(String("edit:bookmark_")):
             self._bookmark_action(action)
@@ -12328,9 +12328,9 @@ struct Desktop(Movable):
             if self.project:
                 var root = self.project.value()
                 var prefill = String("")
-                var idx = self._focused_editor_idx()
-                if idx >= 0:
-                    var path = self.windows.windows[idx].editor.file_path
+                var editor_index = self._focused_editor_idx()
+                if editor_index >= 0:
+                    var path = self.windows.windows[editor_index].editor.file_path
                     if len(path.as_bytes()) > 0:
                         prefill = project_relative(
                             root, path, canonicalize=True,
@@ -12367,18 +12367,18 @@ struct Desktop(Movable):
                         )
             return Optional[String]()
         if action == EDITOR_TOGGLE_BLAME:
-            var idx = self._focused_editor_idx()
-            if idx >= 0:
-                self._toggle_blame(idx)
+            var editor_index = self._focused_editor_idx()
+            if editor_index >= 0:
+                self._toggle_blame(editor_index)
             return Optional[String]()
         # The Edit menu acts on ``key_target``, like a typed key: with a
         # tool pane or the file tree on the keyboard, Cut / Undo / Redo
         # have nothing there to act on and must not reach the editor
         # behind it.
         if action == EDITOR_CUT:
-            var fe = self._keyboard_editor_idx()
-            if fe >= 0:
-                self.windows.windows[fe].editor.cut_to_clipboard()
+            var editor_index = self._keyboard_editor_idx()
+            if editor_index >= 0:
+                self.windows.windows[editor_index].editor.cut_to_clipboard()
             return Optional[String]()
         if action == EDITOR_COPY:
             var t = self.key_target()
@@ -12391,9 +12391,9 @@ struct Desktop(Movable):
             elif t.kind == DOCK_FIND_RESULTS_PANE:
                 _ = self.find_results_pane.copy_selection_to_clipboard()
             elif t.is_editor():
-                var fe = self._focused_editor_idx()
-                if fe >= 0:
-                    self.windows.windows[fe].editor.copy_to_clipboard()
+                var editor_index = self._focused_editor_idx()
+                if editor_index >= 0:
+                    self.windows.windows[editor_index].editor.copy_to_clipboard()
             return Optional[String]()
         if action == EDITOR_PASTE:
             _ = self.paste_text_into_focus(clipboard_paste())
@@ -12405,19 +12405,19 @@ struct Desktop(Movable):
             self._open_compare_with_clipboard(screen)
             return Optional[String]()
         if action == EDITOR_FILL:
-            var idx = self._focused_editor_idx()
-            if idx >= 0:
-                var n = self.windows.windows[idx].editor.caret_count()
+            var editor_index = self._focused_editor_idx()
+            if editor_index >= 0:
+                var n = self.windows.windows[editor_index].editor.caret_count()
                 if n > 1:
                     self.fill_dialog.open(n)
             return Optional[String]()
         if action == EDITOR_UNDO or action == EDITOR_REDO:
-            var idx = self._keyboard_editor_idx()
-            if idx >= 0:
-                ref ed = self.windows.windows[idx].editor
+            var editor_index = self._keyboard_editor_idx()
+            if editor_index >= 0:
+                ref ed = self.windows.windows[editor_index].editor
                 var moved = ed.undo() if action == EDITOR_UNDO else ed.redo()
                 if moved:
-                    ed.reveal_cursor(self.windows.windows[idx].editor_view())
+                    ed.reveal_cursor(self.windows.windows[editor_index].editor_view())
             return Optional[String]()
         if action == PROJECT_FIND or action == PROJECT_REPLACE:
             if self.project:
@@ -12471,8 +12471,8 @@ struct Desktop(Movable):
                 )
             return Optional[String]()
         if starts_with(action, WINDOW_FOCUS_PREFIX):
-            var idx = parse_int_prefix(action, len(WINDOW_FOCUS_PREFIX.as_bytes()), len(action.as_bytes()))
-            self.windows.focus_by_index(idx)
+            var window_index = parse_int_prefix(action, len(WINDOW_FOCUS_PREFIX.as_bytes()), len(action.as_bytes()))
+            self.windows.focus_by_index(window_index)
             # Switching to a window means leaving the side panels —
             # otherwise their handle_key keeps swallowing arrows
             # when the user expects them at the editor cursor.
@@ -12627,11 +12627,11 @@ struct Desktop(Movable):
             self._target_test_debug()
             return Optional[String]()
         if starts_with(action, TARGET_SELECT_PREFIX):
-            var idx = parse_int_prefix(
+            var target_index = parse_int_prefix(
                 action, len(TARGET_SELECT_PREFIX.as_bytes()),
                 len(action.as_bytes()),
             )
-            if idx >= 0 and self.targets.set_active_index(idx):
+            if target_index >= 0 and self.targets.set_active_index(target_index):
                 if self.project:
                     _ = save_active_target(self.project.value(), self.targets)
             return Optional[String]()
@@ -14789,9 +14789,9 @@ struct Desktop(Movable):
     def _no_project_label(self) -> String:
         """A window with no project, on its project tab: the focused
         file's name."""
-        var fe = self._focused_editor_idx()
-        if fe >= 0:
-            var path = self.windows.windows[fe].editor.file_path
+        var editor_index = self._focused_editor_idx()
+        if editor_index >= 0:
+            var path = self.windows.windows[editor_index].editor.file_path
             if len(path.as_bytes()) > 0:
                 return basename(path)
         return String("")
