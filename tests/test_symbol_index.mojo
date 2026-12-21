@@ -45,7 +45,7 @@ def _root() -> String:
     return _temp_path(String("_symidx"))
 
 
-def _seed(var files: List[Tuple[String, String]]) raises -> String:
+def _scratch_project(var files: List[Tuple[String, String]]) raises -> String:
     """Create a scratch project containing ``(relative-path, content)``
     and return its root. Any previous scratch tree is removed first."""
     var root = _root()
@@ -166,7 +166,7 @@ def test_indexes_identifiers_with_first_occurrence() raises:
         "def handle_key(self, event):\n"
         "    return handle_key\n"
     )))
-    var root = _seed(files.copy())
+    var root = _scratch_project(files.copy())
     var rels = List[String]()
     rels.append(String("a.py"))
     var idx = _built(root, rels^)
@@ -188,7 +188,7 @@ def test_short_and_numeric_tokens_are_not_indexed() raises:
         "int ab = 0xdeadbeef;\n"
         "int c1 = 12ab34;\n"
     )))
-    var root = _seed(files.copy())
+    var root = _scratch_project(files.copy())
     var rels = List[String]()
     rels.append(String("a.c"))
     var idx = _built(root, rels^)
@@ -210,7 +210,7 @@ def test_a_name_is_reported_once_per_query() raises:
     var files = List[Tuple[String, String]]()
     files.append((String("a.py"), String("alpha\nalpha\nalpha\n")))
     files.append((String("b.py"), String("# alpha again\n")))
-    var root = _seed(files.copy())
+    var root = _scratch_project(files.copy())
     var rels = List[String]()
     rels.append(String("a.py"))
     rels.append(String("b.py"))
@@ -228,7 +228,7 @@ def test_search_respects_the_cap() raises:
         body += String("sym_") + String(i) + String("\n")
     var files = List[Tuple[String, String]]()
     files.append((String("a.py"), body))
-    var root = _seed(files.copy())
+    var root = _scratch_project(files.copy())
     var rels = List[String]()
     rels.append(String("a.py"))
     var idx = _built(root, rels^)
@@ -242,7 +242,7 @@ def test_binary_files_are_skipped() raises:
     var files = List[Tuple[String, String]]()
     files.append((String("bin.dat"), String("head\x00zzunique_bin\n")))
     files.append((String("ok.py"), String("zzunique_txt = 1\n")))
-    var root = _seed(files.copy())
+    var root = _scratch_project(files.copy())
     var rels = List[String]()
     rels.append(String("bin.dat"))
     rels.append(String("ok.py"))
@@ -278,7 +278,7 @@ def test_search_matches_a_reference_scan() raises:
             body += String(" x") + String("\n")
         files.append((String("f") + String(f) + String(".py"), body))
 
-    var root = _seed(files.copy())
+    var root = _scratch_project(files.copy())
     var rels = List[String]()
     for f in range(4):
         rels.append(String("f") + String(f) + String(".py"))
@@ -313,7 +313,7 @@ def test_reindex_retires_the_old_segment() raises:
     blob is segmented per file rather than globally deduped."""
     var files = List[Tuple[String, String]]()
     files.append((String("a.py"), String("def old_name():\n    pass\n")))
-    var root = _seed(files.copy())
+    var root = _scratch_project(files.copy())
     var rels = List[String]()
     rels.append(String("a.py"))
     var idx = _built(root, rels^)
@@ -335,7 +335,7 @@ def test_a_name_surviving_in_another_file_still_matches() raises:
     var files = List[Tuple[String, String]]()
     files.append((String("a.py"), String("shared_sym = 1\n")))
     files.append((String("b.py"), String("shared_sym = 2\n")))
-    var root = _seed(files.copy())
+    var root = _scratch_project(files.copy())
     var rels = List[String]()
     rels.append(String("a.py"))
     rels.append(String("b.py"))
@@ -354,7 +354,7 @@ def test_deleted_file_stops_matching() raises:
     var files = List[Tuple[String, String]]()
     files.append((String("a.py"), String("only_here = 1\n")))
     files.append((String("b.py"), String("other = 1\n")))
-    var root = _seed(files.copy())
+    var root = _scratch_project(files.copy())
     var rels = List[String]()
     rels.append(String("a.py"))
     rels.append(String("b.py"))
@@ -378,7 +378,7 @@ def test_deleted_file_stops_matching() raises:
 def test_new_file_is_picked_up_without_losing_existing_segments() raises:
     var files = List[Tuple[String, String]]()
     files.append((String("a.py"), String("first_sym = 1\n")))
-    var root = _seed(files.copy())
+    var root = _scratch_project(files.copy())
     var rels = List[String]()
     rels.append(String("a.py"))
     var idx = _built(root, rels^)
@@ -403,7 +403,7 @@ def _index_then_rewrite_in_one_second(mut idx: SymbolIndex) raises -> Bool:
     when the rewrite landed in a later second than the original."""
     var files = List[Tuple[String, String]]()
     files.append((String("a.py"), String("aaa_sym = 1\n")))
-    var root = _seed(files^)
+    var root = _scratch_project(files^)
     var rels = List[String]()
     rels.append(String("a.py"))
     idx = _built(root, rels^)
@@ -449,7 +449,7 @@ def test_revalidation_catches_a_same_second_rewrite() raises:
 def test_revalidation_leaves_untouched_files_alone() raises:
     var files = List[Tuple[String, String]]()
     files.append((String("a.py"), String("steady_sym = 1\n")))
-    var root = _seed(files.copy())
+    var root = _scratch_project(files.copy())
     var rels = List[String]()
     rels.append(String("a.py"))
     var idx = _built(root, rels^)
@@ -470,7 +470,7 @@ def test_unsaved_buffer_text_is_searchable() raises:
     symbol typed and not yet saved was invisible to the old picker."""
     var files = List[Tuple[String, String]]()
     files.append((String("a.py"), String("on_disk_sym = 1\n")))
-    var root = _seed(files.copy())
+    var root = _scratch_project(files.copy())
     var rels = List[String]()
     rels.append(String("a.py"))
     var idx = _built(root, rels^)
@@ -505,7 +505,7 @@ def test_definition_sites_lists_every_file_defining_a_name() raises:
         "class Filter:\n    def related(cls):\n        pass\n"
     )))
     files.append((String("use.py"), String("x = y.related\n")))
-    var root = _seed(files.copy())
+    var root = _scratch_project(files.copy())
     var rels = List[String]()
     rels.append(String("table.py"))
     rels.append(String("query.py"))
@@ -535,7 +535,7 @@ def test_is_ready_gates_the_fast_path() raises:
     var files = List[Tuple[String, String]]()
     for f in range(6):
         files.append((String("f") + String(f) + String(".py"), body))
-    var root = _seed(files.copy())
+    var root = _scratch_project(files.copy())
     var rels = List[String]()
     for f in range(6):
         rels.append(String("f") + String(f) + String(".py"))
@@ -569,7 +569,7 @@ def test_compaction_preserves_every_live_entry() raises:
     for f in range(4):
         files.append((String("f") + String(f) + String(".py"),
                       String("keep_") + String(f) + String(" = 1\n")))
-    var root = _seed(files.copy())
+    var root = _scratch_project(files.copy())
     var rels = List[String]()
     for f in range(4):
         rels.append(String("f") + String(f) + String(".py"))
@@ -610,7 +610,7 @@ def test_verify_occurrence_confirms_a_fresh_seed() raises:
         "def target_sym():\n"
         "    pass\n"
     )))
-    var root = _seed(files.copy())
+    var root = _scratch_project(files.copy())
     var rels = List[String]()
     rels.append(String("a.py"))
     var idx = _built(root, rels^)
@@ -631,7 +631,7 @@ def test_verify_occurrence_relocates_a_moved_symbol() raises:
     seed go-to-definition with a stale one."""
     var files = List[Tuple[String, String]]()
     files.append((String("a.py"), String("def moved_sym():\n    pass\n")))
-    var root = _seed(files.copy())
+    var root = _scratch_project(files.copy())
     var rels = List[String]()
     rels.append(String("a.py"))
     var idx = _built(root, rels^)
@@ -654,7 +654,7 @@ def test_verify_occurrence_relocates_a_moved_symbol() raises:
 def test_verify_occurrence_rejects_a_vanished_symbol() raises:
     var files = List[Tuple[String, String]]()
     files.append((String("a.py"), String("def gone_sym():\n    pass\n")))
-    var root = _seed(files.copy())
+    var root = _scratch_project(files.copy())
     var rels = List[String]()
     rels.append(String("a.py"))
     var idx = _built(root, rels^)
@@ -680,7 +680,7 @@ def test_verify_occurrence_ignores_substring_matches() raises:
         "prefix_sym = 2\n"
         "sym = 3\n"
     )))
-    var root = _seed(files.copy())
+    var root = _scratch_project(files.copy())
     var rels = List[String]()
     rels.append(String("a.py"))
     var idx = _built(root, rels^)
@@ -695,7 +695,7 @@ def test_verify_occurrence_ignores_substring_matches() raises:
 # --- seed ranking ---------------------------------------------------------
 
 
-def _is_def(line: String, name: String) -> Bool:
+def _is_definition(line: String, name: String) -> Bool:
     """``is_definition_site`` for the first occurrence of ``name`` in
     ``line``; the test-side stand-in for the tokenizer's bookkeeping."""
     var lb = line.as_bytes()
@@ -717,22 +717,22 @@ def _is_def(line: String, name: String) -> Bool:
 
 def test_seed_ranking_recognizes_definitions_and_file_kinds() raises:
     # Occurrence shape: keyword-introduced, or ``Name =`` at column 0.
-    assert_true(_is_def(String("class Column(Part):"), String("Column")))
-    assert_true(_is_def(String("    def handle_key(self):"), String("handle_key")))
-    assert_true(_is_def(String("pub fn run() {"), String("run")))
-    assert_true(_is_def(String("type alias Model ="), String("Model")))
-    assert_true(_is_def(String("\tstruct\tFoo {"), String("Foo")))
-    assert_true(_is_def(String("EDITOR_FIND_SYMBOL = String(\"x\")"),
+    assert_true(_is_definition(String("class Column(Part):"), String("Column")))
+    assert_true(_is_definition(String("    def handle_key(self):"), String("handle_key")))
+    assert_true(_is_definition(String("pub fn run() {"), String("run")))
+    assert_true(_is_definition(String("type alias Model ="), String("Model")))
+    assert_true(_is_definition(String("\tstruct\tFoo {"), String("Foo")))
+    assert_true(_is_definition(String("EDITOR_FIND_SYMBOL = String(\"x\")"),
                         String("EDITOR_FIND_SYMBOL")))
-    assert_true(_is_def(String("Column = Column"), String("Column")))
+    assert_true(_is_definition(String("Column = Column"), String("Column")))
     # Mentions: imports, calls, annotations, indented locals, ``==``.
-    assert_false(_is_def(String("from iommi import Column"), String("Column")))
-    assert_false(_is_def(String("x = Column(attr='a')"), String("Column")))
-    assert_false(_is_def(String("    total = 1"), String("total")))
-    assert_false(_is_def(String("Column == other"), String("Column")))
-    assert_false(_is_def(String("type(Column)"), String("Column")))
-    assert_false(_is_def(String("foo.def Column"), String("Column")))
-    assert_false(_is_def(String("* `Field`/`Column`/`Filter` resolve later"),
+    assert_false(_is_definition(String("from iommi import Column"), String("Column")))
+    assert_false(_is_definition(String("x = Column(attr='a')"), String("Column")))
+    assert_false(_is_definition(String("    total = 1"), String("total")))
+    assert_false(_is_definition(String("Column == other"), String("Column")))
+    assert_false(_is_definition(String("type(Column)"), String("Column")))
+    assert_false(_is_definition(String("foo.def Column"), String("Column")))
+    assert_false(_is_definition(String("* `Field`/`Column`/`Filter` resolve later"),
                          String("Column")))
 
     # File kinds.
@@ -817,7 +817,7 @@ def test_search_seeds_from_the_definition_not_the_changelog() raises:
     base.py, and not at the subclass in the doc test or the deeper
     example."""
     var files = _iommi_shaped_corpus()
-    var root = _seed(files.copy())
+    var root = _scratch_project(files.copy())
     var forward = List[String]()
     var backward = List[String]()
     for i in range(len(files)):
@@ -849,7 +849,7 @@ def test_a_definition_later_in_the_file_upgrades_the_seed() raises:
         "\n"
         "Column = Column\n"
     )))
-    var root = _seed(files.copy())
+    var root = _scratch_project(files.copy())
     var rels = List[String]()
     rels.append(String("a.py"))
     var idx = _built(root, rels^)
@@ -869,7 +869,7 @@ def test_seed_ranking_survives_reindex_and_compaction() raises:
     keep the definition flag with its entry — a dropped flag would
     silently demote the seed back to whichever mention came first."""
     var files = _iommi_shaped_corpus()
-    var root = _seed(files.copy())
+    var root = _scratch_project(files.copy())
     var rels = List[String]()
     for i in range(len(files)):
         rels.append(files[i][0])
