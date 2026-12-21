@@ -1172,9 +1172,10 @@ struct TextLog(Copyable, Movable):
     (non-streaming) appends — the IDE's own ``$ …`` console banners —
     always start and close their own row and reset this to False."""
     var _layout_w: Int
-    """Content width (cells) the cached ``last_visual`` was built for.
-    -1 sentinel means "invalid, recompute" — set on every mutation
-    (``append``, ``_push_line``, ``clear``). When ``paint`` sees
+    """Content width (cells) the cached ``last_visual`` was built for,
+    or -1 for "no layout, recompute" (the initial state, and what
+    ``clear`` sets). ``append`` / ``_push_line`` / ``_extend_last`` keep
+    ``last_visual`` current by wrapping only the new text. When ``paint`` sees
     ``_layout_w == content_w`` it reuses ``last_visual`` instead of
     re-running ``wrap_lines`` over the full backlog. Without this the
     maximized DebugPane re-wrapped its full 500-line stderr backlog
