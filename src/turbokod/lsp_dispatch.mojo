@@ -4186,11 +4186,11 @@ struct LspManager(Copyable, Movable):
                 # title is already on screen, and letting a resolve rewrite it
                 # would change the row the user is looking at.
                 if msg.result and msg.result.value().is_object():
-                    var resolved = _parse_workspace_edit(
+                    var resolved_edit = _parse_workspace_edit(
                         _code_action_edit_of(msg.result.value()),
                     )
                     self._ca_accum[ca_slot].file_edits = \
-                        resolved.file_edits.copy()
+                        resolved_edit.file_edits.copy()
                     # A resolve may also be where the Command shows up.
                     if len(self._ca_accum[ca_slot].command.as_bytes()) == 0:
                         var cmd = _code_action_command_of(msg.result.value())
