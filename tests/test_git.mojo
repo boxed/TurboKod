@@ -4219,7 +4219,7 @@ def test_local_changes_d_on_unmerged_remote_branch_needs_typed_prefix() raises:
     _rm_rf(dir + String("_origin.git"))
 
 
-def test_local_changes_d_on_merged_remote_branch_asks_y_n() raises:
+def test_local_changes_d_on_merged_remote_branch_confirms_first() raises:
     var dir = _init_repo_with_remote_branches()
     var lc = LocalChanges()
     lc.open(dir)
