@@ -19729,7 +19729,7 @@ struct Desktop(Movable):
     def _send_to_claude(mut self, text: String):
         """Paste ``text`` into the prompt of the Claude pane — the first
         visible terminal pane Claude is running in, or a new one (as
-        Terminal ▸ New Claude pane opens) when there's none — and focus
+        File ▸ New Claude pane opens) when there's none — and focus
         it. The pane holds the text until Claude reads input."""
         var target = -1
         for i in range(len(self.terminal_panes)):

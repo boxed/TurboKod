@@ -18,9 +18,9 @@ which sessions are the project's.
 Read-only but for five things: ``open_project`` asks the host to open a
 project window, as ``tk <path>`` does, ``new_project`` makes a folder and
 opens it so, ``new_task`` makes a task, as File ▸ New task… does,
-``new_terminal`` opens a terminal or Claude pane, as the Terminal menu
-does, and ``unlock_keychain`` unlocks the login keychain. Nothing else
-changes a Desktop, the disk or the Mac. A
+``new_terminal`` opens a terminal or Claude pane, as File ▸ New terminal
+pane and File ▸ New Claude pane do, and ``unlock_keychain`` unlocks the
+login keychain. Nothing else changes a Desktop, the disk or the Mac. A
 file goes out as text; the phone highlights, wraps and paints it with its
 own build of the editor.
 """
@@ -402,8 +402,8 @@ def _new_task(desks: List[Int], req: JsonValue) raises -> JsonValue:
 
 
 def _new_terminal(mut d: Desktop, claude: Bool, prompt: String) raises -> JsonValue:
-    """Open a terminal pane in the project, as Terminal ▸ New terminal does,
-    or a Claude pane (Terminal ▸ New Claude pane), started on ``prompt``
+    """Open a terminal pane in the project, as File ▸ New terminal pane does,
+    or a Claude pane (File ▸ New Claude pane), started on ``prompt``
     when one is given. Only in tmux, since a client reaches a pane through
     its session: without tmux the pane would open on the Mac where the
     phone can't get at it, so that's refused. The answer is the session's
