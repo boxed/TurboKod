@@ -183,7 +183,7 @@ window-sized view, so it still has a second buffer.
   build starts and sized from the live count in `compact`, so they don't
   double their way up leaving the outgrown blocks behind.
 - **Per-row indexes are 32-bit**: `Editor._hl_row_start` and the
-  tokenizer's `HighlightCache.post_stacks`.
+  tokenizer's `HighlightCache.post_stack_ids`.
 
 Bounds on input that had none:
 

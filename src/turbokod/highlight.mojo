@@ -588,13 +588,13 @@ struct HighlightCache(Copyable, Movable):
     var lent_len: Int
     """``sync_highlights``: ``>= 0`` while the caller's list *is* the
     cached one (``highlights`` is then empty), holding its length."""
-    var post_stacks: List[Int32]
+    var post_stack_ids: List[Int32]
     """Each line's end-of-line scope stack, as an index into ``stacks`` —
     or -1 for a row whose cached result is void: its text changed, or it
     hasn't been tokenized yet."""
     var pending_row: Int
     """Rows before this are tokenized and right; the next pass resumes
-    here — the first voided row. ``len(post_stacks)`` when the whole
+    here — the first voided row. ``len(post_stack_ids)`` when the whole
     buffer is done (``pending`` is then False) — which, for a big file,
     is some frames after it opened: a pass given a ``need_row`` stops once
     the rows on screen are done and its time is up."""
@@ -619,7 +619,7 @@ struct HighlightCache(Copyable, Movable):
         self.grammar_key = String("")
         self.highlights = HighlightList()
         self.lent_len = -1
-        self.post_stacks = List[Int32]()
+        self.post_stack_ids = List[Int32]()
         self.pending_row = 0
         self.spec_lo = -1
         self.spec_hi = -1
@@ -634,7 +634,7 @@ struct HighlightCache(Copyable, Movable):
         reconcile."""
         self.highlights = HighlightList()
         self.lent_len = -1
-        self.post_stacks = List[Int32]()
+        self.post_stack_ids = List[Int32]()
         self.pending_row = 0
         self.spec_lo = -1
         self.spec_hi = -1
@@ -643,7 +643,7 @@ struct HighlightCache(Copyable, Movable):
 
     def pending(self) -> Bool:
         """Rows are still waiting to be tokenized (see ``pending_row``)."""
-        return self.pending_row < len(self.post_stacks)
+        return self.pending_row < len(self.post_stack_ids)
 
 
 comptime _STACK_TABLE_LIMIT = 4096
@@ -942,7 +942,7 @@ def _grammar_pass(
     # post-stack depend on row R's text. Back the edit up one row so that
     # coupling can't leave stale highlights above it.
     var eff_dirty = dirty_row - 1
-    var n_cached = len(cache.post_stacks)
+    var n_cached = len(cache.post_stack_ids)
     var start_over = n_cached == 0
     if not start_over and (dirty_row < n_lines or n_cached != n_lines):
         # The table only ever grows between full passes (a retired stack
@@ -966,7 +966,7 @@ def _grammar_pass(
             # goes (the coupling above).
             var last = dirty_max_row if dirty_max_row >= eff_dirty else dirty_row
             for r in range(eff_dirty, min(max(last, eff_dirty + 1), n_lines)):
-                cache.post_stacks[r] = Int32(-1)
+                cache.post_stack_ids[r] = Int32(-1)
             if eff_dirty < cache.pending_row:
                 cache.pending_row = eff_dirty
             # The rows moved or changed under any speculative colors.
@@ -984,7 +984,7 @@ def _grammar_pass(
     var need = need_row
     if need_row >= 0 and view_top >= 0 and view_top < n_lines \
             and view_top - cache.pending_row > _SPECULATE_GAP_ROWS \
-            and cache.post_stacks[view_top] == -1:
+            and cache.post_stack_ids[view_top] == -1:
         var view_bottom = min(view_top + (need_row - view_top) // 2, n_lines - 1)
         if not (cache.spec_lo >= 0 and cache.spec_lo <= view_top
                 and view_bottom <= cache.spec_hi):
@@ -997,7 +997,7 @@ def _grammar_pass(
         var start = cache.pending_row
         var start_stack = List[Frame]()
         if start > 0:
-            var above = Int(cache.post_stacks[start - 1])
+            var above = Int(cache.post_stack_ids[start - 1])
             if above < 0:
                 # Can't be: rows before ``pending_row`` are tokenized.
                 # Rather than index with it, start over.
@@ -1017,7 +1017,7 @@ def _grammar_pass(
             hint = _size_hint(lines) + 64
         var new_hls = tokenize_lines_from(
             grammar_store_at(registry._store)[].grammars[grammar_idx], lines,
-            start, start_stack, cache.post_stacks, cache.stacks, new_post,
+            start, start_stack, cache.post_stack_ids, cache.stacks, new_post,
             stable_row, rejoined, need, deadline_ms, hint,
         )
         if len(cache.highlights) == 0:
@@ -1035,7 +1035,7 @@ def _grammar_pass(
                 out.extend(cache.highlights, stable_row)
             cache.highlights = out^
         for k in range(len(new_post)):
-            cache.post_stacks[start + k] = new_post[k]
+            cache.post_stack_ids[start + k] = new_post[k]
         if not rejoined:
             # The end of the buffer, or enough for this call. Where it
             # stopped is voided: the rows from there may hold an older
@@ -1043,11 +1043,11 @@ def _grammar_pass(
             # trusted once an edit above moves ``pending_row`` up.
             cache.pending_row = stable_row
             if stable_row < n_lines:
-                cache.post_stacks[stable_row] = Int32(-1)
+                cache.post_stack_ids[stable_row] = Int32(-1)
             break
         # Right again from here to the next voided row, if there is one.
         var next = stable_row
-        while next < n_lines and cache.post_stacks[next] != -1:
+        while next < n_lines and cache.post_stack_ids[next] != -1:
             next += 1
         cache.pending_row = next
 
@@ -1075,7 +1075,7 @@ def _move_cached_tail(
     gets that of the cached row just above the moved tail — the state
     the tail was tokenized from, which is what stopping there has to
     match."""
-    var n_cached = len(cache.post_stacks)
+    var n_cached = len(cache.post_stack_ids)
     var delta = n_lines - n_cached
     var tail_old = last_edited + 1 - delta
     if last_edited < eff_dirty or last_edited >= n_lines \
@@ -1083,15 +1083,15 @@ def _move_cached_tail(
         return False
     var posts = List[Int32](capacity=n_lines)
     for r in range(eff_dirty):
-        posts.append(cache.post_stacks[r])
+        posts.append(cache.post_stack_ids[r])
     for _ in range(eff_dirty, last_edited):
         posts.append(Int32(-1))
     for r in range(tail_old - 1, n_cached):
-        posts.append(cache.post_stacks[r])
+        posts.append(cache.post_stack_ids[r])
     var hls = HighlightList(capacity=len(cache.highlights))
     hls.extend(cache.highlights, 0, eff_dirty)
     hls.extend(cache.highlights, tail_old, 1 << 62, delta)
-    cache.post_stacks = posts^
+    cache.post_stack_ids = posts^
     cache.highlights = hls^
     return True
 
@@ -1150,7 +1150,7 @@ def _speculate(
 def _start_over(mut cache: HighlightCache, lines: List[String]):
     """Void everything cached for ``lines``: every row waits to be
     tokenized, from the top."""
-    cache.post_stacks = List[Int32](length=len(lines), fill=-1)
+    cache.post_stack_ids = List[Int32](length=len(lines), fill=-1)
     cache.pending_row = 0
     cache.spec_lo = -1
     cache.spec_hi = -1
