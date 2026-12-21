@@ -727,18 +727,18 @@ final class CellView: NSView {
     // Shift+wheel is integrated here and emitted as Shift+wheel notches.
     private var scrollAccumX: CGFloat = 0
     // --- Native smooth (pixel-level) scrolling, main surface only --------
-    // The host owns a continuous scroll position in fractional buffer lines
+    // The host owns a continuous scroll position in fractional visual rows
     // for the focused editor; the Mojo core stores the integer split +
     // sub-row anchor (tk_editor_smooth_set) and reports the scroll region
     // (tk_editor_scroll_regions). When the fraction is non-zero, `draw`
     // composites an overdraw render of the editor body translated by the
-    // pixel offset. `smoothLines` is the *raw* continuous position (it
+    // pixel offset. `smoothVisualRow` is the *raw* continuous position (it
     // overshoots [0, max] during a rubber-band); damping is applied only to
     // the displayed value. `smoothActive` is true while a precise gesture /
     // momentum is in flight (events drive it); the spring timer drives the
     // post-gesture rubber-band release and stores into the core.
     private var smoothWinIdx = -1
-    private var smoothLines: CGFloat = 0
+    private var smoothVisualRow: CGFloat = 0
     private var smoothMax = 0
     private var smoothActive = false
     private var springTarget: CGFloat = 0
@@ -764,7 +764,7 @@ final class CellView: NSView {
     // distance closed each 120 Hz tick). The post-gesture rubber-band release
     // wants a brisker snap than the mouse-wheel glide.
     private var springSpeed: CGFloat = 0.30
-    // Cap on how far the *raw* `smoothLines` may run past an edge. The
+    // Cap on how far the *raw* `smoothVisualRow` may run past an edge. The
     // rubber-band curve pins the *displayed* overshoot to a few rows no matter
     // how large the raw is, but momentum can drive the raw hundreds of rows out
     // — and then the spring-back wastes its first dozen ticks dragging the raw
@@ -1801,18 +1801,18 @@ final class CellView: NSView {
         return (1 - 1 / (x / dim * c + 1)) * dim
     }
 
-    /// Push the current continuous position (`smoothLines`, in visual rows)
+    /// Push the current continuous position (`smoothVisualRow`, in visual rows)
     /// into the core: damp any overshoot past the [0, max] range, then store
     /// the absolute visual-row coordinate (the core maps it to a buffer-line
     /// + sub-row anchor) and request a repaint.
     private func applySmooth() {
         guard smoothWinIdx >= 0 else { return }
         let maxV = CGFloat(smoothMax)
-        var displayed = smoothLines
-        if smoothLines < 0 {
-            displayed = -rubberBand(-smoothLines)
-        } else if smoothLines > maxV {
-            displayed = maxV + rubberBand(smoothLines - maxV)
+        var displayed = smoothVisualRow
+        if smoothVisualRow < 0 {
+            displayed = -rubberBand(-smoothVisualRow)
+        } else if smoothVisualRow > maxV {
+            displayed = maxV + rubberBand(smoothVisualRow - maxV)
         }
         tk_editor_smooth_set(handle, Int64(smoothWinIdx),
                              Int64(cols()), Int64(rows()),
@@ -1833,7 +1833,7 @@ final class CellView: NSView {
         springLink = nil
     }
 
-    /// Ease `smoothLines` toward `target` over a few frames (exponential),
+    /// Ease `smoothVisualRow` toward `target` over a few frames (exponential),
     /// applying each step to the core. Drives both the post-gesture
     /// rubber-band release and discrete mouse-wheel notches (which retarget
     /// mid-flight — calling this again just updates `springTarget`, the
@@ -1889,9 +1889,9 @@ final class CellView: NSView {
     private func springStep(_ dt: CFTimeInterval) {
         springLastStep = CACurrentMediaTime()
         let a = 1 - pow(1 - springSpeed, CGFloat(dt * 120))
-        smoothLines += (springTarget - smoothLines) * a
-        if abs(smoothLines - springTarget) < 0.01 {
-            smoothLines = springTarget
+        smoothVisualRow += (springTarget - smoothVisualRow) * a
+        if abs(smoothVisualRow - springTarget) < 0.01 {
+            smoothVisualRow = springTarget
             applySmooth()
             cancelSpring()
         } else {
@@ -2249,7 +2249,7 @@ final class CellView: NSView {
                 Int64(Int(bitPattern: b.baseAddress)))
         }
         smoothWinIdx = r.winIdx
-        smoothLines = CGFloat(m[0]) / 1000.0
+        smoothVisualRow = CGFloat(m[0]) / 1000.0
         smoothMax = Int(m[1]) / 1000
     }
 
@@ -2270,16 +2270,16 @@ final class CellView: NSView {
         // position is the one we last applied, so a running ease keeps its
         // target; anything else (another window, the core scrolled under us)
         // starts over from where the editor really is.
-        let prevWin = smoothWinIdx, prevLines = smoothLines
+        let prevWin = smoothWinIdx, prevVisualRow = smoothVisualRow
         let wasRunning = springRunning
         seedSmooth(r)
         smoothActive = false
-        if !wasRunning || prevWin != r.winIdx || abs(prevLines - smoothLines) > 0.01 {
+        if !wasRunning || prevWin != r.winIdx || abs(prevVisualRow - smoothVisualRow) > 0.01 {
             cancelSpring()
-            springTarget = smoothLines
+            springTarget = smoothVisualRow
         }
         if isScrollDebug {
-            FileHandle.standardError.write("DBGWHEEL win=\(r.winIdx) prevWin=\(prevWin) lines=\(smoothLines) prev=\(prevLines) max=\(smoothMax) target=\(springTarget) running=\(wasRunning) sinceStep=\(CACurrentMediaTime() - springLastStep)\n".data(using: .utf8)!)
+            FileHandle.standardError.write("DBGWHEEL win=\(r.winIdx) prevWin=\(prevWin) lines=\(smoothVisualRow) prev=\(prevVisualRow) max=\(smoothMax) target=\(springTarget) running=\(wasRunning) sinceStep=\(CACurrentMediaTime() - springLastStep)\n".data(using: .utf8)!)
         }
         // One line per unit of line-based delta (positive = up). The core's
         // old path forced 3 lines a notch; this honors the OS granularity.
@@ -2313,24 +2313,24 @@ final class CellView: NSView {
         }
         // Positive scrollingDeltaY scrolls up (toward the top), matching the
         // legacy notch path's button-4/5 sign convention.
-        smoothLines -= e.scrollingDeltaY / CELL_H
+        smoothVisualRow -= e.scrollingDeltaY / CELL_H
         // Bound the raw overshoot (see `smoothOvershootCap`) so a hard flick's
         // momentum can't strand the spring-back behind a long flat dwell.
         let maxV = CGFloat(smoothMax)
-        if smoothLines < -smoothOvershootCap {
-            smoothLines = -smoothOvershootCap
-        } else if smoothLines > maxV + smoothOvershootCap {
-            smoothLines = maxV + smoothOvershootCap
+        if smoothVisualRow < -smoothOvershootCap {
+            smoothVisualRow = -smoothOvershootCap
+        } else if smoothVisualRow > maxV + smoothOvershootCap {
+            smoothVisualRow = maxV + smoothOvershootCap
         }
         applySmooth()
         // Bounce back the moment fingers are up (post-lift *or* momentum) and
         // we're past an edge — don't wait for momentum to fully decay. Latch
         // `smoothReleasing` so the remaining momentum tail can't re-pin us.
         let dragging = e.phase == .began || e.phase == .changed
-        if !dragging && (smoothLines < 0 || smoothLines > maxV) {
+        if !dragging && (smoothVisualRow < 0 || smoothVisualRow > maxV) {
             smoothActive = false
             smoothReleasing = true
-            easeTo(smoothLines < 0 ? 0 : maxV, speed: 0.45)
+            easeTo(smoothVisualRow < 0 ? 0 : maxV, speed: 0.45)
         } else if e.phase == .ended || e.phase == .cancelled
             || e.momentumPhase == .ended {
             // In range at gesture end: rest at the sub-line offset.
