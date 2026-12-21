@@ -607,11 +607,11 @@ struct TerminalPane(Copyable, Movable):
         var gen = self.vt.status_gen()
         if gen != self._status_gen:
             self._status_gen = gen
-            var prev = self.status.state
+            var previous_state = self.status.state
             self.status = self.vt.program_status()
-            var now = self.status.state
-            if now != prev and self.status.wants_user() and (
-                now != ProgramState.idle or prev == ProgramState.working
+            var current_state = self.status.state
+            if current_state != previous_state and self.status.wants_user() and (
+                current_state != ProgramState.idle or previous_state == ProgramState.working
             ):
                 self.attention_events += 1
             if self.status.present():
