@@ -162,13 +162,13 @@ struct ReviewMode(Movable):
     # indexed by tab.
     var picker_labels: List[String]
     var picker_kind: List[Int]
-    var picker_sha: List[String]
+    var picker_ref: List[String]
     var picker_pushed: List[Bool]
     var picker_list: ListBox
     var picker_tab: Int
     var _tab_labels: List[List[String]]
     var _tab_kind: List[List[Int]]
-    var _tab_sha: List[List[String]]
+    var _tab_ref: List[List[String]]
     var _tab_pushed: List[List[Bool]]
     var _tab_cursor: List[Int]
     # The main line (``main`` / ``master``) branches are diffed against;
@@ -259,13 +259,13 @@ struct ReviewMode(Movable):
         self.root = String("")
         self.picker_labels = List[String]()
         self.picker_kind = List[Int]()
-        self.picker_sha = List[String]()
+        self.picker_ref = List[String]()
         self.picker_pushed = List[Bool]()
         self.picker_list = ListBox()
         self.picker_tab = _TAB_COMMITS
         self._tab_labels = List[List[String]]()
         self._tab_kind = List[List[Int]]()
-        self._tab_sha = List[List[String]]()
+        self._tab_ref = List[List[String]]()
         self._tab_pushed = List[List[Bool]]()
         self._tab_cursor = List[Int]()
         self.main_branch = String("")
@@ -317,7 +317,7 @@ struct ReviewMode(Movable):
         var tab = _TAB_COMMITS
         for t in range(len(self._tab_labels)):
             for i in range(len(self._tab_labels[t])):
-                if self._key_for(self._tab_kind[t][i], self._tab_sha[t][i]) \
+                if self._key_for(self._tab_kind[t][i], self._tab_ref[t][i]) \
                         == self.last_key:
                     tab = t
                     self._tab_cursor[t] = i
@@ -332,11 +332,11 @@ struct ReviewMode(Movable):
         self.active = False
         self.picker_labels = List[String]()
         self.picker_kind = List[Int]()
-        self.picker_sha = List[String]()
+        self.picker_ref = List[String]()
         self.picker_pushed = List[Bool]()
         self._tab_labels = List[List[String]]()
         self._tab_kind = List[List[Int]]()
-        self._tab_sha = List[List[String]]()
+        self._tab_ref = List[List[String]]()
         self._tab_pushed = List[List[Bool]]()
         self._tab_cursor = List[Int]()
         self.checkout_request = String("")
@@ -398,7 +398,7 @@ struct ReviewMode(Movable):
     def _build_picker(mut self):
         self.picker_labels = List[String]()
         self.picker_kind = List[Int]()
-        self.picker_sha = List[String]()
+        self.picker_ref = List[String]()
         self.picker_pushed = List[Bool]()
         # Commits tab: unstaged / staged + recent commits.
         # Only offer the unstaged / staged entries when there's actually a
@@ -408,35 +408,35 @@ struct ReviewMode(Movable):
                 or len(_untracked_paths(self.root)) > 0:
             self.picker_labels.append(String("Unstaged changes"))
             self.picker_kind.append(_SRC_UNSTAGED)
-            self.picker_sha.append(String(""))
+            self.picker_ref.append(String(""))
             self.picker_pushed.append(True)
         if len(compute_staged_diff(self.root).as_bytes()) > 0:
             self.picker_labels.append(String("Staged changes"))
             self.picker_kind.append(_SRC_STAGED)
-            self.picker_sha.append(String(""))
+            self.picker_ref.append(String(""))
             self.picker_pushed.append(True)
         var commits = fetch_git_commits(self.root, _COMMIT_LIMIT)
         for i in range(len(commits)):
             var c = commits[i]
             self.picker_labels.append(c.short_sha + String("  ") + c.subject)
             self.picker_kind.append(_SRC_COMMIT)
-            self.picker_sha.append(c.short_sha)
+            self.picker_ref.append(c.short_sha)
             self.picker_pushed.append(c.is_pushed)
         self._tab_labels = List[List[String]]()
         self._tab_kind = List[List[Int]]()
-        self._tab_sha = List[List[String]]()
+        self._tab_ref = List[List[String]]()
         self._tab_pushed = List[List[Bool]]()
         self._tab_cursor = List[Int]()
         self._tab_labels.append(self.picker_labels.copy())
         self._tab_kind.append(self.picker_kind.copy())
-        self._tab_sha.append(self.picker_sha.copy())
+        self._tab_ref.append(self.picker_ref.copy())
         self._tab_pushed.append(self.picker_pushed.copy())
         self._tab_cursor.append(0)
         # Branches tab: every local branch but the main line, each diffed
         # as a whole against where it forked from main.
         var b_labels = List[String]()
         var b_kind = List[Int]()
-        var b_sha = List[String]()
+        var b_ref = List[String]()
         var b_pushed = List[Bool]()
         self.main_branch = main_line_branch(self.root)
         self.current_branch = current_branch_name(self.root)
@@ -449,11 +449,11 @@ struct ReviewMode(Movable):
                     branches[i].name + String("  ") + branches[i].subject
                 )
                 b_kind.append(_SRC_BRANCH)
-                b_sha.append(branches[i].name)
+                b_ref.append(branches[i].name)
                 b_pushed.append(True)
         self._tab_labels.append(b_labels^)
         self._tab_kind.append(b_kind^)
-        self._tab_sha.append(b_sha^)
+        self._tab_ref.append(b_ref^)
         self._tab_pushed.append(b_pushed^)
         self._tab_cursor.append(0)
 
@@ -467,7 +467,7 @@ struct ReviewMode(Movable):
         self.picker_tab = tab
         self.picker_labels = self._tab_labels[tab].copy()
         self.picker_kind = self._tab_kind[tab].copy()
-        self.picker_sha = self._tab_sha[tab].copy()
+        self.picker_ref = self._tab_ref[tab].copy()
         self.picker_pushed = self._tab_pushed[tab].copy()
         self.picker_list.reset()
         var cursor = self._tab_cursor[tab]
@@ -481,11 +481,11 @@ struct ReviewMode(Movable):
         # hand the host the chance to offer a checkout first.
         if ask_checkout \
                 and self.picker_kind[self.picker_list.selected] == _SRC_BRANCH \
-                and self.picker_sha[self.picker_list.selected] != self.current_branch:
-            self.checkout_request = self.picker_sha[self.picker_list.selected]
+                and self.picker_ref[self.picker_list.selected] != self.current_branch:
+            self.checkout_request = self.picker_ref[self.picker_list.selected]
             return
         self.src = self.picker_kind[self.picker_list.selected]
-        self.sha = self.picker_sha[self.picker_list.selected]
+        self.sha = self.picker_ref[self.picker_list.selected]
         self.branch_checked_out = self.src == _SRC_BRANCH \
             and self.sha == self.current_branch
         self.last_key = self._mem_key()
@@ -553,7 +553,7 @@ struct ReviewMode(Movable):
         return self._tab_labels[tab][i]
 
     def changeset_key(self, tab: Int, i: Int) -> String:
-        return self._key_for(self._tab_kind[tab][i], self._tab_sha[tab][i])
+        return self._key_for(self._tab_kind[tab][i], self._tab_ref[tab][i])
 
     def load_changeset(mut self, tab: Int, i: Int):
         """Load entry ``i`` of picker tab ``tab`` read-only (a branch is
@@ -567,7 +567,7 @@ struct ReviewMode(Movable):
             return
         self.picker_list.selected = i
         self.src = self.picker_kind[i]
-        self.sha = self.picker_sha[i]
+        self.sha = self.picker_ref[i]
         self.branch_checked_out = self.src == _SRC_BRANCH \
             and self.sha == self.current_branch
         self.last_key = self._mem_key()
@@ -717,8 +717,8 @@ struct ReviewMode(Movable):
         ``checkout_request``: ``checked_out`` means it's now the current
         branch (editable review), otherwise it's reviewed read-only."""
         if checked_out and 0 <= self.picker_list.selected \
-                and self.picker_list.selected < len(self.picker_sha):
-            self.current_branch = self.picker_sha[self.picker_list.selected]
+                and self.picker_list.selected < len(self.picker_ref):
+            self.current_branch = self.picker_ref[self.picker_list.selected]
         self._start_review(ask_checkout=False)
 
     def set_change_counter(mut self, index: Int, total: Int, cum_lines: Int):
@@ -977,7 +977,7 @@ struct ReviewMode(Movable):
             var bg = list_row_attr(sel, True, body_attr).bg
             _ = painter.put_text(
                 canvas, Point(rect.a.x, rect.a.y + r),
-                String("↑") + self.picker_sha[idx],
+                String("↑") + self.picker_ref[idx],
                 Attr(LIGHT_RED if sel else RED, bg),
             )
 
