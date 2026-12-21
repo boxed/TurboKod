@@ -112,6 +112,36 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         async -> UNNotificationPresentationOptions {
         [.banner, .list, .sound]
     }
+
+    /// A notification tapped: the Mac's "keychain locked" opens its unlock.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler done: @escaping () -> Void) {
+        let info = response.notification.request.content.userInfo
+        if info["kind"] as? String == "keychain" {
+            let host = info["host"] as? String ?? ""
+            Task { @MainActor in NotificationRoute.shared.keychain = KeychainRequest(host: host) }
+        }
+        done()
+    }
+}
+
+/// Where a tapped notification takes the app.
+@MainActor
+final class NotificationRoute: ObservableObject {
+    static let shared = NotificationRoute()
+    /// A Mac's keychain to unlock (`KeychainUnlockScreen`).
+    @Published var keychain: KeychainRequest?
+
+    /// The Mac's "keychain locked" alerts, once it's unlocked.
+    static func clearKeychainAlerts() {
+        Task {
+            let center = UNUserNotificationCenter.current()
+            let ids = await center.deliveredNotifications()
+                .filter { $0.request.content.threadIdentifier == "keychain" }
+                .map(\.request.identifier)
+            center.removeDeliveredNotifications(withIdentifiers: ids)
+        }
+    }
 }
 
 extension Data {

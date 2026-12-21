@@ -137,6 +137,17 @@ turns down (changed since) is forgotten and the sheet asks again.
 `MacPasswordsTests` checks the store without the biometric requirement,
 since the simulator has no passcode.
 
+The phone doesn't have to be looking: the Mac app's push loop
+(`ClaudePush`, below) asks `keychain` every second too, and when the
+keychain locks (or is locked when the app starts) it pushes an alert
+("Keychain locked on <Mac>", thread `keychain`) with `kind: "keychain"` and
+`host`, the Mac's `gethostname`. Tapping it opens `KeychainUnlockScreen`
+over wherever the app was: it connects to that Mac (`Handoff.connect`,
+matched as a Handoff is) and unlocks with Face ID when a password is kept,
+else asks for it. An unlock clears the delivered keychain alerts.
+`scripts/claude_push_check.sh` checks the Mac's side: once per lock, none
+while macOS won't say.
+
 The unlocking is done by the app, in its own process
 (`app/turbokod-shim/src/keychain.rs`: `SecKeychainGetStatus` /
 `SecKeychainUnlock` on `~/Library/Keychains/login.keychain-db`, the home

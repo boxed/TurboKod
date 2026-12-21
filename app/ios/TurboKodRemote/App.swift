@@ -7,6 +7,8 @@ struct TurboKodRemoteApp: App {
     @StateObject private var hosts = HostStore()
     /// A file handed off from a Mac, shown over everything.
     @State private var handoff: HandoffRequest?
+    /// A tapped notification's destination, likewise.
+    @StateObject private var route = NotificationRoute.shared
 
     var body: some Scene {
         WindowGroup {
@@ -16,6 +18,7 @@ struct TurboKodRemoteApp: App {
             .environmentObject(hosts)
             .onContinueUserActivity(Handoff.type) { handoff = HandoffRequest($0) }
             .sheet(item: $handoff) { HandoffScreen(request: $0).environmentObject(hosts) }
+            .sheet(item: $route.keychain) { KeychainUnlockScreen(request: $0).environmentObject(hosts) }
         }
     }
 }

@@ -107,36 +107,52 @@ struct HandoffScreen: View {
     }
 
     private func open() async {
+        switch await Handoff.connect(to: request.host, hosts: store.hosts) {
+        case .failure(let why):
+            error = why.message
+        case .success(let conn):
+            guard let remote = conn.remote,
+                  let roots = try? await remote.projects().map(\.root),
+                  let project = Handoff.project(of: request.file, in: roots)
+            else {
+                error = "It isn't in a project open on \(conn.host.name)."
+                return
+            }
+            target = (conn, project)
+        }
+    }
+}
+
+/// Why a Mac couldn't be reached.
+struct MacUnreachable: Error {
+    var message: String
+}
+
+extension Handoff {
+    /// Connect to the saved Mac named `name` (its `gethostname`, as a
+    /// Handoff or a push says it; see `mac(named:)`): the connection once
+    /// it's ready, or why it isn't, after 15 s at most.
+    @MainActor
+    static func connect(to name: String, hosts: [MacHost]) async -> Result<Connection, MacUnreachable> {
         var hellos: [UUID: String] = [:]
-        for c in Connections.shared.ready(store.hosts) { hellos[c.host.id] = c.hello?.hostname }
-        guard let host = Handoff.mac(named: request.host, hosts: store.hosts, hellos: hellos) else {
-            error = "None of the Macs on this phone is \(request.host)."
-            return
+        for c in Connections.shared.ready(hosts) { hellos[c.host.id] = c.hello?.hostname }
+        guard let host = mac(named: name, hosts: hosts, hellos: hellos) else {
+            return .failure(MacUnreachable(message: "None of the Macs on this phone is \(name)."))
         }
         let conn = Connections.shared.connection(for: host)
         await conn.start()
         for _ in 0..<150 {
             switch conn.state {
             case .ready:
-                guard let remote = conn.remote,
-                      let roots = try? await remote.projects().map(\.root),
-                      let project = Handoff.project(of: request.file, in: roots)
-                else {
-                    error = "It isn't in a project open on \(host.name)."
-                    return
-                }
-                target = (conn, project)
-                return
+                return .success(conn)
             case .failed(let why):
-                error = why
-                return
+                return .failure(MacUnreachable(message: why))
             case .trust:
-                error = "Connect to \(host.name) from the app first, to trust its key."
-                return
+                return .failure(MacUnreachable(message: "Connect to \(host.name) from the app first, to trust its key."))
             case .connecting:
                 try? await Task.sleep(for: .milliseconds(100))
             }
         }
-        error = "\(host.name) didn't answer."
+        return .failure(MacUnreachable(message: "\(host.name) didn't answer."))
     }
 }

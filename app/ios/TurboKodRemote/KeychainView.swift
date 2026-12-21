@@ -52,30 +52,153 @@ struct KeychainSection: View {
         }
     }
 
-    /// Face ID, then the saved password to the Mac. A password the Mac
-    /// turns down (changed since) is forgotten, and the sheet asks again.
+    /// Face ID, then the saved password to the Mac; the sheet asks when
+    /// that doesn't do it.
     private func unlockWithSaved() {
-        guard let remote = conn.remote else { return }
+        guard conn.remote != nil else { return }
         working = true
         Task {
             defer { working = false }
-            guard let password = await MacPasswords.read(conn.host.id) else {
-                // Cancelled, or the Face ID set changed: then it's gone.
+            switch await unlockWithSavedPassword(conn) {
+            case .unlocked(let s):
+                state = s
+            case .cancelled:
+                // Or the Face ID set changed: then it's gone.
                 saved = MacPasswords.has(conn.host.id)
-                return
-            }
-            do {
-                state = try await remote.unlockKeychain(password: password)
-            } catch RemoteError.answer("wrong password") {
-                MacPasswords.forget(conn.host.id)
+            case .wrongPassword:
                 saved = false
-                note = "The saved password didn't work: it's forgotten. Enter the current one."
+                note = SavedUnlock.forgotten
                 unlocking = true
-            } catch {
-                note = error.localizedDescription
+            case .failed(let why):
+                note = why
                 unlocking = true
             }
         }
+    }
+}
+
+/// How unlocking with the password kept on the phone went.
+enum SavedUnlock {
+    case unlocked(KeychainState)
+    /// Face ID cancelled or failed, or nothing kept.
+    case cancelled
+    /// The Mac turned it down (changed since): it's forgotten.
+    case wrongPassword
+    case failed(String)
+
+    static let forgotten = "The saved password didn't work: it's forgotten. Enter the current one."
+}
+
+/// Face ID, then the password kept for `conn`'s Mac sent to it. A password
+/// the Mac turns down is forgotten.
+@MainActor
+func unlockWithSavedPassword(_ conn: Connection) async -> SavedUnlock {
+    guard let remote = conn.remote else { return .failed("Not connected to \(conn.host.name).") }
+    guard let password = await MacPasswords.read(conn.host.id) else { return .cancelled }
+    do {
+        let state = try await remote.unlockKeychain(password: password)
+        NotificationRoute.clearKeychainAlerts()
+        return .unlocked(state)
+    } catch RemoteError.answer("wrong password") {
+        MacPasswords.forget(conn.host.id)
+        return .wrongPassword
+    } catch {
+        return .failed(error.localizedDescription)
+    }
+}
+
+/// A Mac's keychain to unlock, from its "keychain locked" push (`ClaudePush`
+/// on the Mac): `host` is the Mac's `gethostname`.
+struct KeychainRequest: Identifiable {
+    let id = UUID()
+    var host: String
+}
+
+/// What tapping the "keychain locked" push opens, over wherever the app
+/// was: connects to that Mac and unlocks with Face ID when a password is
+/// kept for it, else asks for the password.
+struct KeychainUnlockScreen: View {
+    let request: KeychainRequest
+    @EnvironmentObject private var store: HostStore
+    @Environment(\.dismiss) private var dismiss
+
+    private enum Step {
+        case working(String)
+        case asking(Connection, note: String?)
+        case done(String)
+        case failed(String)
+    }
+    @State private var step = Step.working("Connecting…")
+
+    var body: some View {
+        if case .asking(let conn, let note) = step {
+            UnlockKeychainSheet(conn: conn, note: note) { _ in }
+        } else {
+            NavigationStack {
+                Group {
+                    switch step {
+                    case .working(let what):
+                        ProgressView(what)
+                    case .done(let what):
+                        ContentUnavailableView(what, systemImage: "lock.open.fill")
+                    case .failed(let why):
+                        ContentUnavailableView("Can't unlock the keychain", systemImage: "exclamationmark.triangle",
+                                               description: Text(why))
+                    case .asking:
+                        EmptyView()
+                    }
+                }
+                .navigationTitle("Unlock Keychain")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
+                }
+            }
+            .presentationDetents([.medium])
+            .task { await run() }
+        }
+    }
+
+    private func run() async {
+        let conn: Connection
+        switch await Handoff.connect(to: request.host, hosts: store.hosts) {
+        case .failure(let why):
+            step = .failed(why.message)
+            return
+        case .success(let c):
+            conn = c
+        }
+        guard let remote = conn.remote, let state = try? await remote.keychain(), state.known else {
+            step = .failed("\(conn.host.name) didn't say whether its keychain is locked.")
+            return
+        }
+        guard state.locked else {
+            NotificationRoute.clearKeychainAlerts()
+            await finish("Already unlocked")
+            return
+        }
+        guard MacPasswords.has(conn.host.id) else {
+            step = .asking(conn, note: nil)
+            return
+        }
+        step = .working("Unlocking…")
+        switch await unlockWithSavedPassword(conn) {
+        case .unlocked:
+            await finish("Unlocked")
+        case .cancelled:
+            step = .asking(conn, note: nil)
+        case .wrongPassword:
+            step = .asking(conn, note: SavedUnlock.forgotten)
+        case .failed(let why):
+            step = .asking(conn, note: why)
+        }
+    }
+
+    /// Say so for a moment, then go.
+    private func finish(_ what: String) async {
+        step = .done(what)
+        try? await Task.sleep(for: .seconds(1))
+        dismiss()
     }
 }
 
@@ -151,6 +274,7 @@ struct UnlockKeychainSheet: View {
                     MacPasswords.forget(conn.host.id)
                 }
                 password = ""
+                NotificationRoute.clearKeychainAlerts()
                 unlocked(state)
                 if error == nil { dismiss() }
             } catch {

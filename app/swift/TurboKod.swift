@@ -17898,8 +17898,9 @@ enum Handoff {
 /// Claude session in any window starts waiting, an alert to every phone
 /// that registered (`register_push`, kept in
 /// `~/.config/turbokod/remote/push.json`), and the phones' Live Activity
-/// started, kept up to date and ended over APNs. Nothing without an APNs
-/// key: `~/.config/turbokod/apns.json`, `{"team_id": …, "key_id": …,
+/// started, kept up to date and ended over APNs. The login keychain locking
+/// is pushed too, as an alert the phone opens on its unlock. Nothing without
+/// an APNs key: `~/.config/turbokod/apns.json`, `{"team_id": …, "key_id": …,
 /// "key": "<path to the AuthKey_….p8>"}`.
 final class ClaudePush {
     struct Phone: Decodable {
@@ -17943,13 +17944,17 @@ final class ClaudePush {
     private var started: Set<String> = []
     /// Activity tokens of activities ended: a phone may not have said so yet.
     private var ended: Set<String> = []
+    /// Whether the login keychain was locked at the last look; nil before
+    /// the first, or while macOS wouldn't say.
+    private var keychainLocked: Bool?
 
-    /// Look at the Claude sessions (`ask` answers a remote request, as
-    /// `tk_remote_ask` does) and push what changed.
+    /// Look at the Claude sessions and the keychain (`ask` answers a remote
+    /// request, as `tk_remote_ask` does) and push what changed.
     func tick(ask: (String) -> Data?) {
         reload()
-        guard key != nil, !phones.isEmpty,
-              let data = ask(#"{"id": 0, "op": "claude_sessions"}"#),
+        guard key != nil, !phones.isEmpty else { return }
+        tellKeychain(ask: ask)
+        guard let data = ask(#"{"id": 0, "op": "claude_sessions"}"#),
               let answer = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let sessions = answer["result"] as? [[String: Any]]
         else { return }
@@ -18002,6 +18007,30 @@ final class ClaudePush {
                 ]])
                 started.insert(p.phone)
             }
+        }
+    }
+
+    /// The login keychain locking (`keychain`): an alert, which the phone
+    /// opens on that Mac's unlock (`kind`, and `host`, the `gethostname` its
+    /// `hello` says too). Found locked at the first look is told as well:
+    /// it wants unlocking all the same. Once per lock.
+    private func tellKeychain(ask: (String) -> Data?) {
+        guard let data = ask(#"{"id": 0, "op": "keychain"}"#),
+              let answer = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let state = answer["result"] as? [String: Any],
+              state["known"] as? Bool == true, let locked = state["locked"] as? Bool
+        else { return }
+        defer { keychainLocked = locked }
+        guard locked, keychainLocked != true else { return }
+        for p in phones where !p.device.isEmpty {
+            send(p, token: p.device, type: "alert", topic: p.topic, payload: [
+                "aps": [
+                    "alert": ["title": "Keychain locked on \(Self.macName)",
+                              "body": "Claude and git push can't get at their keys. Tap to unlock."],
+                    "sound": "default", "thread-id": "keychain",
+                ],
+                "kind": "keychain", "host": Handoff.hostname,
+            ])
         }
     }
 

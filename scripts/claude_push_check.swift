@@ -68,11 +68,13 @@ let config = URLSessionConfiguration.ephemeral
 config.protocolClasses = [Catch.self]
 let push = ClaudePush(home: home, configuration: config)
 var sessions: [[String: String]] = []
-func tick() {
-    push.tick { _ in
-        try? JSONSerialization.data(withJSONObject: ["id": 0, "ok": true, "result": sessions])
-    }
+var keychain: [String: Bool] = ["locked": false, "known": true]
+func answer(_ request: String) -> Data? {
+    let op = (try? JSONSerialization.jsonObject(with: Data(request.utf8)) as? [String: Any])?["op"] as? String
+    let result: Any = op == "keychain" ? keychain : sessions
+    return try? JSONSerialization.data(withJSONObject: ["id": 0, "ok": true, "result": result])
 }
+func tick() { push.tick(ask: answer) }
 func session(_ name: String, _ claude: String) -> [String: String] {
     ["root": "/p/" + name, "name": name, "group": "", "session": name + "-claude", "claude": claude]
 }
@@ -144,6 +146,36 @@ r = requests()
 check(r.contains { $0.url.hasSuffix("/start1") && aps($0)["event"] as? String == "start" },
       "started again, not the ended one updated: \(r.map(\.url))")
 check(!r.contains { $0.url.hasSuffix("/act1") }, "nothing to the ended activity")
+
+// The keychain locks: one alert, which the phone opens on this Mac's unlock.
+_ = requests()
+keychain["locked"] = true
+tick()
+r = requests()
+check(r.count == 1, "one request for the lock, got \(r.count)")
+check(r.first?.url.hasSuffix("/dev1") == true && r.first?.headers["apns-push-type"] == "alert",
+      "an alert to the device: \(r.map(\.url))")
+check(r.first?.body["kind"] as? String == "keychain", "kind: \(r.first?.body ?? [:])")
+check(r.first?.body["host"] as? String == "test-mac", "host: \(r.first?.body ?? [:])")
+check(aps(r.first ?? ("", [:], [:]))["thread-id"] as? String == "keychain", "keychain thread")
+tick()
+check(requests().isEmpty, "told once per lock")
+keychain["locked"] = false
+tick()
+check(requests().isEmpty, "nothing on unlocking")
+keychain["known"] = false
+keychain["locked"] = true
+tick()
+check(requests().isEmpty, "nothing while macOS won't say")
+keychain["known"] = true
+tick()
+check(requests().count == 1, "locked again: told again")
+
+// Locked when the app starts: told, unlike Claude already waiting.
+let fresh = ClaudePush(home: home, configuration: config)
+fresh.tick(ask: answer)
+r = requests()
+check(r.contains { $0.body["kind"] as? String == "keychain" }, "locked at the first look is told")
 
 print(failures == 0 ? "claude_push_check: OK" : "claude_push_check: \(failures) failed")
 exit(failures == 0 ? 0 : 1)
