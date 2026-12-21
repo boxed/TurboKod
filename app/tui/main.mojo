@@ -194,17 +194,17 @@ def _read_text(fn_name: StaticString, a: Int) -> String:
 @fieldwise_init
 struct _Desks(Movable):
     """The Desktops this terminal holds: one per task (docs/tasks.md), of
-    which ``cur`` is on screen. The others keep ticking, so their Claude
+    which ``shown_index`` is on screen. The others keep ticking, so their Claude
     sessions keep pinging, and go on the bell. ``closing`` are winding
     their language servers down (``tk_desktop_close_poll``)."""
 
     var handles: List[Int]
-    var cur: Int
+    var shown_index: Int
     var registry: Int
     var closing: List[Int]
 
-    def h(self) -> Int:
-        return self.handles[self.cur]
+    def shown_handle(self) -> Int:
+        return self.handles[self.shown_index]
 
     def find(self, path: String) -> Int:
         for i in range(len(self.handles)):
@@ -235,16 +235,16 @@ def _drain_task_requests(mut desks: _Desks, focused: Bool, cols: Int, rows: Int)
                 _tk_open_project(h, Int(path.unsafe_ptr()), len(path.as_bytes()))
                 desks.handles.append(h)
                 i = len(desks.handles) - 1
-            if i != desks.cur:
-                _tk_focus(desks.h(), False, cols, rows)
-                desks.cur = i
-                _tk_focus(desks.h(), focused, cols, rows)
+            if i != desks.shown_index:
+                _tk_focus(desks.shown_handle(), False, cols, rows)
+                desks.shown_index = i
+                _tk_focus(desks.shown_handle(), focused, cols, rows)
                 if focused:
-                    _tk_attention_seen(desks.h(), True)
-        elif op == String("close") and i >= 0 and i != desks.cur:
+                    _tk_attention_seen(desks.shown_handle(), True)
+        elif op == String("close") and i >= 0 and i != desks.shown_index:
             var h = desks.handles.pop(i)
-            if i < desks.cur:
-                desks.cur -= 1
+            if i < desks.shown_index:
+                desks.shown_index -= 1
             _tk_begin_close(h)
             desks.closing.append(h)
 
@@ -379,7 +379,7 @@ def main() raises:
         # Every task's Desktop, not just the one on screen.
         for i in range(len(desks.handles)):
             _tk_tick(desks.handles[i], cols, rows)
-            if i != desks.cur and _tk_take_attention(desks.handles[i]) > 0:
+            if i != desks.shown_index and _tk_take_attention(desks.handles[i]) > 0:
                 app.terminal.bell()
         _drain_task_requests(desks, focused, cols, rows)
         var k = 0
@@ -388,8 +388,8 @@ def main() raises:
                 _tk_free(desks.closing.pop(k))
             else:
                 k += 1
-        if desks.h() != h:
-            h = desks.h()
+        if desks.shown_handle() != h:
+            h = desks.shown_handle()
             _push_palette(h, app)
             last_theme_version = _tk_theme_version(h)
 
