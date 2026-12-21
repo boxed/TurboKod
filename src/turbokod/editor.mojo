@@ -8566,7 +8566,7 @@ struct Editor(Copyable, Movable):
             var best = -1
             for k in range(len(self.lsp_select_ranges)):
                 var rr = self.lsp_select_ranges[k]
-                if _smart_strictly_contains(
+                if _smart_strictly_inside(
                     sr, sc, er, ec,
                     rr.start_line, rr.start_char, rr.end_line, rr.end_char,
                 ):
@@ -8575,7 +8575,7 @@ struct Editor(Copyable, Movable):
                     else:
                         # Prefer the smaller (tighter) containing range.
                         var b = self.lsp_select_ranges[best]
-                        if _smart_strictly_contains(
+                        if _smart_strictly_inside(
                             rr.start_line, rr.start_char,
                             rr.end_line, rr.end_char,
                             b.start_line, b.start_char,
@@ -8601,7 +8601,7 @@ struct Editor(Copyable, Movable):
         if sr == er:
             var line = self.buffer.line(sr)
             var dotted = _smart_dotted_extend(line, sc, ec)
-            if _smart_strictly_contains(
+            if _smart_strictly_inside(
                 sr, sc, er, ec, sr, dotted[0], sr, dotted[1],
             ):
                 return (sr, dotted[0], sr, dotted[1])
@@ -8612,30 +8612,30 @@ struct Editor(Copyable, Movable):
             if q:
                 var lo = q.value()[0]
                 var hi = q.value()[1]
-                if _smart_strictly_contains(sr, sc, er, ec, sr, lo + 1, sr, hi):
+                if _smart_strictly_inside(sr, sc, er, ec, sr, lo + 1, sr, hi):
                     return (sr, lo + 1, sr, hi)
-                if _smart_strictly_contains(sr, sc, er, ec, sr, lo, sr, hi + 1):
+                if _smart_strictly_inside(sr, sc, er, ec, sr, lo, sr, hi + 1):
                     return (sr, lo, sr, hi + 1)
         # 4) The enclosing bracket pair (cross-line): its interior, then
         #    with the brackets.
         var b = self._smart_find_enclosing_bracket(sr, sc, er, ec)
         if b:
             var p = b.value()
-            if _smart_strictly_contains(sr, sc, er, ec, p[0], p[1] + 1, p[2], p[3]):
+            if _smart_strictly_inside(sr, sc, er, ec, p[0], p[1] + 1, p[2], p[3]):
                 return (p[0], p[1] + 1, p[2], p[3])
-            if _smart_strictly_contains(sr, sc, er, ec, p[0], p[1], p[2], p[3] + 1):
+            if _smart_strictly_inside(sr, sc, er, ec, p[0], p[1], p[2], p[3] + 1):
                 return (p[0], p[1], p[2], p[3] + 1)
         # 5) Line content (single-line selection only).
         if sr == er:
             var line = self.buffer.line(sr)
             var lc = _smart_line_content_range(line)
-            if _smart_strictly_contains(
+            if _smart_strictly_inside(
                 sr, sc, er, ec, sr, lc[0], sr, lc[1],
             ):
                 return (sr, lc[0], sr, lc[1])
         # 6) Whole line(s).
         var line_end = self.buffer.line_length(er)
-        if _smart_strictly_contains(
+        if _smart_strictly_inside(
             sr, sc, er, ec, sr, 0, er, line_end,
         ):
             return (sr, 0, er, line_end)
@@ -8646,7 +8646,7 @@ struct Editor(Copyable, Movable):
             var b_sr = p[0]
             var b_er = p[1]
             var b_ec = self.buffer.line_length(b_er)
-            if _smart_strictly_contains(
+            if _smart_strictly_inside(
                 sr, sc, er, ec, b_sr, 0, b_er, b_ec,
             ):
                 return (b_sr, 0, b_er, b_ec)
@@ -8655,7 +8655,7 @@ struct Editor(Copyable, Movable):
         if n > 0:
             var last = n - 1
             var last_len = self.buffer.line_length(last)
-            if _smart_strictly_contains(
+            if _smart_strictly_inside(
                 sr, sc, er, ec, 0, 0, last, last_len,
             ):
                 return (0, 0, last, last_len)
@@ -11609,7 +11609,7 @@ def _smart_line_content_range(line: String) -> Tuple[Int, Int]:
     return (s, max(s, trailing_ws_start(line, len(line.as_bytes()))))
 
 
-def _smart_strictly_contains(
+def _smart_strictly_inside(
     sr1: Int, sc1: Int, er1: Int, ec1: Int,
     sr2: Int, sc2: Int, er2: Int, ec2: Int,
 ) -> Bool:
