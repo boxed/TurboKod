@@ -391,10 +391,11 @@ struct TurbokodConfig(Copyable, Movable):
     # whenever the focused file changes, and surfaced via the File ▸
     # "Open recent..." picker so the entries persist across sessions.
     var recent_files: List[String]
-    # User-configured on-save actions (Settings ▸ Actions on save). The
-    # editor scans this list after every successful ``_do_save`` and
-    # spawns each matching entry as a one-shot subprocess. Empty by
-    # default — there's no implicit "format on save" behavior.
+    # The library of on-save actions (Project Settings ▸ On save). Nothing
+    # here runs by itself: enabling one for a project copies it into that
+    # project's ``.turbokod/on_save.json`` (``project_on_save``), and only
+    # those copies run after a save. Empty by default — there's no
+    # implicit "format on save" behavior.
     var on_save_actions: List[OnSaveAction]
     # Per-language LSP overrides (Settings ▸ Languages). Replaces the
     # built-in candidate list for any language the user has touched;
