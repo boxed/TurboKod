@@ -2103,7 +2103,8 @@ struct Editor(Copyable, Movable):
     var _hover_candidate_emitted: Bool
     # Parked hover response: ``_hover_result_text`` is the rendered text
     # (empty when nothing is shown); ``_hover_result_anchor_x/y`` is the
-    # screen anchor (bottom-left of the popup).
+    # hovered word's first screen cell; the popup opens on the row below
+    # it (above when there's no room).
     var _hover_result_text: String
     var _hover_result_anchor_x: Int
     var _hover_result_anchor_y: Int
@@ -5776,8 +5777,8 @@ struct Editor(Copyable, Movable):
         past EOL all clear the candidate (and any displayed result), so
         the popup disappears as soon as the mouse leaves the word.
 
-        The anchor (where the popup will be placed) is the screen cell
-        of the word's first byte, anchored one row below the word. We
+        The anchor is the screen cell of the word's first byte; the popup
+        goes on the row below it. We
         use the word start (not the live mouse position) so the popup
         doesn't drift sideways as the cursor wanders inside the
         identifier. ``resolved`` is ``_resolve_text_area_buf_pos`` of the
