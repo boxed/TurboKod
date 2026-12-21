@@ -4194,10 +4194,11 @@ struct LocalChanges(Movable):
         """Copy whatever the focused pane points at to the system
         clipboard:
 
-        * Files / right diff panes (Unstaged / Staged / Info) — the
-          single line under the cursor. Diff body rows store their text
-          with the ``+`` / ``-`` / space gutter already stripped, so the
-          copy is clean code, not a patch fragment.
+        * Files — the selected file's project-relative path.
+        * Right diff panes (Unstaged / Staged / Info) — the single line
+          under the cursor. Diff body rows store their text with the
+          ``+`` / ``-`` / space gutter already stripped, so the copy is
+          clean code, not a patch fragment.
         * Commits — ``<short_sha> <subject>``.
         * Branches — the branch name.
 
