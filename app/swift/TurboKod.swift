@@ -11033,10 +11033,10 @@ final class PlatinumTestHeader: NSView, TestHeaderView {
     }
 }
 
-/// The list, Platinum: the git view's rows (a white list well with its own
+/// The list, Platinum: a `PlatinumRows` (a white list well with its own
 /// Platinum scroll bar), a state glyph before each test.
 final class PlatinumTestList: NSView, TestListView {
-    private let list = PGitRows()
+    private let list = PlatinumRows()
     private var count = 0
     private var syncing = false
 
@@ -11062,7 +11062,7 @@ final class PlatinumTestList: NSView, TestListView {
     func show(rows: [(Int, String)], selected: Int, followNewest: Bool) {
         syncing = true
         defer { syncing = false }
-        list.rows = rows.map { PGitRows.Row(runs: [($0.1, .black)], lead: TestOutcome.glyph($0.0)) }
+        list.rows = rows.map { PlatinumRows.Row(runs: [($0.1, .black)], lead: TestOutcome.glyph($0.0)) }
         if selected >= 0 {
             if list.selected != selected { list.selected = selected; list.reveal(selected) }
         } else {
@@ -11077,7 +11077,7 @@ final class PlatinumTestList: NSView, TestListView {
 /// title, state, message and output — where Return or a double click on a
 /// line opens what it points at (the test, from the title).
 final class PlatinumTestDetail: NSView, TestDetailView {
-    private let list = PGitRows()
+    private let list = PlatinumRows()
     private var testIndex = -1
     /// Per row, where it opens: (op, n, text) for `tk_desktop_test_results_act`.
     private var targets: [(Int, Int, String)?] = []
@@ -11115,21 +11115,21 @@ final class PlatinumTestDetail: NSView, TestDetailView {
     private func rebuild() {
         laidOutWidth = bounds.width
         let d = detail
-        var rows: [PGitRows.Row] = []
+        var rows: [PlatinumRows.Row] = []
         targets = []
         guard testIndex >= 0 else {
-            rows.append(PGitRows.Row(runs: [(d["hint"] as? String ?? "", Platinum.dark)], selectable: false))
+            rows.append(PlatinumRows.Row(runs: [(d["hint"] as? String ?? "", Platinum.dark)], selectable: false))
             list.rows = rows
             return
         }
         let (g, c) = TestOutcome.glyph(d["outcome"] as? Int ?? 6)
-        rows.append(PGitRows.Row(runs: [(d["id"] as? String ?? "", .black)], lead: (g, c), font: Platinum.system))
+        rows.append(PlatinumRows.Row(runs: [(d["id"] as? String ?? "", .black)], lead: (g, c), font: Platinum.system))
         targets.append((1, 0, ""))
-        rows.append(PGitRows.Row(runs: [(d["state"] as? String ?? "", Platinum.dark)], font: Platinum.app))
+        rows.append(PlatinumRows.Row(runs: [(d["state"] as? String ?? "", Platinum.dark)], font: Platinum.app))
         targets.append(nil)
         // Hard-wrapped to the well, a line's link going with each piece.
         let charW = max(1, Platinum.width("M", PlatinumGitView.mono))
-        let cols = max(8, Int((bounds.width - PGitRows.sbW - 12) / charW))
+        let cols = max(8, Int((bounds.width - PlatinumRows.sbW - 12) / charW))
         var byLine: [Int: (Int, Int, String)] = [:]
         for l in d["links"] as? [[Any]] ?? [] where l.count >= 6 {
             guard let ln = l[0] as? Int, byLine[ln] == nil else { continue }
@@ -11143,7 +11143,7 @@ final class PlatinumTestDetail: NSView, TestDetailView {
             repeat {
                 let piece = String(chars[at..<min(chars.count, at + cols)])
                 let link = byLine[k]
-                rows.append(PGitRows.Row(runs: [(piece, link != nil ? Platinum.accent : .black)]))
+                rows.append(PlatinumRows.Row(runs: [(piece, link != nil ? Platinum.accent : .black)]))
                 targets.append(link)
                 at += cols
             } while at < chars.count
@@ -14647,13 +14647,13 @@ final class PList: PNode {
     }
 }
 
-/// A `UI_LIST` in the Mac OS 9 look: the git window's rows view over the
+/// A `UI_LIST` in the Mac OS 9 look: a `PlatinumRows` over the
 /// window of rows the core sends, reporting where its view is
 /// (`<key>@top`). A row is its primary text (with the core's spans) and
 /// its detail in gray; a code view is Monaco on the editor colors, its
 /// marked line framed and revealed at the golden ratio.
 final class PListView: PNode {
-    let list = PGitRows()
+    let list = PlatinumRows()
     private var mark = Int.min
     var code: Bool { has(UIFlag.CODE) }
 
@@ -14710,7 +14710,7 @@ final class PListView: PNode {
     /// Two columns, as in every look (`ListColumns`): the primary as wide
     /// as its widest text, at most half the list, then the detail.
     private func layoutColumns() {
-        let body = bounds.width - 4 - PGitRows.sbW
+        let body = bounds.width - 4 - PlatinumRows.sbW
         list.detailX = ListColumns.detailX(primary: primaryW, body: body, inset: 6, gap: 12)
         list.needsDisplay = true
     }
@@ -14729,7 +14729,7 @@ final class PListView: PNode {
         let cells = n["rows"] as? [[String]] ?? []
         var spans: [Int: [[Int]]] = [:]
         for sp in n["spans"] as? [[Int]] ?? [] where sp.count == 6 { spans[sp[0], default: []].append(sp) }
-        var out = [PGitRows.Row](repeating: PGitRows.Row(runs: [], selectable: !code), count: count)
+        var out = [PlatinumRows.Row](repeating: PlatinumRows.Row(runs: [], selectable: !code), count: count)
         for (j, row) in cells.enumerated() where first + j < count {
             let i = first + j
             let text = row.first ?? ""
@@ -14747,7 +14747,7 @@ final class PListView: PNode {
                 pos = max(pos, b)
             }
             if pos < u.count { runs.append((piece(pos, u.count), fg)); bgs.append(nil) }
-            var r = PGitRows.Row(runs: runs, selectable: !code)
+            var r = PlatinumRows.Row(runs: runs, selectable: !code)
             r.runBgs = bgs
             if !code && row.count > 1 {
                 // A detail span colors the whole detail (the status of a task).
@@ -16655,10 +16655,11 @@ extension GitController: GitSurface {
     var gitPlacement: GitWindowPlacement? { placement }
 }
 
-/// A list or a diff in the Platinum git window: rows of colored runs in a
-/// well, a selection (lavender, a list) or a cursor (a frame, a diff, so
-/// the line's own color shows), and a Platinum scroll bar.
-final class PGitRows: NSView {
+/// The Mac OS 9 look's list: rows of colored runs in a well, a selection
+/// (lavender) or a cursor (a frame, as in a diff, so the line's own color
+/// shows), and a Platinum scroll bar. The git window's lists and diffs,
+/// the test results and every declarative `UI_LIST` use it.
+final class PlatinumRows: NSView {
     struct Row {
         var runs: [(String, NSColor)]
         /// Drawn in a column `leadW` wide before the runs (a status code,
@@ -16945,11 +16946,11 @@ final class PlatinumGitView: GitViewBase, GitSurface {
     private let frameView = PlatinumFrameView()
     private var retroShadow: RetroShadow?
     private let body = PlatinumGitBody()
-    private let filesList = PGitRows()
-    private let branchesList = PGitRows()
-    private let commitsList = PGitRows()
-    private let unstaged = PGitRows()
-    private let staged = PGitRows()
+    private let filesList = PlatinumRows()
+    private let branchesList = PlatinumRows()
+    private let commitsList = PlatinumRows()
+    private let unstaged = PlatinumRows()
+    private let staged = PlatinumRows()
     private var unstagedMap: [Int?] = []
     private var stagedMap: [Int?] = []
     private var buttons: [PButton] = []
@@ -17169,18 +17170,18 @@ final class PlatinumGitView: GitViewBase, GitSurface {
 
         filesList.rows = fileRows.map { r in
             guard let fi = r.file else {
-                return PGitRows.Row(runs: [(r.name, Platinum.dark)], indent: CGFloat(r.depth) * 14, selectable: false)
+                return PlatinumRows.Row(runs: [(r.name, Platinum.dark)], indent: CGFloat(r.depth) * 14, selectable: false)
             }
             let f = files[fi]
             let x = f["x"] as? String ?? " ", y = f["y"] as? String ?? " "
             let color = x == "?" ? Platinum.shadow : y != " " ? Self.red : Self.green
-            return PGitRows.Row(runs: [(r.name, .black)], lead: (x == "?" ? "??" : x + y, color),
+            return PlatinumRows.Row(runs: [(r.name, .black)], lead: (x == "?" ? "??" : x + y, color),
                                 indent: CGFloat(r.depth) * 14)
         }
         branchesList.rows = branches.map { b in
             let current = b["current"] as? Bool ?? false
             let remote = b["remote"] as? Bool ?? false
-            return PGitRows.Row(runs: [(b["name"] as? String ?? "", remote ? Platinum.dark : .black)],
+            return PlatinumRows.Row(runs: [(b["name"] as? String ?? "", remote ? Platinum.dark : .black)],
                                 lead: (current ? "✓" : (b["age"] as? String ?? ""), Platinum.dark),
                                 font: current ? Platinum.system : nil)
         }
@@ -17190,7 +17191,7 @@ final class PlatinumGitView: GitViewBase, GitSurface {
             var runs: [(String, NSColor)] = []
             if !tags.isEmpty { runs.append((tags + " ", Self.purple)) }
             runs.append((c["subject"] as? String ?? "", .black))
-            return PGitRows.Row(runs: runs, lead: ((pushed ? "" : "↑") + (c["sha"] as? String ?? ""),
+            return PlatinumRows.Row(runs: runs, lead: ((pushed ? "" : "↑") + (c["sha"] as? String ?? ""),
                                                    pushed ? Platinum.dark : Self.red))
         }
         for (l, s) in [(filesList, selection(GitPane.files)),
@@ -17242,7 +17243,7 @@ final class PlatinumGitView: GitViewBase, GitSurface {
     }
 
     private func cycleFocus(back: Bool) {
-        let ring: [PGitRows] = [filesList, branchesList, commitsList, unstaged] + (showsFile ? [staged] : [])
+        let ring: [PlatinumRows] = [filesList, branchesList, commitsList, unstaged] + (showsFile ? [staged] : [])
         let cur = ring.firstIndex { $0 === win.firstResponder } ?? -1
         let n = ring.count
         win.makeFirstResponder(ring[((cur < 0 ? 0 : cur) + (back ? n - 1 : 1)) % n])
@@ -17279,17 +17280,17 @@ final class PlatinumGitView: GitViewBase, GitSurface {
 
     // MARK: diffs
 
-    private func corePane(_ d: PGitRows) -> Int {
+    private func corePane(_ d: PlatinumRows) -> Int {
         d === unstaged ? (showsFile ? GitPane.unstaged : GitPane.info) : GitPane.staged
     }
 
-    private func coreRow(_ d: PGitRows, _ line: Int) -> Int? {
+    private func coreRow(_ d: PlatinumRows, _ line: Int) -> Int? {
         let map = d === unstaged ? unstagedMap : stagedMap
         return line >= 0 && line < map.count ? map[line] : nil
     }
 
 
-    private func diffKey(_ d: PGitRows, _ e: NSEvent) -> Bool {
+    private func diffKey(_ d: PlatinumRows, _ e: NSEvent) -> Bool {
         guard e.keyCode == 49, e.modifierFlags.intersection([.command, .control, .option]).isEmpty,
               coreRow(d, d.selected) != nil, corePane(d) != GitPane.info else { return false }
         key(corePane(d), 0x20)
@@ -17312,7 +17313,7 @@ final class PlatinumGitView: GitViewBase, GitSurface {
 
     /// Fill `d` from a panel; returns each line's core row. The cursor is
     /// the core's, shown while that pane has the focus.
-    private func render(_ p: [String: Any], into d: PGitRows, pane: Int, bg: NSColor, fg: NSColor) -> [Int?] {
+    private func render(_ p: [String: Any], into d: PlatinumRows, pane: Int, bg: NSColor, fg: NSColor) -> [Int?] {
         d.fill = bg
         d.placeholder = pane == GitPane.unstaged ? "(no unstaged changes)"
                       : pane == GitPane.staged ? "(no staged changes)" : ""
@@ -17338,12 +17339,12 @@ final class PlatinumGitView: GitViewBase, GitSurface {
             if pos < u.count { out.append((piece(pos, u.count), fg)) }
             return out
         }
-        var out: [PGitRows.Row] = []
+        var out: [PlatinumRows.Row] = []
         var map: [Int?] = []
         for (r, row) in rows.enumerated() {
             let kind = row.first as? Int ?? 0
             let text = row.count > 1 ? (row[1] as? String ?? "") : ""
-            var line = PGitRows.Row(runs: runs(text, r))
+            var line = PlatinumRows.Row(runs: runs(text, r))
             switch kind {
             case GitLine.add: line.bg = addBg; line.lead = ("+", fg)
             case GitLine.rem: line.bg = remBg; line.lead = ("-", fg)
@@ -17380,7 +17381,7 @@ final class PlatinumGitView: GitViewBase, GitSurface {
         popUp(listMenuItems(pane, idx) { [weak self] in self?.activate(pane, r) }, at: e)
     }
 
-    private func diffMenu(_ d: PGitRows, _ line: Int, _ e: NSEvent) {
+    private func diffMenu(_ d: PlatinumRows, _ line: Int, _ e: NSEvent) {
         guard let row = coreRow(d, line) else { return }
         let pane = corePane(d)
         popUp(diffMenuItems(pane) { [weak self] in self?.openRow(pane, row) }, at: e)

@@ -63,7 +63,7 @@ come in 8×16 steps.
   expects them.
 - **The git view** (`PlatinumGitView`): the macOS window's layout in a
   non-modal Platinum window of its own. The lists and diffs are
-  `PGitRows` (rows of colored runs in a well, a Platinum scroll bar; a list
+  `PlatinumRows` (rows of colored runs in a well, a Platinum scroll bar; a list
   selects in lavender, a diff frames the core's cursor so its add/remove
   color shows), headings are Chicago with an etched rule (black for the
   focused pane), the focused pane's operations are push buttons, right-click
@@ -78,7 +78,7 @@ come in 8×16 steps.
   being declarative: `PListView` draws a `ui_list` with the git window's
   rows view, and a search field's arrows move it. On a `UI_MULTI` list
   Shift-click and Shift-arrows extend from the anchor and Cmd-click picks
-  rows one by one (`PGitRows.multi`).
+  rows one by one (`PlatinumRows.multi`).
 - **The tool panes' headers** (`PlatinumPaneHeader`), docked and in the
   floating-panels window: the same two rows and `tk_desktop_panes` /
   `tk_desktop_panels_panes` data as the macOS look's `PaneHeader`
@@ -235,7 +235,7 @@ where the core hit-tests it; a horizontal one is the vertical art through
 a transpose. Split dividers are `PlatinumSplitDivider` (a beveled bar with
 a grip). The test results view is `PlatinumTestHeader` (a Mac OS 9
 progress bar in a well), `PlatinumTestList` and `PlatinumTestDetail` — the
-git view's `PGitRows` list wells.
+git view's `PlatinumRows` list wells.
 
 ## Text
 
