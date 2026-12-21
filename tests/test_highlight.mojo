@@ -1297,10 +1297,9 @@ def test_textmate_while_rule_keeps_scope_open_per_line() raises:
     lines.append(String("> second quoted line"))
     lines.append(String("not in quote"))
     var hls = tokenize_with_grammar(g, lines).to_list()
-    # Every quoted line should have the ``markup.quote`` scope painted
-    # somewhere in its range. We map ``markup.*`` to the ident attr in
-    # the bundled scope mapping (no specific markup mapping yet), but
-    # the keyword patterns inside the quote should still highlight.
+    # The quote's own ``markup.quote`` scope isn't checked here; the
+    # keyword patterns nested inside it should highlight on every quoted
+    # line.
     var saw_kw_in_quote_0 = False
     var saw_kw_in_quote_1 = False
     var saw_kw_outside = False
