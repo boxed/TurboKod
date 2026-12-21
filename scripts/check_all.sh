@@ -17,8 +17,8 @@ set -uo pipefail
 self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 cd "$(dirname "$0")/.."
 
-# Internal: build one entry point. Re-invoking ourselves keeps the xargs
-# command line short (same trick as run_tests.sh).
+# Internal: build one entry point; scripts/schedule_builds.py runs
+# ``$self --build-one <entry>`` per entry point (as in run_tests.sh).
 . scripts/lib.sh
 if [ "${1:-}" = "--build-one" ]; then
   build_entry_logged "$2" .build/entry-logs .log

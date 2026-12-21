@@ -35,10 +35,8 @@ JOBS="${JOBS:-4}"
 # Run concurrency. Suites are mostly single-threaded and seconds long.
 RUN_JOBS="${RUN_JOBS:-4}"
 
-# Internal: build a single suite. Re-invoking ourselves is what keeps the
-# xargs command line short — an inline ``sh -c`` body long enough to do the
-# logging and error reporting trips BSD xargs' "command line cannot be
-# assembled, too long" limit under ``-I``.
+# Internal: build a single suite. scripts/schedule_builds.py runs
+# ``$self --build-one <suite>`` once per suite, under its memory budget.
 . scripts/lib.sh
 if [ "${1:-}" = "--build-one" ]; then
   build_entry_logged "$2" .build/test-logs .build.log
