@@ -117,7 +117,7 @@ def test_nothing_is_written_while_a_merge_is_pending() raises:
     assert_equal(read_file(path), "a\n")
 
 
-def test_without_a_final_newline_setting_the_trailing_one_goes() raises:
+def test_with_the_final_newline_setting_off_the_trailing_one_goes() raises:
     var path = _temp_path(String("_save_no_final_newline.txt"))
     assert_true(write_file(path, "a\nb\n"))
     var ed = Editor.from_file(path)
