@@ -2584,7 +2584,7 @@ def test_view_state_store_per_user_path() raises:
     _ = setenv_value(String("USER"), old_user)
 
 
-def test_session_relative_path_round_trip() raises:
+def test_project_relative_path_round_trip() raises:
     """``project_relative`` strips the project prefix; the inverse
     re-anchors. Files outside the project keep their absolute form
     on the way out and pass through on the way back in."""
