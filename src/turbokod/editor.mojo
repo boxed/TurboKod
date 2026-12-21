@@ -2096,7 +2096,7 @@ struct Editor(Copyable, Movable):
     # mouse currently sits on (in the text area, on a word) and
     # ``_hover_candidate_since_ms`` is the wallclock when the candidate
     # was first stamped. ``consume_hover_request`` returns Some once the
-    # candidate has stayed put for ``_HOVER_DWELL_MS``; emitting clears
+    # candidate has stayed put for ``_HOVER_DWELL_MS``; emitting sets
     # ``_hover_candidate_emitted`` so the same dwell only fires once.
     # ``_hover_candidate_anchor_x/y`` are the screen coords for placing
     # the popup at the bottom of the hovered word.
