@@ -146,7 +146,7 @@ Settings moves it into that look's window.
   `tk_desktop_key`).
 
 Host side, `TVDialogWindow` (polled by `pollTVDialog`): a `.dialog`
-`CellView` in a borderless `TVDialogNSWindow`, a child of the project
+`CellView` in a borderless `TVCellWindow`, a child of the project
 window, centered in its upper third. The title row drags it; the close box
 is the core's. The large (`UI_LARGE`) dialogs resize from
 their sides and bottom corners; the rest follow the size the core asks for.

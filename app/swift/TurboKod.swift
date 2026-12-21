@@ -5698,7 +5698,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                 // The Turbo Vision look: no macOS title bar. The core paints
                 // the frame, title and close box in the cells, like the
                 // look's dialog windows (`TVDialogWindow`).
-                win = TVDialogNSWindow.make(rect, .resizable, view: sv, deferred: false)
+                win = TVCellWindow.make(rect, .resizable, view: sv, deferred: false)
                 sv.onChromeMouse = { [weak sv] e in
                     guard let sv = sv else { return false }
                     return TVDialogWindow.chromeMouse(e, view: sv, resizable: true)
@@ -15276,7 +15276,7 @@ final class TVMainFrame: NSView, NSDraggingSource {
 final class TVDialogWindow: NSObject {
     let view: CellView
     weak var mainView: CellView?
-    private let win: TVDialogNSWindow
+    private let win: TVCellWindow
     private var shadow: RetroShadow?
     private var kind = ""
     private var size = (cols: 0, rows: 0)
@@ -15287,7 +15287,7 @@ final class TVDialogWindow: NSObject {
     init(mainView: CellView, view: CellView) {
         self.view = view
         self.mainView = mainView
-        win = TVDialogNSWindow.make(NSRect(x: 0, y: 0, width: 400, height: 200), view: view)
+        win = TVCellWindow.make(NSRect(x: 0, y: 0, width: 400, height: 200), view: view)
         super.init()
         win.isReleasedWhenClosed = false
         view.onChromeMouse = { [weak self] e in self?.chromeMouse(e) ?? false }
@@ -15377,14 +15377,14 @@ final class TVDialogWindow: NSObject {
 }
 
 /// A borderless window doesn't become key on its own.
-final class TVDialogNSWindow: NSWindow {
+final class TVCellWindow: NSWindow {
     override var canBecomeKey: Bool { true }
 
     /// A Turbo Vision cell window: borderless (the core paints the frame
     /// in `view`'s cells, which fill it), black under the grid.
     static func make(_ rect: NSRect, _ style: NSWindow.StyleMask = [], view: NSView,
-                     deferred: Bool = true) -> TVDialogNSWindow {
-        let w = TVDialogNSWindow(contentRect: rect, styleMask: style.union(.borderless),
+                     deferred: Bool = true) -> TVCellWindow {
+        let w = TVCellWindow(contentRect: rect, styleMask: style.union(.borderless),
                                  backing: .buffered, defer: deferred)
         w.backgroundColor = .black
         w.acceptsMouseMovedEvents = true
@@ -15598,7 +15598,7 @@ final class TVGitWindow: NSObject, GitSurface {
     var onAfterAction: (() -> Void)?
     let view: CellView
     weak var mainView: CellView?
-    private let win: TVDialogNSWindow
+    private let win: TVCellWindow
     private var shadow: RetroShadow?
     private var placement: GitWindowPlacement?
     private var lastData = Data()
@@ -15608,7 +15608,7 @@ final class TVGitWindow: NSObject, GitSurface {
     init(mainView: CellView, view: CellView) {
         self.view = view
         self.mainView = mainView
-        win = TVDialogNSWindow.make(NSRect(x: 0, y: 0, width: 400, height: 200),
+        win = TVCellWindow.make(NSRect(x: 0, y: 0, width: 400, height: 200),
                                     [.miniaturizable, .resizable], view: view)
         super.init()
         win.isReleasedWhenClosed = false
