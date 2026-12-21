@@ -3386,9 +3386,9 @@ struct LspManager(Copyable, Movable):
         if not self._sync_for_request(path, text^):
             return False
         var color = json_object()
-        color.put(String("red"), json_float(_unit_text(r)))
-        color.put(String("green"), json_float(_unit_text(g)))
-        color.put(String("blue"), json_float(_unit_text(b)))
+        color.put(String("red"), json_float(_color_255_to_unit(r)))
+        color.put(String("green"), json_float(_color_255_to_unit(g)))
+        color.put(String("blue"), json_float(_color_255_to_unit(b)))
         color.put(String("alpha"), json_float(String("1.0")))
         var rng = _lsp_range(start_line, start_char, end_line, end_char)
         var params = self._doc_params(path)
@@ -6457,7 +6457,7 @@ def _collect_unresolved_lenses(v: JsonValue) -> List[JsonValue]:
     return out^
 
 
-def _unit_text(n: Int) -> String:
+def _color_255_to_unit(n: Int) -> String:
     """Format a 0..255 channel value as a 0..1 decimal string for an LSP
     color component (e.g. 128 → ``"0.501..."``, 255 → ``"1.0"``)."""
     if n <= 0:
