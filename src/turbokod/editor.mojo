@@ -9556,10 +9556,8 @@ struct Editor(Copyable, Movable):
         return out^
 
     def _selection_view(self) -> Selection:
-        """Wrap ``anchor_*`` / ``cursor_*`` into a ``Selection`` value
-        for shared text-extraction logic. The Editor still owns the
-        anchor/cursor fields directly (mutated all over the place by
-        movement / typing); this is just a one-line view."""
+        """The primary caret (``selections[0]``) as a ``Selection`` value,
+        for the shared text-extraction logic."""
         return Selection(
             self.has_selection(), False,
             self.selections[0].anchor_row, self.selections[0].anchor_col,
