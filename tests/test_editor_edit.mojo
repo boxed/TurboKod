@@ -843,8 +843,9 @@ def test_editor_rename_multirow_refreshes_all_highlights() raises:
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
-def test_editor_default_text_is_light_green() raises:
-    """Cells that no scope claims must paint LIGHT_GREEN on BLUE —
+def test_editor_unscoped_text_paints_the_identifier_baseline() raises:
+    """Cells that no scope claims must paint SYN_IDENT on EDITOR_BG
+    (LIGHT_GREEN on BLUE under the default theme) —
     that's the "identifier" baseline. Variables and bare names in
     languages whose grammar doesn't tag every token (e.g. Python's
     ``def f(x): pass`` — neither ``f`` nor ``x`` get a scope) read
