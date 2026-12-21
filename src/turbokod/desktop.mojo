@@ -19298,7 +19298,7 @@ struct Desktop(Movable):
         var path = self.windows.windows[target].editor.file_path
         if len(path.as_bytes()) == 0:
             return False
-        self._open_file_actions_menu(target, path, False, event.pos)
+        self._open_file_actions_menu(path, False, event.pos)
         return True
 
     def _maybe_open_file_tree_menu(mut self):
@@ -19312,17 +19312,13 @@ struct Desktop(Movable):
         var is_dir = r[1]
         if len(path.as_bytes()) == 0:
             return
-        self._open_file_actions_menu(
-            self._find_window_for_path(path), path, is_dir,
-            Point(r[2], r[3]),
-        )
+        self._open_file_actions_menu(path, is_dir, Point(r[2], r[3]))
 
     def _open_file_actions_menu(
-        mut self, win_idx: Int, var path: String, is_dir: Bool, anchor: Point,
+        mut self, var path: String, is_dir: Bool, anchor: Point,
     ):
         """Pin the target and open the shared Rename/Delete popup anchored
-        at ``anchor``. ``win_idx`` is the open editor window for the path
-        (or -1 — directories and unopened files have none)."""
+        at ``anchor``."""
         self._file_op_path = path^
         self._file_op_is_dir = is_dir
         var items = List[NativeMenuItem]()
