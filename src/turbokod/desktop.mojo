@@ -9696,15 +9696,15 @@ struct Desktop(Movable):
         # children that have enabled ``?1004`` (vim's FocusGained /
         # FocusLost autocmds) need to see it.
         if event.kind == EVENT_FOCUS_IN or event.kind == EVENT_FOCUS_OUT:
-            var fwd = event.kind == EVENT_FOCUS_IN
+            var focused = event.kind == EVENT_FOCUS_IN
             for i in range(len(self.terminal_panes)):
-                self.terminal_panes[i].notify_focus_change(fwd)
+                self.terminal_panes[i].notify_focus_change(focused)
             # Only the terminal frontends report focus as events (the
             # native host sets ``host_focused`` per frame), so this is
             # their window focus — and switching back to it is the user
             # seeing whatever pinged meanwhile.
-            self.host_focused = fwd
-            if fwd:
+            self.host_focused = focused
+            if focused:
                 self.mark_attention_seen(True)
         # Track the cursor on the status bar's message rect so the
         # hover-tooltip dwell timer can fire on a long pause. Done
