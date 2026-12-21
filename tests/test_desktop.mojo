@@ -1328,7 +1328,7 @@ def test_nav_history_back_and_forward() raises:
     d._track_nav_position()
     d.open_file(path_b, _SCREEN)
     d._track_nav_position()
-    # Three entries: A@0, B@0 — back lands on A.
+    # Two entries: A@0, B@0 — back lands on A.
     d.navigate_back(_SCREEN)
     assert_equal(d._nav_pos, 0)
     assert_equal(d.windows.windows[d.windows.focused].editor.file_path, path_a)
@@ -2602,7 +2602,8 @@ def test_session_relative_path_round_trip() raises:
 
 
 def test_desktop_restores_session_from_disk() raises:
-    """Open a project that already has a ``.turbokod/session.json`` and
+    """Open a project that already has a
+    ``.turbokod/per_user/<USER>/session.json`` and
     confirm the desktop replays it: a window for the saved file shows
     up, the rect / cursor / scroll are reapplied, and the focused
     index points at the saved entry."""
