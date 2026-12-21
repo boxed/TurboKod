@@ -136,7 +136,7 @@ def _mentions_path(text: String, path: String) -> Bool:
         start = at + 1
 
 
-def _broadcast(method: String) -> Bool:
+def _is_broadcast(method: String) -> Bool:
     """Notifications every session should see: logs and progress."""
     return method == String("$/progress") \
         or method == String("window/logMessage") \
@@ -518,7 +518,7 @@ struct LspChannel(Movable):
             for i in range(len(self._sessions)):
                 self._deliver(self._sessions[i].id, msg.copy(), False)
             return
-        if _broadcast(method):
+        if _is_broadcast(method):
             for i in range(len(self._sessions)):
                 self._deliver(self._sessions[i].id, msg.copy(), False)
             return
