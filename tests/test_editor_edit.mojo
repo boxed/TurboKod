@@ -2131,9 +2131,9 @@ def test_editor_bracket_match_skips_brackets_in_strings() raises:
     grammars are bundled."""
     # Source:    f("(", "z")
     # Cols:      0 1 2 3 4 5 6 7 8 9 10
-    # The two '(' bytes inside the string literal at cols 3 sit
-    # inside a string span; the outer '(' at col 1 must match ')' at
-    # col 10, not the inner one.
+    # The '(' inside the string literal at col 3 sits inside a string
+    # span; the outer '(' at col 1 must match ')' at col 10, not the
+    # inner one.
     var ed = Editor(String("f(\"(\", \"z\")"))
     # Mark both string literals as string-attr highlights.
     ed.highlights.append(Highlight(0, 2, 5, highlight_string_attr()))
