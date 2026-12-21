@@ -217,9 +217,6 @@ int64_t tk_desktop_status_layout(int64_t h, int64_t out_ptr, int64_t cap);
 // macOS-style UI file tree: _tree writes {x, y, w, h (cells), root, selected,
 // focused, entries: [[name, depth, is_dir, expanded, modified, path]]} (0 = not
 // shown natively); _tree_act: op 0 select, 1 toggle, 2 open, 3 menu at (x, y).
-// macOS-style UI Project ▸ Spelling sheet: _spelling state (0 = not up), _rows
-// [[word, count, path, line]] in display order, _act 1 = add rows (JSON index
-// array) to the project dictionary, 2 = to the user's, 0 = close.
 // macOS-style UI Git history sheet: _history {title, selected, entries: [[sha,
 // author, date, subject, pushed]]} (0 = not up), _history_patch one entry's
 // patch, _history_act op 0 = select idx, 1 = close.
@@ -375,7 +372,8 @@ int32_t tk_desktop_surface_drop_target(int64_t h, int64_t surface, int64_t x,
 // Settings window: like the floating panels, the macOS host renders the
 // Settings view in its own native window. The host sets _set_settings_detached
 // once per Desktop, polls _settings_active each tick to open/close the
-// NSWindow, and drives the surface with _layout_settings + _settings_key/mouse.
+// NSWindow, and drives the surface with tk_desktop_surface_layout /
+// _surface_key / _surface_mouse (surface 2).
 // _settings_close handles the native red-button close.
 void    tk_desktop_set_settings_detached(int64_t h, int64_t on);
 int32_t tk_desktop_settings_active(int64_t h);
