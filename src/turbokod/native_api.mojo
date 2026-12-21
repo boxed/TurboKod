@@ -2287,10 +2287,13 @@ def tk_desktop_host_items(
     """The last frame's framework chrome on ``surface`` (``HOST_SURFACE_*``:
     0 project window, 1 floating panels, 2 Settings, 3 dialog, 4 git) for
     the host to draw in its look (``canvas.HostItem``): an array of
-    ``{kind, x, y, w, h, side, active, ka, kb, fg, bg}`` — ``kind``
-    ``"split"`` / ``"vscroll"`` / ``"hscroll"`` / ``"dock_tab"`` (with its
-    ``label``, a side strip's tab: ``side`` is the left edge, ``active`` the
-    panel focused, ``tag`` the panel); the rect in thousandths of
+    ``{kind, x, y, w, h, side, active, ka, kb, fg, bg, tag}`` — ``kind``
+    (``HostKind.name``) ``"split"`` / ``"vscroll"`` / ``"hscroll"`` /
+    ``"test_header"`` / ``"test_list"`` / ``"test_detail"`` / ``"ui"`` /
+    ``"dock_tab"`` (with its ``label``, a side strip's tab: ``side`` is the
+    left edge, ``active`` the panel focused); ``tag`` the instance the host
+    asks the core about (a test results view, a ``"ui"`` pane, a dock
+    tab's panel), 0 otherwise; the rect in thousandths of
     a cell; a split's orientation (``side``: halves left / right) and
     whether it's dragged; a scroll bar's thumb span along it (``ka`` ..
     ``kb``, same units); the colors the core would have used (0xRRGGBB).
