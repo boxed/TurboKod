@@ -94,7 +94,7 @@ font really gives the shell more columns and rows, and the pty is told so.
   `palette[0]` (`drawCells`' `overBase`), since only it draws on a surface
   just cleared to that color. Skipped here, a black cell let the code under
   it show through. The sub-grids are
-  part of the host's change detection (`subGridsHash`); the frame's own
+  part of the host's change detection (`layoutAndHashSubGrids`); the frame's own
   cells under them are blank and don't change.
 
 ## Font slots

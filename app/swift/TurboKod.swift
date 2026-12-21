@@ -784,7 +784,7 @@ final class CellView: NSView {
     // grid taller than the viewport), packed by tk_editor_region_layout.
     private var regionBuf = UnsafeMutablePointer<UInt32>.allocate(capacity: CELL_WORDS)
     private var regionBufCells = 1
-    // The last layout's sub-grids (`subGridsHash` lays them out, and
+    // The last layout's sub-grids (`layoutAndHashSubGrids` lays them out, and
     // `drawSubGrids` draws those same buffers rather than a second layout).
     private var subGrids: [SubGridFrame] = []
     private var subGridCount = 0
@@ -896,7 +896,7 @@ final class CellView: NSView {
     /// on one leaves only blank cells in the frame itself, so its output
     /// alone wouldn't read as a change. Called right after every layout of
     /// the frame, so `drawSubGrids` draws what this laid out.
-    private func subGridsHash() -> UInt64 {
+    private func layoutAndHashSubGrids() -> UInt64 {
         subGridCount = 0
         guard surface == .main || surface == .panels else { return 0 }
         let surf: Int64 = surface == .panels ? 1 : 0
@@ -1052,7 +1052,7 @@ final class CellView: NSView {
         ensureBuf(c * r)
         let n = layoutSurface(c, r, c * r)
         frameCols = c; frameRows = r; frameN = n
-        let hash = hashBuf(n * CELL_WORDS) ^ subGridsHash()
+        let hash = hashBuf(n * CELL_WORDS) ^ layoutAndHashSubGrids()
         // A theme swap changes only the palette, not the laid-out indices, so
         // force a frame through even when the buffer hash is unchanged.
         let themeChanged = refreshPaletteIfNeeded()
@@ -1149,7 +1149,7 @@ final class CellView: NSView {
             // Keep the change detector in sync with what we actually present so
             // the next pollFrame compares against this frame.
             frameCols = c; frameRows = r; frameN = n
-            lastFrameHash = hashBuf(n * CELL_WORDS) ^ subGridsHash()
+            lastFrameHash = hashBuf(n * CELL_WORDS) ^ layoutAndHashSubGrids()
         }
         framePending = false
 
