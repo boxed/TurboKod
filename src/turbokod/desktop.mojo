@@ -17376,7 +17376,7 @@ struct Desktop(Movable):
         self._run_on_save_actions(saved_path)
 
     def _run_on_save_actions(mut self, saved_path: String):
-        """Walk ``self.config.on_save_actions`` and spawn each entry
+        """Walk ``self.project_on_save`` and spawn each entry
         whose ``language_id`` matches the saved file's language (empty
         ``language_id`` matches every file). Each runs as a one-shot
         ``program + args`` subprocess; reaping happens asynchronously
