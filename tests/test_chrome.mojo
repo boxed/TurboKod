@@ -1977,9 +1977,11 @@ def test_close_all_editor_windows_keeps_the_others_in_order() raises:
 
 
 def test_caret_blinks_only_where_no_modal_takes_the_keys() raises:
-    """``_editor_keyboard_live`` is ``_modal_owns_input``'s shared modal
-    list plus its own stricter extras: an open popup stops both, an open
-    Find dialog stops the caret too."""
+    """``_editor_keyboard_live`` and ``_modal_owns_input`` share
+    ``_input_modal_active``, each with extras of its own: an open popup
+    stops both, and so does an in-grid Find dialog (one in a window of
+    its own, typed beside, stops only the caret, which this doesn't
+    cover)."""
     var d = Desktop()
     d.host_focused = True
     assert_true(d._editor_keyboard_live())
