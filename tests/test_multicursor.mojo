@@ -367,7 +367,7 @@ def test_two_adjacent_carets_merge_when_selections_touch() raises:
     assert_equal(ed.selections[0].anchor_col, 1)
 
 
-def test_two_carets_merge_when_selections_overlap() raises:
+def test_two_carets_merge_when_selections_grow_to_touch() raises:
     # Carets at cols 1 and 3, both Shift+Right twice. After two presses:
     # caret 1 selection (0,1)-(0,3), caret 2 selection (0,3)-(0,5).
     # They touch at col 3 → merge to (0,1)-(0,5).
