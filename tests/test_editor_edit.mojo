@@ -1687,8 +1687,8 @@ def test_editor_minimap_click_scrolls_to_marked_line() raises:
 def test_editor_minimap_hover_records_spell_word() raises:
     """A bare-hover event over a minimap row that carries a spelling
     issue should populate ``_minimap_hover_*`` with kind=2 and the
-    offending word so the tooltip can render it. Clicking elsewhere
-    afterwards must clear the hover state again."""
+    offending word so the tooltip can render it. Hovering past the
+    end of the line afterwards must clear the hover state again."""
     var words = List[String]()
     words.append(String("hello"))
     words.append(String("world"))
