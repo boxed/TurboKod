@@ -3,8 +3,9 @@ git-changes gutter, or jumps to a change chunk with Ctrl+Shift+Up/Down.
 
 It does two things at once:
 
-* paints the block's **old code** (the lines at HEAD) directly above the
-  changed lines, column-aligned with them, so the user can eyeball the
+* paints the block's **old code** (the lines at HEAD) directly below the
+  changed lines (above them when there's no room below), column-aligned
+  with them, so the user can eyeball the
   before/after without leaving the editor; and
 * offers a **Revert this chunk** action (Enter, Cmd+Alt+Z, or click) that
   restores the block to HEAD.

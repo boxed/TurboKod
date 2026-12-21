@@ -43,13 +43,14 @@ struct GitRevertRequest(Copyable, Movable):
     paints so the user can compare against the new code:
 
     * ``text_x`` — screen column where the editor's text content starts,
-      so the old lines paint at the same column as the new code below
+      so the old lines paint at the same column as the new code above
       them (column-aligned for easy comparison).
     * ``block_top_y`` — screen row of the first changed buffer row of the
-      block; the old lines stack directly above it. ``-1`` when the block
-      isn't on screen (then the popup falls back to ``anchor``).
+      block; the old lines stack directly below the block. ``-1`` when the
+      block isn't on screen (then the popup falls back to ``anchor``).
     * ``new_count`` — number of buffer rows the change block spans (used
-      to place the preview below the block when there's no room above).
+      to place the preview below the block, or above it when there's no
+      room below).
     * ``head_lines`` — the file's content at HEAD for this block (the old
       code). Empty for a pure-insert block (nothing at HEAD to show)."""
     var row: Int
