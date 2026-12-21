@@ -2802,15 +2802,15 @@ struct Editor(Copyable, Movable):
         var start = -1
         var end = -1
         for i in range(len(self.fold_regions)):
-            var fs = self.fold_regions[i].start_line
-            var fe = self.fold_regions[i].end_line
-            if fs == row:
-                start = fs
-                end = fe
+            var fold_start = self.fold_regions[i].start_line
+            var fold_end = self.fold_regions[i].end_line
+            if fold_start == row:
+                start = fold_start
+                end = fold_end
                 break
-            if fs < row and row <= fe and fs > start:
-                start = fs
-                end = fe
+            if fold_start < row and row <= fold_end and fold_start > start:
+                start = fold_start
+                end = fold_end
         if start < 0:
             return
         var idx = -1
