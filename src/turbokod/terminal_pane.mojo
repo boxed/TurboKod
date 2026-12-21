@@ -11,8 +11,9 @@ Layout (when active, docked at the bottom above the status bar)::
     ╰───────────────────────────────────────────────────────╯
 
 The pane reuses the same chrome (title bar, min/max state, resize
-drag, ESC ladder, title-command strip, hotkey hint) as the debug pane
-via the shared ``PanelDock`` helpers in ``window.mojo``. The
+drag, title-command strip, hotkey hint) as the debug pane
+via the shared ``PanelDock`` helpers in ``window.mojo`` — all but the
+ESC ladder: ESC goes to the program (``handle_key``). The
 body is owned by a ``Vt`` emulator that turns the pty child's output
 (including cursor-positioning escapes) into a 2D ``Cell`` grid we
 paint each frame.
