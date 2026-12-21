@@ -8,9 +8,9 @@ caret. The dialog owns no editor state — the host queries
 per-caret string list, then routes it to the focused editor's
 ``apply_fill_strings``.
 
-Follows the same dialog conventions as ``BreakpointDialog``:
-``LIGHT_GRAY`` body, ``ShadowButton`` for actions, a ``FocusGroup``
-that ``Tab`` walks, and Esc to cancel.
+Plain state plus a declarative UI (``ui`` / ``ui_set`` / ``ui_act``,
+see ``ui_tree.mojo``), like ``BreakpointDialog``: the grid and native
+projectors draw it, and Esc runs its ``cancel`` action.
 """
 
 from std.collections.list import List
