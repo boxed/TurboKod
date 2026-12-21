@@ -52,7 +52,7 @@ come in 8×16 steps.
   shape (`Platinum.tab`), and a grow box, which is the only way to resize
   it, as on Mac OS 9. The focused editor gets a Platinum scroll bar
   (`PlatinumScroller`, fed by `tk_desktop_editor_scroller`) in two columns
-  the core keeps clear at its right (`Window.gutter`), and the grow box sits
+  the core keeps clear at its right (`Window.scroll_gutter`), and the grow box sits
   at its foot. Switching the look off puts the window back in the system
   frame.
 - **The status bar**, as a window information bar: Platinum face under a

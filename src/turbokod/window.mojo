@@ -1620,7 +1620,7 @@ struct Window(Copyable, Movable):
     var _tab_maximized: Bool
     """Entering the tabbed layout maximized this window, so leaving it
     restores the window's previous rect."""
-    var gutter: Int
+    var scroll_gutter: Int
     """Columns at the right of a frameless window kept out of its
     content, for the host's scroll bar (the Mac OS 9 look)."""
     var grid_bar: Bool
@@ -1685,7 +1685,7 @@ struct Window(Copyable, Movable):
         self._restore_rect = sized
         self.frameless = False
         self._tab_maximized = False
-        self.gutter = 0
+        self.scroll_gutter = 0
         self.grid_bar = False
         self._baseline_rect = sized
         self._baseline_ws = Rect.empty()
@@ -1737,7 +1737,7 @@ struct Window(Copyable, Movable):
         after a goto-definition jump."""
         if self.frameless:
             return Rect(self.rect.a.x, self.rect.a.y,
-                        max(self.rect.a.x, self.rect.b.x - self.gutter),
+                        max(self.rect.a.x, self.rect.b.x - self.scroll_gutter),
                         self.rect.b.y)
         return Rect(self.rect.a.x + 1, self.rect.a.y + 1,
                     self.rect.b.x - 1, self.rect.b.y - 1)
@@ -1955,7 +1955,7 @@ struct Window(Copyable, Movable):
         is too small and wheel/drag get stuck before the wrapped tail
         scrolls into view.
         """
-        var in_gutter = self.frameless and self.grid_bar and self.gutter > 0
+        var in_gutter = self.frameless and self.grid_bar and self.scroll_gutter > 0
         if not self.is_editor or (self.frameless and not in_gutter) \
                 or self.rect.width() < 2 or self.rect.height() < 5:
             return VScrollbar(0, 0, -1, 0, 0, 0)
@@ -2260,7 +2260,7 @@ struct WindowManager(Movable):
     """Tabbed layout (macOS-style UI, Mac OS 9 look): every window is
     frameless and fills the workspace; only the focused one paints.
     ``fit_into`` applies it, and undoes it when it's switched off."""
-    var gutter: Int
+    var scroll_gutter: Int
     """Columns each tabbed window keeps clear at its right for the host's
     scroll bar."""
     var grid_bar: Bool
@@ -2291,7 +2291,7 @@ struct WindowManager(Movable):
         self._has_last_workspace = False
         self.close_requested_idx = -1
         self.tabbed = False
-        self.gutter = 0
+        self.scroll_gutter = 0
         self.grid_bar = False
         self.code_scale_x = SCALE_ONE
         self.code_scale_y = SCALE_ONE
@@ -2375,7 +2375,7 @@ struct WindowManager(Movable):
     def _apply_tabbed(mut self, workspace: Rect):
         for i in range(len(self.windows)):
             ref w = self.windows[i]
-            w.gutter = self.gutter if self.tabbed else 0
+            w.scroll_gutter = self.scroll_gutter if self.tabbed else 0
             w.grid_bar = self.grid_bar and self.tabbed
             if self.tabbed:
                 if not w.frameless:

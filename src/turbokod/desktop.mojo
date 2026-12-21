@@ -10868,7 +10868,7 @@ struct Desktop(Movable):
         self.windows.tabbed = self.host_tabs() or self.tv_frame()
         # The Mac OS 9 look's scroll bar is 16 points: two cells. The Turbo
         # Vision look paints its own, one cell wide.
-        self.windows.gutter = 2 if self.platinum_ui() else (1 if self.tv_frame() else 0)
+        self.windows.scroll_gutter = 2 if self.platinum_ui() else (1 if self.tv_frame() else 0)
         self.windows.grid_bar = self.tv_frame()
         self.windows.fit_into(self.workspace_rect(screen))
 

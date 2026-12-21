@@ -91,7 +91,7 @@ and message-request alerts, the Find / Replace window and the popup menus
 itself, in pixels, Platinum-style (`PlatinumDialog` / `PNode` in
 `TurboKod.swift`), and the project window's chrome: borderless, in a
 `PlatinumMainFrame` with Platinum tabs over the tabbed layout and a
-scroll bar in a 2-column `Window.gutter`, the status bar (redrawn
+scroll bar in a 2-column `Window.scroll_gutter`, the status bar (redrawn
 over its cells from `tk_desktop_status_layout`), and the git view
 (`PlatinumGitView`, over the same `tk_desktop_git*` calls as the macOS
 `GitController`). The menus stay the system menu bar and everything else the
