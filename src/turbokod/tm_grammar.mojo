@@ -434,7 +434,7 @@ struct _GrammarBuild(Movable):
     var repo_idxs: List[Int]
     var external_scopes: List[String]
     var external_roots: List[List[Int]]
-    var loaded_scopes: List[String]
+    var loading_scopes: List[String]
 
     def __init__(out self):
         self.patterns = List[Pattern]()
@@ -444,7 +444,7 @@ struct _GrammarBuild(Movable):
         self.repo_idxs = List[Int]()
         self.external_scopes = List[String]()
         self.external_roots = List[List[Int]]()
-        self.loaded_scopes = List[String]()
+        self.loading_scopes = List[String]()
 
     def grammar(
         deinit self, var scope_name: String, var root_patterns: List[Int],
@@ -465,7 +465,7 @@ def _load_grammar_full(text: String) raises -> Grammar:
     var scope_name = json_get_string(doc, String("scopeName"))
     var b = _GrammarBuild()
     if len(scope_name.as_bytes()) > 0:
-        b.loaded_scopes.append(scope_name)
+        b.loading_scopes.append(scope_name)
     var root_patterns = _compile_grammar(doc, b, String(""))
     return b^.grammar(scope_name^, root_patterns^)
 
@@ -516,7 +516,7 @@ def _maybe_load_external(target: String, mut b: _GrammarBuild) raises:
     ``external_scopes`` / ``external_roots``.
 
     Cycle protection: if the target scope is already being loaded
-    (anywhere in ``loaded_scopes``) or already loaded as an
+    (anywhere in ``loading_scopes``) or already loaded as an
     external, this is a no-op — the existing or in-progress entry
     will resolve the include at tokenize time.
     """
@@ -528,7 +528,7 @@ def _maybe_load_external(target: String, mut b: _GrammarBuild) raises:
         return
     # Already loading this scope (cycle), or already loaded as an
     # external — the existing entry resolves the include.
-    if target in b.loaded_scopes or target in b.external_scopes:
+    if target in b.loading_scopes or target in b.external_scopes:
         return
     var sub_path = _path_for_scope(target)
     if len(sub_path.as_bytes()) == 0:
@@ -547,7 +547,7 @@ def _maybe_load_external(target: String, mut b: _GrammarBuild) raises:
     b.external_scopes.append(target)
     b.external_roots.append(List[Int]())
     var slot_idx = len(b.external_scopes) - 1
-    b.loaded_scopes.append(target)
+    b.loading_scopes.append(target)
     # Its patterns land in the same flat tables, so every pattern index
     # lives in one namespace. Into a local first: compiling can grow
     # ``external_roots`` (a nested embed), moving the slot.
@@ -556,9 +556,9 @@ def _maybe_load_external(target: String, mut b: _GrammarBuild) raises:
     # Pop the loaded-scope marker so siblings can re-encounter
     # this scope later in the parse without being treated as
     # cycles.
-    if len(b.loaded_scopes) > 0 \
-            and b.loaded_scopes[len(b.loaded_scopes) - 1] == target:
-        _ = b.loaded_scopes.pop()
+    if len(b.loading_scopes) > 0 \
+            and b.loading_scopes[len(b.loading_scopes) - 1] == target:
+        _ = b.loading_scopes.pop()
 
 
 def _compile_pattern(
