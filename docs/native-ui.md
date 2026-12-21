@@ -16,7 +16,7 @@ It is being built in phases:
    Project, document symbols, references and DevDocs: one native sheet (see
    below). LSP message requests are a native alert (`choice`).
 4. **Popup menus** as `NSMenu`, a **first-launch** look chooser, and the
-   **git view** as a native sheet: all done (see below).
+   **git view** as a native window: all done (see below).
 5. **In-file Find / Replace** is a find bar under the tabs (see below).
 6. **The color picker** is a sheet with the system color well; **the file
    tree** is a native source list (see below).
@@ -341,7 +341,7 @@ under the tabs.
 ## Git view
 
 `LocalChanges` (the lazygit-style view) keeps every git operation. The
-native sheet, `GitController`, has the grid view's layout, in native
+native window, `GitController`, has the grid view's layout, in native
 controls:
 
 - Modified files (as a directory tree), Branches and Commits stacked on the

@@ -2942,8 +2942,8 @@ def _panel_json(ref d: Desktop, ref p: RightPanel, pane: Int) -> JsonValue:
 
 @export
 def tk_desktop_git(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
-    """The git view as JSON for the host (``look``: the macOS sheet or the
-    Platinum window): files (``x`` / ``y`` porcelain columns), branches, commits, selections, focus, busy /
+    """The git view as JSON for the host (``look``: the macOS window or the
+    Platinum one): files (``x`` / ``y`` porcelain columns), branches, commits, selections, focus, busy /
     flash / status lines and the open overlay. 0 when the view isn't up
     natively. Same buffer contract as ``tk_desktop_native_dialog``."""
     if h == 0:

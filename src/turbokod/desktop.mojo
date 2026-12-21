@@ -11397,7 +11397,7 @@ struct Desktop(Movable):
             else:
                 self.open_file(abs, screen)
 
-    # --- macOS-style UI: the git view as a native sheet ------------------
+    # --- Native looks: the git view in a window of its own ---------------
     #
     # ``LocalChanges`` keeps every git operation; the host drives it with
     # these (selection, a key, an overlay answer) and then the same
@@ -11565,8 +11565,8 @@ struct Desktop(Movable):
         self.history.patch_scroll = 0
 
     def native_git_active(self) -> Bool:
-        """The git view is the host's: a sheet in the macOS look, a
-        Platinum window in the Mac OS 9 one."""
+        """The git view is the host's: a native window in the macOS look,
+        a Platinum one in the Mac OS 9 look."""
         return self.host_draws_dialogs() and self.local_changes.active
 
     def native_git_select(mut self, pane: Int, idx: Int, screen: Rect):
