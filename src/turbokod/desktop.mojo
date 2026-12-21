@@ -11433,16 +11433,16 @@ struct Desktop(Movable):
         look, Platinum-style in the Mac OS 9 look."""
         return self.native_ui() or self.platinum_ui()
 
-    def native_panes_shown(self) -> Bool:
+    def host_docked_pane_headers(self) -> Bool:
         """Docked panes get host headers — not while a full-screen tool
         covers the docks. (Floating ones get theirs in the panel window,
-        `native_panels_shown`.)"""
+        `host_floating_pane_headers`.)"""
         return self.host_pane_headers() \
             and not self._fullscreen_modal_active() \
             and not self.history.active and not self.merge_view.active \
             and not self.review.active
 
-    def native_panels_shown(self) -> Bool:
+    def host_floating_pane_headers(self) -> Bool:
         """The floating-panels window's panes get host headers (and, in the
         macOS look, the debug pane's native tables). Nothing on the main
         surface covers that window, so no modal or full-screen tool
@@ -11450,8 +11450,8 @@ struct Desktop(Movable):
         return self.host_pane_headers()
 
     def _sync_host_chrome(mut self):
-        var docked = self.native_panes_shown()
-        var floating = self.native_panels_shown()
+        var docked = self.host_docked_pane_headers()
+        var floating = self.host_floating_pane_headers()
         for i in range(len(self.terminal_panes)):
             self.terminal_panes[i].dock.host_chrome = floating \
                 if self._is_floating(self.terminal_panes[i].dock) else docked

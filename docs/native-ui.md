@@ -183,7 +183,7 @@ Each pane's header is native, and two rows tall
 you can hit with a mouse.
 
 - `BottomDockedPanel.host_chrome`, synced every frame from
-  `native_panes_shown()`, makes `paint_bottom_dock_chrome` paint the rows
+  `host_docked_pane_headers()`, makes `paint_bottom_dock_chrome` paint the rows
   blank and arm no button or command hit zones. The whole header is then
   just the core's resize handle and focus target; `resize_grab` keeps a
   drag from the second row from jumping. A rolled-up pane's header is the
@@ -201,7 +201,7 @@ you can hit with a mouse.
 - Each control is `tk_desktop_pane_act`, which makes the same state change
   the grid buttons do. Close is `request_close` and a command latches
   `pending_command_id`; the tick drains both.
-- The floating-panels window gets them too (`native_panels_shown()`), from
+- The floating-panels window gets them too (`host_floating_pane_headers()`), from
   `tk_desktop_panels_panes` at the panes' rows in that window. No modal
   or full-screen tool in the main window covers it.
 

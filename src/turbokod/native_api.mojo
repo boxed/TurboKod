@@ -2443,7 +2443,7 @@ def tk_desktop_panes(
     if h == 0:
         return 0
     ref d = _desk(h)[]
-    if not d.native_panes_shown():
+    if not d.host_docked_pane_headers():
         return 0
     return _write_panes(d, d._dock_slots(Rect(0, 0, cols, rows)), out_ptr, cap)
 
@@ -2457,7 +2457,7 @@ def tk_desktop_panels_panes(
     if h == 0:
         return 0
     ref d = _desk(h)[]
-    if not d.native_panels_shown():
+    if not d.host_floating_pane_headers():
         return 0
     return _write_panes(
         d, d._panel_window_slots(Rect(0, 0, cols, rows)), out_ptr, cap,
