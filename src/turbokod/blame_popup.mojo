@@ -122,7 +122,7 @@ struct BlamePopup(Movable):
             n += 1
         return n
 
-    def _body_width(self) -> Int:
+    def _widest_row_columns(self) -> Int:
         var w = 0
         for i in range(len(self.head_rows)):
             var hw = display_columns(self.head_rows[i])
@@ -137,7 +137,7 @@ struct BlamePopup(Movable):
     def _rect(self, container_bounds: Rect) -> Rect:
         return anchored_menu_rect(
             self.anchor_x, self.anchor_y,
-            self._body_width() + 4, self._row_count() + 2,
+            self._widest_row_columns() + 4, self._row_count() + 2,
             container_bounds, False,
         )
 
