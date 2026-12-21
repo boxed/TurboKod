@@ -6640,8 +6640,8 @@ struct Editor(Copyable, Movable):
         self, layout: List[VisualLine],
     ) -> Int:
         """Convenience wrapper around ``_screen_row_for`` that uses the
-        primary caret. Kept as a separate symbol because it's also
-        called from ``_scroll_to_cursor`` and ``reveal_cursor``."""
+        primary caret: ``_fit_cursor_in_row``'s check that the cursor's
+        visual row is on screen."""
         return self._screen_row_for(layout, self.selections[0].row, self.selections[0].col)
 
     def _paint_one_caret(
