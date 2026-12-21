@@ -286,7 +286,7 @@ int64_t tk_desktop_take_find_request(int64_t h, int64_t out_ptr, int64_t cap);
 void tk_desktop_find(int64_t h, int64_t ptr, int64_t len);
 int64_t tk_desktop_popup(int64_t h, int64_t out_ptr, int64_t cap);
 int32_t tk_desktop_popup_choose(int64_t h, int64_t code);
-// macOS-style UI git view (a native sheet over LocalChanges). _git writes the
+// macOS-style UI git view (a native window over LocalChanges). _git writes the
 // state JSON (0 = not up), _git_panels the right side. Panes: 0 files,
 // 1 branches, 2 commits, 3 unstaged, 4 staged, 5 info. Operations reuse the
 // view's keys (_git_key); overlays are answered with _git_answer.

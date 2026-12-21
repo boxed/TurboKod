@@ -2740,7 +2740,7 @@ final class ViewChrome {
     /// macOS-style UI: the NSMenu standing in for a core popup.
     var popup: PopupMenu?
     /// The git view's window, in each look.
-    var gitSheet: GitSurface?
+    var gitSurface: GitSurface?
     /// macOS-style UI: the find bar (a titlebar accessory), and the native
     /// file tree laid over the tree cells.
     var findBar: (accessory: NSTitlebarAccessoryViewController, bar: FindBar)?
@@ -2801,7 +2801,7 @@ final class ViewChrome {
         tvFrame?.retroShadow?.detach()
         tvPanelShadow?.detach()
         tvDialog?.dismiss()
-        gitSheet?.dismiss()
+        gitSurface?.dismiss()
         for dc in (declarativeWindows ?? []).reversed() { dc.dismiss() }
         for dc in (declarative ?? []).reversed() { dc.dismiss() }
         platinumAlert?.dismiss()
@@ -3437,7 +3437,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                 if req & WindowRequest.mainFocus != 0 {
                     // A docked git window covers the project window: step
                     // it aside (Git ▸ Local changes brings it back).
-                    self.chromes[ObjectIdentifier(v)]?.gitSheet?.gitPlacement?.stepAside()
+                    self.chromes[ObjectIdentifier(v)]?.gitSurface?.gitPlacement?.stepAside()
                     NSApp.activate(ignoringOtherApps: true)
                     v.window?.makeKeyAndOrderFront(nil); changed = true
                 }
@@ -4078,7 +4078,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         // ⌘W in the git window closes the git window, not an editor of
         // the project behind it.
         if action == "window:close", let w = NSApp.keyWindow, let v = gitWindowOwner(w) {
-            chromes[ObjectIdentifier(v)]?.gitSheet?.closeClicked()
+            chromes[ObjectIdentifier(v)]?.gitSurface?.closeClicked()
             return
         }
         let view = keyView() ?? views.first
@@ -4316,7 +4316,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
 
     /// The project window's view whose git window `w` is.
     func gitWindowOwner(_ w: NSWindow) -> CellView? {
-        guard let id = chromes.first(where: { $0.value.gitSheet?.gitWindow === w })?.key else { return nil }
+        guard let id = chromes.first(where: { $0.value.gitSurface?.gitWindow === w })?.key else { return nil }
         return views.first { ObjectIdentifier($0) == id }
     }
 
@@ -5642,9 +5642,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     // Open, it floats or docks now (and comes forward, so the change shows);
     // closed, the choice is remembered for the next time it opens.
     func toggleFloatingGit(_ mainView: CellView) {
-        if let sheet = chromes[ObjectIdentifier(mainView)]?.gitSheet, let p = sheet.gitPlacement {
+        if let git = chromes[ObjectIdentifier(mainView)]?.gitSurface, let p = git.gitPlacement {
             p.toggle()
-            sheet.raise()
+            git.raise()
             return
         }
         guard let project = mainView.project else { return }
@@ -6224,8 +6224,8 @@ extension AppController {
         dlg.present(in: win)
     }
 
-    /// Show, refresh or retract `v`'s git view: the native sheet, or the
-    /// Platinum window in the Mac OS 9 look.
+    /// Show, refresh or retract `v`'s git view: the native window, or the
+    /// Platinum one in the Mac OS 9 look.
     func pollGit(_ v: CellView) -> Bool {
         let id = ObjectIdentifier(v)
         var data = readCoreData(&nativeDialogBuf, { tk_desktop_git(v.handle, $0, $1) })
@@ -6239,9 +6239,9 @@ extension AppController {
         }
         // Git ▸ Local changes while it's up: bring its window forward.
         let raise = tk_desktop_take_window_requests(v.handle, Int64(WindowRequest.gitFront)) != 0
-        if let gc = chromes[id]?.gitSheet {
+        if let gc = chromes[id]?.gitSurface {
             guard let data = data else {
-                chromes[id]?.gitSheet = nil
+                chromes[id]?.gitSurface = nil
                 let wasKey = gc.gitWindow.isKeyWindow
                 gc.dismiss()
                 tk_desktop_set_git_window_key(v.handle, 0)
@@ -6255,7 +6255,7 @@ extension AppController {
                 return gc.pollTests() || changed
             }
             // The look changed under it: show it in the other projector.
-            chromes[id]?.gitSheet = nil
+            chromes[id]?.gitSurface = nil
             gc.dismiss()
         }
         guard let data = data, let win = v.window, win.isVisible else { return false }
@@ -6265,7 +6265,7 @@ extension AppController {
         gc.onAfterAction = { [weak v] in
             v?.redraw()
         }
-        chrome(id).gitSheet = gc
+        chrome(id).gitSurface = gc
         _ = gc.update(data)
         gc.present(in: win)
         return true
@@ -7920,9 +7920,9 @@ final class PopupMenu: NSObject {
 }
 
 
-// MARK: - macOS-style UI: git sheet
+// MARK: - macOS-style UI: git window
 //
-// The git view (LocalChanges) as a native sheet in the style of a Mac
+// The git view (LocalChanges) as a native window in the style of a Mac
 // source-control client. Nothing git-shaped lives here: selection and focus
 // are pushed into the core, operations are the view's own keys
 // (`tk_desktop_git_key`), and every in-grid overlay (confirm, merge-or-
@@ -7970,7 +7970,7 @@ final class GitDiffView: NSTextView {
     }
 }
 
-/// One diff / info pane of the git sheet: its text view plus the map from
+/// One diff / info pane of the git window: its text view plus the map from
 /// each displayed line back to the core panel row it shows.
 final class GitDiffPane {
     let pane: Int
@@ -8417,7 +8417,7 @@ class GitViewBase: NSObject {
     }
 }
 
-/// The git view as a native sheet, laid out like the grid one: Modified
+/// The git view as a native window, laid out like the grid one: Modified
 /// files (as a tree), Branches and Commits stacked on the left; the
 /// selected file's Unstaged and Staged diffs stacked on the right (or the
 /// branch's log / the commit's details); the focused pane's operations
@@ -16625,10 +16625,9 @@ final class PTextArea: PNode, NSTextViewDelegate {
 
 // MARK: Platinum git window
 
-/// The git view's two projectors: the macOS sheet (`GitController`) and
-/// the Platinum window (`PlatinumGitView`).
-/// The git view's window in one of the looks. Not modal: the project
-/// window stays live beside it.
+/// The git view's window in one of the looks (`GitController`,
+/// `PlatinumGitView`, `TVGitWindow`). Not modal: the project window stays
+/// live beside it.
 protocol GitSurface: AnyObject {
     var look: String { get }
     var onAfterAction: (() -> Void)? { get set }
@@ -16933,7 +16932,7 @@ final class PlatinumGitBody: NSView {
 }
 
 /// The git view in the Mac OS 9 look: a Platinum window over the project
-/// window with the macOS sheet's layout — Modified files (as a tree),
+/// window with the macOS git window's layout — Modified files (as a tree),
 /// Branches and Commits stacked on the left, the selected file's Unstaged
 /// and Staged diffs (or the branch's log / the commit's details) on the
 /// right, the focused pane's operations as push buttons along the bottom.
