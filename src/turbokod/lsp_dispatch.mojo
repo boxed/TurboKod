@@ -475,10 +475,11 @@ struct CodeAction(Copyable, Movable):
 
     The LSP spec allows the server to return either ``Command``s (an
     opaque server-side action) or ``CodeAction`` literals carrying an
-    inline ``WorkspaceEdit``. We only model the literal form — that's
-    what every server we care about (ty, pyright, ruff, rust-analyzer)
-    returns when the client advertises ``codeActionLiteralSupport``,
-    and it's what lets us apply the fix locally without a round-trip.
+    inline ``WorkspaceEdit``. The literal form is what every server we
+    care about (ty, pyright, ruff, rust-analyzer) returns when the
+    client advertises ``codeActionLiteralSupport``, and it's what lets
+    us apply the fix locally without a round-trip; a ``Command`` is
+    kept as ``command`` / ``command_args`` for the host to execute.
 
     ``title`` is the label to render in the quick-fix popup.
     ``kind`` is the LSP ``CodeActionKind`` string ("quickfix",
@@ -487,10 +488,10 @@ struct CodeAction(Copyable, Movable):
     flags the entry as the recommended fix, which is what we'll bind
     to "press Enter to accept" once UI lands. ``file_edits`` carries
     the per-file edit groups extracted from the ``WorkspaceEdit.changes``
-    map; an empty list means the action carried only a ``Command`` or
+    map; an empty list means the action carried only a ``Command`` (the
+    host executes it), needs a resolve first (``data`` is set), or had
     a WorkspaceEdit we refused because it also creates/renames/deletes
-    files, and the host should skip / ignore the entry (or resolve it
-    first, if ``data`` is set).
+    files.
     """
     var title: String
     var kind: String
@@ -5844,9 +5845,9 @@ def _parse_code_action_result(v: JsonValue) -> List[CodeAction]:
     """Parse the result of ``textDocument/codeAction``.
 
     The result is ``(Command | CodeAction)[] | null``. ``Command``
-    entries (no ``edit`` field — the action is opaquely server-side)
-    are skipped: we have no way to apply them without a follow-up
-    ``workspace/executeCommand`` round-trip we don't model yet.
+    entries (a top-level ``command`` string, no ``edit``) are kept with
+    empty ``file_edits`` and their ``command`` / ``command_args`` set;
+    the host runs them through ``request_execute_command``.
     ``CodeAction`` literals are accepted; their ``edit`` is normalized
     into ``CodeActionFileEdit`` groups via ``_parse_workspace_edit``,
     which handles both the ``changes`` map and the 3.13+
@@ -5864,10 +5865,9 @@ def _parse_code_action_result(v: JsonValue) -> List[CodeAction]:
         var entry = v.array_at(i)
         if not entry.is_object():
             continue
-        # Skip raw ``Command`` entries: spec-wise they have a ``command``
-        # field at top level and no ``edit``. A ``CodeAction`` literal
-        # may also carry a ``command`` *plus* an edit; we accept those
-        # by checking for ``edit`` or ``kind``/``title`` shape.
+        # Only an entry without a string ``title`` is skipped. A raw
+        # ``Command`` (top-level ``command`` string, no ``edit``) and a
+        # ``CodeAction`` literal both carry one, and both are kept.
         var title_opt = entry.object_get(String("title"))
         if not title_opt or not title_opt.value().is_string():
             continue

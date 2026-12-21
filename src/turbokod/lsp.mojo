@@ -1161,7 +1161,7 @@ def lsp_initialize_params(
     # servers like ty / pyright return only opaque ``Command`` entries
     # (or nothing) — we need the literal ``CodeAction`` form so we can
     # apply the carried ``WorkspaceEdit`` locally without a follow-up
-    # ``workspace/executeCommand`` round-trip we don't model yet. The
+    # ``workspace/executeCommand`` round-trip. The
     # valueSet is the set of kinds we render; ``""`` lets a server send
     # an unkinded action.
     var code_action_caps = json_object()
