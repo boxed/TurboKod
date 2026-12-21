@@ -183,11 +183,11 @@ struct ReviewMode(Movable):
     # (``consume_checkout_request``), which asks and then starts the review.
     var checkout_request: String
 
-    # Current changeset. ``src`` / ``sha`` identify it; ``files`` holds
+    # Current changeset. ``src`` / ``source_ref`` identify it; ``files`` holds
     # one entry per changed file. ``cur_file`` is the file currently
     # hosted in the editor body.
     var src: Int
-    var sha: String
+    var source_ref: String
     var title: String
     var files: List[ReviewFile]
     # Whether every file's text stays loaded: a names review reads them
@@ -224,7 +224,7 @@ struct ReviewMode(Movable):
     # file's changes run out (the editor itself can't cross files).
     var pending_nav: Int
 
-    # In-session position memory, keyed *per changeset* (root + src + sha):
+    # In-session position memory, keyed *per changeset* (root + src + source_ref):
     # picking a changeset again — e.g. after a cross-file jump suspended
     # review — lands back on the file you were on. The picker is always
     # shown on open; memory only restores the file *within* a chosen
@@ -273,7 +273,7 @@ struct ReviewMode(Movable):
         self.branch_checked_out = False
         self.checkout_request = String("")
         self.src = _SRC_UNSTAGED
-        self.sha = String("")
+        self.source_ref = String("")
         self.title = String("")
         self.files = List[ReviewFile]()
         self._keep_all_text = False
@@ -342,13 +342,13 @@ struct ReviewMode(Movable):
         self.checkout_request = String("")
         self._reset_review()
 
-    def _key_for(self, kind: Int, sha: String) -> String:
+    def _key_for(self, kind: Int, source_ref: String) -> String:
         return (
-            self.root + String("\x00") + String(kind) + String("\x00") + sha
+            self.root + String("\x00") + String(kind) + String("\x00") + source_ref
         )
 
     def _mem_key(self) -> String:
-        return self._key_for(self.src, self.sha)
+        return self._key_for(self.src, self.source_ref)
 
     def _remember(mut self):
         """Record the current file index for the current changeset."""
@@ -485,15 +485,15 @@ struct ReviewMode(Movable):
             self.checkout_request = self.picker_ref[self.picker_list.selected]
             return
         self.src = self.picker_kind[self.picker_list.selected]
-        self.sha = self.picker_ref[self.picker_list.selected]
+        self.source_ref = self.picker_ref[self.picker_list.selected]
         self.branch_checked_out = self.src == _SRC_BRANCH \
-            and self.sha == self.current_branch
+            and self.source_ref == self.current_branch
         self.last_key = self._mem_key()
         self._build_model()
         # After the build: it resets the model, title included.
         self.title = self.picker_labels[self.picker_list.selected]
         if self.src == _SRC_BRANCH:
-            self.title = self.sha + String(" vs ") + self.main_branch
+            self.title = self.source_ref + String(" vs ") + self.main_branch
         # Restore the file we were last on for this changeset (if any).
         self.cur_file = self._recall_file()
         if self.cur_file < 0 or self.cur_file >= self.file_count():
@@ -506,7 +506,7 @@ struct ReviewMode(Movable):
     # --- model build ------------------------------------------------------
 
     def _build_model(mut self):
-        """Enumerate the changed files for ``src`` / ``sha`` from one git
+        """Enumerate the changed files for ``src`` / ``source_ref`` from one git
         diff. Per-file text is *not* fetched here — ``load_file`` does that
         when a file is shown, so the cost of opening a review doesn't grow
         with the number of files in it."""
@@ -515,7 +515,7 @@ struct ReviewMode(Movable):
         # A branch is diffed from its fork point with the main line, so
         # main's own later commits don't show up as reverse changes.
         if self.src == _SRC_BRANCH:
-            self.base_ref = merge_base(self.root, self.main_branch, self.sha)
+            self.base_ref = merge_base(self.root, self.main_branch, self.source_ref)
             if len(self.base_ref.as_bytes()) == 0:
                 self.base_ref = self.main_branch
         if self.src == _SRC_UNSTAGED:
@@ -527,10 +527,10 @@ struct ReviewMode(Movable):
             # reviewing (not yet committed) are part of what's reviewed.
             diff_text = compute_range_diff(
                 self.root, self.base_ref,
-                String("") if self.branch_checked_out else self.sha,
+                String("") if self.branch_checked_out else self.source_ref,
             )
         else:
-            diff_text = split_show_output(fetch_commit_show(self.root, self.sha))[1]
+            diff_text = split_show_output(fetch_commit_show(self.root, self.source_ref))[1]
         var changed = parse_unified_diff_files(diff_text)
         if self.src == _SRC_UNSTAGED:
             _add_untracked(changed, self.root)
@@ -567,14 +567,14 @@ struct ReviewMode(Movable):
             return
         self.picker_list.selected = i
         self.src = self.picker_kind[i]
-        self.sha = self.picker_ref[i]
+        self.source_ref = self.picker_ref[i]
         self.branch_checked_out = self.src == _SRC_BRANCH \
-            and self.sha == self.current_branch
+            and self.source_ref == self.current_branch
         self.last_key = self._mem_key()
         self._build_model()
         self.title = self.picker_labels[i]
         if self.src == _SRC_BRANCH:
-            self.title = self.sha + String(" vs ") + self.main_branch
+            self.title = self.source_ref + String(" vs ") + self.main_branch
         self._keep_all_text = True
         for f in range(self.file_count()):
             self.load_file(f)
@@ -623,12 +623,12 @@ struct ReviewMode(Movable):
         elif self.src == _SRC_BRANCH:
             # after = branch tip blob, before = fork-point blob.
             before = fetch_blob_text(self.root, self.base_ref, path)
-            after = fetch_blob_text(self.root, self.sha, path)
+            after = fetch_blob_text(self.root, self.source_ref, path)
         else:
             # after = commit blob, before = parent blob (empty for a file's
             # first appearance → shows as all-added).
-            before = fetch_blob_text(self.root, self.sha + String("~1"), path)
-            after = fetch_blob_text(self.root, self.sha, path)
+            before = fetch_blob_text(self.root, self.source_ref + String("~1"), path)
+            after = fetch_blob_text(self.root, self.source_ref, path)
         self.files[idx].changed_lines = _count_changed_lines(before, after)
         self.files[idx].before = before^
         self.files[idx].after = after^
