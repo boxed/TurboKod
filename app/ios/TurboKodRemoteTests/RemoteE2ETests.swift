@@ -267,11 +267,11 @@ final class RemoteE2ETests: XCTestCase {
         let b = MacHost(name: "Laptop", hostname: "192.168.1.7", user: "u")
         // By what a connected Mac said in `hello`, by the saved name, by
         // being the only one.
-        XCTAssertEqual(Handoff.mac(named: "Boxeds-MBP.local", hosts: [a, b], hellos: [b.id: "Boxeds-MBP.local"]), b)
-        XCTAssertEqual(Handoff.mac(named: "Studio", hosts: [a, b], hellos: [:]), a)
-        XCTAssertEqual(Handoff.mac(named: "STUDIO.local.", hosts: [a, b], hellos: [:]), a)
-        XCTAssertNil(Handoff.mac(named: "elsewhere", hosts: [a, b], hellos: [:]))
-        XCTAssertEqual(Handoff.mac(named: "elsewhere", hosts: [b], hellos: [:]), b)
+        XCTAssertEqual(Handoff.mac(named: "Boxeds-MBP.local", hosts: [a, b], helloHostnames: [b.id: "Boxeds-MBP.local"]), b)
+        XCTAssertEqual(Handoff.mac(named: "Studio", hosts: [a, b], helloHostnames: [:]), a)
+        XCTAssertEqual(Handoff.mac(named: "STUDIO.local.", hosts: [a, b], helloHostnames: [:]), a)
+        XCTAssertNil(Handoff.mac(named: "elsewhere", hosts: [a, b], helloHostnames: [:]))
+        XCTAssertEqual(Handoff.mac(named: "elsewhere", hosts: [b], helloHostnames: [:]), b)
         XCTAssertEqual(Handoff.project(of: "/p/app/src/x.py", in: ["/p", "/p/app", "/p/ap"]), "/p/app")
         XCTAssertEqual(Handoff.project(of: "/p/application/x.py", in: ["/p/app"]), nil)
         let act = NSUserActivity(activityType: Handoff.type)

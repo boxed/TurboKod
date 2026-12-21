@@ -10,14 +10,14 @@ enum Handoff {
     /// Which saved Mac a Handoff from `name` (its `gethostname`) came from:
     /// one connected that said so in `hello`, else one saved by that name
     /// (`.local` or not), else the only one.
-    static func mac(named name: String, hosts: [MacHost], hellos: [UUID: String]) -> MacHost? {
+    static func mac(named name: String, hosts: [MacHost], helloHostnames: [UUID: String]) -> MacHost? {
         func bare(_ s: String) -> String {
             var s = s.lowercased()
             if s.hasSuffix(".") { s.removeLast() }
             if s.hasSuffix(".local") { s.removeLast(6) }
             return s
         }
-        if let h = hosts.first(where: { hellos[$0.id].map(bare) == bare(name) }) { return h }
+        if let h = hosts.first(where: { helloHostnames[$0.id].map(bare) == bare(name) }) { return h }
         if let h = hosts.first(where: { bare($0.hostname) == bare(name) }) { return h }
         return hosts.count == 1 ? hosts[0] : nil
     }
@@ -134,9 +134,9 @@ extension Handoff {
     /// it's ready, or why it isn't, after 15 s at most.
     @MainActor
     static func connect(to name: String, hosts: [MacHost]) async -> Result<Connection, MacUnreachable> {
-        var hellos: [UUID: String] = [:]
-        for c in Connections.shared.live(among: hosts) { hellos[c.host.id] = c.hello?.hostname }
-        guard let host = mac(named: name, hosts: hosts, hellos: hellos) else {
+        var helloHostnames: [UUID: String] = [:]
+        for c in Connections.shared.live(among: hosts) { helloHostnames[c.host.id] = c.hello?.hostname }
+        guard let host = mac(named: name, hosts: hosts, helloHostnames: helloHostnames) else {
             return .failure(MacUnreachable(message: "None of the Macs on this phone is \(name)."))
         }
         let conn = Connections.shared.connection(for: host)
