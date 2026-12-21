@@ -4027,7 +4027,7 @@ def test_autostash_pull_output_is_routine() raises:
 
 def test_local_changes_shift_m_on_current_branch_is_refused() raises:
     """Merging the checked-out branch into itself is meaningless, so it
-    flashes instead of spawning git."""
+    is refused instead of spawning git."""
     var lc = _local_changes_with_branches()
     lc.sel_branch = 0                       # main, is_current
     var screen = Rect(0, 0, 100, 30)
@@ -4059,7 +4059,7 @@ def test_local_changes_d_on_current_branch_is_refused() raises:
 
 def test_local_changes_d_on_unmerged_branch_confirms_first() raises:
     """The whole point of the confirmation: a branch that isn't merged
-    into main must not vanish on one keystroke. ``y`` then runs the
+    into main must not vanish on one keystroke. Enter then runs the
     force-delete, since plain ``-d`` would refuse."""
     var dir = _init_repo_with_branches()
     var lc = LocalChanges()
@@ -4186,7 +4186,7 @@ def test_local_changes_lists_remote_branches_after_local() raises:
 
 
 def test_local_changes_d_on_unmerged_remote_branch_needs_typed_prefix() raises:
-    """Deleting unmerged work on the remote can't be a reflexive ``y``:
+    """Deleting unmerged work on the remote can't be a reflexive Enter:
     the first three characters of the name have to be typed."""
     var dir = _init_repo_with_remote_branches()
     var lc = LocalChanges()
