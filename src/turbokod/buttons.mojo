@@ -144,8 +144,8 @@ struct ShadowButton(ImplicitlyCopyable, Movable):
     """Last seen cursor position relative to the hit rect, while
     pressed. Drives the paint flag — the shadow returns the moment
     the cursor leaves the held button so the user can see the click
-    is now armed to cancel — and also decides ``FIRED`` vs.
-    ``CANCELED`` on release."""
+    is now armed to cancel. It only drives the paint: the release
+    position decides ``FIRED`` vs. ``CANCELED`` (``button_mouse_step``)."""
 
 
     def reset_press(mut self):
@@ -226,7 +226,8 @@ def paint_shadow_button(
     """Render ``button`` with ``face`` colors.
 
     ``shadow_bg`` is the *background* color of the dialog surface
-    underneath the button — the shadow itself is BLACK on that
+    underneath the button — the shadow itself is ``PANE_BG`` (dark in
+    every theme) on that
     background, which is what makes a green button look "lifted"
     rather than smeared against an arbitrary surface. Callers pass
     in their dialog body's bg (typically ``LIGHT_GRAY``) so the
@@ -271,7 +272,7 @@ def paint_shadow_button(
             canvas.set(sx, button.y + 1, body)
         return
     # Right-edge shadow column. ``▄`` is a lower-half block — painted
-    # in BLACK on the dialog bg, the dark bar sits at the bottom of
+    # in ``PANE_BG`` on the dialog bg, the dark bar sits at the bottom of
     # the cell and lines up with the bottom-shadow row painted below.
     if max_x < 0 or right_x < max_x:
         canvas.set(right_x, button.y, Cell(String("▄"), shadow, 1))
