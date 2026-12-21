@@ -35,9 +35,9 @@ DevDocs JSON shape (as shipped by https://documents.devdocs.io/):
   ``<file>#<fragment>``; ``<file>`` is the lookup key into ``db.json``,
   ``<fragment>`` is an HTML anchor inside that file.
 * ``db.json`` — flat object mapping each ``<file>`` to its rendered
-  HTML body. We split the path on ``#`` at index time so the picker
-  can still display the fragment but the body lookup uses just the
-  file portion.
+  HTML body. We split the path on ``#`` at index time so the body
+  lookup uses just the file portion; the fragment is kept on
+  ``DocEntry`` but nothing reads it yet.
 """
 
 from std.collections.list import List
@@ -268,8 +268,7 @@ struct DocStore(Copyable, Movable):
         """Raw HTML body of ``entries[entry_idx]``, read from ``db.json``,
         or empty string when the body isn't found (orphan index entry —
         DevDocs ships a few of these) or can't be read. The fragment is
-        *not* applied here; the caller renders the full body and the
-        picker scrolls to the fragment."""
+        *not* applied: the caller shows the whole body from its top."""
         if entry_idx < 0 or entry_idx >= len(self.entries):
             return String("")
         if not stat_file(self._db_path).same_content_stamp(self._db_stamp):
