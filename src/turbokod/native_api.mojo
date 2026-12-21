@@ -1358,7 +1358,7 @@ def tk_desktop_surface_drop_paths(
     var screen = Rect(0, 0, cols, rows)
     var done = _desk(h)[].drop_text_on_pane(text, pos, screen) \
         if surface == HOST_SURFACE_MAIN \
-        else _desk(h)[].drop_text_on_panel(text, pos, screen)
+        else _desk(h)[].drop_text_on_floating_pane(text, pos, screen)
     return Int32(1) if done else Int32(0)
 
 

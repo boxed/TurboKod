@@ -3769,10 +3769,10 @@ struct Desktop(Movable):
         when the child enabled them, so a shell / Claude session receives the
         paths exactly as a terminal emulator's drop would. Returns True when a
         pane consumed the drop. A no-op when the panels are detached (the main
-        window then paints no terminal panes — see ``drop_text_on_panel``)."""
+        window then paints no terminal panes — see ``drop_text_on_floating_pane``)."""
         return self._drop_text_on_terminal(text, pos, screen, False)
 
-    def drop_text_on_panel(
+    def drop_text_on_floating_pane(
         mut self, text: String, pos: Point, screen: Rect,
     ) -> Bool:
         """Companion to ``drop_text_on_pane`` for the detached floating-panels
