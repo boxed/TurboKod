@@ -1706,7 +1706,7 @@ struct Editor(Copyable, Movable):
     var test_nodes: List[String]
     var _tests_dirty: Bool
     var change_count: Int
-    """Bumped by every buffer edit (they all pass ``_mark_hl_dirty``): a
+    """Bumped by every buffer edit (they all pass ``_buffer_changed``): a
     cheap "did the text change" for whoever watches it, without comparing
     the text."""
     var _lsp_text: String
@@ -1891,7 +1891,7 @@ struct Editor(Copyable, Movable):
     # file) — only the former triggers a fetch on the next paint.
     # ``_git_head_present`` is True when the fetch produced a real
     # baseline; ``_git_changes_dirty`` is set on every buffer edit
-    # (piggy-backing on ``_mark_hl_dirty``) so the desktop paint pass
+    # (piggy-backing on ``_buffer_changed``) so the desktop paint pass
     # re-runs the line-diff.
     var _git_head_lines: List[String]
     """The HEAD text split as the gutter's diff wants it, once: done
@@ -1908,7 +1908,7 @@ struct Editor(Copyable, Movable):
     # rescan the whole list each call.
     var _git_has_changes: Bool
     # ``_lsp_dirty`` is True when the buffer has mutated since the last
-    # didChange we sent to the LSP server. Set in ``_mark_hl_dirty``
+    # didChange we sent to the LSP server. Set in ``_buffer_changed``
     # (every edit path) and consumed by ``Desktop.lsp_tick`` which sends
     # a didChange and clears it. Without this the server's view of the
     # file freezes at didOpen time, so its published diagnostics
@@ -1920,7 +1920,7 @@ struct Editor(Copyable, Movable):
     # sync can wait ``_LSP_DIDCHANGE_DEBOUNCE_MS`` past the last edit
     # before flushing — see the constant's docstring for the rationale.
     var _lsp_dirty_stamp_ms: Int
-    # Buffer line count as of the last ``_mark_hl_dirty`` call.
+    # Buffer line count as of the last ``_buffer_changed`` call.
     # Compared against the current line count to derive a line-shift
     # delta on each edit. Per-row LSP diagnostics are then shifted (or
     # dropped, for rows that were deleted outright) so visible
@@ -4873,7 +4873,7 @@ struct Editor(Copyable, Movable):
         them was a full copy per request per cursor move; the cache makes
         all but the first after an edit free (a ``String`` copy shares
         its buffer). Keyed on ``change_count``, which every edit bumps
-        through ``_mark_hl_dirty`` — so this is only for the live-editing
+        through ``_buffer_changed`` — so this is only for the live-editing
         paths, never for code that rewrites ``buffer.lines`` directly.
         """
         if self._lsp_text_change_count != self.change_count:
