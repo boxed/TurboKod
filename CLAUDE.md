@@ -759,7 +759,7 @@ Pointers and unsafe operations carry an explicit `unsafe_` marker in 1.0:
 | use | spelling |
 | --- | --- |
 | pointer type | `Pointer` / `MutPointer` (not `UnsafePointer`) |
-| untracked origin | `MutUntrackedOrigin` (not `MutExternalOrigin`) |
+| untracked origin | `MutUnsafeUntrackedOrigin` (not `MutUntrackedOrigin` / `MutExternalOrigin`) |
 | subscript | `p[unsafe_offset=i]` (not `p[i]`) |
 | offset | `p.unsafe_offset(i)` (not `p + i`) |
 | load / store | `unsafe_load` / `unsafe_store` / `unsafe_bitcast` |

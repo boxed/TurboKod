@@ -255,8 +255,8 @@ struct TaskRegistry(Movable):
         return String("")
 
 
-def registry_at(addr: Int) -> Pointer[TaskRegistry, MutUntrackedOrigin]:
-    return Pointer[TaskRegistry, MutUntrackedOrigin](unsafe_from_address=addr)
+def registry_at(addr: Int) -> Pointer[TaskRegistry, MutUnsafeUntrackedOrigin]:
+    return Pointer[TaskRegistry, MutUnsafeUntrackedOrigin](unsafe_from_address=addr)
 
 
 def new_task_registry() -> Int:

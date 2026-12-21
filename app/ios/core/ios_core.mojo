@@ -65,12 +65,12 @@ struct Doc(Movable):
         pass
 
 
-def _core(h: Int) -> Pointer[Core, MutUntrackedOrigin]:
-    return Pointer[Core, MutUntrackedOrigin](unsafe_from_address=h)
+def _core(h: Int) -> Pointer[Core, MutUnsafeUntrackedOrigin]:
+    return Pointer[Core, MutUnsafeUntrackedOrigin](unsafe_from_address=h)
 
 
-def _doc(h: Int) -> Pointer[Doc, MutUntrackedOrigin]:
-    return Pointer[Doc, MutUntrackedOrigin](unsafe_from_address=h)
+def _doc(h: Int) -> Pointer[Doc, MutUnsafeUntrackedOrigin]:
+    return Pointer[Doc, MutUnsafeUntrackedOrigin](unsafe_from_address=h)
 
 
 @export
@@ -88,7 +88,7 @@ def tk_ios_core_set_palette(core: Int, rgb_ptr: Int, n: Int) abi("C"):
     editor paints in palette indices, resolved here."""
     if core == 0:
         return
-    var p = Pointer[UInt32, MutUntrackedOrigin](unsafe_from_address=rgb_ptr)
+    var p = Pointer[UInt32, MutUnsafeUntrackedOrigin](unsafe_from_address=rgb_ptr)
     for i in range(min(n, 256)):
         _core(core)[].palette[i] = p[unsafe_offset=i]
 
@@ -292,7 +292,7 @@ def tk_ios_doc_selection(doc: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     var text = _doc(doc)[].ed.selection_text()
     var b = text.as_bytes()
     if len(b) <= cap:
-        var out = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=out_ptr)
+        var out = Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=out_ptr)
         for i in range(len(b)):
             out[unsafe_offset=i] = b[i]
     return len(b)
@@ -328,7 +328,7 @@ def tk_ios_doc_paint(
     d.ed.scroll_frac = 0.0
     var canvas = Canvas(w, h)
     d.ed.paint(canvas, Rect(0, 0, w, h), False)
-    var out = Pointer[UInt32, MutUntrackedOrigin](unsafe_from_address=out_ptr)
+    var out = Pointer[UInt32, MutUnsafeUntrackedOrigin](unsafe_from_address=out_ptr)
     var k = 0
     for y in range(skip, h):
         for x in range(w):

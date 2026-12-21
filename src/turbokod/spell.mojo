@@ -167,8 +167,8 @@ struct _WordSource(Copyable, Movable):
     silently."""
 
 
-def spell_base_at(addr: Int) -> Pointer[SpellBase, MutUntrackedOrigin]:
-    return Pointer[SpellBase, MutUntrackedOrigin](unsafe_from_address=addr)
+def spell_base_at(addr: Int) -> Pointer[SpellBase, MutUnsafeUntrackedOrigin]:
+    return Pointer[SpellBase, MutUnsafeUntrackedOrigin](unsafe_from_address=addr)
 
 
 def new_spell_base() -> Int:

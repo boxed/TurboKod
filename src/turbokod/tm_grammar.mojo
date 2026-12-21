@@ -322,10 +322,10 @@ struct Grammar(Copyable, Movable):
         holds the grammar immutably (and the store that owns it is shared
         by every window), and what's written is a cache of what
         ``regex_sources`` already says."""
-        var done = Pointer[UInt8, MutUntrackedOrigin](
+        var done = Pointer[UInt8, MutUnsafeUntrackedOrigin](
             unsafe_from_address=Int(self._regex_done.unsafe_ptr()),
         )
-        var slots = Pointer[OnigRegex, MutUntrackedOrigin](
+        var slots = Pointer[OnigRegex, MutUnsafeUntrackedOrigin](
             unsafe_from_address=Int(self.regexes.unsafe_ptr()),
         )
         if done[unsafe_offset=idx] == 0:

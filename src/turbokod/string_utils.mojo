@@ -552,7 +552,7 @@ def string_from_address(ptr: Int, n: Int) -> String:
     library, handed over) as a ``String``; empty for a null pointer."""
     if ptr == 0 or n <= 0:
         return String("")
-    var p = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=ptr)
+    var p = Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=ptr)
     return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=p, length=n)))
 
 

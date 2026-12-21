@@ -191,7 +191,7 @@ struct VtGrid(ImplicitlyCopyable, Movable):
         ``Canvas.put_text`` produces. Out of range is a blank cell."""
         if r < 0 or r >= self.rows or c < 0 or c >= self.cols or self._words == 0:
             return Cell(String(" "), Attr(), 1)
-        var w = Pointer[UInt32, MutUntrackedOrigin](unsafe_from_address=self._words)
+        var w = Pointer[UInt32, MutUnsafeUntrackedOrigin](unsafe_from_address=self._words)
         var base = (r * self.cols + c) * _CELL_WORDS
         var flags = w[unsafe_offset=base + 4]
         var attr = _attr_from(
@@ -217,7 +217,7 @@ struct VtGrid(ImplicitlyCopyable, Movable):
         if r < 0 or r >= self.rows or self._words == 0:
             return String("")
         var end_c = self.cols if c1 < 0 else min(c1, self.cols)
-        var w = Pointer[UInt32, MutUntrackedOrigin](unsafe_from_address=self._words)
+        var w = Pointer[UInt32, MutUnsafeUntrackedOrigin](unsafe_from_address=self._words)
         var out = List[UInt8]()
         for c in range(max(c0, 0), end_c):
             var base = (r * self.cols + c) * _CELL_WORDS
@@ -228,7 +228,7 @@ struct VtGrid(ImplicitlyCopyable, Movable):
             if n == 0 or wide == _WIDE_SPACER_HEAD:
                 out.append(0x20)
                 continue
-            var p = Pointer[UInt8, MutUntrackedOrigin](
+            var p = Pointer[UInt8, MutUnsafeUntrackedOrigin](
                 unsafe_from_address=self._text + Int(w[unsafe_offset=base])
             )
             for i in range(n):

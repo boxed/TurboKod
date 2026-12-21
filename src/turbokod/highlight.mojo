@@ -419,8 +419,8 @@ struct GrammarStore(Movable):
         self.grammars = List[Grammar]()
 
 
-def grammar_store_at(addr: Int) -> Pointer[GrammarStore, MutUntrackedOrigin]:
-    return Pointer[GrammarStore, MutUntrackedOrigin](unsafe_from_address=addr)
+def grammar_store_at(addr: Int) -> Pointer[GrammarStore, MutUnsafeUntrackedOrigin]:
+    return Pointer[GrammarStore, MutUnsafeUntrackedOrigin](unsafe_from_address=addr)
 
 
 def new_grammar_store() -> Int:

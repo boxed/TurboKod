@@ -22,14 +22,14 @@ def _heap_desktop() -> Int:
     """A Desktop on the heap, as the hosts hold them: ``remote_respond``
     takes their addresses."""
     var addr = external_call["malloc", Int](size_of[Desktop]())
-    var p = Pointer[Desktop, MutUntrackedOrigin](unsafe_from_address=addr)
+    var p = Pointer[Desktop, MutUnsafeUntrackedOrigin](unsafe_from_address=addr)
     p.unsafe_write(Desktop())
     p[].config.terminal_tmux = False
     return addr
 
 
-def _desk(h: Int) -> Pointer[Desktop, MutUntrackedOrigin]:
-    return Pointer[Desktop, MutUntrackedOrigin](unsafe_from_address=h)
+def _desk(h: Int) -> Pointer[Desktop, MutUnsafeUntrackedOrigin]:
+    return Pointer[Desktop, MutUnsafeUntrackedOrigin](unsafe_from_address=h)
 
 
 def _free_desktop(h: Int):

@@ -634,12 +634,12 @@ struct LspPool(Movable):
         return len(self._channels)
 
 
-def channel_at(addr: Int) -> Pointer[LspChannel, MutUntrackedOrigin]:
-    return Pointer[LspChannel, MutUntrackedOrigin](unsafe_from_address=addr)
+def channel_at(addr: Int) -> Pointer[LspChannel, MutUnsafeUntrackedOrigin]:
+    return Pointer[LspChannel, MutUnsafeUntrackedOrigin](unsafe_from_address=addr)
 
 
-def pool_at(addr: Int) -> Pointer[LspPool, MutUntrackedOrigin]:
-    return Pointer[LspPool, MutUntrackedOrigin](unsafe_from_address=addr)
+def pool_at(addr: Int) -> Pointer[LspPool, MutUnsafeUntrackedOrigin]:
+    return Pointer[LspPool, MutUnsafeUntrackedOrigin](unsafe_from_address=addr)
 
 
 def new_channel(var client: LspClient, key: String) -> Int:

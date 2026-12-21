@@ -7,7 +7,7 @@ run per-frame housekeeping (LSP/DAP/autosave ticks).
 
 The handle is a heap ``Desktop`` pointer: we ``malloc`` storage, construct in
 place, and hand the address back as an ``Int``. On later calls we rebuild a
-usable pointer with ``Pointer[Desktop, MutUntrackedOrigin](
+usable pointer with ``Pointer[Desktop, MutUnsafeUntrackedOrigin](
 unsafe_from_address=h)`` — this is how persistent Mojo state survives across
 C-ABI calls (Mojo has no module-level mutable globals).
 
@@ -89,8 +89,8 @@ from turbokod.app_menus import (
 # ``desktop._HOST_CLOSE_WINDOW_ACTION``.
 comptime CLOSE_WINDOW = String("app.close_window")
 
-def _desk(h: Int) -> Pointer[Desktop, MutUntrackedOrigin]:
-    return Pointer[Desktop, MutUntrackedOrigin](unsafe_from_address=h)
+def _desk(h: Int) -> Pointer[Desktop, MutUnsafeUntrackedOrigin]:
+    return Pointer[Desktop, MutUnsafeUntrackedOrigin](unsafe_from_address=h)
 
 
 def _mouse_event(
@@ -194,7 +194,7 @@ def tk_desktop_new() abi("C") -> Int:
     var addr = external_call["malloc", Int](size_of[Desktop]())
     if addr == 0:
         return 0
-    var p = Pointer[Desktop, MutUntrackedOrigin](unsafe_from_address=addr)
+    var p = Pointer[Desktop, MutUnsafeUntrackedOrigin](unsafe_from_address=addr)
     p.unsafe_write(Desktop())
     p[].load_config_from_disk()
     # ``TK_THEME`` overrides the saved theme for this process only (not
@@ -523,7 +523,7 @@ def tk_remote_poll(handles_ptr: Int, n: Int) abi("C") -> Int:
     windows included — since the answers are about all of them. Returns
     how many requests were answered."""
     var desks = List[Int]()
-    var hp = Pointer[Int, MutUntrackedOrigin](unsafe_from_address=handles_ptr)
+    var hp = Pointer[Int, MutUnsafeUntrackedOrigin](unsafe_from_address=handles_ptr)
     for i in range(n):
         var h = hp[unsafe_offset=i]
         if h != 0:
@@ -540,7 +540,7 @@ def tk_remote_ask(
     "needs you" to the phones. The answer line into ``out_ptr`` (the
     buffer contract of every JSON call)."""
     var desks = List[Int]()
-    var hp = Pointer[Int, MutUntrackedOrigin](unsafe_from_address=handles_ptr)
+    var hp = Pointer[Int, MutUnsafeUntrackedOrigin](unsafe_from_address=handles_ptr)
     for i in range(n):
         var h = hp[unsafe_offset=i]
         if h != 0:
@@ -650,7 +650,7 @@ def tk_editor_scroll_regions(
     if h == 0 or out_ptr == 0 or cols <= 0 or rows <= 0 or cap <= 0:
         return 0
     var regions = _desk(h)[].scroll_regions(Rect(0, 0, cols, rows))
-    var op = Pointer[Int32, MutUntrackedOrigin](unsafe_from_address=out_ptr)
+    var op = Pointer[Int32, MutUnsafeUntrackedOrigin](unsafe_from_address=out_ptr)
     var n = len(regions)
     if n > cap:
         n = cap
@@ -707,7 +707,7 @@ def tk_editor_overlay_bounds(
     var b = _desk(h)[].focused_overlay_bounds(Rect(0, 0, cols, rows))
     guard case .some(r) = b else:
         return 0
-    var op = Pointer[Int32, MutUntrackedOrigin](unsafe_from_address=out_ptr)
+    var op = Pointer[Int32, MutUnsafeUntrackedOrigin](unsafe_from_address=out_ptr)
     op[unsafe_offset=0] = Int32(r.a.x)
     op[unsafe_offset=1] = Int32(r.a.y)
     op[unsafe_offset=2] = Int32(r.width())
@@ -727,7 +727,7 @@ def tk_editor_smooth_begin(
     if h == 0 or out_ptr == 0:
         return 0
     var m = _desk(h)[].smooth_begin(win_idx, Rect(0, 0, cols, rows))
-    var op = Pointer[Int32, MutUntrackedOrigin](unsafe_from_address=out_ptr)
+    var op = Pointer[Int32, MutUnsafeUntrackedOrigin](unsafe_from_address=out_ptr)
     op[unsafe_offset=0] = Int32(Int(m[0] * 1000.0))
     op[unsafe_offset=1] = Int32(Int(m[1] * 1000.0))
     return 1
@@ -834,7 +834,7 @@ def tk_theme_palette(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     table, so this is how a theme retints the whole native UI."""
     if h == 0 or out_ptr == 0 or cap <= 0:
         return 0
-    var op = Pointer[UInt32, MutUntrackedOrigin](unsafe_from_address=out_ptr)
+    var op = Pointer[UInt32, MutUnsafeUntrackedOrigin](unsafe_from_address=out_ptr)
     var n = len(_desk(h)[].active_theme.palette)
     if n > cap:
         n = cap
@@ -974,7 +974,7 @@ def _sub_grid_info(imm grids: List[SubGrid], i: Int, out_ptr: Int) -> Int:
     if i < 0 or i >= len(grids):
         return 0
     ref g = grids[i]
-    var op = Pointer[Int32, MutUntrackedOrigin](unsafe_from_address=out_ptr)
+    var op = Pointer[Int32, MutUnsafeUntrackedOrigin](unsafe_from_address=out_ptr)
     op[unsafe_offset=0] = Int32(Int(g.slot))
     op[unsafe_offset=1] = Int32(g.rect.a.x)
     op[unsafe_offset=2] = Int32(g.rect.a.y)
@@ -1745,7 +1745,7 @@ def _copy_out(bytes: Span[UInt8, _], n: Int, out_ptr: Int):
     if n <= 0 or out_ptr == 0:
         return
     unsafe_memcpy(
-        dest=Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=out_ptr),
+        dest=Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=out_ptr),
         src=bytes.unsafe_ptr(),
         count=n,
     )

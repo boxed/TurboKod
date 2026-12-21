@@ -342,11 +342,11 @@ struct OnigRegex(ImplicitlyCopyable, Movable):
 
 def _read_ptr(addr: Int) -> Int:
     """Read an 8-byte pointer-sized value at the given address."""
-    return Pointer[Int, MutUntrackedOrigin](unsafe_from_address=addr)[unsafe_offset=0]
+    return Pointer[Int, MutUnsafeUntrackedOrigin](unsafe_from_address=addr)[unsafe_offset=0]
 
 
 def _read_int32(addr: Int) -> Int:
     """Read a 4-byte signed int at the given address, sign-extended."""
     return Int(
-        Pointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr)[unsafe_offset=0]
+        Pointer[Int32, MutUnsafeUntrackedOrigin](unsafe_from_address=addr)[unsafe_offset=0]
     )

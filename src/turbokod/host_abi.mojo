@@ -83,7 +83,7 @@ def pack_canvas(
 def pack_cells(imm cells: List[Cell], count: Int, out_ptr: Int, cap: Int) -> Int:
     """``pack_canvas`` for the first ``count`` of ``cells`` (a sub-grid's,
     say)."""
-    var op = Pointer[UInt32, MutUntrackedOrigin](unsafe_from_address=out_ptr)
+    var op = Pointer[UInt32, MutUnsafeUntrackedOrigin](unsafe_from_address=out_ptr)
     var n = min(count, len(cells))
     if n > cap:
         n = cap
