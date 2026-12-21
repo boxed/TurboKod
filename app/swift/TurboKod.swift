@@ -16011,9 +16011,11 @@ final class PlatinumGrowBox: NSView {
     }
 }
 
-/// The Mac OS 9 look's tab strip, one tab per window: the Settings
-/// dialog's tabs over the editor. The selected tab carries a close box,
-/// and an unsaved tab a dot where that box goes.
+/// The Mac OS 9 look's tab strip, the Settings dialog's tabs over the
+/// editor: one tab per window (`tk_desktop_tabs`) or, as the project
+/// strip above it, one per project (`tk_desktop_project_tabs`). The
+/// selected tab carries a close box, and an unsaved tab a dot where that
+/// box goes.
 final class PlatinumTabStrip: NSView {
     private static let tabH: CGFloat = 22
     /// Air between the title bar and the tabs' tops.
@@ -16052,7 +16054,8 @@ final class PlatinumTabStrip: NSView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    /// Adopt a `tk_desktop_tabs` payload; true when it changed anything.
+    /// Adopt a `tk_desktop_tabs` or `tk_desktop_project_tabs` payload; true
+    /// when it changed anything.
     func update(from data: Data) -> Bool {
         if data == lastData { return false }
         lastData = data
