@@ -328,7 +328,7 @@ def main() raises:
                         # gutter exec marker — the screen is about to go.
                         if desktop.dap.is_active():
                             desktop.dap.shutdown()
-                        if desktop.run_session.is_active():
+                        if desktop.run_session.is_running():
                             desktop.run_session.terminate()
                         app.quit()
                     elif action == EDITOR_OPEN:

@@ -10188,7 +10188,7 @@ struct Desktop(Movable):
                     self._focus_dock(DOCK_NONE)
             elif self._run_output_held \
                     and not self.dap.is_active() \
-                    and not self.run_session.is_active():
+                    and not self.run_session.is_running():
                 # Dismiss the held run-output pane. The status text
                 # advertises this binding so the user knows ESC works
                 # here regardless of whether the pane has focus —
@@ -14350,7 +14350,7 @@ struct Desktop(Movable):
         # open so the user can read the output instead of having
         # it disappear with the exit.
         self.debug_pane.visible = self.dap.is_active() \
-            or self.run_session.is_active() \
+            or self.run_session.is_running() \
             or self._run_output_held
         # Mode drives the pane's title ("Run"/"Debug") and whether
         # Stack/Locals/Watches show at all. DAP is the only state
@@ -14373,7 +14373,7 @@ struct Desktop(Movable):
             # frame — that's when ``evaluate`` has a ``frameId`` to bind
             # to and the adapter will answer.
             self.debug_pane.repl_enabled = self.dap.is_stopped()
-        elif self.run_session.is_active():
+        elif self.run_session.is_running():
             # Target name lives in the title ("Run - <target>") rather
             # than a status row, so the status stays empty and the row
             # is given back to the output area.
@@ -15157,7 +15157,7 @@ struct Desktop(Movable):
         branch it can take, so the tick rebuilds it only on a change."""
         if self.dap.is_active():
             return 1 if self.dap.is_stopped() else 2
-        if self.run_session.is_active():
+        if self.run_session.is_running():
             return 3
         if self._run_output_held \
                 or self.dap.is_failed() or self.dap.is_terminated():
@@ -15207,7 +15207,7 @@ struct Desktop(Movable):
             out.append(TitleCommand(
                 String("[+Watch]"), DEBUG_ADD_WATCH,
             ))
-        elif self.run_session.is_active():
+        elif self.run_session.is_running():
             out.append(TitleCommand(
                 String("[■ Stop]"), DEBUG_STOP,
             ))
@@ -16252,7 +16252,7 @@ struct Desktop(Movable):
 
         Cheap when no run is in flight — early-out on the first line.
         """
-        if not self.run_session.is_active():
+        if not self.run_session.is_running():
             return
         var out = drain_run_output(self.run_session)
         if len(out.stdout.as_bytes()) > 0:
@@ -16271,7 +16271,7 @@ struct Desktop(Movable):
             self._say_exit(name, String(code))
             # Pin the output pane open until the user dismisses it —
             # otherwise the exit message and any tail output flash off
-            # screen as ``run_session.is_active()`` flips to False.
+            # screen as ``run_session.is_running()`` flips to False.
             self._run_output_held = True
 
     def pane_ui_tree(self, tag: Int) -> Optional[UINode]:

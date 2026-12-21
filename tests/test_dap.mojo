@@ -1825,7 +1825,7 @@ def test_run_session_lifecycle() raises:
     s.start(
         String("echo-test"), String("sh"), args, String(""),
     )
-    assert_true(s.is_active())
+    assert_true(s.is_running())
     assert_true(s.matches(String("echo-test")))
     # Drain output until the child exits. Each pass polls stdout
     # (non-blocking) and waitpid_nohang; a deadline bounds the loop so
@@ -1850,7 +1850,7 @@ def test_run_session_lifecycle() raises:
     assert_true(s.exited)
     assert_equal(s.exit_code, 7)
     s.terminate()
-    assert_false(s.is_active())
+    assert_false(s.is_running())
     # Captured output had the printf payload — covers the drain path
     # at least once (the kernel may deliver before or after exit).
     var cb = captured.as_bytes()

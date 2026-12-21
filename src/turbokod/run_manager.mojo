@@ -60,7 +60,7 @@ struct RunSession(Movable):
         self.exited = False
         self.exit_code = 0
 
-    def is_active(self) -> Bool:
+    def is_running(self) -> Bool:
         return self.active and not self.exited
 
     def matches(self, name: String) -> Bool:
@@ -165,7 +165,7 @@ def drain_run_output(mut session: RunSession) -> RunOutput:
     so each loop is bounded by the per-call 64 KB cap."""
     var out = RunOutput()
     # Drain while the session's pipes are open — note this is ``active``,
-    # not ``is_active()``: a child that has *exited* but not yet been
+    # not ``is_running()``: a child that has *exited* but not yet been
     # ``terminate``d can still have its final ``printf`` payload sitting
     # in the pipe buffer, and that tail is exactly what we want to
     # capture. ``drain_fd_string`` no-ops on a closed (-1) fd.
