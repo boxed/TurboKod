@@ -156,7 +156,7 @@ from .grammar_install import (
 )
 from .dictionary_install import (
     built_in_downloadable_dictionaries, dictionary_install_command,
-    remove_user_dictionary,
+    remove_language_dictionary,
 )
 from .doc_config import (
     DocSpec, built_in_docsets, docs_install_command,
@@ -7117,7 +7117,7 @@ struct Desktop(Movable):
         var label = String(lang)
         if spec_idx >= 0:
             label = specs[spec_idx].display
-        var ok = remove_user_dictionary(lang)
+        var ok = remove_language_dictionary(lang)
         if not ok:
             self._say_error(String("Remove failed: ") + label + String(" dictionary"))
             return

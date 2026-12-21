@@ -30,7 +30,7 @@ from .config import (
 )
 from .dictionary_install import (
     DownloadableDictionary, built_in_downloadable_dictionaries,
-    user_dictionary_installed,
+    language_dictionary_installed,
 )
 from .language_config import (
     LanguageSpec, apply_language_overrides, built_in_servers,
@@ -504,7 +504,7 @@ struct Settings(Movable, UIDialog):
         var rows = List[List[String]]()
         var sel_installed = False
         for i in range(len(self.dict_specs)):
-            var installed = user_dictionary_installed(self.dict_specs[i].language_id)
+            var installed = language_dictionary_installed(self.dict_specs[i].language_id)
             if i == self.selected_dict:
                 sel_installed = installed
             rows.append([
@@ -954,7 +954,7 @@ struct Settings(Movable, UIDialog):
         if self.selected_dict < 0 or self.selected_dict >= len(self.dict_specs):
             return
         var lang = self.dict_specs[self.selected_dict].language_id
-        var installed = user_dictionary_installed(lang)
+        var installed = language_dictionary_installed(lang)
         if install and not installed:
             self.pending_dict_install_lang = lang
         elif not install and installed:

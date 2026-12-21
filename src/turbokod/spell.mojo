@@ -18,7 +18,7 @@ from std.collections.list import List
 from std.ffi import external_call
 from std.sys import size_of
 
-from .dictionary_install import user_dictionaries_root
+from .dictionary_install import language_dictionaries_root
 from .file_io import (
     join_path, list_directory, make_parent_dirs, read_existing_file,
     read_file, stat_file, write_file,
@@ -322,9 +322,9 @@ struct Speller(Movable):
         # Path is relative to cwd; ``run.sh`` cd's to the project root
         # before exec, and the app bundle chdirs to its resources.
         _wordlists_in(String("src/turbokod/data/wordlists"), sources)
-        var user_dir = user_dictionaries_root()
-        if len(user_dir.as_bytes()) > 0:
-            _wordlists_in(user_dir, sources)
+        var dictionaries_dir = language_dictionaries_root()
+        if len(dictionaries_dir.as_bytes()) > 0:
+            _wordlists_in(dictionaries_dir, sources)
         var own = List[String]()
         own.append(user_dict_path())
         own.append(library_words_path())
