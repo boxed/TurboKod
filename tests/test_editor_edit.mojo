@@ -2284,23 +2284,23 @@ def test_editor_smooth_scroll_region_and_overdraw() raises:
     # buffer lines (200 + the empty one after the last newline) less the
     # 15 rows the interior shows.
     assert_equal(d.windows.windows[idx].editor_view().height(), 15)
-    var m = d.smooth_begin(idx, screen)
+    var m = d.smooth_begin(idx)
     assert_true(abs(m[0]) < 0.001)
     assert_true(abs(m[1] - 186.0) < 0.001)
 
     # smooth_set at visual row 10.4 -> scroll_y 10, sub 0 (no wrap), frac 0.4.
-    d.smooth_set(idx, screen, 10.4)
+    d.smooth_set(idx, 10.4)
     assert_equal(d.windows.windows[idx].editor.scroll_y, 10)
     assert_equal(d.windows.windows[idx].editor.scroll_sub, 0)
     assert_true(abs(d.windows.windows[idx].editor.scroll_frac - 0.4) < 0.001)
     # Out-of-range clamps the anchor to max; the overshoot stays in frac.
-    d.smooth_set(idx, screen, 1.0e9)
+    d.smooth_set(idx, 1.0e9)
     assert_equal(d.windows.windows[idx].editor.scroll_y, 186)
     assert_equal(d.windows.windows[idx].editor.scroll_sub, 0)
 
     # Overdraw render at the current scroll_y. With scroll_y back at 10,
     # region row 0 carries buffer line 10 ("line 10").
-    d.smooth_set(idx, screen, 10.0)
+    d.smooth_set(idx, 10.0)
     var rcols = interior.width()
     var rrows = interior.height() + 2
     var canvas = Canvas(rcols, rrows)
@@ -2346,13 +2346,13 @@ def test_editor_smooth_scroll_wrap_sub_row_anchor() raises:
     # Scrolling to visual row 2 must land *inside* the first buffer line
     # (scroll_y still 0, sub == 2) — the per-visual-row anchoring that makes
     # wrapped smooth scroll possible.
-    d.smooth_set(idx, screen, 2.0)
+    d.smooth_set(idx, 2.0)
     assert_equal(d.windows.windows[idx].editor.scroll_y, 0)
     assert_equal(d.windows.windows[idx].editor.scroll_sub, 2)
 
     # Scrolling one visual row past the first line lands on buffer line 1,
     # sub 0.
-    d.smooth_set(idx, screen, Float64(first_rows))
+    d.smooth_set(idx, Float64(first_rows))
     assert_equal(d.windows.windows[idx].editor.scroll_y, 1)
     assert_equal(d.windows.windows[idx].editor.scroll_sub, 0)
 

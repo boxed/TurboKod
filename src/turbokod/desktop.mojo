@@ -3180,7 +3180,7 @@ struct Desktop(Movable):
         )
         self.windows.windows[win_idx].editor._suppress_overlays = False
 
-    def smooth_begin(mut self, win_idx: Int, screen: Rect) -> Tuple[Float64, Float64]:
+    def smooth_begin(mut self, win_idx: Int) -> Tuple[Float64, Float64]:
         """Seed a smooth-scroll gesture on editor ``win_idx``: returns its
         current vertical position and the maximum, both as continuous
         visual-row coordinates. Returns ``(0, 0)`` for a bad index."""
@@ -3189,7 +3189,7 @@ struct Desktop(Movable):
         var view = self.windows.windows[win_idx].editor_view()
         return self.windows.windows[win_idx].editor.smooth_begin(view)
 
-    def smooth_set(mut self, win_idx: Int, screen: Rect, vis: Float64):
+    def smooth_set(mut self, win_idx: Int, vis: Float64):
         """Apply a host-driven smooth-scroll position (a global visual-row
         coordinate) to editor ``win_idx``."""
         if not self._is_editor_at(win_idx):

@@ -726,7 +726,7 @@ def tk_editor_smooth_begin(
     its rubber-band against ``max``. Returns 1 on success, 0 on bad args."""
     if h == 0 or out_ptr == 0:
         return 0
-    var m = _desk(h)[].smooth_begin(win_idx, Rect(0, 0, cols, rows))
+    var m = _desk(h)[].smooth_begin(win_idx)
     var op = Pointer[Int32, MutUnsafeUntrackedOrigin](unsafe_from_address=out_ptr)
     op[unsafe_offset=0] = Int32(Int(m[0] * 1000.0))
     op[unsafe_offset=1] = Int32(Int(m[1] * 1000.0))
@@ -744,9 +744,7 @@ def tk_editor_smooth_set(
     rubber-band) becomes the sub-row pixel fraction."""
     if h == 0:
         return
-    _desk(h)[].smooth_set(
-        win_idx, Rect(0, 0, cols, rows), Float64(vis_milli) / 1000.0,
-    )
+    _desk(h)[].smooth_set(win_idx, Float64(vis_milli) / 1000.0)
 
 
 @export
@@ -2407,7 +2405,7 @@ def tk_desktop_editor_scroller(
         return 0
     var win = d.windows.focused
     var r = d.windows.windows[win].interior()
-    var m = d.smooth_begin(win, Rect(0, 0, cols, rows))
+    var m = d.smooth_begin(win)
     var o = json_object()
     o.put(String("win"), json_int(win))
     _put_rect(o, r)
