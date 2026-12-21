@@ -541,9 +541,10 @@ struct ProjectFind(Movable):
 struct RowTextGeom(ImplicitlyCopyable, Movable):
     """Where ``paint_match_row`` painted the row's selectable line text, so
     a caller wiring up ``PaneTextSelect`` (text_select.mojo) can stamp it.
-    Byte==cell: byte ``b`` (for ``b >= byte_start``) landed at column
-    ``text_x + (b - byte_start)``. ``clip_x <= text_x`` means the row was
-    too narrow to paint any text (nothing selectable)."""
+    Byte ``byte_start`` was painted at column ``text_x``; later bytes map
+    through ``RunCells`` (see ``PaneRow.run_cells``), one cell per
+    codepoint. ``clip_x <= text_x`` means the row was too narrow to paint
+    any text (nothing selectable)."""
     var text: String      # the displayed line (left-stripped match text)
     var text_x: Int       # screen x of byte ``byte_start``
     var byte_start: Int   # first painted byte (left-slide offset)

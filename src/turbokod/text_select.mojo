@@ -1,12 +1,9 @@
-"""Mouse-drag text selection for the byte-per-cell Find panels.
+"""Mouse-drag text selection for the Find Results pane's rows.
 
-The Find-in-Project context panel (``project_find``) and the docked Find
-Results pane (``find_results_pane``) paint their text one screen cell per
-byte (ASCII-degrading: a non-ASCII byte renders as ``?``). That makes byte
-offsets line up exactly with screen columns, so a selection can be tracked
-in plain ``(key, byte)`` pairs without any codepoint/width math — unlike
-``TextLog`` (text_view.mojo), which soft-wraps and so needs the full
-``VisualLine`` machinery.
+A selection is tracked as ``(key, byte)`` pairs; a row's bytes map to
+screen columns through its ``RunCells`` (``PaneRow.run_cells``), since a
+byte is one column only for ASCII. Rows don't wrap, so none of
+``TextLog``'s (text_view.mojo) ``VisualLine`` machinery is needed.
 
 ``PaneTextSelect`` owns the selection + drag-gesture state. Each frame the
 panel calls ``begin_frame`` then ``add_row`` for every painted, selectable
@@ -14,9 +11,8 @@ row (stamping its on-screen geometry); afterwards it calls ``paint_overlay``
 to recolor the selected cells and routes mouse events through
 ``handle_mouse``. ``text()`` returns the selected substring for Cmd+C.
 
-``key`` is the row's stable identity — the source-line index for the
-context panel, the match index for the results pane — so the selection
-survives scrolling and re-paints. Both panels keep their visible rows
+``key`` is the row's stable identity, the match index, so the selection
+survives scrolling and re-paints. The pane keeps its visible rows
 contiguous in ``key`` order, so ``text()`` can stitch a multi-row span from
 the stamped rows alone (no separate backing-line list needed).
 """
@@ -43,7 +39,7 @@ struct PaneRow(ImplicitlyCopyable, Movable):
     column further right for every multi-byte glyph to its left, and a
     click resolved to a byte in the middle of a sequence.
     """
-    var key: Int          # stable row identity (source-line / match index)
+    var key: Int          # stable row identity (the match index)
     var text: String      # full underlying string (what Cmd+C copies)
     var y: Int            # screen row the text was painted on
     var text_x: Int       # screen x of byte ``byte_start``
