@@ -98,9 +98,10 @@ keeps the box from spanning the whole screen on a wide terminal."""
 struct StatusBar(Movable):
     var items: List[StatusItem]
     var tabs: List[StatusTab]
-    # When True, paint an at-a-glance "uncommitted changes" indicator at
-    # the far left of the bar. Set every frame by the host from its
-    # project-level git poll; the bar itself never computes it.
+    # When True, paint an at-a-glance "uncommitted changes" indicator in
+    # the git cluster after the F-key shortcuts, just after the branch.
+    # Set every frame by the host from its project-level git poll; the
+    # bar itself never computes it.
     var git_dirty: Bool
     # Branch HEAD is on, painted at the far left of the git cluster.
     # Set every frame by the host alongside ``git_dirty``; empty (not a
