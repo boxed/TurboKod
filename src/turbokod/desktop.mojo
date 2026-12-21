@@ -2729,7 +2729,7 @@ struct Desktop(Movable):
             ctrl_key("g"), MOD_CTRL, GIT_LOCAL_CHANGES, HKG_GIT, "Show diff viewer",
         )
         # Ctrl+Shift+R — open the changeset reviewer (R for Review). Ctrl+R
-        # is Run and Ctrl+R/Cmd+Shift+R are Replace / Replace-in-project, so
+        # is Run and Cmd+R / Cmd+Shift+R are Replace / Replace-in-project, so
         # Ctrl+Shift+R is the free R-chord; it sits in the Git group next to
         # the diff viewer. Registered uppercase-with-shift to match the
         # native menu's key-equivalent derivation (Shift kept as-is).
