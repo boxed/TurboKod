@@ -11227,7 +11227,7 @@ struct Desktop(Movable):
                         self.project.value(), find, replacement, opts,
                         Optional[List[String]](files^),
                     )
-                    self.windows.add(_summary_window(
+                    self.windows.add(_replace_summary_window(
                         find, replacement, summary[0], summary[1],
                     ))
                 except e:
@@ -21339,7 +21339,7 @@ def _rg_missing_window() -> Window:
     )
 
 
-def _summary_window(
+def _replace_summary_window(
     find: String, replace: String, files_changed: Int, total: Int,
 ) -> Window:
     var content = List[String]()

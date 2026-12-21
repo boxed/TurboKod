@@ -241,6 +241,43 @@ def test_tmux_keeps_a_trailing_semicolon() raises:
     _rm_rf(root)
 
 
+def test_tmux_reattaches_a_command_with_newlines() raises:
+    # a Claude prompt in paragraphs, sent from the phone: tmux listed the
+    # newlines as they were, which split the session's row, so the
+    # session was never found and its pane never came back
+    if not tmux_available():
+        print("SKIP: tmux is not installed")
+        return
+    assert_true(tmux_socket_path().startswith(_test_home()))
+    var root = _temp_path(String("_tmux_nl"))
+    _rm_rf(root)
+    _ensure_dir(root)
+    var d = Desktop()
+    d.config.terminal_tmux = True
+    d.open_project(root)
+    var canonical = d.project.value()
+    var command = String(": 'one\n\ntwo\tthree \\n \\\\ \\x four'")
+    d._open_terminal_pane(command)
+    d._open_terminal_pane(String("echo tk-after"))
+    assert_equal(_tmux_sessions_settle(d, canonical, 2), 2)
+    var name = d.terminal_panes[0].tmux_session
+    d.close_project()
+    d.open_project(root)
+    assert_equal(len(d.terminal_panes), 2)
+    assert_equal(d.terminal_panes[0].tmux_session, name)
+    assert_equal(d.terminal_panes[0].startup_command, command)
+    assert_equal(d.terminal_panes[1].startup_command, String("echo tk-after"))
+    d.close_project()
+    var kill = List[String]()
+    kill.append(tmux_binary())
+    kill.append(String("-S"))
+    kill.append(tmux_socket_path())
+    kill.append(String("kill-server"))
+    _ = capture_command(kill)
+    d.shutdown()
+    _rm_rf(root)
+
+
 def _tmux(var words: List[String]) raises -> String:
     var argv = List[String]()
     argv.append(tmux_binary())

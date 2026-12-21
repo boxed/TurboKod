@@ -496,9 +496,9 @@ def _list_sessions() -> List[_SessionRow]:
     var argv = _base_argv(tmux, socket)
     _cmd(argv, [
         String("list-sessions"), String("-F"),
-        String("#{session_name}\t#{session_created}\t#{") + _OPT_PROJECT
-        + String("}\t#{") + _OPT_CMD + String("}\t#{") + _OPT_RUN
-        + String("}\t#{") + _OPT_TESTS + String("}\t#{") + _OPT_DOCK
+        String("#{session_name}\t#{session_created}\t") + _escaped(_OPT_PROJECT)
+        + String("\t") + _escaped(_OPT_CMD) + String("\t") + _escaped(_OPT_RUN)
+        + String("\t#{") + _OPT_TESTS + String("}\t#{") + _OPT_DOCK
         + String("}\t#{") + _OPT_AUTOHIDE + String("}"),
     ])
     var res: String
@@ -524,12 +524,53 @@ def _list_sessions() -> List[_SessionRow]:
         out.append(_SessionRow(
             name, created,
             TmuxSessionInfo(
-                name, String(fields[2]), String(fields[3]), String(fields[4]),
+                name, _unescape(String(fields[2])),
+                _unescape(String(fields[3])), _unescape(String(fields[4])),
                 String(fields[5]) == String("1"),
                 String(fields[6]), String(fields[7]),
             ),
         ))
     stable_sort(out, _row_less)
+    return out^
+
+
+def _escaped(option: String) -> String:
+    """``#{option}`` in a ``-F`` format, with tmux escaping ``\\``,
+    newline and tab as ``\\\\``, ``\\n`` and ``\\t`` (``_unescape`` undoes
+    it). tmux prints a newline or a tab in a value as it is, so a startup
+    command with either — a Claude prompt in paragraphs, sent from the
+    phone — split its session's row, and the session was never
+    re-attached. The ``s/`` patterns hold a literal newline and tab."""
+    return (
+        String("#{s/\t/\\\\t/:#{s/\n/\\\\n/:#{s/\\\\/\\\\\\\\/:") + option
+        + String("}}}")
+    )
+
+
+def _unescape(s: String) -> String:
+    """Undo ``_escaped``."""
+    var b = s.as_bytes()
+    var n = len(b)
+    var out = String()
+    var start = 0
+    var i = 0
+    while i + 1 < n:
+        var c = b[i + 1]
+        if b[i] != 0x5C or (c != 0x6E and c != 0x74 and c != 0x5C):
+            i += 1
+            continue
+        out += String(s[byte=start:i])
+        if c == 0x6E:
+            out += String("\n")
+        elif c == 0x74:
+            out += String("\t")
+        else:
+            out += String("\\")
+        i += 2
+        start = i
+    if start == 0:
+        return s
+    out += String(s[byte=start:n])
     return out^
 
 
