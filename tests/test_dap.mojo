@@ -1447,8 +1447,8 @@ def test_debug_pane_long_output_line_soft_wraps() raises:
 
 def test_debug_pane_drag_selects_output_text() raises:
     """Dragging across output text marks a selection — verified
-    through ``selected_text``. A press without a drag clears the
-    selection (no zero-width selection on a plain click)."""
+    through ``selected_text``. (A press without a drag is
+    ``test_debug_pane_plain_click_selects_nothing``.)"""
     var pane = DebugPane()
     pane.visible = True
     pane.set_mode(PANE_MODE_RUN)
@@ -1467,7 +1467,7 @@ def test_debug_pane_drag_selects_output_text() raises:
             break
     assert_true(hy >= 0)
     # Press at 'h', drag to one cell past 'd' (cell 11 -> selecting
-    # the entire word).
+    # the whole line).
     _ = pane.handle_mouse(
         Event.mouse_event(Point(hx, hy), MOUSE_BUTTON_LEFT, True, False),
         panel,
