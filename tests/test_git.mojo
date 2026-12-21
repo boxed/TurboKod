@@ -4025,7 +4025,7 @@ def test_autostash_pull_output_is_routine() raises:
     )))
 
 
-def test_local_changes_shift_m_on_current_branch_is_a_noop() raises:
+def test_local_changes_shift_m_on_current_branch_is_refused() raises:
     """Merging the checked-out branch into itself is meaningless, so it
     flashes instead of spawning git."""
     var lc = _local_changes_with_branches()
