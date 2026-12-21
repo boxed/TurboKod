@@ -8,7 +8,9 @@ from turbokod.events import (
     KEY_RIGHT, KEY_TAB, KEY_UP, MOD_CTRL, MOD_NONE, MOD_SHIFT, Event,
 )
 from turbokod.diff import MergeRegion, diff3_merge, diff3_regions
-from turbokod.merge_view import CHOICE_BOTH, CHOICE_DISK, CHOICE_EDIT, CHOICE_LOCAL, MergeView
+from turbokod.merge_view import (
+    CHOICE_BOTH, CHOICE_DISK, CHOICE_EDIT, CHOICE_LOCAL, CHOICE_NONE, MergeView,
+)
 
 
 def _l(*items: String) -> List[String]:
@@ -201,7 +203,7 @@ def test_escape_cancels_and_other_events_stay_in_the_view() raises:
     var paste = Event.key_event(UInt32(ord("d")))
     paste.kind = EVENT_PASTE
     assert_true(mv.handle_key(paste))
-    assert_equal(mv.states[0].choice, 0)
+    assert_equal(mv.states[0].choice, CHOICE_NONE)
     assert_true(mv.handle_key(Event.key_event(UInt32(ord("q")))))
     _press(mv, KEY_ESC)
     assert_true(mv.cancelled)
