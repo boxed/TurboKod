@@ -10,8 +10,8 @@ from turbokod.lsp_dispatch import TextEditEntry
 from support import setup_test_env
 
 
-def _edit(sl: Int, sc: Int, el: Int, ec: Int, text: String) -> TextEditEntry:
-    return TextEditEntry(sl, sc, el, ec, text)
+def _edit(start_line: Int, start_char: Int, end_line: Int, end_char: Int, text: String) -> TextEditEntry:
+    return TextEditEntry(start_line, start_char, end_line, end_char, text)
 
 
 def test_inserts_at_the_same_place_keep_their_order() raises:
@@ -276,21 +276,21 @@ def test_a_big_edit_lands_as_the_same_text_however_it_is_split() raises:
         var before = _random_text(seed)
         var ed = Editor(before)
         var n = ed.buffer.line_count()
-        var sl = _rand(seed, n)
-        var el = sl + _rand(seed, n - sl)
-        var sc = _rand(seed, ed.buffer.line_length(sl) + 1)
-        var ec = _rand(seed, ed.buffer.line_length(el) + 1)
-        if sl == el and ec < sc:
-            ec = sc
+        var start_line = _rand(seed, n)
+        var end_line = start_line + _rand(seed, n - start_line)
+        var start_char = _rand(seed, ed.buffer.line_length(start_line) + 1)
+        var end_char = _rand(seed, ed.buffer.line_length(end_line) + 1)
+        if start_line == end_line and end_char < start_char:
+            end_char = start_char
         var text = _random_text(seed)
-        var want = String(before[byte=0:_offset(before, sl, sc)]) + text \
-            + String(before[byte=_offset(before, el, ec):])
+        var want = String(before[byte=0:_offset(before, start_line, start_char)]) + text \
+            + String(before[byte=_offset(before, end_line, end_char):])
         var edits = List[TextEditEntry]()
-        if el == n - 1 and ec == ed.buffer.line_length(el) and _rand(seed, 2) == 0:
+        if end_line == n - 1 and end_char == ed.buffer.line_length(end_line) and _rand(seed, 2) == 0:
             # how servers say "to the end": the line past the last
-            edits.append(_edit(sl, sc, n, 0, text))
+            edits.append(_edit(start_line, start_char, n, 0, text))
         else:
-            edits.append(_edit(sl, sc, el, ec, text))
+            edits.append(_edit(start_line, start_char, end_line, end_char, text))
         _ = ed.apply_text_edits(edits^)
         assert_equal(ed.text_snapshot(), want)
 
