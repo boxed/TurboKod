@@ -2420,9 +2420,10 @@ def test_git_status_poll_leaves_the_index_alone() raises:
 
     ``git status`` normally refreshes the index as a side effect of
     stat'ing the worktree and writes it back — which takes
-    ``.git/index.lock``. The desktop runs ``fetch_git_status`` every 2 s
-    for the status-bar dirty flag and the Local Changes modal once a
-    second, so a few times a minute *per open window* we were competing
+    ``.git/index.lock``. The desktop runs ``git status`` every 2 s for
+    the status-bar dirty flag (``GitStatusPoller``) and the Local Changes
+    view once a second (``git_status_argv``), so a few times a minute
+    *per open window* we were competing
     for that lock with whatever else the user has running in the repo (a
     shell, an agent, a hook), which fails with "Unable to create
     '.../index.lock': File exists". ``git_argv`` passes
