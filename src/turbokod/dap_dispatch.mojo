@@ -1366,7 +1366,8 @@ struct DapManager(Copyable, Movable):
             return False
         var args = json_object()
         args.put(String("text"), json_str(text))
-        # Columns are 1-based on the wire (we never send columnsStartAt1).
+        # Sent 1-based, as lines are (see ``toggle_breakpoint``), although
+        # ``initialize`` says ``columnsStartAt1=false``.
         args.put(String("column"), json_int(column + 1))
         if frame_id != 0:
             args.put(String("frameId"), json_int(frame_id))
