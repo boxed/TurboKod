@@ -11257,9 +11257,10 @@ final class HostScrollBar: HostItemBase {
     }
 }
 
-/// A framework scroll bar in the Mac OS 9 look: a Platinum scroll bar a
-/// cell wide — arrow boxes the size of the end cells, a sunken track and a
-/// lavender thumb exactly where the core hit-tests it.
+/// A framework scroll bar in the Mac OS 9 look: a Platinum scroll bar two
+/// cells thick (`Canvas.scroll_bar_cells`) — arrow boxes the size of the
+/// end cells, a sunken track and a lavender thumb exactly where the core
+/// hit-tests it.
 final class PlatinumHostScrollBar: HostItemBase {
     private var horizontal = false
     private var knob: (CGFloat, CGFloat) = (0, 0)
