@@ -14010,7 +14010,7 @@ struct Desktop(Movable):
         # Interactive console submit: the user pressed Enter on the
         # ``>>>`` line. Echo the expression and fire an ``evaluate``
         # against the current frame; the result lands later via
-        # ``_fold_watch_results`` (routed to the output log by context).
+        # ``_drain_evaluations`` (routed to the output log by context).
         var repl_expr = self.debug_pane.consume_repl_submit()
         if len(repl_expr.as_bytes()) > 0:
             self._submit_repl_eval(repl_expr^)
@@ -14140,7 +14140,7 @@ struct Desktop(Movable):
                 self._rebuild_pane_inspect(vars^)
         # Drain evaluate responses (watches). May arrive in batches.
         if self.dap.has_evaluations():
-            self._fold_watch_results()
+            self._drain_evaluations()
         # Output events get appended to the pane log.
         var outs = self.dap.take_outputs()
         for k in range(len(outs)):
@@ -15149,7 +15149,7 @@ struct Desktop(Movable):
         ``evaluate`` against the current frame with the ``"repl"``
         context (so the adapter allows the same side-effecting
         expressions a real REPL would). The result is appended later by
-        ``_fold_watch_results`` once the adapter answers."""
+        ``_drain_evaluations`` once the adapter answers."""
         self.debug_pane.append_output(String(">>> ") + expr, .console)
         if not self.dap.is_stopped():
             self.debug_pane.append_output(
@@ -15167,7 +15167,7 @@ struct Desktop(Movable):
     def _refresh_watches(mut self):
         """Fire ``evaluate`` for every watch expression against the
         current frame. Results land asynchronously and are folded back
-        in via ``_fold_watch_results``."""
+        in via ``_drain_evaluations``."""
         if not self.dap.is_stopped():
             return
         for k in range(len(self._dap_watch_exprs)):
@@ -15177,7 +15177,7 @@ struct Desktop(Movable):
                 String("watch"),
             )
 
-    def _fold_watch_results(mut self):
+    def _drain_evaluations(mut self):
         """Drain DAP evaluate responses, splice them into the parallel
         ``_dap_watch_values`` list, and rebuild the pane so the new
         values show up. Watch results identify themselves by the

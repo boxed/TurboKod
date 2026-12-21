@@ -560,7 +560,7 @@ struct DapManager(Copyable, Movable):
     # Independent test-evaluate channel — used by the condition-error
     # dialog to validate an edited BP condition against the live frame
     # before committing it. Kept separate from the watch/REPL evaluate
-    # channel because ``_fold_watch_results`` silently drops anything
+    # channel because ``_drain_evaluations`` silently drops anything
     # that isn't a known watch expression — sending a one-shot test
     # eval on that channel would lose the response. Same shape (in-flight
     # seq + expression list, then drained results), with an extra
