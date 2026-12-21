@@ -10286,7 +10286,7 @@ struct Desktop(Movable):
         self._maybe_open_git_gutter_menu()
         # Same idea for the diagnostic menu — Alt+Enter on a diagnostic
         # stamps a pending request, but it only got drained from
-        # ``_handle_mouse`` (right-click path) before. Without this call
+        # ``handle_event``'s mouse path (right-click) before. Without this call
         # the menu would never open from the keyboard.
         self._maybe_open_diagnostic_menu()
         # And the symbol-actions context menu — Alt+Enter on a plain
