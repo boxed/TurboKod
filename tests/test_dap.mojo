@@ -1667,7 +1667,7 @@ def test_debug_pane_plain_click_clears_selection() raises:
     assert_equal(pane.selected_text(), String(""))
 
 
-def test_targets_dialog_edit_and_submit() raises:
+def test_project_settings_targets_name_field() raises:
     """Project Settings Targets section: open with two targets, type into
     the Name field — ``targets_value`` reflects the edit, raises
     ``targets_dirty``, and keeps the active marker on the original row."""
@@ -1695,7 +1695,7 @@ def test_targets_dialog_edit_and_submit() raises:
     assert_true(ps.targets_dirty)
 
 
-def test_targets_dialog_env_field() raises:
+def test_project_settings_targets_env_field() raises:
     """The Environment field loads the target's ``env`` as a semicolon
     line, and editing it commits back as a split list."""
     var src = ProjectTargets()
@@ -1715,7 +1715,7 @@ def test_targets_dialog_env_field() raises:
     assert_true(ps.targets_dirty)
 
 
-def test_targets_dialog_add_and_remove() raises:
+def test_project_settings_targets_add_and_remove() raises:
     """Add then remove a target in the Targets section returns to the
     original list. Persist-on-change: the add raises ``targets_dirty``
     (the host writes targets.json on the next paint — there's no Save
@@ -1738,7 +1738,7 @@ def test_targets_dialog_add_and_remove() raises:
     assert_equal(ps.targets.targets[0].name, String("only"))
 
 
-def test_targets_dialog_debug_language_choice() raises:
+def test_project_settings_targets_debug_language_choice() raises:
     """The Debug language choice lists ``(none)`` first and stores the
     picked language id (``""`` for none) on the selected target."""
     var src = ProjectTargets()
