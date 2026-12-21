@@ -1996,12 +1996,12 @@ def tk_desktop_status_layout(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     for i in range(len(sb._tab_hits)):
         ref t = sb._tab_hits[i]
         var r = json_array()
-        r.append(json_int(t.a_x))
-        r.append(json_int(t.b_x))
+        r.append(json_int(t.start_x))
+        r.append(json_int(t.end_x))
         r.append(json_bool(t.index == sb.active_tab))
         targets.append(r)
-    var git = _json_span(sb._git_a_x, sb._git_b_x)
-    var msg = _json_span(sb._msg_a_x, sb._msg_b_x)
+    var git = _json_span(sb._git_start_x, sb._git_end_x)
+    var msg = _json_span(sb._message_start_x, sb._message_end_x)
     var o = json_object()
     o.put(String("git"), git)
     o.put(String("message"), msg)

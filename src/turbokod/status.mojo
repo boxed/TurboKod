@@ -76,10 +76,10 @@ struct StatusTab(ImplicitlyCopyable, Movable):
 struct _TabHit(ImplicitlyCopyable, Movable):
     """Cached hit-rect for one painted tab, captured during ``paint``
     so a subsequent click can route to the right tab without us
-    re-deriving the layout. ``a_x`` / ``b_x`` are the inclusive /
+    re-deriving the layout. ``start_x`` / ``end_x`` are the inclusive /
     exclusive column bounds of the tab's painted glyphs."""
-    var a_x: Int
-    var b_x: Int
+    var start_x: Int
+    var end_x: Int
     var index: Int
 
 
@@ -141,14 +141,14 @@ struct StatusBar(Movable):
     var _tab_hits: List[_TabHit] # captured by ``paint`` for ``hit_test``
     # Painted bounds of the right-aligned message — captured by ``paint``
     # so a subsequent click can hit-test it without recomputing layout.
-    # Inclusive ``a_x`` / exclusive ``b_x`` column bounds.
-    var _msg_a_x: Int
-    var _msg_b_x: Int
+    # Inclusive ``start_x`` / exclusive ``end_x`` column bounds.
+    var _message_start_x: Int
+    var _message_end_x: Int
     # Painted bounds of the git uncommitted/unpushed indicator cluster —
     # captured by ``paint`` so a click on it can open the git view.
-    # ``a_x >= b_x`` ⇒ nothing painted (clean repo), so no hit target.
-    var _git_a_x: Int
-    var _git_b_x: Int
+    # ``start_x >= end_x`` ⇒ nothing painted (clean repo), so no hit target.
+    var _git_start_x: Int
+    var _git_end_x: Int
 
     def __init__(out self):
         self.items = List[StatusItem]()
@@ -167,10 +167,10 @@ struct StatusBar(Movable):
         self._hover_since_ms = -1
         self._hover_y = 0
         self._tab_hits = List[_TabHit]()
-        self._msg_a_x = 0
-        self._msg_b_x = 0
-        self._git_a_x = 0
-        self._git_b_x = 0
+        self._message_start_x = 0
+        self._message_end_x = 0
+        self._git_start_x = 0
+        self._git_end_x = 0
 
     def add(mut self, var key: String, var desc: String):
         self.items.append(StatusItem(key^, desc^))
@@ -259,10 +259,10 @@ struct StatusBar(Movable):
         # commit — no need to open the git/review features. The dot is
         # painted only when dirty; a clean tree shows just the branch.
         # Capture the cluster's left edge so a click anywhere on the
-        # indicator(s) can open the git view; ``_git_b_x`` advances with
-        # each painted indicator. Nothing painted ⇒ a_x == b_x ⇒ no hit
+        # indicator(s) can open the git view; ``_git_end_x`` advances with
+        # each painted indicator. Nothing painted ⇒ start_x == end_x ⇒ no hit
         # target (no project, or not a repo).
-        self._git_a_x = x
+        self._git_start_x = x
         # Branch name leads the cluster: "which branch am I on" is the
         # question that frames the other two indicators, so it reads
         # left-to-right as "on <branch>, dirty, N to push". Blue to set
@@ -291,8 +291,8 @@ struct StatusBar(Movable):
             x += display_columns(ulbl) + 2
         # End of the cluster (exclusive). The trailing ``+ 2`` gap above is
         # included so the whole painted span — not just the last glyph — is
-        # clickable; harmless when empty since a_x == b_x then.
-        self._git_b_x = x
+        # clickable; harmless when empty since start_x == end_x then.
+        self._git_end_x = x
         # Target tabs: painted in the gap between F-key shortcuts and
         # the right-aligned status message. The active tab is
         # reverse-video so the user can see at a glance which target
@@ -338,8 +338,8 @@ struct StatusBar(Movable):
         # caller flagged ``message_spinner``, prepend an animated braille
         # glyph (and a separating space) inside the same painted rect so
         # the click target naturally covers the spinner too.
-        self._msg_a_x = 0
-        self._msg_b_x = 0
+        self._message_start_x = 0
+        self._message_end_x = 0
         if len(self.message.as_bytes()) > 0:
             var rendered = self.message
             if self.message_spinner:
@@ -349,8 +349,8 @@ struct StatusBar(Movable):
             if mx < x + 1:
                 return
             _ = painter.put_text(canvas, Point(mx, y), rendered, self.message_attr)
-            self._msg_a_x = mx
-            self._msg_b_x = mx + msg_w
+            self._message_start_x = mx
+            self._message_end_x = mx + msg_w
 
     def update_hover(mut self, pos: Point, container_bounds: Rect):
         """Track whether the cursor is currently resting on the
@@ -365,9 +365,9 @@ struct StatusBar(Movable):
         like "Saved foo.py" that have nothing extra to say.
         """
         if pos.y != container_bounds.b.y - 1 \
-                or self._msg_a_x >= self._msg_b_x \
-                or pos.x < self._msg_a_x \
-                or pos.x >= self._msg_b_x \
+                or self._message_start_x >= self._message_end_x \
+                or pos.x < self._message_start_x \
+                or pos.x >= self._message_end_x \
                 or len(self.message_tooltip.as_bytes()) == 0:
             self._hover_since_ms = -1
             return
@@ -409,7 +409,7 @@ struct StatusBar(Movable):
         # visually points at the spinner rather than dangling left.
         # Right-aligned with the message, just above the hovered cell.
         var r = anchored_menu_rect(
-            self._msg_b_x - w, self._hover_y, w, h, container_bounds, True,
+            self._message_end_x - w, self._hover_y, w, h, container_bounds, True,
         )
         paint_tooltip_popup(canvas, r, self.message_tooltip)
 
@@ -422,20 +422,20 @@ struct StatusBar(Movable):
             return False
         if pos.y != container_bounds.b.y - 1:
             return False
-        if self._msg_a_x >= self._msg_b_x:
+        if self._message_start_x >= self._message_end_x:
             return False
-        return self._msg_a_x <= pos.x and pos.x < self._msg_b_x
+        return self._message_start_x <= pos.x and pos.x < self._message_end_x
 
     def hit_test_git(self, pos: Point, container_bounds: Rect) -> Bool:
         """True if ``pos`` lands on the branch / uncommitted / unpushed
         indicator cluster — the host opens the git view on such a click.
         False when nothing was painted (no project, or not a repo ⇒
-        ``_git_a_x == _git_b_x``)."""
+        ``_git_start_x == _git_end_x``)."""
         if pos.y != container_bounds.b.y - 1:
             return False
-        if self._git_a_x >= self._git_b_x:
+        if self._git_start_x >= self._git_end_x:
             return False
-        return self._git_a_x <= pos.x and pos.x < self._git_b_x
+        return self._git_start_x <= pos.x and pos.x < self._git_end_x
 
     def hit_test_tab(self, pos: Point, container_bounds: Rect) -> Int:
         """Return the index of the tab clicked at ``pos``, or -1 if no
@@ -446,7 +446,7 @@ struct StatusBar(Movable):
             return -1
         for i in range(len(self._tab_hits)):
             var h = self._tab_hits[i]
-            if h.a_x <= pos.x and pos.x < h.b_x:
+            if h.start_x <= pos.x and pos.x < h.end_x:
                 return h.index
         return -1
 

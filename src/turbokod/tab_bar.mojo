@@ -47,8 +47,8 @@ struct TabBarItem(ImplicitlyCopyable, Movable):
 
 @fieldwise_init
 struct _TabHit(ImplicitlyCopyable, Movable):
-    var a_x: Int
-    var b_x: Int
+    var start_x: Int
+    var end_x: Int
     var index: Int
 
 
@@ -208,7 +208,7 @@ struct TabBar(Movable):
             return -1
         for i in range(len(self._hits)):
             var h = self._hits[i]
-            if h.a_x <= pos.x and pos.x < h.b_x:
+            if h.start_x <= pos.x and pos.x < h.end_x:
                 return h.index
         return -1
 
