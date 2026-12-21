@@ -1722,7 +1722,8 @@ def _native_dialog_json(ref d: Desktop) -> String:
 def tk_desktop_native_dialog(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     """Describe the dialog the host should show as a native sheet (the
     macOS-style UI), as UTF-8 JSON with a ``kind`` of ``confirm`` /
-    ``prompt`` / ``save_as``. Returns the byte length: 0 when no such
+    ``color`` / ``choice`` / ``prompt`` / ``save_as``. Returns the byte
+    length: 0 when no such
     dialog is up, and a length larger than ``cap`` (nothing written) when
     the buffer is too small, so the host can grow it and retry."""
     if h == 0:
