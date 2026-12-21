@@ -824,7 +824,7 @@ def test_git_view_shows_the_hooks_tests() raises:
     assert_equal(lc.op_tests.report.failed(), 1)
     assert_equal(lc.op_tests.report.path, String(""))
     lc._open_output_overlay(String("pytest....Failed\n"))
-    assert_true(lc._output_tests)
+    assert_true(lc._output_shows_tests)
     # A native git window shows the same page over its content.
     assert_equal(lc.native_tests(), 2)
     assert_true(lc.native_tests_available())
@@ -836,12 +836,12 @@ def test_git_view_shows_the_hooks_tests() raises:
     lc._paint_op_tests(canvas, screen, False)
     assert_true(_row(canvas, 1).find(String("git commit — tests failed · 2/4")).or_else(-1) >= 0)
     _ = lc._handle_overlay_key(_key_event(KEY_TAB))
-    assert_false(lc._output_tests)
+    assert_false(lc._output_shows_tests)
     # Git's output: the native window's alert, with a way back.
     assert_equal(lc.native_tests(), 0)
     assert_true(lc.native_tests_available())
     _ = lc._handle_overlay_key(_key_event(KEY_TAB))
-    assert_true(lc._output_tests)
+    assert_true(lc._output_shows_tests)
     # The failure is selected; Enter opens it at its line.
     assert_equal(lc.op_tests.selected, 1)
     _ = lc._handle_overlay_key(_key_event(KEY_ENTER))

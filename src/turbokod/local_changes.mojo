@@ -1715,7 +1715,7 @@ struct LocalChanges(Movable):
     var op_tests: TestResultsView
     var _op_tests_source: String   # the report file it was copied from
     var _op_tests_version: Int     # that report's version when copied
-    var _output_tests: Bool        # the output overlay shows ``op_tests``
+    var _output_shows_tests: Bool        # the output overlay shows ``op_tests``
     # Banner shown at the top when git failed entirely. Empty means
     # "render normally" (per-panel placeholders take over inside each
     # section if its data list is empty).
@@ -1937,7 +1937,7 @@ struct LocalChanges(Movable):
         self.op_tests = TestResultsView()
         self._op_tests_source = String("")
         self._op_tests_version = -1
-        self._output_tests = False
+        self._output_shows_tests = False
         self.status_message = String("")
         self.overlay = _OVERLAY_NONE
         self.overlay_input = TextField()
@@ -2878,7 +2878,7 @@ struct LocalChanges(Movable):
             # spinner over output pre-commit won't print until it's done.
             self._paint_op_tests(canvas, bounds, True)
         else:
-            if not (self.overlay == _OVERLAY_OUTPUT and self._output_tests):
+            if not (self.overlay == _OVERLAY_OUTPUT and self._output_shows_tests):
                 self.op_tests.hide()
             self.git_runner.paint(canvas, bounds)
 
@@ -2976,7 +2976,7 @@ struct LocalChanges(Movable):
         ``_OVERLAY_OUTPUT`` is the exception — a git log needs room, so it
         gets the whole modal area and its own scrollback rather than a
         centered box."""
-        if self.overlay == _OVERLAY_OUTPUT and self._output_tests:
+        if self.overlay == _OVERLAY_OUTPUT and self._output_shows_tests:
             self._paint_op_tests(canvas, container_bounds, False)
             return
         if self.overlay == _OVERLAY_OUTPUT:
@@ -4879,8 +4879,8 @@ struct LocalChanges(Movable):
         Opened for anything that isn't the routine success: a deploy log a
         remote streamed back, a talkative hook, or a failure. The bottom
         is where the answer is, so that's where we start. When the op's
-        hooks ran tests, their results come first (``_output_tests``)."""
-        self._output_tests = self.op_tests.report.reporting()
+        hooks ran tests, their results come first (``_output_shows_tests``)."""
+        self._output_shows_tests = self.op_tests.report.reporting()
         self.overlay = _OVERLAY_OUTPUT
         self.overlay_input = TextField()
         self.overlay_message = String("")
@@ -5879,9 +5879,9 @@ struct LocalChanges(Movable):
         if self.overlay == _OVERLAY_OUTPUT:
             # Tab flips between the hooks' test results and git's output.
             if k == KEY_TAB and self.op_tests.report.reporting():
-                self._output_tests = not self._output_tests
+                self._output_shows_tests = not self._output_shows_tests
                 return True
-            if self._output_tests:
+            if self._output_shows_tests:
                 if k == KEY_ESC:
                     self._close_overlay()
                     return True
@@ -6375,7 +6375,7 @@ struct LocalChanges(Movable):
             return 0
         if self.git_runner.is_active():
             return 1
-        if self.overlay == _OVERLAY_OUTPUT and self._output_tests:
+        if self.overlay == _OVERLAY_OUTPUT and self._output_shows_tests:
             return 2
         return 0
 
@@ -6468,7 +6468,7 @@ struct LocalChanges(Movable):
         # ends a push with "create a pull request by visiting <url>" is
         # exactly the case the log is promoted full-screen for. Anything
         # that isn't a link stays swallowed like the rest of the modals.
-        if self.overlay == _OVERLAY_OUTPUT and self._output_tests:
+        if self.overlay == _OVERLAY_OUTPUT and self._output_shows_tests:
             var rect = self._output_overlay_rect(container_bounds)
             if self.op_tests.handle_mouse(event, rect.contains(event.pos)):
                 self._open_op_test_link()
