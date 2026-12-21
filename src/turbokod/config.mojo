@@ -527,10 +527,11 @@ struct ConfigLoad(Copyable, Movable):
     var persistable: Bool
 
 
-def _on_load_failed(path: String) -> ConfigLoad:
-    """An existing config file couldn't be read/parsed. Move it aside and
+def _on_parse_failed(path: String) -> ConfigLoad:
+    """An existing config file was read but doesn't parse. Move it aside and
     return defaults that are persistable only if we got the file out of the
-    way — otherwise refuse to overwrite it on the next save."""
+    way — otherwise refuse to overwrite it on the next save. (A file that
+    can't be read never comes here: ``load_config`` leaves it in place.)"""
     var moved = move_aside(path)
     return ConfigLoad(TurbokodConfig(), moved)
 
@@ -813,7 +814,7 @@ def load_config() -> ConfigLoad:
         # It was read but doesn't parse. Log, move it aside, and return
         # defaults that won't clobber the original (see ConfigLoad).
         print("config: load_config:", String(e))
-        return _on_load_failed(path)
+        return _on_parse_failed(path)
 
 
 def _config_to_json(config: TurbokodConfig) -> JsonValue:
