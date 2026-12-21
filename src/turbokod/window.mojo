@@ -1615,15 +1615,18 @@ struct Window(Copyable, Movable):
     var is_maximized: Bool
     var _restore_rect: Rect
     var frameless: Bool
-    """Tabbed layout (macOS-style UI): no border, title, shadow or
-    scroll bars — the content fills ``rect`` and the host's tab strip
-    carries the title and dirty state. Set by ``WindowManager.tabbed``."""
+    """Tabbed layout: no border, title or shadow — the content fills
+    ``rect`` less ``scroll_gutter``, a tab strip (the host's, or the
+    in-grid tab bar in the Turbo Vision look) carries the title and
+    dirty state, and only a ``grid_bar`` window paints a scroll bar. Set
+    by ``WindowManager.tabbed``."""
     var _tab_maximized: Bool
     """Entering the tabbed layout maximized this window, so leaving it
     restores the window's previous rect."""
     var scroll_gutter: Int
     """Columns at the right of a frameless window kept out of its
-    content, for the host's scroll bar (the Mac OS 9 look)."""
+    content, for a scroll bar: the host's in the Mac OS 9 look (2), the
+    window's own ``grid_bar`` one in the Turbo Vision look (1)."""
     var grid_bar: Bool
     """A frameless editor paints its own vertical scroll bar in the
     gutter's last column (the native app's Turbo Vision look), rather
@@ -2258,12 +2261,14 @@ struct WindowManager(Movable):
     # window's index, left for the host to save or ask about (``-1``: none).
     var close_requested_index: Int
     var tabbed: Bool
-    """Tabbed layout (macOS-style UI, Mac OS 9 look): every window is
-    frameless and fills the workspace; only the focused one paints.
+    """Tabbed layout (``Desktop.host_tabs()`` or ``tv_frame()``: the
+    native app's macOS-style, Mac OS 9 and Turbo Vision looks): every
+    window is frameless and fills the workspace; only the focused one
+    paints.
     ``fit_into`` applies it, and undoes it when it's switched off."""
     var scroll_gutter: Int
-    """Columns each tabbed window keeps clear at its right for the host's
-    scroll bar."""
+    """Columns each tabbed window keeps clear at its right for a scroll
+    bar (see ``Window.scroll_gutter``)."""
     var grid_bar: Bool
     """Tabbed windows paint their own scroll bar in the gutter (see
     ``Window.grid_bar``)."""
