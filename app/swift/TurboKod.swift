@@ -84,13 +84,13 @@ let VECTOR_FONT_DEFAULT_SIZE = 13
 // Active cell font (Settings ▸ Font). Defaults to the bundled bitmap font;
 // `applyCellFont` swaps in a system monospace family and/or point size and
 // recomputes the cell metrics — every CellView reads these globals per draw,
-// so the whole grid reflows on the next frame. `cellFontIsBitmap` gates the
+// so the whole grid reflows on the next frame. `cellFontIsPixelExact` gates the
 // no-antialias path: bitmap glyphs at their pixel-exact size must render
 // crisp, everything else must not. `cellFontIsAdaptive` marks the default
 // bundled font, whose pixel-exact sizes depend on the screen's backing
 // scale — see `cellFontRendersCrisp`.
 var cellFont = loadCellFont()
-var cellFontIsBitmap = true
+var cellFontIsPixelExact = true
 var cellFontIsAdaptive = true
 // A proportional cell font (Chicago): each glyph is centered in its cell,
 // and one wider than the cell is squeezed to fit rather than run into its
@@ -110,12 +110,12 @@ func bundledFontCrisp(px: Int) -> Bool {
 
 /// Whether cells should render without antialiasing on a screen with
 /// `backingScale`. The default bundled font follows `bundledFontCrisp`;
-/// every other font follows `cellFontIsBitmap`.
+/// every other font follows `cellFontIsPixelExact`.
 func cellFontRendersCrisp(backingScale: CGFloat) -> Bool {
     if cellFontIsAdaptive {
         return bundledFontCrisp(px: Int((CGFloat(cellFontEffectiveSize) * backingScale).rounded()))
     }
-    return cellFontIsBitmap
+    return cellFontIsPixelExact
 }
 
 // Per-codepoint "does the cell font actually have a glyph for this?" cache.
@@ -445,7 +445,7 @@ private func applyBundledCellFont(_ size: CGFloat) {
     cellFontAdvanceCache.removeAll()
     cellFontEffectiveSize = Int(eff.rounded())
     cellFontIdealSize = BITMAP_FONT_DEFAULT_SIZE
-    cellFontIsBitmap = bundledFontCrisp(px: cellFontEffectiveSize)
+    cellFontIsPixelExact = bundledFontCrisp(px: cellFontEffectiveSize)
     cellFontIsAdaptive = true
     cellFontIsProportional = false
     cellFontBaselineShift = 0
@@ -477,7 +477,7 @@ func applyCellFont(_ name: String, size: CGFloat = 0) {
         cellFontEffectiveSize = Int(eff.rounded())
         cellFontIdealSize = CHICAGO_FONT_DEFAULT_SIZE
         // Silom's outlines sit on whole pixels at multiples of 12pt.
-        cellFontIsBitmap = cellFontEffectiveSize % CHICAGO_FONT_DEFAULT_SIZE == 0
+        cellFontIsPixelExact = cellFontEffectiveSize % CHICAGO_FONT_DEFAULT_SIZE == 0
         // The width of its digits and most letters (8 at 12pt); the line
         // rounded up to a whole point (16 at 12pt).
         CELL_W = max(1, ceil(("0" as NSString).size(withAttributes: [.font: f]).width))
@@ -505,7 +505,7 @@ func applyCellFont(_ name: String, size: CGFloat = 0) {
     cellFontIdealSize = bitmapStrikePPEM(f)
     // A font with embedded bitmap strikes renders crisp (no AA) at exactly
     // its strike size — same rule as the bundled bitmap font.
-    cellFontIsBitmap = cellFontIdealSize > 0
+    cellFontIsPixelExact = cellFontIdealSize > 0
         && cellFontEffectiveSize == cellFontIdealSize
     // Cell metrics: a monospace glyph advance for the width, the font's
     // line height for the cell height — same numbers a terminal emulator
