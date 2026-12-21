@@ -64,7 +64,7 @@ from turbokod.config import (
     LanguageServerOverride, MIN_FONT_SIZE, OnSaveAction, TurbokodConfig
 )
 from turbokod.dropdown import Dropdown
-from turbokod.settings import Settings
+from turbokod.settings import SECTION_LANGUAGES, Settings
 from turbokod.json import encode_json
 from turbokod.ui_tree import UINode, ui_to_json
 from turbokod.events import (
@@ -1235,7 +1235,7 @@ def test_settings_languages_list_type_to_jump() raises:
     typing, and leaves the selection alone; a Shift-ed capital is typing."""
     var s = Settings()
     s.open(TurbokodConfig())
-    s.section = 3
+    s.section = SECTION_LANGUAGES
     var expected = -1
     for i in range(len(s.languages_view)):
         var lid = s.languages_view[i].language_id
