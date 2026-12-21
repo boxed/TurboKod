@@ -6,11 +6,10 @@ For each known language id, we know:
 * the adapter binary + argv we'd spawn (with fallbacks where the
   ecosystem is fragmented — e.g., ``debugpy-adapter`` vs.
   ``python -m debugpy.adapter`` for Python),
-* the *transport* hint (``stdio`` vs. a TCP port the adapter listens on),
 * the request kind (``launch`` vs. ``attach``) we default to,
-* the launch-arguments template, with placeholder substitution for
-  ``${program}``, ``${cwd}``, ``${args}`` so callers can plug in a
-  concrete program / cwd / argv at session start.
+* the adapter's name, which picks the builder for its ``launch``
+  arguments (``launch_arguments_for``: program / cwd / args / env,
+  filled in at session start).
 
 Why this shape mirrors ``language_config.mojo`` rather than reusing it:
 
@@ -19,10 +18,9 @@ Why this shape mirrors ``language_config.mojo`` rather than reusing it:
   collapsing them would couple unrelated changes.
 * Helix's TOML keeps them in separate tables for the same reason.
 
-Coverage is deliberately narrow. Only the half-dozen adapters most
-people have installed (debugpy, lldb-dap / codelldb, delve) plus a
-``custom`` slot for users who want to point at something else. Add
-entries here when the need is real, not speculative.
+Coverage is deliberately narrow: only the adapters most people have
+installed (debugpy, lldb-dap / codelldb, delve). Add entries here when
+the need is real, not speculative.
 """
 
 from std.collections.list import List
