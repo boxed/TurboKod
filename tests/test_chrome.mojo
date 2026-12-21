@@ -751,7 +751,7 @@ def test_menu_hover_switches_open_menu() raises:
     var hover = Event.mouse_event(
         Point(edit_x, 0), MOUSE_BUTTON_NONE, True, True,
     )
-    var r = bar.handle_event(hover, 80)
+    var r = bar.handle_mouse(hover, 80)
     assert_true(r.consumed)
     assert_equal(bar.open_idx, 1)
 
@@ -768,7 +768,7 @@ def test_menu_drag_release_on_item_triggers() raises:
     var fx = (rects[0].a.x + rects[0].b.x) // 2
     # Press on File — opens the menu, starts tracking.
     var press = Event.mouse_event(Point(fx, 0), MOUSE_BUTTON_LEFT, True, False)
-    _ = bar.handle_event(press, 80)
+    _ = bar.handle_mouse(press, 80)
     assert_equal(bar.open_idx, 0)
     assert_true(bar.tracking)
     # Drag onto the second item in the dropdown.
@@ -777,13 +777,13 @@ def test_menu_drag_release_on_item_triggers() raises:
     var drag = Event.mouse_event(
         Point(dr.a.x + 2, item_y), MOUSE_BUTTON_LEFT, True, True,
     )
-    _ = bar.handle_event(drag, 80)
+    _ = bar.handle_mouse(drag, 80)
     assert_equal(bar.selected_item, 1)
     # Release on the dragged-onto item triggers it.
     var release = Event.mouse_event(
         Point(dr.a.x + 2, item_y), MOUSE_BUTTON_LEFT, False, False,
     )
-    var r = bar.handle_event(release, 80)
+    var r = bar.handle_mouse(release, 80)
     assert_true(r.action)
     assert_equal(r.action.value(), APP_QUIT_ACTION)
     assert_false(bar.is_open())
@@ -799,7 +799,7 @@ def test_menu_drag_release_outside_closes() raises:
     bar.add(Menu(String("File"), items^))
     var rects = bar._layout(80)
     var fx = (rects[0].a.x + rects[0].b.x) // 2
-    _ = bar.handle_event(
+    _ = bar.handle_mouse(
         Event.mouse_event(Point(fx, 0), MOUSE_BUTTON_LEFT, True, False), 80,
     )
     assert_true(bar.is_open())
@@ -807,10 +807,10 @@ def test_menu_drag_release_outside_closes() raises:
     # Drag well below the dropdown, then release there.
     var dr = bar._dropdown_rect(80)
     var off = Point(dr.b.x + 5, dr.b.y + 5)
-    _ = bar.handle_event(
+    _ = bar.handle_mouse(
         Event.mouse_event(off, MOUSE_BUTTON_LEFT, True, True), 80,
     )
-    var r = bar.handle_event(
+    var r = bar.handle_mouse(
         Event.mouse_event(off, MOUSE_BUTTON_LEFT, False, False), 80,
     )
     assert_false(r.action)
@@ -831,11 +831,11 @@ def test_menu_click_then_click_flow() raises:
     var fx = (rects[0].a.x + rects[0].b.x) // 2
     # First click: press + release on File. Menu opens, tracking clears on
     # release.
-    _ = bar.handle_event(
+    _ = bar.handle_mouse(
         Event.mouse_event(Point(fx, 0), MOUSE_BUTTON_LEFT, True, False), 80,
     )
     assert_true(bar.tracking)
-    _ = bar.handle_event(
+    _ = bar.handle_mouse(
         Event.mouse_event(Point(fx, 0), MOUSE_BUTTON_LEFT, False, False), 80,
     )
     assert_equal(bar.open_idx, 0)
@@ -844,14 +844,14 @@ def test_menu_click_then_click_flow() raises:
     # but does NOT fire; the release is what runs the action.
     var dr = bar._dropdown_rect(80)
     var item_y = dr.a.y + 1
-    var press = bar.handle_event(
+    var press = bar.handle_mouse(
         Event.mouse_event(Point(dr.a.x + 2, item_y), MOUSE_BUTTON_LEFT, True, False),
         80,
     )
     assert_false(press.action)
     assert_true(bar.tracking)
     assert_true(bar.is_open())
-    var r = bar.handle_event(
+    var r = bar.handle_mouse(
         Event.mouse_event(Point(dr.a.x + 2, item_y), MOUSE_BUTTON_LEFT, False, False),
         80,
     )

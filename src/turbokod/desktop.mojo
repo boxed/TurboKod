@@ -10002,7 +10002,7 @@ struct Desktop(Movable):
         # routing here so a top-row mouse click falls through to whichever
         # widget sits underneath instead of toggling an invisible dropdown.
         if not self.host_owns_menu:
-            var result = self.menu_bar.handle_event(event, screen.b.x)
+            var result = self.menu_bar.handle_mouse(event, screen.b.x)
             if result.action:
                 return self.dispatch_action(result.action.value(), screen)
             if result.consumed:

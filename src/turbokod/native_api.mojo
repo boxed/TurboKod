@@ -1660,7 +1660,7 @@ def tk_desktop_menu_invoke(
 ) abi("C") -> Int32:
     """Run the menu action identified by its action string.
 
-    Mirrors what ``MenuBar.handle_event`` would have produced when the
+    Mirrors what ``MenuBar.handle_mouse`` would have produced when the
     user clicked the item in the in-grid menu: routes through
     ``Desktop.dispatch_action`` and returns the host action code that
     ``handle_event``'s Swift caller already understands (see

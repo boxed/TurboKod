@@ -2,8 +2,8 @@
 
 A `MenuBar` owns a list of `Menu`s, each holding `MenuItem`s. It paints itself
 across the top row (with the system-menu marker, hotkey letters in red, and a
-green-highlighted open menu) and exposes one ``handle_event`` entry point that
-returns the action string of any clicked item.
+green-highlighted open menu) and exposes a ``handle_mouse`` entry point that
+returns the action string of any clicked item (keys go to ``handle_key``).
 """
 
 from std.collections.list import List
@@ -111,7 +111,7 @@ struct Menu(Copyable, Movable):
 
 @fieldwise_init
 struct MenuResult(Movable):
-    """What ``MenuBar.handle_event`` returns: the clicked action and whether
+    """What ``MenuBar.handle_mouse`` returns: the clicked action and whether
     the menu bar consumed the event (so the caller knows not to forward it)."""
     var action: Optional[String]
     var consumed: Bool
@@ -608,7 +608,7 @@ struct MenuBar(Movable):
             return -1
         return item_idx
 
-    def handle_event(mut self, event: Event, screen_width: Int) -> MenuResult:
+    def handle_mouse(mut self, event: Event, screen_width: Int) -> MenuResult:
         if event.kind != EVENT_MOUSE:
             return MenuResult(Optional[String](), False)
 
