@@ -1911,9 +1911,10 @@ def test_editor_text_hover_diagnostic_renders_tooltip() raises:
     var canvas = Canvas(60, 5)
     canvas.fill(view, String(" "), default_attr())
     ed.paint(canvas, view, False)
-    # Sweep the canvas for the message — the tooltip's row anchor is
-    # cursor.y - 1, with the label two cells in. Walking the whole grid
-    # avoids guessing exactly which row the layout pinned it to.
+    # Sweep the canvas for the message — an in-text hover puts the
+    # tooltip on the row below the underline (above it when there is no
+    # room). Walking the whole grid avoids guessing exactly which row the
+    # layout pinned it to.
     var found = False
     for y in range(view.b.y):
         var row_text = String("")
