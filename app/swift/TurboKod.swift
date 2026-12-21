@@ -11196,12 +11196,10 @@ func rgbColor(_ c: Int) -> NSColor {
 /// divider.
 final class SplitDivider: HostItemBase {
     private var side = true, active = false
-    private var bg = NSColor.black
 
     override func apply(_ o: [String: Any]) {
         side = o["side"] as? Bool ?? true
         active = o["active"] as? Bool ?? false
-        bg = rgbColor(o["bg"] as? Int ?? 0)
     }
 
     override func draw(_ dirtyRect: NSRect) {
