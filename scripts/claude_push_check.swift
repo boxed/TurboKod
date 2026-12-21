@@ -66,7 +66,7 @@ try phones(activity: "")
 
 let config = URLSessionConfiguration.ephemeral
 config.protocolClasses = [Catch.self]
-let push = ClaudePush(home: home, configuration: config)
+let push = ClaudePush(configDir: home, configuration: config)
 var sessions: [[String: String]] = []
 var keychain: [String: Bool] = ["locked": false, "known": true]
 func answer(_ request: String) -> Data? {
@@ -172,7 +172,7 @@ tick()
 check(requests().count == 1, "locked again: told again")
 
 // Locked when the app starts: told, unlike Claude already waiting.
-let fresh = ClaudePush(home: home, configuration: config)
+let fresh = ClaudePush(configDir: home, configuration: config)
 fresh.tick(ask: answer)
 r = requests()
 check(r.contains { $0.body["kind"] as? String == "keychain" }, "locked at the first look is told")

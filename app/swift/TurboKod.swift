@@ -17920,12 +17920,12 @@ final class ClaudePush {
 
     /// `~/.config/turbokod`; elsewhere for `scripts/claude_push_check.sh`,
     /// which also gives the session a protocol that catches the requests.
-    let home: String
+    let configDir: String
     private let session: URLSession
 
-    init(home: String = NSHomeDirectory() + "/.config/turbokod",
+    init(configDir: String = NSHomeDirectory() + "/.config/turbokod",
          configuration: URLSessionConfiguration = .ephemeral) {
-        self.home = home
+        self.configDir = configDir
         session = URLSession(configuration: configuration)
     }
 
@@ -18049,7 +18049,7 @@ final class ClaudePush {
 
     /// The key and the phones, read again when their files change.
     private func reload() {
-        let keyPath = home + "/apns.json"
+        let keyPath = configDir + "/apns.json"
         let ks = Self.modified(keyPath)
         if ks != keyStamp {
             keyStamp = ks
@@ -18066,7 +18066,7 @@ final class ClaudePush {
                 }
             }
         }
-        let phonesPath = home + "/remote/push.json"
+        let phonesPath = configDir + "/remote/push.json"
         let ps = Self.modified(phonesPath)
         if ps != phonesStamp {
             phonesStamp = ps
