@@ -6,6 +6,7 @@ struct HostsView: View {
     @State private var showKey = false
     /// The Macs connected, for "Needs you".
     @State private var live: [UUID] = []
+    @State private var showSettings = false
 
     var body: some View {
         List {
@@ -43,6 +44,9 @@ struct HostsView: View {
                 Button { showKey = true } label: { Label("This phone's key", systemImage: "key") }
             }
             ToolbarItem(placement: .topBarTrailing) {
+                Button { showSettings = true } label: { Label("Settings", systemImage: "gearshape") }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 Button { editing = MacHost(name: "", hostname: "", user: "") } label: {
                     Label("Add Mac", systemImage: "plus")
                 }
@@ -53,6 +57,9 @@ struct HostsView: View {
         }
         .sheet(isPresented: $showKey) {
             NavigationStack { KeyView() }
+        }
+        .sheet(isPresented: $showSettings) {
+            NavigationStack { SettingsView() }
         }
     }
 }

@@ -53,8 +53,10 @@ targets:
         # What the generated one can't say: the Handoff activity type.
         INFOPLIST_FILE: Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: TurboKod
-        # The Mac app's icon (app/macos/icon.icns), one 1024 px image.
+        # One 1024 px image each, drawn by icons/make_icons.py: AppIcon is
+        # the default, the AppIcon-* alternates are picked in Settings.
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
