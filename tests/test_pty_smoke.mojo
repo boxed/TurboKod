@@ -33,15 +33,15 @@ from turbokod.vt import Vt
 from support import _ensure_dir, _temp_path, setup_test_env
 
 
-def _drain_until_exit(mut pty: PtyProcess, mut vt: Vt, deadline_ms: Int):
+def _drain_until_exit(mut pty: PtyProcess, mut vt: Vt, timeout_ms: Int):
     """Pump bytes off ``pty.master_fd`` into ``vt`` until the child
-    exits, with a hard deadline. We poll with a short timeout so the
+    exits, with a hard timeout. We poll with a short timeout so the
     loop doesn't spin and so a missing EOF (rare but possible if the
-    pty close racy) eventually trips the deadline rather than hanging
+    pty close racy) eventually trips it rather than hanging
     the test."""
     var scratch = alloc_zero_buffer(4096)
     var waited = 0
-    while waited < deadline_ms:
+    while waited < timeout_ms:
         var got_data = poll_readable(pty.master_fd, Int32(20))
         if got_data:
             var n = read_into(pty.master_fd, scratch, 4096)
@@ -126,12 +126,12 @@ def test_pty_child_runs_in_requested_cwd() raises:
     assert_equal(got, want)
 
 
-def _wait_for_output(mut pty: PtyProcess, mut vt: Vt, deadline_ms: Int):
+def _wait_for_output(mut pty: PtyProcess, mut vt: Vt, timeout_ms: Int):
     """Pump the master into ``vt`` (flushing queued input as a pane's tick
-    does) until the child prints something or the deadline passes."""
+    does) until the child prints something or the timeout passes."""
     var scratch = alloc_zero_buffer(4096)
     var waited = 0
-    while waited < deadline_ms:
+    while waited < timeout_ms:
         pty.flush()
         if poll_readable(pty.master_fd, Int32(20)):
             var n = read_into(pty.master_fd, scratch, 4096)
