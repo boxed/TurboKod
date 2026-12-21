@@ -15,7 +15,7 @@ from turbokod.session_store import (
     encode_session, load_session, save_session
 )
 from turbokod.view_state_store import (
-    StoredViewState, _vs_path, load_view_states, save_view_states
+    StoredViewState, _view_states_path, load_view_states, save_view_states
 )
 from turbokod.drafts_store import StoredDraft, save_drafts
 from turbokod.desktop import (
@@ -2530,7 +2530,7 @@ def test_view_state_store_round_trip() raises:
 
 def test_a_bad_view_state_entry_is_skipped_not_the_rest() raises:
     var root = _temp_path(String("_vs_bad_entry"))
-    var path = _vs_path(root)
+    var path = _view_states_path(root)
     make_parent_dirs(path)
     assert_true(write_file(path, String(
         '{"views": [3, {"path": ""}, {"path": "b.py", "cursor": [4, 2]}]}'

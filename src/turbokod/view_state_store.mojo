@@ -40,7 +40,7 @@ from .json import (
 from .per_user_store import per_user_path, write_per_user_file
 
 
-comptime VS_FILE = String("view_states.json")
+comptime VIEW_STATES_FILE = String("view_states.json")
 
 
 @fieldwise_init
@@ -57,15 +57,15 @@ struct StoredViewState(ImplicitlyCopyable, Movable):
     var scroll_y: Int
 
 
-def _vs_path(project_root: String) -> String:
-    return per_user_path(project_root, VS_FILE)
+def _view_states_path(project_root: String) -> String:
+    return per_user_path(project_root, VIEW_STATES_FILE)
 
 
 def load_view_states(project_root: String) -> List[StoredViewState]:
     """Parse the per-user view-states file. Any failure (missing file,
     malformed JSON, missing keys) yields an empty list."""
     var out = List[StoredViewState]()
-    var path = _vs_path(project_root)
+    var path = _view_states_path(project_root)
     if len(path.as_bytes()) == 0:
         return out^
     var arr = load_json_array(path, String("views"))
@@ -115,4 +115,4 @@ def save_view_states(
     """Rewrite the per-user view-states file. Creates the directory
     chain (``.turbokod/per_user/<username>``) if missing. Returns the
     underlying ``write_file`` success bool."""
-    return write_per_user_file(project_root, VS_FILE, encode_view_states(project_root, views))
+    return write_per_user_file(project_root, VIEW_STATES_FILE, encode_view_states(project_root, views))
