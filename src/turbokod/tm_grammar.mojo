@@ -415,10 +415,9 @@ def load_grammar_from_file(path: String) raises -> Grammar:
 def load_grammar_from_string(text: String) raises -> Grammar:
     """Parse a grammar JSON already loaded into a string. Useful for
     tests where embedding the grammar inline beats touching the
-    filesystem. Does *not* follow external ``include`` references —
-    those need a path resolver, which we don't have for raw-string
-    callers. Use ``load_grammar_from_file`` if your grammar embeds
-    others."""
+    filesystem. External ``include: "source.X"`` references are
+    followed exactly as in ``load_grammar_from_file`` (bundled grammars
+    via ``_path_for_scope``, read relative to cwd)."""
     return _load_grammar_full(text)
 
 
