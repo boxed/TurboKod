@@ -2061,8 +2061,8 @@ def test_ty_offers_quickfix_for_missing_any_import() raises:
 
     This pins ty's auto-fix-for-missing-imports behavior — the question
     that motivated the test was whether ty actually offers an import
-    quickfix here (it does, as of ty 0.0.34). When our diagnostic menu
-    grows a "Quick fix" option, this test guards against ty silently
+    quickfix here (it does, as of ty 0.0.34). The diagnostic menu offers
+    these quick fixes, so this test guards against ty silently
     dropping the feature out from under us. Skipped silently if ``ty``
     isn't on ``$PATH`` so the suite still passes on dev machines that
     haven't installed it.
