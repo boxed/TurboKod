@@ -350,7 +350,7 @@ def test_terminal_pane_reclaims_the_pty_when_the_shell_exits() raises:
     # Reclaimed by ``tick`` itself, before anyone closes the pane.
     assert_equal(Int(pane.pty.master_fd), -1)
     assert_true(Int(waitpid_nohang(pid)[0]) != Int(pid))
-    # And the pane still works afterwards: a fresh shell on the next start.
+    # Teardown: closing a pane whose pty was already reclaimed.
     pane.close()
     if len(saved_shell.as_bytes()) > 0:
         _ = setenv_value(String("SHELL"), saved_shell)
