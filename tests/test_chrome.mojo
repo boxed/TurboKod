@@ -72,7 +72,8 @@ def test_hotkeys_page_is_generated_from_registry() raises:
     binding that carries a group + help is guaranteed to appear — this is
     the property that keeps the docs from drifting. Assert it directly:
     each documented hotkey's help string is present in the rendered text,
-    and ``doc_only`` rows (editor-handled chords) are never dispatched."""
+    and the registry carries ``doc_only`` rows (editor-handled chords the
+    hotkey table must not dispatch), Cmd+Up among them."""
     var d = Desktop()
     var text = d._hotkeys_help_text()
     var documented = 0
