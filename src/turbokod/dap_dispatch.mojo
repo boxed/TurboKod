@@ -1704,7 +1704,7 @@ struct DapManager(Copyable, Movable):
                 or self.state == _STATE_FAILED \
                 or self.state == _STATE_TERMINATED:
             return
-        # Continue draining the outbound queue. ``write_message``
+        # Continue draining the outbound queue. ``write_payload``
         # now never blocks — whatever the kernel didn't accept in
         # one shot is parked here and flushed on subsequent ticks.
         self.client.process.pump_writes()

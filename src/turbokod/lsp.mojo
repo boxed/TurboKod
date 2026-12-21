@@ -350,7 +350,7 @@ struct LspProcess(Copyable, Movable):
     # a burst of N small messages (diagnostics at startup) cost O(N x
     # buffer), and a large write on a 64 KB pipe copy its tail per write.
     var _read_head: Int
-    # Outbound queue. ``write_message`` frames a payload onto here and
+    # Outbound queue. ``write_payload`` frames a payload onto here and
     # then best-effort drains via a non-blocking ``write(2)``; whatever
     # the kernel didn't accept stays queued for ``pump_writes`` to
     # flush on subsequent ticks. The whole point is that the UI thread
@@ -553,7 +553,7 @@ struct LspProcess(Copyable, Movable):
         """Continue draining any queued outbound bytes.
 
         Called every manager tick so a backlog left after the
-        in-line drain in ``write_message`` (because the pipe was
+        in-line drain in ``write_payload`` (because the pipe was
         momentarily full) still flushes within a frame or two of
         the server catching up.
         """
