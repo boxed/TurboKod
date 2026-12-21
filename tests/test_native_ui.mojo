@@ -165,13 +165,6 @@ def test_native_ui_tabs_fill_the_workspace_frameless() raises:
     assert_true(d.windows.windows[0].rect == before)
 
 
-def _row(canvas: Canvas, y: Int) -> String:
-    var row = String("")
-    for x in range(canvas.width):
-        row += canvas.get(x, y).glyph
-    return row^
-
-
 def test_tv_look_in_the_app_is_tabbed_inside_the_hosts_frame() raises:
     var text = String("")
     for i in range(100):
@@ -196,10 +189,10 @@ def test_tv_look_in_the_app_is_tabbed_inside_the_hosts_frame() raises:
     assert_true(d.tab_bar_rect(_SCREEN) == Rect(0, y - 2, _SCREEN.b.x, y - 1))
     assert_equal(d.workspace_rect(_SCREEN).b.y, y - 3)
     # Double lines while the window is key, single otherwise.
-    assert_true(String("════") in _row(canvas, y - 3))
+    assert_true(String("════") in _row_text(canvas, y - 3))
     d.host_focused = False
     d.paint(canvas, _SCREEN)
-    assert_true(String("────") in _row(canvas, y - 3))
+    assert_true(String("────") in _row_text(canvas, y - 3))
     d.file_tree.visible = True
     d.paint(canvas, _SCREEN)
     assert_equal(d.file_tree.rect(_SCREEN).b.y, y - 3)
