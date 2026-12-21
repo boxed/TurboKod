@@ -1610,11 +1610,9 @@ struct Editor(Copyable, Movable):
     # carries the literal's actual color as a truecolor background, painted
     # over the color literal. Gated by the host behind ``lsp_document_colors``.
     var color_highlights: List[Highlight]
-    # LSP ``foldingRange`` regions (start_line..end_line range carriers). The
-    # start line gets a dim ``⋯`` end-of-line marker so foldable blocks are
-    # visible; actual collapse (fold-aware cursor/scroll/layout) is a
-    # deferred follow-up. Set by the host gated behind the server's
-    # foldingRangeProvider.
+    # LSP ``foldingRange`` regions (start_line..end_line range carriers):
+    # what ``toggle_fold_at`` can collapse (``folded_starts``, below). Set by
+    # the host gated behind the server's foldingRangeProvider.
     var fold_regions: List[TextEditEntry]
     # Start lines of the fold regions the user has collapsed. A buffer row R
     # is hidden iff some collapsed region (start in here) has start < R <=
