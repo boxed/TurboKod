@@ -7671,10 +7671,9 @@ struct Editor(Copyable, Movable):
                     else:
                         cell_attr = cell_attr.with_fg(sh.attr.fg)
                     painter.set_attr(canvas, sx_s, sy_hl, cell_attr)
-            # Diagnostic overlay: third underline pass. Unlike spell —
-            # which already knows the host attr from the syntax
-            # highlight it sits on — diagnostics can land anywhere
-            # (operators, identifiers, even whitespace), so we read
+            # Diagnostic overlay: third underline pass. Like spell, a
+            # diagnostic can land anywhere (operators, identifiers,
+            # even whitespace), so we read
             # the existing cell attr, OR in the underline + set the
             # underline_color, and write back. That preserves the
             # syntax color underneath while making severity readable
