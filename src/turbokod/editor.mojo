@@ -1645,12 +1645,12 @@ struct Editor(Copyable, Movable):
     # opens a symbol-actions popup (Rename / Go to Definition / Find
     # References) anchored at the click.
     var pending_context_menu: Optional[EditorContextMenuRequest]
-    # Debugger gutter state. ``gutter_width`` is 0 when no debug session
+    # Debugger gutter state. ``debug_gutter_width`` is 0 when no debug session
     # is associated with this file; when > 0 the leftmost columns are
     # reserved for breakpoint dots / current-execution arrow. The Desktop
     # repopulates ``breakpoint_lines`` and ``exec_line`` each frame from
     # the active ``DapManager`` — the editor itself owns no DAP state.
-    var gutter_width: Int
+    var debug_gutter_width: Int
     var breakpoint_lines: List[Int]
     # Parallel to ``breakpoint_lines``. Drives gutter colour:
     # disabled → gray, conditional → yellow, otherwise red. Both lists
@@ -2177,7 +2177,7 @@ struct Editor(Copyable, Movable):
         self.pending_spell_action = Optional[SpellActionRequest]()
         self.pending_definition = Optional[DefinitionRequest]()
         self.pending_context_menu = Optional[EditorContextMenuRequest]()
-        self.gutter_width = 0
+        self.debug_gutter_width = 0
         self.breakpoint_lines = List[Int]()
         self.breakpoint_enabled = List[Bool]()
         self.breakpoint_conditional = List[Bool]()
@@ -6554,7 +6554,7 @@ struct Editor(Copyable, Movable):
         """Where each left gutter column sits — the one layout paint and
         click hit-testing both read."""
         return _GutterCols(
-            self._line_number_gutter(), self.gutter_width,
+            self._line_number_gutter(), self.debug_gutter_width,
             self._git_changes_gutter(), self._blame_gutter(),
             self._test_gutter(),
         )

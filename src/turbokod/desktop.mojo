@@ -14254,7 +14254,7 @@ struct Desktop(Movable):
             if teval:
                 self._on_runtime_condition_test_result(teval.value())
         # Drain gutter clicks (one per editor) before recomputing
-        # ``gutter_width`` below — so a click that creates the very first
+        # ``debug_gutter_width`` below — so a click that creates the very first
         # breakpoint also makes the gutter appear on this same frame.
         for i in range(len(self.windows.windows)):
             if not self.windows.windows[i].is_editor:
@@ -14279,7 +14279,7 @@ struct Desktop(Movable):
             var is_exec = self._dap_exec_match[i]
             ref ed = self.windows.windows[i].editor
             if len(ed.file_path.as_bytes()) == 0:
-                ed.gutter_width = 0
+                ed.debug_gutter_width = 0
                 ed.exec_line = -1
                 continue
             self.dap.fill_breakpoints_info(
@@ -14287,9 +14287,9 @@ struct Desktop(Movable):
                 ed.breakpoint_conditional,
             )
             if has_session or len(ed.breakpoint_lines) > 0:
-                ed.gutter_width = 2
+                ed.debug_gutter_width = 2
             else:
-                ed.gutter_width = 0
+                ed.debug_gutter_width = 0
             if is_exec:
                 ed.exec_line = self._dap_exec_line
             else:

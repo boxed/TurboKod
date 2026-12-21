@@ -1445,7 +1445,7 @@ def test_editor_right_click_in_gutter_emits_gutter_menu_request() raises:
     for the clicked row, breakpoint or not. A right-click in the text
     area doesn't."""
     var ed = Editor(String("a\nb\nc\nd\n"))
-    ed.gutter_width = 2
+    ed.debug_gutter_width = 2
     var lines = List[Int]()
     lines.append(2)
     ed.breakpoint_lines = lines^
