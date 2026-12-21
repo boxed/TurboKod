@@ -1897,21 +1897,21 @@ def test_window_manager_title_hover_arms_for_editor_with_path() raises:
         Point(15, 2), MOUSE_BUTTON_NONE, pressed=True, motion=True,
     )
     _ = wm.handle_mouse(hover, Rect(0, 1, 80, 25))
-    assert_equal(wm._title_hover_idx, 0)
+    assert_equal(wm._title_hover_index, 0)
     # Hover off the title row — body cell at y=5 — clears it.
     var off = Event.mouse_event(
         Point(15, 5), MOUSE_BUTTON_NONE, pressed=True, motion=True,
     )
     _ = wm.handle_mouse(off, Rect(0, 1, 80, 25))
-    assert_equal(wm._title_hover_idx, -1)
+    assert_equal(wm._title_hover_index, -1)
     # Re-arm, then a left-click clears it.
     _ = wm.handle_mouse(hover, Rect(0, 1, 80, 25))
-    assert_equal(wm._title_hover_idx, 0)
+    assert_equal(wm._title_hover_index, 0)
     var click = Event.mouse_event(
         Point(15, 2), MOUSE_BUTTON_LEFT, pressed=True, motion=False,
     )
     _ = wm.handle_mouse(click, Rect(0, 1, 80, 25))
-    assert_equal(wm._title_hover_idx, -1)
+    assert_equal(wm._title_hover_index, -1)
 
 
 def test_window_manager_title_hover_skips_unbacked_buffers() raises:
@@ -1928,7 +1928,7 @@ def test_window_manager_title_hover_skips_unbacked_buffers() raises:
         Point(15, 2), MOUSE_BUTTON_NONE, pressed=True, motion=True,
     )
     _ = wm.handle_mouse(hover, Rect(0, 1, 80, 25))
-    assert_equal(wm._title_hover_idx, -1)
+    assert_equal(wm._title_hover_index, -1)
 
 
 def test_window_manager_title_hover_reveals_full_path_in_titlebar() raises:
@@ -1954,7 +1954,7 @@ def test_window_manager_title_hover_reveals_full_path_in_titlebar() raises:
         Point(25, 2), MOUSE_BUTTON_NONE, pressed=True, motion=True,
     )
     _ = wm.handle_mouse(hover, Rect(0, 1, 80, 25))
-    assert_equal(wm._title_hover_idx, 0)
+    assert_equal(wm._title_hover_index, 0)
     var c2 = Canvas(60, 14)
     wm.paint(c2)
     var row2 = _canvas_row(c2, 2, 2, 52)

@@ -2226,11 +2226,11 @@ struct WindowManager(Movable):
     var windows: List[Window]
     var focused: Int
     var z_order: List[Int]
-    var _dragging_idx: Int
-    var _resizing_idx: Int
-    var _editor_dragging_idx: Int   # window index for in-body editor select-drag
-    var _v_scrolling_idx: Int       # window idx, or -1: dragging the v-thumb
-    var _h_scrolling_idx: Int       # window idx, or -1: dragging the h-thumb
+    var _dragging_index: Int
+    var _resizing_index: Int
+    var _editor_dragging_index: Int   # window index for in-body editor select-drag
+    var _v_scrolling_index: Int       # window idx, or -1: dragging the v-thumb
+    var _h_scrolling_index: Int       # window idx, or -1: dragging the h-thumb
     var _v_drag_offset: Int     # cell offset within the v-thumb at press time
     var _h_drag_offset: Int
     var _resize_left: Bool
@@ -2244,7 +2244,7 @@ struct WindowManager(Movable):
     # whose ``editor.file_path`` is non-empty). While armed, ``paint``
     # swaps that window's centered title for its full path. Cleared on
     # any non-hover mouse event so a click reverts to the short title.
-    var _title_hover_idx: Int
+    var _title_hover_index: Int
     # The workspace last seen by ``fit_into`` — used to scale every
     # window's rect proportionally when the workspace changes (terminal
     # resize, side-panel toggle, …). Unset on a freshly-constructed
@@ -2255,7 +2255,7 @@ struct WindowManager(Movable):
     var _has_last_workspace: Bool
     # A click on the close button of a window holding unsaved edits: the
     # window's index, left for the host to save or ask about (``-1``: none).
-    var close_requested_idx: Int
+    var close_requested_index: Int
     var tabbed: Bool
     """Tabbed layout (macOS-style UI, Mac OS 9 look): every window is
     frameless and fills the workspace; only the focused one paints.
@@ -2274,11 +2274,11 @@ struct WindowManager(Movable):
         self.windows = List[Window]()
         self.focused = -1
         self.z_order = List[Int]()
-        self._dragging_idx = -1
-        self._resizing_idx = -1
-        self._editor_dragging_idx = -1
-        self._v_scrolling_idx = -1
-        self._h_scrolling_idx = -1
+        self._dragging_index = -1
+        self._resizing_index = -1
+        self._editor_dragging_index = -1
+        self._v_scrolling_index = -1
+        self._h_scrolling_index = -1
         self._v_drag_offset = 0
         self._h_drag_offset = 0
         self._resize_left = False
@@ -2286,10 +2286,10 @@ struct WindowManager(Movable):
         self._resize_bottom = False
         self._drag_dx = 0
         self._drag_dy = 0
-        self._title_hover_idx = -1
+        self._title_hover_index = -1
         self._last_workspace = Rect.empty()
         self._has_last_workspace = False
-        self.close_requested_idx = -1
+        self.close_requested_index = -1
         self.tabbed = False
         self.scroll_gutter = 0
         self.grid_bar = False
@@ -2650,7 +2650,7 @@ struct WindowManager(Movable):
             # keeps the centered path from being overpainted by the
             # indicator; longer paths tail-truncate with a leading
             # ``…`` so the filename end stays visible.
-            if i == self._title_hover_idx and self.windows[i].is_editor:
+            if i == self._title_hover_index and self.windows[i].is_editor:
                 var path = self.windows[i].editor.file_path
                 if len(path.as_bytes()) > 0:
                     var num_len = display_columns(String(i + 1))
@@ -2682,7 +2682,7 @@ struct WindowManager(Movable):
         if event.button == MOUSE_WHEEL_UP or event.button == MOUSE_WHEEL_DOWN:
             if not event.pressed:
                 return True
-            self._title_hover_idx = -1
+            self._title_hover_index = -1
             var k = len(self.z_order) - 1
             while k >= 0:
                 var i = self.z_order[k]
@@ -2715,12 +2715,12 @@ struct WindowManager(Movable):
             # while armed. The body forwards to handle_mouse_in_body
             # below for minimap-hover state, so the two trackers stay
             # independent.
-            self._title_hover_idx = -1
+            self._title_hover_index = -1
             if hit >= 0 and self.windows[hit].is_editor \
                     and len(self.windows[hit].editor.file_path.as_bytes()) > 0:
                 var dtitles = compute_display_titles(self.windows)
                 if self.windows[hit].title_text_hit(event.pos, dtitles[hit]):
-                    self._title_hover_idx = hit
+                    self._title_hover_index = hit
             if hit >= 0 and self.windows[hit].is_editor:
                 _ = self.windows[hit].handle_mouse_in_body(event)
             return True
@@ -2732,7 +2732,7 @@ struct WindowManager(Movable):
         if event.button == MOUSE_BUTTON_RIGHT:
             if not event.pressed:
                 return True
-            self._title_hover_idx = -1
+            self._title_hover_index = -1
             var k3 = len(self.z_order) - 1
             while k3 >= 0:
                 var i3 = self.z_order[k3]
@@ -2745,17 +2745,17 @@ struct WindowManager(Movable):
         # Any left-button activity (press, drag, release) reverts the
         # title to its short name. Bare hover re-arms the path reveal
         # on the next motion.
-        self._title_hover_idx = -1
+        self._title_hover_index = -1
         if event.pressed and not event.motion:
             return self._handle_press(event, workspace)
         elif event.pressed and event.motion:
             return self._handle_motion(event, workspace)
         else:
-            self._dragging_idx = -1
-            self._resizing_idx = -1
-            self._editor_dragging_idx = -1
-            self._v_scrolling_idx = -1
-            self._h_scrolling_idx = -1
+            self._dragging_index = -1
+            self._resizing_index = -1
+            self._editor_dragging_index = -1
+            self._v_scrolling_index = -1
+            self._h_scrolling_index = -1
             self._resize_left = False
             self._resize_right = False
             self._resize_bottom = False
@@ -2778,7 +2778,7 @@ struct WindowManager(Movable):
         if self.windows[self.focused].close_button_hit(event.pos):
             if self.windows[self.focused].is_editor \
                     and self.windows[self.focused].editor.dirty:
-                self.close_requested_idx = self.focused
+                self.close_requested_index = self.focused
             else:
                 _ = self.close_focused()
             return True
@@ -2797,7 +2797,7 @@ struct WindowManager(Movable):
                 elif vh[0] == 2 or vh[0] == 4:
                     self.windows[self.focused].v_scroll_to_track_pos(vh[1])
                 else:  # 3 — on thumb
-                    self._v_scrolling_idx = self.focused
+                    self._v_scrolling_index = self.focused
                     self._v_drag_offset = vh[1]
                 return True
             var hh = self.windows[self.focused].h_scrollbar_hit(event.pos)
@@ -2809,18 +2809,18 @@ struct WindowManager(Movable):
                 elif hh[0] == 2 or hh[0] == 4:
                     self.windows[self.focused].h_scroll_to_track_pos(hh[1])
                 else:
-                    self._h_scrolling_idx = self.focused
+                    self._h_scrolling_index = self.focused
                     self._h_drag_offset = hh[1]
                 return True
         var edges = self.windows[self.focused].resize_edges_hit(event.pos)
         if edges[0] or edges[1] or edges[2]:
-            self._resizing_idx = self.focused
+            self._resizing_index = self.focused
             self._resize_left = edges[0]
             self._resize_right = edges[1]
             self._resize_bottom = edges[2]
             return True
         if self.windows[self.focused].title_bar_hit(event.pos):
-            self._dragging_idx = self.focused
+            self._dragging_index = self.focused
             self._drag_dx = event.pos.x - self.windows[self.focused].rect.a.x
             self._drag_dy = event.pos.y - self.windows[self.focused].rect.a.y
             return True
@@ -2828,24 +2828,24 @@ struct WindowManager(Movable):
         # editor consumed it and we should treat subsequent motion as a drag-
         # extend on the same editor.
         if self.windows[self.focused].handle_mouse_in_body(event):
-            self._editor_dragging_idx = self.focused
+            self._editor_dragging_index = self.focused
         return True
 
     def _handle_motion(mut self, event: Event, workspace: Rect) -> Bool:
-        if self._dragging_idx >= 0:
-            var width = self.windows[self._dragging_idx].rect.width()
-            var height = self.windows[self._dragging_idx].rect.height()
+        if self._dragging_index >= 0:
+            var width = self.windows[self._dragging_index].rect.width()
+            var height = self.windows[self._dragging_index].rect.height()
             var nx = event.pos.x - self._drag_dx
             var ny = event.pos.y - self._drag_dy
             if nx < workspace.a.x: nx = workspace.a.x
             if ny < workspace.a.y: ny = workspace.a.y
             if nx + width > workspace.b.x: nx = workspace.b.x - width
             if ny + height > workspace.b.y: ny = workspace.b.y - height
-            self.windows[self._dragging_idx].rect = Rect(nx, ny, nx + width, ny + height)
-            self.windows[self._dragging_idx].is_maximized = False
+            self.windows[self._dragging_index].rect = Rect(nx, ny, nx + width, ny + height)
+            self.windows[self._dragging_index].is_maximized = False
             return True
-        if self._resizing_idx >= 0:
-            var rect = self.windows[self._resizing_idx].rect
+        if self._resizing_index >= 0:
+            var rect = self.windows[self._resizing_index].rect
             var ax = rect.a.x
             var ay = rect.a.y
             var bx = rect.b.x
@@ -2862,21 +2862,21 @@ struct WindowManager(Movable):
                 by = event.pos.y + 1
                 if by > workspace.b.y: by = workspace.b.y
                 if by - ay < MIN_WIN_H: by = ay + MIN_WIN_H
-            self.windows[self._resizing_idx].rect = Rect(ax, ay, bx, by)
-            self.windows[self._resizing_idx].is_maximized = False
+            self.windows[self._resizing_index].rect = Rect(ax, ay, bx, by)
+            self.windows[self._resizing_index].is_maximized = False
             return True
-        if self._v_scrolling_idx >= 0:
-            self.windows[self._v_scrolling_idx].v_drag_thumb_to(
+        if self._v_scrolling_index >= 0:
+            self.windows[self._v_scrolling_index].v_drag_thumb_to(
                 event.pos.y, self._v_drag_offset,
             )
             return True
-        if self._h_scrolling_idx >= 0:
-            self.windows[self._h_scrolling_idx].h_drag_thumb_to(
+        if self._h_scrolling_index >= 0:
+            self.windows[self._h_scrolling_index].h_drag_thumb_to(
                 event.pos.x, self._h_drag_offset,
             )
             return True
-        if self._editor_dragging_idx >= 0:
-            return self.windows[self._editor_dragging_idx].handle_mouse_in_body(event)
+        if self._editor_dragging_index >= 0:
+            return self.windows[self._editor_dragging_index].handle_mouse_in_body(event)
         return False
 
     def v_scroll_dragging(self) -> Bool:
@@ -2884,14 +2884,14 @@ struct WindowManager(Movable):
         the press hit-test, cleared on release). The native host polls this
         after a mouse-down to decide whether to route subsequent motion
         through the sub-cell ``v_scroll_drag_to_f`` path."""
-        return self._v_scrolling_idx >= 0
+        return self._v_scrolling_index >= 0
 
     def v_scroll_drag_to_f(mut self, mouse_y: Float64) -> Bool:
         """Continue the in-progress v-thumb drag at a sub-cell pointer Y.
         Returns False when no v-drag is active."""
-        if self._v_scrolling_idx < 0:
+        if self._v_scrolling_index < 0:
             return False
-        self.windows[self._v_scrolling_idx].v_drag_thumb_to_f(
+        self.windows[self._v_scrolling_index].v_drag_thumb_to_f(
             mouse_y, self._v_drag_offset,
         )
         return True

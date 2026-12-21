@@ -10106,9 +10106,9 @@ struct Desktop(Movable):
         var clicked_window = self.windows.handle_mouse(
             event, self.workspace_rect(screen)
         )
-        if self.windows.close_requested_idx >= 0:
-            var idx = self.windows.close_requested_idx
-            self.windows.close_requested_idx = -1
+        if self.windows.close_requested_index >= 0:
+            var idx = self.windows.close_requested_index
+            self.windows.close_requested_index = -1
             self._close_window_keeping_work(idx)
         if clicked_window and event.button == MOUSE_BUTTON_LEFT \
                 and event.pressed and not event.motion:
