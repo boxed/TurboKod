@@ -1840,10 +1840,11 @@ struct LocalChanges(Movable):
     # Straight-history integration is three git commands, not one (see
     # ``_confirm_merge_rebase``). ``_rebase_step`` is which one is in
     # flight — 0 none, 1 rebase, 2 checkout back, 3 fast-forward merge —
-    # and ``_rebase_onto`` is the branch that was checked out when the
-    # user answered, i.e. the one the work is being integrated *into*.
+    # and ``_rebase_start_branch`` is the branch that was checked out when
+    # the user answered: the one the work is integrated *into*, or, when
+    # the selected branch is the main line, the one that gets rewritten.
     var _rebase_step: Int
-    var _rebase_onto: String
+    var _rebase_start_branch: String
     # True when ``_git_merge_branch`` is the repo's main line, i.e. the
     # rebase answer will rewrite the branch we're standing on rather
     # than the selected one. Set by ``_pick_integration_source`` so the
@@ -1978,7 +1979,7 @@ struct LocalChanges(Movable):
         self._git_delete_branch = String("")
         self._git_delete_remote = String("")
         self._rebase_step = 0
-        self._rebase_onto = String("")
+        self._rebase_start_branch = String("")
         self._rebase_log = String("")
         self._rebase_noisy = False
         self._merge_branch_is_main = False
@@ -5313,11 +5314,11 @@ struct LocalChanges(Movable):
         something else falls through to the three-command form, exactly
         as it did before this distinction existed."""
         var name = self._git_merge_branch.copy()
-        var onto = self._current_branch_name()
+        var start_branch = self._current_branch_name()
         self._close_overlay()
         if len(name.as_bytes()) == 0:
             return
-        if onto == String("HEAD"):
+        if start_branch == String("HEAD"):
             # Detached HEAD: no branch ref to rewrite or to fast-forward,
             # so neither shape has anywhere to land.
             self._show_status(
@@ -5325,7 +5326,7 @@ struct LocalChanges(Movable):
             )
             return
         self._git_merge_branch = name.copy()
-        self._rebase_onto = onto.copy()
+        self._rebase_start_branch = start_branch.copy()
         var argv = string_list(String("rebase"))
         if name == main_line_branch(self.root):
             # Topic branch onto the main line: one command, nothing
@@ -5336,7 +5337,7 @@ struct LocalChanges(Movable):
         else:
             self._rebase_step = 1
             self._rebase_rewrote_current = False
-            argv.append(onto^)
+            argv.append(start_branch^)
             argv.append(name^)
         self._start_git_op(
             _GITOP_REBASE, String("git rebase"), argv,
@@ -5344,7 +5345,7 @@ struct LocalChanges(Movable):
         if self._git_op == _GITOP_NONE:
             # Spawn refused or failed; don't leave the chain armed.
             self._rebase_step = 0
-            self._rebase_onto = String("")
+            self._rebase_start_branch = String("")
 
     def _advance_rebase_chain(mut self, ok: Bool) -> Bool:
         """Called as each step of the straight-history chain reaps.
@@ -5360,9 +5361,9 @@ struct LocalChanges(Movable):
         if not ok:
             self._rebase_step = 0
             return False
-        var onto = self._rebase_onto.copy()
+        var start_branch = self._rebase_start_branch.copy()
         var name = self._git_merge_branch.copy()
-        if len(onto.as_bytes()) == 0 or len(name.as_bytes()) == 0:
+        if len(start_branch.as_bytes()) == 0 or len(name.as_bytes()) == 0:
             self._rebase_step = 0
             return False
         var argv = List[String]()
@@ -5372,7 +5373,7 @@ struct LocalChanges(Movable):
             # branch we're integrating into.
             self._rebase_step = 2
             argv.append(String("checkout"))
-            argv.append(onto^)
+            argv.append(start_branch^)
             kind = GIT_OUT_CHECKOUT
         elif self._rebase_step == 2:
             self._rebase_step = 3
@@ -5381,9 +5382,10 @@ struct LocalChanges(Movable):
             argv.append(name^)
             kind = GIT_OUT_MERGE
         else:
-            # Last step reaped ok — the chain is done. ``_rebase_onto``
-            # stays set until ``tick`` has used it to name the branches in
-            # the success flash; tick clears it with the other op state.
+            # Last step reaped ok — the chain is done.
+            # ``_rebase_start_branch`` stays set until ``tick`` has used it
+            # to name the branches in the success flash; tick clears it
+            # with the other op state.
             self._rebase_step = 0
             return False
         self._start_git_op(
@@ -5793,11 +5795,11 @@ struct LocalChanges(Movable):
                 # Name the branch that actually moved — the two shapes
                 # rewrite opposite sides of the pair.
                 if self._rebase_rewrote_current:
-                    fallback = String("rebased ") + self._rebase_onto \
+                    fallback = String("rebased ") + self._rebase_start_branch \
                         + String(" onto ") + self._git_merge_branch
                 else:
                     fallback = String("rebased ") + self._git_merge_branch \
-                        + String(" into ") + self._rebase_onto
+                        + String(" into ") + self._rebase_start_branch
             else:
                 fallback = String("rebase failed")
         elif op == _GITOP_REWORD:
@@ -5856,7 +5858,7 @@ struct LocalChanges(Movable):
             self._git_checkout_branch = String("")
         if op == _GITOP_MERGE or op == _GITOP_REBASE:
             self._git_merge_branch = String("")
-            self._rebase_onto = String("")
+            self._rebase_start_branch = String("")
         if op == _GITOP_BRANCH_DELETE or op == _GITOP_REMOTE_BRANCH_DELETE:
             self._git_delete_branch = String("")
             self._git_delete_remote = String("")
