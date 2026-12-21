@@ -5,7 +5,7 @@ poll, read) is delegated to ``posix.mojo`` which wraps libc through
 ``external_call``. Stdout writes go through ``std.io.file_descriptor``.
 
 Cell diffing and the escape-sequence → Event parser are pure Mojo and don't
-touch the OS at all, so they're easy to unit-test (see ``tests/test_basic.mojo``).
+touch the OS at all, so they're easy to unit-test (see ``tests/test_core.mojo``).
 """
 
 from std.collections.list import List
