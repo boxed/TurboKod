@@ -13,6 +13,8 @@ struct MacHost: Codable, Identifiable, Hashable {
     var user: String
 
     var hostPort: String { "\(hostname):\(port)" }
+    /// What the app calls this Mac: its name, or its hostname when it has none.
+    var displayName: String { name.isEmpty ? hostname : name }
 }
 
 enum SSHError: LocalizedError {

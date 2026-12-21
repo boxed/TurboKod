@@ -21,7 +21,7 @@ struct HostsView: View {
             ForEach(store.hosts) { host in
                 NavigationLink(value: host) {
                     VStack(alignment: .leading) {
-                        Text(host.name.isEmpty ? host.hostname : host.name)
+                        Text(host.displayName)
                         Text("\(host.user)@\(host.hostname)")
                             .font(.caption).foregroundStyle(.secondary)
                     }
@@ -152,7 +152,7 @@ struct ConnectionView: View {
                 ProjectsView(conn: conn)
             }
         }
-        .navigationTitle(conn.host.name.isEmpty ? conn.host.hostname : conn.host.name)
+        .navigationTitle(conn.host.displayName)
         // Here, not on the project list: the list is replaced when the
         // connection fails, and a pushed project must keep its destination.
         .navigationDestination(for: ProjectInfo.self) { ProjectView(conn: conn, project: $0) }

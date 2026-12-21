@@ -156,10 +156,8 @@ struct InboxSection: View {
     }
 
     private func conn(_ card: ClaudeCard) -> Connection? {
-        conns.first { hostName($0) == card.hostDisplayName }
+        conns.first { $0.host.displayName == card.hostDisplayName }
     }
-
-    private func hostName(_ c: Connection) -> String { c.host.name.isEmpty ? c.host.hostname : c.host.name }
 
     private func load() async {
         var waiting: [ClaudeCard] = []
@@ -170,7 +168,7 @@ struct InboxSection: View {
             let need = sessions.filter { $0.claude != "working" }
             let panes = await ClaudePanes.capture(conn, need.map(\.session))
             for s in sessions {
-                let card = ClaudeCard(hostDisplayName: hostName(conn), session: s, lines: panes[s.session] ?? [])
+                let card = ClaudeCard(hostDisplayName: conn.host.displayName, session: s, lines: panes[s.session] ?? [])
                 if s.claude == "working" { busy.append(card) } else { waiting.append(card) }
             }
         }
