@@ -26,7 +26,7 @@ final class Connections {
     func adopt(_ c: Connection) { byHost[c.host.id] = c }
 
     /// The connections of `hosts` that are up, in `hosts` order.
-    func ready(_ hosts: [MacHost]) -> [Connection] {
+    func live(among hosts: [MacHost]) -> [Connection] {
         hosts.compactMap { byHost[$0.id] }.filter { c in
             if case .ready = c.state, c.link == .up { return true }
             return false

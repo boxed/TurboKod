@@ -12,7 +12,7 @@ struct HostsView: View {
         List {
             // What Claude needs, on every Mac this phone is connected to.
             if !live.isEmpty {
-                InboxSection(conns: Connections.shared.ready(store.hosts), showHost: store.hosts.count > 1)
+                InboxSection(conns: Connections.shared.live(among: store.hosts), showHost: store.hosts.count > 1)
             }
             if store.hosts.isEmpty {
                 Text("Add your Mac: its name or address, and your user on it. The Mac needs Remote Login on (System Settings ▸ General ▸ Sharing), TurboKod running, and this phone's key in ~/.ssh/authorized_keys.")
@@ -38,7 +38,7 @@ struct HostsView: View {
         .navigationDestination(for: MacHost.self) { ConnectionView(host: $0) }
         .task { Connections.shared.connectKnown(store.hosts) }
         // Which Macs are up isn't observed: look again while on screen.
-        .task { await poll(every: 2) { live = Connections.shared.ready(store.hosts).map(\.host.id) } }
+        .task { await poll(every: 2) { live = Connections.shared.live(among: store.hosts).map(\.host.id) } }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Button { showKey = true } label: { Label("This phone's key", systemImage: "key") }
