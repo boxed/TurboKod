@@ -1,11 +1,14 @@
-"""Shared plumbing for the per-user on-disk stores.
+"""Shared plumbing for the files under ``<project>/.turbokod``.
 
-``session_store``, ``view_state_store`` and ``breakpoint_store`` all persist
-into ``<project>/.turbokod/per_user/<username>/<file>`` — the
+``session_store``, ``view_state_store``, ``breakpoint_store``,
+``drafts_store`` and ``library_words`` persist into
+``<project>/.turbokod/per_user/<username>/<file>`` — the
 ``per_user/<username>`` segment keeps an accidental ``git add .turbokod``
 from clobbering a teammate's state. This module owns the username lookup,
-the path computation, and the nested ``mkdir`` so the three stores don't
-each carry their own copy.
+the path computation, and the nested ``mkdir`` so the stores don't each
+carry their own copy. The project's own, checked-in settings
+(``targets.json``, ``on_save.json``, ``grammars.json``) sit one level up,
+in ``project_config_dir``; their paths and writes are here too.
 """
 
 
