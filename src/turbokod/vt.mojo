@@ -12,8 +12,8 @@ flat ABI of integers, pointers and byte buffers that the shim compiles
 against the pinned Ghostty (``scripts/build_ghostty.sh``). Everything
 Ghostty-shaped — sized structs, enums, callbacks — stays on that side.
 
-**Ownership.** ``Vt`` is a handle. Copies alias the same terminal (just
-like ``PtyProcess`` copies alias one fd), and there is no destructor: the
+**Ownership.** ``Vt`` is a handle. Copies alias the same terminal (unlike
+``PtyProcess``, whose copies are inert), and there is no destructor: the
 owning pane calls ``release`` when it is torn down, and ``Desktop.shutdown``
 reaches every pane. ``release`` through a second copy is a no-op — the
 shim keeps a registry and frees only a handle it still holds — so the
