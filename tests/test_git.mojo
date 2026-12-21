@@ -2426,7 +2426,7 @@ def test_git_status_poll_leaves_the_index_alone() raises:
     second, so a few times a minute *per open window* we were competing
     for that lock with whatever else the user has running in the repo (a
     shell, an agent, a hook), which fails with "Unable to create
-    '.../index.lock': File exists". ``_git_argv`` passes
+    '.../index.lock': File exists". ``git_argv`` passes
     ``--no-optional-locks`` to stop it.
 
     The observable is the index mtime. We commit (which writes the index),
