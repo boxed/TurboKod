@@ -2763,7 +2763,7 @@ struct LocalChanges(Movable):
         var splitter_attr = Attr(EDITOR_FG, EDITOR_BG)
         var ctx_attr    = Attr(EDITOR_FG, EDITOR_BG)
         var header_attr = Attr(BORDER_FOCUS, EDITOR_BG)
-        # The modal always covers the full container_bounds — it intercepts every
+        # The modal always covers the full screen — it intercepts every
         # input event, so a windowed mode wouldn't gain any interactive
         # surface area behind it.
         var bounds = container_bounds
@@ -3791,7 +3791,7 @@ struct LocalChanges(Movable):
     ):
         # Bind every write to ``area`` via a Painter — a long diff line
         # or an over-wide title can't bleed into the neighbour panel,
-        # the splitter row, or off-container_bounds. Children paint without
+        # the splitter row, or off-screen. Children paint without
         # needing to thread a clip arg through every primitive call.
         if area.width() < 1 or area.height() < 1:
             return
@@ -3839,7 +3839,7 @@ struct LocalChanges(Movable):
         var rem_gutter_attr = Attr(BLACK, LIGHT_RED)
         var reindent_gutter_attr = Attr(BLACK, LIGHT_CYAN)
         # Explicit body fill — the outer ``LocalChanges.paint`` sets
-        # every container_bounds cell to ``YELLOW`` on ``EDITOR_BG``, but per-cell
+        # every screen cell to ``YELLOW`` on ``EDITOR_BG``, but per-cell
         # writes below only touch the gutter glyph (col 0), the body
         # text (col +2 onward), and any highlight overlays. Without an
         # explicit fill the spacer column (col +1) and the trailing

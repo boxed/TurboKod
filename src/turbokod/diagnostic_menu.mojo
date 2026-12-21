@@ -39,7 +39,7 @@ struct DiagnosticMenuRequest(ImplicitlyCopyable, Movable):
     cursor sits on one.
 
     ``message`` is the formatted ``[source] text`` label the menu copies
-    on the Copy row. ``anchor_x``/``anchor_y`` are the container_bounds cell the
+    on the Copy row. ``anchor_x``/``anchor_y`` are the screen cell the
     menu should open against (immediately below the underlined span,
     left-aligned to its leftmost cell). ``diag`` is the underlying LSP
     diagnostic — the host forwards its range + severity + message in

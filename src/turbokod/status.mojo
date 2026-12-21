@@ -92,7 +92,7 @@ deliberately feels responsive."""
 
 comptime _TOOLTIP_MAX_WIDTH = 56
 """Hard cap on the tooltip popup width. Wider tooltips wrap; this
-keeps the box from spanning the whole container_bounds on a wide terminal."""
+keeps the box from spanning the whole screen on a wide terminal."""
 
 
 struct StatusBar(Movable):
@@ -356,7 +356,7 @@ struct StatusBar(Movable):
         message rect so ``paint_tooltip`` can decide when the dwell
         has exceeded ``_TOOLTIP_HOVER_MS``. Call this once per frame
         from the host's mouse-move dispatcher (or with an
-        out-of-bounds ``pos`` when the pointer leaves the container_bounds).
+        out-of-bounds ``pos`` when the pointer leaves the screen).
 
         The hover only counts if the message has a non-empty
         ``message_tooltip`` — set_message callers explicitly opt in
@@ -382,7 +382,7 @@ struct StatusBar(Movable):
         """Overlay the message-tooltip popup if the dwell has exceeded
         the hover threshold. Called by the host after every other
         widget so the popup z-orders above the windows / menu bar /
-        prompts that share the same container_bounds.
+        prompts that share the same screen.
         """
         if self._hover_since_ms < 0:
             return
@@ -403,7 +403,7 @@ struct StatusBar(Movable):
         if w == 0 or h == 0:
             return
         # Anchor just above the cursor so the popup floats over the
-        # hovered message instead of off-container_bounds below the bottom row.
+        # hovered message instead of off-screen below the bottom row.
         # Right-align the box to the message rect when possible so it
         # visually points at the spinner rather than dangling left.
         # Right-aligned with the message, just above the hovered cell.

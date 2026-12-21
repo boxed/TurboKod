@@ -234,7 +234,7 @@ struct MenuBar(Movable):
         order doesn't matter; rank ties preserve insertion order. The
         ``self.menus`` list is *not* reshuffled, so any external indices
         (e.g., a Desktop's cached project / window menu index) stay valid.
-        On a very narrow container_bounds the two groups may visually overlap.
+        On a very narrow screen the two groups may visually overlap.
         """
         var rects = List[Rect]()
         for _ in range(len(self.menus)):
@@ -305,7 +305,7 @@ struct MenuBar(Movable):
         var height = len(menu.items) + 2
         if menu.right_aligned:
             # Anchor the dropdown's right edge to the label's right edge so
-            # it never spills off-container_bounds.
+            # it never spills off-screen.
             return Rect(anchor.b.x - width, 1, anchor.b.x, 1 + height)
         return Rect(anchor.a.x, 1, anchor.a.x + width, 1 + height)
 

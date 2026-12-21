@@ -318,7 +318,7 @@ struct Prompt(Movable):
     def _layout(self, container_bounds: Rect) -> Rect:
         """Compute the dialog rect for the current label.
 
-        Width caps at ``_DEFAULT_WIDTH`` (or whatever the container_bounds
+        Width caps at ``_DEFAULT_WIDTH`` (or whatever the screen
         allows); height grows to fit the wrapped label. Paint reads
         the same numbers — kept here so the cursor row and the
         painter agree even when the label is long enough to wrap.

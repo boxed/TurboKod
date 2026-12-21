@@ -95,7 +95,7 @@ struct FileTree(Movable):
     var root: String
     var width: Int
     var top: Int
-    """First container_bounds row of the panel. Row 0 belongs to the in-grid menu
+    """First screen row of the panel. Row 0 belongs to the in-grid menu
     bar on the terminal frontend (top=1, the default); when the host
     owns the menu (Swift/AppKit) the workspace starts at row 0 and the
     Desktop syncs this to 0 so the panel doesn't show a blank row above

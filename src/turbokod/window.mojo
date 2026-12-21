@@ -281,7 +281,7 @@ def paint_title_commands(
     A one-cell gap is inserted between consecutive commands. Labels
     that don't fully fit before ``max_x`` are skipped — the returned
     list contains only commands the user can see end-to-end, so a
-    click never fires on a label whose hint half is off-container_bounds.
+    click never fires on a label whose hint half is off-screen.
     """
     var hits = List[TitleCommandHit]()
     if len(commands) == 0:
@@ -642,7 +642,7 @@ def paint_panel_window_buttons(
 
 comptime DOCK_MIN_HEIGHT = 4
 """Smallest NORMAL-state height the user can drag down to — keeps the
-title row, the status row, and at least two body rows on container_bounds."""
+title row, the status row, and at least two body rows on screen."""
 
 
 struct PanelDock(Copyable, Movable):
@@ -2059,7 +2059,7 @@ struct Window(Copyable, Movable):
         ``track_pos`` (track-relative, 0..track_h) sits centered in the
         editor view. Triggered by clicks in the page-up / page-down zones
         of the vertical scrollbar — the user gets a direct "go here, with
-        a container_bounds of context above and below" jump instead of paging."""
+        a screen of context above and below" jump instead of paging."""
         if not self.is_editor: return
         self.editor.scroll_y = self._v_scrollbar().track_jump(track_pos)
 
@@ -2320,7 +2320,7 @@ struct WindowManager(Movable):
         panel (file tree / debug pane) toggling, or a session restore
         rewriting rects from saved positions. The first two should
         preserve the user's layout — two windows tiled side by side
-        covering the container_bounds must still cover it after the terminal grows
+        covering the screen must still cover it after the terminal grows
         — so each non-maximized window's rect is scaled proportionally
         when the workspace differs from the last one seen.
 
@@ -2350,7 +2350,7 @@ struct WindowManager(Movable):
         After fitting, every editor window's scroll offsets get clamped
         against its (possibly resized) interior — a window that was
         scrolled right while narrow must not leave leading text wedged
-        off-container_bounds once it's wide enough that the scrollbar disappears.
+        off-screen once it's wide enough that the scrollbar disappears.
         """
         self._apply_tabbed(workspace)
         if not self._has_last_workspace:

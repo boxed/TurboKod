@@ -79,7 +79,7 @@ comptime _CANCEL_LABEL = String(" Cancel ")
 
 # --- virtual render rows ------------------------------------------------
 # The merged document is flattened into a geometry-independent list of
-# RenderRows; paint maps a scroll window of them onto container_bounds rows, and
+# RenderRows; paint maps a scroll window of them onto screen rows, and
 # handle_mouse re-derives the same list to hit-test the action bars.
 
 comptime _ROW_TEXT      = 0   # stable / agreed line

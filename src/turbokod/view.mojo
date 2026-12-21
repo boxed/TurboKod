@@ -207,7 +207,7 @@ struct RowCursor(Copyable, Movable):
 
 @fieldwise_init
 struct FocusableSlot(ImplicitlyCopyable, Movable):
-    """One focusable widget's container_bounds rect + whether it currently
+    """One focusable widget's screen rect + whether it currently
     participates in the tab walk / click hit-test.
 
     ``rect`` is refreshed every paint (and every event dispatch) so the
@@ -265,7 +265,7 @@ struct FocusGroup(Movable):
     def update(mut self, idx: Int, rect: Rect, visitable: Bool = True):
         """Refresh slot ``idx``'s rect + visitability. Called from the
         dialog's paint (and from handle_mouse just before hit-testing)
-        so geometry never lags the container_bounds."""
+        so geometry never lags the screen."""
         if 0 <= idx and idx < len(self.slots):
             self.slots[idx] = FocusableSlot(rect, visitable)
 
@@ -396,7 +396,7 @@ struct DraggableDialog(ImplicitlyCopyable, Movable):
         self._drag = Optional[Point]()
 
     def rect(self, container_bounds: Rect, width: Int, height: Int) -> Rect:
-        """Placed rect: the dragged ``pos`` when set (clamped on-container_bounds
+        """Placed rect: the dragged ``pos`` when set (clamped on-screen
         by ``compute_dialog_rect``), else auto-centered in ``container_bounds``."""
         return compute_dialog_rect(container_bounds, self.pos, width, height)
 
