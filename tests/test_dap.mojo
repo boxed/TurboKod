@@ -81,7 +81,7 @@ def _ps_open_targets(var src: ProjectTargets) -> ProjectSettings:
     return ps^
 
 
-def _cmp(label: String, type_name: String) -> DapCompletion:
+def _completion(label: String, type_name: String) -> DapCompletion:
     return DapCompletion(label, label, type_name, 0, 0)
 
 
@@ -104,9 +104,9 @@ def test_debug_pane_console_completions() raises:
     assert_equal(req.value()[1], 4)
     assert_false(Bool(pane.consume_completion_request()))   # drained
     var items = List[DapCompletion]()
-    items.append(_cmp(String("path"), String("module")))
-    items.append(_cmp(String("pardir"), String("field")))
-    items.append(_cmp(String("sep"), String("field")))
+    items.append(_completion(String("path"), String("module")))
+    items.append(_completion(String("pardir"), String("field")))
+    items.append(_completion(String("sep"), String("field")))
     pane.set_completions(String("os.p"), 4, items^)
     var labels = pane.completion_labels()
     assert_equal(len(labels), 2)              # "sep" doesn't match "p"
@@ -130,14 +130,14 @@ def test_debug_pane_console_completions() raises:
     pane.repl_input.clear()
     _ = pane.handle_key(Event.key_event(UInt32(ord("p")), MOD_NONE))
     var more = List[DapCompletion]()
-    more.append(_cmp(String("print"), String("function")))
+    more.append(_completion(String("print"), String("function")))
     pane.set_completions(String("p"), 1, more^)
     assert_true(pane.handle_key(Event.key_event(KEY_ENTER, MOD_NONE)))
     assert_equal(pane.repl_input.text, String("print"))
     assert_equal(pane.consume_repl_submit(), String(""))
     # Esc closes the popup without touching the text (or the dock).
     var again = List[DapCompletion]()
-    again.append(_cmp(String("print"), String("function")))
+    again.append(_completion(String("print"), String("function")))
     pane.set_completions(String("print"), 5, again^)
     assert_equal(len(pane.completion_labels()), 1)
     assert_true(pane.handle_key(Event.key_event(KEY_ESC, MOD_NONE)))
@@ -145,7 +145,7 @@ def test_debug_pane_console_completions() raises:
     assert_equal(pane.repl_input.text, String("print"))
     # A stale answer — for text the user has since deleted — is dropped.
     var stale = List[DapCompletion]()
-    stale.append(_cmp(String("zzz"), String("")))
+    stale.append(_completion(String("zzz"), String("")))
     pane.set_completions(String("zz"), 2, stale^)
     assert_equal(len(pane.completion_labels()), 0)
     # Tab with no popup asks for completions explicitly.
