@@ -16248,8 +16248,7 @@ struct Desktop(Movable):
 
     def target_tick(mut self):
         """Drain the run session's output into the debug pane and
-        reap on exit. Called once per frame by the host (paired with
-        ``lsp_tick`` / ``dap_tick``).
+        reap on exit. Called once per frame from ``dap_tick``.
 
         Cheap when no run is in flight — early-out on the first line.
         """
