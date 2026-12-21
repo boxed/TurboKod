@@ -49,9 +49,6 @@ SOURCES = ("lsp.mojo", "lsp_dispatch.mojo", "lsp_position.mojo")
 # is scanned for the method-reference tier only, never for field coverage.
 CALLER_SOURCES = SOURCES + ("desktop.mojo",)
 
-# Methods we deliberately do not implement, with the reason. Listing one here
-# is a claim that not implementing it is correct — it keeps the report's
-# "unimplemented" column meaningful instead of a wall of noise nobody reads.
 # Real gaps that need work *above* the protocol layer, with what it would
 # take. Separate from WONT_IMPLEMENT because these aren't declined — listing
 # a deferral as a decision is how a backlog disappears.
@@ -80,6 +77,9 @@ DEFERRED = {
 }
 
 
+# Methods we deliberately do not implement, with the reason. Listing one here
+# is a claim that not implementing it is correct — it keeps the report's
+# "unimplemented" column meaningful instead of a wall of noise nobody reads.
 WONT_IMPLEMENT = {
     "textDocument/semanticTokens/full":
         "own TextMate highlighter (docs/themes.md); not advertised either",
