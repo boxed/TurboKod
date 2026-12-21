@@ -113,14 +113,9 @@ def terminal_supports_extended_underline() -> Bool:
 
     Sniffs (in order of preference):
 
-    * ``TURBOKOD_HOST``    — set by the native macOS wrapper around
-                             the alacritty-backed renderer. Positive
-                             signal: the wrapper's grid renderer
-                             paints curly + separately-colored
-                             underlines, so we want the extended
-                             path even though the inherited
-                             ``TERM_PROGRAM`` may not name a
-                             terminal we'd otherwise recognize.
+    * ``TURBOKOD_HOST``    — ``1`` was set by the Rust/alacritty
+                             wrapper the native app used to be;
+                             nothing sets it now.
     * ``WT_SESSION``       — Windows Terminal sets this on every
                              session; full support.
     * ``KITTY_WINDOW_ID``  — kitty.
@@ -322,12 +317,13 @@ struct Terminal:
     def set_pointer_shape(mut self, shape: String) raises:
         """Ask the host to display ``shape`` as the mouse-pointer icon.
 
-        Only emitted when the bundled native app is detected (it sets
-        ``TURBOKOD_HOST=1`` in the PTY env). Generic terminals would
+        Only emitted under ``TURBOKOD_HOST=1``, which only the removed
+        Rust/alacritty wrapper set: a no-op in every current frontend.
+        Generic terminals would
         otherwise interpret the OSC as a window-title set and briefly
         flash ``__mvc_cursor:...`` in their title bar, which is worse
-        UX than just leaving the cursor alone. Supported shapes match
-        the winit ``CursorIcon`` taxonomy: ``"default"``, ``"text"``,
+        UX than just leaving the cursor alone. Supported shapes are
+        ``Desktop.pointer_shape_at``'s: ``"default"``, ``"text"``,
         ``"pointer"``, ``"ns-resize"``, ``"ew-resize"``. Repeat calls with
         the same shape are no-ops."""
         if not self._started:

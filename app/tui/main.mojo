@@ -439,8 +439,8 @@ def main() raises:
             _tk_focus(h, focused, cols, rows)
             continue
 
-        # Pointer-shape hint. ``set_pointer_shape`` is a no-op unless launched
-        # under the native app's PTY (TURBOKOD_HOST=1); harmless otherwise.
+        # Pointer-shape hint. ``set_pointer_shape`` is a no-op unless
+        # ``TURBOKOD_HOST=1`` (which nothing sets now); harmless otherwise.
         if ev.kind == EVENT_MOUSE and not file_dialog.active:
             try:
                 app.terminal.set_pointer_shape(
