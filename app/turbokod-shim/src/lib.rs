@@ -317,7 +317,7 @@ pub unsafe extern "C" fn tk_pty_spawn(
     // SIGINT / SIGHUP handler, installed over ours, which doesn't exit. A
     // ``terminate`` that lands in that window (spawn immediately followed
     // by kill) was swallowed by it, then exec dropped the handler and the
-    // child ran on as if never signalled: ~1 in 400 spawns leaked a child
+    // child ran on as if never signaled: ~1 in 400 spawns leaked a child
     // that ``reap_child`` gave up on. With signals blocked, an early
     // SIGTERM stays pending until the child has reset its handlers below.
     let mut all: libc::sigset_t = std::mem::zeroed();
