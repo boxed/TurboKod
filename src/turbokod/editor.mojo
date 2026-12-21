@@ -4273,9 +4273,10 @@ struct Editor(Copyable, Movable):
         # change), so without this the incremental tokenizer early-exits
         # at the topmost edited row — whose post-stack rejoins the cached
         # trajectory immediately — and splices stale highlights over the
-        # renamed rows below it. Edits that insert/delete newlines change
-        # the line count, which forces a full retokenize where the mark is
-        # ignored, so tracking start_line here is safe.
+        # renamed rows below it. Rows an edit adds or removes the buffer
+        # reports itself (``TextBuffer.take_edit_span``), and
+        # ``flush_highlights`` takes the more cautious of the two, so the
+        # pre-edit ``end_line`` that ``_apply_edits_desc`` tracks is enough.
         var hl_high = -1
         var finer = List[TextEditEntry]()
         for e in edits:
