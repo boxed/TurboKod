@@ -1200,9 +1200,9 @@ def test_debug_pane_plain_output_has_no_link_styling() raises:
 
 def test_debug_pane_click_on_traceback_link_sets_pending_open() raises:
     """Clicking inside the link span stores ``(path, line)`` for the
-    host to consume. The trailing ``in main`` text is *not* part of the
-    span, so a click on ``in`` falls through to the autoscroll-toggle
-    path and leaves no pending request."""
+    host to consume. A click outside the span (past the end of the line)
+    falls through to the autoscroll-toggle path and leaves no pending
+    request."""
     var pane = DebugPane()
     pane.visible = True
     pane.set_mode(PANE_MODE_RUN)
