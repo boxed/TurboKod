@@ -17843,7 +17843,7 @@ struct Desktop(Movable):
         # Refresh the identifier index's roster and start its
         # revalidation sweep before the first keystroke arrives. Both
         # halves are sliced across frames by ``_pump_find_symbol``, so
-        # this call itself is only the ``git ls-files`` walk.
+        # this call itself is only the file walk (``walk_project_files``).
         self._prepare_symbol_index()
         var prefill = self._selection_seed_for_search()
         self._close_pickers()
