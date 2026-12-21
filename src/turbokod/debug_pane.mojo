@@ -249,9 +249,9 @@ struct DebugPane(Copyable, Movable):
     link overlay on top of ``output.paint``."""
 
     var stack_scroll: Int
-    """First left-column (Stack) row to paint. Bumped by wheel over
-    the stack column or by arrow keys when no right-column rows
-    exist."""
+    """First left-column (Stack) row to paint. Moved by the wheel over
+    the stack column (the arrow keys scroll the right column); Home
+    resets it."""
     var right_column_scroll: Int
     """First right-column (Locals/Watches) row to paint. Bumped by
     arrow keys / wheel over the right column."""
