@@ -19,9 +19,9 @@ onig_src="$root/.build/onig-src/onig-$onig_version"
 min_ios=17.0
 
 # Rebuild when any input is newer than the xcframework.
-xcf="$out/TurboKodCore.xcframework"
-if [ -d "$xcf" ] && [ -z "$(find src/turbokod app/ios/core pixi.lock scripts/build_ios_core.sh \
-    -newer "$xcf/Info.plist" -type f 2>/dev/null | head -1)" ]; then
+xcframework="$out/TurboKodCore.xcframework"
+if [ -d "$xcframework" ] && [ -z "$(find src/turbokod app/ios/core pixi.lock scripts/build_ios_core.sh \
+    -newer "$xcframework/Info.plist" -type f 2>/dev/null | head -1)" ]; then
   exit 0
 fi
 echo "[ios-core] building" >&2
@@ -58,11 +58,11 @@ build_platform ios-sim iphonesimulator "arm64-apple-ios$min_ios-simulator" "arm6
 
 mkdir -p "$out/include"
 cp app/ios/core/TurboKodCore.h "$out/include/"
-rm -rf "$xcf"
+rm -rf "$xcframework"
 xcodebuild -create-xcframework \
   -library "$out/ios/libTurboKodCore.a" -headers "$out/include" \
   -library "$out/ios-sim/libTurboKodCore.a" -headers "$out/include" \
-  -output "$xcf" > /dev/null
+  -output "$xcframework" > /dev/null
 
 # The grammars, where the core looks for them: relative to the working
 # directory, which the app sets to its resources.

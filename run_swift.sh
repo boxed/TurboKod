@@ -15,7 +15,7 @@ env_prefix="$(resolve_env_prefix)"
 
 shim_lib="$SHIM_LIB"
 dylib=".build/libturbokod.dylib"
-swiftbin=".build/turbokod_swift"
+swift_binary=".build/turbokod_swift"
 tk_tui=".build/tk_tui"
 mkdir -p .build
 
@@ -54,9 +54,9 @@ fi
 #     bundle relocatable (Dock launches, moved .app, etc.).
 #   * ``${env_prefix}/lib`` — pixi env, where the Mojo runtime + libonig
 #     live. These aren't bundle-relocatable so we keep the absolute rpath.
-if [ ! -f "$swiftbin" ] || [ app/swift/TurboKod.swift -nt "$swiftbin" ] \
-   || [ app/swift/turbokod.h -nt "$swiftbin" ] || [ "$dylib" -nt "$swiftbin" ]; then
-  echo "[run_swift] building Swift binary -> $swiftbin" >&2
+if [ ! -f "$swift_binary" ] || [ app/swift/TurboKod.swift -nt "$swift_binary" ] \
+   || [ app/swift/turbokod.h -nt "$swift_binary" ] || [ "$dylib" -nt "$swift_binary" ]; then
+  echo "[run_swift] building Swift binary -> $swift_binary" >&2
   # -O: the host hashes and draws whole frames of cells; unoptimized, its
   # generic and bounds-checked loops are several times slower.
   if ! swiftc -O app/swift/TurboKod.swift \
@@ -65,7 +65,7 @@ if [ ! -f "$swiftbin" ] || [ app/swift/TurboKod.swift -nt "$swiftbin" ] \
       -framework AppKit -framework CoreText -framework CoreGraphics -framework Foundation \
       -Xlinker -rpath -Xlinker "@executable_path/../Frameworks" \
       -Xlinker -rpath -Xlinker "${env_prefix}/lib" \
-      -o "$swiftbin"; then
+      -o "$swift_binary"; then
     echo "[run_swift] Swift build failed" >&2
     exit 1
   fi
@@ -102,23 +102,23 @@ fi
 # src/turbokod/data). The app chdir's to Resources/ on launch, so these
 # resolve regardless of where it's launched from (Dock, moved .app, no repo).
 app_dir=".build/TurboKod.app"; contents="$app_dir/Contents"
-res="$contents/Resources"
-fwk="$contents/Frameworks"
-rm -rf "$res/src"
-mkdir -p "$contents/MacOS" "$fwk" "$res/src/turbokod"
+resources="$contents/Resources"
+frameworks="$contents/Frameworks"
+rm -rf "$resources/src"
+mkdir -p "$contents/MacOS" "$frameworks" "$resources/src/turbokod"
 cp app/macos/TurboKod-Info.plist "$contents/Info.plist"
-cp app/macos/icon.icns "$res/icon.icns"
-cp "$swiftbin" "$contents/MacOS/TurboKod"
+cp app/macos/icon.icns "$resources/icon.icns"
+cp "$swift_binary" "$contents/MacOS/TurboKod"
 # The terminal frontend, launched by the ``tk`` CLI helper (and over SSH).
 # It rpath-loads the same Contents/Frameworks/libturbokod.dylib as the Swift host.
 cp "$tk_tui" "$contents/MacOS/tk-tui"
 # Embed the Mojo dylib so the .app is self-contained for it. The Swift
 # binary's rpath ``@executable_path/../Frameworks`` resolves to this
 # location regardless of where the .app is launched from.
-cp "$dylib" "$fwk/libturbokod.dylib"
-cp -R src/turbokod/grammars "$res/src/turbokod/grammars"
-cp -R src/turbokod/data     "$res/src/turbokod/data"
-cp app/assets/TurboKodVGA16x32.ttf "$res/TurboKodVGA16x32.ttf"
+cp "$dylib" "$frameworks/libturbokod.dylib"
+cp -R src/turbokod/grammars "$resources/src/turbokod/grammars"
+cp -R src/turbokod/data     "$resources/src/turbokod/data"
+cp app/assets/TurboKodVGA16x32.ttf "$resources/TurboKodVGA16x32.ttf"
 
 # Ad-hoc re-sign the assembled bundle, innermost first. The executable and
 # dylib can land here with a signature that no longer matches (a stale
@@ -126,7 +126,7 @@ cp app/assets/TurboKodVGA16x32.ttf "$res/TurboKodVGA16x32.ttf"
 # macOS SIGKILLs (``Killed: 9``) any binary whose signature doesn't
 # validate — the launch dies before main() with no output. Re-signing on
 # every assembly is cheap (<100 ms) and makes the bundle always runnable.
-codesign --force --sign - "$fwk/libturbokod.dylib" 2>/dev/null
+codesign --force --sign - "$frameworks/libturbokod.dylib" 2>/dev/null
 codesign --force --sign - "$contents/MacOS/tk-tui" 2>/dev/null
 codesign --force --sign - "$app_dir" 2>/dev/null
 

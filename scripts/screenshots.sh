@@ -63,21 +63,21 @@ TURBOKOD_BUILD_ONLY=1 ./run_swift.sh
 # markdown buffer open and would then pop "Install marksman LSP?" right into
 # the frame). A missing original means "remove the staged file on exit".
 targets="$root/.turbokod/targets.json"
-bps="$root/.turbokod/per_user/$(id -un)/breakpoints.json"
+breakpoints="$root/.turbokod/per_user/$(id -un)/breakpoints.json"
 session="$root/.turbokod/per_user/$(id -un)/session.json"
 # The repo's remembered window frame too: the theme shots open this repo, and
 # would otherwise come out at whatever size your own window happens to be.
 geometry="$root/.turbokod/per_user/$(id -un)/native_window.json"
-mkdir -p "$(dirname "$bps")"
+mkdir -p "$(dirname "$breakpoints")"
 restore() {
-  for f in "$targets" "$bps" "$session" "$geometry"; do
+  for f in "$targets" "$breakpoints" "$session" "$geometry"; do
     if [ -f "$f.screenshots-bak" ]; then mv "$f.screenshots-bak" "$f"
     else rm -f "$f"; fi
   done
 }
 trap restore EXIT
 if [ -f "$targets" ]; then cp "$targets" "$targets.screenshots-bak"; fi
-if [ -f "$bps" ];     then cp "$bps"     "$bps.screenshots-bak"; fi
+if [ -f "$breakpoints" ];     then cp "$breakpoints"     "$breakpoints.screenshots-bak"; fi
 if [ -f "$session" ]; then cp "$session" "$session.screenshots-bak"; fi
 if [ -f "$geometry" ]; then cp "$geometry" "$geometry.screenshots-bak"; fi
 printf '{"last":[0,84,1712,928]}' > "$geometry"
@@ -134,15 +134,15 @@ capture_theme solarized-light  "Solarized Light"
 # Debug a small Python project under debugpy. Clone + venv are cached under
 # .build/ (gitignored); both steps are keyed by existence so repeat runs are
 # instant and offline.
-proj="$root/.build/screenshot-scientist"
-venv="$proj/.venv"
-if [ ! -d "$proj/.git" ]; then
-  echo "[screenshots] cloning boxed/scientist -> $proj"
-  rm -rf "$proj"
-  git clone --depth 1 https://github.com/boxed/scientist "$proj"
+project="$root/.build/screenshot-scientist"
+venv="$project/.venv"
+if [ ! -d "$project/.git" ]; then
+  echo "[screenshots] cloning boxed/scientist -> $project"
+  rm -rf "$project"
+  git clone --depth 1 https://github.com/boxed/scientist "$project"
   # Keep the file tree clean: hide the venv + our staged config. (scientist's
   # own .gitignore already covers .pytest_cache and *.pyc.)
-  printf '\n.venv\n.turbokod\n' >> "$proj/.gitignore"
+  printf '\n.venv\n.turbokod\n' >> "$project/.gitignore"
 fi
 if [ ! -x "$venv/bin/debugpy-adapter" ]; then
   echo "[screenshots] building venv (pytest + debugpy + ty) -> $venv"
@@ -156,16 +156,16 @@ fi
 
 # scientist ships no setup.py/pyproject, so ``from scientist import …`` needs
 # the project root on the path. debugpy inherits our env, so export it here.
-export PYTHONPATH="$proj"
+export PYTHONPATH="$project"
 
 # Stage the target + an empty breakpoint store inside the clone's .turbokod/.
 # ``python`` is swapped for the venv interpreter by the app's venv detection;
 # ``-m pytest`` is debugged as a module.
-ptk="$proj/.turbokod"
-pbps="$ptk/per_user/$(id -un)/breakpoints.json"
-psession="$ptk/per_user/$(id -un)/session.json"
-mkdir -p "$(dirname "$pbps")"
-cat > "$ptk/targets.json" <<EOF
+project_turbokod_dir="$project/.turbokod"
+project_breakpoints="$project_turbokod_dir/per_user/$(id -un)/breakpoints.json"
+project_session="$project_turbokod_dir/per_user/$(id -un)/session.json"
+mkdir -p "$(dirname "$project_breakpoints")"
+cat > "$project_turbokod_dir/targets.json" <<EOF
 {
   "active": "tests (debug)",
   "targets": [
@@ -177,7 +177,7 @@ cat > "$ptk/targets.json" <<EOF
   ]
 }
 EOF
-printf '{"breakpoints":[]}' > "$pbps"
+printf '{"breakpoints":[]}' > "$project_breakpoints"
 
 # Breakpoint inside check_candidate, after every local is assigned: the first
 # test (test_golden_path) hits it within moments of launch, so the paused
@@ -186,14 +186,14 @@ printf '{"breakpoints":[]}' > "$pbps"
 # survives edits upstream.
 src_file="scientist/__init__.py"
 test_file="tests/test_scientist.py"
-bp_line="$(grep -n -m1 'if reason is not None:' "$proj/$src_file" | cut -d: -f1)"
+breakpoint_line="$(grep -n -m1 'if reason is not None:' "$project/$src_file" | cut -d: -f1)"
 
 # Two cascaded, non-maximized windows so the shot shows window chrome + drop
 # shadows + the desktop behind them — the test file behind, the library
 # function in front with the cursor parked on the breakpoint line
 # (debug:toggle_bp toggles at the cursor). Rects are cell coords; restore
 # clips them to the actual workspace. Session cursor/scroll are 0-based.
-cat > "$psession" <<EOF
+cat > "$project_session" <<EOF
 {
   "focused": 1,
   "z_order": [0, 1],
@@ -205,16 +205,16 @@ cat > "$psession" <<EOF
     { "path": "$src_file",
       "rect": [12, 6, 137, 68], "maximized": false,
       "restore_rect": [12, 6, 137, 68],
-      "cursor": [$((bp_line - 1)), 0],
-      "scroll": [0, $((bp_line > 6 ? bp_line - 6 : 0))] }
+      "cursor": [$((breakpoint_line - 1)), 0],
+      "scroll": [0, $((breakpoint_line > 6 ? breakpoint_line - 6 : 0))] }
   ]
 }
 EOF
 
 # Kept for the other looks' runs: quitting saves over the session.
-cp "$psession" "$psession.scene"
+cp "$project_session" "$project_session.scene"
 
-echo "[screenshots] debugger paused at $src_file:$bp_line"
+echo "[screenshots] debugger paused at $src_file:$breakpoint_line"
 # The hero (screenshot.png) is the Turbo Vision look's run below. In every
 # look's debugger run the tree toggle fires first (one step of the
 # hidden→right→left cycle docks it on the right) so the workspace refits
@@ -243,13 +243,13 @@ capture_look() {  # <home> <out-png> [extra env...]
   local home="$1" png="$2"; shift 2
   echo "[screenshots] $(basename "$home") -> $png"
   # Each run re-stages the scientist session: the previous run saved over it.
-  cat > "$psession" < "$psession.scene"
+  cat > "$project_session" < "$project_session.scene"
   env HOME="$home" TK_CAPTURE_WINDOW=1 TK_CAPTURE="$png" "$@" \
-    ./run_swift.sh "$proj"
+    ./run_swift.sh "$project"
 }
 macos_home="$root/.build/screenshot-home-macos"
 look_home "$macos_home" 1 0 "One Dark" "SF Mono" 13
-printf '{"breakpoints":[]}' > "$pbps"
+printf '{"breakpoints":[]}' > "$project_breakpoints"
 capture_look "$macos_home" "$out/look-macos.png" \
   TK_CAPTURE_ACTIONS="project:tree:toggle,debug:toggle_bp,debug:start_or_continue" \
   TK_CAPTURE_WHEN="debug-stopped"
@@ -261,7 +261,7 @@ capture_look "$macos_home" "$out/look-macos-light.png" \
 
 macos9_home="$root/.build/screenshot-home-macos9"
 look_home "$macos9_home" 0 1 "GitHub Light" "Chicago" 0
-printf '{"breakpoints":[]}' > "$pbps"
+printf '{"breakpoints":[]}' > "$project_breakpoints"
 capture_look "$macos9_home" "$out/look-macos9.png" \
   TK_CAPTURE_ACTIONS="project:tree:toggle,debug:toggle_bp,debug:start_or_continue" \
   TK_CAPTURE_WHEN="debug-stopped"
@@ -274,7 +274,7 @@ capture_look "$macos9_home" "$out/look-macos9-project.png" \
 # frame shows, and dialogs in Turbo Vision-framed windows of their own.
 tv_home="$root/.build/screenshot-home-tv"
 look_home "$tv_home" 0 0 "Turbo C++ 3.0" "" 0
-printf '{"breakpoints":[]}' > "$pbps"
+printf '{"breakpoints":[]}' > "$project_breakpoints"
 capture_look "$tv_home" "$root/screenshot.png" \
   TK_CAPTURE_ACTIONS="project:tree:toggle,debug:toggle_bp,debug:start_or_continue" \
   TK_CAPTURE_WHEN="debug-stopped"
@@ -282,6 +282,6 @@ capture_look "$tv_home" "$out/look-tv-git.png" \
   TK_CAPTURE_ACTIONS="git:local_changes"
 capture_look "$tv_home" "$out/look-tv-project.png" \
   TK_CAPTURE_ACTIONS="project:settings"
-rm -f "$psession.scene"
+rm -f "$project_session.scene"
 
 echo "[screenshots] done -> $out/ + screenshot.png"

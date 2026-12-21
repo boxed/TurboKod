@@ -40,7 +40,7 @@ plist_src="app/macos/TurboKod-Info.plist"
 entitlements="app/macos/TurboKod.entitlements"
 app=".build/TurboKod.app"
 contents="$app/Contents"
-fwk="$contents/Frameworks"
+frameworks="$contents/Frameworks"
 arch="$(uname -m)"
 
 # ---------------------------------------------------------------------------
@@ -144,13 +144,13 @@ note "vendoring runtime dylibs from $prefix/lib..."
 changed=1
 while [ "$changed" = 1 ]; do
   changed=0
-  for lib in "$fwk"/*.dylib; do
+  for lib in "$frameworks"/*.dylib; do
     [ -f "$lib" ] || continue
     for dep in $(otool -L "$lib" | awk '/@rpath\/.*\.dylib/{print $1}' | sed 's#@rpath/##'); do
       [ "$dep" = "libturbokod.dylib" ] && continue
-      if [ ! -f "$fwk/$dep" ] && [ -f "$prefix/lib/$dep" ]; then
-        cp "$prefix/lib/$dep" "$fwk/$dep"
-        chmod u+w "$fwk/$dep"
+      if [ ! -f "$frameworks/$dep" ] && [ -f "$prefix/lib/$dep" ]; then
+        cp "$prefix/lib/$dep" "$frameworks/$dep"
+        chmod u+w "$frameworks/$dep"
         changed=1
         note "  + $dep"
       fi
@@ -161,7 +161,7 @@ done
 # Each vendored dylib resolves its own @rpath siblings relative to itself, and
 # we drop the absolute pixi rpath so the distributed bundle carries no dev-machine
 # path. (The main executable already has @executable_path/../Frameworks.)
-for lib in "$fwk"/*.dylib; do
+for lib in "$frameworks"/*.dylib; do
   [ -f "$lib" ] || continue
   otool -l "$lib" | grep -q "@loader_path" || install_name_tool -add_rpath "@loader_path" "$lib" 2>/dev/null
   install_name_tool -delete_rpath "$prefix/lib" "$lib" 2>/dev/null
@@ -180,7 +180,7 @@ note "signing with: $identity"
 # Signing the .app (below) only covers the main executable named by
 # CFBundleExecutable — the terminal-frontend helper in MacOS/ is a separate
 # Mach-O that notarization rejects unless it's hardened-runtime signed too.
-find "$fwk" -name '*.dylib' -print0 | while IFS= read -r -d '' lib; do
+find "$frameworks" -name '*.dylib' -print0 | while IFS= read -r -d '' lib; do
   sign_binary "$lib"
 done
 [ -f "$contents/MacOS/tk-tui" ] && sign_binary "$contents/MacOS/tk-tui"

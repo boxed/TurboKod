@@ -14,14 +14,14 @@
 # Tip: run it once while moving the mouse and once while idle to compare.
 
 set -euo pipefail
-DUR="${1:-10}"
+DURATION_SECONDS="${1:-10}"
 PID="$(pgrep -x TurboKod | head -1 || true)"
 if [[ -z "${PID}" ]]; then
   echo "TurboKod is not running. Launch it with ./run_swift.sh first." >&2
   exit 1
 fi
-echo "Sampling TurboKod (pid ${PID}) for ${DUR}s @1ms — exercise the workload now..."
-sample "${PID}" "${DUR}" 1 -file /tmp/turbokod_sample.txt >/dev/null
+echo "Sampling TurboKod (pid ${PID}) for ${DURATION_SECONDS}s @1ms — exercise the workload now..."
+sample "${PID}" "${DURATION_SECONDS}" 1 -file /tmp/turbokod_sample.txt >/dev/null
 echo
 echo "=== top self-time (on-CPU) functions across ALL libraries ==="
 echo "    (kernel wait / __workq / mach_msg = parked threads = idle, ignore)"
