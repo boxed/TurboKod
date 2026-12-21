@@ -25,7 +25,8 @@ share.
 The per-frame contract mirrors the Swift host: ``tk_desktop_tick`` (which does
 external-file reload, menu-visibility, file-tree opens, and LSP/DAP/autosave
 ticks *inside* the core), then ``tk_desktop_layout`` to pull the packed cell
-grid, then feed input via ``tk_desktop_key``/``mouse``/``mod_key``/``paste``.
+grid, then feed input via ``tk_desktop_key`` / ``tk_desktop_mouse`` /
+``tk_desktop_mod_key`` / ``tk_desktop_paste_clipboard_text``.
 The only frontend-side UI is the in-grid ``FileDialog`` for Open / Quick Open /
 Open Project (the Swift host uses a native ``NSOpenPanel`` for the same).
 """
