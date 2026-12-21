@@ -545,7 +545,7 @@ def test_window_manager_fit_into_moves_then_resizes() raises:
     assert_equal(wm.windows[1].rect.width(), 80)
 
 
-def test_desktop_dispatch_editor_save_passes_through_when_no_editor() raises:
+def test_desktop_dispatch_editor_save_is_consumed_when_no_editor() raises:
     """Save with no editor focused should be a no-op intercepted by Desktop —
     the action does not bubble back to the caller."""
     var d = Desktop()
