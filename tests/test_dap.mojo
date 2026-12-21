@@ -1686,9 +1686,9 @@ def test_project_settings_targets_name_field() raises:
     var ps = _ps_open_targets(src^)
     assert_true(ps.active)
     assert_equal(len(ps.targets.targets), 2)
-    # ``selected_tg`` honors ``active`` — index 1 (beta).
-    assert_equal(ps.selected_tg, 1)
-    ps.ui_set(String("tg_name"), String("betaX"))
+    # ``selected_target`` honors ``active`` — index 1 (beta).
+    assert_equal(ps.selected_target, 1)
+    ps.ui_set(String("target_name"), String("betaX"))
     var rebuilt = ps.targets_value()
     assert_equal(rebuilt.targets[1].name, String("betaX"))
     assert_equal(rebuilt.targets[rebuilt.active].name, String("betaX"))
@@ -1706,8 +1706,8 @@ def test_project_settings_targets_env_field() raises:
     src.targets.append(t1^)
     src.active = 0
     var ps = _ps_open_targets(src^)
-    assert_equal(ps.tg_env, String("DEBUG=1"))
-    ps.ui_set(String("tg_env"), String("DEBUG=1;X=2"))
+    assert_equal(ps.target_env, String("DEBUG=1"))
+    ps.ui_set(String("target_env"), String("DEBUG=1;X=2"))
     var rebuilt = ps.targets_value()
     assert_equal(len(rebuilt.targets[0].env), 2)
     assert_equal(rebuilt.targets[0].env[0], String("DEBUG=1"))
@@ -1728,12 +1728,12 @@ def test_project_settings_targets_add_and_remove() raises:
     src.active = 0
     var ps = _ps_open_targets(src^)
     assert_false(ps.targets_dirty)
-    ps.ui_act(String("tg_add"))
+    ps.ui_act(String("target_add"))
     assert_true(ps.targets_dirty)
     assert_equal(len(ps.targets.targets), 2)
-    assert_equal(ps.selected_tg, 1)
-    assert_equal(ps.tg_name, String("new"))
-    ps.ui_act(String("tg_remove"))
+    assert_equal(ps.selected_target, 1)
+    assert_equal(ps.target_name, String("new"))
+    ps.ui_act(String("target_remove"))
     assert_equal(len(ps.targets.targets), 1)
     assert_equal(ps.targets.targets[0].name, String("only"))
 
@@ -1754,9 +1754,9 @@ def test_project_settings_targets_debug_language_choice() raises:
         if options[i] == String("python"):
             python = i
     assert_true(python > 0)
-    ps.ui_set(String("tg_lang"), String(python))
+    ps.ui_set(String("target_language"), String(python))
     assert_equal(ps.targets.targets[0].debug_language, String("python"))
-    ps.ui_set(String("tg_lang"), String("0"))
+    ps.ui_set(String("target_language"), String("0"))
     assert_equal(ps.targets.targets[0].debug_language, String(""))
 
 

@@ -1106,22 +1106,22 @@ def test_native_project_settings_edit_through_the_sections_and_sync() raises:
     assert_true(d.native_ui_surface_active())
     assert_equal(d.ui_surface(), String("project_settings"))
     var name = String("project_settings")
-    _ = d.ui_apply(name, [ui_act(String("tg_add"))])
+    _ = d.ui_apply(name, [ui_act(String("target_add"))])
     _ = d.ui_apply(name, [
-        ui_set(String("tg_name"), String("app")),
-        ui_set(String("tg_program"), String("python3")),
-        ui_set(String("tg_args"), String("main.py --fast")),
-        ui_set(String("tg_env"), String("A=1")),
+        ui_set(String("target_name"), String("app")),
+        ui_set(String("target_program"), String("python3")),
+        ui_set(String("target_args"), String("main.py --fast")),
+        ui_set(String("target_env"), String("A=1")),
     ])
-    _ = d.ui_apply(name, [ui_act(String("gr_add")), ui_set(String("gr_ext"), String("tmpl"))])
+    _ = d.ui_apply(name, [ui_act(String("grammar_add")), ui_set(String("grammar_extension"), String("tmpl"))])
     var opts = grammar_options()
     var html = 0
     for k in range(len(opts)):
         if opts[k] == String("html"):
             html = k
-    _ = d.ui_apply(name, [ui_set(String("gr_lang"), String(html))])
+    _ = d.ui_apply(name, [ui_set(String("grammar_language"), String(html))])
     # Add opens the action editor on top; its Save lands in the library.
-    _ = d.ui_apply(name, [ui_act(String("os_add"))])
+    _ = d.ui_apply(name, [ui_act(String("on_save_add"))])
     assert_equal(len(d.ui_surfaces()), 2)
     assert_equal(d.ui_surface(), String("action_editor"))
     _ = d.ui_apply(String("action_editor"), [

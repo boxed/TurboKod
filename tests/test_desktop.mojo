@@ -1621,9 +1621,9 @@ def test_project_settings_on_save_seeds_state() raises:
     var ps = _ps_open(lib^, pa^)
     assert_true(ps.active)
     assert_equal(ps.section, 0)
-    assert_equal(len(ps._os_union()), 1)
-    assert_equal(ps.selected_os, 0)
-    assert_true(ps._os_is_enabled(ps._os_union()[0]))
+    assert_equal(len(ps._on_save_union()), 1)
+    assert_equal(ps.selected_on_save_action, 0)
+    assert_true(ps._on_save_is_enabled(ps._on_save_union()[0]))
 
 
 def test_desktop_set_font_maps_default_label_to_empty() raises:
@@ -2323,11 +2323,11 @@ def test_project_settings_on_save_enable_disable() raises:
     ))
     var ps = _ps_open(lib^, List[OnSaveAction]())
     assert_equal(len(ps.project_actions), 0)
-    ps._os_toggle(0)
+    ps._on_save_toggle(0)
     assert_equal(len(ps.project_actions), 1)
-    assert_true(ps._os_is_enabled(ps._os_union()[0]))
+    assert_true(ps._on_save_is_enabled(ps._on_save_union()[0]))
     assert_true(ps.on_save_dirty)
-    ps._os_toggle(0)
+    ps._on_save_toggle(0)
     assert_equal(len(ps.project_actions), 0)
 
 
@@ -2340,16 +2340,16 @@ def test_project_settings_grammars_add_remove() raises:
         List[GrammarOverride](), List[OnSaveAction](), List[OnSaveAction](),
     )
     ps.ui_set(String("section"), String("2"))  # Grammars
-    ps.ui_act(String("gr_add"))
+    ps.ui_act(String("grammar_add"))
     assert_equal(len(ps.grammars), 1)
     assert_true(ps.grammars_dirty)
-    ps.ui_set(String("gr_ext"), String("html"))
+    ps.ui_set(String("grammar_extension"), String("html"))
     assert_equal(ps.grammars[0].ext, String("html"))
     assert_equal(len(ps.grammar_install_queue), 0)   # not on a keystroke
-    ps.ui_set(String("gr_lang"), String("1"))
+    ps.ui_set(String("grammar_language"), String("1"))
     assert_true(len(ps.grammars[0].language_id.as_bytes()) > 0)
     assert_equal(len(ps.grammar_install_queue), 1)
-    ps.ui_act(String("gr_remove"))
+    ps.ui_act(String("grammar_remove"))
     assert_equal(len(ps.grammars), 0)
 
 

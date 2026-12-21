@@ -122,11 +122,11 @@ struct ProjectSettings(Movable, UIDialog):
     """Working copy of the global catalog (``config.on_save_actions``)."""
     var project_actions: List[OnSaveAction]
     """Working copy of the project's frozen enabled set (on_save.json)."""
-    var selected_os: Int
+    var selected_on_save_action: Int
     """Row in the union(library, project_actions) display list."""
     var action_editor: ActionEditor
-    var _os_edit_is_add: Bool
-    var _os_edit_orig: OnSaveAction
+    var _on_save_edit_is_add: Bool
+    var _on_save_edit_original: OnSaveAction
     """The row being edited, so an Edit replaces the matching library
     entry while leaving any frozen project copy untouched."""
 
@@ -135,16 +135,16 @@ struct ProjectSettings(Movable, UIDialog):
     # to ``targets`` on every change.
     var targets: ProjectTargets
     var targets_active_name: String
-    var selected_tg: Int
-    var tg_name: String
-    var tg_program: String
-    var tg_args: String
-    var tg_cwd: String
-    var tg_env: String
+    var selected_target: Int
+    var target_name: String
+    var target_program: String
+    var target_args: String
+    var target_cwd: String
+    var target_env: String
 
     # Grammars.
     var grammars: List[GrammarOverride]
-    var selected_gr: Int
+    var selected_grammar: Int
     var grammar_install_queue: List[String]
     """Extensions whose grammar was just picked — the host drains these and
     offers to download any uninstalled grammar."""
@@ -159,20 +159,20 @@ struct ProjectSettings(Movable, UIDialog):
         self.grammars_dirty = False
         self.library = List[OnSaveAction]()
         self.project_actions = List[OnSaveAction]()
-        self.selected_os = -1
+        self.selected_on_save_action = -1
         self.action_editor = ActionEditor()
-        self._os_edit_is_add = False
-        self._os_edit_orig = OnSaveAction()
+        self._on_save_edit_is_add = False
+        self._on_save_edit_original = OnSaveAction()
         self.targets = ProjectTargets()
         self.targets_active_name = String("")
-        self.selected_tg = -1
-        self.tg_name = String("")
-        self.tg_program = String("")
-        self.tg_args = String("")
-        self.tg_cwd = String("")
-        self.tg_env = String("")
+        self.selected_target = -1
+        self.target_name = String("")
+        self.target_program = String("")
+        self.target_args = String("")
+        self.target_cwd = String("")
+        self.target_env = String("")
         self.grammars = List[GrammarOverride]()
-        self.selected_gr = -1
+        self.selected_grammar = -1
         self.grammar_install_queue = List[String]()
 
     def open(
@@ -194,14 +194,14 @@ struct ProjectSettings(Movable, UIDialog):
         self.grammars = grammars^
         self.library = library^
         self.project_actions = project_actions^
-        self.selected_os = 0 if len(self._os_union()) > 0 else -1
-        self.selected_tg = (
+        self.selected_on_save_action = 0 if len(self._on_save_union()) > 0 else -1
+        self.selected_target = (
             self.targets.active if self.targets.has_active() else -1
         )
-        if self.selected_tg < 0 and len(self.targets.targets) > 0:
-            self.selected_tg = 0
-        self.selected_gr = 0 if len(self.grammars) > 0 else -1
-        self._tg_load_fields()
+        if self.selected_target < 0 and len(self.targets.targets) > 0:
+            self.selected_target = 0
+        self.selected_grammar = 0 if len(self.grammars) > 0 else -1
+        self._target_load_fields()
 
     def close(mut self):
         self = ProjectSettings()
@@ -229,7 +229,7 @@ struct ProjectSettings(Movable, UIDialog):
                     out.active = i
                     break
         if out.active < 0:
-            out.active = self.selected_tg if self.selected_tg >= 0 else 0
+            out.active = self.selected_target if self.selected_target >= 0 else 0
             if out.active >= len(out.targets):
                 out.active = 0
         return out^
@@ -260,20 +260,20 @@ struct ProjectSettings(Movable, UIDialog):
         return ui_dialog(String("Project Settings"), String("close"), ui_vstack(body^))
 
     def _on_save_ui(self) -> UINode:
-        var actions = self._os_union()
+        var actions = self._on_save_union()
         var rows = List[List[String]]()
         for i in range(len(actions)):
             var lang = actions[i].language_id
             rows.append([
-                String("1") if self._os_is_enabled(actions[i]) else String("0"),
+                String("1") if self._on_save_is_enabled(actions[i]) else String("0"),
                 lang if len(lang.as_bytes()) > 0 else String("(any)"),
                 _format_command(actions[i]),
             ])
-        var has_row = self.selected_os >= 0 and self.selected_os < len(actions)
+        var has_row = self.selected_on_save_action >= 0 and self.selected_on_save_action < len(actions)
         var buttons = List[UINode]()
-        buttons.append(ui_button(String("os_add"), String("Add…")))
-        buttons.append(ui_button(String("os_edit"), String("Edit…"), 0 if has_row else UI_DISABLED))
-        buttons.append(ui_button(String("os_remove"), String("Remove"), 0 if has_row else UI_DISABLED))
+        buttons.append(ui_button(String("on_save_add"), String("Add…")))
+        buttons.append(ui_button(String("on_save_edit"), String("Edit…"), 0 if has_row else UI_DISABLED))
+        buttons.append(ui_button(String("on_save_remove"), String("Remove"), 0 if has_row else UI_DISABLED))
         var body = List[UINode]()
         body.append(ui_label(
             String("Ticked actions run after every save in this project."),
@@ -281,7 +281,7 @@ struct ProjectSettings(Movable, UIDialog):
         ))
         body.append(ui_table(
             String("os"), [String(""), String("Language"), String("Command")],
-            rows^, self.selected_os, String("os_edit"), 7, True,
+            rows^, self.selected_on_save_action, String("on_save_edit"), 7, True,
         ))
         body.append(ui_hstack(buttons^))
         return ui_vstack(body^)
@@ -291,35 +291,35 @@ struct ProjectSettings(Movable, UIDialog):
         for i in range(len(self.targets.targets)):
             ref t = self.targets.targets[i]
             rows.append([t.name, t.program])
-        var on = self.selected_tg >= 0 and self.selected_tg < len(self.targets.targets)
+        var on = self.selected_target >= 0 and self.selected_target < len(self.targets.targets)
         var buttons = List[UINode]()
-        buttons.append(ui_button(String("tg_add"), String("Add")))
-        buttons.append(ui_button(String("tg_remove"), String("Remove"), 0 if on else UI_DISABLED))
+        buttons.append(ui_button(String("target_add"), String("Add")))
+        buttons.append(ui_button(String("target_remove"), String("Remove"), 0 if on else UI_DISABLED))
         var lang = String("")
         if on:
-            lang = self.targets.targets[self.selected_tg].debug_language
+            lang = self.targets.targets[self.selected_target].debug_language
         var choice = _choice_of(action_language_options(), lang)
         var form = List[UINode]()
-        form.append(ui_row(String("Name"), ui_text(String("tg_name"), self.tg_name, String(""), on)))
+        form.append(ui_row(String("Name"), ui_text(String("target_name"), self.target_name, String(""), on)))
         form.append(ui_row(String("Program"), ui_path(
-            String("tg_program"), self.tg_program, String(""), on,
+            String("target_program"), self.target_program, String(""), on,
         )))
         form.append(ui_row(String("Arguments"), ui_text(
-            String("tg_args"), self.tg_args, String(""), on,
+            String("target_args"), self.target_args, String(""), on,
         )))
         form.append(ui_row(String("Working dir"), ui_text(
-            String("tg_cwd"), self.tg_cwd, String("project root"), on,
+            String("target_cwd"), self.target_cwd, String("project root"), on,
         )))
         form.append(ui_row(String("Environment"), ui_text(
-            String("tg_env"), self.tg_env, String("KEY=value; KEY2=value"), on,
+            String("target_env"), self.target_env, String("KEY=value; KEY2=value"), on,
         )))
         form.append(ui_row(String("Debug language"), ui_choice(
-            String("tg_lang"), choice[0].copy(), choice[1], on,
+            String("target_language"), choice[0].copy(), choice[1], on,
         )))
         var body = List[UINode]()
         body.append(ui_table(
             String("tg"), [String("Name"), String("Program")], rows^,
-            self.selected_tg, String(""), 4,
+            self.selected_target, String(""), 4,
         ))
         body.append(ui_hstack(buttons^))
         body.append(ui_form(form^))
@@ -329,22 +329,22 @@ struct ProjectSettings(Movable, UIDialog):
         var rows = List[List[String]]()
         for i in range(len(self.grammars)):
             rows.append([self.grammars[i].ext, self.grammars[i].language_id])
-        var on = self.selected_gr >= 0 and self.selected_gr < len(self.grammars)
+        var on = self.selected_grammar >= 0 and self.selected_grammar < len(self.grammars)
         var buttons = List[UINode]()
-        buttons.append(ui_button(String("gr_add"), String("Add")))
-        buttons.append(ui_button(String("gr_remove"), String("Remove"), 0 if on else UI_DISABLED))
+        buttons.append(ui_button(String("grammar_add"), String("Add")))
+        buttons.append(ui_button(String("grammar_remove"), String("Remove"), 0 if on else UI_DISABLED))
         var ext = String("")
         var lang = String("")
         if on:
-            ext = self.grammars[self.selected_gr].ext
-            lang = self.grammars[self.selected_gr].language_id
+            ext = self.grammars[self.selected_grammar].ext
+            lang = self.grammars[self.selected_grammar].language_id
         var choice = _choice_of(grammar_options(), lang)
         var form = List[UINode]()
         form.append(ui_row(String("Extension"), ui_text(
-            String("gr_ext"), ext, String("html"), on,
+            String("grammar_extension"), ext, String("html"), on,
         )))
         form.append(ui_row(String("Grammar"), ui_choice(
-            String("gr_lang"), choice[0].copy(), choice[1], on,
+            String("grammar_language"), choice[0].copy(), choice[1], on,
         )))
         var body = List[UINode]()
         body.append(ui_label(
@@ -353,7 +353,7 @@ struct ProjectSettings(Movable, UIDialog):
         ))
         body.append(ui_table(
             String("gr"), [String("Extension"), String("Grammar")], rows^,
-            self.selected_gr, String(""), 4,
+            self.selected_grammar, String(""), 4,
         ))
         body.append(ui_hstack(buttons^))
         body.append(ui_form(form^))
@@ -365,48 +365,48 @@ struct ProjectSettings(Movable, UIDialog):
             if s >= 0 and s <= _SECTION_GRAMMARS:
                 self.section = s
         elif key == String("os"):
-            var n = len(self._os_union())
-            var s = ui_int(value, self.selected_os)
+            var n = len(self._on_save_union())
+            var s = ui_int(value, self.selected_on_save_action)
             if s >= 0 and s < n:
-                self.selected_os = s
+                self.selected_on_save_action = s
         elif key == String("tg"):
-            var s = ui_int(value, self.selected_tg)
+            var s = ui_int(value, self.selected_target)
             if s >= 0 and s < len(self.targets.targets):
-                self.selected_tg = s
-                self._tg_load_fields()
-        elif key == String("tg_name"):
-            self.tg_name = value
-            self._tg_commit_fields()
-        elif key == String("tg_program"):
-            self.tg_program = value
-            self._tg_commit_fields()
-        elif key == String("tg_args"):
-            self.tg_args = value
-            self._tg_commit_fields()
-        elif key == String("tg_cwd"):
-            self.tg_cwd = value
-            self._tg_commit_fields()
-        elif key == String("tg_env"):
-            self.tg_env = value
-            self._tg_commit_fields()
-        elif key == String("tg_lang"):
-            if self.selected_tg >= 0 and self.selected_tg < len(self.targets.targets):
-                var cur = self.targets.targets[self.selected_tg].debug_language
-                self.targets.targets[self.selected_tg].debug_language = _pick(
+                self.selected_target = s
+                self._target_load_fields()
+        elif key == String("target_name"):
+            self.target_name = value
+            self._target_commit_fields()
+        elif key == String("target_program"):
+            self.target_program = value
+            self._target_commit_fields()
+        elif key == String("target_args"):
+            self.target_args = value
+            self._target_commit_fields()
+        elif key == String("target_cwd"):
+            self.target_cwd = value
+            self._target_commit_fields()
+        elif key == String("target_env"):
+            self.target_env = value
+            self._target_commit_fields()
+        elif key == String("target_language"):
+            if self.selected_target >= 0 and self.selected_target < len(self.targets.targets):
+                var cur = self.targets.targets[self.selected_target].debug_language
+                self.targets.targets[self.selected_target].debug_language = _pick(
                     action_language_options(), cur, value,
                 )
                 self.targets_dirty = True
         elif key == String("gr"):
-            var s = ui_int(value, self.selected_gr)
+            var s = ui_int(value, self.selected_grammar)
             if s >= 0 and s < len(self.grammars):
-                self.selected_gr = s
-        elif key == String("gr_ext"):
-            if self.selected_gr >= 0 and self.selected_gr < len(self.grammars):
-                self.grammars[self.selected_gr].ext = value
+                self.selected_grammar = s
+        elif key == String("grammar_extension"):
+            if self.selected_grammar >= 0 and self.selected_grammar < len(self.grammars):
+                self.grammars[self.selected_grammar].ext = value
                 self.grammars_dirty = True
-        elif key == String("gr_lang"):
-            if self.selected_gr >= 0 and self.selected_gr < len(self.grammars):
-                ref e = self.grammars[self.selected_gr]
+        elif key == String("grammar_language"):
+            if self.selected_grammar >= 0 and self.selected_grammar < len(self.grammars):
+                ref e = self.grammars[self.selected_grammar]
                 e.language_id = _pick(grammar_options(), e.language_id, value)
                 self.grammars_dirty = True
                 # Offer the download only when a grammar is actually
@@ -417,28 +417,28 @@ struct ProjectSettings(Movable, UIDialog):
     def ui_act(mut self, id: String):
         if id == String("close"):
             self.close_requested = True
-        elif id == String("os_add"):
-            self._os_add()
-        elif id == String("os_edit"):
-            self._os_edit()
-        elif id == String("os_remove"):
-            self._os_remove()
+        elif id == String("on_save_add"):
+            self._on_save_add()
+        elif id == String("on_save_edit"):
+            self._on_save_edit()
+        elif id == String("on_save_remove"):
+            self._on_save_remove()
         elif id.startswith(String("toggle:")):
             var row = ui_int(String(StringSpan(unsafe_from_utf8=id.as_bytes()[7:])))
-            self.selected_os = row
-            self._os_toggle(row)
-        elif id == String("tg_add"):
-            self._tg_add()
-        elif id == String("tg_remove"):
-            self._tg_remove()
-        elif id == String("gr_add"):
-            self._gr_add()
-        elif id == String("gr_remove"):
-            self._gr_remove()
+            self.selected_on_save_action = row
+            self._on_save_toggle(row)
+        elif id == String("target_add"):
+            self._target_add()
+        elif id == String("target_remove"):
+            self._target_remove()
+        elif id == String("grammar_add"):
+            self._grammar_add()
+        elif id == String("grammar_remove"):
+            self._grammar_remove()
 
     # --- on save ---------------------------------------------------------
 
-    def _os_union(self) -> List[OnSaveAction]:
+    def _on_save_union(self) -> List[OnSaveAction]:
         """Display list: every library entry, then any project copy that
         no longer matches a library entry (a frozen copy whose library
         original was edited away — the 'new suggestion' case)."""
@@ -454,18 +454,18 @@ struct ProjectSettings(Movable, UIDialog):
                 out.append(pa^)
         return out^
 
-    def _os_is_enabled(self, act: OnSaveAction) -> Bool:
+    def _on_save_is_enabled(self, act: OnSaveAction) -> Bool:
         for i in range(len(self.project_actions)):
             if on_save_equal(act, self.project_actions[i]):
                 return True
         return False
 
-    def _os_toggle(mut self, row: Int):
-        var rows = self._os_union()
+    def _on_save_toggle(mut self, row: Int):
+        var rows = self._on_save_union()
         if row < 0 or row >= len(rows):
             return
         var act = rows[row].copy()
-        if self._os_is_enabled(act):
+        if self._on_save_is_enabled(act):
             var rebuilt = List[OnSaveAction]()
             for i in range(len(self.project_actions)):
                 if on_save_equal(act, self.project_actions[i]):
@@ -476,24 +476,24 @@ struct ProjectSettings(Movable, UIDialog):
             self.project_actions.append(act^)
         self.on_save_dirty = True
 
-    def _os_add(mut self):
-        self._os_edit_is_add = True
-        self._os_edit_orig = OnSaveAction()
+    def _on_save_add(mut self):
+        self._on_save_edit_is_add = True
+        self._on_save_edit_original = OnSaveAction()
         self.action_editor.open(OnSaveAction(), -1)
 
-    def _os_edit(mut self):
-        var rows = self._os_union()
-        if self.selected_os < 0 or self.selected_os >= len(rows):
+    def _on_save_edit(mut self):
+        var rows = self._on_save_union()
+        if self.selected_on_save_action < 0 or self.selected_on_save_action >= len(rows):
             return
-        self._os_edit_is_add = False
-        self._os_edit_orig = rows[self.selected_os].copy()
-        self.action_editor.open(rows[self.selected_os], self.selected_os)
+        self._on_save_edit_is_add = False
+        self._on_save_edit_original = rows[self.selected_on_save_action].copy()
+        self.action_editor.open(rows[self.selected_on_save_action], self.selected_on_save_action)
 
-    def _os_remove(mut self):
-        var rows = self._os_union()
-        if self.selected_os < 0 or self.selected_os >= len(rows):
+    def _on_save_remove(mut self):
+        var rows = self._on_save_union()
+        if self.selected_on_save_action < 0 or self.selected_on_save_action >= len(rows):
             return
-        var act = rows[self.selected_os].copy()
+        var act = rows[self.selected_on_save_action].copy()
         var lib = List[OnSaveAction]()
         for i in range(len(self.library)):
             if on_save_equal(act, self.library[i]):
@@ -507,11 +507,11 @@ struct ProjectSettings(Movable, UIDialog):
             pa.append(self.project_actions[i].copy())
         self.project_actions = pa^
         self.on_save_dirty = True
-        var n = len(self._os_union())
+        var n = len(self._on_save_union())
         if n == 0:
-            self.selected_os = -1
-        elif self.selected_os >= n:
-            self.selected_os = n - 1
+            self.selected_on_save_action = -1
+        elif self.selected_on_save_action >= n:
+            self.selected_on_save_action = n - 1
 
     def consume_action_editor(mut self):
         """Store the action editor's result once it was saved."""
@@ -519,7 +519,7 @@ struct ProjectSettings(Movable, UIDialog):
             return
         var entry = self.action_editor.value()
         self.action_editor.close()
-        if self._os_edit_is_add:
+        if self._on_save_edit_is_add:
             self.library.append(entry.copy())
             self.project_actions.append(entry.copy())
         else:
@@ -527,7 +527,7 @@ struct ProjectSettings(Movable, UIDialog):
             var lib = List[OnSaveAction]()
             for i in range(len(self.library)):
                 if not replaced \
-                        and on_save_equal(self._os_edit_orig, self.library[i]):
+                        and on_save_equal(self._on_save_edit_original, self.library[i]):
                     lib.append(entry.copy())
                     replaced = True
                 else:
@@ -537,41 +537,41 @@ struct ProjectSettings(Movable, UIDialog):
             self.library = lib^
         self.on_save_dirty = True
         # Land the selection on the row we just touched.
-        var rows = self._os_union()
+        var rows = self._on_save_union()
         for i in range(len(rows)):
             if on_save_equal(rows[i], entry):
-                self.selected_os = i
+                self.selected_on_save_action = i
                 break
 
     # --- targets ---------------------------------------------------------
 
-    def _tg_load_fields(mut self):
-        if self.selected_tg < 0 or self.selected_tg >= len(self.targets.targets):
-            self.tg_name = String("")
-            self.tg_program = String("")
-            self.tg_args = String("")
-            self.tg_cwd = String("")
-            self.tg_env = String("")
+    def _target_load_fields(mut self):
+        if self.selected_target < 0 or self.selected_target >= len(self.targets.targets):
+            self.target_name = String("")
+            self.target_program = String("")
+            self.target_args = String("")
+            self.target_cwd = String("")
+            self.target_env = String("")
             return
-        ref t = self.targets.targets[self.selected_tg]
-        self.tg_name = t.name
-        self.tg_program = t.program
-        self.tg_args = join_args(t.args)
-        self.tg_cwd = t.cwd
-        self.tg_env = join_env_field(t.env)
+        ref t = self.targets.targets[self.selected_target]
+        self.target_name = t.name
+        self.target_program = t.program
+        self.target_args = join_args(t.args)
+        self.target_cwd = t.cwd
+        self.target_env = join_env_field(t.env)
 
-    def _tg_commit_fields(mut self):
-        if self.selected_tg < 0 or self.selected_tg >= len(self.targets.targets):
+    def _target_commit_fields(mut self):
+        if self.selected_target < 0 or self.selected_target >= len(self.targets.targets):
             return
-        ref t = self.targets.targets[self.selected_tg]
-        t.name = self.tg_name
-        t.program = self.tg_program
-        t.args = split_args(self.tg_args)
-        t.cwd = self.tg_cwd
-        t.env = split_env_field(self.tg_env)
+        ref t = self.targets.targets[self.selected_target]
+        t.name = self.target_name
+        t.program = self.target_program
+        t.args = split_args(self.target_args)
+        t.cwd = self.target_cwd
+        t.env = split_env_field(self.target_env)
         self.targets_dirty = True
 
-    def _tg_unique_name(self, base: String) -> String:
+    def _target_unique_name(self, base: String) -> String:
         var n = 1
         while True:
             var candidate = base if n == 1 else base + String(" ") + String(n)
@@ -584,34 +584,34 @@ struct ProjectSettings(Movable, UIDialog):
                 return candidate^
             n += 1
 
-    def _tg_add(mut self):
+    def _target_add(mut self):
         var t = RunTarget()
-        t.name = self._tg_unique_name(String("new"))
+        t.name = self._target_unique_name(String("new"))
         self.targets.targets.append(t^)
-        self.selected_tg = len(self.targets.targets) - 1
+        self.selected_target = len(self.targets.targets) - 1
         self.targets_dirty = True
-        self._tg_load_fields()
+        self._target_load_fields()
 
-    def _tg_remove(mut self):
-        if self.selected_tg < 0 or self.selected_tg >= len(self.targets.targets):
+    def _target_remove(mut self):
+        if self.selected_target < 0 or self.selected_target >= len(self.targets.targets):
             return
-        _ = self.targets.targets.pop(self.selected_tg)
+        _ = self.targets.targets.pop(self.selected_target)
         self.targets_dirty = True
-        if self.selected_tg >= len(self.targets.targets):
-            self.selected_tg = len(self.targets.targets) - 1
-        self._tg_load_fields()
+        if self.selected_target >= len(self.targets.targets):
+            self.selected_target = len(self.targets.targets) - 1
+        self._target_load_fields()
 
     # --- grammars --------------------------------------------------------
 
-    def _gr_add(mut self):
+    def _grammar_add(mut self):
         self.grammars.append(GrammarOverride(String(""), String("")))
-        self.selected_gr = len(self.grammars) - 1
+        self.selected_grammar = len(self.grammars) - 1
         self.grammars_dirty = True
 
-    def _gr_remove(mut self):
-        if self.selected_gr < 0 or self.selected_gr >= len(self.grammars):
+    def _grammar_remove(mut self):
+        if self.selected_grammar < 0 or self.selected_grammar >= len(self.grammars):
             return
-        _ = self.grammars.pop(self.selected_gr)
+        _ = self.grammars.pop(self.selected_grammar)
         self.grammars_dirty = True
-        if self.selected_gr >= len(self.grammars):
-            self.selected_gr = len(self.grammars) - 1
+        if self.selected_grammar >= len(self.grammars):
+            self.selected_grammar = len(self.grammars) - 1

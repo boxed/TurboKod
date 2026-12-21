@@ -853,8 +853,8 @@ def test_project_settings_on_save_empty_parks_selection_at_minus_one() raises:
     Edit / Remove skip themselves in the focus walk."""
     var ps = _ps_open(List[OnSaveAction](), List[OnSaveAction]())
     assert_true(ps.active)
-    assert_equal(len(ps._os_union()), 0)
-    assert_equal(ps.selected_os, -1)
+    assert_equal(len(ps._on_save_union()), 0)
+    assert_equal(ps.selected_on_save_action, -1)
 
 
 def test_project_settings_on_save_remove_marks_dirty() raises:
@@ -866,10 +866,10 @@ def test_project_settings_on_save_remove_marks_dirty() raises:
         List[String](), String(""),
     ))
     var ps = _ps_open(lib^, List[OnSaveAction]())
-    ps.selected_os = 0
-    ps._os_remove()
+    ps.selected_on_save_action = 0
+    ps._on_save_remove()
     assert_equal(len(ps.library), 0)
-    assert_equal(ps.selected_os, -1)
+    assert_equal(ps.selected_on_save_action, -1)
     assert_true(ps.on_save_dirty)
 
 
@@ -877,7 +877,7 @@ def test_project_settings_on_save_editor_submit_appends_new_entry() raises:
     """Add → edit fields → submit appends to the library *and* enables it
     for the project (a copy into project_actions), raising on_save_dirty."""
     var ps = _ps_open(List[OnSaveAction](), List[OnSaveAction]())
-    ps.ui_act(String("os_add"))
+    ps.ui_act(String("on_save_add"))
     assert_true(ps.action_editor.active)
     ps.action_editor.language_id = String("python")
     ps.action_editor.ui_set(String("program"), String("/usr/bin/black"))
@@ -907,8 +907,8 @@ def test_project_settings_on_save_editor_submit_replaces_existing_entry() raises
         List[String](), String(""),
     ))
     var ps = _ps_open(lib^, pa^)
-    ps.selected_os = 0
-    ps.ui_act(String("os_edit"))
+    ps.selected_on_save_action = 0
+    ps.ui_act(String("on_save_edit"))
     ps.action_editor.ui_set(String("program"), String("/opt/bin/black-edge"))
     ps.action_editor.ui_act(String("save"))
     ps.consume_action_editor()
@@ -919,7 +919,7 @@ def test_project_settings_on_save_editor_submit_replaces_existing_entry() raises
     assert_equal(len(ps.project_actions), 1)
     assert_equal(ps.project_actions[0].program, String("/usr/bin/black"))
     # …so the union shows both: edited library row + frozen original.
-    assert_equal(len(ps._os_union()), 2)
+    assert_equal(len(ps._on_save_union()), 2)
     assert_true(ps.on_save_dirty)
 
 
@@ -1283,10 +1283,10 @@ def test_project_settings_on_save_table_type_to_jump() raises:
     grid.focus_key = String("os")
     for e in grid.handle_event(ps.ui(), _key(UInt32(ord("r"))), screen):
         ps.ui_set(e.key, e.value)
-    assert_equal(ps.selected_os, 1)
+    assert_equal(ps.selected_on_save_action, 1)
     grid._type_ahead.reset()
     assert_equal(len(grid.handle_event(ps.ui(), _key(UInt32(ord("z"))), screen)), 0)
-    assert_equal(ps.selected_os, 1)
+    assert_equal(ps.selected_on_save_action, 1)
 
 
 def test_action_editor_language_choice_has_options() raises:
@@ -1328,7 +1328,7 @@ def test_editing_a_target_keeps_its_arguments() raises:
         String("/tmp"), targets^, List[GrammarOverride](),
         List[OnSaveAction](), List[OnSaveAction](),
     )
-    ps.ui_set(String("tg_name"), String("unit tests"))
+    ps.ui_set(String("target_name"), String("unit tests"))
     assert_equal(ps.targets_value().targets[0].args, ["-k", "test one", ""])
 
 
