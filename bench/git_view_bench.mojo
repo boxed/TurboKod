@@ -59,10 +59,10 @@ def main():
     t1 = monotonic_ms()
     print("move+paint:              ", (t1 - t0), "ms /", moves, "moves =",
           (t1 - t0) // moves, "ms per move")
-    # Realistic key-repeat: macOS default repeat interval is ~90 ms,
-    # which is LONGER than the paint path's settle debounce, so every
-    # repeat pays a full right-panel rebuild. Measure the frame that
-    # follows each settled move.
+    # Realistic key-repeat (macOS's default is ~92 ms). Moves closer than
+    # ``_BURST_GAP_MS`` widen the settle window past their own cadence
+    # (``_settle_window_ms``), so these paints should skip the right-panel
+    # rebuild until the key is released; 400 ms is a deliberate single step.
     for interval in [30, 60, 90, 120, 400]:
         var worst = 0
         var total = 0
