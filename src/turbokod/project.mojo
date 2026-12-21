@@ -223,13 +223,14 @@ def load_project_gitignore(root: String) -> GitignoreMatcher:
     return GitignoreMatcher.from_text(text)
 
 
-# Directory names we never descend into for the picker, regardless of
+# Directory names the project walk never descends into, regardless of
 # what ``.gitignore`` says. These are universally tool-generated caches /
 # dependency stores whose contents drown out real source files and bog
 # down the walk by orders of magnitude. A project that legitimately
 # wants to expose one of these (e.g. for some weird tooling) needs a
-# different code path — this list is for the quick-open picker only.
-def _picker_skip_dirs() -> List[String]:
+# different code path — everything fed by ``walk_project_files`` (Quick
+# Open, the symbol index, the spelling scan) skips these.
+def _walk_skip_dirs() -> List[String]:
     var s = List[String]()
     s.append(String("__pycache__"))
     s.append(String("node_modules"))
@@ -554,8 +555,8 @@ def walk_project_files(
         else GitignoreMatcher()
     # Belt-and-suspenders for non-git projects (or git failures): never
     # descend into tool-generated caches no matter what ``.gitignore``
-    # says. See ``_picker_skip_dirs`` for the rationale.
-    var skip = _picker_skip_dirs() if respect_gitignore else List[String]()
+    # says. See ``_walk_skip_dirs`` for the rationale.
+    var skip = _walk_skip_dirs() if respect_gitignore else List[String]()
     var out = List[String]()
     var rel_dirs = List[String]()
     rel_dirs.append(String(""))
