@@ -232,11 +232,10 @@ struct PtyProcess(Copyable, Movable):
 
     def write_bytes(self, ptr: Pointer[UInt8, _], n: Int) -> Int:
         """Best-effort non-blocking write to the master. Returns the
-        byte count actually written (may be < ``n``). ``tk_write_nb``
-        returns 0 on EAGAIN, which we surface to the caller — the
-        emulator's input path is keystroke-sized so a partial write
-        is essentially never seen in practice, but we want truthful
-        return values for any caller that wants to back off."""
+        byte count actually written (may be < ``n``), or -1 on error.
+        ``tk_write_nb`` returns 0 on EAGAIN — the pty's input queue is
+        full, which a paste over 1 KB does on macOS — and ``_send`` stops
+        there, leaving the rest to ``unsent``."""
         if self.master_fd < 0 or n <= 0:
             return 0
         var rc = external_call["tk_write_nb", Int](
