@@ -4072,10 +4072,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             NSApp.sendAction(sel, to: nil, from: sender)
             return
         }
-        // Paste of a file (e.g. copied in Finder) offers the same full-path /
-        // filename / relative menu as a drop, inserting the chosen form at the
-        // caret. Only kicks in for an editor with a file on the clipboard;
-        // otherwise falls through to the normal text paste below.
         // ⌘W in the git window closes the git window, not an editor of
         // the project behind it.
         if action == "window:close", let w = NSApp.keyWindow, let v = gitWindowOwner(w) {
@@ -4091,6 +4087,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             let s = NSApp.keyWindow?.cellView?.surface
             tk_desktop_set_key_surface(v.handle, s == .main || s == .panels ? s!.code : -1)
         }
+        // Paste of a file (e.g. copied in Finder) offers the same full-path /
+        // filename / relative menu as a drop, inserting the chosen form at the
+        // caret. Only kicks in for an editor with a file on the clipboard;
+        // otherwise falls through to the normal text paste below.
         if action == "edit:paste", let v = view {
             // File(s) on the clipboard → the path-format menu.
             if v.pasteFilesWithMenu() { return }
