@@ -282,7 +282,8 @@ struct TurbokodConfig(Copyable, Movable):
     # text-mode cursor and keeps the caret easy to spot.
     var cursor_blink: Bool
     # Settings ▸ General ▸ Terminal panes. Run each terminal / Claude pane
-    # inside a tmux session (private socket, see ``tmux_session.mojo``) so
+    # inside a tmux session (on the user's default tmux server, see
+    # ``tmux_session.mojo``) so
     # the shell outlives the app: a restart re-attaches every pane of the
     # project. Falls back to a plain shell when tmux isn't installed.
     var terminal_tmux: Bool
