@@ -90,10 +90,10 @@ def main():
     # on the UI thread.
     t0 = monotonic_ms()
     for _ in range(5):
-        var st = fetch_git_status(root)
-        _ = len(st)
-        var ms = git_state_mtimes(root)
-        _ = ms
+        var status = fetch_git_status(root)
+        _ = len(status)
+        var mtimes = git_state_mtimes(root)
+        _ = mtimes
     t1 = monotonic_ms()
     print("poll (status+mtimes):    ", (t1 - t0) // 5, "ms each")
 
