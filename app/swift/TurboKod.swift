@@ -13662,8 +13662,8 @@ enum Platinum {
             return
         }
         // Pixel for pixel from a Mac OS 9 screenshot: black sides, 16-point
-        // arrow boxes, a sunken track and a lavender thumb. `x(i)` is the
-        // i-th column inside the black sides (0...13).
+        // arrow boxes, a sunken track and a lavender thumb. `row` and `col`
+        // count columns from `x0`, the first inside the black sides (0...13).
         let w = sb.width
         let x0 = sb.minX + 1
         func row(_ y: CGFloat, _ from: Int, _ to: Int, _ c: NSColor) {
