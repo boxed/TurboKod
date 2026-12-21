@@ -514,7 +514,7 @@ func applyCellFont(_ name: String, size: CGFloat = 0) {
     CELL_H = max(1, ceil(f.ascender - f.descender + f.leading))
 }
 
-// MARK: - 256-color palette (mirrors render.rs / colors.mojo)
+// MARK: - 256-color palette (mirrors theme.mojo's _standard_palette)
 
 func buildPalette() -> [UInt32] {
     let base16: [UInt32] = [
