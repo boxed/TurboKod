@@ -2900,9 +2900,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     private var lastMenuHash: UInt64 = 0
     private var menuTracking = false
     // Idle backoff for the redraw timer. With no cursor blink, a still Desktop
-    // needs no repaint at all, so once frames have been identical for ~1s we
-    // poll at ~4 Hz instead of 20 Hz (and skip even that work when nothing
-    // changes). Any visible change resets `idleTicks` to 0 → full rate.
+    // needs no repaint at all, so once frames have been identical for ~1 s we
+    // poll at ~10 Hz, and from ~5 s on at ~4 Hz, instead of 20 Hz (the tiers
+    // are in the timer body). Any visible change resets `idleTicks` to 0 →
+    // full rate.
     private var idleTicks = 0
     private var tickSeq = 0
     // The Dock badge: pings (a Claude session in a terminal pane finishing
