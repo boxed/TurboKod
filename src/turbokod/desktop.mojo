@@ -7725,10 +7725,13 @@ struct Desktop(Movable):
         hundreds of MB resident, so opening and closing a few projects in
         one session was the largest leak in the product.
 
-        Mojo can't do this in a destructor: none of these types can carry
-        one (``LspProcess`` copies alias fd + pid ownership, so a
-        per-instance ``__deinit__`` would double-close), which is why
-        teardown is explicit and why ``tk_desktop_free`` is the one
+        Mojo can't do this in a destructor. A libonig handle can't carry
+        one (``OnigRegex`` copies share the ``regex_t*``, so a per-instance
+        free would double-free). A language server has to be ended
+        politely, through the ``shutdown`` → ``exit`` handshake, which a
+        destructor can't wait out. (``LspProcess`` / ``PtyProcess`` copies
+        are inert: only the original owns the fds and pid.) That is why
+        teardown is explicit, and why ``tk_desktop_free`` is the one
         caller that must not forget it.
 
         **This is the blocking form.** It waits out the LSP ``shutdown`` →
