@@ -7,7 +7,7 @@ Press q or ESC to quit.
 
 Run with::
 
-    mojo run -I src examples/checkerboard.mojo
+    ./run.sh examples/checkerboard.mojo
 """
 
 from turbokod import Application, Attr, BLACK, WHITE, EVENT_KEY, KEY_ESC

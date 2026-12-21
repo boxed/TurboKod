@@ -2,7 +2,7 @@
 
 Run with::
 
-    mojo run -I src examples/hello.mojo
+    ./run.sh examples/hello.mojo
 """
 
 from turbokod import (

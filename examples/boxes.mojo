@@ -4,7 +4,7 @@ Press q or ESC to quit.
 
 Run with::
 
-    mojo run -I src examples/boxes.mojo
+    ./run.sh examples/boxes.mojo
 """
 
 from turbokod import (
