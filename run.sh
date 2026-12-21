@@ -99,7 +99,7 @@ env_prefix="$(resolve_env_prefix)"
 # semantics that matter for the intermittent crashes we chased before.
 ensure_shim run.sh || exit 1
 shim_lib="$SHIM_LIB"
-proc_obj="$shim_lib"
+
 
 # After ``ensure_shim``: a shim rebuild (or a libghostty-vt bump under it)
 # must make this binary stale *this* run, not the next one.
@@ -119,7 +119,7 @@ if [ "$needs_build" -eq 1 ]; then
     -I src ${debug_flags[@]+"${debug_flags[@]}"} \
     -Xlinker "-L${env_prefix}/lib" \
     -Xlinker "-lonig" \
-    -Xlinker "$proc_obj" ${SHIM_SYS_LINK[@]+"${SHIM_SYS_LINK[@]}"} \
+    -Xlinker "$shim_lib" ${SHIM_SYS_LINK[@]+"${SHIM_SYS_LINK[@]}"} \
     -o "$bin" "$src"; then
     # Without this guard, ``exec "$bin"`` below would silently run the
     # previous successful build — making "all tests passed" mean
