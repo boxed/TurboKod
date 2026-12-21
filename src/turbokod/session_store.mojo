@@ -36,8 +36,8 @@ from .file_io import load_json_object
 from .geometry import Rect
 from .json import (
     JsonValue, encode_json, json_array, json_bool, json_int, json_object,
-    json_str, json_get_bool, json_get_int, json_get_string, encode_int_pair,
-    encode_int_quad, read_int_pair, read_int_quad,
+    json_str, json_get_bool, json_get_int, json_get_string, json_int_pair,
+    json_int_quad, read_int_pair, read_int_quad,
 )
 from .per_user_store import per_user_path, write_per_user_file
 
@@ -98,14 +98,14 @@ struct StoredWindow(ImplicitlyCopyable, Movable):
         obj.put(String("maximized"), json_bool(self.maximized))
         obj.put(String("restore_rect"), _encode_rect(self.restore_rect))
         obj.put(
-            String("cursor"), encode_int_pair(self.cursor_row, self.cursor_col),
+            String("cursor"), json_int_pair(self.cursor_row, self.cursor_col),
         )
-        obj.put(String("scroll"), encode_int_pair(self.scroll_x, self.scroll_y))
+        obj.put(String("scroll"), json_int_pair(self.scroll_x, self.scroll_y))
         obj.put(String("last_focus_ms"), json_int(self.last_focus_ms))
 
 
 def _encode_rect(r: Rect) -> JsonValue:
-    return encode_int_quad(r.a.x, r.a.y, r.b.x, r.b.y)
+    return json_int_quad(r.a.x, r.a.y, r.b.x, r.b.y)
 
 
 struct SessionWindow(ImplicitlyCopyable, Movable):

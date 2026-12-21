@@ -238,14 +238,14 @@ def json_object() -> JsonValue:
     return v^
 
 
-def encode_int_pair(a: Int, b: Int) -> JsonValue:
+def json_int_pair(a: Int, b: Int) -> JsonValue:
     var arr = json_array()
     arr.append(json_int(a))
     arr.append(json_int(b))
     return arr^
 
 
-def encode_int_quad(a: Int, b: Int, c: Int, d: Int) -> JsonValue:
+def json_int_quad(a: Int, b: Int, c: Int, d: Int) -> JsonValue:
     var arr = json_array()
     arr.append(json_int(a))
     arr.append(json_int(b))

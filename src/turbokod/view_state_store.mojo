@@ -35,7 +35,7 @@ from .file_io import (
 )
 from .json import (
     encode_json, json_array, json_object, json_str, json_get_string,
-    encode_int_pair, read_int_pair,
+    json_int_pair, read_int_pair,
 )
 from .per_user_store import per_user_path, write_per_user_file
 
@@ -98,11 +98,11 @@ def encode_view_states(
         v.put(String("path"), json_str(rel))
         v.put(
             String("cursor"),
-            encode_int_pair(views[i].cursor_row, views[i].cursor_col),
+            json_int_pair(views[i].cursor_row, views[i].cursor_col),
         )
         v.put(
             String("scroll"),
-            encode_int_pair(views[i].scroll_x, views[i].scroll_y),
+            json_int_pair(views[i].scroll_x, views[i].scroll_y),
         )
         arr.append(v)
     root.put(String("views"), arr)
