@@ -702,7 +702,7 @@ def test_file_tree_expand_collapse() raises:
     assert_equal(len(t.entries), initial_count)
 
 
-def test_file_tree_filters_dotfiles() raises:
+def test_file_tree_hides_git_directory_and_gitignored_entries() raises:
     var t = FileTree()
     t.open(String("."))
     # ``.git`` must always be hidden, and ``.gitignore``'d entries
