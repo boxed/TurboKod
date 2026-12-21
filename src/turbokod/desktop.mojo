@@ -3134,15 +3134,15 @@ struct Desktop(Movable):
         # drawn by the host as a sub-grid, which it doesn't pixel-scroll.
         if self.windows.windows[idx].code_frame().scaled():
             return out^
-        var interior = self.windows.windows[idx].editor_view()
-        if interior.is_empty():
+        var view = self.windows.windows[idx].editor_view()
+        if view.is_empty():
             return out^
         out.append(
             EditorScrollRegion(
-                idx, interior,
+                idx, view,
                 self.windows.windows[idx].editor.scroll_sub,
                 self.windows.windows[idx].editor.scroll_frac,
-                self.windows.windows[idx].editor.sticky_row_count(interior),
+                self.windows.windows[idx].editor.sticky_row_count(view),
                 self.windows.windows[idx].editor._right_gutter(),
             )
         )
@@ -3183,16 +3183,16 @@ struct Desktop(Movable):
         visual-row coordinates. Returns ``(0, 0)`` for a bad index."""
         if not self._is_editor_at(win_idx):
             return (0.0, 0.0)
-        var interior = self.windows.windows[win_idx].editor_view()
-        return self.windows.windows[win_idx].editor.smooth_begin(interior)
+        var view = self.windows.windows[win_idx].editor_view()
+        return self.windows.windows[win_idx].editor.smooth_begin(view)
 
     def smooth_set(mut self, win_idx: Int, screen: Rect, vis: Float64):
         """Apply a host-driven smooth-scroll position (a global visual-row
         coordinate) to editor ``win_idx``."""
         if not self._is_editor_at(win_idx):
             return
-        var interior = self.windows.windows[win_idx].editor_view()
-        self.windows.windows[win_idx].editor.smooth_set(interior, vis)
+        var view = self.windows.windows[win_idx].editor_view()
+        self.windows.windows[win_idx].editor.smooth_set(view, vis)
 
     def focused_overlay_bounds(mut self, screen: Rect) -> Optional[Rect]:
         """Screen-space bounds of the focused editor's active screen-anchored
@@ -3210,18 +3210,18 @@ struct Desktop(Movable):
             return None
         if self.windows.windows[idx].code_frame().scaled():
             return None
-        var interior = self.windows.windows[idx].editor_view()
-        if interior.is_empty():
+        var view = self.windows.windows[idx].editor_view()
+        if view.is_empty():
             return None
-        return self.windows.windows[idx].editor.active_overlay_bounds(interior)
+        return self.windows.windows[idx].editor.active_overlay_bounds(view)
 
     def minimap_to(mut self, win_idx: Int, frac: Float64):
         """Scroll editor ``win_idx`` proportionally from a sub-cell-precise
         minimap / scrollbar drag (``frac`` in [0, 1])."""
         if not self._is_editor_at(win_idx):
             return
-        var interior = self.windows.windows[win_idx].editor_view()
-        self.windows.windows[win_idx].editor.minimap_to(interior, frac)
+        var view = self.windows.windows[win_idx].editor_view()
+        self.windows.windows[win_idx].editor.minimap_to(view, frac)
 
     def hscroll_focused(mut self, cols: Int, screen: Rect) -> Bool:
         """Scroll the focused editor horizontally by ``cols`` columns
@@ -20478,7 +20478,7 @@ struct Desktop(Movable):
             .editor.consume_spell_action_request()
         guard case .some(sa) = sa_opt else:
             return
-        var interior = self.windows.windows[idx].editor_view()
+        var view = self.windows.windows[idx].editor_view()
         # ``col_start`` / ``scroll_x`` are byte offsets, but ``sx`` is a screen
         # cell column — convert both via the row's byte→cell map so a
         # multi-byte glyph before the word doesn't push the popup sideways.
@@ -20488,12 +20488,12 @@ struct Desktop(Movable):
                 sa_line, self.windows.windows[idx].editor.scroll_x
             )
         var sy = sa.row - self.windows.windows[idx].editor.scroll_y
-        var ax = interior.a.x + sx
-        var ay = interior.a.y + sy
-        if ax < interior.a.x:
-            ax = interior.a.x
-        if ay < interior.a.y:
-            ay = interior.a.y
+        var ax = view.a.x + sx
+        var ay = view.a.y + sy
+        if ax < view.a.x:
+            ax = view.a.x
+        if ay < view.a.y:
+            ay = view.a.y
         var spell_at = self._code_anchor(idx, Point(ax, ay))
         ax = spell_at.x
         ay = spell_at.y
