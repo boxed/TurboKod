@@ -832,9 +832,10 @@ def _parse_csi(data: String) -> Tuple[Event, Int]:
     * ``CSI 27 ; <mod> ; <cp> ~``           — xterm modifyOtherKeys=2
     * ``CSI <cp> ; <mod> u``                — kitty kbd protocol
 
-    For the last two, ``Ctrl+letter (no shift)`` is normalized onto the
-    control-character form so existing consumers (hotkey table, editor
-    clipboard handlers) keep working unchanged.
+    For the last two, ``Ctrl+letter (no shift)`` is normalized to
+    ``(lowercase letter, MOD_CTRL)`` (``_normalize_ctrl_letter``), the form
+    ``parse_input`` also promotes a bare control byte to, so consumers
+    (hotkey table, editor clipboard handlers) see one shape.
     """
     var bytes = data.as_bytes()
     if len(bytes) < 3:
