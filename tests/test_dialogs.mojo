@@ -1020,8 +1020,7 @@ def test_settings_languages_section_seeded() raises:
 def test_settings_open_selects_current_language() raises:
     """When ``open`` receives the focused editor's extension, the
     Languages section must pre-select the matching row so the user
-    lands on the language they're editing — and the scroll-snap in
-    ``_paint_languages_list`` brings that row into view."""
+    lands on the language they're editing."""
     var s = Settings()
     s.open(TurbokodConfig(), String("py"))
     var selected_id = s.languages_view[s.selected_language].language_id
@@ -1120,7 +1119,7 @@ def test_settings_language_editor_round_trip() raises:
 
 def test_settings_remove_language_override_marks_dirty() raises:
     """Removing the override for a custom language drops it from
-    ``language_overrides``, marks ``dirty``, and rebuilds the view so
+    ``cfg.language_servers``, marks ``dirty``, and rebuilds the view so
     the row disappears (since the language has no built-in fallback)."""
     var s = Settings()
     var argvs = List[List[String]]()

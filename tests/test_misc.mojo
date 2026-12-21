@@ -944,8 +944,7 @@ def test_discard_line_round_trip_against_real_git() raises:
     panel): spin up a throwaway repo, add two new lines to a committed
     file, then reverse-apply the minimal patch for ONE of them to the
     working tree. The targeted line must vanish from the file while the
-    other added line stays — the discard is surgical, not whole-file.
-    Skipped silently when ``git`` is missing or ``git init`` fails."""
+    other added line stays — the discard is surgical, not whole-file."""
     var dir = _temp_path(String("_discard_int"))
     _rm_rf(dir)
     _ensure_dir(dir)
