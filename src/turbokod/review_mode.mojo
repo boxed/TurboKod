@@ -143,7 +143,7 @@ struct ReviewFile(Copyable, Movable):
     var deleted: Bool
     # A file the changeset creates (incl. untracked files).
     var added: Bool
-    # Changed (added + modified) line count. Drives the line-weighted
+    # Changed (added + removed) line count. Drives the line-weighted
     # progress bar: a file's / change's share of the bar is proportional to
     # how many lines it touches, not just its count.
     var changed_lines: Int
