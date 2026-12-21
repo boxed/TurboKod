@@ -5,7 +5,7 @@ Three questions:
 1. How fast is the ASCII case-fold itself, branchy vs branchless vs
    explicit SIMD -- and does the "stop early at the first non-ASCII
    byte" break actually cost us (the blog post's central claim)?
-2. For a whole-file search, how does today's "split into lines, run
+2. For a whole-file search, how does the old "split into lines, run
    libonig ``(?i)`` per line" compare with "fold the blob once, then a
    plain SIMD byte search over the blob"?
 3. For the pickers (quick_open / find_symbol / type_ahead), how does
@@ -32,7 +32,7 @@ comptime _W = 32
 
 
 def fold_branchy_into(b: Span[UInt8, _], mut out: List[UInt8]):
-    """The idiom currently spread across quick_open / type_ahead /
+    """The idiom case_fold.mojo replaced in quick_open / type_ahead /
     find_symbol / editorconfig: per-byte compare-and-branch."""
     for i in range(len(b)):
         var c = Int(b[i])
@@ -101,8 +101,8 @@ def fold_simd_into(b: Span[UInt8, _], mut out: List[UInt8]) -> UInt8:
 
 
 def find_bytes(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> Int:
-    """``project._contains_bytes`` / ``editor.find_next`` shape: nested
-    loop, inner ``break`` on the first mismatching byte."""
+    """The nested-loop shape the plain find paths had before
+    case_fold.mojo: inner ``break`` on the first mismatching byte."""
     var n = len(nb)
     var h = len(hb)
     if n == 0:
@@ -121,7 +121,7 @@ def find_bytes(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> Int:
 
 
 def find_ci_branchy(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> Int:
-    """``quick_open._find_substring_ci`` shape: fold both sides *inside*
+    """The shape case_fold.mojo replaced: fold both sides *inside*
     the innermost loop."""
     var n = len(nb)
     var h = len(hb)
@@ -312,7 +312,7 @@ def main() raises:
     print("--- 2. find every case-insensitive hit in the corpus (x10) ---")
     reps = 10
 
-    # 2a. today: split_lines + libonig (?i) per line
+    # 2a. the old path: split_lines + libonig (?i) per line
     var rx = OnigRegex(String("(?i)") + needle)
     t0 = monotonic_ms()
     var hits = 0
