@@ -2164,8 +2164,9 @@ final class CellView: NSView {
             // Mojo side has been told the new position (hover state) and the
             // cursor shape is set — that's all that must happen synchronously.
             // Any resulting visual change is caught by the timer's pollFrame
-            // at its gated cadence; noteActivity keeps that at full 20 Hz
-            // while the mouse is moving so hover feedback stays prompt.
+            // at its gated cadence; noteActivity keeps that out of deep idle
+            // (the ~10 Hz tier) while the mouse is moving so hover feedback
+            // stays prompt.
             AppController.shared?.noteActivity()
         } else if detectChange() {
             // Clicks / drags / scroll: repaint only if the event actually
