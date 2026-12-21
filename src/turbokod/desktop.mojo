@@ -5937,7 +5937,7 @@ struct Desktop(Movable):
                 labels, _REVIEW_CHOICE_CHECKOUT,
             )
 
-    def _review_resolve_checkout(mut self, pa: String, yes: Bool, choice: Int):
+    def _review_resolve_checkout(mut self, pa: String, confirmed: Bool, choice: Int):
         """Act on the answer to ``_review_answer_checkout_request``.
         Cancel goes back to the picker."""
         var branch = self._pending_arg
@@ -5945,7 +5945,7 @@ struct Desktop(Movable):
         if not self.review.active or not self.project:
             return
         if pa == _PA_REVIEW_READONLY:
-            if yes:
+            if confirmed:
                 self.review.start_branch_review(False)
             return
         if choice == _REVIEW_CHOICE_READONLY:
@@ -20519,11 +20519,11 @@ struct Desktop(Movable):
 
     def _on_confirm_submit(mut self) -> Optional[String]:
         """Resolve the most recent ``confirm_dialog.open`` by reading
-        ``confirm_dialog.confirmed`` and dispatching the install action
-        keyed by ``_pending_action``. The dialog is closed before any
+        ``confirm_dialog.confirmed`` and dispatching the action keyed
+        by ``_pending_action``. The dialog is closed before any
         side effects run so install spawns can surface follow-up
         modals without colliding with the closing dialog."""
-        var yes = self.confirm_dialog.confirmed
+        var confirmed = self.confirm_dialog.confirmed
         var choice = self.confirm_dialog.choice
         self.confirm_dialog.close()
         var pa = self._pending_action
@@ -20531,26 +20531,26 @@ struct Desktop(Movable):
         if pa == _PA_TASK_REMOVE:
             var path = self._pending_arg
             self._pending_arg = String("")
-            if yes:
+            if confirmed:
                 self._remove_task(path)
             return Optional[String]()
         if pa == _PA_REVIEW_CHECKOUT or pa == _PA_REVIEW_READONLY:
-            self._review_resolve_checkout(pa, yes, choice)
+            self._review_resolve_checkout(pa, confirmed, choice)
             return Optional[String]()
         if pa == _PA_DOC_INSTALL:
             var lang = self._pending_arg
             self._pending_arg = String("")
-            if yes:
+            if confirmed:
                 self._start_doc_install(lang)
             return Optional[String]()
         if pa == _PA_GRAMMAR_INSTALL:
             var lang = self._pending_arg
             self._pending_arg = String("")
-            if yes:
+            if confirmed:
                 self._start_grammar_install(lang)
             return Optional[String]()
         if pa == _PA_DEBUGPY_INSTALL:
-            if not yes:
+            if not confirmed:
                 # User declined — don't start the debug session, drop
                 # the deferred parameters, and let them re-trigger F5
                 # later (we won't re-prompt this session for this venv
@@ -20563,7 +20563,7 @@ struct Desktop(Movable):
             var cmd = shell_single_quote(py) + String(" -m pip install debugpy")
             if self.install_runner.is_active():
                 # Race: another install fired between the prompt opening
-                # and the user clicking yes. Drop the deferred start so
+                # and the user confirming. Drop the deferred start so
                 # the user can retry F5 once the runner is free.
                 self._clear_pending_dap_start()
                 self._say(String("Install busy; retry debug in a moment"))
@@ -20579,7 +20579,7 @@ struct Desktop(Movable):
                 self._say_error(String("Failed to start debugpy install"))
             return Optional[String]()
         if pa == _PA_LSP_INSTALL:
-            # Yes → run the install command as ``sh -c <hint>`` and show
+            # Confirmed → run the install command as ``sh -c <hint>`` and show
             # a non-modal progress popup. The clipboard copy is preserved
             # as a fallback for cases that genuinely need a real shell
             # (interactive sudo, password prompts, anything that wants a
@@ -20588,7 +20588,7 @@ struct Desktop(Movable):
             # ``_pending_arg`` carries the language id for the spec lookup.
             var lang = self._pending_arg
             self._pending_arg = String("")
-            if yes:
+            if confirmed:
                 var spec_idx = catalog_by_language(self.lsp_specs, lang)
                 if spec_idx >= 0:
                     var hint = self.lsp_specs[spec_idx].install_hint
@@ -20612,7 +20612,7 @@ struct Desktop(Movable):
                             )
             return Optional[String]()
         if pa == _PA_DELETE_FILE:
-            if yes:
+            if confirmed:
                 self._do_delete_file()
             else:
                 self._file_op_path = String("")
@@ -20630,7 +20630,7 @@ struct Desktop(Movable):
         if pa == _PA_SAVE_AS_REPLACE:
             var path = self._pending_arg
             self._pending_arg = String("")
-            if yes:
+            if confirmed:
                 try:
                     self._save_focused_as(path)
                 except:
