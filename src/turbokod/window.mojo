@@ -368,6 +368,17 @@ def edge_name(edge: UInt8) -> String:
     return String("bottom")
 
 
+def edge_title(edge: UInt8) -> String:
+    """``edge`` as the user reads it (the docked edges; anything else is
+    Bottom)."""
+    if edge == EDGE_LEFT:
+        return String("Left")
+    if edge == EDGE_RIGHT:
+        return String("Right")
+    if edge == EDGE_TOP:
+        return String("Top")
+    return String("Bottom")
+
 comptime DOCK_ORDER_DEFAULT = "left,right,top,bottom"
 """The edges' cut order (``config.dock_order``) until the user changes it:
 side columns full height, the top region and the bottom stack between

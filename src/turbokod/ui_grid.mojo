@@ -63,7 +63,7 @@ from .ui_tree import (
 from .scrollbar import ScrollBarArea
 from .window import (
     DOCK_PREVIEW_EDITOR, EDGE_LEFT, EDGE_RIGHT, EDGE_TOP,
-    close_button_clicked, dock_preview_regions, paint_modal_frame,
+    close_button_clicked, dock_preview_regions, edge_title, paint_modal_frame,
     paint_window_title,
 )
 
@@ -1411,22 +1411,13 @@ def _paint_dock_preview(
             else Attr(PANE_FG, PANE_BG)
         painter.fill(canvas, box, String(" "), attr)
         painter.draw_box(canvas, box, attr, False)
-        var name = String("Editor") if editor else _edge_title(edge)
+        var name = String("Editor") if editor else edge_title(edge)
         if box.width() - 2 < display_columns(name):
             name = _edge_initial(edge)
         var x = box.a.x + (box.width() - display_columns(name)) // 2
         var y = box.a.y + box.height() // 2
         _ = painter.put_text(canvas, Point(x, y), name, attr)
 
-
-def _edge_title(edge: UInt8) -> String:
-    if edge == EDGE_LEFT:
-        return String("Left")
-    if edge == EDGE_RIGHT:
-        return String("Right")
-    if edge == EDGE_TOP:
-        return String("Top")
-    return String("Bottom")
 
 
 def _edge_initial(edge: UInt8) -> String:

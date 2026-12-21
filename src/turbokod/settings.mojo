@@ -49,7 +49,7 @@ from .ui_tree import (
 )
 from .window import (
     EDGE_FLOAT, dock_order_edges, dock_order_spec, dock_spec, dock_spec_edge,
-    dock_spec_home, EDGE_LEFT, EDGE_RIGHT, EDGE_TOP,
+    dock_spec_home, EDGE_LEFT, EDGE_RIGHT, EDGE_TOP, edge_title,
 )
 
 
@@ -622,7 +622,7 @@ struct Settings(Movable, UIDialog):
         var order_rows = List[List[String]]()
         for i in range(len(order)):
             order_rows.append([
-                String(i + 1) + String(". ") + _edge_label(order[i]),
+                String(i + 1) + String(". ") + edge_title(order[i]),
             ])
         var moves = List[UINode]()
         moves.append(ui_button(
@@ -1034,11 +1034,4 @@ def _area_font_title(slot: Int) -> String:
     return String("UI font")
 
 
-def _edge_label(edge: UInt8) -> String:
-    if edge == EDGE_LEFT:
-        return String("Left")
-    if edge == EDGE_RIGHT:
-        return String("Right")
-    if edge == EDGE_TOP:
-        return String("Top")
-    return String("Bottom")
+
