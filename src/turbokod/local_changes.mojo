@@ -2481,8 +2481,8 @@ struct LocalChanges(Movable):
         # Walk per-file diff chunks and feed each one to the same
         # transform the unstaged/staged panels use.
         var changed = parse_unified_diff_files(diff_part)
-        var diff_rows = List[Int]()
-        var summary_rows = self._emit_commit_file_summary(changed, diff_rows)
+        var diff_line_counts = List[Int]()
+        var summary_rows = self._emit_commit_file_summary(changed, diff_line_counts)
         var budget = _COMMIT_DIFF_BUDGET
         var banner_w = 200
         # Highlight from the diff's own lines, not the full blobs: a
@@ -2501,11 +2501,11 @@ struct LocalChanges(Movable):
                     expanded = True
                     break
             if not expanded:
-                if diff_rows[k] > _COMMIT_FILE_DIFF_CAP \
-                        or diff_rows[k] > budget:
+                if diff_line_counts[k] > _COMMIT_FILE_DIFF_CAP \
+                        or diff_line_counts[k] > budget:
                     self._emit_collapsed_diff(changed[k].path, banner_w)
                     continue
-                budget -= diff_rows[k]
+                budget -= diff_line_counts[k]
             _populate_diff_panel(
                 self.info, realign_whitespace_changes(changed[k].diff),
                 changed[k].path,
@@ -2533,14 +2533,14 @@ struct LocalChanges(Movable):
         _emit_blank(self.info)
 
     def _emit_commit_file_summary(
-        mut self, changed: List[ChangedFile], mut diff_rows: List[Int],
+        mut self, changed: List[ChangedFile], mut diff_line_counts: List[Int],
     ) -> List[Int]:
         """Emit a per-file overview (status letter, path, +added/-removed)
         ahead of a commit's diffs. Returns each file's summary row index;
         the caller fills in ``file_line`` with the row where that file's
         diff starts, and a click scrolls the panel there. These are the
         only ``_LINE_INFO`` rows with a path, which is how the click
-        handler spots them. ``diff_rows`` gets each file's diff length in
+        handler spots them. ``diff_line_counts`` gets each file's diff length in
         lines, which is what laying it out costs."""
         var out = List[Int]()
         if len(changed) == 0:
@@ -2556,7 +2556,7 @@ struct LocalChanges(Movable):
                 width = w
         for k in range(len(changed)):
             var sm = summarize_file_diff(changed[k].diff)
-            diff_rows.append(sm.lines)
+            diff_line_counts.append(sm.lines)
             var added = sm.added
             var removed = sm.removed
             var status = sm.status()
