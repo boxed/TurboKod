@@ -354,7 +354,8 @@ def test_focus_loss_save_opt_out_when_auto_save_off() raises:
 
 
 def test_ctrl_n_focuses_window_by_number() raises:
-    """Ctrl+1..Ctrl+9 focus the corresponding window. The event has to
+    """Ctrl+1..Ctrl+8 focus the corresponding window (Ctrl+9 is bound
+    after them to the debug pane, and the newest binding wins). The event has to
     arrive in the modifyOtherKeys form (mods=MOD_CTRL on a digit) since
     bare Ctrl+digit isn't representable as a control byte — but the
     parser already produces this form, and the hotkey table maps it to
