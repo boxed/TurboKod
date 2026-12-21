@@ -11186,11 +11186,6 @@ func hostItemFrame(_ o: [String: Any]) -> NSRect {
                   width: v("w") * CELL_W, height: v("h") * CELL_H)
 }
 
-func rgbColor(_ c: Int) -> NSColor {
-    NSColor(srgbRed: CGFloat((c >> 16) & 0xFF) / 255, green: CGFloat((c >> 8) & 0xFF) / 255,
-            blue: CGFloat(c & 0xFF) / 255, alpha: 1)
-}
-
 /// A split's divider in the macOS look: a separator hairline on the window
 /// background, the accent color while it's dragged — `NSSplitView`'s thin
 /// divider.
@@ -11240,7 +11235,7 @@ final class HostScrollBar: HostItemBase {
         horizontal = (o["kind"] as? String) == "hscroll"
         knob = hostKnob(o, horizontal: horizontal)
         let c = o["bg"] as? Int ?? 0
-        bg = rgbColor(c)
+        bg = NSColor.rgb(c)
         let lum = 0.299 * Double((c >> 16) & 0xFF) + 0.587 * Double((c >> 8) & 0xFF) + 0.114 * Double(c & 0xFF)
         ink = lum < 128 ? .white : .black
     }
@@ -13160,7 +13155,7 @@ enum Platinum {
     /// The dark row of a title bar's pinstripes.
     static let stripeDark = gray(0x77)
     /// The keyboard focus ring round a field or a list (HIG 3-11, 2-25).
-    static let focus = rgb(0x6666CC)
+    static let focus = NSColor.rgb(0x6666CC)
 
     /// The system font. Silom's Latin glyphs are Chicago's, drawn on a
     /// 12-pixels-per-em grid, so at 12pt every stem lands on a whole point.
@@ -13748,15 +13743,11 @@ enum Platinum {
         }
     }
 
-    private static func rgb(_ v: Int) -> NSColor {
-        NSColor(srgbRed: CGFloat(v >> 16) / 255, green: CGFloat((v >> 8) & 0xFF) / 255,
-                blue: CGFloat(v & 0xFF) / 255, alpha: 1)
-    }
     // The scroll bar's own grays and lavenders, read off Mac OS 9.
     private static let sbShadow = gray(0xC7), sbTrack = gray(0xB8), sbTrackDark = gray(0x89)
     private static let sbTrackMid = gray(0x99), sbTrackLight = gray(0xD5), sbPressed = gray(0xA8)
-    private static let sbThumb = rgb(0xADA5FE), sbThumbLight = rgb(0xD6D4FE)
-    private static let sbThumbDark = rgb(0x7D73D7), sbThumbCorner = gray(0xF1), sbGrip = rgb(0x4A38AB)
+    private static let sbThumb = NSColor.rgb(0xADA5FE), sbThumbLight = NSColor.rgb(0xD6D4FE)
+    private static let sbThumbDark = NSColor.rgb(0x7D73D7), sbThumbCorner = gray(0xF1), sbGrip = NSColor.rgb(0x4A38AB)
 
     /// Follow a press until the button is released: `inside` reports
     /// whether the pointer is over the control; true when it was released
@@ -14875,11 +14866,7 @@ class PlatinumFrameView: NSView {
             + (zoomable && collapsible ? [(2, collapseBox)] : [])
     }
 
-    private static func rgb(_ v: Int) -> NSColor {
-        NSColor(srgbRed: CGFloat(v >> 16) / 255, green: CGFloat((v >> 8) & 0xFF) / 255,
-                blue: CGFloat(v & 0xFF) / 255, alpha: 1)
-    }
-    private static let alertLight = rgb(0xFDABA9), alertDark = rgb(0xFC7D78)
+    private static let alertLight = NSColor.rgb(0xFDABA9), alertDark = NSColor.rgb(0xFC7D78)
 
     override func draw(_ dirtyRect: NSRect) {
         let b = bounds
