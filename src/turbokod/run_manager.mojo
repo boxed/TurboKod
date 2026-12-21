@@ -46,8 +46,8 @@ struct RunSession(Movable):
     var active: Bool
     var target_name: String
     var command: String
-    """Pretty-printed argv for the pane log — ``"<program> <arg1> …"``.
-    Not parsed by anything; pure diagnostic surface."""
+    """``run_display_line`` of the run (its ``KEY=VALUE`` entries, program,
+    arguments), not the script ``sh`` ran. Nothing reads it."""
     var process: LspProcess
     var exited: Bool
     var exit_code: Int
@@ -98,9 +98,8 @@ struct RunSession(Movable):
         if self.active and not self.exited:
             raise Error("run session already active")
         var pretty = run_display_line(program, args, env)
-        # Build the ``sh -c`` line the same way every time so the
-        # diagnostic ``command`` field always matches what the
-        # kernel actually ran.
+        # The ``sh -c`` script: ``export``s, then ``cd``, then ``exec`` of
+        # the quoted argv.
         var script = String("exec ") + shell_command(program, args)
         if len(cwd.as_bytes()) > 0:
             var joined = String("cd ") + shell_single_quote(cwd) \
