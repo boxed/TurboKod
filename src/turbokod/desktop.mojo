@@ -3476,13 +3476,13 @@ struct Desktop(Movable):
             h -= self._bottom_dock_height(self.test_pane.dock, avail)
         return max(h, DOCK_MIN_HEIGHT)
 
-    def _panel_left(self, screen: Rect) -> Int:
+    def _bottom_stack_left(self, screen: Rect) -> Int:
         """Left edge of the bottom stack: past the file tree and a docked
         left column, which run the full height of the workspace."""
         return self._dock_layout(screen).bottom.a.x
 
-    def _panel_right(self, screen: Rect) -> Int:
-        """Right edge of the bottom stack — see ``_panel_left``."""
+    def _bottom_stack_right(self, screen: Rect) -> Int:
+        """Right edge of the bottom stack — see ``_bottom_stack_left``."""
         return self._dock_layout(screen).bottom.b.x
 
     def _on_bottom(self, dock: BottomDockedPanel) -> Bool:
@@ -3517,8 +3517,8 @@ struct Desktop(Movable):
         var top = bottom - height
         if top < 1:
             top = 1
-        return Rect(self._panel_left(screen), top,
-                    self._panel_right(screen), bottom)
+        return Rect(self._bottom_stack_left(screen), top,
+                    self._bottom_stack_right(screen), bottom)
 
     def _slot_rect(self, screen: Rect, kind: Int, idx: Int) -> Rect:
         """The rect of panel ``(kind, idx)`` on the project window, on
@@ -3743,8 +3743,8 @@ struct Desktop(Movable):
             bottom = stack_bottom
         if top >= bottom:
             return Rect.empty()
-        return Rect(self._panel_left(screen), top,
-                    self._panel_right(screen), bottom)
+        return Rect(self._bottom_stack_left(screen), top,
+                    self._bottom_stack_right(screen), bottom)
 
     def _terminal_stack_height(self, screen: Rect) -> Int:
         """Sum of ``effective_height`` across every terminal pane in the
