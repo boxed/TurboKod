@@ -123,7 +123,7 @@ func cellFontRendersCrisp(backingScale: CGFloat) -> Bool {
 // (e.g. U+00B3 ³ — there's no superscript-three in CP437, though ² U+00B2 is
 // present) have no glyph. Left to `NSString.draw`, Core Text silently swaps in
 // a system fallback font whose metrics overflow the 8×16 cell and bleed over
-// the neighbouring cell — so the same character renders differently depending
+// the neighboring cell — so the same character renders differently depending
 // on what sits beside it. We detect the gap and render it cell-fitted instead.
 // Cleared whenever `cellFont` changes (Settings ▸ Font).
 var cellFontGlyphCache: [UInt32: Bool] = [:]
@@ -1922,7 +1922,7 @@ final class CellView: NSView {
 
     /// Draw a single-width codepoint the cell font has no glyph for. Letting
     /// `NSString.draw` pick its own Core Text fallback renders it with foreign
-    /// metrics that overflow the cell and overdraw the neighbour (so the same
+    /// metrics that overflow the cell and overdraw the neighbor (so the same
     /// codepoint looks different depending on what's beside it — the symptom on
     /// `m³`, U+00B3, which is absent from the CP437 bitmap font). Render it via
     /// a monospaced fallback scaled to fit, centered, and clipped to the one
