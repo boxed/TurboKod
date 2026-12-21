@@ -1038,21 +1038,21 @@ def _is_skip_diff_header(line: String) -> Bool:
 def _emit_filename_banner(
     mut panel: RightPanel, path: String, width: Int,
 ):
-    _emit_body_row(
+    _emit_row(
         panel, _build_filename_banner(path, width), _LINE_FILEHDR, -1,
         String(""), 0,
     )
 
 
 def _emit_blank(mut panel: RightPanel):
-    _emit_body_row(panel, String(""), _LINE_BLANK, -1, String(""), 0)
+    _emit_row(panel, String(""), _LINE_BLANK, -1, String(""), 0)
 
 
 def _emit_separator(mut panel: RightPanel):
     """A horizontal rule between two hunks of the same file. The text is
     empty — ``_paint_panel_body`` draws the rule across the panel width at
     paint time so it tracks the current panel size."""
-    _emit_body_row(panel, String(""), _LINE_SEPARATOR, -1, String(""), 0)
+    _emit_row(panel, String(""), _LINE_SEPARATOR, -1, String(""), 0)
 
 
 def _emit_info(mut panel: RightPanel, var text: String):
@@ -1068,10 +1068,10 @@ def _emit_info(mut panel: RightPanel, var text: String):
         panel.links.append(PanelLink(
             row, hits[i].cell_start, hits[i].cell_end, hits[i].path,
         ))
-    _emit_body_row(panel, text^, _LINE_INFO, -1, String(""), 0)
+    _emit_row(panel, text^, _LINE_INFO, -1, String(""), 0)
 
 
-def _emit_body_row(
+def _emit_row(
     mut panel: RightPanel,
     var text: String, kind: Int, diff_idx: Int,
     path: String, line: Int,
@@ -1453,7 +1453,7 @@ def _populate_diff_panel(
         # A bare blank inside a hunk is context (a lost leading space).
         var c0 = Int(b[0]) if len(b) > 0 else 0x20
         if c0 == 0x5C:    # ``\ No newline at end of file``
-            _emit_body_row(
+            _emit_row(
                 panel, ln, _LINE_NONEWLINE, i, String(""), 0,
             )
             display_to_after_row.append(-1)
@@ -1461,7 +1461,7 @@ def _populate_diff_panel(
             continue
         if c0 == 0x2B:
             var jump = new_line if new_line > 0 else 0
-            _emit_body_row(
+            _emit_row(
                 panel, _strip_first_byte_to_string(ln),
                 _LINE_ADD, i, file_path, jump,
             )
@@ -1483,7 +1483,7 @@ def _populate_diff_panel(
             var jump = new_line if new_line > 0 else 0
             var old_text = _strip_first_byte_to_string(ln)
             var new_text = _strip_first_byte_to_string(src_lines[i + 1])
-            _emit_body_row(
+            _emit_row(
                 panel, new_text.copy(), _LINE_REINDENT, i + 1, file_path, jump,
             )
             panel.pair_line[len(panel.pair_line) - 1] = i
@@ -1504,7 +1504,7 @@ def _populate_diff_panel(
             continue
         if c0 == 0x2D:
             var jump = new_line if new_line > 0 else 0
-            _emit_body_row(
+            _emit_row(
                 panel, _strip_first_byte_to_string(ln),
                 _LINE_REM, i, file_path, jump,
             )
@@ -1522,7 +1522,7 @@ def _populate_diff_panel(
         if c0 == 0x20:
             var jump = new_line if new_line > 0 else 0
             var text = _strip_first_byte_to_string(ln)
-            _emit_body_row(panel, text, _LINE_CTX, i, file_path, jump)
+            _emit_row(panel, text, _LINE_CTX, i, file_path, jump)
             if sides_from_diff:
                 syn_after.append(text)
                 syn_before.append(text)
@@ -1542,7 +1542,7 @@ def _populate_diff_panel(
             continue
         # Anything else: keep raw, treat as info so it doesn't get a
         # gutter mark.
-        _emit_body_row(
+        _emit_row(
             panel, ln, _LINE_INFO, -1, String(""), 0,
         )
         display_to_after_row.append(-1)
@@ -2525,7 +2525,7 @@ struct LocalChanges(Movable):
         _emit_blank(self.info)
         self._collapsed_rows.append(len(self.info.lines))
         self._collapsed_paths.append(path)
-        _emit_body_row(
+        _emit_row(
             self.info,
             String("  Large diff not shown. Double-click or Enter to show it."),
             _LINE_INFO, -1, String(""), 0,
@@ -2581,7 +2581,7 @@ struct LocalChanges(Movable):
         )
         for k in range(len(rows)):
             out.append(len(self.info.lines))
-            _emit_body_row(
+            _emit_row(
                 self.info, rows[k].copy(), _LINE_INFO, -1, paths[k], 1,
             )
         _emit_info(self.info, String(""))
