@@ -597,7 +597,7 @@ def test_native_color_pick_is_written_in_the_chosen_notation() raises:
     assert_equal(cp.result_text, String("rgb(0, 255, 0)"))
 
 
-def test_native_tree_rows_open_toggle_and_arm_the_menu() raises:
+def test_native_tree_rows_open_and_arm_the_menu() raises:
     var root = _temp_path(String("_native_tree"))
     _ = _run_git(String("/"), string_list(String("init"), String("-q"), root))
     _ = write_file(root + String("/b.txt"), String("b\n"))
