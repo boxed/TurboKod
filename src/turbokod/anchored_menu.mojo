@@ -1,7 +1,8 @@
 """The small anchored popup menus. ``AnchoredMenu`` is a whole one — a
 list of action rows anchored to a cell (the editor and tab context menus,
-the spell, test-gutter and LSP-status menus). The git-gutter and diagnostic menus lay out rows of
-their own, so they compose the shared pieces instead:
+the spell, test-gutter, diagnostic and LSP-status menus). The git-gutter
+menu, the blame popup and the status bar's message tooltip lay out rows
+of their own, so they compose the shared pieces instead:
 
 * ``anchored_menu_rect`` — the anchor-clamped placement (open below /
   above, flip on overflow, snap left).
