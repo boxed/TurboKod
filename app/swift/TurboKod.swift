@@ -9112,9 +9112,12 @@ final class AttentionFlashView: NSView {
         lastAge = age
     }
 
+    /// The core's `ATTENTION_FLASH_MS`.
+    private static let flashMilliseconds = 1000
+
     private func fade(from age: Int) {
         guard let layer else { return }
-        let remaining = max(0.05, 1.0 - Double(age) / 1000)
+        let remaining = max(0.05, Double(Self.flashMilliseconds - age) / 1000)
         layer.removeAllAnimations()
         layer.opacity = 0   // where it ends up
         let a: CAAnimation
