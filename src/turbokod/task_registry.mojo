@@ -183,7 +183,8 @@ struct TaskRegistry(Movable):
         self.summaries.append(s^)
 
     def forget(mut self, owner: Int):
-        """The Desktop ``owner`` has closed, or has no project."""
+        """The Desktop ``owner`` has closed, or is leaving this registry
+        for another."""
         var i = 0
         while i < len(self.summaries):
             if self.summaries[i].owner == owner:
