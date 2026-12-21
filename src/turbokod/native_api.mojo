@@ -952,7 +952,7 @@ def tk_desktop_sub_grid_count(h: Int, surface: Int) abi("C") -> Int:
     0 carries ``sub`` (bits 26..31) = k + 1 show sub-grid k."""
     if h == 0:
         return 0
-    if surface == 1:
+    if surface == HOST_SURFACE_PANELS:
         return len(_desk(h)[].panel_sub_grids)
     return len(_desk(h)[].sub_grids)
 
@@ -965,7 +965,7 @@ def tk_desktop_sub_grid_info(h: Int, surface: Int, i: Int, out_ptr: Int) abi("C"
     success."""
     if h == 0 or out_ptr == 0:
         return 0
-    if surface == 1:
+    if surface == HOST_SURFACE_PANELS:
         return _sub_grid_info(_desk(h)[].panel_sub_grids, i, out_ptr)
     return _sub_grid_info(_desk(h)[].sub_grids, i, out_ptr)
 
@@ -993,7 +993,7 @@ def tk_desktop_sub_grid_layout(
     frame's. Returns the number of cells written."""
     if h == 0 or out_ptr == 0:
         return 0
-    if surface == 1:
+    if surface == HOST_SURFACE_PANELS:
         return _pack_sub_grid(_desk(h)[].panel_sub_grids, i, out_ptr, cap)
     return _pack_sub_grid(_desk(h)[].sub_grids, i, out_ptr, cap)
 
