@@ -1027,7 +1027,6 @@ def test_lsp_pull_diagnostics_multi_inflight() raises:
     assert_true(mgr.request_pull_diagnostics(String("/c.py")))
     # All three outstanding, with distinct ids (not collapsed to one slot).
     assert_equal(len(mgr._pull_diags), 3)
-    assert_equal(len(mgr._pull_diags), 3)
     assert_equal(mgr._pull_diags[0].text, String("/a.py"))
     assert_equal(mgr._pull_diags[2].text, String("/c.py"))
     assert_true(mgr._pull_diags[0].key != mgr._pull_diags[2].key)
