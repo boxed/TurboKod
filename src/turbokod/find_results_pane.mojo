@@ -370,7 +370,7 @@ struct FindResultsPane(Movable, UIDialog):
         var line_attr   = Attr(YELLOW, EDITOR_BG)
         var sel_line    = Attr(BLACK,  YELLOW)
         var mark_line   = Attr(BLACK,  CYAN)
-        var hl_attr     = Attr(WHITE,  RED)
+        var hit_attr     = Attr(WHITE,  RED)
         var path_attr   = Attr(EDITOR_FG, EDITOR_BG)
         var sel_path    = Attr(BLACK,  YELLOW)
         var mark_path   = Attr(BLACK,  CYAN)
@@ -442,7 +442,7 @@ struct FindResultsPane(Movable, UIDialog):
             var mark = String("✓") if is_marked else String("")
             var geom = paint_match_row(
                 canvas, panel, painter, body.a.y + i, m, is_sel, self.query,
-                row_line, sel_line, hl_attr, hl_attr, row_path, sel_path,
+                row_line, sel_line, hit_attr, hit_attr, row_path, sel_path,
                 registry, idx, hl_deadline,
                 self._row_hl_cache, self._row_hl_cached,
                 mark, force_plain, self.whole_word,

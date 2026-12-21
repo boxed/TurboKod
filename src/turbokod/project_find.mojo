@@ -576,7 +576,7 @@ def paint_match_row(
     mut canvas: Canvas, container_bounds: Rect, painter: Painter,
     y: Int, m: ProjectMatch, is_sel: Bool, query: String,
     line_attr: Attr, sel_line: Attr,
-    hl_attr: Attr, sel_hl_attr: Attr,
+    hit_attr: Attr, sel_hit_attr: Attr,
     path_attr: Attr, sel_path: Attr,
     mut registry: GrammarRegistry,
     idx: Int, hl_deadline: Int,
@@ -598,7 +598,7 @@ def paint_match_row(
     render identical rows."""
     var row_attr = sel_line if is_sel else line_attr
     var row_path = sel_path if is_sel else path_attr
-    var row_hl = sel_hl_attr if is_sel else hl_attr
+    var row_hit_attr = sel_hit_attr if is_sel else hit_attr
     var inner_left = container_bounds.a.x + 1
     var inner_right = container_bounds.b.x - 1
     painter.fill(
@@ -700,9 +700,9 @@ def paint_match_row(
                     painter.set_attr(canvas, line_x + c, y, hl.attr)
     # Highlight overlay for the hit.
     if hit >= 0 and len(query.as_bytes()) > 0:
-        var hl_end = hit + len(query.as_bytes())
-        for c in range(run.cell_of(hit), run.cell_of(hl_end)):
-            painter.set_attr(canvas, line_x + c, y, row_hl)
+        var hit_end = hit + len(query.as_bytes())
+        for c in range(run.cell_of(hit), run.cell_of(hit_end)):
+            painter.set_attr(canvas, line_x + c, y, row_hit_attr)
     # Leading "…" hint when the line was sliced from the left.
     if start > 0:
         painter.set(canvas, line_x, y, Cell(String("…"), row_attr, 1))
