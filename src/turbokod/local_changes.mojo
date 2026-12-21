@@ -3115,7 +3115,7 @@ struct LocalChanges(Movable):
             return
         if self.overlay == _OVERLAY_MERGE_CHOICE:
             self._paint_merge_choice(
-                canvas, body_p, bx, by, box_w, box_h, body,
+                canvas, body_p, bx, by, box_h, body,
             )
             return
         if self.overlay == _OVERLAY_REMOTE_PICK:
@@ -3223,7 +3223,7 @@ struct LocalChanges(Movable):
 
     def _paint_merge_choice(
         self, mut canvas: Canvas, mut body_p: Painter,
-        bx: Int, by: Int, box_w: Int, box_h: Int, body: Attr,
+        bx: Int, by: Int, box_h: Int, body: Attr,
     ):
         """Body of the merge-style choice box: the question, the two
         answers with what each does to the history, and the escape hatch.
