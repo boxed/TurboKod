@@ -1476,9 +1476,8 @@ def test_git_blame_propagates_cached_author_for_repeated_sha() raises:
 
 def test_git_blame_marks_uncommitted_with_zero_sha_and_placeholder() raises:
     """Git emits a 40-char zero SHA and ``Not Committed Yet`` author
-    for lines that exist only in the worktree. The parser preserves
-    that — tests downstream rendering doesn't crash on the all-zero
-    short SHA."""
+    for lines that exist only in the worktree. The parser keeps both,
+    and ``is_uncommitted`` recognizes the all-zero SHA."""
     var text = (
         String("0000000000000000000000000000000000000000 1 1 1\n")
         + String("author Not Committed Yet\n")
