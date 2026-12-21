@@ -3948,16 +3948,16 @@ struct LspManager(Copyable, Movable):
         """
         if self.state == _STATE_NOT_STARTED or self.state == _STATE_FAILED:
             return Optional[FileLocation]()
-        # Continue draining any outbound bytes that the previous
-        # ``write_message`` couldn't push in one shot (server stopped
-        # reading stdin mid-frame). Without this a backlog never
-        # flushes until the next ``write_message`` call, which may be
-        # far enough in the future that the server has already given
-        # up.
         if self._join_pending:
             self._complete_join()
             if self._join_pending or self.state == _STATE_FAILED:
                 return Optional[FileLocation]()
+        # Continue draining any outbound bytes that the previous
+        # ``write_payload`` couldn't push in one shot (server stopped
+        # reading stdin mid-frame). Without this a backlog never
+        # flushes until the next ``write_payload`` call, which may be
+        # far enough in the future that the server has already given
+        # up.
         self._pump_writes()
         self._expire_library_probes()
         # If the outbound queue overflowed, the server isn't draining
