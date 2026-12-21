@@ -6107,11 +6107,11 @@ def _first_nonempty_line(s: String) -> String:
     return String("")
 
 
-def _lsp_range(sl: Int, sc: Int, el: Int, ec: Int) -> JsonValue:
+def _lsp_range(start_line: Int, start_char: Int, end_line: Int, end_char: Int) -> JsonValue:
     """An LSP ``{"start", "end"}`` Range object (0-based)."""
     var rng = json_object()
-    rng.put(String("start"), _lsp_position(sl, sc))
-    rng.put(String("end"), _lsp_position(el, ec))
+    rng.put(String("start"), _lsp_position(start_line, start_char))
+    rng.put(String("end"), _lsp_position(end_line, end_char))
     return rng^
 
 
@@ -6230,11 +6230,11 @@ def _parse_folding_ranges(v: JsonValue) -> List[TextEditEntry]:
         return out^
     for i in range(len(v.arr_v)):
         ref e = v.arr_v[i]
-        var sl = json_get_int(e, String("startLine"), -1)
-        var el = json_get_int(e, String("endLine"), -1)
-        if sl < 0 or el <= sl:
+        var start_line = json_get_int(e, String("startLine"), -1)
+        var end_line = json_get_int(e, String("endLine"), -1)
+        if start_line < 0 or end_line <= start_line:
             continue  # not a multi-line region
-        out.append(TextEditEntry(sl, 0, el, 0, String("")))
+        out.append(TextEditEntry(start_line, 0, end_line, 0, String("")))
     return out^
 
 

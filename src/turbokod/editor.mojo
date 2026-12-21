@@ -714,9 +714,9 @@ struct TextBuffer(Copyable, Movable):
     # --- edits -------------------------------------------------------------
 
     def replace_range(
-        mut self, sl: Int, sc: Int, el: Int, ec: Int, text: String,
+        mut self, start_row: Int, start_col: Int, end_row: Int, end_col: Int, text: String,
     ) -> Tuple[Int, Int]:
-        """Replace ``[(sl, sc), (el, ec))`` with ``text`` (``\n`` starts a
+        """Replace ``[(start_row, start_col), (end_row, end_col))`` with ``text`` (``\n`` starts a
         new row) and return the position just past the inserted text —
         the one splice every insert / delete / replace goes through.
         Columns are clamped to their rows and the end to the start; a
@@ -728,15 +728,15 @@ struct TextBuffer(Copyable, Movable):
         bookmark goes down with that tail (an insert at column 0 pushes the
         line's text, and so its bookmark, below the new rows)."""
         var n_rows = len(self.lines)
-        if sl < 0 or sl >= n_rows:
-            return (sl, sc)
-        var e_row = min(max(el, sl), n_rows - 1)
-        var s_len = len(self.lines[sl].as_bytes())
-        var s_col = min(max(sc, 0), s_len)
-        var e_len = len(self.lines[e_row].as_bytes())
-        var e_col = min(max(ec, 0), e_len)
-        if e_row == sl and e_col < s_col:
-            e_col = s_col
+        if start_row < 0 or start_row >= n_rows:
+            return (start_row, start_col)
+        var clamped_end_row = min(max(end_row, start_row), n_rows - 1)
+        var start_row_length = len(self.lines[start_row].as_bytes())
+        var clamped_start_col = min(max(start_col, 0), start_row_length)
+        var end_row_length = len(self.lines[clamped_end_row].as_bytes())
+        var clamped_end_col = min(max(end_col, 0), end_row_length)
+        if clamped_end_row == start_row and clamped_end_col < clamped_start_col:
+            clamped_end_col = clamped_start_col
         var tb = text.as_bytes()
         var tn = len(tb)
         var first_nl = -1
@@ -749,21 +749,21 @@ struct TextBuffer(Copyable, Movable):
         var head_end = tn if first_nl < 0 else first_nl
         # The start row becomes head + the text up to its first newline
         # (+ the tail, with no newline); the tail goes on the last new row.
-        var head = self.lines[sl]
-        var tail = self.lines[e_row]
+        var head = self.lines[start_row]
+        var tail = self.lines[clamped_end_row]
         var hb = head.as_bytes()
         var tlb = tail.as_bytes()
-        var tail_n = e_len - e_col
+        var tail_n = end_row_length - clamped_end_col
         var row0 = String()
-        row0.reserve_bytes(s_col + head_end + (tail_n if first_nl < 0 else 0))
-        row0 += StringSpan(unsafe_from_utf8=hb[0:s_col])
+        row0.reserve_bytes(clamped_start_col + head_end + (tail_n if first_nl < 0 else 0))
+        row0 += StringSpan(unsafe_from_utf8=hb[0:clamped_start_col])
         row0 += StringSpan(unsafe_from_utf8=tb[0:head_end])
         var rows = List[String]()
-        var end_row = sl
-        var end_col: Int
+        var inserted_end_row = start_row
+        var inserted_end_col: Int
         if first_nl < 0:
-            end_col = len(row0.as_bytes())
-            row0 += StringSpan(unsafe_from_utf8=tlb[e_col:e_len])
+            inserted_end_col = len(row0.as_bytes())
+            row0 += StringSpan(unsafe_from_utf8=tlb[clamped_end_col:end_row_length])
         else:
             var p = first_nl + 1
             while p <= last_nl:
@@ -775,26 +775,26 @@ struct TextBuffer(Copyable, Movable):
             var last = String()
             last.reserve_bytes(tn - last_nl - 1 + tail_n)
             last += StringSpan(unsafe_from_utf8=tb[last_nl + 1:tn])
-            end_col = len(last.as_bytes())
-            last += StringSpan(unsafe_from_utf8=tlb[e_col:e_len])
+            inserted_end_col = len(last.as_bytes())
+            last += StringSpan(unsafe_from_utf8=tlb[clamped_end_col:end_row_length])
             rows.append(last^)
-            end_row = sl + len(rows)
+            inserted_end_row = start_row + len(rows)
         if len(self.marks) > 0:
             var m = _merged_mark(
-                self.is_marked(sl), s_col, self.is_marked(e_row), tail_n,
+                self.is_marked(start_row), clamped_start_col, self.is_marked(clamped_end_row), tail_n,
             )
-            # Mark ``e_row`` too, so clearing ``sl`` can't drop the last
+            # Mark ``clamped_end_row`` too, so clearing ``start_row`` can't drop the last
             # bookmark (and with it the list) before ``delete_rows``.
-            self.set_mark(e_row, m)
-            self.set_mark(sl, m)
-        self.lines[sl] = row0^
-        self.delete_rows(sl + 1, e_row - sl)
+            self.set_mark(clamped_end_row, m)
+            self.set_mark(start_row, m)
+        self.lines[start_row] = row0^
+        self.delete_rows(start_row + 1, clamped_end_row - start_row)
         if len(rows) > 0:
-            self.insert_rows(sl + 1, rows^)
-            if s_col == 0 and tail_n > 0:
-                self.move_mark(sl, end_row)
-        self._note_edit(sl, len(self.lines) - 1 - end_row)
-        return (end_row, end_col)
+            self.insert_rows(start_row + 1, rows^)
+            if clamped_start_col == 0 and tail_n > 0:
+                self.move_mark(start_row, inserted_end_row)
+        self._note_edit(start_row, len(self.lines) - 1 - inserted_end_row)
+        return (inserted_end_row, inserted_end_col)
 
     def insert(mut self, row: Int, col: Int, text: String):
         _ = self.replace_range(row, col, row, col, text)
@@ -2824,9 +2824,9 @@ struct Editor(Copyable, Movable):
             self.folded_starts.append(start)  # collapse
             if self.selections[0].row > start \
                     and self.selections[0].row <= end:
-                var sc = self.selections[0].col
-                var sl = self.buffer.line_length(start)
-                self.move_to(start, sc if sc < sl else sl, False)
+                var cursor_col = self.selections[0].col
+                var start_length = self.buffer.line_length(start)
+                self.move_to(start, cursor_col if cursor_col < start_length else start_length, False)
 
     def set_selection_ranges(mut self, var ranges: List[TextEditEntry]):
         """Replace the LSP selectionRange hierarchy (innermost→outermost
@@ -3887,11 +3887,11 @@ struct Editor(Copyable, Movable):
         self._completion_request_stamp_ms = monotonic_ms()
 
     def _apply_buffer_edit_raw(
-        mut self, sl: Int, sc: Int, el: Int, ec: Int, new_text: String,
+        mut self, start_row: Int, start_col: Int, end_row: Int, end_col: Int, new_text: String,
     ) -> Tuple[Int, Int, Int, Int]:
         """Apply one LSP ``TextEdit`` at absolute buffer coordinates.
 
-        Replaces the half-open range ``[(sl, sc), (el, ec))`` with
+        Replaces the half-open range ``[(start_row, start_col), (end_row, end_col))`` with
         ``new_text`` (which may contain ``\\n`` to introduce new
         lines). Coordinates are clamped to existing buffer extents
         rather than raising — a server occasionally points past EOF
@@ -3906,46 +3906,46 @@ struct Editor(Copyable, Movable):
         when applying multiple edits in sequence.
         """
         var n_lines = self.buffer.line_count()
-        if n_lines == 0 or sl < 0:
+        if n_lines == 0 or start_row < 0:
             return (0, -1, 0, 0)
-        var sc2 = sc
-        if sl >= n_lines:
+        var clamped_start_col = start_col
+        if start_row >= n_lines:
             # past the last line, as when a server appends to a file
             # without a final newline: the end of the buffer
             return self._apply_buffer_edit_raw(
                 n_lines - 1, len(self.buffer.line(n_lines - 1).as_bytes()),
-                max(el, n_lines - 1), ec, new_text,
+                max(end_row, n_lines - 1), end_col, new_text,
             )
-        if sc2 < 0: sc2 = 0
-        var s_line = self.buffer.line(sl)
+        if clamped_start_col < 0: clamped_start_col = 0
+        var s_line = self.buffer.line(start_row)
         var s_ln = len(s_line.as_bytes())
-        if sc2 > s_ln: sc2 = s_ln
+        if clamped_start_col > s_ln: clamped_start_col = s_ln
 
-        var el2 = el
-        var ec2 = ec
-        if el2 < sl:
-            el2 = sl
-            ec2 = sc2
-        if el2 >= n_lines:
-            el2 = n_lines - 1
-            ec2 = len(self.buffer.line(el2).as_bytes())
-        var e_line = self.buffer.line(el2)
+        var clamped_end_row = end_row
+        var clamped_end_col = end_col
+        if clamped_end_row < start_row:
+            clamped_end_row = start_row
+            clamped_end_col = clamped_start_col
+        if clamped_end_row >= n_lines:
+            clamped_end_row = n_lines - 1
+            clamped_end_col = len(self.buffer.line(clamped_end_row).as_bytes())
+        var e_line = self.buffer.line(clamped_end_row)
         var e_ln = len(e_line.as_bytes())
-        if ec2 < 0: ec2 = 0
-        if ec2 > e_ln: ec2 = e_ln
+        if clamped_end_col < 0: clamped_end_col = 0
+        if clamped_end_col > e_ln: clamped_end_col = e_ln
         # A column inside a character (stale, or from a server counting
         # in other units) would split it into invalid UTF-8.
-        sc2 = utf8_floor(s_line, sc2)
-        ec2 = utf8_floor(e_line, ec2)
-        if el2 == sl and ec2 < sc2:
-            ec2 = sc2
+        clamped_start_col = utf8_floor(s_line, clamped_start_col)
+        clamped_end_col = utf8_floor(e_line, clamped_end_col)
+        if clamped_end_row == start_row and clamped_end_col < clamped_start_col:
+            clamped_end_col = clamped_start_col
 
         # The replaced span's tail lands where the inserted text ends: any
-        # cursor that sat at/after the original ``(el2, ec2)`` relocates
+        # cursor that sat at/after the original ``(clamped_end_row, clamped_end_col)`` relocates
         # relative to that column.
-        var end = self.buffer.replace_range(sl, sc2, el2, ec2, new_text)
+        var end = self.buffer.replace_range(start_row, clamped_start_col, clamped_end_row, clamped_end_col, new_text)
         var suffix_col = end[1]
-        return (self.buffer.line_count() - n_lines, el2, ec2, suffix_col)
+        return (self.buffer.line_count() - n_lines, clamped_end_row, clamped_end_col, suffix_col)
 
     def _shift_pos_after_edit(
         self, row: Int, col: Int,
@@ -4297,26 +4297,26 @@ struct Editor(Copyable, Movable):
         and the caret off its line."""
         var out = List[TextEditEntry]()
         var n = self.buffer.line_count()
-        var sl = e.start_line
-        var sc = e.start_char
-        var el = e.end_line
-        var ec = e.end_char
-        if el >= n:
-            el = n - 1
-            ec = self.buffer.line_length(el)
-        if sl < 0 or sl > el or sc < 0 or ec < 0 \
-                or sc > self.buffer.line_length(sl) \
-                or ec > self.buffer.line_length(el) \
-                or (sl == el and sc > ec) \
-                or (sl == el and not "\n" in e.new_text):
+        var start_line = e.start_line
+        var start_char = e.start_char
+        var end_line = e.end_line
+        var end_char = e.end_char
+        if end_line >= n:
+            end_line = n - 1
+            end_char = self.buffer.line_length(end_line)
+        if start_line < 0 or start_line > end_line or start_char < 0 or end_char < 0 \
+                or start_char > self.buffer.line_length(start_line) \
+                or end_char > self.buffer.line_length(end_line) \
+                or (start_line == end_line and start_char > end_char) \
+                or (start_line == end_line and not "\n" in e.new_text):
             out.append(e)
             return out^
         # Both sides as the pieces between their newlines
         var old = List[String]()
-        for r in range(sl, el + 1):
+        for r in range(start_line, end_line + 1):
             var line = self.buffer.line(r)
-            var a = sc if r == sl else 0
-            var b = ec if r == el else len(line.as_bytes())
+            var a = start_char if r == start_line else 0
+            var b = end_char if r == end_line else len(line.as_bytes())
             old.append(byte_slice(line, a, b))
         var new = split_lines(e.new_text)
         var ops = diff_lines(old, new)
@@ -4335,15 +4335,15 @@ struct Editor(Copyable, Movable):
                     j += 1
                 continue
             if i0 >= 0:
-                out.append(self._piece_edit(old, new, sl, sc, el, ec, i0, i, j0, j))
+                out.append(self._piece_edit(old, new, start_line, start_char, end_line, end_char, i0, i, j0, j))
                 i0 = -1
             i += 1
             j += 1
         return out^
 
     def _piece_edit(
-        self, old: List[String], new: List[String], sl: Int, sc: Int,
-        el: Int, ec: Int, i0: Int, i1: Int, j0: Int, j1: Int,
+        self, old: List[String], new: List[String], start_line: Int, start_char: Int,
+        end_line: Int, end_char: Int, i0: Int, i1: Int, j0: Int, j1: Int,
     ) -> TextEditEntry:
         """The edit putting ``new[j0:j1]`` in place of ``old[i0:i1]``, the
         pieces of ``_finer_edits``: each piece but the last ends in a
@@ -4353,7 +4353,7 @@ struct Editor(Copyable, Movable):
             for j in range(j0, j1):
                 text += new[j] + "\n"
             return TextEditEntry(
-                sl + i0, sc if i0 == 0 else 0, sl + i1, sc if i1 == 0 else 0, text^,
+                start_line + i0, start_char if i0 == 0 else 0, start_line + i1, start_char if i1 == 0 else 0, text^,
             )
         for j in range(j0, j1):
             if j > j0:
@@ -4361,13 +4361,13 @@ struct Editor(Copyable, Movable):
             text += new[j]
         if i0 == len(old):
             # only added after the last piece
-            return TextEditEntry(el, ec, el, ec, "\n" + text)
+            return TextEditEntry(end_line, end_char, end_line, end_char, "\n" + text)
         if j0 == j1:
             # only removed up to the end: with the newline before
-            var r = sl + i0 - 1
-            var c = len(old[i0 - 1].as_bytes()) + (sc if i0 == 1 else 0)
-            return TextEditEntry(r, c, el, ec, String(""))
-        return TextEditEntry(sl + i0, sc if i0 == 0 else 0, el, ec, text^)
+            var r = start_line + i0 - 1
+            var c = len(old[i0 - 1].as_bytes()) + (start_char if i0 == 1 else 0)
+            return TextEditEntry(r, c, end_line, end_char, String(""))
+        return TextEditEntry(start_line + i0, start_char if i0 == 0 else 0, end_line, end_char, text^)
 
     def consume_breakpoint_toggle(mut self) -> Optional[Int]:
         """Return any pending gutter-click row and clear the slot."""
@@ -5138,51 +5138,51 @@ struct Editor(Copyable, Movable):
         if not self.has_selection():
             return (self.selections[0].row, self.selections[0].row)
         var sel = self.selection()
-        var sr = sel[0]
-        var er = sel[2]
-        var ec = sel[3]
-        if er > sr and ec == 0:
-            er -= 1
-        return (sr, er)
+        var start_row = sel[0]
+        var end_row = sel[2]
+        var end_col = sel[3]
+        if end_row > start_row and end_col == 0:
+            end_row -= 1
+        return (start_row, end_row)
 
-    def _indent_rows(mut self, sr: Int, er: Int, pre_dirty_row: Int):
+    def _indent_rows(mut self, start_row: Int, end_row: Int, pre_dirty_row: Int):
         """Prepend one indent unit (per editorconfig) to every row in
-        ``[sr, er]``. Cursor and anchor cols on affected rows shift right
+        ``[start_row, end_row]``. Cursor and anchor cols on affected rows shift right
         by the inserted byte count so the selection stays anchored to the
         same characters."""
-        if er < sr:
+        if end_row < start_row:
             return
         var indent = self.editorconfig.indent_string()
         var indent_n = len(indent.as_bytes())
         if indent_n == 0:
             return
         self._push_undo()
-        for r in range(sr, er + 1):
+        for r in range(start_row, end_row + 1):
             var joined = indent + self.buffer.lines[r]
             self.buffer.lines[r] = joined^
-        if self.selections[0].row >= sr and self.selections[0].row <= er:
+        if self.selections[0].row >= start_row and self.selections[0].row <= end_row:
             self.selections[0].col += indent_n
-        if self.selections[0].anchor_row >= sr and self.selections[0].anchor_row <= er:
+        if self.selections[0].anchor_row >= start_row and self.selections[0].anchor_row <= end_row:
             self.selections[0].anchor_col += indent_n
         self.selections[0].desired_col = utf8_cell_of_byte(
             self.buffer.line(self.selections[0].row), self.selections[0].col,
         )
-        self._buffer_edited(pre_dirty_row, er)
+        self._buffer_edited(pre_dirty_row, end_row)
 
-    def _dedent_rows(mut self, sr: Int, er: Int, pre_dirty_row: Int):
+    def _dedent_rows(mut self, start_row: Int, end_row: Int, pre_dirty_row: Int):
         """Remove up to one indent unit of leading whitespace from every
-        row in ``[sr, er]``. A leading tab counts as one unit; otherwise
+        row in ``[start_row, end_row]``. A leading tab counts as one unit; otherwise
         up to ``effective_indent_size`` leading spaces are removed. Lines
         with no leading whitespace are left alone — and if no row would
         change, the call is a no-op (no undo entry burned)."""
-        if er < sr:
+        if end_row < start_row:
             return
         var width = self.editorconfig.effective_indent_size()
         if width < 1:
             width = 4
         var removed = List[Int]()
         var any_change = False
-        for r in range(sr, er + 1):
+        for r in range(start_row, end_row + 1):
             var line = self.buffer.line(r)
             var lb = line.as_bytes()
             var n = len(lb)
@@ -5198,25 +5198,25 @@ struct Editor(Copyable, Movable):
         if not any_change:
             return
         self._push_undo()
-        for r in range(sr, er + 1):
-            var rm = removed[r - sr]
+        for r in range(start_row, end_row + 1):
+            var rm = removed[r - start_row]
             if rm > 0:
                 var line = self.buffer.line(r)
                 self.buffer.lines[r] = byte_slice(line, rm, len(line.as_bytes()))
-        if self.selections[0].row >= sr and self.selections[0].row <= er:
-            var rm_c = removed[self.selections[0].row - sr]
+        if self.selections[0].row >= start_row and self.selections[0].row <= end_row:
+            var rm_c = removed[self.selections[0].row - start_row]
             var nc = self.selections[0].col - rm_c
             if nc < 0: nc = 0
             self.selections[0].col = nc
-        if self.selections[0].anchor_row >= sr and self.selections[0].anchor_row <= er:
-            var rm_a = removed[self.selections[0].anchor_row - sr]
+        if self.selections[0].anchor_row >= start_row and self.selections[0].anchor_row <= end_row:
+            var rm_a = removed[self.selections[0].anchor_row - start_row]
             var nca = self.selections[0].anchor_col - rm_a
             if nca < 0: nca = 0
             self.selections[0].anchor_col = nca
         self.selections[0].desired_col = utf8_cell_of_byte(
             self.buffer.line(self.selections[0].row), self.selections[0].col,
         )
-        self._buffer_edited(pre_dirty_row, er)
+        self._buffer_edited(pre_dirty_row, end_row)
 
     def move_to(mut self, row: Int, col: Int, extend: Bool = False, set_desired_col: Bool = True):
         """Place the cursor at ``(row, col)`` (``col`` is a byte offset, must
@@ -8401,49 +8401,49 @@ struct Editor(Copyable, Movable):
             var c = carets[idx]
             # Canonical (start <= end) selection range, pre-edit coords.
             var span = c.span()
-            var osr = span[0]
-            var osc = span[1]
-            var oer = span[2]
-            var oec = span[3]
-            var sr = osr
-            var sc = osc
-            var er = oer
-            var ec = oec
+            var original_start_row = span[0]
+            var original_start_col = span[1]
+            var original_end_row = span[2]
+            var original_end_col = span[3]
+            var start_row = original_start_row
+            var start_col = original_start_col
+            var end_row = original_end_row
+            var end_col = original_end_col
             if from_row >= 0:
                 var ms = self._remap_past_edit(
-                    osr, osc, from_row, from_col, to_row, to_col,
+                    original_start_row, original_start_col, from_row, from_col, to_row, to_col,
                 )
-                sr = ms[0]
-                sc = ms[1]
+                start_row = ms[0]
+                start_col = ms[1]
                 var me = self._remap_past_edit(
-                    oer, oec, from_row, from_col, to_row, to_col,
+                    original_end_row, original_end_col, from_row, from_col, to_row, to_col,
                 )
-                er = me[0]
-                ec = me[1]
-            if sr != er or sc != ec:
-                self._delete_range(sr, sc, er, ec)
+                end_row = me[0]
+                end_col = me[1]
+            if start_row != end_row or start_col != end_col:
+                self._delete_range(start_row, start_col, end_row, end_col)
             var piece = segs[idx] if distribute else text
             if distribute and line_above:
                 piece += String("\n")
             var row: Int
             var col: Int
             if line_above:
-                var pl = self._insert_text_at(sr, 0, piece)
+                var pl = self._insert_text_at(start_row, 0, piece)
                 row = pl[0]
-                col = sc
+                col = start_col
                 var line_n = self.buffer.line_length(row)
                 if col > line_n:
                     col = line_n
                 to_row = pl[0]
-                to_col = pl[1] + sc
+                to_col = pl[1] + start_col
             else:
-                var pi = self._insert_text_at(sr, sc, piece)
+                var pi = self._insert_text_at(start_row, start_col, piece)
                 row = pi[0]
                 col = pi[1]
                 to_row = pi[0]
                 to_col = pi[1]
-            from_row = oer
-            from_col = oec
+            from_row = original_end_row
+            from_col = original_end_col
             new_carets.append(
                 Caret(
                     row, col, utf8_cell_of_byte(self.buffer.line(row), col),
@@ -8505,18 +8505,18 @@ struct Editor(Copyable, Movable):
     # combination and would just complicate the snapshot model.
 
     def _smart_select_set(
-        mut self, sr: Int, sc: Int, er: Int, ec: Int,
+        mut self, start_row: Int, start_col: Int, end_row: Int, end_col: Int,
     ):
-        """Install ``[sr, sc) .. [er, ec)`` as the primary caret's
+        """Install ``[start_row, start_col) .. [end_row, end_col)`` as the primary caret's
         anchor / cursor and refresh ``desired_col``. The anchor sits at
         the start so the cursor lands at the end — this matches what
         Shift-arrow selections produce, and keeps subsequent right /
         down arrows extending in the same direction the user expects."""
-        self.selections[0].anchor_row = sr
-        self.selections[0].anchor_col = sc
-        self.selections[0].row = er
-        self.selections[0].col = ec
-        self.selections[0].desired_col = utf8_cell_of_byte(self.buffer.line(er), ec)
+        self.selections[0].anchor_row = start_row
+        self.selections[0].anchor_col = start_col
+        self.selections[0].row = end_row
+        self.selections[0].col = end_col
+        self.selections[0].desired_col = utf8_cell_of_byte(self.buffer.line(end_row), end_col)
 
     def _smart_select_grow(mut self):
         """Expand the primary caret's selection to the next-larger
@@ -8528,12 +8528,12 @@ struct Editor(Copyable, Movable):
         self.clear_extra_carets()
         var before = self.primary_caret()
         var sel = self.selection()
-        var sr = sel[0]
-        var sc = sel[1]
-        var er = sel[2]
-        var ec = sel[3]
-        var nxt = self._smart_compute_expansion(sr, sc, er, ec)
-        if nxt[0] == sr and nxt[1] == sc and nxt[2] == er and nxt[3] == ec:
+        var start_row = sel[0]
+        var start_col = sel[1]
+        var end_row = sel[2]
+        var end_col = sel[3]
+        var nxt = self._smart_compute_expansion(start_row, start_col, end_row, end_col)
+        if nxt[0] == start_row and nxt[1] == start_col and nxt[2] == end_row and nxt[3] == end_col:
             return
         self._smart_select_stack.append(before)
         self._smart_select_set(nxt[0], nxt[1], nxt[2], nxt[3])
@@ -8552,10 +8552,10 @@ struct Editor(Copyable, Movable):
         self._apply_caret(c)
 
     def _smart_compute_expansion(
-        self, sr: Int, sc: Int, er: Int, ec: Int,
+        self, start_row: Int, start_col: Int, end_row: Int, end_col: Int,
     ) -> Tuple[Int, Int, Int, Int]:
         """Return the next-larger range strictly containing
-        ``[sr, sc) .. [er, ec)``, or the same range if no expansion
+        ``[start_row, start_col) .. [end_row, end_col)``, or the same range if no expansion
         applies (selection already covers the whole file)."""
         # 0) LSP selectionRange hierarchy, when the host has cached one for
         #    the cursor: pick the smallest cached range that strictly
@@ -8567,7 +8567,7 @@ struct Editor(Copyable, Movable):
             for k in range(len(self.lsp_select_ranges)):
                 var rr = self.lsp_select_ranges[k]
                 if _smart_strictly_inside(
-                    sr, sc, er, ec,
+                    start_row, start_col, end_row, end_col,
                     rr.start_line, rr.start_char, rr.end_line, rr.end_char,
                 ):
                     if best < 0:
@@ -8586,86 +8586,86 @@ struct Editor(Copyable, Movable):
                 var w = self.lsp_select_ranges[best]
                 return (w.start_line, w.start_char, w.end_line, w.end_char)
         # 1) Empty selection → word at cursor.
-        if sr == er and sc == ec:
-            var line = self.buffer.line(sr)
-            var w = _word_run_at_or_left(line, sc)
+        if start_row == end_row and start_col == end_col:
+            var line = self.buffer.line(start_row)
+            var w = _word_run_at_or_left(line, start_col)
             if w[0] != w[1]:
-                return (sr, w[0], sr, w[1])
+                return (start_row, w[0], start_row, w[1])
             # No word at or before cursor: try line content; failing
             # that, fall through to the whole-line / file ladder below.
             var lc = _smart_line_content_range(line)
             if lc[0] != lc[1]:
-                return (sr, lc[0], sr, lc[1])
+                return (start_row, lc[0], start_row, lc[1])
         # 2) Dotted symbol — only meaningful when the selection sits on
         #    a single line and is contained within one identifier run.
-        if sr == er:
-            var line = self.buffer.line(sr)
-            var dotted = _smart_dotted_extend(line, sc, ec)
+        if start_row == end_row:
+            var line = self.buffer.line(start_row)
+            var dotted = _smart_dotted_extend(line, start_col, end_col)
             if _smart_strictly_inside(
-                sr, sc, er, ec, sr, dotted[0], sr, dotted[1],
+                start_row, start_col, end_row, end_col, start_row, dotted[0], start_row, dotted[1],
             ):
-                return (sr, dotted[0], sr, dotted[1])
+                return (start_row, dotted[0], start_row, dotted[1])
         # 3) The enclosing same-line string literal: its interior, then
         #    with the quotes (the next step out from the interior itself).
-        if sr == er:
-            var q = _smart_string_around(self.buffer.line(sr), sc, ec)
+        if start_row == end_row:
+            var q = _smart_string_around(self.buffer.line(start_row), start_col, end_col)
             if q:
                 var lo = q.value()[0]
                 var hi = q.value()[1]
-                if _smart_strictly_inside(sr, sc, er, ec, sr, lo + 1, sr, hi):
-                    return (sr, lo + 1, sr, hi)
-                if _smart_strictly_inside(sr, sc, er, ec, sr, lo, sr, hi + 1):
-                    return (sr, lo, sr, hi + 1)
+                if _smart_strictly_inside(start_row, start_col, end_row, end_col, start_row, lo + 1, start_row, hi):
+                    return (start_row, lo + 1, start_row, hi)
+                if _smart_strictly_inside(start_row, start_col, end_row, end_col, start_row, lo, start_row, hi + 1):
+                    return (start_row, lo, start_row, hi + 1)
         # 4) The enclosing bracket pair (cross-line): its interior, then
         #    with the brackets.
-        var b = self._smart_find_enclosing_bracket(sr, sc, er, ec)
+        var b = self._smart_find_enclosing_bracket(start_row, start_col, end_row, end_col)
         if b:
             var p = b.value()
-            if _smart_strictly_inside(sr, sc, er, ec, p[0], p[1] + 1, p[2], p[3]):
+            if _smart_strictly_inside(start_row, start_col, end_row, end_col, p[0], p[1] + 1, p[2], p[3]):
                 return (p[0], p[1] + 1, p[2], p[3])
-            if _smart_strictly_inside(sr, sc, er, ec, p[0], p[1], p[2], p[3] + 1):
+            if _smart_strictly_inside(start_row, start_col, end_row, end_col, p[0], p[1], p[2], p[3] + 1):
                 return (p[0], p[1], p[2], p[3] + 1)
         # 5) Line content (single-line selection only).
-        if sr == er:
-            var line = self.buffer.line(sr)
+        if start_row == end_row:
+            var line = self.buffer.line(start_row)
             var lc = _smart_line_content_range(line)
             if _smart_strictly_inside(
-                sr, sc, er, ec, sr, lc[0], sr, lc[1],
+                start_row, start_col, end_row, end_col, start_row, lc[0], start_row, lc[1],
             ):
-                return (sr, lc[0], sr, lc[1])
+                return (start_row, lc[0], start_row, lc[1])
         # 6) Whole line(s).
-        var line_end = self.buffer.line_length(er)
+        var line_end = self.buffer.line_length(end_row)
         if _smart_strictly_inside(
-            sr, sc, er, ec, sr, 0, er, line_end,
+            start_row, start_col, end_row, end_col, start_row, 0, end_row, line_end,
         ):
-            return (sr, 0, er, line_end)
+            return (start_row, 0, end_row, line_end)
         # 7) Indent block.
-        var ib = self._smart_indent_block(sr, er)
+        var ib = self._smart_indent_block(start_row, end_row)
         if ib:
             var p = ib.value()
-            var b_sr = p[0]
-            var b_er = p[1]
-            var b_ec = self.buffer.line_length(b_er)
+            var block_start_row = p[0]
+            var block_end_row = p[1]
+            var block_end_col = self.buffer.line_length(block_end_row)
             if _smart_strictly_inside(
-                sr, sc, er, ec, b_sr, 0, b_er, b_ec,
+                start_row, start_col, end_row, end_col, block_start_row, 0, block_end_row, block_end_col,
             ):
-                return (b_sr, 0, b_er, b_ec)
+                return (block_start_row, 0, block_end_row, block_end_col)
         # 8) Whole file.
         var n = self.buffer.line_count()
         if n > 0:
             var last = n - 1
             var last_len = self.buffer.line_length(last)
             if _smart_strictly_inside(
-                sr, sc, er, ec, 0, 0, last, last_len,
+                start_row, start_col, end_row, end_col, 0, 0, last, last_len,
             ):
                 return (0, 0, last, last_len)
-        return (sr, sc, er, ec)
+        return (start_row, start_col, end_row, end_col)
 
     def _smart_find_enclosing_bracket(
-        self, sr: Int, sc: Int, er: Int, ec: Int,
+        self, start_row: Int, start_col: Int, end_row: Int, end_col: Int,
     ) -> Optional[Tuple[Int, Int, Int, Int]]:
         """Find the smallest bracket pair ``( ) / [ ] / { }`` that
-        strictly encloses ``[sr, sc) .. [er, ec)``. Returns
+        strictly encloses ``[start_row, start_col) .. [end_row, end_col)``. Returns
         ``(open_row, open_col, close_row, close_col)`` of the bracket
         bytes themselves, or ``None`` when no enclosing pair exists.
 
@@ -8683,13 +8683,13 @@ struct Editor(Copyable, Movable):
         var paren_skip = 0
         var bracket_skip = 0
         var brace_skip = 0
-        var r = sr
-        var c = sc - 1
+        var r = start_row
+        var c = start_col - 1
         var opener_r = -1
         var opener_c = -1
         var opener_b = 0
         # Walk back; the loop only enters a row's byte-scan when ``c >= 0``.
-        # When ``sc == 0`` the initial ``c == -1`` falls straight through
+        # When ``start_col == 0`` the initial ``c == -1`` falls straight through
         # the row-skip block and lands us on the previous row's last byte,
         # rather than wrapping forward into the start row's tail.
         while r >= 0:
@@ -8752,7 +8752,7 @@ struct Editor(Copyable, Movable):
         # otherwise the user's caret sits outside this pair (e.g. starts
         # in the middle of a closer scan after a partial selection past
         # the bracket) and we should report nothing.
-        if (fr > er) or (fr == er and fc >= ec):
+        if (fr > end_row) or (fr == end_row and fc >= end_col):
             return Optional[Tuple[Int, Int, Int, Int]](
                 (opener_r, opener_c, fr, fc),
             )
@@ -8774,9 +8774,9 @@ struct Editor(Copyable, Movable):
         return last
 
     def _smart_indent_block(
-        self, sr: Int, er: Int,
+        self, start_row: Int, end_row: Int,
     ) -> Optional[Tuple[Int, Int]]:
-        """Expand ``[sr, er]`` outward to consecutive rows whose leading
+        """Expand ``[start_row, end_row]`` outward to consecutive rows whose leading
         indent is ``>=`` the minimum non-blank indent of the selection.
         Trailing blank lines are excluded — they're rejoined to the
         sibling block above unless that block ends *at* a blank.
@@ -8790,7 +8790,7 @@ struct Editor(Copyable, Movable):
         if n == 0:
             return Optional[Tuple[Int, Int]]()
         var min_indent = -1
-        for r in range(sr, er + 1):
+        for r in range(start_row, end_row + 1):
             var line = self.buffer.line(r)
             if _is_blank_line(line):
                 continue
@@ -8802,10 +8802,10 @@ struct Editor(Copyable, Movable):
         # Phase A: include neighbors at the same-or-greater indent, up
         # and down; blank lines on the way don't end the block but only
         # count once a non-blank line past them does.
-        var new_sr = self._indent_extent(sr, -1, min_indent)
-        var new_er = self._indent_extent(er, 1, min_indent)
-        if new_sr < sr or new_er > er:
-            return Optional[Tuple[Int, Int]]((new_sr, new_er))
+        var new_start_row = self._indent_extent(start_row, -1, min_indent)
+        var new_end_row = self._indent_extent(end_row, 1, min_indent)
+        if new_start_row < start_row or new_end_row > end_row:
+            return Optional[Tuple[Int, Int]]((new_start_row, new_end_row))
         # Phase B: drop one indent level — the introducer above the
         # current block (e.g. the ``def foo():`` line above an indented
         # body) joins the selection. We stop right after attaching the
@@ -8815,7 +8815,7 @@ struct Editor(Copyable, Movable):
         # to top-level.
         if min_indent <= 0:
             return Optional[Tuple[Int, Int]]()
-        var intro_r = sr - 1
+        var intro_r = start_row - 1
         while intro_r >= 0 and _is_blank_line(self.buffer.line(intro_r)):
             intro_r -= 1
         if intro_r < 0:
@@ -8823,7 +8823,7 @@ struct Editor(Copyable, Movable):
         var intro_indent = leading_indent_bytes(self.buffer.line(intro_r))
         if intro_indent >= min_indent:
             return Optional[Tuple[Int, Int]]()
-        return Optional[Tuple[Int, Int]]((intro_r, er))
+        return Optional[Tuple[Int, Int]]((intro_r, end_row))
 
     # --- event handling ----------------------------------------------------
 
@@ -10064,8 +10064,8 @@ struct Editor(Copyable, Movable):
                 effective_prefix = String("// ")
         self._push_undo()
         var rows = self._line_op_range()
-        var sr = rows[0]
-        var er = rows[1]
+        var start_row = rows[0]
+        var end_row = rows[1]
         var pn = len(effective_prefix.as_bytes())
         var pb = effective_prefix.as_bytes()
 
@@ -10077,7 +10077,7 @@ struct Editor(Copyable, Movable):
         var common_bytes = List[UInt8]()
         var common_len = 0
         var saw_nonblank = False
-        for r in range(sr, er + 1):
+        for r in range(start_row, end_row + 1):
             var line = self.buffer.line(r)
             var lb = line.as_bytes()
             var lws = leading_indent_bytes(line)
@@ -10098,7 +10098,7 @@ struct Editor(Copyable, Movable):
         # If every non-blank line already carries the prefix at the
         # shared-indent column, the toggle strips; otherwise it adds.
         var all_commented = saw_nonblank
-        for r in range(sr, er + 1):
+        for r in range(start_row, end_row + 1):
             if not all_commented:
                 break
             var line = self.buffer.line(r)
@@ -10113,7 +10113,7 @@ struct Editor(Copyable, Movable):
                     all_commented = False
                     break
 
-        for r in range(sr, er + 1):
+        for r in range(start_row, end_row + 1):
             var line = self.buffer.line(r)
             var lb_len = len(line.as_bytes())
             if leading_indent_bytes(line) == lb_len:
@@ -10126,15 +10126,15 @@ struct Editor(Copyable, Movable):
                 var before = byte_slice(line, 0, common_len)
                 var after = byte_slice(line, common_len, lb_len)
                 self.buffer.lines[r] = before + effective_prefix + after
-        # Toggle-comment edits every row in ``sr..er`` in place (the
+        # Toggle-comment edits every row in ``start_row..er`` in place (the
         # line count doesn't change), so the incremental tokenizer
-        # can't see the edit from the line count alone. Pass ``er`` as
+        # can't see the edit from the line count alone. Pass ``end_row`` as
         # the high-water mark so the post-stack early-exit can't fire
         # before re-tokenizing all the commented rows — a single-line
-        # comment returns to the base stack right after ``sr``, which
-        # would otherwise leave ``sr+1..er`` painted with stale,
+        # comment returns to the base stack right after ``start_row``, which
+        # would otherwise leave ``start_row+1..er`` painted with stale,
         # uncommented highlights.
-        self._buffer_edited(sr, er)
+        self._buffer_edited(start_row, end_row)
 
     def toggle_case(mut self):
         """Invert ASCII case across the current selection (no-op if empty
@@ -10145,13 +10145,13 @@ struct Editor(Copyable, Movable):
             return
         self._push_undo()
         var sel = self.selection()
-        var sr = sel[0]; var sc = sel[1]
-        var er = sel[2]; var ec = sel[3]
-        for r in range(sr, er + 1):
+        var start_row = sel[0]; var start_col = sel[1]
+        var end_row = sel[2]; var end_col = sel[3]
+        for r in range(start_row, end_row + 1):
             var line = self.buffer.line(r)
             var lb = line.as_bytes()
-            var col_start = sc if r == sr else 0
-            var col_end = ec if r == er else len(lb)
+            var col_start = start_col if r == start_row else 0
+            var col_end = end_col if r == end_row else len(lb)
             var new_bytes = List[UInt8]()
             for i in range(len(lb)):
                 if col_start <= i and i < col_end:
@@ -10159,11 +10159,11 @@ struct Editor(Copyable, Movable):
                 else:
                     new_bytes.append(lb[i])
             self.buffer.lines[r] = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=new_bytes.unsafe_ptr(), length=len(new_bytes))))
-        # ``toggle_case`` edits ``sr..er`` in place; ``sr`` is the
-        # lowest changed row, ``er`` the high-water mark that keeps the
+        # ``toggle_case`` edits ``start_row..er`` in place; ``start_row`` is the
+        # lowest changed row, ``end_row`` the high-water mark that keeps the
         # incremental tokenizer from early-exiting before it re-colors
         # every edited row.
-        self._buffer_edited(sr, er)
+        self._buffer_edited(start_row, end_row)
 
     def sort_lines(mut self):
         """Sort the lines touched by the selection alphabetically, ignoring
@@ -10174,18 +10174,18 @@ struct Editor(Copyable, Movable):
         lines are already in order."""
         if self.read_only:
             return
-        var sr = 0
-        var er = self.buffer.line_count() - 1
+        var start_row = 0
+        var end_row = self.buffer.line_count() - 1
         var ends_at_next_row = False
         if self.has_selection():
             var rng = self._line_op_range()
-            sr = rng[0]
-            er = rng[1]
-            ends_at_next_row = self.selection()[2] > er
-        if er <= sr:
+            start_row = rng[0]
+            end_row = rng[1]
+            ends_at_next_row = self.selection()[2] > end_row
+        if end_row <= start_row:
             return
         var rows = List[String]()
-        for r in range(sr, er + 1):
+        for r in range(start_row, end_row + 1):
             rows.append(self.buffer.line(r))
         var order = sorted_order_ci(rows)
         var changed = False
@@ -10199,16 +10199,16 @@ struct Editor(Copyable, Movable):
         # A bookmark goes with its line's text
         var marked = List[Bool](capacity=len(rows))
         for i in range(len(rows)):
-            marked.append(self.buffer.is_marked(sr + i))
+            marked.append(self.buffer.is_marked(start_row + i))
         for i in range(len(order)):
-            self.buffer.lines[sr + i] = rows[order[i]]
-            self.buffer.set_mark(sr + i, marked[order[i]])
-        self.move_to(sr, 0, False)
+            self.buffer.lines[start_row + i] = rows[order[i]]
+            self.buffer.set_mark(start_row + i, marked[order[i]])
+        self.move_to(start_row, 0, False)
         if ends_at_next_row:
-            self.move_to(er + 1, 0, True)
+            self.move_to(end_row + 1, 0, True)
         else:
-            self.move_to(er, len(self.buffer.line(er).as_bytes()), True)
-        self._buffer_edited(sr, er)
+            self.move_to(end_row, len(self.buffer.line(end_row).as_bytes()), True)
+        self._buffer_edited(start_row, end_row)
 
     def _insert_text_at(
         mut self, row: Int, col: Int, text: String,
@@ -10714,13 +10714,13 @@ struct Editor(Copyable, Movable):
 
     # --- buffer-level helpers ---------------------------------------------
 
-    def _delete_range(mut self, sr: Int, sc: Int, er: Int, ec: Int):
-        """Excise the byte range ``(sr, sc)``–``(er, ec)`` from the buffer
+    def _delete_range(mut self, start_row: Int, start_col: Int, end_row: Int, end_col: Int):
+        """Excise the byte range ``(start_row, start_col)``–``(end_row, end_col)`` from the buffer
         without touching any caret. ``_delete_selection`` is the
         caret-moving wrapper; the multi-caret paste path needs the raw
         splice because it drives every caret's range itself and can't have
         the primary yanked along the way."""
-        _ = self.buffer.replace_range(sr, sc, er, ec, String(""))
+        _ = self.buffer.replace_range(start_row, start_col, end_row, end_col, String(""))
 
     def _delete_selection(mut self):
         var sel = self.selection()
@@ -11533,15 +11533,15 @@ def _word_run_at_or_left(line: String, col: Int) -> Tuple[Int, Int]:
 
 
 def _smart_dotted_extend(
-    line: String, sc: Int, ec: Int,
+    line: String, start_col: Int, end_col: Int,
 ) -> Tuple[Int, Int]:
-    """Extend ``[sc, ec)`` over surrounding ``.``-joined word runs. So
+    """Extend ``[start_col, end_col)`` over surrounding ``.``-joined word runs. So
     ``bar`` inside ``foo.bar.baz`` grows to the whole dotted path. No-op
     when nothing on either side qualifies."""
     var bytes = line.as_bytes()
     var n = len(bytes)
-    var s = sc
-    var e = ec
+    var s = start_col
+    var e = end_col
     while s >= 2 and Int(bytes[s - 1]) == 0x2E:
         var before_dot = prev_codepoint_start(line, s - 1)
         var info = codepoint_at(line, before_dot)
@@ -11564,10 +11564,10 @@ def _is_string_quote(b: Int) -> Bool:
 
 
 def _smart_string_around(
-    line: String, sc: Int, ec: Int,
+    line: String, start_col: Int, end_col: Int,
 ) -> Optional[Tuple[Int, Int]]:
     """Find the nearest matching pair of ASCII quote characters on
-    ``line`` whose interior contains ``[sc, ec)``. Returns
+    ``line`` whose interior contains ``[start_col, end_col)``. Returns
     ``(open_index, close_index)`` of the quote bytes themselves.
 
     Same-line only: multi-line strings would need grammar awareness to
@@ -11580,11 +11580,11 @@ def _smart_string_around(
     """
     var bytes = line.as_bytes()
     var n = len(bytes)
-    var i = sc - 1
+    var i = start_col - 1
     while i >= 0:
         if _is_string_quote(Int(bytes[i])):
             var qb = Int(bytes[i])
-            var j = ec
+            var j = end_col
             while j < n:
                 if Int(bytes[j]) == qb:
                     return Optional[Tuple[Int, Int]]((i, j))
