@@ -9,7 +9,7 @@ one per process (``tk_task_registry_new``) and hands it to every
 Desktop. Hosts that hold several Desktops also drain its requests — show
 this task, close that one — and act on them. A Desktop with no host
 registry keeps a private one and switches tasks in place
-(``Desktop._task_registry``).
+(``Desktop._own_tasks``).
 """
 
 from std.collections.list import List
