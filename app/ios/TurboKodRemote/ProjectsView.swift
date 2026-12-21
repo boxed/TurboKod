@@ -86,6 +86,15 @@ private struct TaskRow: View {
     }
 }
 
+/// `~/x` for a path in a home folder on the Mac.
+func abbreviatedPath(_ path: String) -> String {
+    let parts = path.split(separator: "/", omittingEmptySubsequences: false)
+    if parts.count > 3, parts[1] == "Users" {
+        return "~/" + parts[3...].joined(separator: "/")
+    }
+    return path
+}
+
 /// A connected Mac's screen (`ConnectionView`): one row per repository,
 /// however many of its tasks
 /// are open (in the Mac app each open task is a window of its own).
@@ -153,7 +162,7 @@ struct ProjectsView: View {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(r.name).foregroundStyle(.primary)
-                                    Text(abbreviated(r.root)).font(.caption).foregroundStyle(.secondary)
+                                    Text(abbreviatedPath(r.root)).font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
                                 if opening == r.root { ProgressView() }
@@ -201,15 +210,6 @@ struct ProjectsView: View {
             }
         }
         .navigationDestination(item: $opened) { ProjectView(conn: conn, project: $0) }
-    }
-
-    /// `~/x` for a path in the home folder the Mac's projects share.
-    private func abbreviated(_ path: String) -> String {
-        let parts = path.split(separator: "/", omittingEmptySubsequences: false)
-        if parts.count > 3, parts[1] == "Users" {
-            return "~/" + parts[3...].joined(separator: "/")
-        }
-        return path
     }
 
     /// Open `path` on the Mac, wait for its window, and go to it.

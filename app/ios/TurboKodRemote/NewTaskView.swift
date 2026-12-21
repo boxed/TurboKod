@@ -167,7 +167,7 @@ struct NewProjectSheet: View {
                         HStack {
                             Text("In").foregroundStyle(.primary)
                             Spacer()
-                            Text(location.isEmpty ? "Home folder" : shortPath(location))
+                            Text(location.isEmpty ? "Home folder" : abbreviatedPath(location))
                                 .foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
                         }
                     }
@@ -205,11 +205,6 @@ struct NewProjectSheet: View {
             }
         }
         .interactiveDismissDisabled(working)
-    }
-
-    private func shortPath(_ path: String) -> String {
-        let parts = path.split(separator: "/", omittingEmptySubsequences: false)
-        return parts.count > 3 && parts[1] == "Users" ? "~/" + parts[3...].joined(separator: "/") : path
     }
 
     private func create() {
