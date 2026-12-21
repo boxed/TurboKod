@@ -15911,9 +15911,9 @@ struct Desktop(Movable):
     def _target_run(mut self):
         """Ctrl+R: spawn the active target's ``program`` + ``args``.
 
-        If a debug session is running for the same target, terminate
-        it first; if a run is already in flight (same or different
-        target), terminate that too. The user's mental model is "this
+        Terminate any debug session first, whichever target it is for,
+        and any run already in flight (same or different target). The
+        user's mental model is "this
         tab now means a run" — leaving the previous shape alive would
         make Ctrl+R + Ctrl+D + Ctrl+R produce two children for one tab.
         """
@@ -16053,8 +16053,9 @@ struct Desktop(Movable):
         """Ctrl+D: launch the active target under the DAP adapter for
         its ``debug_language``.
 
-        Stops any in-flight run for the same tab first (same reason
-        Ctrl+R stops debug). Reuses the existing DAP plumbing — just
+        Stops any in-flight run first, whichever target it is for
+        (``_reset_debug_slot``; same reason Ctrl+R stops debug). Reuses
+        the existing DAP plumbing — just
         a different program / args / cwd seed.
         """
         var active = self._active_target(String("debug"))
