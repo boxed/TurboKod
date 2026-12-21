@@ -599,7 +599,7 @@ def test_adversarial_wrong_types_degrade_without_crashing() raises:
     # report "answered, empty" rather than parking a bogus location.
     assert_true(m.request_definition(path, 1, 17, String("target"), text))
     _pump(m)
-    assert_true(m.last_empty())
+    assert_true(m.definition_not_found())
 
     # Object where an array belongs.
     assert_true(m.request_references(path, 1, 17, String("target"), text))
@@ -668,7 +668,7 @@ def test_adversarial_null_results_read_as_answered_not_pending() raises:
 
     assert_true(m.request_definition(path, 1, 17, String("target"), text))
     _pump(m)
-    assert_true(m.last_empty())
+    assert_true(m.definition_not_found())
 
     assert_true(m.request_hover(path, 1, 17, text))
     _pump(m)
@@ -708,7 +708,7 @@ def test_adversarial_error_replies_read_as_answered_not_pending() raises:
 
     assert_true(m.request_definition(path, 1, 17, String("target"), text))
     _pump(m)
-    assert_true(m.last_empty())
+    assert_true(m.definition_not_found())
     assert_equal(m.take_empty_word(), String("target"))
 
     assert_true(m.request_formatting(path, text))
