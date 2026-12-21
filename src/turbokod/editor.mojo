@@ -1,8 +1,7 @@
 """Code editor widget — text buffer, cursor, scrolling, and key handling.
 
 Inspired by what magiblot/turbo gets from Scintilla, but written from scratch
-in pure Mojo. No syntax highlighting yet (the per-cell render is all in one
-attribute); the data model is simple `List[String]`, one entry per line.
+in pure Mojo. The data model is simple `List[String]`, one entry per line.
 
 Editing operations are O(line-length) for in-line insert/delete (Mojo strings
 are immutable so each edit rebuilds the affected line) and O(line-count) for
