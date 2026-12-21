@@ -1228,7 +1228,7 @@ def test_desktop_project_find_requires_active_project() raises:
     # No project: dispatch is a no-op (the modal stays closed).
     _ = d.dispatch_action(PROJECT_FIND, _SCREEN)
     assert_false(d.project_find.active)
-    # With a project: the fullscreen find UI opens.
+    # With a project: the Find in Project picker opens.
     d.detect_project_from(String("examples/hello.mojo"))
     _ = d.dispatch_action(PROJECT_FIND, _SCREEN)
     assert_true(d.project_find.active)
