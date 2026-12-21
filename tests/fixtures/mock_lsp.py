@@ -66,7 +66,7 @@ import sys
 import time
 
 _scenario = {}
-_log_path = None
+_request_log_path = None
 _last_uri = None
 # Workspace folder URIs in the order the client named them: ``initialize``'s
 # ``workspaceFolders``, then each ``didChangeWorkspaceFolders`` addition.
@@ -110,9 +110,9 @@ def _record(msg):
     capability gating, and params shape untested in the direction that
     actually reaches real servers.
     """
-    if not _log_path:
+    if not _request_log_path:
         return
-    with open(_log_path, "a") as fh:
+    with open(_request_log_path, "a") as fh:
         fh.write(json.dumps(msg) + "\n")
 
 
@@ -265,14 +265,14 @@ def _answer(req_id, method):
 
 
 def main():
-    global _scenario, _log_path, _last_uri, _folders
+    global _scenario, _request_log_path, _last_uri, _folders
     # argv first, env second. The client spawns children with an *allowlist*
     # envp (``_build_envp_from_parent`` in lsp.mojo), so a test-only env var
     # would silently not arrive — argv always does.
     path = sys.argv[1] if len(sys.argv) > 1 else os.environ.get(
         "MOCK_LSP_SCENARIO",
     )
-    _log_path = sys.argv[2] if len(sys.argv) > 2 else os.environ.get(
+    _request_log_path = sys.argv[2] if len(sys.argv) > 2 else os.environ.get(
         "MOCK_LSP_LOG",
     )
     if path:
