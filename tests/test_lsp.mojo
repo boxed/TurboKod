@@ -38,7 +38,7 @@ from turbokod.lsp_dispatch import (
     _parse_prepare_rename_placeholder, _parse_signature_help,
     _parse_references_result, _parse_text_edits,
     _parse_workspace_edit,
-    _parse_workspace_edit_changes, _path_to_uri, _uri_to_path,
+    _parse_workspace_edit_file_edits, _path_to_uri, _uri_to_path,
     _watched_changes_params, _OpenDoc, _PositionRemapper
 )
 from turbokod.lsp_position import POS_UTF16
@@ -518,7 +518,7 @@ def test_lsp_parse_code_action_result_null_or_non_array_is_empty() raises:
 
 def test_lsp_parse_rename_workspace_edit_multi_file() raises:
     """A ``textDocument/rename`` response *is* a ``WorkspaceEdit`` (no
-    CodeAction wrapper). ``_parse_workspace_edit_changes`` must flatten its
+    CodeAction wrapper). ``_parse_workspace_edit_file_edits`` must flatten its
     ``changes`` map — across multiple files — into per-file edit groups,
     the same shape the code-action path produces, so the host can apply it
     with ``Editor.apply_code_action_edits``."""
@@ -535,7 +535,7 @@ def test_lsp_parse_rename_workspace_edit_multi_file() raises:
         + "\"end\":{\"line\":5,\"character\":11}},\"newText\":\"baz\"}"
         + "]}}"
     ))
-    var groups = _parse_workspace_edit_changes(v)
+    var groups = _parse_workspace_edit_file_edits(v)
     assert_equal(len(groups), 2)
     # Locate each file's group (map order isn't guaranteed).
     var a_idx = -1

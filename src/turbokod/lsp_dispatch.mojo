@@ -4202,7 +4202,7 @@ struct LspManager(Copyable, Movable):
             if self._rename.owns(id):
                 var rename_edits = List[CodeActionFileEdit]()
                 if msg.result and msg.result.value().is_object():
-                    rename_edits = _parse_workspace_edit_changes(
+                    rename_edits = _parse_workspace_edit_file_edits(
                         msg.result.value(),
                     )
                 if self._logging():
@@ -4949,7 +4949,7 @@ struct LspManager(Copyable, Movable):
                         String("edit"),
                     )
                     if edit_opt and edit_opt.value().is_object():
-                        edits = _parse_workspace_edit_changes(edit_opt.value())
+                        edits = _parse_workspace_edit_file_edits(edit_opt.value())
                 var edit_count = len(edits)
                 var applied = edit_count > 0
                 self._resolved_applyedit = edits^
@@ -5880,7 +5880,7 @@ def _parse_code_action_result(v: JsonValue) -> List[CodeAction]:
         var has_inline_edit = False
         if edit_opt and edit_opt.value().is_object():
             has_inline_edit = True
-            file_edits = _parse_workspace_edit_changes(edit_opt.value())
+            file_edits = _parse_workspace_edit_file_edits(edit_opt.value())
         # No inline edit → the action may be resolvable. Keep the entry so
         # ``_start_code_action_resolves`` can hand it back verbatim.
         var unresolved = Optional[JsonValue]()
@@ -5986,7 +5986,7 @@ def _parse_workspace_edit(edit: JsonValue) -> WorkspaceEditParse:
     return WorkspaceEditParse(file_edits^, 0)
 
 
-def _parse_workspace_edit_changes(edit: JsonValue) -> List[CodeActionFileEdit]:
+def _parse_workspace_edit_file_edits(edit: JsonValue) -> List[CodeActionFileEdit]:
     """``_parse_workspace_edit``'s file-edit groups, discarding the
     unsupported-operation count. Callers that need to tell "no edits" from
     "refused because it also moves files" use the full parse instead."""
