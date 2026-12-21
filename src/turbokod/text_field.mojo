@@ -1,7 +1,8 @@
 """Single-line text-field model + handler shared by every dialog with
 an editable input strip (``Prompt``, ``QuickOpen``, ``SaveAsDialog``,
 ``SymbolPick``, ``DocPick``, ``ProjectFind``, ``FindSymbol``,
-``TargetsDialog``, ``ActionEditor``, ``LocalChanges`` commit overlay).
+the ``LocalChanges`` commit overlay, the debug pane's ``>>>`` console
+line, and every declarative dialog's text fields via ``GridForm``).
 
 ``TextField`` owns the text, cursor (byte offset), and selection
 anchor for one input strip. It implements editor-style cursor
