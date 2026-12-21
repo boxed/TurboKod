@@ -20821,11 +20821,10 @@ struct Desktop(Movable):
             self._clear_pending_dap_start()
             return Optional[String]()
         if pa == _PA_RENAME:
-            # Empty or unchanged → cancel silently; otherwise fire the
+            # Empty → cancel silently; otherwise fire the
             # ``textDocument/rename`` for the stashed origin.
-            var trimmed = text
-            if len(trimmed.as_bytes()) > 0:
-                self._fire_rename_request(trimmed)
+            if len(text.as_bytes()) > 0:
+                self._fire_rename_request(text)
             else:
                 self._rename_path = String("")
             return Optional[String]()
