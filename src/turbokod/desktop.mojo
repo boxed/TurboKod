@@ -367,10 +367,11 @@ comptime APP_SETTINGS         = String("app:settings")
 comptime EDITOR_REPLACE       = String("edit:replace")
 comptime EDITOR_GOTO          = String("edit:goto")
 comptime EDITOR_GOTO_SYMBOL   = String("edit:goto_symbol")
-# Project-wide "find symbol" picker (Cmd+Option+O). Type a symbol
-# name, hit Enter, and the host runs ``rg`` for the first occurrence
-# then asks the LSP to follow that usage to its definition. See
-# ``find_symbol.mojo`` for the rationale.
+# Project-wide "find symbol" picker (Cmd+Option+O). Typing queries
+# the identifier index (``symbol_index.mojo``; ``rg`` while it's cold);
+# Enter asks every ready language server for ``workspace/symbol`` and
+# jumps to the definition, or to the row's ranked location when none
+# answers. See ``find_symbol.mojo`` for the rationale.
 comptime EDITOR_FIND_SYMBOL   = String("edit:find_symbol")
 
 comptime _SYMBOL_INDEX_BUILD_BUDGET: Int = 1024 * 1024
@@ -1377,7 +1378,8 @@ struct Desktop(Movable):
     # into ``_resolve_find_symbol_workspace`` once the pending list
     # empties.
     var _find_symbol_collected: List[WorkspaceSymbolItem]
-    # The rg hit that produced the in-flight LSP request, captured so
+    # The row's verified seed location (from the index, or from rg) behind
+    # the in-flight LSP request, captured so
     # the tick consumer can fall back to it when no LSP returns
     # results. Empty path means "no pending hit".
     var _find_symbol_hit_path: String
