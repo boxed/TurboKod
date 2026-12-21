@@ -12,8 +12,9 @@ unsafe_from_address=h)`` — this is how persistent Mojo state survives across
 C-ABI calls (Mojo has no module-level mutable globals).
 
 Strings cross as ``(ptr: Int, len: Int)`` UTF-8 byte buffers; the cell grid
-crosses as a caller-provided ``UInt32`` buffer, 5 words per cell:
-``[codepoint, fg | bg<<8 | style<<16 | color_mode<<24,
+crosses as a caller-provided ``UInt32`` buffer, ``host_abi.CELL_WORDS`` (5)
+words per cell (``host_abi`` documents each field):
+``[codepoint | font<<21 | width<<24 | sub<<26, fg | bg<<8 | style<<16 | color_mode<<24,
    underline_color (0xFFFFFFFF = use fg), fg_rgb, bg_rgb]``.
 ``color_mode`` bit0/bit1 mark fg/bg as 24-bit truecolor — when set the host
 reads ``fg_rgb`` / ``bg_rgb`` (``0xRRGGBB``) instead of the palette index.
