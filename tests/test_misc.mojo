@@ -1273,8 +1273,8 @@ def test_second_window_does_not_revert_first_windows_setting() raises:
     a.set_theme(String("Dracula"))
     a._persist_config()
 
-    # Window B now persists for an unrelated reason — a recents update, which
-    # is what merely clicking on another file does.
+    # Window B now persists a change of its own to an unrelated setting (in
+    # real use, merely clicking another file persists the recents list).
     b.config.line_numbers = True
     b._persist_config()
 
