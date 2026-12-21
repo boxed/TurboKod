@@ -469,7 +469,7 @@ def test_cmd_s_via_modify_other_keys_triggers_save_hotkey() raises:
     assert_equal(read_file(path), String("hello!\n"))
 
 
-def test_cmd_q_modifyOtherKeys_triggers_quit_action() raises:
+def test_cmd_q_via_modify_other_keys_triggers_quit_action() raises:
     """End-to-end: a Cmd+Q event delivered as the modifyOtherKeys form
     parses to ``(ord('q'), MOD_META)`` and matches the default Cmd+Q
     hotkey. The Desktop returns APP_QUIT_ACTION; nothing is inserted
