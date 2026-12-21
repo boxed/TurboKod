@@ -1558,7 +1558,7 @@ struct Editor(Copyable, Movable):
     var spell_lines: List[Bool]
     # Per-line spell results from the last refresh, keyed by the line's
     # text, so an edit re-checks only the lines it changed (see
-    # ``_refresh_spell``). ``_spell_version`` is the ``Speller.version``
+    # ``_refresh_spell``). ``_spell_version`` is the ``Speller.word_version()``
     # they were computed against; a dictionary change drops them.
     var _spell_text: List[String]
     # The misspelled byte ranges of every row in one flat list of
