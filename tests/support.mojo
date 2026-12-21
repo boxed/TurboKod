@@ -153,9 +153,8 @@ def _rm_rf(path: String) raises:
 
 
 def _run_git(root: String, var args: List[String]) raises -> Int:
-    """Wrapper around ``capture_command`` for the staging integration
-    test below. Returns the exit status. We rebuild the argv with
-    ``git -C <root>`` in front so the test doesn't have to repeat it."""
+    """``git -C <root> <args>`` through ``capture_command``; returns the
+    exit status, so a test doesn't repeat the ``-C``."""
     return Int(capture_command(_git_argv(root, args^)).status)
 
 
