@@ -326,9 +326,6 @@ def test_centered() raises:
     assert_true(inner == Rect(30, 9, 50, 15))
 
 
-# ----- Scrollbar primitive tests --------------------------------------------
-
-
 def test_text_buffer_split_and_join() raises:
     var b = TextBuffer(String("ab\ncd"))
     assert_equal(b.line_count(), 2)
