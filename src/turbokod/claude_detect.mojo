@@ -7,7 +7,7 @@ working (spinner visible), active (Claude is running but no precise
 marker matched), or none (Claude Code not detected at all).
 
 The detector is intentionally a tail-only string scan: we look at the
-last ~12 lines and OR together substring matches. False positives are
+last ``_TAIL_LINES`` (20) lines and OR together substring matches. False positives are
 cheap (a wrong label on the title bar that the user can ignore); false
 negatives are cheap (we fall back to the static label). The signals are
 deliberately Claude-Code-specific phrases that don't appear in normal
