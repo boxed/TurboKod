@@ -13976,8 +13976,8 @@ struct Desktop(Movable):
 
         1. ``self.dap.tick()`` drains incoming messages, advancing the
            handshake and parking events.
-        2. On a fresh ``stopped`` event, request a single-frame stack
-           trace so we can paint the ``▶`` arrow on the right line.
+        2. On a fresh ``stopped`` event, request the stack trace (up to
+           64 frames): its top frame is where the ``▶`` arrow goes.
         3. When the trace lands, latch ``_dap_exec_*`` and auto-jump the
            workspace to that location (opening the file if needed).
         4. ``terminated`` clears the latched arrow and the breakpoint
