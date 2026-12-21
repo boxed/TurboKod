@@ -6495,7 +6495,7 @@ struct Editor(Copyable, Movable):
     def active_overlay_bounds(self, view: Rect) -> Optional[Rect]:
         """Screen-space bounding rect of whichever screen-anchored body overlay
         is currently shown — the minimap / diagnostic / spell tooltip, else the
-        LSP hover popup. ``None`` when neither is up.
+        LSP hover popup, else the on-save notice. ``None`` when none is up.
 
         The macOS smooth-scroll compositor overdraws the editor body translated
         by a sub-cell pixel offset (with overlays suppressed) and would
