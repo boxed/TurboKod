@@ -35,13 +35,14 @@ from .string_utils import shell_command, shell_single_quote
 struct RunSession(Movable):
     """One running child plus its captured pipes.
 
-    Lifecycle: NOT_STARTED → RUNNING → TERMINATED. ``start`` flips into
-    RUNNING; ``tick`` drains output and reaps the child on exit;
-    ``terminate`` SIGTERMs the child (idempotent on a dead session).
+    ``start`` spawns the child (``active``); each frame
+    ``Desktop.target_tick`` reads its pipes with ``drain_run_output`` and
+    latches ``exited`` / ``exit_code`` with ``poll_run_exit``;
+    ``terminate`` SIGTERMs and reaps the child and closes the pipes
+    (idempotent on a dead session).
 
     Owned single-slot by ``Desktop`` so the rest of the codebase can
-    treat "is something running for this target?" as a simple
-    ``has_session && session.target_name == name`` check.
+    treat "is something running for this target?" as ``matches(name)``.
     """
     var active: Bool
     var target_name: String
