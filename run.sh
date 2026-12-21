@@ -39,7 +39,7 @@ if [ "${#args[@]}" -eq 0 ]; then
 fi
 
 src="${args[0]}"
-prog_args=("${args[@]:1}")
+program_args=("${args[@]:1}")
 
 # Cache key: basename + short hash of the absolute path, so two files
 # with the same basename in different dirs (``examples/desktop.mojo`` vs
@@ -140,4 +140,4 @@ if [ -n "${TURBOKOD_BUILD_ONLY:-}" ]; then
   echo "[run.sh] built $bin (TURBOKOD_BUILD_ONLY=1; not running)" >&2
   exit 0
 fi
-exec "$bin" ${prog_args[@]+"${prog_args[@]}"}
+exec "$bin" ${program_args[@]+"${program_args[@]}"}
