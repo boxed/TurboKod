@@ -696,7 +696,7 @@ def test_editor_long_diagnostic_tooltip_fills_popup_interior() raises:
     background, not the editor's blue. Catches regressions where the
     wrap leaves the trailing tail of a wrapped row on the editor's
     blue fill instead of the popup's gray."""
-    # Long enough that ``Error: <message>`` ends up wider than the
+    # Long enough that ``[pyright] <message>`` ends up wider than the
     # 60-cell view, forcing a wrap.
     var ed = Editor(String("alpha beta gamma"))
     var diags = List[Diagnostic]()
