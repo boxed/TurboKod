@@ -348,7 +348,7 @@ def test_staging_a_reindented_line_takes_both_halves() raises:
     var staged = realign_whitespace_changes(_file_diff(compute_staged_diff(dir)))
     assert_true(apply_patch_to_index(dir, _pair_patch(staged, "+        c = 3", True), True))
     assert_equal(_index(dir), _WRAP_OLD)
-    # discarding it puts the old indentation back in the file
+    # discarding the re-indented ``e = 5`` puts its old indentation back in the file
     diff = realign_whitespace_changes(_file_diff(compute_unstaged_diff(dir)))
     assert_true(apply_patch_to_worktree(dir, _pair_patch(diff, "+        e = 5", True), True))
     assert_equal(
