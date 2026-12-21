@@ -11401,12 +11401,6 @@ struct Desktop(Movable):
             else:
                 self.open_file(abs, screen)
 
-    # --- Native looks: the git view in a window of its own ---------------
-    #
-    # ``LocalChanges`` keeps every git operation; the host drives it with
-    # these (selection, a key, an overlay answer) and then the same
-    # ``_after_local_changes`` the in-grid path runs.
-
     # --- macOS-style UI: review mode -----------------------------------
     #
     # The picker is a native sheet; while reviewing, the hosted editor
@@ -11567,6 +11561,12 @@ struct Desktop(Movable):
             return
         self.history.list.set_selected(idx)
         self.history.patch_scroll = 0
+
+    # --- Native looks: the git view in a window of its own ---------------
+    #
+    # ``LocalChanges`` keeps every git operation; the host drives it with
+    # these (selection, a key, an overlay answer) and then the same
+    # ``_after_local_changes`` the in-grid path runs.
 
     def native_git_active(self) -> Bool:
         """The git view is the host's: a native window in the macOS look,
