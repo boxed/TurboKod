@@ -244,10 +244,10 @@ def main() raises:
                         + String(Int(ev.kind)),
                     )
 
-                # Hint a text-cursor / arrow-cursor to the host based
-                # on what's under the mouse. Generic terminals ignore
-                # the OSC; the bundled native app picks it up and calls
-                # ``winit::Window::set_cursor``.
+                # Hint the pointer shape under the mouse to the host.
+                # ``set_pointer_shape`` emits it only when
+                # ``TURBOKOD_HOST=1`` says a host that reads it is
+                # listening, so a plain terminal never sees it.
                 if ev.kind == EVENT_MOUSE and not file_dialog.active:
                     try:
                         app.terminal.set_pointer_shape(
