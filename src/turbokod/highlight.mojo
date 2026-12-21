@@ -442,7 +442,7 @@ def free_grammar_store(addr: Int):
 
 
 struct GrammarRegistry(Movable):
-    """Process-wide loaded-grammar cache.
+    """A ``Desktop``'s loaded-grammar cache.
 
     Multiple ``Editor``s share one ``GrammarRegistry``, so opening
     a second ``.rs`` file after closing the first reuses the
@@ -464,9 +464,8 @@ struct GrammarRegistry(Movable):
     grammar. Anything that used to "invalidate the cache" therefore has
     to work by keying differently instead; see ``ensure``.
 
-    Not ``ImplicitlyCopyable``: ``Grammar`` isn't copyable (its
-    ``OnigRegex`` list aliases libonig handles). The struct is
-    intended to live in exactly one place per process; owners
+    Not copyable: it owns its ``GrammarStore`` (``_owns``) and frees it
+    in ``__deinit__``, so a copy would free the store twice. Owners
     that copy themselves should construct a fresh registry rather
     than try to copy this one.
 
