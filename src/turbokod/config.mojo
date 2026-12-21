@@ -13,6 +13,7 @@ theme, font, and more. Other settings can join later by extending
 from std.collections.optional import Optional
 from std.ffi import external_call
 
+from .cell import FONT_CODE, FONT_DEBUGGER, FONT_TERMINAL
 from .file_io import (
     FileInfo, make_dir, move_aside, read_existing_file, read_file, stat_file,
     write_file,
@@ -109,7 +110,7 @@ comptime AREA_BUNDLED_FONT = "IBM VGA"
 def area_font_size_key(slot: Int) -> String:
     """Config key of area ``slot``'s font size (``area_font_key`` +
     ``_size``; the code's is ``font_code_size``)."""
-    if slot == 1:
+    if slot == Int(FONT_CODE):
         return String("font_code_size")
     return area_font_key(slot) + String("_size")
 
@@ -121,12 +122,12 @@ def same_as_font_label() -> String:
 
 def area_font_key(slot: Int) -> String:
     """Config key of the font for area ``slot`` (``FONT_*`` in ``cell``).
-    The code's (slot 1) is ``font`` itself, so it has none."""
-    if slot == 1:
+    The code's (``FONT_CODE``) is ``font`` itself, so it has none."""
+    if slot == Int(FONT_CODE):
         return String("")
-    if slot == 2:
+    if slot == Int(FONT_TERMINAL):
         return String("font_terminal")
-    if slot == 3:
+    if slot == Int(FONT_DEBUGGER):
         return String("font_debugger")
     return String("font_ui")
 
