@@ -5090,8 +5090,8 @@ struct LspManager(Copyable, Movable):
         self.state = _STATE_READY
         # Record the negotiated position encoding. With ``utf-8`` the
         # editor's byte columns are valid LSP ``character`` offsets as-is;
-        # otherwise the server uses ``utf-16`` and multibyte columns can be
-        # off (logged for diagnosis).
+        # otherwise (``utf-16``, the spec default, or ``utf-32``) ``_remap``
+        # converts every Position crossing the transport.
         if msg.result and msg.result.value().is_object():
             var caps_opt = msg.result.value().object_get(String("capabilities"))
             if caps_opt and caps_opt.value().is_object():
