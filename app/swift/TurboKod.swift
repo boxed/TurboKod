@@ -17934,8 +17934,8 @@ final class ClaudePush {
     private var started: Set<String> = []
     /// Activity tokens of activities ended: a phone may not have said so yet.
     private var ended: Set<String> = []
-    /// Whether the login keychain was locked at the last look; nil before
-    /// the first, or while macOS wouldn't say.
+    /// Whether the login keychain was locked at the last look that could
+    /// tell (macOS doesn't always say); nil until the first such look.
     private var keychainLocked: Bool?
 
     /// Look at the Claude sessions and the keychain (`ask` answers a remote
