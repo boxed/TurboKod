@@ -2698,11 +2698,12 @@ struct Editor(Copyable, Movable):
         (e.g. user added a word to the user/project dictionary) so the
         underline goes away on this same frame.
 
-        Sets ``_highlights_dirty`` rather than only touching spell state
-        because ``_refresh_spell`` reads from the cached
-        ``self.highlights`` and we don't have a separate
-        spell-only entry point. The grammar pass hits the incremental
-        cache so the extra cost is microseconds."""
+        Sets ``_highlights_dirty`` because ``flush_highlights`` returns
+        early without it, and that is the only way to ``_refresh_spell``
+        (there's no spell-only entry point). ``_refresh_spell`` reads only
+        the buffer text; the speller's new ``word_version`` is what makes
+        it re-check every row. The grammar pass hits the incremental cache
+        so the extra cost is microseconds."""
         self._highlights_dirty = True
         self._hl_dirty_row = 0
 
