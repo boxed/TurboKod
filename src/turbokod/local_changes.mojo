@@ -1874,12 +1874,12 @@ struct LocalChanges(Movable):
     # retype the message. Persists across modal close/reopen.
     var _pending_commit_message: String
     # Baseline for the external-change poll (see ``_poll_external_change``).
-    # ``_poll_status_fp`` fingerprints the ``git status`` rows (worktree +
+    # ``_polled_status_fingerprint`` fingerprints the ``git status`` rows (worktree +
     # index), ``_poll_state`` the ``.git`` metadata mtimes (commit / checkout
     # / reset). Both are re-seeded in ``_reload_files`` every time we reload —
     # whether from our own mutation or from a detected external change — so the
     # poll only fires on state we *didn't* cause. ``_last_poll_ms`` rate-limits.
-    var _poll_status_fp: String
+    var _polled_status_fingerprint: String
     var _poll_state: GitStateMtimes
     var _last_poll_ms: Int
     var _poll_git: OutputStream
@@ -1989,7 +1989,7 @@ struct LocalChanges(Movable):
         self._discard_diff_idx = -1
         self._discard_pair_idx = -1
         self._pending_commit_message = String("")
-        self._poll_status_fp = String("")
+        self._polled_status_fingerprint = String("")
         self._poll_state = GitStateMtimes.zero()
         self._last_poll_ms = 0
         self._poll_git = OutputStream()
@@ -2036,7 +2036,7 @@ struct LocalChanges(Movable):
         # ``_poll_external_change`` fingerprints a fresh (unsorted)
         # fetch, and the two must agree byte-for-byte or every poll
         # tick would look like an external change and refresh forever.
-        self._poll_status_fp = LocalChanges._status_fingerprint(statuses)
+        self._polled_status_fingerprint = LocalChanges._status_fingerprint(statuses)
         _sort_statuses_tree_order(statuses)
         for si in range(len(statuses)):
             ref st = statuses[si]
@@ -2158,7 +2158,7 @@ struct LocalChanges(Movable):
         differ from what the panels show."""
         var fingerprint = LocalChanges._status_fingerprint(statuses)
         var state = git_state_mtimes(self.root)
-        if fingerprint == self._poll_status_fp and state.equals(self._poll_state):
+        if fingerprint == self._polled_status_fingerprint and state.equals(self._poll_state):
             return
         # ``_refresh_full`` reloads every panel, clamps the selections, and
         # re-seeds the poll baseline through ``_reload_files``.

@@ -2123,13 +2123,13 @@ struct Desktop(Movable):
     var _last_session_json: String
     # Fingerprint of the session ``_last_session_json`` was last compared
     # against, so an unchanged frame skips the snapshot and the encode.
-    var _session_fp: UInt64
-    var _session_fp_valid: Bool
+    var _saved_session_fingerprint: UInt64
+    var _saved_session_fingerprint_valid: Bool
     var _git_heads_pending: Bool
     """A tab that isn't on screen still waits for its git baseline
     (``_apply_view_config`` fetches one a paint): frames should keep
     coming, as for any ``has_background_work``."""
-    var _session_shape_fp: UInt64
+    var _saved_session_shape_fingerprint: UInt64
     """``_session_fingerprint``'s second half as of the last write: which
     windows there are, their order and the focus. A change there is
     written at once; anything else waits out ``_UI_STATE_SAVE_MS``."""
@@ -2148,8 +2148,8 @@ struct Desktop(Movable):
     # a teammate's set.
     var _last_breakpoints_json: String
     # Same for the breakpoint set (``DapManager.breakpoints_fingerprint``).
-    var _breakpoints_fp: UInt64
-    var _breakpoints_fp_valid: Bool
+    var _saved_breakpoints_fingerprint: UInt64
+    var _saved_breakpoints_fingerprint_valid: Bool
     # Per-user, per-file view-state persistence (scroll + cursor),
     # separate from ``session.json``. Survives window close: a session
     # only carries currently-open windows, so closing then reopening a
@@ -2533,17 +2533,17 @@ struct Desktop(Movable):
         self._mirror_seen = Dict[String, Int]()
         self._last_test_node_id = String("")
         self._pending_restore = False
-        self._session_fp_valid = False
-        self._session_fp = UInt64(0)
+        self._saved_session_fingerprint_valid = False
+        self._saved_session_fingerprint = UInt64(0)
         self._git_heads_pending = False
-        self._session_shape_fp = UInt64(0)
+        self._saved_session_shape_fingerprint = UInt64(0)
         self._session_saved_ms = -_UI_STATE_SAVE_MS
         self._view_states_saved_ms = -_UI_STATE_SAVE_MS
         self._view_states_grew = False
         self._last_session_json = String("")
         self._pending_restore_refit = Optional[Session]()
-        self._breakpoints_fp_valid = False
-        self._breakpoints_fp = UInt64(0)
+        self._saved_breakpoints_fingerprint_valid = False
+        self._saved_breakpoints_fingerprint = UInt64(0)
         self._last_breakpoints_json = String("")
         self._view_states = List[StoredViewState]()
         self._last_view_states_json = String("")
@@ -8349,10 +8349,10 @@ struct Desktop(Movable):
         # later switch back to this project can re-read the on-disk
         # file rather than the stale in-memory value).
         self._pending_restore = False
-        self._session_fp_valid = False
+        self._saved_session_fingerprint_valid = False
         self._last_session_json = String("")
         self._pending_restore_refit = Optional[Session]()
-        self._breakpoints_fp_valid = False
+        self._saved_breakpoints_fingerprint_valid = False
         self._last_breakpoints_json = String("")
         # Drop any in-memory breakpoints — the next project will seed
         # its own from ``.turbokod/per_user/<username>/breakpoints.json``.
@@ -8794,7 +8794,7 @@ struct Desktop(Movable):
         # Seed the change-detection cache with the encoding of what we
         # just loaded so the immediate post-restore ``dap_tick`` doesn't
         # re-write the file with the same bytes.
-        self._breakpoints_fp_valid = False
+        self._saved_breakpoints_fingerprint_valid = False
         self._last_breakpoints_json = encode_breakpoints(
             canonical, self.dap.stored_breakpoints(),
         )
@@ -8976,7 +8976,7 @@ struct Desktop(Movable):
         # Runs every paint: don't build and encode the set just to find
         # it equal to the last write.
         var fingerprint = self.dap.breakpoints_fingerprint()
-        if self._breakpoints_fp_valid and fingerprint == self._breakpoints_fp:
+        if self._saved_breakpoints_fingerprint_valid and fingerprint == self._saved_breakpoints_fingerprint:
             return
         var snapshot = self.dap.stored_breakpoints()
         var encoded = encode_breakpoints(self.project.value(), snapshot)
@@ -8984,8 +8984,8 @@ struct Desktop(Movable):
             if not save_breakpoints(self.project.value(), snapshot):
                 return
             self._last_breakpoints_json = encoded
-        self._breakpoints_fp = fingerprint
-        self._breakpoints_fp_valid = True
+        self._saved_breakpoints_fingerprint = fingerprint
+        self._saved_breakpoints_fingerprint_valid = True
 
     def _find_view_state(self, path: String) -> Int:
         """Index of the ``_view_states`` entry whose ``path`` equals
@@ -9127,11 +9127,11 @@ struct Desktop(Movable):
         # find it equal to the last write.
         var fingerprints = self._session_fingerprint()
         var fingerprint = fingerprints[0]
-        if self._session_fp_valid and fingerprint == self._session_fp:
+        if self._saved_session_fingerprint_valid and fingerprint == self._saved_session_fingerprint:
             return
         var now_ms = monotonic_ms()
-        var same_shape = self._session_fp_valid \
-            and fingerprints[1] == self._session_shape_fp
+        var same_shape = self._saved_session_fingerprint_valid \
+            and fingerprints[1] == self._saved_session_shape_fingerprint
         if not now and same_shape \
                 and now_ms - self._session_saved_ms < _UI_STATE_SAVE_MS:
             return
@@ -9142,9 +9142,9 @@ struct Desktop(Movable):
                 return
             self._last_session_json = encoded
             self._session_saved_ms = now_ms
-        self._session_fp = fingerprint
-        self._session_shape_fp = fingerprints[1]
-        self._session_fp_valid = True
+        self._saved_session_fingerprint = fingerprint
+        self._saved_session_shape_fingerprint = fingerprints[1]
+        self._saved_session_fingerprint_valid = True
 
     def _session_fingerprint(self) -> Tuple[UInt64, UInt64]:
         """A hash of everything ``_snapshot_session`` reads, computed
@@ -9423,7 +9423,7 @@ struct Desktop(Movable):
             # Nothing to restore. Leave the cached encoding empty so a
             # later ``_save_session_if_changed`` will write the first
             # real session out fresh.
-            self._session_fp_valid = False
+            self._saved_session_fingerprint_valid = False
             self._last_session_json = String("")
             self._pending_restore_refit = Optional[Session]()
             return
@@ -9553,7 +9553,7 @@ struct Desktop(Movable):
         # Seed the change-detection cache with the encoding of what we
         # just loaded so the immediate post-restore ``paint`` doesn't
         # re-write the file with the same bytes.
-        self._session_fp_valid = False
+        self._saved_session_fingerprint_valid = False
         self._last_session_json = encode_session(self._snapshot_session())
 
     def _place_session_window(
@@ -9603,7 +9603,7 @@ struct Desktop(Movable):
         self.windows.note_workspace(workspace)
         # Re-seed the change-detection cache so the post-refit paint
         # doesn't re-write the file with the now-correctly-fit bytes.
-        self._session_fp_valid = False
+        self._saved_session_fingerprint_valid = False
         self._last_session_json = encode_session(self._snapshot_session())
 
     def _cycle_file_tree(mut self):
