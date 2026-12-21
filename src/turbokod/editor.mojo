@@ -3948,7 +3948,7 @@ struct Editor(Copyable, Movable):
 
     def _shift_pos_after_edit(
         self, row: Int, col: Int,
-        el2: Int, ec2: Int, line_delta: Int, suffix_col: Int,
+        edit_end_row: Int, edit_end_col: Int, line_delta: Int, suffix_col: Int,
     ) -> Tuple[Int, Int]:
         """Map a ``(row, col)`` position from before an
         ``_apply_buffer_edit_raw`` edit to after it.
@@ -3958,10 +3958,10 @@ struct Editor(Copyable, Movable):
         column tracks the relocated suffix — so a same-row
         ``additionalTextEdits`` entry before the caret doesn't leave the
         caret stranded at a stale (possibly mid-codepoint) byte offset."""
-        if row > el2:
+        if row > edit_end_row:
             return (row + line_delta, col)
-        if row == el2 and col >= ec2:
-            return (el2 + line_delta, suffix_col + (col - ec2))
+        if row == edit_end_row and col >= edit_end_col:
+            return (edit_end_row + line_delta, suffix_col + (col - edit_end_col))
         return (row, col)
 
     def accept_completion(mut self) -> Bool:
