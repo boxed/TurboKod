@@ -2117,8 +2117,8 @@ def test_revert_chunk_at_cursor_restores_head() raises:
     assert_true(not ed2.revert_chunk_at_cursor())
 
 
-def test_local_changes_open_records_status_when_clean() raises:
-    """Pointing the widget at ``/tmp`` (not a git repo) makes git
+def test_local_changes_open_records_status_for_non_repo() raises:
+    """Pointing the widget at a directory that isn't a git repo makes git
     report nothing; ``open`` should record a
     user-readable status string and end up with no files."""
     var lc = LocalChanges()
