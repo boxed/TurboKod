@@ -274,11 +274,10 @@ struct QuickOpen(Movable):
         frame. Cheap when the indexer is done or the picker isn't open;
         called every frame by ``Desktop.paint``.
 
-        After appending new entries we re-run the filter so the visible
-        list grows in step with the load. The re-filter is the dominant
-        cost; on a project where we end up with 100 k entries it amounts
-        to one extra substring-walk per frame, comparable to typing a
-        character into the query field.
+        After appending new entries it matches just those against the
+        query (``_filter_appended``), so the visible list grows in step
+        with the load and a frame costs what it appended, not a walk of
+        every entry.
         """
         if not self.active:
             return
