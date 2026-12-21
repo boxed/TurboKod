@@ -73,11 +73,12 @@ struct Cell(ImplicitlyCopyable, Movable):
 
 def cell_width(glyph: String) -> Int:
     """Terminal column width for a single grapheme: ``0`` for empty (the
-    continuation half of a wide glyph), ``2`` for emoji, ``1`` otherwise.
+    continuation half of a wide glyph), ``2`` for emoji and East-Asian
+    wide text, ``1`` otherwise.
 
     Delegates to ``char_width`` on the first codepoint so widths stay
     consistent with ``Canvas.put_text`` and the editor's cell maps.
-    East-Asian fullwidth and zero-width combiners are still unmodeled.
+    Zero-width combiners are still unmodeled.
     """
     if glyph.byte_length() == 0:
         return 0

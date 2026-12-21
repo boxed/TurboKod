@@ -16,7 +16,7 @@ Exported types:
   model: every multi-byte codepoint stays at a fixed boundary, and
   ``extracted_text`` can byte-slice without re-walking UTF-8.
 * ``VisualLine`` — one painted screen row of the soft-wrap layout, with
-  parallel byte and codepoint offsets so callers can map screen
+  parallel byte and cell offsets so callers can map screen
   position ↔ byte column without re-decoding the line.
 * ``wrap_lines`` — the single soft-wrap primitive. Editor passes
   ``indent_size = effective_indent_size`` and ``word_aware = True``;
@@ -51,7 +51,7 @@ struct VisualLine(ImplicitlyCopyable, Movable):
 
     ``byte_start`` / ``byte_end`` are the half-open range inside
     ``lines[line_idx]`` to slice for this row. ``cell_start`` /
-    ``cell_count`` are the codepoint offsets the segment occupies on
+    ``cell_count`` are the cell offsets the segment occupies on
     screen (after the optional ``indent_cells`` lead-in for
     continuation rows).
 
@@ -64,8 +64,8 @@ struct VisualLine(ImplicitlyCopyable, Movable):
     var line_idx: Int      # index into the source ``List[String]``
     var byte_start: Int    # inclusive byte offset within the line
     var byte_end: Int      # exclusive
-    var cell_start: Int    # codepoint offset of this segment
-    var cell_count: Int    # codepoints painted on this row
+    var cell_start: Int    # cell offset of this segment
+    var cell_count: Int    # cells painted on this row
     var indent_cells: Int  # hanging-indent cells before the text starts
 
 
@@ -230,7 +230,7 @@ def _wrap_one_line_into(
                     e = p
                     break
                 p -= 1
-        # Codepoint count for this segment — needed for ``cell_count`` in
+        # Cell count for this segment — needed for ``cell_count`` in
         # word-aware mode where we walked back past the cells we counted.
         var seg_cells: Int
         if e == e_hard:
@@ -408,8 +408,8 @@ def smart_wrap_lines(
             out.append(VisualLine(br, 0, 0, 0, 0, 0))
             br += 1
             continue
-        # Display width in cells: emoji count two, everything else one
-        # (no East-Asian fullwidth modeling).
+        # Display width in cells: emoji and East-Asian wide text count
+        # two, everything else one (``char_width``).
         var cols = cells_between(line, 0, line_n)
         var overflow = cols > content_w
         # Fast path: line fits and the comma trigger is off — emit one row

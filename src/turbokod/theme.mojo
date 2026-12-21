@@ -79,7 +79,7 @@ def _standard_palette() -> List[UInt32]:
 def _build(name: String, vals: List[UInt32]) -> Theme:
     """Build a theme from ``THEME_SLOT_COUNT`` RGB values: ``vals[0..15]`` are
     the ANSI-16 slots (palette 0..15) and the rest the reserved slots
-    (``EDITOR_BG..CARET_BG``). The reserved positions line up 1:1 with their
+    (``EDITOR_BG..BORDER_FOCUS``). The reserved positions line up 1:1 with their
     palette indices, so the copy below is a straight prefix write."""
     var p = _standard_palette()
     for i in range(THEME_SLOT_COUNT):

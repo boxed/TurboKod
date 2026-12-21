@@ -6,7 +6,8 @@ intentionally simpler than TurboVision's `TColorAttr`, which packs 4-bit BIOS
 colors *and* optionally truecolor into a single value: that's a relic of fitting
 into a 16-bit attribute byte and is unnecessary in Mojo.
 
-Truecolor (24-bit) support is a future extension — the design leaves room.
+Truecolor (24-bit) is ``FG_TRUECOLOR`` / ``BG_TRUECOLOR`` in ``Attr.color_mode``,
+with the RGB in ``fg_rgb`` / ``bg_rgb``.
 """
 
 from std.collections.list import List

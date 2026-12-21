@@ -281,8 +281,8 @@ struct FocusGroup(Movable):
 
     def focus_force(mut self, idx: Int):
         """Set focus without consulting visitability. For seeding focus
-        before the first paint (when all slots are still non-visitable
-        by default) or for hosts that know what they're doing."""
+        before the first paint (before ``update`` has said which slots
+        are visitable) or for hosts that know what they're doing."""
         if 0 <= idx and idx < len(self.slots):
             self.focused = idx
 

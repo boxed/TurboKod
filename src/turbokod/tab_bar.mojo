@@ -36,7 +36,7 @@ struct TabBarItem(ImplicitlyCopyable, Movable):
     """One painted tab. ``window_idx`` is the caller-supplied index
     routed back through ``hit_test`` on click — typically the window
     manager's array index, but we don't care what it represents.
-    ``dirty`` recolors the foreground to flag uncommitted changes —
+    ``dirty`` recolors the background to flag uncommitted changes —
     matches the ``*`` marker convention used on window borders."""
     var label: String
     var window_idx: Int

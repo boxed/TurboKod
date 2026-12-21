@@ -508,7 +508,7 @@ struct Canvas(Copyable, Movable):
         (dialogs, popups). The shadow region is whatever was already
         painted underneath — we don't overwrite the glyph, just dim
         it. The fixed shadow attr is ``DARK_GRAY`` (color 8 / "bright
-        black") on ``BLACK``: any visible glyph beneath the shadow
+        black") on ``PANE_BG``: any visible glyph beneath the shadow
         reads as faintly visible dim text, and a blank cell renders
         as a black square — the classic Turbo Vision look.
         """
