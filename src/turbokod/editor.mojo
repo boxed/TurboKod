@@ -3544,8 +3544,9 @@ struct Editor(Copyable, Movable):
         self, op: Int,
     ) -> Bool:
         """``op``: ``_RUN_INSERT``, ``_RUN_BACKSPACE`` or ``_RUN_DELETE``.
-        Returns True iff every caret can perform the op inline without
-        crossing a row boundary. A *same-row* selection on a caret
+        Returns True iff no caret would cross a row boundary and at least
+        one has something to do; a bare caret that can't backspace /
+        delete (row start / end) is skipped. A *same-row* selection on a caret
         satisfies the boundary check for backspace / delete — the
         selection itself is what gets deleted, so no neighboring
         character has to be touched. A cross-row selection on any
@@ -8223,8 +8224,8 @@ struct Editor(Copyable, Movable):
 
         Pre-condition: ``_all_carets_inline_safe(op)`` is True. That
         guarantees no caret has a cross-row selection (which would
-        renumber rows below) and that any no-selection caret can
-        perform ``op`` without joining rows."""
+        renumber rows below) and that a no-selection caret which can't
+        perform ``op`` is skipped rather than joining rows."""
         self._multi_replace_inline([text], op)
 
     def _multi_replace_inline(mut self, texts: List[String], op: Int):
