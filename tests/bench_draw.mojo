@@ -2,7 +2,7 @@
 
 Replicates exactly what the Swift redraw timer drives every frame —
 ``tk_desktop_tick`` (housekeeping) followed by ``tk_desktop_layout``
-(fresh Canvas + ``Desktop.paint`` + cell-pack) — but with no GUI, so it
+(cleared Canvas + ``Desktop.paint`` + cell-pack) — but with no GUI, so it
 runs anywhere and gives deterministic per-phase timings instead of
 guesswork. Build/run with ``./run.sh tests/bench_draw.mojo``.
 
@@ -103,8 +103,9 @@ def main() raises:
     _bench(String("paint (clear+Desktop.paint)"), N, t1 - t0)
 
     # ---- Phase 2: fresh Canvas alloc + clear -------------------------
-    # tk_desktop_layout allocates a NEW Canvas every frame (3 u32... no:
-    # Cell.glyph is String). Isolate that allocation cost.
+    # tk_desktop_layout used to allocate a new Canvas every frame; it
+    # now clears last frame's (``Desktop.take_frame_canvas``). This is
+    # the allocation that reuse saves.
     var t2 = monotonic_ms()
     for _ in range(N):
         var c = Canvas(_COLS, _ROWS)
