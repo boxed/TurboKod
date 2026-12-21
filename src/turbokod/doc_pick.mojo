@@ -6,8 +6,8 @@ picker after ensuring docs are installed and loaded; selecting an
 entry submits ``selected_index``, which the host uses to open the
 rendered HTML body in a read-only editor pane.
 
-The match algorithm is borrowed from ``quick_open_match`` so users get
-the same fuzzy-with-word-boundary feel as Quick Open / Go to Symbol.
+Entries match by ``quick_open_match`` (the query's parts as
+case-insensitive substrings, in order), as in Quick Open / Go to Symbol.
 """
 
 from std.collections.list import List

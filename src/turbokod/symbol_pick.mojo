@@ -7,8 +7,8 @@ the LSP request, and feeds the result list in via ``set_entries`` once
 ``LspManager.take_symbols`` returns. Selection submits ``(line, character)``
 which the host uses to move the cursor.
 
-The match algorithm is borrowed from ``quick_open_match`` so users get
-the same fuzzy-with-word-boundary feel they're already used to.
+Entries match by ``quick_open_match`` (the query's parts as
+case-insensitive substrings, in order), as in Quick Open.
 """
 
 from std.collections.list import List
