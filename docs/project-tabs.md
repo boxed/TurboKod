@@ -35,7 +35,7 @@ an empty root):
   native strips.
 
 A click calls `Desktop.select_project_tab`, which queues the registry's
-`show` request for the tab's `show` path. The host carries it out through
+`show` request for the tab's `show_path`. The host carries it out through
 `showTask`, as for a task.
 
 ## Per look
