@@ -21287,9 +21287,6 @@ def _mojo_include_dirs(root: String) -> List[String]:
     return dirs^
 
 
-# --- Result / summary windows for project search ----------------------------
-
-
 def _feed_popup(mut m: AnchoredMenu, event: Event, screen: Rect) -> Bool:
     """Route ``event`` to a contextual popup (keys to ``handle_key``,
     the rest to ``handle_mouse``); True when it submitted. One overload
@@ -21471,6 +21468,9 @@ def _list_remove_int(mut haystack: List[Int], needle: Int):
         if haystack[i] == needle:
             _ = haystack.pop(i)
             return
+
+
+# --- Result / summary windows for project search ----------------------------
 
 
 def _rg_missing_window() -> Window:
