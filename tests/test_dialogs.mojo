@@ -475,7 +475,7 @@ def test_walk_project_files_finds_known_files() raises:
     assert_true(len(paths) > 5)
     var saw_hello = False
     var saw_test = False
-    var saw_dotfile = False
+    var saw_excluded_directory = False
     var saw_gitignore = False
     for i in range(len(paths)):
         if paths[i].endswith(String("examples/hello.mojo")):
@@ -486,11 +486,11 @@ def test_walk_project_files_finds_known_files() raises:
             saw_gitignore = True
         if String("/.git/") in paths[i] \
                 or String("/.pixi/") in paths[i]:
-            saw_dotfile = True
+            saw_excluded_directory = True
     assert_true(saw_hello)
     assert_true(saw_test)
     assert_true(saw_gitignore)
-    assert_false(saw_dotfile)
+    assert_false(saw_excluded_directory)
 
 
 def _match_keys(matches: List[ProjectMatch]) -> List[String]:
