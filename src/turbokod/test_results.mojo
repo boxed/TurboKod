@@ -678,11 +678,11 @@ struct TestResultsView(Copyable, Movable):
         ref r = self.report
         var x0 = area.a.x
         var y = area.a.y
-        var w = area.b.x
+        var right_edge = area.b.x
         if not r.reporting():
             var msg = _waiting_message(running, started)
             _ = grid.put_text(
-                Point(x0 + 1, y), msg, Attr(LIGHT_GRAY, PANE_BG), max_x=w,
+                Point(x0 + 1, y), msg, Attr(LIGHT_GRAY, PANE_BG), max_x=right_edge,
             )
             return
         var segs = List[Tuple[String, Attr]]()
@@ -701,9 +701,9 @@ struct TestResultsView(Copyable, Movable):
             left = left + String("/") + String(r.total)
         left = left + String(" ")
         var x = x0 + grid.put_text(
-            Point(x0, y), left, Attr(WHITE, PANE_BG, STYLE_BOLD), max_x=w,
+            Point(x0, y), left, Attr(WHITE, PANE_BG, STYLE_BOLD), max_x=right_edge,
         )
-        var bar_w = w - x - right_w - 1
+        var bar_w = right_edge - x - right_w - 1
         if r.total > 0 and bar_w >= 4:
             var fill = min(done, r.total) * bar_w // r.total
             var fg = LIGHT_RED if r.failed() > 0 else LIGHT_GREEN
@@ -714,7 +714,7 @@ struct TestResultsView(Copyable, Movable):
                     grid.set(x + i, y, Cell(String("░"), Attr(DARK_GRAY, PANE_BG)))
             x += bar_w + 1
         for i in range(len(segs)):
-            x += grid.put_text(Point(x, y), segs[i][0], segs[i][1], max_x=w)
+            x += grid.put_text(Point(x, y), segs[i][0], segs[i][1], max_x=right_edge)
             x += 2
 
     def _status_line(
