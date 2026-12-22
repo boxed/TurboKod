@@ -280,13 +280,13 @@ def test_an_overflowing_list_draws_a_scroll_bar_that_scrolls() raises:
     """The framework's lists get a scroll bar with no code in the host:
     drawn on the right column when the items don't fit, and its arrows
     and thumb move the view."""
-    var c = Canvas(20, 5)
+    var canvas = Canvas(20, 5)
     var lb = ListBox()
     var items = _items(_N)
-    lb.paint(c, _BOUNDS, items, True, Attr(BLACK, CYAN))
-    assert_equal(c.get(19, 0).glyph, String("▲"))
-    assert_equal(c.get(19, 4).glyph, String("▼"))
-    assert_equal(c.get(19, 1).glyph, String("█"))
+    lb.paint(canvas, _BOUNDS, items, True, Attr(BLACK, CYAN))
+    assert_equal(canvas.get(19, 0).glyph, String("▲"))
+    assert_equal(canvas.get(19, 4).glyph, String("▼"))
+    assert_equal(canvas.get(19, 1).glyph, String("█"))
     # The down arrow scrolls a row; the selection doesn't move.
     _ = lb.handle_mouse_press(
         Event.mouse_event(Point(19, 4), MOUSE_BUTTON_LEFT), _BOUNDS, _N,
@@ -309,10 +309,10 @@ def test_an_overflowing_list_draws_a_scroll_bar_that_scrolls() raises:
 
 
 def test_a_list_that_fits_has_no_scroll_bar() raises:
-    var c = Canvas(20, 5)
+    var canvas = Canvas(20, 5)
     var lb = ListBox()
     var items = _items(3)
-    lb.paint(c, _BOUNDS, items, True, Attr(BLACK, CYAN))
+    lb.paint(canvas, _BOUNDS, items, True, Attr(BLACK, CYAN))
     for y in range(5):
-        assert_false(c.get(19, y).glyph == String("▲"))
-        assert_false(c.get(19, y).glyph == String("█"))
+        assert_false(canvas.get(19, y).glyph == String("▲"))
+        assert_false(canvas.get(19, y).glyph == String("█"))

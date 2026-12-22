@@ -172,17 +172,17 @@ def test_attention_outline_retints_the_perimeter_and_fades() raises:
     """The cell outline changes the rect's edge cells, not its inside, and
     is gone at the end of the fade."""
     var palette = Desktop().active_theme.palette.copy()
-    var c = Canvas(20, 10)
-    c.clear(default_attr())
+    var canvas = Canvas(20, 10)
+    canvas.clear(default_attr())
     var r = Rect(2, 2, 12, 8)
-    var before = c.get(5, 5).attr
-    paint_attention_outline(c, r, 0, palette)
-    assert_true(c.get(2, 2).attr != before)      # header row
-    assert_true(c.get(2, 5).attr != before)      # left edge
-    assert_true(c.get(11, 5).attr != before)     # right edge
-    assert_true(c.get(5, 7).attr != before)      # bottom row
-    assert_true(c.get(5, 5).attr == before)      # inside untouched
-    assert_true(c.get(1, 5).attr == before)      # outside untouched
+    var before = canvas.get(5, 5).attr
+    paint_attention_outline(canvas, r, 0, palette)
+    assert_true(canvas.get(2, 2).attr != before)      # header row
+    assert_true(canvas.get(2, 5).attr != before)      # left edge
+    assert_true(canvas.get(11, 5).attr != before)     # right edge
+    assert_true(canvas.get(5, 7).attr != before)      # bottom row
+    assert_true(canvas.get(5, 5).attr == before)      # inside untouched
+    assert_true(canvas.get(1, 5).attr == before)      # outside untouched
     assert_equal(attention_flash_strength(0), 100)
     assert_true(attention_flash_strength(500) < 100)
     assert_equal(attention_flash_strength(ATTENTION_FLASH_MS), 0)
@@ -1944,9 +1944,9 @@ def test_window_manager_title_hover_reveals_full_path_in_titlebar() raises:
     w.editor.file_path = String("/tmp/proj/hello.mojo")
     wm.add(w^)
     # No hover: short name on the title row, full path absent.
-    var c = Canvas(60, 14)
-    wm.paint(c)
-    var row = _canvas_row(c, 2, 2, 52)
+    var canvas = Canvas(60, 14)
+    wm.paint(canvas)
+    var row = _canvas_row(canvas, 2, 2, 52)
     assert_true(String("hello.mojo") in row)
     assert_true(String("/tmp/proj/hello.mojo") not in row)
     # Hover the title label, repaint: the full path is now revealed.
@@ -2380,9 +2380,9 @@ def test_project_settings_paint_smoke() raises:
         var grid = GridForm()
         for sec in range(3):
             ps.section = sec
-            var c = Canvas(size[0], size[1])
-            c.clear(default_attr())
-            grid.paint(ps.ui(), c, screen)
+            var canvas = Canvas(size[0], size[1])
+            canvas.clear(default_attr())
+            grid.paint(ps.ui(), canvas, screen)
 
 
 def test_session_round_trip() raises:

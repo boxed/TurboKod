@@ -432,23 +432,23 @@ def test_selection_history_paint_and_keys() raises:
     assert_equal(h.list.selected, 0)
 
     var screen = Rect(0, 0, 80, 24)
-    var c = Canvas(80, 24)
-    h.paint(c, screen, 1)
+    var canvas = Canvas(80, 24)
+    h.paint(canvas, screen, 1)
     # Title bar (row 1) starts with "Git History …".
-    assert_equal(c.get(1, 1).glyph, String("G"))
+    assert_equal(canvas.get(1, 1).glyph, String("G"))
     # Left list row 0 is the unpushed commit: a leading "↑" marker (at the
     # 1-cell indent), then the short sha after the 2-cell marker column.
-    assert_equal(c.get(1, 2).glyph, String("↑"))
-    assert_equal(c.get(3, 2).glyph, String("a"))
+    assert_equal(canvas.get(1, 2).glyph, String("↑"))
+    assert_equal(canvas.get(3, 2).glyph, String("a"))
     # Row 1 is pushed: no marker (space), sha still in the same column.
-    assert_equal(c.get(1, 3).glyph, String(" "))
-    assert_equal(c.get(3, 3).glyph, String("b"))
+    assert_equal(canvas.get(1, 3).glyph, String(" "))
+    assert_equal(canvas.get(3, 3).glyph, String("b"))
     # Author follows the date: 1 indent + 2 mark + 7 sha + 2 + 10 date + 2.
-    assert_equal(c.get(24, 2).glyph, String("A"))
-    assert_equal(c.get(24, 3).glyph, String("B"))
+    assert_equal(canvas.get(24, 2).glyph, String("A"))
+    assert_equal(canvas.get(24, 3).glyph, String("B"))
     # Right pane (divider at x=32 for an 80-wide screen) shows the
     # selected commit's patch, starting with its hunk header.
-    assert_equal(c.get(33, 2).glyph, String("@"))
+    assert_equal(canvas.get(33, 2).glyph, String("@"))
 
     # Down moves the selection and resets the patch scroll.
     h.patch_scroll = 5

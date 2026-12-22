@@ -190,14 +190,14 @@ def test_emoji_double_width() raises:
 
     # put_text: 'a' at 0, emoji (width 2) at 1, continuation (width 0,
     # empty glyph) at 2, 'b' at 3 — advances by 4.
-    var c = Canvas(20, 1)
-    var n = c.put_text(Point(0, 0), String("a🚀b"), default_attr())
+    var canvas = Canvas(20, 1)
+    var n = canvas.put_text(Point(0, 0), String("a🚀b"), default_attr())
     assert_equal(n, 4)
-    assert_equal(c.get(0, 0).glyph, String("a"))
-    assert_equal(c.get(1, 0).width, 2)
-    assert_equal(c.get(2, 0).width, 0)
-    assert_equal(c.get(2, 0).glyph, String(""))
-    assert_equal(c.get(3, 0).glyph, String("b"))
+    assert_equal(canvas.get(0, 0).glyph, String("a"))
+    assert_equal(canvas.get(1, 0).width, 2)
+    assert_equal(canvas.get(2, 0).width, 0)
+    assert_equal(canvas.get(2, 0).glyph, String(""))
+    assert_equal(canvas.get(3, 0).glyph, String("b"))
 
     # The byte→cell map and cell count agree with put_text: bytes are
     # a(1) + emoji(4) + b(1); 'b' lands at cell 3.
@@ -289,13 +289,13 @@ def test_pane_text_select_drag() raises:
 
 
 def test_hit_title_command_returns_id_under_cursor() raises:
-    var c = Canvas(40, 1)
+    var canvas = Canvas(40, 1)
     var commands = List[TitleCommand]()
     commands.append(TitleCommand(String("[X]"), String("first")))
     commands.append(TitleCommand(String("[Y]"), String("second")))
     var attr = Attr(WHITE, BLACK)
     var hits = paint_title_commands(
-        c, Point(0, 0), commands, attr, attr, attr, 40,
+        canvas, Point(0, 0), commands, attr, attr, attr, 40,
     )
     # Inside the first command's rect.
     assert_equal(hit_title_command(hits, Point(3, 0)), String("first"))
@@ -1376,19 +1376,19 @@ def _tab_cells(bar: TabBar, rect: Rect, index: Int) -> Int:
 
 def test_tab_bar_scrolls_to_the_focused_tab() raises:
     # Ten " tabN " tabs (6 cells + a gap each) on a 30-cell bar: four fit.
-    var c = Canvas(30, 1)
+    var canvas = Canvas(30, 1)
     var rect = Rect(0, 0, 30, 1)
     var bar = TabBar()
     var items = _tab_items(10)
-    bar.paint(c, rect, items, 0)
+    bar.paint(canvas, rect, items, 0)
     assert_equal(bar.scroll, 0)
-    assert_equal(c.get(0, 0).glyph, String(" "))     # nothing to the left
-    assert_equal(c.get(29, 0).glyph, String("►"))    # more to the right
+    assert_equal(canvas.get(0, 0).glyph, String(" "))     # nothing to the left
+    assert_equal(canvas.get(29, 0).glyph, String("►"))    # more to the right
     # Focusing the last tab scrolls it wholly into view.
-    bar.paint(c, rect, items, 9)
+    bar.paint(canvas, rect, items, 9)
     assert_true(bar.scroll > 0)
-    assert_equal(c.get(0, 0).glyph, String("◄"))
-    assert_equal(c.get(29, 0).glyph, String(" "))
+    assert_equal(canvas.get(0, 0).glyph, String("◄"))
+    assert_equal(canvas.get(29, 0).glyph, String(" "))
     assert_true(_tab_hit(bar, rect, 9))
     assert_false(_tab_hit(bar, rect, 0))
     var h = -1
@@ -1399,23 +1399,23 @@ def test_tab_bar_scrolls_to_the_focused_tab() raises:
 
 
 def test_tab_bar_wheel_and_arrows_scroll_until_focus_moves() raises:
-    var c = Canvas(30, 1)
+    var canvas = Canvas(30, 1)
     var rect = Rect(0, 0, 30, 1)
     var bar = TabBar()
     var items = _tab_items(10)
-    bar.paint(c, rect, items, 0)
+    bar.paint(canvas, rect, items, 0)
     var tab_cells = _tab_cells(bar, rect, 0)          # a wholly shown tab
     # A wheel turn over the bar scrolls it (and is the bar's own event).
     var down = Event.mouse_event(Point(10, 0), MOUSE_WHEEL_DOWN, True, False)
     assert_equal(bar.handle_mouse(down, rect), TAB_BAR_CONSUMED)
     assert_equal(bar.scroll, 3)
     # A repaint with the same focus keeps the user's scroll.
-    bar.paint(c, rect, items, 0)
+    bar.paint(canvas, rect, items, 0)
     assert_equal(bar.scroll, 3)
     # The right arrow brings the next cut-off tab wholly into view.
     var right = Event.mouse_event(Point(29, 0), MOUSE_BUTTON_LEFT, True, False)
     assert_equal(bar.handle_mouse(right, rect), TAB_BAR_CONSUMED)
-    bar.paint(c, rect, items, 0)
+    bar.paint(canvas, rect, items, 0)
     assert_equal(_tab_cells(bar, rect, 4), tab_cells)
     # Off the bar, the wheel isn't the bar's.
     var elsewhere = Event.mouse_event(Point(10, 3), MOUSE_WHEEL_DOWN, True, False)
@@ -1424,9 +1424,9 @@ def test_tab_bar_wheel_and_arrows_scroll_until_focus_moves() raises:
     # Focusing a tab already in view doesn't scroll; one scrolled away
     # is brought back.
     var s = bar.scroll
-    bar.paint(c, rect, items, 2)
+    bar.paint(canvas, rect, items, 2)
     assert_equal(bar.scroll, s)
-    bar.paint(c, rect, items, 0)
+    bar.paint(canvas, rect, items, 0)
     assert_equal(bar.scroll, 0)
     assert_true(_tab_hit(bar, rect, 0))
     # Nothing scrolls when everything fits.

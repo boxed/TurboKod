@@ -29,31 +29,31 @@ from support import setup_test_env
 
 
 def test_canvas_stamps_its_font_slot_on_what_it_writes() raises:
-    var c = Canvas(10, 2)
-    c.font = FONT_CODE
-    _ = c.put_text(Point(0, 0), String("ab"), default_attr())
-    c.set(5, 0, Cell(String("x"), default_attr(), 1))
-    c.fill(Rect(0, 1, 2, 2), String("-"), default_attr())
-    c.font = FONT_UI
-    _ = c.put_text(Point(2, 0), String("c"), default_attr())
-    assert_equal(Int(c.get(0, 0).font), Int(FONT_CODE))
-    assert_equal(Int(c.get(1, 0).font), Int(FONT_CODE))
-    assert_equal(Int(c.get(5, 0).font), Int(FONT_CODE))
-    assert_equal(Int(c.get(0, 1).font), Int(FONT_CODE))
-    assert_equal(Int(c.get(2, 0).font), Int(FONT_UI))
+    var canvas = Canvas(10, 2)
+    canvas.font = FONT_CODE
+    _ = canvas.put_text(Point(0, 0), String("ab"), default_attr())
+    canvas.set(5, 0, Cell(String("x"), default_attr(), 1))
+    canvas.fill(Rect(0, 1, 2, 2), String("-"), default_attr())
+    canvas.font = FONT_UI
+    _ = canvas.put_text(Point(2, 0), String("c"), default_attr())
+    assert_equal(Int(canvas.get(0, 0).font), Int(FONT_CODE))
+    assert_equal(Int(canvas.get(1, 0).font), Int(FONT_CODE))
+    assert_equal(Int(canvas.get(5, 0).font), Int(FONT_CODE))
+    assert_equal(Int(canvas.get(0, 1).font), Int(FONT_CODE))
+    assert_equal(Int(canvas.get(2, 0).font), Int(FONT_UI))
     # Recoloring keeps the slot of the glyph underneath.
-    c.set_attr(0, 0, default_attr())
-    c.darken_rect(Rect(1, 0, 2, 1))
-    assert_equal(Int(c.get(0, 0).font), Int(FONT_CODE))
-    assert_equal(Int(c.get(1, 0).font), Int(FONT_CODE))
+    canvas.set_attr(0, 0, default_attr())
+    canvas.darken_rect(Rect(1, 0, 2, 1))
+    assert_equal(Int(canvas.get(0, 0).font), Int(FONT_CODE))
+    assert_equal(Int(canvas.get(1, 0).font), Int(FONT_CODE))
 
 
 def test_pack_canvas_carries_the_slot_beside_codepoint_and_width() raises:
-    var c = Canvas(3, 1)
-    c.font = FONT_DEBUGGER
-    _ = c.put_text(Point(0, 0), String("é"), default_attr())
+    var canvas = Canvas(3, 1)
+    canvas.font = FONT_DEBUGGER
+    _ = canvas.put_text(Point(0, 0), String("é"), default_attr())
     var buf = List[UInt32](length=3 * CELL_WORDS, fill=UInt32(0))
-    _ = pack_canvas(c, 3, 1, Int(buf.unsafe_ptr()), 3)
+    _ = pack_canvas(canvas, 3, 1, Int(buf.unsafe_ptr()), 3)
     assert_equal(Int(buf[0] & 0x1FFFFF), 0xE9)
     assert_equal(Int((buf[0] >> 21) & 0x7), Int(FONT_DEBUGGER))
     assert_equal(Int(buf[0] >> 24), 1)
@@ -63,17 +63,17 @@ def test_editor_text_paints_in_the_code_slot_inside_a_ui_frame() raises:
     var w = Window.editor_window(
         String("t"), Rect(0, 0, 20, 6), String("hello"),
     )
-    var c = Canvas(20, 6)
-    w.paint(c, String("t"), True, 1)
-    assert_equal(Int(c.get(0, 0).font), Int(FONT_UI))   # border
+    var canvas = Canvas(20, 6)
+    w.paint(canvas, String("t"), True, 1)
+    assert_equal(Int(canvas.get(0, 0).font), Int(FONT_UI))   # border
     var interior = w.interior()
     var found = False
     for x in range(interior.a.x, interior.b.x):
-        if c.get(x, interior.a.y).glyph == String("h"):
-            assert_equal(Int(c.get(x, interior.a.y).font), Int(FONT_CODE))
+        if canvas.get(x, interior.a.y).glyph == String("h"):
+            assert_equal(Int(canvas.get(x, interior.a.y).font), Int(FONT_CODE))
             found = True
     assert_true(found)
-    assert_equal(Int(c.font), Int(FONT_UI))   # restored
+    assert_equal(Int(canvas.font), Int(FONT_UI))   # restored
 
 
 def test_area_fonts_round_trip_and_default_to_the_font() raises:
@@ -157,64 +157,64 @@ def test_settings_chooses_fonts_by_searching() raises:
     assert_equal(s.font_choice, String("Helvetica"))
 
 
-def _half_size_terminal(mut c: Canvas):
+def _half_size_terminal(mut canvas: Canvas):
     """A terminal font whose cells are half the screen's each way."""
-    c.area_scale[2 * Int(FONT_TERMINAL)] = 500
-    c.area_scale[2 * Int(FONT_TERMINAL) + 1] = 500
+    canvas.area_scale[2 * Int(FONT_TERMINAL)] = 500
+    canvas.area_scale[2 * Int(FONT_TERMINAL) + 1] = 500
 
 
 def test_a_grid_at_the_screens_cell_size_is_copied_in() raises:
-    var c = Canvas(10, 4)
+    var canvas = Canvas(10, 4)
     var g = Canvas(3, 2)
     g.font = FONT_TERMINAL
     _ = g.put_text(Point(0, 1), String("abc"), default_attr())
-    assert_equal(c.sub_grid_size(FONT_TERMINAL, Rect(2, 1, 5, 3))[0], 3)
-    c.place_sub_grid(FONT_TERMINAL, Rect(2, 1, 5, 3), g^)
-    assert_equal(len(c.sub_grids), 0)
-    assert_equal(c.get(2, 2).glyph, String("a"))
-    assert_equal(c.get(4, 2).glyph, String("c"))
-    assert_equal(Int(c.get(2, 2).font), Int(FONT_TERMINAL))
-    assert_equal(Int(c.get(2, 2).sub), 0)
+    assert_equal(canvas.sub_grid_size(FONT_TERMINAL, Rect(2, 1, 5, 3))[0], 3)
+    canvas.place_sub_grid(FONT_TERMINAL, Rect(2, 1, 5, 3), g^)
+    assert_equal(len(canvas.sub_grids), 0)
+    assert_equal(canvas.get(2, 2).glyph, String("a"))
+    assert_equal(canvas.get(4, 2).glyph, String("c"))
+    assert_equal(Int(canvas.get(2, 2).font), Int(FONT_TERMINAL))
+    assert_equal(Int(canvas.get(2, 2).sub), 0)
 
 
 def test_an_area_with_a_size_of_its_own_gets_a_sub_grid() raises:
-    var c = Canvas(10, 4)
-    _half_size_terminal(c)
+    var canvas = Canvas(10, 4)
+    _half_size_terminal(canvas)
     var r = Rect(1, 1, 6, 3)
-    var dims = c.sub_grid_size(FONT_TERMINAL, r)
+    var dims = canvas.sub_grid_size(FONT_TERMINAL, r)
     assert_equal(dims[0], 10)    # twice as many, half the size
     assert_equal(dims[1], 4)
-    assert_equal(c.sub_grid_size(FONT_CODE, r)[0], 5)
+    assert_equal(canvas.sub_grid_size(FONT_CODE, r)[0], 5)
     var g = Canvas(dims[0], dims[1])
     _ = g.put_text(Point(9, 3), String("z"), default_attr())
-    c.place_sub_grid(FONT_TERMINAL, r, g^)
-    assert_equal(len(c.sub_grids), 1)
-    assert_equal(c.sub_grids[0].cols, 10)
-    assert_equal(c.sub_grids[0].cells[3 * 10 + 9].glyph, String("z"))
-    assert_equal(Int(c.get(1, 1).sub), 1)
-    assert_equal(Int(c.get(5, 2).sub), 1)
-    assert_equal(Int(c.get(6, 2).sub), 0)
+    canvas.place_sub_grid(FONT_TERMINAL, r, g^)
+    assert_equal(len(canvas.sub_grids), 1)
+    assert_equal(canvas.sub_grids[0].cols, 10)
+    assert_equal(canvas.sub_grids[0].cells[3 * 10 + 9].glyph, String("z"))
+    assert_equal(Int(canvas.get(1, 1).sub), 1)
+    assert_equal(Int(canvas.get(5, 2).sub), 1)
+    assert_equal(Int(canvas.get(6, 2).sub), 0)
     # Whatever is painted over it later (a popup) stays on top.
-    c.set(2, 1, Cell(String("x"), default_attr(), 1))
-    assert_equal(Int(c.get(2, 1).sub), 0)
+    canvas.set(2, 1, Cell(String("x"), default_attr(), 1))
+    assert_equal(Int(canvas.get(2, 1).sub), 0)
     var buf = List[UInt32](length=10 * 4 * CELL_WORDS, fill=UInt32(0))
-    _ = pack_canvas(c, 10, 4, Int(buf.unsafe_ptr()), 40)
+    _ = pack_canvas(canvas, 10, 4, Int(buf.unsafe_ptr()), 40)
     var w0 = buf[(1 * 10 + 1) * CELL_WORDS]
     assert_equal(Int((w0 >> 26) & 0x3F), 1)
     assert_equal(Int((w0 >> 24) & 0x3), 1)
-    c.clear()
-    assert_equal(len(c.sub_grids), 0)
+    canvas.clear()
+    assert_equal(len(canvas.sub_grids), 0)
 
 
 def test_a_terminal_pane_lays_out_its_grid_in_the_terminal_fonts_cells() raises:
     var pane = TerminalPane()
     pane.visible = True
     var panel = Rect(0, 0, 40, 12)
-    var c = Canvas(40, 12)
-    _half_size_terminal(c)
-    pane.paint(c, panel)
-    assert_equal(len(c.sub_grids), 1)
-    var g = c.sub_grids[0].copy()
+    var canvas = Canvas(40, 12)
+    _half_size_terminal(canvas)
+    pane.paint(canvas, panel)
+    assert_equal(len(canvas.sub_grids), 1)
+    var g = canvas.sub_grids[0].copy()
     assert_equal(pane.vt.cols(), g.cols)
     assert_equal(pane.vt.rows(), g.rows)
     assert_equal(g.cols, 2 * g.rect.width())
@@ -236,14 +236,14 @@ def test_a_terminal_pane_lays_out_its_grid_in_the_terminal_fonts_cells() raises:
 
 
 def test_a_grid_frame_paints_and_maps_in_its_own_coordinates() raises:
-    var c = Canvas(20, 10)
-    _half_size_terminal(c)
+    var canvas = Canvas(20, 10)
+    _half_size_terminal(canvas)
     var f = GridFrame.empty(FONT_TERMINAL)
-    var g = f.begin(c, Rect(4, 2, 8, 5), default_attr())
+    var g = f.begin(canvas, Rect(4, 2, 8, 5), default_attr())
     assert_true(f.grid == Rect(4, 2, 12, 8))    # 8 x 6 cells from (4, 2)
     _ = g.put_text(Point(11, 7), String("q"), default_attr())
-    f.end(c, g^)
-    assert_equal(c.sub_grids[0].cells[5 * 8 + 7].glyph, String("q"))
+    f.end(canvas, g^)
+    assert_equal(canvas.sub_grids[0].cells[5 * 8 + 7].glyph, String("q"))
     var e = Event.mouse_event(Point(5, 3), MOUSE_BUTTON_LEFT)
     e.fine = Point(5900, 3100)
     assert_true(f.map(e).pos == Point(4 + 3, 2 + 2))
@@ -257,8 +257,8 @@ def test_the_debug_panes_log_wraps_to_the_terminal_fonts_grid() raises:
     for digit in range(110):
         line += String(digit % 10)
     pane.append_output(line + String("\n"))
-    var c = Canvas(80, 20)
-    pane.paint(c, Rect(0, 0, 80, 20))
+    var canvas = Canvas(80, 20)
+    pane.paint(canvas, Rect(0, 0, 80, 20))
     var narrow = len(pane.output.last_visual)
     var h = Canvas(80, 20)
     _half_size_terminal(h)
@@ -356,17 +356,17 @@ def test_an_editor_lays_out_its_grid_in_the_code_fonts_cells() raises:
         String("t"), Rect(0, 0, 20, 6), String("hello"),
     )
     _half_size_code(w)
-    var c = Canvas(20, 6)
-    c.area_scale[2 * Int(FONT_CODE)] = 500
-    c.area_scale[2 * Int(FONT_CODE) + 1] = 500
-    w.paint(c, String("t"), True, 1)
+    var canvas = Canvas(20, 6)
+    canvas.area_scale[2 * Int(FONT_CODE)] = 500
+    canvas.area_scale[2 * Int(FONT_CODE) + 1] = 500
+    w.paint(canvas, String("t"), True, 1)
     var interior = w.interior()
     var view = w.editor_view()
     assert_true(view.a == interior.a)
     assert_equal(view.width(), 2 * interior.width())
     assert_equal(view.height(), 2 * interior.height())
-    assert_equal(len(c.sub_grids), 1)
-    var g = c.sub_grids[0].copy()
+    assert_equal(len(canvas.sub_grids), 1)
+    var g = canvas.sub_grids[0].copy()
     assert_equal(Int(g.slot), Int(FONT_CODE))
     assert_true(g.rect == interior)
     assert_equal(g.cols, view.width())
@@ -376,8 +376,8 @@ def test_an_editor_lays_out_its_grid_in_the_code_fonts_cells() raises:
         if g.cells[cell_index].glyph == String("h"):
             found = True
     assert_true(found)
-    assert_equal(Int(c.get(0, 0).sub), 0)       # the frame stays on screen
-    assert_equal(Int(c.get(interior.a.x, interior.a.y).sub), 1)
+    assert_equal(Int(canvas.get(0, 0).sub), 0)       # the frame stays on screen
+    assert_equal(Int(canvas.get(interior.a.x, interior.a.y).sub), 1)
 
 
 def test_a_click_lands_on_the_code_grids_cell_under_the_pointer() raises:

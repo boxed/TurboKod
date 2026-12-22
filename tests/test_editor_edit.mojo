@@ -186,16 +186,16 @@ def test_editor_sticky_scroll_paints_headers() raises:
         + String("\n    def g():\n        z = 3")
     )
     editor.scroll_y = 3  # top visible buffer row is "        y = 2"
-    var c = Canvas(40, 10)
-    editor.paint(c, Rect(0, 0, 40, 10), False)
+    var canvas = Canvas(40, 10)
+    editor.paint(canvas, Rect(0, 0, 40, 10), False)
     # Row 0: "class A:" (outermost), row 1: "    def f():".
-    assert_equal(c.get(0, 0).glyph, String("c"))
-    assert_equal(c.get(6, 0).glyph, String("A"))  # "class " then A
-    assert_equal(c.get(4, 1).glyph, String("d"))  # def, after 4-space indent
+    assert_equal(canvas.get(0, 0).glyph, String("c"))
+    assert_equal(canvas.get(6, 0).glyph, String("A"))  # "class " then A
+    assert_equal(canvas.get(4, 1).glyph, String("d"))  # def, after 4-space indent
     # Bottom sticky row (y=1) carries the underline divider.
-    assert_true((c.get(0, 1).attr.style & STYLE_UNDERLINE) != 0)
+    assert_true((canvas.get(0, 1).attr.style & STYLE_UNDERLINE) != 0)
     # The row above the divider is not underlined.
-    assert_true((c.get(0, 0).attr.style & STYLE_UNDERLINE) == 0)
+    assert_true((canvas.get(0, 0).attr.style & STYLE_UNDERLINE) == 0)
     # Toggling sticky off leaves the scrolled content unobscured: row 0
     # shows the real top line "        y = 2", not the class header.
     editor.sticky_scroll = False
@@ -858,20 +858,20 @@ def test_editor_unscoped_text_paints_the_identifier_baseline() raises:
     visually pop more than the keywords surrounding them.
     """
     var editor = Editor(String("hello world"))
-    var c = Canvas(20, 3)
+    var canvas = Canvas(20, 3)
     # ``focused=False`` so the cursor block (CARET_FG on CARET_BG at
     # the cursor position) doesn't fight the default-attr probe.
-    editor.paint(c, Rect(0, 0, 20, 3), False)
+    editor.paint(canvas, Rect(0, 0, 20, 3), False)
     # Column 0 of an unhighlighted, plain-text buffer must carry the
     # editor baseline: the reserved ``SYN_IDENT`` fg on ``EDITOR_BG``.
     # Under the default "Turbo C++ 3.0" theme these slots resolve to the
     # classic LIGHT_GREEN-on-BLUE RGB, so the look is unchanged; the
     # indices differ because a theme can now retint them independently.
-    assert_equal(c.get(0, 0).attr.fg, SYN_IDENT)
-    assert_equal(c.get(0, 0).attr.bg, EDITOR_BG)
+    assert_equal(canvas.get(0, 0).attr.fg, SYN_IDENT)
+    assert_equal(canvas.get(0, 0).attr.bg, EDITOR_BG)
     # Past EOL the trailing fill cells must also be the new default.
-    assert_equal(c.get(15, 0).attr.fg, SYN_IDENT)
-    assert_equal(c.get(15, 0).attr.bg, EDITOR_BG)
+    assert_equal(canvas.get(15, 0).attr.fg, SYN_IDENT)
+    assert_equal(canvas.get(15, 0).attr.bg, EDITOR_BG)
 
 
 def test_editor_refreshes_highlights_after_edits() raises:

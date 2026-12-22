@@ -101,10 +101,10 @@ def test_split_cursor_shows_over_the_divider_only() raises:
 def test_split_paints_its_divider() raises:
     var s = SplitArea(500)
     _ = s.layout(Rect(0, 0, 11, 3), True)
-    var c = Canvas(11, 3)
-    s.paint(c)
+    var canvas = Canvas(11, 3)
+    s.paint(canvas)
     for y in range(3):
-        assert_equal(c.get(5, y).glyph, String("│"))
+        assert_equal(canvas.get(5, y).glyph, String("│"))
 
 
 def test_split_leaves_its_divider_to_a_host_that_draws_chrome() raises:

@@ -992,10 +992,10 @@ def test_native_pane_headers_take_over_the_header_row() raises:
     assert_false(desktop.debug_pane.dock.host_chrome)
 
 
-def _row_text(c: Canvas, y: Int) -> String:
+def _row_text(canvas: Canvas, y: Int) -> String:
     var s = String("")
-    for x in range(c.width):
-        s += c.get(x, y).glyph
+    for x in range(canvas.width):
+        s += canvas.get(x, y).glyph
     return s^
 
 

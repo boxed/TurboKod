@@ -26,18 +26,18 @@ def _paint(mut form: GridForm, root: UINode) -> Canvas:
     return canvas^
 
 
-def _row_text(c: Canvas, y: Int) -> String:
+def _row_text(canvas: Canvas, y: Int) -> String:
     var s = String("")
-    for x in range(c.width):
-        s += c.get(x, y).glyph
+    for x in range(canvas.width):
+        s += canvas.get(x, y).glyph
     return s^
 
 
-def _find(c: Canvas, needle: String) -> Tuple[Int, Int]:
+def _find(canvas: Canvas, needle: String) -> Tuple[Int, Int]:
     """(byte offset in the row's glyphs, y) of ``needle``'s first
     occurrence, or (-1, -1)."""
-    for y in range(c.height):
-        var row = _row_text(c, y)
+    for y in range(canvas.height):
+        var row = _row_text(canvas, y)
         var at = row.find(needle).or_else(-1)
         if at >= 0:
             # A byte offset, not a cell: the frame's ``│`` before it is 3

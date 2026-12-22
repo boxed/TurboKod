@@ -56,10 +56,10 @@ def _feed(mut r: TestReport, s: String):
     r.feed(s.as_bytes())
 
 
-def _row(c: Canvas, y: Int) -> String:
+def _row(canvas: Canvas, y: Int) -> String:
     var out = String("")
-    for x in range(c.width):
-        var g = c.get(x, y).glyph
+    for x in range(canvas.width):
+        var g = canvas.get(x, y).glyph
         out += g if len(g.as_bytes()) > 0 else String(" ")
     return out
 
@@ -868,14 +868,14 @@ def test_test_pane_scrollback_has_a_scroll_bar() raises:
     var pane = TestPane()
     pane.visible = True
     var panel = Rect(0, 10, 60, 30)
-    var c = Canvas(60, 30)
-    pane.paint(c, panel)
+    var canvas = Canvas(60, 30)
+    pane.paint(canvas, panel)
     var cols = pane.vt.cols()
     assert_equal(cols, pane.sel._last_body.width())
     assert_false(pane.scroll_bar.bar.metrics().present)
     for number in range(200):
         pane.vt.feed_string(String("line ") + String(number) + String("\r\n"))
-    pane.paint(c, panel)
+    pane.paint(canvas, panel)
     assert_equal(pane.vt.cols(), cols)
     assert_true(pane.scroll_bar.bar.metrics().present)
     # The bar sits right of the grid.

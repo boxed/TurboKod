@@ -25,14 +25,14 @@ from support import setup_test_env
 
 
 def test_vertical_bar_becomes_a_host_item_where_the_host_draws() raises:
-    var c = Canvas(20, 12)
-    c.host_draws_chrome = True
+    var canvas = Canvas(20, 12)
+    canvas.host_draws_chrome = True
     # 100 rows, 10 visible, scrolled to 45: a bar down column 19.
     var bar = VScrollbar(19, 1, 10, 100, 10, 45)
     var attr = Attr(WHITE, BLACK)
-    bar.paint(c, Painter(c.bounds()), attr)
-    assert_equal(len(c.host_items), 1)
-    ref it = c.host_items[0]
+    bar.paint(canvas, Painter(canvas.bounds()), attr)
+    assert_equal(len(canvas.host_items), 1)
+    ref it = canvas.host_items[0]
     assert_equal(it.kind, HOST_VSCROLL)
     assert_equal(it.x, 19000)
     assert_equal(it.y, 1000)
@@ -41,21 +41,21 @@ def test_vertical_bar_becomes_a_host_item_where_the_host_draws() raises:
     var m = bar.metrics()
     assert_equal(it.knob_a, (2 + m.knob_off) * 1000)
     assert_equal(it.knob_b, it.knob_a + m.knob_size * 1000)
-    assert_equal(c.get(19, 1).glyph, String(" "))
-    assert_equal(c.get(19, 2 + m.knob_off).glyph, String(" "))
+    assert_equal(canvas.get(19, 1).glyph, String(" "))
+    assert_equal(canvas.get(19, 2 + m.knob_off).glyph, String(" "))
     assert_equal(bar.hit(Point(19, 1))[0], 1)
     assert_equal(bar.hit(Point(19, 2 + m.knob_off))[0], 3)
 
 
 def test_horizontal_bar_becomes_a_host_item() raises:
-    var c = Canvas(30, 5)
-    c.host_draws_chrome = True
+    var canvas = Canvas(30, 5)
+    canvas.host_draws_chrome = True
     var bar = HScrollbar(4, 2, 21, 200, 20, 0)
-    bar.paint(c, Painter(c.bounds()), Attr(WHITE, BLACK))
-    assert_equal(len(c.host_items), 1)
-    assert_equal(c.host_items[0].kind, HOST_HSCROLL)
-    assert_equal(c.host_items[0].w, 20000)
-    assert_equal(c.host_items[0].knob_a, 3000)
+    bar.paint(canvas, Painter(canvas.bounds()), Attr(WHITE, BLACK))
+    assert_equal(len(canvas.host_items), 1)
+    assert_equal(canvas.host_items[0].kind, HOST_HSCROLL)
+    assert_equal(canvas.host_items[0].w, 20000)
+    assert_equal(canvas.host_items[0].knob_a, 3000)
 
 
 def test_bars_stay_cells_without_a_host_or_when_clipped() raises:
@@ -66,11 +66,11 @@ def test_bars_stay_cells_without_a_host_or_when_clipped() raises:
     assert_equal(plain.get(19, 1).glyph, String("▲"))
     # Half the bar under another window: the host can't draw a part of a
     # bar, so the cells do.
-    var c = Canvas(20, 12)
-    c.host_draws_chrome = True
-    bar.paint(c, Painter(Rect(0, 0, 20, 6)), Attr(WHITE, BLACK))
-    assert_equal(len(c.host_items), 0)
-    assert_equal(c.get(19, 1).glyph, String("▲"))
+    var canvas = Canvas(20, 12)
+    canvas.host_draws_chrome = True
+    bar.paint(canvas, Painter(Rect(0, 0, 20, 6)), Attr(WHITE, BLACK))
+    assert_equal(len(canvas.host_items), 0)
+    assert_equal(canvas.get(19, 1).glyph, String("▲"))
 
 
 def test_frame_canvas_hands_chrome_to_the_host_only_in_its_looks() raises:

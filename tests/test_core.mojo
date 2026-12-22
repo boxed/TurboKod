@@ -319,12 +319,12 @@ def test_attr_to_sgr_curly_colored_underline() raises:
 
 
 def test_canvas_put_text() raises:
-    var c = Canvas(20, 5)
-    var n = c.put_text(Point(2, 1), String("hello"), default_attr())
+    var canvas = Canvas(20, 5)
+    var n = canvas.put_text(Point(2, 1), String("hello"), default_attr())
     assert_equal(n, 5)
-    assert_equal(c.get(2, 1).glyph, String("h"))
-    assert_equal(c.get(6, 1).glyph, String("o"))
-    assert_equal(c.get(7, 1).glyph, String(" "))  # untouched
+    assert_equal(canvas.get(2, 1).glyph, String("h"))
+    assert_equal(canvas.get(6, 1).glyph, String("o"))
+    assert_equal(canvas.get(7, 1).glyph, String(" "))  # untouched
 
 
 def test_shell_escape_path_escapes_metacharacters() raises:
@@ -473,22 +473,22 @@ def test_utf8_prefix_and_suffix_respect_codepoint_boundaries() raises:
     assert_equal(utf8_suffix(s, 0), String(""))
 
 def test_canvas_box() raises:
-    var c = Canvas(10, 5)
-    c.draw_box(Rect(0, 0, 10, 5), default_attr(), False)
-    assert_equal(c.get(0, 0).glyph, String("┌"))
-    assert_equal(c.get(9, 0).glyph, String("┐"))
-    assert_equal(c.get(0, 4).glyph, String("└"))
-    assert_equal(c.get(9, 4).glyph, String("┘"))
-    assert_equal(c.get(5, 0).glyph, String("─"))
+    var canvas = Canvas(10, 5)
+    canvas.draw_box(Rect(0, 0, 10, 5), default_attr(), False)
+    assert_equal(canvas.get(0, 0).glyph, String("┌"))
+    assert_equal(canvas.get(9, 0).glyph, String("┐"))
+    assert_equal(canvas.get(0, 4).glyph, String("└"))
+    assert_equal(canvas.get(9, 4).glyph, String("┘"))
+    assert_equal(canvas.get(5, 0).glyph, String("─"))
 
 
 def test_canvas_fill() raises:
-    var c = Canvas(5, 3)
-    c.fill(Rect(1, 1, 4, 2), String("X"), default_attr())
-    assert_equal(c.get(0, 0).glyph, String(" "))
-    assert_equal(c.get(1, 1).glyph, String("X"))
-    assert_equal(c.get(3, 1).glyph, String("X"))
-    assert_equal(c.get(4, 1).glyph, String(" "))
+    var canvas = Canvas(5, 3)
+    canvas.fill(Rect(1, 1, 4, 2), String("X"), default_attr())
+    assert_equal(canvas.get(0, 0).glyph, String(" "))
+    assert_equal(canvas.get(1, 1).glyph, String("X"))
+    assert_equal(canvas.get(3, 1).glyph, String("X"))
+    assert_equal(canvas.get(4, 1).glyph, String(" "))
 
 
 def test_parse_input_keys() raises:
@@ -834,17 +834,17 @@ def test_file_tree_modified_rows_tinted_like_tab_bar() raises:
     var modified = List[String]()
     modified.append(t.entries[file_index].path)
     t.set_modified_paths(modified^)
-    var c = Canvas(screen.width(), screen.height())
-    t.paint(c, screen)
+    var canvas = Canvas(screen.width(), screen.height())
+    t.paint(canvas, screen)
     var row_y = area.a.y + file_index       # scroll is 0, no title row
     var cx = area.a.x + 1                 # first content column (right dock)
-    assert_equal(c.get(cx, row_y).attr.bg, LIGHT_GREEN)
-    assert_equal(c.get(cx, row_y).attr.fg, BLACK)
+    assert_equal(canvas.get(cx, row_y).attr.bg, LIGHT_GREEN)
+    assert_equal(canvas.get(cx, row_y).attr.fg, BLACK)
     # Selecting the row flips it to the active-tab dirty colors.
     t.selected = file_index
-    t.paint(c, screen)
-    assert_equal(c.get(cx, row_y).attr.bg, GREEN)
-    assert_equal(c.get(cx, row_y).attr.fg, WHITE)
+    t.paint(canvas, screen)
+    assert_equal(canvas.get(cx, row_y).attr.bg, GREEN)
+    assert_equal(canvas.get(cx, row_y).attr.fg, WHITE)
 
 
 def test_file_tree_version_tracks_listing_and_modified_set() raises:
@@ -908,11 +908,11 @@ def test_file_tree_fixed_listing() raises:
     t.removed_paths.append(String("/nonexistent_proj/top.txt"))
     var screen = Rect(0, 0, 100, 40)
     var area = t.rect(screen)
-    var c = Canvas(screen.width(), screen.height())
-    t.paint(c, screen)
+    var canvas = Canvas(screen.width(), screen.height())
+    t.paint(canvas, screen)
     var cx = area.a.x + 1 + 4             # inside the depth-1 label
-    assert_equal(c.get(cx, area.a.y + 2).attr.fg, GREEN)   # src/a.txt
-    assert_equal(c.get(area.a.x + 3, area.a.y + 3).attr.fg, RED)  # top.txt
+    assert_equal(canvas.get(cx, area.a.y + 2).attr.fg, GREEN)   # src/a.txt
+    assert_equal(canvas.get(area.a.x + 3, area.a.y + 3).attr.fg, RED)  # top.txt
     t.close()
     assert_false(t._fixed)
 
@@ -995,19 +995,19 @@ def test_canvas_substitutes_control_glyphs() raises:
     Unicode 'Control Pictures' substitute (U+240D, ``␍``) rather than
     the raw 0x0D byte. Same byte hitting the terminal verbatim is what
     corrupts the editor paint of CRLF files."""
-    var c = Canvas(8, 1)
-    _ = c.put_text(Point(0, 0), String("a\rb"), default_attr())
+    var canvas = Canvas(8, 1)
+    _ = canvas.put_text(Point(0, 0), String("a\rb"), default_attr())
     # Cell 0 → 'a' (1 byte ASCII)
-    assert_equal(c.get(0, 0).glyph, String("a"))
+    assert_equal(canvas.get(0, 0).glyph, String("a"))
     # Cell 1 → '␍' (U+240D, 3 bytes UTF-8: E2 90 8D), NOT raw '\r'
-    var cr_glyph = c.get(1, 0).glyph
+    var cr_glyph = canvas.get(1, 0).glyph
     assert_equal(len(cr_glyph.as_bytes()), 3)
     var crb = cr_glyph.as_bytes()
     assert_equal(Int(crb[0]), 0xE2)
     assert_equal(Int(crb[1]), 0x90)
     assert_equal(Int(crb[2]), 0x8D)
     # Cell 2 → 'b'
-    assert_equal(c.get(2, 0).glyph, String("b"))
+    assert_equal(canvas.get(2, 0).glyph, String("b"))
 
 
 def test_parse_csi_modify_other_keys_normalizes_ctrl_q() raises:
@@ -2064,17 +2064,17 @@ def test_canvas_set_attr_keeps_the_glyph_and_clears_the_sub_grid() raises:
     """``set_attr`` changes only the attr (in place) — glyph, width and
     font stay — and, being a write, clears the cell's sub-grid tag;
     ``attr_at`` reads it back, and the default attr off the canvas."""
-    var c = Canvas(4, 2)
-    c.set(1, 0, Cell(String("😀"), Attr(WHITE, BLUE), 2))
-    c.cells[1].sub = 3
-    c.set_attr(1, 0, Attr(YELLOW, BLACK))
-    var got = c.get(1, 0)
+    var canvas = Canvas(4, 2)
+    canvas.set(1, 0, Cell(String("😀"), Attr(WHITE, BLUE), 2))
+    canvas.cells[1].sub = 3
+    canvas.set_attr(1, 0, Attr(YELLOW, BLACK))
+    var got = canvas.get(1, 0)
     assert_equal(got.glyph, String("😀"))
     assert_equal(got.width, 2)
     assert_equal(Int(got.sub), 0)
-    assert_true(c.attr_at(1, 0) == Attr(YELLOW, BLACK))
-    assert_true(c.attr_at(-1, 0) == default_attr())
-    assert_true(c.attr_at(9, 9) == default_attr())
+    assert_true(canvas.attr_at(1, 0) == Attr(YELLOW, BLACK))
+    assert_true(canvas.attr_at(-1, 0) == default_attr())
+    assert_true(canvas.attr_at(9, 9) == default_attr())
 
 
 def test_canvas_darken_rect_preserves_glyph() raises:
@@ -2082,25 +2082,25 @@ def test_canvas_darken_rect_preserves_glyph() raises:
     it changes a cell's attr to dim-on-black but must leave the
     glyph (and width) alone, so whatever the caller painted there
     earlier still reads through the shadow."""
-    var c = Canvas(10, 5)
+    var canvas = Canvas(10, 5)
     # Stamp some content that the shadow will overlay.
-    _ = c.put_text(Point(0, 0), String("hello"), Attr(WHITE, BLUE))
-    _ = c.put_text(Point(0, 1), String("world"), Attr(YELLOW, BLUE))
-    c.darken_rect(Rect(2, 0, 4, 2))
+    _ = canvas.put_text(Point(0, 0), String("hello"), Attr(WHITE, BLUE))
+    _ = canvas.put_text(Point(0, 1), String("world"), Attr(YELLOW, BLUE))
+    canvas.darken_rect(Rect(2, 0, 4, 2))
     # Glyphs survive.
-    assert_equal(c.get(2, 0).glyph, String("l"))
-    assert_equal(c.get(3, 0).glyph, String("l"))
-    assert_equal(c.get(2, 1).glyph, String("r"))
-    assert_equal(c.get(3, 1).glyph, String("l"))
+    assert_equal(canvas.get(2, 0).glyph, String("l"))
+    assert_equal(canvas.get(3, 0).glyph, String("l"))
+    assert_equal(canvas.get(2, 1).glyph, String("r"))
+    assert_equal(canvas.get(3, 1).glyph, String("l"))
     # Attr is the shadow attr — DARK_GRAY on the dark pane surface.
-    assert_equal(c.get(2, 0).attr.fg, DARK_GRAY)
-    assert_equal(c.get(2, 0).attr.bg, PANE_BG)
-    assert_equal(c.get(3, 1).attr.fg, DARK_GRAY)
-    assert_equal(c.get(3, 1).attr.bg, PANE_BG)
+    assert_equal(canvas.get(2, 0).attr.fg, DARK_GRAY)
+    assert_equal(canvas.get(2, 0).attr.bg, PANE_BG)
+    assert_equal(canvas.get(3, 1).attr.fg, DARK_GRAY)
+    assert_equal(canvas.get(3, 1).attr.bg, PANE_BG)
     # Cells outside the rect are untouched.
-    assert_equal(c.get(0, 0).attr.fg, WHITE)
-    assert_equal(c.get(0, 0).attr.bg, BLUE)
-    assert_equal(c.get(4, 0).attr.fg, WHITE)
+    assert_equal(canvas.get(0, 0).attr.fg, WHITE)
+    assert_equal(canvas.get(0, 0).attr.bg, BLUE)
+    assert_equal(canvas.get(4, 0).attr.fg, WHITE)
 
 
 def test_string_utils_segment_cell_conversions() raises:

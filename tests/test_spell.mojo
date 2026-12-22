@@ -755,9 +755,9 @@ def _drive(mut d: SpellingDialog, mut g: GridForm, ev: Event, screen: Rect):
             d.ui_set(event.key, event.value)
 
 
-def _row_of(c: Canvas, word: String) -> Int:
-    for y in range(c.height):
-        if word in _canvas_row(c, y, 0, c.width):
+def _row_of(canvas: Canvas, word: String) -> Int:
+    for y in range(canvas.height):
+        if word in _canvas_row(canvas, y, 0, canvas.width):
             return y
     return -1
 

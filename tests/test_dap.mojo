@@ -62,11 +62,11 @@ from turbokod.test_pane import TestPane
 from support import _key, _temp_path, setup_test_env
 
 
-def _find_glyph_x(c: Canvas, y: Int, glyph: String) -> Int:
+def _find_glyph_x(canvas: Canvas, y: Int, glyph: String) -> Int:
     """Locate the first column at row ``y`` whose glyph matches
     ``glyph``. Returns -1 when not found."""
-    for x in range(c.width):
-        if c.get(x, y).glyph == glyph:
+    for x in range(canvas.width):
+        if canvas.get(x, y).glyph == glyph:
             return x
     return -1
 
@@ -310,15 +310,15 @@ def test_pytest_link_opens_project_relative_file() raises:
     var desktop = Desktop()
     desktop._set_project(dir)
     var screen = Rect(0, 0, 120, 50)
-    var c = Canvas(120, 50)
-    desktop.paint(c, screen)        # consume the one-shot session restore
+    var canvas = Canvas(120, 50)
+    desktop.paint(canvas, screen)        # consume the one-shot session restore
     # Simulate the link click the test pane would have latched.
     desktop.test_pane.link_click.path = rel
     desktop.test_pane.link_click.line = 1289
     desktop.dap_tick(screen)
     var index = desktop._find_window_for_path(fpath)
     assert_true(index >= 0)             # opened the real project file
-    desktop.paint(c, screen)
+    desktop.paint(canvas, screen)
     assert_true(desktop._find_window_for_path(fpath) >= 0)   # and it survived
     _ = external_call["unlink", Int32]((fpath + String("\0")).unsafe_ptr())
     _ = external_call["rmdir", Int32]((dir + String("\0")).unsafe_ptr())
@@ -972,15 +972,15 @@ def test_debug_pane_default_title_is_debug() raises:
     """
     var pane = DebugPane()
     pane.visible = True
-    var c = Canvas(40, 10)
-    pane.paint(c, Rect(0, 0, 40, 10))
-    assert_equal(c.get(1, 0).glyph, String("["))
-    assert_equal(c.get(2, 0).glyph, String("■"))
-    assert_equal(c.get(3, 0).glyph, String("]"))
-    assert_equal(c.get(5, 0).glyph, String(" "))
-    assert_equal(c.get(6, 0).glyph, String("D"))
-    assert_equal(c.get(7, 0).glyph, String("e"))
-    assert_equal(c.get(8, 0).glyph, String("b"))
+    var canvas = Canvas(40, 10)
+    pane.paint(canvas, Rect(0, 0, 40, 10))
+    assert_equal(canvas.get(1, 0).glyph, String("["))
+    assert_equal(canvas.get(2, 0).glyph, String("■"))
+    assert_equal(canvas.get(3, 0).glyph, String("]"))
+    assert_equal(canvas.get(5, 0).glyph, String(" "))
+    assert_equal(canvas.get(6, 0).glyph, String("D"))
+    assert_equal(canvas.get(7, 0).glyph, String("e"))
+    assert_equal(canvas.get(8, 0).glyph, String("b"))
 
 
 def test_debug_pane_run_mode_swaps_title() raises:
@@ -990,11 +990,11 @@ def test_debug_pane_run_mode_swaps_title() raises:
     var pane = DebugPane()
     pane.visible = True
     pane.set_mode(PANE_MODE_RUN)
-    var c = Canvas(40, 10)
-    pane.paint(c, Rect(0, 0, 40, 10))
-    assert_equal(c.get(6, 0).glyph, String("R"))
-    assert_equal(c.get(7, 0).glyph, String("u"))
-    assert_equal(c.get(8, 0).glyph, String("n"))
+    var canvas = Canvas(40, 10)
+    pane.paint(canvas, Rect(0, 0, 40, 10))
+    assert_equal(canvas.get(6, 0).glyph, String("R"))
+    assert_equal(canvas.get(7, 0).glyph, String("u"))
+    assert_equal(canvas.get(8, 0).glyph, String("n"))
 
 
 def test_debug_pane_run_mode_hides_output_divider() raises:
@@ -1006,16 +1006,16 @@ def test_debug_pane_run_mode_hides_output_divider() raises:
     pane.visible = True
     pane.set_mode(PANE_MODE_RUN)
     pane.append_output(String("hello"))
-    var c = Canvas(40, 10)
-    c.fill(Rect(0, 0, 40, 10), String("·"), Attr(BLACK, LIGHT_GRAY))
-    pane.paint(c, Rect(0, 0, 40, 10))
+    var canvas = Canvas(40, 10)
+    canvas.fill(Rect(0, 0, 40, 10), String("·"), Attr(BLACK, LIGHT_GRAY))
+    pane.paint(canvas, Rect(0, 0, 40, 10))
     # Scan rows 1..9 (below the title row — no status text is set, so
     # the status row isn't reserved): no row should be a continuous
     # ``─`` strip carrying an ``Output`` label.
     for y in range(1, 10):
-        if c.get(3, y).glyph == String("O") \
-                and c.get(4, y).glyph == String("u") \
-                and c.get(5, y).glyph == String("t"):
+        if canvas.get(3, y).glyph == String("O") \
+                and canvas.get(4, y).glyph == String("u") \
+                and canvas.get(5, y).glyph == String("t"):
             assert_true(False)
 
 
@@ -1028,13 +1028,13 @@ def test_debug_pane_run_mode_uses_full_height_for_output() raises:
     pane.set_mode(PANE_MODE_RUN)
     for number in range(20):
         pane.append_output(String("line ") + String(number) + String("\n"))
-    var c = Canvas(40, 10)
-    pane.paint(c, Rect(0, 0, 40, 10))
+    var canvas = Canvas(40, 10)
+    pane.paint(canvas, Rect(0, 0, 40, 10))
     # Bottom panel row is y=9. Autoscroll keeps the latest line
     # ("line 19") pinned there.
-    assert_equal(c.get(2, 9).glyph, String("l"))
-    assert_equal(c.get(3, 9).glyph, String("i"))
-    assert_equal(c.get(4, 9).glyph, String("n"))
+    assert_equal(canvas.get(2, 9).glyph, String("l"))
+    assert_equal(canvas.get(3, 9).glyph, String("i"))
+    assert_equal(canvas.get(4, 9).glyph, String("n"))
 
 
 def test_debug_pane_debug_mode_keeps_output_divider() raises:
@@ -1051,13 +1051,13 @@ def test_debug_pane_debug_mode_keeps_output_divider() raises:
         String("Watches"), List[String](), 0,
     )
     pane.append_output(String("debug output"))
-    var c = Canvas(40, 12)
-    pane.paint(c, Rect(0, 0, 40, 12))
+    var canvas = Canvas(40, 12)
+    pane.paint(canvas, Rect(0, 0, 40, 12))
     var found = False
     for y in range(1, 11):
-        if c.get(3, y).glyph == String("O") \
-                and c.get(4, y).glyph == String("u") \
-                and c.get(5, y).glyph == String("t"):
+        if canvas.get(3, y).glyph == String("O") \
+                and canvas.get(4, y).glyph == String("u") \
+                and canvas.get(5, y).glyph == String("t"):
             found = True
     assert_true(found)
 
@@ -1084,33 +1084,33 @@ def test_debug_pane_subtle_frame_paints_dim() raises:
         frames^, String("Locals"), locals^,
         String("Watches"), List[String](), 0,
     )
-    var c = Canvas(60, 16)
-    pane.paint(c, Rect(0, 0, 60, 16))
+    var canvas = Canvas(60, 16)
+    pane.paint(canvas, Rect(0, 0, 60, 16))
     # Find the row containing ``recv`` — that's the subtle frame.
     var subtle_y = -1
     for y in range(1, 16):
-        var x = _find_glyph_x(c, y, String("r"))
-        if x >= 0 and c.get(x + 1, y).glyph == String("e") \
-                and c.get(x + 2, y).glyph == String("c") \
-                and c.get(x + 3, y).glyph == String("v"):
+        var x = _find_glyph_x(canvas, y, String("r"))
+        if x >= 0 and canvas.get(x + 1, y).glyph == String("e") \
+                and canvas.get(x + 2, y).glyph == String("c") \
+                and canvas.get(x + 3, y).glyph == String("v"):
             subtle_y = y
             break
     assert_true(subtle_y >= 0)
-    var subtle_x = _find_glyph_x(c, subtle_y, String("r"))
-    assert_equal(c.get(subtle_x, subtle_y).attr.fg, DARK_GRAY)
+    var subtle_x = _find_glyph_x(canvas, subtle_y, String("r"))
+    assert_equal(canvas.get(subtle_x, subtle_y).attr.fg, DARK_GRAY)
     # And the inspected user frame stays in the highlight color, not dim.
     var user_y = -1
     for y in range(1, 16):
-        var x = _find_glyph_x(c, y, String("m"))
-        if x >= 0 and c.get(x + 1, y).glyph == String("y") \
-                and c.get(x + 2, y).glyph == String("_"):
+        var x = _find_glyph_x(canvas, y, String("m"))
+        if x >= 0 and canvas.get(x + 1, y).glyph == String("y") \
+                and canvas.get(x + 2, y).glyph == String("_"):
             user_y = y
             break
     assert_true(user_y >= 0)
-    var user_x = _find_glyph_x(c, user_y, String("m"))
+    var user_x = _find_glyph_x(canvas, user_y, String("m"))
     # The current-frame highlight is BLACK on LIGHT_YELLOW — the key
     # invariant is that it's NOT painted dim.
-    assert_true(c.get(user_x, user_y).attr.fg != DARK_GRAY)
+    assert_true(canvas.get(user_x, user_y).attr.fg != DARK_GRAY)
 
 
 def test_debug_pane_debug_mode_running_hides_inspect() raises:
@@ -1122,12 +1122,12 @@ def test_debug_pane_debug_mode_running_hides_inspect() raises:
     var pane = DebugPane()
     pane.visible = True
     pane.append_output(String("debug output"))
-    var c = Canvas(40, 12)
-    pane.paint(c, Rect(0, 0, 40, 12))
+    var canvas = Canvas(40, 12)
+    pane.paint(canvas, Rect(0, 0, 40, 12))
     for y in range(1, 12):
-        if c.get(3, y).glyph == String("O") \
-                and c.get(4, y).glyph == String("u") \
-                and c.get(5, y).glyph == String("t"):
+        if canvas.get(3, y).glyph == String("O") \
+                and canvas.get(4, y).glyph == String("u") \
+                and canvas.get(5, y).glyph == String("t"):
             assert_true(False)
 
 
@@ -1139,37 +1139,37 @@ def test_debug_pane_traceback_link_underlines_span() raises:
     pane.visible = True
     pane.set_mode(PANE_MODE_RUN)
     pane.append_output(String('  File "/tmp/foo.py", line 42, in main'))
-    var c = Canvas(60, 8)
-    pane.paint(c, Rect(0, 0, 60, 8))
+    var canvas = Canvas(60, 8)
+    pane.paint(canvas, Rect(0, 0, 60, 8))
     # Find ``F`` of ``File`` on whichever row Output painted to.
     var link_y = -1
     var link_x = -1
     for y in range(1, 8):
-        var x = _find_glyph_x(c, y, String("F"))
-        if x >= 0 and c.get(x + 1, y).glyph == String("i"):
+        var x = _find_glyph_x(canvas, y, String("F"))
+        if x >= 0 and canvas.get(x + 1, y).glyph == String("i"):
             link_y = y
             link_x = x
             break
     assert_true(link_y >= 0)
     # The first cell of ``File`` must carry the link styling.
-    var head = c.get(link_x, link_y)
+    var head = canvas.get(link_x, link_y)
     assert_equal(head.attr.fg, LIGHT_BLUE)
     assert_true((head.attr.style & STYLE_UNDERLINE) != 0)
     # The closing digit ``2`` of ``42`` is the last cell of the span;
     # no need to recompute the offset, just walk forward until we find
     # ``2`` followed by ``,``.
     var two_x = -1
-    for x in range(link_x, c.width - 1):
-        if c.get(x, link_y).glyph == String("2") \
-                and c.get(x + 1, link_y).glyph == String(","):
+    for x in range(link_x, canvas.width - 1):
+        if canvas.get(x, link_y).glyph == String("2") \
+                and canvas.get(x + 1, link_y).glyph == String(","):
             two_x = x
             break
     assert_true(two_x >= 0)
-    var tail = c.get(two_x, link_y)
+    var tail = canvas.get(two_x, link_y)
     assert_equal(tail.attr.fg, LIGHT_BLUE)
     assert_true((tail.attr.style & STYLE_UNDERLINE) != 0)
     # The trailing comma after the digits is *not* part of the link.
-    var after = c.get(two_x + 1, link_y)
+    var after = canvas.get(two_x + 1, link_y)
     assert_equal(after.attr.fg, WHITE)
     assert_true((after.attr.style & STYLE_UNDERLINE) == 0)
 
@@ -1181,18 +1181,18 @@ def test_debug_pane_plain_output_has_no_link_styling() raises:
     pane.visible = True
     pane.set_mode(PANE_MODE_RUN)
     pane.append_output(String("just some output"))
-    var c = Canvas(40, 8)
-    pane.paint(c, Rect(0, 0, 40, 8))
+    var canvas = Canvas(40, 8)
+    pane.paint(canvas, Rect(0, 0, 40, 8))
     # Find the row the line landed on (``j`` of ``just``) and verify
     # neither styling artifact is present on any of its cells.
     var found = 0
     for y in range(1, 8):
-        var x = _find_glyph_x(c, y, String("j"))
+        var x = _find_glyph_x(canvas, y, String("j"))
         if x < 0:
             continue
         found += 1
         for column in range(len(String("just some output").as_bytes())):
-            var cell = c.get(x + column, y)
+            var cell = canvas.get(x + column, y)
             assert_equal(cell.attr.fg, WHITE)
             assert_true((cell.attr.style & STYLE_UNDERLINE) == 0)
     assert_equal(found, 1)
@@ -1208,14 +1208,14 @@ def test_debug_pane_click_on_traceback_link_sets_pending_open() raises:
     pane.set_mode(PANE_MODE_RUN)
     pane.append_output(String('  File "/tmp/foo.py", line 42, in main'))
     var panel = Rect(0, 0, 60, 8)
-    var c = Canvas(60, 8)
-    pane.paint(c, panel)
+    var canvas = Canvas(60, 8)
+    pane.paint(canvas, panel)
     # Find ``F`` so we click on a known cell inside the link.
     var link_y = -1
     var link_x = -1
     for y in range(1, 8):
-        var x = _find_glyph_x(c, y, String("F"))
-        if x >= 0 and c.get(x + 1, y).glyph == String("i"):
+        var x = _find_glyph_x(canvas, y, String("F"))
+        if x >= 0 and canvas.get(x + 1, y).glyph == String("i"):
             link_y = y
             link_x = x
             break
@@ -1257,16 +1257,16 @@ def test_debug_pane_run_log_paints_scrollbar_when_overflowing() raises:
     for number in range(40):
         pane.append_output(String("line ") + String(number) + String("\n"))
     var panel = Rect(0, 0, 40, 10)
-    var c = Canvas(40, 10)
-    pane.paint(c, panel)
+    var canvas = Canvas(40, 10)
+    pane.paint(canvas, panel)
     # Output rect spans rows [out_top, panel.b.y - 1] = [1, 9] — no
     # status text is set, so the status row isn't reserved.
-    assert_equal(c.get(39, 1).glyph, String("▲"))
-    assert_equal(c.get(39, 9).glyph, String("▼"))
+    assert_equal(canvas.get(39, 1).glyph, String("▲"))
+    assert_equal(canvas.get(39, 9).glyph, String("▼"))
     # At least one █ thumb glyph must exist somewhere on the rail.
     var thumb_seen = False
     for y in range(2, 9):
-        if c.get(39, y).glyph == String("█"):
+        if canvas.get(39, y).glyph == String("█"):
             thumb_seen = True
             break
     assert_true(thumb_seen)
@@ -1280,10 +1280,10 @@ def test_debug_pane_run_log_no_scrollbar_when_content_fits() raises:
     pane.set_mode(PANE_MODE_RUN)
     pane.append_output(String("just one line"))
     var panel = Rect(0, 0, 40, 10)
-    var c = Canvas(40, 10)
-    pane.paint(c, panel)
+    var canvas = Canvas(40, 10)
+    pane.paint(canvas, panel)
     for y in range(1, 10):
-        var glyph = c.get(39, y).glyph
+        var glyph = canvas.get(39, y).glyph
         assert_true(
             glyph != String("▲") and glyph != String("▼")
             and glyph != String("█") and glyph != String("░"),
@@ -1300,8 +1300,8 @@ def test_debug_pane_run_log_arrow_click_scrolls_output() raises:
     for number in range(40):
         pane.append_output(String("line ") + String(number) + String("\n"))
     var panel = Rect(0, 0, 40, 10)
-    var c = Canvas(40, 10)
-    pane.paint(c, panel)
+    var canvas = Canvas(40, 10)
+    pane.paint(canvas, panel)
     # 40 rows in a 9-row output area (y=1..9 — no status text, so no
     # status row), autoscrolled: rows 31..39 show.
     assert_equal(len(pane.output.last_visual), 40)
@@ -1313,7 +1313,7 @@ def test_debug_pane_run_log_arrow_click_scrolls_output() raises:
             Event.mouse_event(Point(39, 1), MOUSE_BUTTON_LEFT, True, False),
             panel,
         ))
-        pane.paint(c, panel)
+        pane.paint(canvas, panel)
         assert_equal(pane.output.last_first_visual, want)
         assert_false(pane.output.autoscroll)
     # ▼ sits on the last output row: one row back down, still above the
@@ -1322,7 +1322,7 @@ def test_debug_pane_run_log_arrow_click_scrolls_output() raises:
         Event.mouse_event(Point(39, 9), MOUSE_BUTTON_LEFT, True, False),
         panel,
     ))
-    pane.paint(c, panel)
+    pane.paint(canvas, panel)
     assert_equal(pane.output.last_first_visual, 30)
     assert_false(pane.output.autoscroll)
     # ... and the next reaches it, so new output follows again.
@@ -1330,7 +1330,7 @@ def test_debug_pane_run_log_arrow_click_scrolls_output() raises:
         Event.mouse_event(Point(39, 9), MOUSE_BUTTON_LEFT, True, False),
         panel,
     ))
-    pane.paint(c, panel)
+    pane.paint(canvas, panel)
     assert_equal(pane.output.last_first_visual, 31)
     assert_true(pane.output.autoscroll)
 
@@ -1344,14 +1344,14 @@ def test_debug_pane_run_log_thumb_drag_scrolls_output() raises:
     for number in range(40):
         pane.append_output(String("line ") + String(number) + String("\n"))
     var panel = Rect(0, 0, 40, 10)
-    var c = Canvas(40, 10)
-    pane.paint(c, panel)
+    var canvas = Canvas(40, 10)
+    pane.paint(canvas, panel)
     assert_equal(pane.output.last_first_visual, 31)
     # Find the thumb glyph y on the scrollbar column. Scrolled to the
     # bottom, the one-cell thumb sits on the last track row (y=8).
     var thumb_y = -1
     for y in range(2, 9):
-        if c.get(39, y).glyph == String("█"):
+        if canvas.get(39, y).glyph == String("█"):
             thumb_y = y
             break
     assert_equal(thumb_y, 8)
@@ -1366,7 +1366,7 @@ def test_debug_pane_run_log_thumb_drag_scrolls_output() raises:
         Event.mouse_event(Point(39, 2), MOUSE_BUTTON_LEFT, True, True),
         panel,
     )
-    pane.paint(c, panel)
+    pane.paint(canvas, panel)
     assert_equal(pane.output.last_first_visual, 0)
     # Drag must have disengaged autoscroll.
     assert_false(pane.output.autoscroll)
@@ -1381,7 +1381,7 @@ def test_debug_pane_run_log_thumb_drag_scrolls_output() raises:
         Event.mouse_event(Point(39, 8), MOUSE_BUTTON_LEFT, False, True),
         panel,
     )
-    pane.paint(c, panel)
+    pane.paint(canvas, panel)
     assert_equal(pane.output.last_first_visual, 0)
 
 
@@ -1394,8 +1394,8 @@ def test_debug_pane_close_button_dispatches() raises:
     var pane = DebugPane()
     pane.visible = True
     var panel = Rect(0, 0, 40, 10)
-    var c = Canvas(40, 10)
-    pane.paint(c, panel)
+    var canvas = Canvas(40, 10)
+    pane.paint(canvas, panel)
     # The close button paints at cells (1,0)..(3,0); a click anywhere
     # in that span should latch ``DEBUG_PANE_CLOSE``.
     _ = pane.handle_mouse(
@@ -1432,16 +1432,16 @@ def test_debug_pane_long_output_line_soft_wraps() raises:
     # 60 chars, content width is panel.width - 3 = 17 chars.
     pane.append_output(String("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdefghijklmnopqrstuvwx"))
     var panel = Rect(0, 0, 20, 8)
-    var c = Canvas(20, 8)
-    pane.paint(c, panel)
+    var canvas = Canvas(20, 8)
+    pane.paint(canvas, panel)
     # First wrapped segment should start at the panel left margin on
     # the first output row (y=1 — no status text, so no status row).
-    var first_x = _find_glyph_x(c, 1, String("A"))
+    var first_x = _find_glyph_x(canvas, 1, String("A"))
     assert_true(first_x >= 0)
     # Second segment continues on the next row, starting where the
     # first segment ran out — find a char that should land in the
     # second wrapped row to confirm the line actually wrapped.
-    var second_x = _find_glyph_x(c, 2, String("R"))
+    var second_x = _find_glyph_x(canvas, 2, String("R"))
     assert_true(second_x >= 0)
 
 
@@ -1454,13 +1454,13 @@ def test_debug_pane_drag_selects_output_text() raises:
     pane.set_mode(PANE_MODE_RUN)
     pane.append_output(String("hello world"))
     var panel = Rect(0, 0, 40, 8)
-    var c = Canvas(40, 8)
-    pane.paint(c, panel)
+    var canvas = Canvas(40, 8)
+    pane.paint(canvas, panel)
     # Find the row 'h' landed on.
     var hy = -1
     var hx = -1
     for y in range(1, 8):
-        var x = _find_glyph_x(c, y, String("h"))
+        var x = _find_glyph_x(canvas, y, String("h"))
         if x >= 0:
             hy = y
             hx = x
@@ -1492,12 +1492,12 @@ def test_debug_pane_double_click_selects_word() raises:
     pane.set_mode(PANE_MODE_RUN)
     pane.append_output(String("hello world foo bar"))
     var panel = Rect(0, 0, 40, 8)
-    var c = Canvas(40, 8)
-    pane.paint(c, panel)
+    var canvas = Canvas(40, 8)
+    pane.paint(canvas, panel)
     var hy = -1
     var hx = -1
     for y in range(1, 8):
-        var x = _find_glyph_x(c, y, String("h"))
+        var x = _find_glyph_x(canvas, y, String("h"))
         if x >= 0:
             hy = y
             hx = x
@@ -1523,12 +1523,12 @@ def test_debug_pane_double_click_drag_extends_by_word() raises:
     pane.set_mode(PANE_MODE_RUN)
     pane.append_output(String("hello world foo bar"))
     var panel = Rect(0, 0, 40, 8)
-    var c = Canvas(40, 8)
-    pane.paint(c, panel)
+    var canvas = Canvas(40, 8)
+    pane.paint(canvas, panel)
     var hy = -1
     var hx = -1
     for y in range(1, 8):
-        var x = _find_glyph_x(c, y, String("h"))
+        var x = _find_glyph_x(canvas, y, String("h"))
         if x >= 0:
             hy = y
             hx = x
@@ -1558,16 +1558,16 @@ def test_debug_pane_triple_click_drag_extends_by_line() raises:
     pane.set_mode(PANE_MODE_RUN)
     pane.append_output(String("row zero\nrow one\nrow two"))
     var panel = Rect(0, 0, 40, 8)
-    var c = Canvas(40, 8)
-    pane.paint(c, panel)
+    var canvas = Canvas(40, 8)
+    pane.paint(canvas, panel)
     var y0 = -1
     var x0 = -1
     var y2 = -1
     for y in range(1, 8):
-        if _find_glyph_x(c, y, String("z")) >= 0:   # "zero" — only row 0
+        if _find_glyph_x(canvas, y, String("z")) >= 0:   # "zero" — only row 0
             y0 = y
-            x0 = _find_glyph_x(c, y, String("r"))
-        if _find_glyph_x(c, y, String("t")) >= 0:   # "two" — only row 2
+            x0 = _find_glyph_x(canvas, y, String("r"))
+        if _find_glyph_x(canvas, y, String("t")) >= 0:   # "two" — only row 2
             y2 = y
     assert_true(y0 >= 0)
     assert_true(y2 >= 0)
@@ -1596,20 +1596,20 @@ def test_debug_pane_selection_spans_multiple_lines() raises:
     pane.set_mode(PANE_MODE_RUN)
     pane.append_output(String("first line\nsecond line"))
     var panel = Rect(0, 0, 40, 8)
-    var c = Canvas(40, 8)
-    pane.paint(c, panel)
+    var canvas = Canvas(40, 8)
+    pane.paint(canvas, panel)
     # Find both lines on the canvas.
     var fy = -1
     var sy = -1
     var fx = -1
     var sx = -1
     for y in range(1, 8):
-        var fx_try = _find_glyph_x(c, y, String("f"))
-        if fx_try >= 0 and c.get(fx_try + 1, y).glyph == String("i"):
+        var fx_try = _find_glyph_x(canvas, y, String("f"))
+        if fx_try >= 0 and canvas.get(fx_try + 1, y).glyph == String("i"):
             fy = y
             fx = fx_try
-        var sx_try = _find_glyph_x(c, y, String("s"))
-        if sx_try >= 0 and c.get(sx_try + 1, y).glyph == String("e"):
+        var sx_try = _find_glyph_x(canvas, y, String("s"))
+        if sx_try >= 0 and canvas.get(sx_try + 1, y).glyph == String("e"):
             sy = y
             sx = sx_try
     assert_true(fy >= 0)
@@ -1644,12 +1644,12 @@ def test_debug_pane_plain_click_selects_nothing() raises:
     pane.set_mode(PANE_MODE_RUN)
     pane.append_output(String("hello world"))
     var panel = Rect(0, 0, 40, 8)
-    var c = Canvas(40, 8)
-    pane.paint(c, panel)
+    var canvas = Canvas(40, 8)
+    pane.paint(canvas, panel)
     var hy = -1
     var hx = -1
     for y in range(1, 8):
-        var x = _find_glyph_x(c, y, String("h"))
+        var x = _find_glyph_x(canvas, y, String("h"))
         if x >= 0:
             hy = y
             hx = x

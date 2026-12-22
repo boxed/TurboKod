@@ -705,14 +705,14 @@ def test_blame_gutter_layout_with_change_bar() raises:
     bl.append(_blame(String("12345678"), String("Anders Hovmöller")))
     bl.append(_blame(String("12345678"), String("Anders Hovmöller")))
     editor.set_blame(bl^)
-    var c = Canvas(60, 4)
-    editor.paint(c, Rect(0, 0, 60, 4), True)
+    var canvas = Canvas(60, 4)
+    editor.paint(canvas, Rect(0, 0, 60, 4), True)
     assert_equal(
-        _canvas_row(c, 0, 0, 32),
+        _canvas_row(canvas, 0, 0, 32),
         String("1 12345678 Anders Hovmöll │alpha"),
     )
     assert_equal(
-        _canvas_row(c, 1, 0, 31),
+        _canvas_row(canvas, 1, 0, 31),
         String("2 12345678 Anders Hovmöll  beta"),
     )
 

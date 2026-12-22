@@ -122,22 +122,22 @@ def _single_conflict_view() raises -> MergeView:
 
 
 
-def _screen_text(c: Canvas, screen: Rect) -> String:
+def _screen_text(canvas: Canvas, screen: Rect) -> String:
     """Every glyph on the canvas, one newline-terminated row per line —
     for tests that only care that some string reached the screen."""
     var out = String("")
     for y in range(screen.height()):
         for x in range(screen.width()):
-            out += c.get(x, y).glyph
+            out += canvas.get(x, y).glyph
         out += String("\n")
     return out
 
 
-def _diff_row_text(c: Canvas, y: Int, x0: Int, w: Int) -> String:
+def _diff_row_text(canvas: Canvas, y: Int, x0: Int, w: Int) -> String:
     """Glyphs of canvas row ``y`` from column ``x0``, trailing spaces stripped."""
     var glyphs = List[String]()
     for x in range(x0, w):
-        var cell = c.get(x, y)
+        var cell = canvas.get(x, y)
         if cell.width > 0:
             glyphs.append(cell.glyph)
     var end = len(glyphs)
@@ -149,19 +149,19 @@ def _diff_row_text(c: Canvas, y: Int, x0: Int, w: Int) -> String:
     return out
 
 
-def _diff_gutter_has_digit(c: Canvas, y: Int, gutter_w: Int) -> Bool:
+def _diff_gutter_has_digit(canvas: Canvas, y: Int, gutter_w: Int) -> Bool:
     """True if any gutter column [0, gutter_w) on row ``y`` holds a digit."""
     for x in range(gutter_w):
-        var bytes = c.get(x, y).glyph.as_bytes()
+        var bytes = canvas.get(x, y).glyph.as_bytes()
         if len(bytes) == 1 and bytes[0] >= UInt8(0x30) and bytes[0] <= UInt8(0x39):
             return True
     return False
 
 
-def _diff_row_has_red_bar(c: Canvas, y: Int, gutter_w: Int) -> Bool:
+def _diff_row_has_red_bar(canvas: Canvas, y: Int, gutter_w: Int) -> Bool:
     """True if a red change bar (▌, LIGHT_RED) sits in the gutter of row ``y``."""
     for x in range(gutter_w):
-        var cell = c.get(x, y)
+        var cell = canvas.get(x, y)
         if cell.glyph == String("▌") and cell.attr.fg == LIGHT_RED:
             return True
     return False
@@ -282,19 +282,19 @@ def test_git_view_panes_that_overflow_get_scroll_bars() raises:
             ),
         )
     var screen = Rect(0, 0, 100, 30)
-    var c = Canvas(100, 30)
+    var canvas = Canvas(100, 30)
     var registry = GrammarRegistry()
-    lc.paint(c, screen, registry)
+    lc.paint(canvas, screen, registry)
     var bounds = screen
     var body = lc._pane_body(_PANE_BRANCHES, bounds)
     assert_false(body.is_empty())
     var x = body.b.x - 1
-    assert_equal(c.get(x, body.a.y).glyph, String("▲"))
-    assert_equal(c.get(x, body.b.y - 1).glyph, String("▼"))
+    assert_equal(canvas.get(x, body.a.y).glyph, String("▲"))
+    assert_equal(canvas.get(x, body.b.y - 1).glyph, String("▼"))
     # Commits (none) fits: no bar.
     var cb = lc._pane_body(_PANE_COMMITS, bounds)
     for y in range(cb.a.y, cb.b.y):
-        assert_false(c.get(cb.b.x - 1, y).glyph == String("▲"))
+        assert_false(canvas.get(cb.b.x - 1, y).glyph == String("▲"))
     _ = lc.handle_mouse(
         Event.mouse_event(Point(x, body.b.y - 1), MOUSE_BUTTON_LEFT),
         screen, registry,
@@ -1663,19 +1663,19 @@ def test_diff_view_renders_removed_rows_without_line_numbers() raises:
     )
     var w = 60
     var h = 10
-    var c = Canvas(w, h)
-    editor.paint(c, Rect(0, 0, w, h), False)
+    var canvas = Canvas(w, h)
+    editor.paint(canvas, Rect(0, 0, w, h), False)
     var gx = editor._total_gutter()
     # Rows: 0 alpha(ctx,#), 1 old(phantom,no#), 2 new(added,#), 3 omega(ctx,#).
-    assert_equal(_diff_row_text(c, 0, gx, w), String("alpha"))
-    assert_true(_diff_gutter_has_digit(c, 0, gx))
-    assert_equal(_diff_row_text(c, 1, gx, w), String("old middle"))
-    assert_true(not _diff_gutter_has_digit(c, 1, gx))
-    assert_true(_diff_row_has_red_bar(c, 1, gx))
-    assert_equal(_diff_row_text(c, 2, gx, w), String("new middle"))
-    assert_true(_diff_gutter_has_digit(c, 2, gx))
-    assert_equal(_diff_row_text(c, 3, gx, w), String("omega"))
-    assert_true(_diff_gutter_has_digit(c, 3, gx))
+    assert_equal(_diff_row_text(canvas, 0, gx, w), String("alpha"))
+    assert_true(_diff_gutter_has_digit(canvas, 0, gx))
+    assert_equal(_diff_row_text(canvas, 1, gx, w), String("old middle"))
+    assert_true(not _diff_gutter_has_digit(canvas, 1, gx))
+    assert_true(_diff_row_has_red_bar(canvas, 1, gx))
+    assert_equal(_diff_row_text(canvas, 2, gx, w), String("new middle"))
+    assert_true(_diff_gutter_has_digit(canvas, 2, gx))
+    assert_equal(_diff_row_text(canvas, 3, gx, w), String("omega"))
+    assert_true(_diff_gutter_has_digit(canvas, 3, gx))
 
 
 def test_diff_view_modified_line_shows_old_removed_and_new_added() raises:
@@ -1698,25 +1698,25 @@ def test_diff_view_modified_line_shows_old_removed_and_new_added() raises:
     )
     var w = 80
     var h = 12
-    var c = Canvas(w, h)
-    editor.paint(c, Rect(0, 0, w, h), False)
+    var canvas = Canvas(w, h)
+    editor.paint(canvas, Rect(0, 0, w, h), False)
     var gx = editor._total_gutter()
     # Rows: 0 template(#), 1 comment(#), 2 old-chain(phantom,no#), 3 new-chain(#),
     #       4 return(#). The removed line sits right above its matched new line.
-    assert_true(_diff_gutter_has_digit(c, 0, gx))
-    assert_equal(_diff_row_text(c, 1, gx, w), String("    # force the flag"))
-    assert_true(_diff_gutter_has_digit(c, 1, gx))
+    assert_true(_diff_gutter_has_digit(canvas, 0, gx))
+    assert_equal(_diff_row_text(canvas, 1, gx, w), String("    # force the flag"))
+    assert_true(_diff_gutter_has_digit(canvas, 1, gx))
     assert_equal(
-        _diff_row_text(c, 2, gx, w),
+        _diff_row_text(canvas, 2, gx, w),
         String("    chain = create(template, skip=True, **props)"),
     )
-    assert_true(not _diff_gutter_has_digit(c, 2, gx))
-    assert_true(_diff_row_has_red_bar(c, 2, gx))
+    assert_true(not _diff_gutter_has_digit(canvas, 2, gx))
+    assert_true(_diff_row_has_red_bar(canvas, 2, gx))
     assert_equal(
-        _diff_row_text(c, 3, gx, w),
+        _diff_row_text(canvas, 3, gx, w),
         String("    chain = create(template, skip=True, published=False, **props)"),
     )
-    assert_true(_diff_gutter_has_digit(c, 3, gx))
+    assert_true(_diff_gutter_has_digit(canvas, 3, gx))
 
 
 def test_diff_view_phantom_syntax_overlay() raises:
@@ -1734,14 +1734,14 @@ def test_diff_view_phantom_syntax_overlay() raises:
     editor.diff_phantom_hl.append(hl^)
     var w = 60
     var h = 8
-    var c = Canvas(w, h)
-    editor.paint(c, Rect(0, 0, w, h), False)
+    var canvas = Canvas(w, h)
+    editor.paint(canvas, Rect(0, 0, w, h), False)
     var gx = editor._total_gutter()
     # Rows: 0 keep(ctx), 1 "keyword gone"(phantom). Find the phantom row.
-    assert_equal(_diff_row_text(c, 1, gx, w), String("keyword gone"))
-    assert_equal(c.get(gx, 1).attr.fg, SYN_KEYWORD)        # 'k'
-    assert_equal(c.get(gx + 6, 1).attr.fg, SYN_KEYWORD)    # 'd'
-    assert_equal(c.get(gx, 1).attr.bg, DIFF_REM_BG)        # red wash kept
+    assert_equal(_diff_row_text(canvas, 1, gx, w), String("keyword gone"))
+    assert_equal(canvas.get(gx, 1).attr.fg, SYN_KEYWORD)        # 'k'
+    assert_equal(canvas.get(gx + 6, 1).attr.fg, SYN_KEYWORD)    # 'd'
+    assert_equal(canvas.get(gx, 1).attr.bg, DIFF_REM_BG)        # red wash kept
 
 
 def test_diff_view_phantom_rows_scroll_horizontally() raises:
@@ -1759,13 +1759,13 @@ def test_diff_view_phantom_rows_scroll_horizontally() raises:
     editor.scroll_x = 10
     var w = 60
     var h = 8
-    var c = Canvas(w, h)
-    editor.paint(c, Rect(0, 0, w, h), False)
+    var canvas = Canvas(w, h)
+    editor.paint(canvas, Rect(0, 0, w, h), False)
     var gx = editor._total_gutter()
-    assert_equal(_diff_row_text(c, 1, gx, w), String("keyword tail"))
-    assert_equal(c.get(gx, 1).attr.fg, SYN_KEYWORD)        # 'k'
-    assert_equal(c.get(gx + 6, 1).attr.fg, SYN_KEYWORD)    # 'd'
-    assert_true(c.get(gx + 8, 1).attr.fg != SYN_KEYWORD)   # 't' of tail
+    assert_equal(_diff_row_text(canvas, 1, gx, w), String("keyword tail"))
+    assert_equal(canvas.get(gx, 1).attr.fg, SYN_KEYWORD)        # 'k'
+    assert_equal(canvas.get(gx + 6, 1).attr.fg, SYN_KEYWORD)    # 'd'
+    assert_true(canvas.get(gx + 8, 1).attr.fg != SYN_KEYWORD)   # 't' of tail
 
 
 def test_diff_view_long_phantom_widens_horizontal_scroll() raises:
@@ -1794,13 +1794,13 @@ def test_diff_view_unhighlighted_text_uses_identifier_color() raises:
     )
     var w = 60
     var h = 8
-    var c = Canvas(w, h)
-    editor.paint(c, Rect(0, 0, w, h), False)
+    var canvas = Canvas(w, h)
+    editor.paint(canvas, Rect(0, 0, w, h), False)
     var gx = editor._total_gutter()
     # Row 1 is the added "foo bar baz" (a real buffer row, no highlights).
-    assert_equal(_diff_row_text(c, 1, gx, w), String("foo bar baz"))
-    assert_equal(c.get(gx, 1).attr.fg, SYN_IDENT)
-    assert_equal(c.get(gx + 4, 1).attr.fg, SYN_IDENT)
+    assert_equal(_diff_row_text(canvas, 1, gx, w), String("foo bar baz"))
+    assert_equal(canvas.get(gx, 1).attr.fg, SYN_IDENT)
+    assert_equal(canvas.get(gx + 4, 1).attr.fg, SYN_IDENT)
 
 
 def test_diff_view_dims_unchanged_context_lines() raises:
@@ -1813,11 +1813,11 @@ def test_diff_view_dims_unchanged_context_lines() raises:
     editor.review_palette = built_in_themes()[0].palette.copy()
     var w = 40
     var h = 8
-    var c = Canvas(w, h)
-    editor.paint(c, Rect(0, 0, w, h), False)
+    var canvas = Canvas(w, h)
+    editor.paint(canvas, Rect(0, 0, w, h), False)
     var gx = editor._total_gutter()
     # Row 0 is context "ctx": dimmed → truecolor fg + bg.
-    var cx = c.get(gx, 0).attr
+    var cx = canvas.get(gx, 0).attr
     assert_true((cx.color_mode & FG_TRUECOLOR) != 0)
     assert_true((cx.color_mode & BG_TRUECOLOR) != 0)
 
@@ -2028,17 +2028,17 @@ def test_diff_view_intraline_emphasis_render() raises:
     var editor = _diff_editor(string_list(String("foo bar")), string_list(String("foo baz")))
     var w = 40
     var h = 6
-    var c = Canvas(w, h)
-    editor.paint(c, Rect(0, 0, w, h), False)
+    var canvas = Canvas(w, h)
+    editor.paint(canvas, Rect(0, 0, w, h), False)
     var gx = editor._total_gutter()
     # Row 0 = phantom "foo bar": 'r' (byte 6) gets the strong red, 'f' the wash.
-    assert_equal(_diff_row_text(c, 0, gx, w), String("foo bar"))
-    assert_equal(c.get(gx, 0).attr.bg, DIFF_REM_BG)
-    assert_equal(c.get(gx + 6, 0).attr.bg, DIFF_REM_EMPH)
+    assert_equal(_diff_row_text(canvas, 0, gx, w), String("foo bar"))
+    assert_equal(canvas.get(gx, 0).attr.bg, DIFF_REM_BG)
+    assert_equal(canvas.get(gx + 6, 0).attr.bg, DIFF_REM_EMPH)
     # Row 1 = added "foo baz": 'z' (byte 6) strong green, 'f' the wash.
-    assert_equal(_diff_row_text(c, 1, gx, w), String("foo baz"))
-    assert_equal(c.get(gx, 1).attr.bg, DIFF_ADD_BG)
-    assert_equal(c.get(gx + 6, 1).attr.bg, DIFF_ADD_EMPH)
+    assert_equal(_diff_row_text(canvas, 1, gx, w), String("foo baz"))
+    assert_equal(canvas.get(gx, 1).attr.bg, DIFF_ADD_BG)
+    assert_equal(canvas.get(gx + 6, 1).attr.bg, DIFF_ADD_EMPH)
 
 
 def test_goto_change_chunk_navigates_and_builds_preview() raises:

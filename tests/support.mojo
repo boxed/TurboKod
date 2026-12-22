@@ -50,12 +50,12 @@ def _assert_layout_contiguous(line: String, layout: List[VisualLine]) raises:
     assert_equal(layout[len(layout) - 1].byte_end, n)
 
 
-def _canvas_row(c: Canvas, y: Int, x0: Int, x1: Int) -> String:
+def _canvas_row(canvas: Canvas, y: Int, x0: Int, x1: Int) -> String:
     """The glyphs painted on canvas row ``y`` over ``[x0, x1)``, joined, so
     a test can substring-match what landed there."""
     var out = String("")
     for x in range(x0, x1):
-        out += c.get(x, y).glyph
+        out += canvas.get(x, y).glyph
     return out^
 
 

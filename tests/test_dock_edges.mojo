@@ -66,8 +66,8 @@ def _click(mut desktop: Desktop, p: Point) raises:
 
 
 def _paint(mut desktop: Desktop):
-    var c = Canvas(_WIDE.b.x, _WIDE.b.y)
-    desktop.paint(c, _WIDE)
+    var canvas = Canvas(_WIDE.b.x, _WIDE.b.y)
+    desktop.paint(canvas, _WIDE)
 
 
 def _two_panes() -> Desktop:
@@ -509,9 +509,9 @@ def test_header_right_click_opens_the_dock_menu() raises:
     assert_true(desktop.test_pane.focused)
 
 
-def _has_text(c: Canvas, text: String) -> Bool:
-    for y in range(c.height):
-        if text in _canvas_row(c, y, 0, c.width):
+def _has_text(canvas: Canvas, text: String) -> Bool:
+    for y in range(canvas.height):
+        if text in _canvas_row(canvas, y, 0, canvas.width):
             return True
     return False
 
@@ -653,14 +653,14 @@ def test_settings_panels_page_reorders_and_docks() raises:
     assert_true(st.dirty)
     # The grid draws the page, preview and all.
     var form = GridForm()
-    var c = Canvas(100, 40)
-    c.fill(Rect(0, 0, 100, 40), String(" "), default_attr())
-    form.paint(st.ui(), c, Rect(0, 0, 100, 40))
+    var canvas = Canvas(100, 40)
+    canvas.fill(Rect(0, 0, 100, 40), String(" "), default_attr())
+    form.paint(st.ui(), canvas, Rect(0, 0, 100, 40))
     var found = False
     for y in range(40):
         var row = String("")
         for x in range(100):
-            row += c.get(x, y).glyph
+            row += canvas.get(x, y).glyph
         if String("Editor") in row:
             found = True
     assert_true(found)

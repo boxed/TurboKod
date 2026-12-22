@@ -91,12 +91,12 @@ def test_scrollbar_hidden_when_content_fits() raises:
     scroll, so paint and hit-test must short-circuit."""
     var bar = VScrollbar(10, 0, 9, 5, 10, 0)
     assert_false(bar.metrics().present)
-    var c = Canvas(20, 10)
+    var canvas = Canvas(20, 10)
     var p = Painter(Rect(0, 0, 20, 10))
-    bar.paint(c, p, Attr(WHITE, BLACK))
+    bar.paint(canvas, p, Attr(WHITE, BLACK))
     # The scrollbar column must be untouched (still blank cells).
-    assert_equal(c.get(10, 0).glyph, String(" "))
-    assert_equal(c.get(10, 5).glyph, String(" "))
+    assert_equal(canvas.get(10, 0).glyph, String(" "))
+    assert_equal(canvas.get(10, 5).glyph, String(" "))
     var hit = bar.hit(Point(10, 5))
     assert_equal(hit[0], 0)
 
@@ -117,16 +117,16 @@ def test_scrollbar_paints_arrows_and_thumb() raises:
     assert_equal(m.track_size, 8)
     assert_equal(m.knob_size, 1)  # 8 * 10 / 100 = 0 → clamped up to 1
     assert_equal(m.knob_off, 0)
-    var c = Canvas(20, 10)
+    var canvas = Canvas(20, 10)
     var p = Painter(Rect(0, 0, 20, 10))
-    bar.paint(c, p, Attr(WHITE, BLACK))
-    assert_equal(c.get(10, 0).glyph, String("▲"))
-    assert_equal(c.get(10, 9).glyph, String("▼"))
+    bar.paint(canvas, p, Attr(WHITE, BLACK))
+    assert_equal(canvas.get(10, 0).glyph, String("▲"))
+    assert_equal(canvas.get(10, 9).glyph, String("▼"))
     # Track is 8 cells (rows 1..8). Thumb is one █ at row 1; the rest
     # are ░.
-    assert_equal(c.get(10, 1).glyph, String("█"))
-    assert_equal(c.get(10, 2).glyph, String("░"))
-    assert_equal(c.get(10, 8).glyph, String("░"))
+    assert_equal(canvas.get(10, 1).glyph, String("█"))
+    assert_equal(canvas.get(10, 2).glyph, String("░"))
+    assert_equal(canvas.get(10, 8).glyph, String("░"))
 
 
 def test_scrollbar_thumb_tracks_scroll_position() raises:
@@ -207,13 +207,13 @@ def test_scrollbar_horizontal_paints_arrows_on_axis() raises:
     """``HScrollbar`` is the same primitive rotated 90° — ◄ at the
     leading cell, ► at the trailing cell, █/░ along the row."""
     var bar = HScrollbar(5, 0, 9, 100, 10, 0)
-    var c = Canvas(20, 10)
+    var canvas = Canvas(20, 10)
     var p = Painter(Rect(0, 0, 20, 10))
-    bar.paint(c, p, Attr(WHITE, BLACK))
-    assert_equal(c.get(0, 5).glyph, String("◄"))
-    assert_equal(c.get(9, 5).glyph, String("►"))
-    assert_equal(c.get(1, 5).glyph, String("█"))
-    assert_equal(c.get(2, 5).glyph, String("░"))
+    bar.paint(canvas, p, Attr(WHITE, BLACK))
+    assert_equal(canvas.get(0, 5).glyph, String("◄"))
+    assert_equal(canvas.get(9, 5).glyph, String("►"))
+    assert_equal(canvas.get(1, 5).glyph, String("█"))
+    assert_equal(canvas.get(2, 5).glyph, String("░"))
 
 
 def test_hscrollbar_reaches_last_column() raises:

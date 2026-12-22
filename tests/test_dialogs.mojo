@@ -121,25 +121,25 @@ def test_blame_popup_shows_sha_author_time_and_message() raises:
     )
     assert_true(p.active)
     var screen = Rect(0, 0, 100, 40)
-    var c = Canvas(100, 40)
-    c.clear(default_attr())
-    p.paint(c, screen)
+    var canvas = Canvas(100, 40)
+    canvas.clear(default_attr())
+    p.paint(canvas, screen)
     var rect = p._rect(screen)
     # Opens below the click, snapped inside the screen.
     assert_equal(rect.a.y, 6)
     assert_true(rect.b.x <= 100)
-    var head0 = _canvas_row(c, rect.a.y + 1, rect.a.x + 2, rect.b.x)
+    var head0 = _canvas_row(canvas, rect.a.y + 1, rect.a.x + 2, rect.b.x)
     assert_true(head0.startswith(String("abcdef01")))
-    var head1 = _canvas_row(c, rect.a.y + 2, rect.a.x + 2, rect.b.x)
+    var head1 = _canvas_row(canvas, rect.a.y + 2, rect.a.x + 2, rect.b.x)
     assert_true(head1.startswith(String("Alice <alice@example.com>")))
-    var head2 = _canvas_row(c, rect.a.y + 3, rect.a.x + 2, rect.b.x)
+    var head2 = _canvas_row(canvas, rect.a.y + 3, rect.a.x + 2, rect.b.x)
     # Author's zone, plus the relative age (1 day after the commit).
     assert_true(head2.startswith(String("2023-11-14 22:13 +0000 (1d ago)")))
     # Blank spacer, then the message body — the *full* body, not just the
     # porcelain summary.
-    var body0 = _canvas_row(c, rect.a.y + 5, rect.a.x + 2, rect.b.x)
+    var body0 = _canvas_row(canvas, rect.a.y + 5, rect.a.x + 2, rect.b.x)
     assert_true(body0.startswith(String("Fix the thing")))
-    var body2 = _canvas_row(c, rect.a.y + 7, rect.a.x + 2, rect.b.x)
+    var body2 = _canvas_row(canvas, rect.a.y + 7, rect.a.x + 2, rect.b.x)
     assert_true(body2.startswith(String("Because it was broken.")))
     # Any key dismisses — there's nothing to navigate.
     _ = p.handle_key(_key(KEY_DOWN))
@@ -840,9 +840,9 @@ def test_settings_grid_layout_fits_the_screen() raises:
             grid.fill = fill
             for sec in range(6):
                 s.section = sec
-                var c = Canvas(size[0], size[1])
-                c.clear(default_attr())
-                grid.paint(s.ui(), c, screen)
+                var canvas = Canvas(size[0], size[1])
+                canvas.clear(default_attr())
+                grid.paint(s.ui(), canvas, screen)
                 var f = grid.frame()
                 assert_true(f.a.x >= 0 and f.a.y >= 0)
                 assert_true(f.b.x <= size[0] and f.b.y <= size[1])
@@ -1160,11 +1160,11 @@ def test_list_box_paint_never_overflows_bounds() raises:
     overflows on the right are all included so the assertion covers
     every code path that writes a cell.
     """
-    var c = Canvas(20, 7)
+    var canvas = Canvas(20, 7)
     var sentinel = Cell(String("·"), Attr(WHITE, BLACK), 1)
-    for y in range(c.height):
-        for x in range(c.width):
-            c.set(x, y, sentinel)
+    for y in range(canvas.height):
+        for x in range(canvas.width):
+            canvas.set(x, y, sentinel)
     var bounds = Rect(2, 2, 8, 5)
     var items = List[String]()
     items.append(String("short"))
@@ -1172,41 +1172,41 @@ def test_list_box_paint_never_overflows_bounds() raises:
     items.append(String("mid"))
     var lb = ListBox()
     lb.set_selected(1)
-    lb.paint(c, bounds, items, True, Attr(BLACK, CYAN))
-    for y in range(c.height):
-        for x in range(c.width):
+    lb.paint(canvas, bounds, items, True, Attr(BLACK, CYAN))
+    for y in range(canvas.height):
+        for x in range(canvas.width):
             var inside = (
                 bounds.a.x <= x and x < bounds.b.x
                 and bounds.a.y <= y and y < bounds.b.y
             )
             if not inside:
-                assert_equal(c.get(x, y).glyph, String("·"))
+                assert_equal(canvas.get(x, y).glyph, String("·"))
 
 
 def test_list_box_paint_empty_hint_clipped() raises:
     """``paint_empty_hint`` writes a single line inside the list rect;
     a hint longer than the rect must still not leak into the cells on
     the right."""
-    var c = Canvas(20, 3)
+    var canvas = Canvas(20, 3)
     var sentinel = Cell(String("·"), Attr(WHITE, BLACK), 1)
-    for y in range(c.height):
-        for x in range(c.width):
-            c.set(x, y, sentinel)
+    for y in range(canvas.height):
+        for x in range(canvas.width):
+            canvas.set(x, y, sentinel)
     var bounds = Rect(4, 1, 10, 2)
     var lb = ListBox()
     lb.paint_empty_hint(
-        c, bounds,
+        canvas, bounds,
         String("hint-far-too-wide-to-fit"),
         Attr(BLUE, LIGHT_GRAY),
     )
-    for y in range(c.height):
-        for x in range(c.width):
+    for y in range(canvas.height):
+        for x in range(canvas.width):
             var inside = (
                 bounds.a.x <= x and x < bounds.b.x
                 and bounds.a.y <= y and y < bounds.b.y
             )
             if not inside:
-                assert_equal(c.get(x, y).glyph, String("·"))
+                assert_equal(canvas.get(x, y).glyph, String("·"))
 
 
 def test_list_box_mouse_wheel_clamps_to_item_count() raises:
@@ -1243,8 +1243,8 @@ def test_settings_languages_list_type_to_jump() raises:
     assert_true(expected >= 0)
     var grid = GridForm()
     var screen = Rect(0, 0, 100, 40)
-    var c = Canvas(100, 40)
-    grid.paint(s.ui(), c, screen)
+    var canvas = Canvas(100, 40)
+    grid.paint(s.ui(), canvas, screen)
     grid.focus_key = String("languages")
     var before = s.selected_language
     for mods in [MOD_META, MOD_CTRL, MOD_ALT]:
@@ -1274,8 +1274,8 @@ def test_project_settings_on_save_table_type_to_jump() raises:
     var ps = _ps_open(lib^, List[OnSaveAction]())
     var grid = GridForm()
     var screen = Rect(0, 0, 100, 40)
-    var c = Canvas(100, 40)
-    grid.paint(ps.ui(), c, screen)
+    var canvas = Canvas(100, 40)
+    grid.paint(ps.ui(), canvas, screen)
     grid.focus_key = String("os")
     for e in grid.handle_event(ps.ui(), _key(UInt32(ord("r"))), screen):
         ps.ui_set(e.key, e.value)

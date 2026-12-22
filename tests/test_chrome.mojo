@@ -173,10 +173,10 @@ def test_tab_cell_byte_converters_match_put_text() raises:
     assert_equal(cm[0], 0)
     assert_equal(cm[1], 4)
     assert_equal(text_cells(line), 7)  # 4-cell tab + "gcc"
-    var c = Canvas(20, 1)
-    _ = c.put_text(Point(0, 0), line, default_attr())
-    assert_equal(c.get(0, 0).glyph, String(" "))  # tab → spaces
-    assert_equal(c.get(4, 0).glyph, String("g"))  # 'g' lands at cell 4
+    var canvas = Canvas(20, 1)
+    _ = canvas.put_text(Point(0, 0), line, default_attr())
+    assert_equal(canvas.get(0, 0).glyph, String(" "))  # tab → spaces
+    assert_equal(canvas.get(4, 0).glyph, String("g"))  # 'g' lands at cell 4
 
     # A tab partway through a line aligns to the *next* stop, not +4.
     var mid = String("ab\tc")  # a,b at 0,1; tab 2→4; c at 4
@@ -208,24 +208,24 @@ def test_paint_title_commands_renders_separator_and_labels() raises:
     ``paint_window_title`` applies here too — we don't assert
     colors but the basic glyph layout is enough to catch
     regressions."""
-    var c = Canvas(40, 1)
+    var canvas = Canvas(40, 1)
     var commands = List[TitleCommand]()
     commands.append(TitleCommand(String("[A]"), String("a:1")))
     commands.append(TitleCommand(String("[BB]"), String("b:2")))
     var attr = Attr(WHITE, BLACK)
     var hits = paint_title_commands(
-        c, Point(2, 0), commands, attr, attr, attr, 40,
+        canvas, Point(2, 0), commands, attr, attr, attr, 40,
     )
     # Layout: "- [A] [BB]" starting at x=2.
-    assert_equal(c.get(2, 0).glyph, String("-"))
-    assert_equal(c.get(3, 0).glyph, String(" "))
-    assert_equal(c.get(4, 0).glyph, String("["))
-    assert_equal(c.get(5, 0).glyph, String("A"))
-    assert_equal(c.get(6, 0).glyph, String("]"))
-    assert_equal(c.get(7, 0).glyph, String(" "))   # gap between commands
-    assert_equal(c.get(8, 0).glyph, String("["))
-    assert_equal(c.get(9, 0).glyph, String("B"))
-    assert_equal(c.get(11, 0).glyph, String("]"))
+    assert_equal(canvas.get(2, 0).glyph, String("-"))
+    assert_equal(canvas.get(3, 0).glyph, String(" "))
+    assert_equal(canvas.get(4, 0).glyph, String("["))
+    assert_equal(canvas.get(5, 0).glyph, String("A"))
+    assert_equal(canvas.get(6, 0).glyph, String("]"))
+    assert_equal(canvas.get(7, 0).glyph, String(" "))   # gap between commands
+    assert_equal(canvas.get(8, 0).glyph, String("["))
+    assert_equal(canvas.get(9, 0).glyph, String("B"))
+    assert_equal(canvas.get(11, 0).glyph, String("]"))
     assert_equal(len(hits), 2)
     assert_equal(hits[0].id, String("a:1"))
     assert_equal(hits[0].x_start, 4)
@@ -239,13 +239,13 @@ def test_paint_title_commands_drops_clipped_label() raises:
     """A label whose right edge would land past ``max_x`` must be
     skipped — we'd rather drop it than register a hit on a
     half-painted button."""
-    var c = Canvas(20, 1)
+    var canvas = Canvas(20, 1)
     var commands = List[TitleCommand]()
     commands.append(TitleCommand(String("[A]"), String("a")))
     commands.append(TitleCommand(String("[verylong]"), String("b")))
     var attr = Attr(WHITE, BLACK)
     var hits = paint_title_commands(
-        c, Point(0, 0), commands, attr, attr, attr, 8,
+        canvas, Point(0, 0), commands, attr, attr, attr, 8,
     )
     # Available range [0, 8): "- " (2) + "[A]" (3) = 5 cells used,
     # next gap + "[verylong]" wouldn't fit before x=8.
@@ -1027,30 +1027,30 @@ def test_paint_drop_shadow_targets_right_and_bottom() raises:
     one row down from the top edge) and the 1-row bottom strip
     (offset 2 cells right of the left edge), matching the diagonal
     "lifted" effect of the per-button shadows."""
-    var c = Canvas(20, 8)
+    var canvas = Canvas(20, 8)
     # Background that the shadow needs to dim.
-    c.fill(Rect(0, 0, 20, 8), String("·"), Attr(WHITE, BLUE))
+    canvas.fill(Rect(0, 0, 20, 8), String("·"), Attr(WHITE, BLUE))
     var dialog = Rect(3, 2, 13, 6)   # 10×4 dialog
-    paint_drop_shadow(c, dialog)
+    paint_drop_shadow(canvas, dialog)
     # Right strip: x in {13, 14}, y in [3, 6).
-    assert_equal(c.get(13, 3).attr.bg, PANE_BG)
-    assert_equal(c.get(14, 3).attr.bg, PANE_BG)
-    assert_equal(c.get(13, 5).attr.bg, PANE_BG)
-    assert_equal(c.get(14, 5).attr.bg, PANE_BG)
+    assert_equal(canvas.get(13, 3).attr.bg, PANE_BG)
+    assert_equal(canvas.get(14, 3).attr.bg, PANE_BG)
+    assert_equal(canvas.get(13, 5).attr.bg, PANE_BG)
+    assert_equal(canvas.get(14, 5).attr.bg, PANE_BG)
     # Glyph underneath the shadow survives.
-    assert_equal(c.get(13, 3).glyph, String("·"))
+    assert_equal(canvas.get(13, 3).glyph, String("·"))
     # Top-right corner of the dialog is *not* shadowed (shadow starts
     # one row down so the top edge looks "lit").
-    assert_equal(c.get(13, 2).attr.bg, BLUE)
+    assert_equal(canvas.get(13, 2).attr.bg, BLUE)
     # Bottom strip: x in [5, 15), y == 6.
-    assert_equal(c.get(5, 6).attr.bg, PANE_BG)
-    assert_equal(c.get(14, 6).attr.bg, PANE_BG)
+    assert_equal(canvas.get(5, 6).attr.bg, PANE_BG)
+    assert_equal(canvas.get(14, 6).attr.bg, PANE_BG)
     # The two cells immediately under the dialog's left edge are
     # *not* shadowed (offset 2) — keeps the bottom-left corner lit.
-    assert_equal(c.get(3, 6).attr.bg, BLUE)
-    assert_equal(c.get(4, 6).attr.bg, BLUE)
+    assert_equal(canvas.get(3, 6).attr.bg, BLUE)
+    assert_equal(canvas.get(4, 6).attr.bg, BLUE)
     # Cells inside the dialog rect are untouched by the shadow.
-    assert_equal(c.get(5, 3).attr.bg, BLUE)
+    assert_equal(canvas.get(5, 3).attr.bg, BLUE)
 
 
 def test_docked_panel_stack_layout_normal_split() raises:
@@ -1918,28 +1918,28 @@ def test_view_menu_checkmarks_follow_the_config_across_frames() raises:
     changes — but they still have to land on menus built after the first
     frame, and follow every later toggle."""
     var desktop = Desktop()
-    var c = Canvas(100, 30)
+    var canvas = Canvas(100, 30)
     desktop.config.line_numbers = True
-    desktop.paint(c, _SCREEN)
+    desktop.paint(canvas, _SCREEN)
     build_menus(desktop, native=False)
-    desktop.paint(c, _SCREEN)
+    desktop.paint(canvas, _SCREEN)
     assert_true(_item_checked(desktop, EDITOR_TOGGLE_LINE_NUMBERS))
     desktop.config.line_numbers = False
-    desktop.paint(c, _SCREEN)
+    desktop.paint(canvas, _SCREEN)
     assert_false(_item_checked(desktop, EDITOR_TOGGLE_LINE_NUMBERS))
     desktop.config.line_numbers = True
-    desktop.paint(c, _SCREEN)
+    desktop.paint(canvas, _SCREEN)
     assert_true(_item_checked(desktop, EDITOR_TOGGLE_LINE_NUMBERS))
 
 
 def test_status_bar_target_tabs_follow_the_targets() raises:
     var desktop = Desktop()
-    var c = Canvas(100, 30)
+    var canvas = Canvas(100, 30)
     var t = RunTarget()
     t.name = String("app")
     desktop.targets.targets.append(t^)
     desktop.targets.active = 0
-    desktop.paint(c, _SCREEN)
+    desktop.paint(canvas, _SCREEN)
     assert_equal(len(desktop.status_bar.tabs), 1)
     assert_equal(desktop.status_bar.tabs[0].label, String("app"))
     assert_equal(desktop.status_bar.active_tab, 0)
@@ -1948,7 +1948,7 @@ def test_status_bar_target_tabs_follow_the_targets() raises:
     t2.name = String("tests")
     desktop.targets.targets.append(t2^)
     desktop.targets.active = 1
-    desktop.paint(c, _SCREEN)
+    desktop.paint(canvas, _SCREEN)
     assert_equal(len(desktop.status_bar.tabs), 2)
     assert_equal(desktop.status_bar.tabs[0].label, String("server"))
     assert_equal(desktop.status_bar.tabs[1].label, String("tests"))
