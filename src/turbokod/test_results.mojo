@@ -435,15 +435,15 @@ struct TestResultsView(Copyable, Movable):
         the tests changed since ``version`` of run ``generation`` — all of
         them when the host has another run's. ``outcome`` is an
         ``OUTCOME_*`` (6 running); ``tone`` 0 neutral, 1 good, 2 bad."""
-        ref r = self.report
+        ref report = self.report
         var object = json_object()
-        object.put(String("generation"), json_int(r.generation))
-        object.put(String("version"), json_int(r.version))
-        object.put(String("count"), json_int(len(r.tests)))
-        var all = generation != r.generation
+        object.put(String("generation"), json_int(report.generation))
+        object.put(String("version"), json_int(report.version))
+        object.put(String("count"), json_int(len(report.tests)))
+        var all = generation != report.generation
         var rows = json_array()
-        for test_index in range(len(r.tests)):
-            ref t = r.tests[test_index]
+        for test_index in range(len(report.tests)):
+            ref t = report.tests[test_index]
             if not all and t.stamp <= version:
                 continue
             var row = json_array()
@@ -454,12 +454,12 @@ struct TestResultsView(Copyable, Movable):
         object.put(String("rows"), rows)
         object.put(String("selected"), json_int(self.selected))
         object.put(String("picked"), json_bool(self._picked))
-        object.put(String("reporting"), json_bool(r.reporting()))
-        object.put(String("total"), json_int(r.total))
-        object.put(String("done"), json_int(r.done()))
-        object.put(String("failed"), json_int(r.failed()))
+        object.put(String("reporting"), json_bool(report.reporting()))
+        object.put(String("total"), json_int(report.total))
+        object.put(String("done"), json_int(report.done()))
+        object.put(String("failed"), json_int(report.failed()))
         var counts = json_array()
-        for ref count in r.counts:
+        for ref count in report.counts:
             counts.append(json_int(count))
         object.put(String("counts"), counts)
         var st = self._status_line(self._running, self._exited, self._exit_code)
@@ -471,7 +471,7 @@ struct TestResultsView(Copyable, Movable):
             tone = 2
         object.put(String("tone"), json_int(tone))
         object.put(String("waiting"), json_str(
-            String("") if r.reporting()
+            String("") if report.reporting()
             else _waiting_message(self._running, self._started)
         ))
         return object^
@@ -675,38 +675,38 @@ struct TestResultsView(Copyable, Movable):
         self, mut canvas: Canvas, area: Rect, running: Bool, started: Bool,
     ):
         """The first row: ``45/120 [█████░░░░] ✓ 40  ✗ 3  ↷ 2``."""
-        ref r = self.report
+        ref report = self.report
         var x0 = area.a.x
         var y = area.a.y
         var right_edge = area.b.x
-        if not r.reporting():
+        if not report.reporting():
             var msg = _waiting_message(running, started)
             _ = canvas.put_text(
                 Point(x0 + 1, y), msg, Attr(LIGHT_GRAY, PANE_BG), max_x=right_edge,
             )
             return
         var segs = List[Tuple[String, Attr]]()
-        _count_seg(segs, OUTCOME_PASSED, r.count(OUTCOME_PASSED))
-        _count_seg(segs, OUTCOME_FAILED, r.count(OUTCOME_FAILED))
-        _count_seg(segs, OUTCOME_ERROR, r.count(OUTCOME_ERROR))
-        _count_seg(segs, OUTCOME_SKIPPED, r.count(OUTCOME_SKIPPED))
-        _count_seg(segs, OUTCOME_XFAILED, r.count(OUTCOME_XFAILED))
-        _count_seg(segs, OUTCOME_XPASSED, r.count(OUTCOME_XPASSED))
+        _count_seg(segs, OUTCOME_PASSED, report.count(OUTCOME_PASSED))
+        _count_seg(segs, OUTCOME_FAILED, report.count(OUTCOME_FAILED))
+        _count_seg(segs, OUTCOME_ERROR, report.count(OUTCOME_ERROR))
+        _count_seg(segs, OUTCOME_SKIPPED, report.count(OUTCOME_SKIPPED))
+        _count_seg(segs, OUTCOME_XFAILED, report.count(OUTCOME_XFAILED))
+        _count_seg(segs, OUTCOME_XPASSED, report.count(OUTCOME_XPASSED))
         var right_w = 0
         for ref segment in segs:
             right_w += display_columns(segment[0]) + 2
-        var done = r.done()
+        var done = report.done()
         var left = String(" ") + String(done)
-        if r.total >= 0:
-            left = left + String("/") + String(r.total)
+        if report.total >= 0:
+            left = left + String("/") + String(report.total)
         left = left + String(" ")
         var x = x0 + canvas.put_text(
             Point(x0, y), left, Attr(WHITE, PANE_BG, STYLE_BOLD), max_x=right_edge,
         )
         var bar_w = right_edge - x - right_w - 1
-        if r.total > 0 and bar_w >= 4:
-            var fill = min(done, r.total) * bar_w // r.total
-            var fg = LIGHT_RED if r.failed() > 0 else LIGHT_GREEN
+        if report.total > 0 and bar_w >= 4:
+            var fill = min(done, report.total) * bar_w // report.total
+            var fg = LIGHT_RED if report.failed() > 0 else LIGHT_GREEN
             for filled_cells in range(bar_w):
                 if filled_cells < fill:
                     canvas.set(x + filled_cells, y, Cell(String("█"), Attr(fg, PANE_BG)))
@@ -721,27 +721,27 @@ struct TestResultsView(Copyable, Movable):
         self, running: Bool, exited: Bool, exit_code: Int,
     ) -> Tuple[String, Attr]:
         """Row 1: the test in progress, or how the run ended."""
-        ref r = self.report
+        ref report = self.report
         if running:
-            if len(r.current.as_bytes()) > 0:
-                return (String("▸ ") + r.current, Attr(LIGHT_GRAY, PANE_BG))
-            if r.reporting():
+            if len(report.current.as_bytes()) > 0:
+                return (String("▸ ") + report.current, Attr(LIGHT_GRAY, PANE_BG))
+            if report.reporting():
                 return (String("Running…"), Attr(LIGHT_GRAY, PANE_BG))
             return (String(""), Attr(LIGHT_GRAY, PANE_BG))
-        if not exited or not r.reporting():
+        if not exited or not report.reporting():
             return (String(""), Attr(LIGHT_GRAY, PANE_BG))
-        if r.failed() == 0 and exit_code == 0:
+        if report.failed() == 0 and exit_code == 0:
             return (
-                String("All ") + String(r.done()) + String(" tests passed"),
+                String("All ") + String(report.done()) + String(" tests passed"),
                 Attr(LIGHT_GREEN, PANE_BG),
             )
-        if r.failed() == 0:
+        if report.failed() == 0:
             return (
                 String("Exited with ") + String(exit_code),
                 Attr(LIGHT_RED, PANE_BG),
             )
         return (
-            String(r.failed()) + String(" of ") + String(r.done())
+            String(report.failed()) + String(" of ") + String(report.done())
                 + String(" tests failed"),
             Attr(LIGHT_RED, PANE_BG),
         )

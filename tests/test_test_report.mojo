@@ -52,8 +52,8 @@ def _key_event(key: UInt32) -> Event:
     return Event.key_event(key, MOD_NONE)
 
 
-def _feed(mut r: TestReport, text: String):
-    r.feed(text.as_bytes())
+def _feed(mut report: TestReport, text: String):
+    report.feed(text.as_bytes())
 
 
 def _row(canvas: Canvas, y: Int) -> String:
@@ -65,18 +65,18 @@ def _row(canvas: Canvas, y: Int) -> String:
 
 
 def _sample_report() -> TestReport:
-    var r = TestReport()
-    _feed(r, String('{"event": "collected", "total": 4}\n'))
-    _feed(r, String('{"event": "start", "id": "t.py::a"}\n'))
-    _feed(r, String(
+    var report = TestReport()
+    _feed(report, String('{"event": "collected", "total": 4}\n'))
+    _feed(report, String('{"event": "start", "id": "t.py::a"}\n'))
+    _feed(report, String(
         '{"event": "result", "id": "t.py::a", "outcome": "passed"}\n'
     ))
-    _feed(r, String(
+    _feed(report, String(
         '{"event": "result", "id": "t.py::b", "outcome": "failed",'
         ' "file": "/p/t.py", "line": 7, "message": "assert 1 == 2",'
         ' "output": "  File \\"/p/t.py\\", line 9\\nE   boom\\n"}\n'
     ))
-    return r^
+    return report^
 
 
 # --- the reader -------------------------------------------------------------
@@ -109,41 +109,41 @@ def test_report_counts_outcomes_and_keeps_failures() raises:
 
 def test_report_waits_for_the_rest_of_a_line() raises:
     """A runner's write can land in two reads; half a line isn't an event."""
-    var r = TestReport()
-    _feed(r, String('{"event": "start", "id": "t.py::sl'))
-    assert_false(r.reporting())
-    _feed(r, String('ow"}\n{"event": "res'))
-    assert_equal(r.current, String("t.py::slow"))
-    assert_equal(r.tests[0].outcome, OUTCOME_RUNNING)
-    _feed(r, String('ult", "id": "t.py::slow", "outcome": "skipped"}\n'))
-    assert_equal(r.count(OUTCOME_SKIPPED), 1)
-    assert_equal(r.current, String(""))
+    var report = TestReport()
+    _feed(report, String('{"event": "start", "id": "t.py::sl'))
+    assert_false(report.reporting())
+    _feed(report, String('ow"}\n{"event": "res'))
+    assert_equal(report.current, String("t.py::slow"))
+    assert_equal(report.tests[0].outcome, OUTCOME_RUNNING)
+    _feed(report, String('ult", "id": "t.py::slow", "outcome": "skipped"}\n'))
+    assert_equal(report.count(OUTCOME_SKIPPED), 1)
+    assert_equal(report.current, String(""))
 
 
 def test_report_skips_lines_it_cannot_read() raises:
     """Garbage, non-objects and unknown events neither count nor wedge
     the reader."""
-    var r = TestReport()
-    _feed(r, String('not json\n[1, 2]\n{"event": "later-protocol"}\n'))
-    assert_false(r.reporting())
-    _feed(r, String(
+    var report = TestReport()
+    _feed(report, String('not json\n[1, 2]\n{"event": "later-protocol"}\n'))
+    assert_false(report.reporting())
+    _feed(report, String(
         '{"event": "result", "id": "x", "outcome": "error", "extra": 1}\n'
     ))
-    assert_equal(r.count(OUTCOME_ERROR), 1)
-    assert_equal(r.failed(), 1)
+    assert_equal(report.count(OUTCOME_ERROR), 1)
+    assert_equal(report.failed(), 1)
 
 
 def test_report_polls_what_the_file_gains() raises:
     var path = _temp_path(String("report.jsonl"))
     _ = write_file(path, String("stale\n"))
-    var r = TestReport()
-    r.reset(path)
+    var report = TestReport()
+    report.reset(path)
     # A fresh run starts from a clean file.
     assert_false(stat_file(path).ok)
-    assert_false(r.poll())
+    assert_false(report.poll())
     _ = write_file(path, String('{"event": "collected", "total": 3}\n{"ev'))
-    assert_true(r.poll())
-    assert_equal(r.total, 3)
+    assert_true(report.poll())
+    assert_equal(report.total, 3)
     _ = write_file(
         path,
         String(
@@ -151,9 +151,9 @@ def test_report_polls_what_the_file_gains() raises:
             '{"event": "start", "id": "q"}\n'
         ),
     )
-    assert_true(r.poll())
-    assert_equal(r.current, String("q"))
-    assert_false(r.poll())
+    assert_true(report.poll())
+    assert_equal(report.current, String("q"))
+    assert_false(report.poll())
     # Re-attaching reads the file again from its start, and keeps it.
     var again = TestReport()
     again.reset(path, fresh=False)
@@ -169,34 +169,34 @@ def test_report_adds_up_back_to_back_runs() raises:
     event after a ``finish`` starts the next run, whose total adds to the
     finished ones' and whose tests join the list. A run that never said
     its total counts the tests it finished."""
-    var r = TestReport()
-    _feed(r, String('{"event": "collected", "total": 2}\n'))
-    _feed(r, String('{"event": "result", "id": "a", "outcome": "passed"}\n'))
-    _feed(r, String('{"event": "result", "id": "b", "outcome": "passed"}\n'))
-    _feed(r, String('{"event": "finish", "exit_code": 0}\n'))
-    assert_true(r.finished)
-    assert_equal(r.total, 2)
+    var report = TestReport()
+    _feed(report, String('{"event": "collected", "total": 2}\n'))
+    _feed(report, String('{"event": "result", "id": "a", "outcome": "passed"}\n'))
+    _feed(report, String('{"event": "result", "id": "b", "outcome": "passed"}\n'))
+    _feed(report, String('{"event": "finish", "exit_code": 0}\n'))
+    assert_true(report.finished)
+    assert_equal(report.total, 2)
     # The next run begins: unfinished, its size not known yet.
-    _feed(r, String('{"event": "start", "id": "c"}\n'))
-    assert_false(r.finished)
-    assert_equal(r.total, -1)
-    assert_equal(r.progress_suffix(), String(" · 2"))
-    _feed(r, String('{"event": "collected", "total": 3}\n'))
-    assert_equal(r.total, 5)
-    _feed(r, String('{"event": "result", "id": "c", "outcome": "failed"}\n'))
-    _feed(r, String('{"event": "finish", "exit_code": 1}\n'))
-    assert_true(r.finished)
-    assert_equal(r.exit_code, 1)
-    assert_equal(len(r.tests), 3)
-    assert_equal(r.progress_suffix(), String(" · 3/5 · 1 failed"))
+    _feed(report, String('{"event": "start", "id": "c"}\n'))
+    assert_false(report.finished)
+    assert_equal(report.total, -1)
+    assert_equal(report.progress_suffix(), String(" · 2"))
+    _feed(report, String('{"event": "collected", "total": 3}\n'))
+    assert_equal(report.total, 5)
+    _feed(report, String('{"event": "result", "id": "c", "outcome": "failed"}\n'))
+    _feed(report, String('{"event": "finish", "exit_code": 1}\n'))
+    assert_true(report.finished)
+    assert_equal(report.exit_code, 1)
+    assert_equal(len(report.tests), 3)
+    assert_equal(report.progress_suffix(), String(" · 3/5 · 1 failed"))
     # A third run that never says its total; then a fourth that does. The
     # first failure's exit code stands.
-    _feed(r, String('{"event": "result", "id": "d", "outcome": "passed"}\n'))
-    _feed(r, String('{"event": "finish", "exit_code": 0}\n'))
-    _feed(r, String('{"event": "collected", "total": 1}\n'))
+    _feed(report, String('{"event": "result", "id": "d", "outcome": "passed"}\n'))
+    _feed(report, String('{"event": "finish", "exit_code": 0}\n'))
+    _feed(report, String('{"event": "collected", "total": 1}\n'))
     # 5 from the first two runs (their totals), 1 the third finished, 1.
-    assert_equal(r.total, 7)
-    assert_equal(r.exit_code, 1)
+    assert_equal(report.total, 7)
+    assert_equal(report.exit_code, 1)
 
 
 def test_one_run_report_starts_over_with_each_run() raises:
@@ -263,13 +263,13 @@ def test_clean_output_strips_escapes_and_wrap_keeps_codepoints() raises:
 def test_report_a_second_result_replaces_the_first() raises:
     """A rerun plugin reports a flaky test twice: it's one test, counted
     once, with the last outcome."""
-    var r = TestReport()
-    _feed(r, String('{"event": "result", "id": "f", "outcome": "failed"}\n'))
-    _feed(r, String('{"event": "result", "id": "f", "outcome": "passed"}\n'))
-    assert_equal(len(r.tests), 1)
-    assert_equal(r.done(), 1)
-    assert_equal(r.failed(), 0)
-    assert_equal(r.tests[0].outcome, OUTCOME_PASSED)
+    var report = TestReport()
+    _feed(report, String('{"event": "result", "id": "f", "outcome": "failed"}\n'))
+    _feed(report, String('{"event": "result", "id": "f", "outcome": "passed"}\n'))
+    assert_equal(len(report.tests), 1)
+    assert_equal(report.done(), 1)
+    assert_equal(report.failed(), 0)
+    assert_equal(report.tests[0].outcome, OUTCOME_PASSED)
 
 
 def _painted_view(w: Int, height: Int) raises -> Tuple[TestResultsView, Canvas]:
