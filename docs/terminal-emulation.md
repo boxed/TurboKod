@@ -28,7 +28,7 @@ the editor, all in `GridSelection` and so in every pty pane:
   50 ms whatever the frame rate — and the pane's tick scrolls and re-drags.
   It is tick-driven because a pointer held still sends no events. The drag
   has to keep reaching its pane for that, so `Desktop.handle_event` and
-  `handle_panels_event` give a pane with `sel_dragging` first dibs on motion
+  `handle_panels_event` give a pane with `selection_dragging` first dibs on motion
   and release, like a resize in flight.
 - **Click, scroll, Shift+click.** A press leaves an anchor (`_anchored`);
   `click(extend=True)` runs the selection from it to the Shift+click. In a

@@ -431,7 +431,7 @@ LSP status. Each menu struct has `native_items()`, the same rows its
 - `tk_desktop_popup_choose` answers it: the picked code, or 0 when it was
   dismissed. Either way it goes through the menu's own `_on_*_submit`
   handler, exactly like an in-grid pick or Esc.
-- Diagnostic quick fixes answer `DIAG_MENU_ACTION_FIX_BASE + i`. They can arrive
+- Diagnostic quick fixes answer `DIAGNOSTIC_MENU_ACTION_FIX_BASE + i`. They can arrive
   while the menu is open, and the host rebuilds the open `NSMenu` in place
   when the export changes.
 - The git gutter's hunk peek stays in-grid: it's an inline diff with a
