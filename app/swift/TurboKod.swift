@@ -7823,9 +7823,9 @@ final class LookCard: NSView {
         let win = NSRect(x: rect.minX + 6, y: rect.minY + 18, width: rect.width - 12, height: rect.height - 36)
         NSColor.white.setStroke()
         for inset in [CGFloat(0), 3] {
-            let p = NSBezierPath(rect: win.insetBy(dx: inset + 0.5, dy: inset + 0.5))
-            p.lineWidth = 1
-            p.stroke()
+            let path = NSBezierPath(rect: win.insetBy(dx: inset + 0.5, dy: inset + 0.5))
+            path.lineWidth = 1
+            path.stroke()
         }
         codeLines(win.insetBy(dx: 6, dy: 6), colors: [yellow, cyan, .white, cyan], step: 11, height: 4)
         // A gray dialog with its black drop shadow.
@@ -13447,16 +13447,16 @@ enum Platinum {
         let was = context?.shouldAntialias ?? true
         context?.shouldAntialias = false
         let cx = floor(r.midX), cy = floor(r.midY)
-        let p = NSBezierPath()
+        let path = NSBezierPath()
         if down {
-            p.move(to: NSPoint(x: cx - 4, y: cy - 2)); p.line(to: NSPoint(x: cx + 4, y: cy - 2))
-            p.line(to: NSPoint(x: cx, y: cy + 2))
+            path.move(to: NSPoint(x: cx - 4, y: cy - 2)); path.line(to: NSPoint(x: cx + 4, y: cy - 2))
+            path.line(to: NSPoint(x: cx, y: cy + 2))
         } else {
-            p.move(to: NSPoint(x: cx - 4, y: cy + 2)); p.line(to: NSPoint(x: cx + 4, y: cy + 2))
-            p.line(to: NSPoint(x: cx, y: cy - 2))
+            path.move(to: NSPoint(x: cx - 4, y: cy + 2)); path.line(to: NSPoint(x: cx + 4, y: cy + 2))
+            path.line(to: NSPoint(x: cx, y: cy - 2))
         }
-        p.close()
-        color.setFill(); p.fill()
+        path.close()
+        color.setFill(); path.fill()
         context?.shouldAntialias = was
     }
 
@@ -14314,20 +14314,20 @@ final class PIcon: PNode {
         let context = NSGraphicsContext.current
         context?.shouldAntialias = false
         let caution = (node["text"] as? String) == "caution"
-        let p = NSBezierPath()
+        let path = NSBezierPath()
         if caution {
-            p.move(to: NSPoint(x: 16, y: 1)); p.line(to: NSPoint(x: 31, y: 29))
-            p.line(to: NSPoint(x: 1, y: 29)); p.close()
+            path.move(to: NSPoint(x: 16, y: 1)); path.line(to: NSPoint(x: 31, y: 29))
+            path.line(to: NSPoint(x: 1, y: 29)); path.close()
             NSColor(srgbRed: 1, green: 0.8, blue: 0, alpha: 1).setFill()
         } else {
-            p.appendRoundedRect(NSRect(x: 1, y: 2, width: 30, height: 22), xRadius: 8, yRadius: 8)
-            p.move(to: NSPoint(x: 8, y: 22)); p.line(to: NSPoint(x: 6, y: 30)); p.line(to: NSPoint(x: 15, y: 23))
+            path.appendRoundedRect(NSRect(x: 1, y: 2, width: 30, height: 22), xRadius: 8, yRadius: 8)
+            path.move(to: NSPoint(x: 8, y: 22)); path.line(to: NSPoint(x: 6, y: 30)); path.line(to: NSPoint(x: 15, y: 23))
             NSColor.white.setFill()
         }
-        p.fill()
-        p.lineWidth = 1
+        path.fill()
+        path.lineWidth = 1
         NSColor.black.setStroke()
-        p.stroke()
+        path.stroke()
         Platinum.fill(NSRect(x: 15, y: caution ? 10 : 6, width: 2, height: 9), .black)
         Platinum.fill(NSRect(x: 15, y: caution ? 22 : 18, width: 2, height: 2), .black)
     }
