@@ -273,29 +273,29 @@ struct UINode(Copyable, Movable, Deinitable):
 
 
 def ui_dialog(var title: String, var cancel: String, var body: UINode) -> UINode:
-    var n = UINode(UI_DIALOG)
-    n.text = title^
-    n.key = cancel^
-    n.children.append(body^)
-    return n^
+    var node = UINode(UI_DIALOG)
+    node.text = title^
+    node.key = cancel^
+    node.children.append(body^)
+    return node^
 
 
 def ui_vstack(var children: List[UINode], spacing: Int = 1) -> UINode:
-    var n = UINode(UI_VSTACK)
-    n.children = children^
-    n.number = spacing
-    return n^
+    var node = UINode(UI_VSTACK)
+    node.children = children^
+    node.number = spacing
+    return node^
 
 
 def ui_hstack(
     var children: List[UINode], spacing: Int = 2, center: Bool = False,
 ) -> UINode:
-    var n = UINode(UI_HSTACK)
-    n.children = children^
-    n.number = spacing
+    var node = UINode(UI_HSTACK)
+    node.children = children^
+    node.number = spacing
     if center:
-        n.flags |= UI_CENTER
-    return n^
+        node.flags |= UI_CENTER
+    return node^
 
 
 def ui_buttons(var children: List[UINode]) -> UINode:
@@ -304,40 +304,40 @@ def ui_buttons(var children: List[UINode]) -> UINode:
 
 
 def ui_form(var rows: List[UINode], spacing: Int = 1) -> UINode:
-    var n = UINode(UI_FORM)
-    n.children = rows^
-    n.number = spacing
-    return n^
+    var node = UINode(UI_FORM)
+    node.children = rows^
+    node.number = spacing
+    return node^
 
 
 def ui_row(var label: String, var control: UINode) -> UINode:
-    var n = UINode(UI_ROW)
-    n.text = label^
-    n.children.append(control^)
-    return n^
+    var node = UINode(UI_ROW)
+    node.text = label^
+    node.children.append(control^)
+    return node^
 
 
 def ui_tabs(var key: String, selected: Int, var pages: List[UINode]) -> UINode:
-    var n = UINode(UI_TABS)
-    n.key = key^
-    n.number = selected
-    n.children = pages^
-    return n^
+    var node = UINode(UI_TABS)
+    node.key = key^
+    node.number = selected
+    node.children = pages^
+    return node^
 
 
 def ui_page(var label: String, var body: UINode) -> UINode:
-    var n = UINode(UI_VSTACK)
-    n.text = label^
-    n.children.append(body^)
-    n.number = 0
-    return n^
+    var node = UINode(UI_VSTACK)
+    node.text = label^
+    node.children.append(body^)
+    node.number = 0
+    return node^
 
 
 def ui_label(var text: String, flags: Int = 0) -> UINode:
-    var n = UINode(UI_LABEL)
-    n.text = text^
-    n.flags = flags
-    return n^
+    var node = UINode(UI_LABEL)
+    node.text = text^
+    node.flags = flags
+    return node^
 
 
 def ui_text(
@@ -345,14 +345,14 @@ def ui_text(
     var placeholder: String = String(""), enabled: Bool = True,
     width: Int = 0,
 ) -> UINode:
-    var n = UINode(UI_TEXT)
-    n.key = key^
-    n.value = value^
-    n.placeholder = placeholder^
-    n.number = width
+    var node = UINode(UI_TEXT)
+    node.key = key^
+    node.value = value^
+    node.placeholder = placeholder^
+    node.number = width
     if not enabled:
-        n.flags |= UI_DISABLED
-    return n^
+        node.flags |= UI_DISABLED
+    return node^
 
 
 def ui_path(
@@ -368,26 +368,26 @@ def ui_path(
 def ui_check(
     var key: String, var label: String, on: Bool, enabled: Bool = True,
 ) -> UINode:
-    var n = UINode(UI_CHECK)
-    n.key = key^
-    n.text = label^
-    n.number = 1 if on else 0
+    var node = UINode(UI_CHECK)
+    node.key = key^
+    node.text = label^
+    node.number = 1 if on else 0
     if not enabled:
-        n.flags |= UI_DISABLED
-    return n^
+        node.flags |= UI_DISABLED
+    return node^
 
 
 def ui_choice(
     var key: String, var options: List[String], selected: Int,
     enabled: Bool = True,
 ) -> UINode:
-    var n = UINode(UI_CHOICE)
-    n.key = key^
-    n.options = options^
-    n.number = selected
+    var node = UINode(UI_CHOICE)
+    node.key = key^
+    node.options = options^
+    node.number = selected
     if not enabled:
-        n.flags |= UI_DISABLED
-    return n^
+        node.flags |= UI_DISABLED
+    return node^
 
 
 def ui_table(
@@ -395,16 +395,16 @@ def ui_table(
     selected: Int, var activate: String = String(""), height: Int = 8,
     checkable: Bool = False,
 ) -> UINode:
-    var n = UINode(UI_TABLE)
-    n.key = key^
-    n.options = columns^
-    n.rows = rows^
-    n.number = selected
-    n.value = activate^
-    n.height = height
+    var node = UINode(UI_TABLE)
+    node.key = key^
+    node.options = columns^
+    node.rows = rows^
+    node.number = selected
+    node.value = activate^
+    node.height = height
     if checkable:
-        n.flags |= UI_CHECKABLE
-    return n^
+        node.flags |= UI_CHECKABLE
+    return node^
 
 
 def ui_list(
@@ -414,18 +414,18 @@ def ui_list(
 ) -> UINode:
     """See ``UI_LIST``. ``selected`` is the row index as text, or
     ``"<anchor>:<row>"`` for a ``UI_MULTI`` range."""
-    var n = UINode(UI_LIST)
-    n.key = key^
-    n.count = count
-    n.first = first
-    n.rows = rows^
-    n.text = selected^
-    n.number = ui_list_row(n.text)
-    n.value = activate^
-    n.height = height
-    n.flags = flags
-    n.spans = spans^
-    return n^
+    var node = UINode(UI_LIST)
+    node.key = key^
+    node.count = count
+    node.first = first
+    node.rows = rows^
+    node.text = selected^
+    node.number = ui_list_row(node.text)
+    node.value = activate^
+    node.height = height
+    node.flags = flags
+    node.spans = spans^
+    return node^
 
 
 def _selection_parts(selected: String) -> List[String]:
@@ -536,11 +536,11 @@ struct ListWindow(Copyable, Movable):
 
 
 def ui_button(var key: String, var label: String, flags: Int = 0) -> UINode:
-    var n = UINode(UI_BUTTON)
-    n.key = key^
-    n.text = label^
-    n.flags = flags
-    return n^
+    var node = UINode(UI_BUTTON)
+    node.key = key^
+    node.text = label^
+    node.flags = flags
+    return node^
 
 
 def ui_separator() -> UINode:
@@ -554,18 +554,18 @@ def ui_spacer() -> UINode:
 def ui_preview(
     var font: String, size: Int, var builtins: List[String], var version: String,
 ) -> UINode:
-    var n = UINode(UI_PREVIEW)
-    n.text = font^
-    n.number = size
-    n.options = builtins^
-    n.value = version^
-    return n^
+    var node = UINode(UI_PREVIEW)
+    node.text = font^
+    node.number = size
+    node.options = builtins^
+    node.value = version^
+    return node^
 
 
 def ui_dock_preview(var order: String) -> UINode:
-    var n = UINode(UI_DOCK_PREVIEW)
-    n.value = order^
-    return n^
+    var node = UINode(UI_DOCK_PREVIEW)
+    node.value = order^
+    return node^
 
 
 def ui_bool(value: String) -> Bool:

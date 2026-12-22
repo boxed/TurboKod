@@ -420,10 +420,10 @@ def test_settings_offers_the_code_a_size_in_the_turbo_vision_look() raises:
     assert_true(_has_key(settings._appearance_ui(), String("font_larger")))
 
 
-def _has_key(n: UINode, key: String) -> Bool:
-    if n.key == key:
+def _has_key(node: UINode, key: String) -> Bool:
+    if node.key == key:
         return True
-    for ref child in n.children:
+    for ref child in node.children:
         if _has_key(child, key):
             return True
     return False

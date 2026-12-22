@@ -115,29 +115,29 @@ struct _Placed(Copyable, Movable):
     var rect: Rect
 
 
-def _is_focusable(n: UINode) -> Bool:
-    if not n.enabled():
+def _is_focusable(node: UINode) -> Bool:
+    if not node.enabled():
         return False
-    if n.kind == UI_LIST:
-        return not n.has(UI_CODE)
-    return n.kind == UI_TEXT or n.kind == UI_CHECK or n.kind == UI_CHOICE \
-        or n.kind == UI_TABLE or n.kind == UI_BUTTON or n.kind == UI_TABS
+    if node.kind == UI_LIST:
+        return not node.has(UI_CODE)
+    return node.kind == UI_TEXT or node.kind == UI_CHECK or node.kind == UI_CHOICE \
+        or node.kind == UI_TABLE or node.kind == UI_BUTTON or node.kind == UI_TABS
 
 
-def _button_label(n: UINode) -> String:
-    return String(" ") + n.text + String(" ")
+def _button_label(node: UINode) -> String:
+    return String(" ") + node.text + String(" ")
 
 
-def _column_widths(n: UINode) -> List[Int]:
+def _column_widths(node: UINode) -> List[Int]:
     var widths = List[Int]()
-    for c in range(len(n.options)):
-        widths.append(display_columns(n.options[c]))
-    for r in range(len(n.rows)):
-        for c in range(len(n.rows[r])):
+    for c in range(len(node.options)):
+        widths.append(display_columns(node.options[c]))
+    for r in range(len(node.rows)):
+        for c in range(len(node.rows[r])):
             if c >= len(widths):
                 widths.append(0)
-            var width = display_columns(n.rows[r][c])
-            if n.has(UI_CHECKABLE) and c == 0:
+            var width = display_columns(node.rows[r][c])
+            if node.has(UI_CHECKABLE) and c == 0:
                 width = 3
             if width > widths[c]:
                 widths[c] = width
@@ -163,25 +163,25 @@ def _form_label(text: String) -> String:
     return text + String(":")
 
 
-def _measure(n: UINode) -> Tuple[Int, Int]:
-    var k = n.kind
+def _measure(node: UINode) -> Tuple[Int, Int]:
+    var k = node.kind
     if k == UI_LABEL:
-        return (display_columns(n.text), 1)
+        return (display_columns(node.text), 1)
     if k == UI_TEXT:
-        var w = n.number + 2 if n.number > 0 \
-            else max(_TEXT_MIN_W, display_columns(n.value) + 2)
-        if n.has(UI_BROWSE):
-            return (w + _LABEL_GAP + _measure(_browse_button(n))[0], 2)
+        var w = node.number + 2 if node.number > 0 \
+            else max(_TEXT_MIN_W, display_columns(node.value) + 2)
+        if node.has(UI_BROWSE):
+            return (w + _LABEL_GAP + _measure(_browse_button(node))[0], 2)
         return (w, 1)
     if k == UI_CHECK:
-        return (display_columns(n.text) + 6, 1)
+        return (display_columns(node.text) + 6, 1)
     if k == UI_CHOICE:
         var w = _CHOICE_MIN_W
-        for ref option in n.options:
+        for ref option in node.options:
             w = max(w, display_columns(option) + 4)
         return (w, 1)
     if k == UI_BUTTON:
-        return (ShadowButton(_button_label(n), 0, 0).total_width(), 2)
+        return (ShadowButton(_button_label(node), 0, 0).total_width(), 2)
     if k == UI_SEPARATOR:
         return (1, 1)
     if k == UI_SPACER:
@@ -191,47 +191,47 @@ def _measure(n: UINode) -> Tuple[Int, Int]:
     if k == UI_DOCK_PREVIEW:
         return (28, 10)
     if k == UI_LIST:
-        return (60, max(n.height, 3))
+        return (60, max(node.height, 3))
     if k == UI_TABLE:
-        var widths = _column_widths(n)
+        var widths = _column_widths(node)
         var w = 2
         for width_index in range(len(widths)):
             w += widths[width_index] + (2 if width_index > 0 else 0)
-        return (max(_TABLE_MIN_W, min(w, 90)), max(n.height, 3) + 1)
+        return (max(_TABLE_MIN_W, min(w, 90)), max(node.height, 3) + 1)
     if k == UI_ROW:
-        var c = _measure(n.children[0])
-        return (display_columns(_form_label(n.text)) + _LABEL_GAP + c[0], c[1])
+        var c = _measure(node.children[0])
+        return (display_columns(_form_label(node.text)) + _LABEL_GAP + c[0], c[1])
     if k == UI_FORM:
         var label_w = 0
         var control_w = 0
         var h = 0
-        for child_index in range(len(n.children)):
-            label_w = max(label_w, display_columns(_form_label(n.children[child_index].text)))
-            var c = _measure(n.children[child_index].children[0])
+        for child_index in range(len(node.children)):
+            label_w = max(label_w, display_columns(_form_label(node.children[child_index].text)))
+            var c = _measure(node.children[child_index].children[0])
             control_w = max(control_w, c[0])
-            h += c[1] + _form_gap(n, child_index)
+            h += c[1] + _form_gap(node, child_index)
         return (label_w + _LABEL_GAP + control_w, h)
     if k == UI_VSTACK:
         var w = 0
         var h = 0
         var shown = 0
-        for ref child in n.children:
+        for ref child in node.children:
             var c = _measure(child)
             w = max(w, c[0])
             if _takes_no_room(child):
                 continue
             if shown > 0:
-                h += n.number
+                h += node.number
             h += c[1]
             shown += 1
         return (w, h)
     if k == UI_HSTACK:
         var w = 0
         var h = 0
-        for child_index in range(len(n.children)):
-            var c = _measure(n.children[child_index])
+        for child_index in range(len(node.children)):
+            var c = _measure(node.children[child_index])
             if child_index > 0:
-                w += n.number
+                w += node.number
             w += c[0]
             h = max(h, c[1])
         return (w, h)
@@ -239,16 +239,16 @@ def _measure(n: UINode) -> Tuple[Int, Int]:
         var header = 0
         var w = 0
         var h = 0
-        for ref child in n.children:
+        for ref child in node.children:
             header += display_columns(child.text) + 3
             var c = _measure(child)
             w = max(w, c[0])
             h = max(h, c[1])
         return (max(header, w), h + 2)
     if k == UI_DIALOG:
-        var c = _measure(n.children[0])
-        var w = max(c[0], display_columns(n.text) + 8)
-        return (w + 2 * (_MARGIN_X + 1), c[1] + 2 + _MARGIN_Y + _bottom_margin(n))
+        var c = _measure(node.children[0])
+        var w = max(c[0], display_columns(node.text) + 8)
+        return (w + 2 * (_MARGIN_X + 1), c[1] + 2 + _MARGIN_Y + _bottom_margin(node))
     return (0, 0)
 
 
@@ -264,28 +264,28 @@ def grid_dialog_size(root: UINode, screen: Rect) -> Tuple[Int, Int]:
     return (max(w, 10), max(height, 5))
 
 
-def _takes_no_room(n: UINode) -> Bool:
+def _takes_no_room(node: UINode) -> Bool:
     """A stack child with no height and no gap around it: a spacer (it gets
     spare height instead), or a label with nothing to say right now — a
     status line, say, which is always in the tree so the native projectors
     see the same shape (and keep their views and focus) as it comes and
     goes."""
-    return n.kind == UI_SPACER or (n.kind == UI_LABEL and len(n.text.as_bytes()) == 0)
+    return node.kind == UI_SPACER or (node.kind == UI_LABEL and len(node.text.as_bytes()) == 0)
 
 
-def _ends_with_buttons(n: UINode) -> Bool:
-    """True when the bottom row of ``n`` is a row of buttons."""
-    if n.kind == UI_BUTTON:
+def _ends_with_buttons(node: UINode) -> Bool:
+    """True when the bottom row of ``node`` is a row of buttons."""
+    if node.kind == UI_BUTTON:
         return True
-    if n.kind == UI_HSTACK:
-        for ref child in n.children:
+    if node.kind == UI_HSTACK:
+        for ref child in node.children:
             if _ends_with_buttons(child):
                 return True
         return False
-    if n.kind == UI_VSTACK or n.kind == UI_DIALOG:
-        for child_index in range(len(n.children) - 1, -1, -1):
-            if n.children[child_index].kind != UI_SPACER:
-                return _ends_with_buttons(n.children[child_index])
+    if node.kind == UI_VSTACK or node.kind == UI_DIALOG:
+        for child_index in range(len(node.children) - 1, -1, -1):
+            if node.children[child_index].kind != UI_SPACER:
+                return _ends_with_buttons(node.children[child_index])
     return False
 
 
@@ -298,10 +298,10 @@ def _bottom_margin(dialog: UINode) -> Int:
     return _MARGIN_Y
 
 
-def _browse_button(n: UINode) -> UINode:
+def _browse_button(node: UINode) -> UINode:
     """The Browse button a path field (``UI_BROWSE``) is drawn with."""
-    var b = ui_button(String(_BROWSE_PREFIX) + n.key, String("Browse"))
-    if not n.enabled():
+    var b = ui_button(String(_BROWSE_PREFIX) + node.key, String("Browse"))
+    if not node.enabled():
         b.flags |= UI_DISABLED
     return b^
 
@@ -318,41 +318,41 @@ def _browse_seed(path: String) -> String:
     return String(StringSpan(unsafe_from_utf8=bytes[:offset]))
 
 
-def _form_gap(n: UINode, i: Int) -> Int:
+def _form_gap(node: UINode, i: Int) -> Int:
     """Blank rows above form row ``i``: the form's spacing, except inside a
     cluster of checkboxes that label themselves (no form label), which stay
     together like a Turbo Vision check-box group."""
     if i == 0:
         return 0
-    ref a = n.children[i - 1]
-    ref b = n.children[i]
+    ref a = node.children[i - 1]
+    ref b = node.children[i]
     if len(a.text.as_bytes()) == 0 and len(b.text.as_bytes()) == 0 \
             and a.children[0].kind == UI_CHECK and b.children[0].kind == UI_CHECK:
         return 0
     # A Browse button's shadow row already separates it from the next row.
     if a.children[0].kind == UI_TEXT and a.children[0].has(UI_BROWSE):
-        return max(0, n.number - 1)
-    return n.number
+        return max(0, node.number - 1)
+    return node.number
 
 
-def _stretches(n: UINode) -> Bool:
+def _stretches(node: UINode) -> Bool:
     """Takes spare width in a row (fields and tables), versus keeping its
     natural width (labels, checkboxes, choices, buttons)."""
-    return (n.kind == UI_TEXT and n.number == 0) or n.kind == UI_TABLE \
-        or n.kind == UI_LIST \
-        or n.kind == UI_SEPARATOR \
-        or n.kind == UI_FORM or n.kind == UI_VSTACK or n.kind == UI_TABS \
-        or n.kind == UI_PREVIEW
+    return (node.kind == UI_TEXT and node.number == 0) or node.kind == UI_TABLE \
+        or node.kind == UI_LIST \
+        or node.kind == UI_SEPARATOR \
+        or node.kind == UI_FORM or node.kind == UI_VSTACK or node.kind == UI_TABS \
+        or node.kind == UI_PREVIEW
 
 
-def _arrange(n: UINode, r: Rect, mut out: List[_Placed]):
-    var k = n.kind
+def _arrange(node: UINode, r: Rect, mut out: List[_Placed]):
+    var k = node.kind
     if k == UI_VSTACK:
         var heights = List[Int]()
         var used = 0
         var spacers = 0
         var shown = 0
-        for ref child in n.children:
+        for ref child in node.children:
             var c = _measure(child)
             heights.append(c[1])
             if child.kind == UI_SPACER:
@@ -361,7 +361,7 @@ def _arrange(n: UINode, r: Rect, mut out: List[_Placed]):
             if _takes_no_room(child):
                 continue
             if shown > 0:
-                used += n.number
+                used += node.number
             used += c[1]
             shown += 1
         var spare = r.height() - used
@@ -369,75 +369,75 @@ def _arrange(n: UINode, r: Rect, mut out: List[_Placed]):
         # that can show more rows) — which is also what gives rows back
         # when the screen is too short for the whole dialog.
         if spacers == 0 or spare < 0:
-            for child_index in range(len(n.children) - 1, -1, -1):
-                if n.children[child_index].kind == UI_TABLE or (
-                    n.children[child_index].kind == UI_TABS
-                ) or n.children[child_index].kind == UI_LIST:
+            for child_index in range(len(node.children) - 1, -1, -1):
+                if node.children[child_index].kind == UI_TABLE or (
+                    node.children[child_index].kind == UI_TABS
+                ) or node.children[child_index].kind == UI_LIST:
                     var h = max(heights[child_index] + spare, 2)
                     spare -= h - heights[child_index]
                     heights[child_index] = h
                     break
         # Still too short: close up the gaps between children.
-        var gap = n.number
+        var gap = node.number
         if spare < 0 and shown > 1:
             spare += (shown - 1) * gap
             gap = 0
         spare = max(spare, 0)
         var y = r.a.y
         shown = 0
-        for child_index in range(len(n.children)):
+        for child_index in range(len(node.children)):
             var h = heights[child_index]
-            if n.children[child_index].kind == UI_SPACER:
+            if node.children[child_index].kind == UI_SPACER:
                 h = spare // spacers if spacers > 0 else 0
-            elif _takes_no_room(n.children[child_index]):
+            elif _takes_no_room(node.children[child_index]):
                 h = 0
             elif shown > 0:
                 y += gap
-            if not _takes_no_room(n.children[child_index]):
+            if not _takes_no_room(node.children[child_index]):
                 shown += 1
-            _arrange(n.children[child_index], Rect(r.a.x, y, r.b.x, min(y + h, r.b.y)), out)
+            _arrange(node.children[child_index], Rect(r.a.x, y, r.b.x, min(y + h, r.b.y)), out)
             y += h
         return
     if k == UI_HSTACK:
         var widths = List[Int]()
         var used = 0
         var stretchers = 0
-        for child_index in range(len(n.children)):
-            var c = _measure(n.children[child_index])
+        for child_index in range(len(node.children)):
+            var c = _measure(node.children[child_index])
             widths.append(c[0])
-            used += c[0] + (n.number if child_index > 0 else 0)
-            if _stretches(n.children[child_index]):
+            used += c[0] + (node.number if child_index > 0 else 0)
+            if _stretches(node.children[child_index]):
                 stretchers += 1
         var spare = max(0, r.width() - used)
         var x = r.a.x
         if stretchers > 0:
             var share = spare // stretchers
-            for child_index in range(len(n.children)):
-                if _stretches(n.children[child_index]):
+            for child_index in range(len(node.children)):
+                if _stretches(node.children[child_index]):
                     widths[child_index] += share
-        elif n.has(UI_CENTER):
+        elif node.has(UI_CENTER):
             x += spare // 2
-        for child_index in range(len(n.children)):
+        for child_index in range(len(node.children)):
             if child_index > 0:
-                x += n.number
-            var c = _measure(n.children[child_index])
+                x += node.number
+            var c = _measure(node.children[child_index])
             _arrange(
-                n.children[child_index], Rect(x, r.a.y, min(x + widths[child_index], r.b.x), r.a.y + c[1]),
+                node.children[child_index], Rect(x, r.a.y, min(x + widths[child_index], r.b.x), r.a.y + c[1]),
                 out,
             )
             x += widths[child_index]
         return
     if k == UI_FORM:
         var label_w = 0
-        for ref child in n.children:
+        for ref child in node.children:
             label_w = max(label_w, display_columns(_form_label(child.text)))
         # The gaps between rows go first when the screen is short.
-        var spaced = _measure(n)[1] <= r.height()
+        var spaced = _measure(node)[1] <= r.height()
         var y = r.a.y
-        for child_index in range(len(n.children)):
+        for child_index in range(len(node.children)):
             if spaced:
-                y += _form_gap(n, child_index)
-            ref row = n.children[child_index]
+                y += _form_gap(node, child_index)
+            ref row = node.children[child_index]
             var c = _measure(row.children[0])
             # Right-aligned label, controls sharing one left edge.
             var lab = UINode(UI_LABEL)
@@ -453,34 +453,34 @@ def _arrange(n: UINode, r: Rect, mut out: List[_Placed]):
         return
     if k == UI_ROW:
         var f = UINode(UI_FORM)
-        f.children.append(n.copy())
+        f.children.append(node.copy())
         _arrange(f, r, out)
         return
     if k == UI_TABS:
-        out.append(_Placed(n.copy(), Rect(r.a.x, r.a.y, r.b.x, r.a.y + 1)))
-        var sel = n.number
-        if sel >= 0 and sel < len(n.children):
-            _arrange(n.children[sel], Rect(r.a.x, r.a.y + 2, r.b.x, r.b.y), out)
+        out.append(_Placed(node.copy(), Rect(r.a.x, r.a.y, r.b.x, r.a.y + 1)))
+        var sel = node.number
+        if sel >= 0 and sel < len(node.children):
+            _arrange(node.children[sel], Rect(r.a.x, r.a.y + 2, r.b.x, r.b.y), out)
         return
     if k == UI_DIALOG:
-        _arrange(n.children[0], r, out)
+        _arrange(node.children[0], r, out)
         return
     if k == UI_SPACER:
         return
-    if k == UI_TEXT and n.has(UI_BROWSE):
-        var b = _browse_button(n)
+    if k == UI_TEXT and node.has(UI_BROWSE):
+        var b = _browse_button(node)
         var bw = _measure(b)[0]
         var fw = max(1, r.width() - bw - _LABEL_GAP)
-        out.append(_Placed(n.copy(), Rect(r.a.x, r.a.y, r.a.x + fw, r.a.y + 1)))
+        out.append(_Placed(node.copy(), Rect(r.a.x, r.a.y, r.a.x + fw, r.a.y + 1)))
         var bx = r.a.x + fw + _LABEL_GAP
         out.append(_Placed(b^, Rect(bx, r.a.y, bx + bw, r.a.y + 2)))
         return
     # Leaves keep their natural size unless they stretch.
-    var m = _measure(n)
-    var w = r.width() if _stretches(n) else min(m[0], r.width())
-    var height = r.height() if n.kind == UI_TABLE or n.kind == UI_LIST \
+    var m = _measure(node)
+    var w = r.width() if _stretches(node) else min(m[0], r.width())
+    var height = r.height() if node.kind == UI_TABLE or node.kind == UI_LIST \
         else min(m[1], r.height())
-    out.append(_Placed(n.copy(), Rect(r.a.x, r.a.y, r.a.x + w, r.a.y + height)))
+    out.append(_Placed(node.copy(), Rect(r.a.x, r.a.y, r.a.x + w, r.a.y + height)))
 
 
 struct GridForm(Movable):
@@ -564,92 +564,92 @@ struct GridForm(Movable):
 
     # --- widget state, keyed by node key ------------------------------
 
-    def _field(mut self, n: UINode) -> Int:
+    def _field(mut self, node: UINode) -> Int:
         for field_key_index in range(len(self._field_keys)):
-            if self._field_keys[field_key_index] == n.key:
+            if self._field_keys[field_key_index] == node.key:
                 # The dialog's value wins unless the user is editing it
                 # here (then this field *is* the source of the edits).
-                if self._fields[field_key_index].text != n.value and n.key != self.focus_key:
-                    self._fields[field_key_index].set_text(n.value)
+                if self._fields[field_key_index].text != node.value and node.key != self.focus_key:
+                    self._fields[field_key_index].set_text(node.value)
                 return field_key_index
         var f = TextField()
-        f.set_text(n.value)
-        self._field_keys.append(n.key)
+        f.set_text(node.value)
+        self._field_keys.append(node.key)
         self._fields.append(f^)
         return len(self._fields) - 1
 
-    def _drop(mut self, n: UINode) -> Int:
+    def _drop(mut self, node: UINode) -> Int:
         for drop_key_index in range(len(self._drop_keys)):
-            if self._drop_keys[drop_key_index] == n.key:
-                if self._drops[drop_key_index].options != n.options:
-                    self._drops[drop_key_index] = Dropdown(n.options.copy(), n.number)
+            if self._drop_keys[drop_key_index] == node.key:
+                if self._drops[drop_key_index].options != node.options:
+                    self._drops[drop_key_index] = Dropdown(node.options.copy(), node.number)
                 elif not self._drops[drop_key_index].is_open:
-                    self._drops[drop_key_index].index = n.number
+                    self._drops[drop_key_index].index = node.number
                 return drop_key_index
-        self._drop_keys.append(n.key)
-        self._drops.append(Dropdown(n.options.copy(), n.number))
+        self._drop_keys.append(node.key)
+        self._drops.append(Dropdown(node.options.copy(), node.number))
         return len(self._drops) - 1
 
-    def _table_list(mut self, n: UINode) -> Int:
+    def _table_list(mut self, node: UINode) -> Int:
         for list_key_index in range(len(self._list_keys)):
-            if self._list_keys[list_key_index] == n.key:
-                if self._lists[list_key_index].selected != n.number:
-                    self._lists[list_key_index].set_selected(n.number)
+            if self._list_keys[list_key_index] == node.key:
+                if self._lists[list_key_index].selected != node.number:
+                    self._lists[list_key_index].set_selected(node.number)
                 return list_key_index
         var lb = ListBox(False)
-        lb.set_selected(n.number)
-        self._list_keys.append(n.key)
+        lb.set_selected(node.number)
+        self._list_keys.append(node.key)
         self._lists.append(lb^)
         # Parallel to ``_lists`` (a table has no mark, but a code view
         # after it indexes by the same slot).
         self._list_marks.append(-1)
         return len(self._lists) - 1
 
-    def _vlist(mut self, n: UINode) -> Int:
+    def _vlist(mut self, node: UINode) -> Int:
         """A ``UI_LIST``'s ``ListBox``: its scroll and its selection,
         synced from the dialog's (a code view has none)."""
-        var code = n.has(UI_CODE)
+        var code = node.has(UI_CODE)
         for list_key_index in range(len(self._list_keys)):
-            if self._list_keys[list_key_index] == n.key:
-                if not code and self._selection_of(n, list_key_index) != n.text:
-                    self._select(list_key_index, n)
+            if self._list_keys[list_key_index] == node.key:
+                if not code and self._selection_of(node, list_key_index) != node.text:
+                    self._select(list_key_index, node)
                 return list_key_index
-        var lb = ListBox(n.has(UI_MULTI))
-        self._list_keys.append(n.key)
+        var lb = ListBox(node.has(UI_MULTI))
+        self._list_keys.append(node.key)
         self._lists.append(lb^)
         self._list_marks.append(-1)
         var list_index = len(self._lists) - 1
         if code:
             self._lists[list_index].set_selected(-1)
         else:
-            self._select(list_index, n)
+            self._select(list_index, node)
         return list_index
 
-    def _selection_of(self, n: UINode, i: Int) -> String:
+    def _selection_of(self, node: UINode, i: Int) -> String:
         """List ``i``'s selection as its value (``ui_list_selection``)."""
         ref lb = self._lists[i]
-        if not n.has(UI_MULTI):
+        if not node.has(UI_MULTI):
             return String(lb.selected)
         return ui_list_selection(lb.anchor(), lb.selected, lb.selected_indices())
 
-    def _select(mut self, i: Int, n: UINode):
-        var row = n.number
-        var anchor = ui_list_anchor(n.text)
+    def _select(mut self, i: Int, node: UINode):
+        var row = node.number
+        var anchor = ui_list_anchor(node.text)
         if not self._lists[i].multi:
             self._lists[i].set_selected(row)
             return
-        self._lists[i].set_selection(ui_list_selected(n.text), row, anchor, n.count)
+        self._lists[i].set_selection(ui_list_selected(node.text), row, anchor, node.count)
 
-    def _button(mut self, n: UINode, r: Rect) -> Int:
+    def _button(mut self, node: UINode, r: Rect) -> Int:
         for button_key_index in range(len(self._button_keys)):
-            if self._button_keys[button_key_index] == n.key:
-                if self._buttons[button_key_index].label != _button_label(n):
-                    self._buttons[button_key_index] = ShadowButton(_button_label(n), 0, 0)
+            if self._button_keys[button_key_index] == node.key:
+                if self._buttons[button_key_index].label != _button_label(node):
+                    self._buttons[button_key_index] = ShadowButton(_button_label(node), 0, 0)
                 self._buttons[button_key_index].move_to(r.a.x, r.a.y)
                 return button_key_index
-        var b = ShadowButton(_button_label(n), 0, 0)
+        var b = ShadowButton(_button_label(node), 0, 0)
         b.move_to(r.a.x, r.a.y)
-        self._button_keys.append(n.key)
+        self._button_keys.append(node.key)
         self._buttons.append(b^)
         return len(self._buttons) - 1
 
@@ -826,93 +826,93 @@ struct GridForm(Movable):
         if self._file_dialog.active:
             self._file_dialog.paint(canvas, screen)
 
-    def _paint_table(mut self, mut canvas: Canvas, n: UINode, r: Rect, focused: Bool):
-        var widths = _column_widths(n)
+    def _paint_table(mut self, mut canvas: Canvas, node: UINode, r: Rect, focused: Bool):
+        var widths = _column_widths(node)
         var painter = Painter(r)
         # Header row.
         var x = r.a.x + 1
-        for c in range(len(n.options)):
+        for c in range(len(node.options)):
             var w = widths[c] if c < len(widths) else 0
             _ = painter.put_text(
                 canvas, Point(x, r.a.y),
-                _fit(n.options[c], w) if c + 1 < len(n.options) else n.options[c],
+                _fit(node.options[c], w) if c + 1 < len(node.options) else node.options[c],
                 Attr(DARK_GRAY, LIGHT_GRAY),
             )
             x += (widths[c] if c < len(widths) else 0) + 2
         var body = Rect(r.a.x, r.a.y + 1, r.b.x, r.b.y)
-        var li = self._table_list(n)
+        var li = self._table_list(node)
         # Labels for the visible rows only, from the scroll offset.
-        var first = self._lists[li].prepare(body, len(n.rows))
+        var first = self._lists[li].prepare(body, len(node.rows))
         var labels = List[String]()
-        for row_index in range(first, min(first + body.height(), len(n.rows))):
+        for row_index in range(first, min(first + body.height(), len(node.rows))):
             var line = String("")
-            for c in range(len(n.rows[row_index])):
-                var cell = n.rows[row_index][c]
-                if n.has(UI_CHECKABLE) and c == 0:
+            for c in range(len(node.rows[row_index])):
+                var cell = node.rows[row_index][c]
+                if node.has(UI_CHECKABLE) and c == 0:
                     cell = String("[x]") if cell == String("1") else String("[ ]")
                 var w = widths[c] if c < len(widths) else 0
-                if c + 1 < len(n.rows[row_index]):
+                if c + 1 < len(node.rows[row_index]):
                     cell = _fit(cell, w)
                 line += cell
-                if c + 1 < len(n.rows[row_index]):
+                if c + 1 < len(node.rows[row_index]):
                     line += String(" ") * (max(0, w - display_columns(cell)) + 2)
             labels.append(line^)
         self._lists[li].paint_rows(canvas, body, labels, focused, Attr(BLACK, CYAN))
 
-    def _paint_list(mut self, mut canvas: Canvas, n: UINode, r: Rect, focused: Bool):
-        var li = self._vlist(n)
-        var code = n.has(UI_CODE)
+    def _paint_list(mut self, mut canvas: Canvas, node: UINode, r: Rect, focused: Bool):
+        var li = self._vlist(node)
+        var code = node.has(UI_CODE)
         var body_attr = Attr(SYN_IDENT, EDITOR_BG) if code else (
             Attr(PANE_FG, PANE_BG) if self.embedded else Attr(BLACK, CYAN)
         )
-        if code and n.number != self._list_marks[li]:
+        if code and node.number != self._list_marks[li]:
             # A new line to show: put it at the golden-ratio line.
-            self._list_marks[li] = n.number
-            self._lists[li].scroll_to(n.number - r.height() * 38 // 100)
-        var first = self._lists[li].prepare(r, n.count)
+            self._list_marks[li] = node.number
+            self._lists[li].scroll_to(node.number - r.height() * 38 // 100)
+        var first = self._lists[li].prepare(r, node.count)
         # The primary text's column: as wide as the widest in the window,
         # but leaving room for the detail.
         var w0 = 0
         if not code:
-            for ref row in n.rows:
+            for ref row in node.rows:
                 if len(row) > 0:
                     w0 = max(w0, display_columns(row[0]))
             w0 = min(w0, max(r.width() // 2, 20))
         var labels = List[String]()
-        var end = min(first + r.height(), n.count)
+        var end = min(first + r.height(), node.count)
         for row in range(first, end):
-            var j = row - n.first
-            if j < 0 or j >= len(n.rows):
+            var j = row - node.first
+            if j < 0 or j >= len(node.rows):
                 labels.append(String(""))
                 continue
-            labels.append(_list_label(n.rows[j], w0, code))
+            labels.append(_list_label(node.rows[j], w0, code))
         self._lists[li].paint_rows(canvas, r, labels, focused, body_attr)
         # Recolor on top: the marked line, the details, the spans.
         var clip = r
-        if ScrollBarArea.overflows(r, n.count):
+        if ScrollBarArea.overflows(r, node.count):
             clip = Rect(r.a.x, r.a.y, r.b.x - canvas.scroll_bar_cells, r.b.y)
         var painter = Painter(clip)
         for label_index in range(first, end):
-            var j = label_index - n.first
-            if j < 0 or j >= len(n.rows):
+            var j = label_index - node.first
+            if j < 0 or j >= len(node.rows):
                 continue
             var y = r.a.y + (label_index - first)
             var sel = not code and self._lists[li].is_selected(label_index)
             var row_attr = body_attr
             if sel:
                 row_attr = Attr(WHITE, BLUE) if focused else Attr(BLACK, GREEN)
-            elif code and label_index == n.number:
+            elif code and label_index == node.number:
                 row_attr = Attr(BLACK, CYAN)
                 painter.fill(canvas, Rect(r.a.x, y, r.b.x, y + 1), String(" "), row_attr)
                 _ = painter.put_text(canvas, Point(r.a.x + 1, y), labels[label_index - first], row_attr)
-            ref cells = n.rows[j]
+            ref cells = node.rows[j]
             if not code and len(cells) > 1 and not sel:
                 _ = painter.put_text(
                     canvas, Point(r.a.x + 1 + w0 + 2, y), cells[1],
                     Attr(DARK_GRAY, body_attr.bg),
                 )
-            for s in range(len(n.spans)):
-                ref sp = n.spans[s]
+            for s in range(len(node.spans)):
+                ref sp = node.spans[s]
                 if sp.row != label_index or sp.col >= len(cells) or sp.col > 1:
                     continue
                 var text = cells[sp.col]
@@ -944,23 +944,23 @@ struct GridForm(Movable):
                     piece = truncate_to_columns(piece, max(0, cell_x + w0 - x))
                 _ = painter.put_text(canvas, Point(x, y), piece, attr)
 
-    def _list_nav(mut self, n: UINode, event: Event, page: Int, mut out: List[UIEvent]):
-        """Up / Down / Page / Home / End on list ``n``: report the new
+    def _list_nav(mut self, node: UINode, event: Event, page: Int, mut out: List[UIEvent]):
+        """Up / Down / Page / Home / End on list ``node``: report the new
         selection (with Shift on a ``UI_MULTI`` list, the range)."""
-        var li = self._vlist(n)
-        var before = self._selection_of(n, li)
+        var li = self._vlist(node)
+        var before = self._selection_of(node, li)
         var ev = event
-        if not n.has(UI_MULTI):
+        if not node.has(UI_MULTI):
             ev.mods = ev.mods & ~MOD_SHIFT
-        _ = self._lists[li].handle_nav_key(ev, n.count, page)
-        self._report_selection(n, li, before, out)
+        _ = self._lists[li].handle_nav_key(ev, node.count, page)
+        self._report_selection(node, li, before, out)
 
     def _report_selection(
-        self, n: UINode, li: Int, before: String, mut out: List[UIEvent],
+        self, node: UINode, li: Int, before: String, mut out: List[UIEvent],
     ):
-        var now = self._selection_of(n, li)
+        var now = self._selection_of(node, li)
         if now != before:
-            out.append(ui_set(n.key, now))
+            out.append(ui_set(node.key, now))
 
     def _nav_list_index(self) -> Int:
         """The placed list a ``UI_NAV`` field drives: the first one that
@@ -971,25 +971,25 @@ struct GridForm(Movable):
                 return placed_node_index
         return -1
 
-    def _tab_spans(self, n: UINode, r: Rect) -> List[Tuple[Int, Int]]:
+    def _tab_spans(self, node: UINode, r: Rect) -> List[Tuple[Int, Int]]:
         var out = List[Tuple[Int, Int]]()
         var x = r.a.x
-        for ref child in n.children:
+        for ref child in node.children:
             var width = display_columns(child.text) + 2
             out.append((x, x + width))
             x += width + 1
         return out^
 
-    def _paint_tabs(self, mut canvas: Canvas, n: UINode, r: Rect, focused: Bool):
+    def _paint_tabs(self, mut canvas: Canvas, node: UINode, r: Rect, focused: Bool):
         var painter = Painter(r)
-        var spans = self._tab_spans(n, r)
-        for child_index in range(len(n.children)):
+        var spans = self._tab_spans(node, r)
+        for child_index in range(len(node.children)):
             var attr = Attr(BLACK, LIGHT_GRAY)
-            if child_index == n.number:
+            if child_index == node.number:
                 attr = Attr(BLACK, GREEN) if focused else Attr(WHITE, BLUE)
             _ = painter.put_text(
                 canvas, Point(spans[child_index][0], r.a.y),
-                String(" ") + n.children[child_index].text + String(" "), attr,
+                String(" ") + node.children[child_index].text + String(" "), attr,
             )
 
     # --- input ---------------------------------------------------------
