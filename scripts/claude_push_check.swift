@@ -94,8 +94,8 @@ check((aps(r[0])["content-state"] as? [String: Any])?["waiting"] as? Int == 1, "
 // The provider token: ES256 over header.claims, by the key.
 if let auth = r.first?.headers["Authorization"], auth.hasPrefix("bearer ") {
     let parts = auth.dropFirst(7).split(separator: ".").map(String.init)
-    func unb64(_ s: String) -> Data? {
-        var t = s.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+    func unb64(_ text: String) -> Data? {
+        var t = text.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
         while t.count % 4 != 0 { t += "=" }
         return Data(base64Encoded: t)
     }

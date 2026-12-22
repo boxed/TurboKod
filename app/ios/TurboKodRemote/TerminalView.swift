@@ -909,8 +909,8 @@ final class TerminalController: UIViewController {
 }
 
 /// `s` single-quoted for the remote shell.
-func shq(_ s: String) -> String {
-    "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'"
+func shq(_ text: String) -> String {
+    "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'"
 }
 
 struct TerminalScreen: UIViewControllerRepresentable {

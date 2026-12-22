@@ -8,8 +8,8 @@ import SystemConfiguration
 /// the shape every ``tk_*`` entry point that takes a string expects. The
 /// pointer is only valid for the duration of ``body``.
 @discardableResult
-func withUTF8Arg<T>(_ s: String, _ body: (Int64, Int64) -> T) -> T {
-    let bytes = Array(s.utf8)
+func withUTF8Arg<T>(_ text: String, _ body: (Int64, Int64) -> T) -> T {
+    let bytes = Array(text.utf8)
     return bytes.withUnsafeBufferPointer { b in
         body(Int64(Int(bitPattern: b.baseAddress)), Int64(bytes.count))
     }
@@ -239,7 +239,7 @@ final class SlotFace {
     }
 
     /// One glyph in the cell at (`x`, `y`).
-    func draw(_ ctx: CGContext, _ s: NSString, _ cp: UInt32, color: NSColor,
+    func draw(_ ctx: CGContext, _ text: NSString, _ cp: UInt32, color: NSColor,
               cellX x: CGFloat, cellY y: CGFloat) {
         let a: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
         var sx = scaleX
@@ -249,13 +249,13 @@ final class SlotFace {
             if adv <= CELL_W { dx = floor((CELL_W - adv) / 2) } else { dx = 0; sx = CELL_W / adv }
         }
         if sx == 1 {
-            s.draw(at: NSPoint(x: x + dx, y: y + offset.y + baselineShift), withAttributes: a)
+            text.draw(at: NSPoint(x: x + dx, y: y + offset.y + baselineShift), withAttributes: a)
             return
         }
         ctx.saveGState()
         ctx.translateBy(x: x + dx, y: 0)
         ctx.scaleBy(x: sx, y: 1)
-        s.draw(at: NSPoint(x: 0, y: y + offset.y + baselineShift), withAttributes: a)
+        text.draw(at: NSPoint(x: 0, y: y + offset.y + baselineShift), withAttributes: a)
         ctx.restoreGState()
     }
 }
@@ -382,9 +382,9 @@ func fetchAreaFontName(_ h: Int64, _ slot: Int) -> String {
 }
 
 /// FourCC for a CTFontCopyTable tag (e.g. "EBLC").
-private func fontTableTag(_ s: String) -> CTFontTableTag {
+private func fontTableTag(_ text: String) -> CTFontTableTag {
     var v: UInt32 = 0
-    for u in s.unicodeScalars { v = (v << 8) | (u.value & 0xFF) }
+    for u in text.unicodeScalars { v = (v << 8) | (u.value & 0xFF) }
     return CTFontTableTag(v)
 }
 
@@ -1297,9 +1297,9 @@ final class CellView: NSView {
         NSColor.separatorColor.setFill()
         NSRect(x: 0, y: y, width: bounds.width, height: 1).fill()
         let font = NSFont.systemFont(ofSize: min(12, max(10, CELL_H * 0.68)))
-        func draw(_ s: String, x: CGFloat, _ attrs: [NSAttributedString.Key: Any]) {
-            let size = (s as NSString).size(withAttributes: attrs)
-            (s as NSString).draw(at: NSPoint(x: x, y: y + (CELL_H - size.height) / 2 + 0.5), withAttributes: attrs)
+        func draw(_ text: String, x: CGFloat, _ attrs: [NSAttributedString.Key: Any]) {
+            let size = (text as NSString).size(withAttributes: attrs)
+            (text as NSString).draw(at: NSPoint(x: x, y: y + (CELL_H - size.height) / 2 + 0.5), withAttributes: attrs)
         }
         for run in runs {
             let color: NSColor = run.fg == barFg ? .secondaryLabelColor : nscolor(run.fg)
@@ -1395,18 +1395,18 @@ final class CellView: NSView {
     /// One glyph of a proportional cell font in its cell: centered on whole
     /// points when it fits, squeezed to the cell's width when it doesn't
     /// (Chicago's m, w, M, W, @ …), so it never runs into its neighbors.
-    private func drawFitted(_ ctx: CGContext, _ s: NSString, _ cp: UInt32,
+    private func drawFitted(_ ctx: CGContext, _ text: NSString, _ cp: UInt32,
                             _ a: [NSAttributedString.Key: Any], cellX x: CGFloat, cellY y: CGFloat) {
         let adv = cellFontAdvance(cp)
         if adv <= CELL_W {
-            s.draw(at: NSPoint(x: x + floor((CELL_W - adv) / 2), y: y + cellFontBaselineShift),
+            text.draw(at: NSPoint(x: x + floor((CELL_W - adv) / 2), y: y + cellFontBaselineShift),
                    withAttributes: a)
             return
         }
         ctx.saveGState()
         ctx.translateBy(x: x, y: 0)
         ctx.scaleBy(x: CELL_W / adv, y: 1)
-        s.draw(at: NSPoint(x: 0, y: y + cellFontBaselineShift), withAttributes: a)
+        text.draw(at: NSPoint(x: 0, y: y + cellFontBaselineShift), withAttributes: a)
         ctx.restoreGState()
     }
 
@@ -1907,15 +1907,15 @@ final class CellView: NSView {
     /// the size whose rendered glyph fits within (cellW, CELL_H). Reserving two
     /// cells (cellW = 2·CELL_W) gives the glyph a near-square box. `fg` colors
     /// text glyphs; color emoji ignore it.
-    private func drawWide(_ s: NSString, fg: UInt32, cellX x: CGFloat,
+    private func drawWide(_ text: NSString, fg: UInt32, cellX x: CGFloat,
                           cellY y: CGFloat, cellW: CGFloat) {
         let ref: CGFloat = CELL_H
-        let probe = s.size(withAttributes: [.font: NSFont.systemFont(ofSize: ref)])
+        let probe = text.size(withAttributes: [.font: NSFont.systemFont(ofSize: ref)])
         guard probe.width > 0, probe.height > 0 else { return }
         let scale = min(cellW / probe.width, CELL_H / probe.height)
         let font = NSFont.systemFont(ofSize: max(1, ref * scale))
-        let glyph = s.size(withAttributes: [.font: font])
-        s.draw(at: NSPoint(x: x + (cellW - glyph.width) / 2,
+        let glyph = text.size(withAttributes: [.font: font])
+        text.draw(at: NSPoint(x: x + (cellW - glyph.width) / 2,
                            y: y + (CELL_H - glyph.height) / 2),
                withAttributes: [.font: font, .foregroundColor: nscolor(fg)])
     }
@@ -1927,19 +1927,19 @@ final class CellView: NSView {
     /// `m³`, U+00B3, which is absent from the CP437 bitmap font). Render it via
     /// a monospaced fallback scaled to fit, centered, and clipped to the one
     /// cell so it stays put regardless of context.
-    private func drawFallbackGlyph(_ ctx: CGContext, _ s: NSString, fg: UInt32,
+    private func drawFallbackGlyph(_ ctx: CGContext, _ text: NSString, fg: UInt32,
                                    cellX x: CGFloat, cellY y: CGFloat) {
         let ref: CGFloat = CELL_H
         let baseFont = NSFont.monospacedSystemFont(ofSize: ref, weight: .regular)
-        let probe = s.size(withAttributes: [.font: baseFont])
+        let probe = text.size(withAttributes: [.font: baseFont])
         guard probe.width > 0, probe.height > 0 else { return }
         let scale = min(1, min(CELL_W / probe.width, CELL_H / probe.height))
         let font = NSFont.monospacedSystemFont(
             ofSize: max(1, ref * scale), weight: .regular)
-        let g = s.size(withAttributes: [.font: font])
+        let g = text.size(withAttributes: [.font: font])
         ctx.saveGState()
         ctx.clip(to: CGRect(x: x, y: y, width: CELL_W, height: CELL_H))
-        s.draw(at: NSPoint(x: x + (CELL_W - g.width) / 2,
+        text.draw(at: NSPoint(x: x + (CELL_W - g.width) / 2,
                            y: y + (CELL_H - g.height) / 2),
                withAttributes: [.font: font, .foregroundColor: nscolor(fg)])
         ctx.restoreGState()
@@ -2014,10 +2014,10 @@ final class CellView: NSView {
     /// per call and the editor buffer is byte-addressed, so feeding each scalar
     /// in order reconstructs multi-scalar sequences (ZWJ emoji, flags) byte for
     /// byte. mods=0: palette text carries no modifier semantics.
-    func insertScalars(_ s: String) {
+    func insertScalars(_ text: String) {
         if isCapturing { return }
-        if s.isEmpty { return }
-        for scalar in s.unicodeScalars {
+        if text.isEmpty { return }
+        for scalar in text.unicodeScalars {
             handleAction(keySurface(scalar.value, 0, cols(), rows()))
         }
         redraw()
@@ -4007,10 +4007,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
 
     /// Map Mojo's `"Cmd+Shift+S"`-style shortcut strings onto an NSMenuItem.
     /// Unknown tokens leave the item with no shortcut (still clickable).
-    private func applyShortcut(_ s: String, to item: NSMenuItem) {
-        if s.isEmpty { return }
+    private func applyShortcut(_ text: String, to item: NSMenuItem) {
+        if text.isEmpty { return }
         var mask: NSEvent.ModifierFlags = []
-        let toks = s.split(separator: "+").map(String.init)
+        let toks = text.split(separator: "+").map(String.init)
         guard !toks.isEmpty else { return }
         for mod in toks.dropLast() {
             switch mod {
@@ -7104,8 +7104,8 @@ final class TabStripView: NSView {
             ? NSColor(white: 0.36, alpha: 1) : .white
     }
 
-    private func titleWidth(_ s: String, selected: Bool) -> CGFloat {
-        ceil((s as NSString).size(withAttributes: [.font: Self.font(selected: selected)]).width)
+    private func titleWidth(_ text: String, selected: Bool) -> CGFloat {
+        ceil((text as NSString).size(withAttributes: [.font: Self.font(selected: selected)]).width)
     }
 
     /// Every tab is as wide as its whole title; when they don't all fit
@@ -7560,8 +7560,8 @@ final class WelcomeController: NSObject, NSWindowDelegate {
 
     private static let width: CGFloat = 900
 
-    private func label(_ s: String) -> NSTextField {
-        let l = NSTextField(labelWithString: s)
+    private func label(_ text: String) -> NSTextField {
+        let l = NSTextField(labelWithString: text)
         l.textColor = .secondaryLabelColor
         return l
     }
@@ -12053,9 +12053,9 @@ final class DebugInspectOverlay: NSView, NSTableViewDataSource, NSTableViewDeleg
         return i
     }
 
-    private static func copy(_ s: String) {
+    private static func copy(_ text: String) {
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(s, forType: .string)
+        NSPasteboard.general.setString(text, forType: .string)
     }
 
     private func promptWatch() {
@@ -12786,8 +12786,8 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
 /// `ui_tree.mojo` writes it: `row`, the range `anchor:row`, or — when the
 /// selection isn't that range (a Cmd-click) — `anchor:row:r,r,…`.
 enum ListSelection {
-    static func parse(_ s: String) -> (anchor: Int, row: Int, rows: [Int]) {
-        let parts = s.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
+    static func parse(_ text: String) -> (anchor: Int, row: Int, rows: [Int]) {
+        let parts = text.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
         let anchor = Int(parts.first ?? "") ?? -1
         let row = parts.count > 1 ? Int(parts[1]) ?? -1 : anchor
         if parts.count > 2 {
@@ -13267,8 +13267,8 @@ enum Platinum {
     /// glyph's ink starts the font's own gap (its side bearings, rounded
     /// down, at least a point) after the last one's, the way the bitmap
     /// fonts were set. Monospace fonts keep their columns.
-    private static func layout(_ s: String, _ font: NSFont) -> (runs: [Run], width: CGFloat) {
-        let line = CTLineCreateWithAttributedString(NSAttributedString(string: s, attributes: attrs(font, black)))
+    private static func layout(_ text: String, _ font: NSFont) -> (runs: [Run], width: CGFloat) {
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attrs(font, black)))
         var x: CGFloat = 0
         var out: [Run] = []
         var previous: (end: CGFloat, rsb: CGFloat)? = nil
@@ -13337,12 +13337,12 @@ enum Platinum {
         return result
     }
 
-    static func width(_ s: String, _ font: NSFont = system) -> CGFloat { layout(s, font).width }
+    static func width(_ text: String, _ font: NSFont = system) -> CGFloat { layout(text, font).width }
 
     /// `s` cut down with "…" to fit `w`.
-    static func fitting(_ s: String, _ w: CGFloat, _ font: NSFont) -> String {
-        if width(s, font) <= w { return s }
-        let chars = Array(s)
+    static func fitting(_ text: String, _ w: CGFloat, _ font: NSFont) -> String {
+        if width(text, font) <= w { return text }
+        let chars = Array(text)
         var lo = 0, hi = chars.count
         while lo < hi {
             let mid = (lo + hi + 1) / 2
@@ -13354,10 +13354,10 @@ enum Platinum {
     /// Draw one line of text, unantialiased, from a whole-point origin;
     /// vertically centered in `r`, cut off with "…" past its right edge.
     /// Every Platinum view is flipped, which the text matrix undoes.
-    static func text(_ s: String, in r: NSRect, font: NSFont = system, color: NSColor = .black,
+    static func text(_ text: String, in r: NSRect, font: NSFont = system, color: NSColor = .black,
                      center: Bool = false) {
         guard let cg = NSGraphicsContext.current?.cgContext, r.width > 0 else { return }
-        let t = fitting(s, r.width, font)
+        let t = fitting(text, r.width, font)
         let (runs, w) = layout(t, font)
         let x = center ? floor(r.minX + (r.width - w) / 2) : floor(r.minX)
         let base = baseline(in: r, font)
@@ -13391,9 +13391,9 @@ enum Platinum {
     }()
 
     /// `s` broken into lines no wider than `w`, at spaces and newlines.
-    static func wrap(_ s: String, _ w: CGFloat, _ font: NSFont) -> [String] {
+    static func wrap(_ text: String, _ w: CGFloat, _ font: NSFont) -> [String] {
         var out: [String] = []
-        for para in s.components(separatedBy: "\n") {
+        for para in text.components(separatedBy: "\n") {
             var line = ""
             for word in para.split(separator: " ", omittingEmptySubsequences: false) {
                 let cand = line.isEmpty ? String(word) : line + " " + word

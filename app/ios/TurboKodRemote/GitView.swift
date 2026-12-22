@@ -61,10 +61,10 @@ struct GitChanges {
     }
 
     /// A path git quoted for its odd characters, as it was.
-    static func unquote(_ s: String) -> String {
-        guard s.count >= 2, s.hasPrefix("\""), s.hasSuffix("\"") else { return s }
+    static func unquote(_ text: String) -> String {
+        guard text.count >= 2, text.hasPrefix("\""), text.hasSuffix("\"") else { return text }
         var bytes: [UInt8] = []
-        var it = Array(s.dropFirst().dropLast().utf8).makeIterator()
+        var it = Array(text.dropFirst().dropLast().utf8).makeIterator()
         while let b = it.next() {
             guard b == UInt8(ascii: "\\"), let e = it.next() else { bytes.append(b); continue }
             switch e {
