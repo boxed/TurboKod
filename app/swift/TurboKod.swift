@@ -4957,10 +4957,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         win.makeKeyAndOrderFront(nil)
         windows.append(win)
         views.append(view)
-        let f = win.frame
+        let openedFrame = win.frame
         print("window opened — total open: \(views.count)"
-            + " frame: \(Int(f.origin.x)),\(Int(f.origin.y))"
-            + " \(Int(f.size.width))x\(Int(f.size.height))")
+            + " frame: \(Int(openedFrame.origin.x)),\(Int(openedFrame.origin.y))"
+            + " \(Int(openedFrame.size.width))x\(Int(openedFrame.size.height))")
         // With projects as tabs the next tick orders the others out: not
         // here, where a session restore is still putting windows back.
         return view
@@ -5270,10 +5270,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         var lines: [String] = []
         for (view, window) in zip(views, windows) {
             guard let p = view.project else { continue }
-            let f = window.frame
+            let frame = window.frame
             // A sixth column marks a task window stepped out of the way.
-            lines.append("\(p)\t\(Int(f.origin.x))\t\(Int(f.origin.y))"
-                       + "\t\(Int(f.size.width))\t\(Int(f.size.height))"
+            lines.append("\(p)\t\(Int(frame.origin.x))\t\(Int(frame.origin.y))"
+                       + "\t\(Int(frame.size.width))\t\(Int(frame.size.height))"
                        + (isHiddenTask(view) ? "\thidden" : ""))
         }
         let text = lines.isEmpty ? "" : lines.joined(separator: "\n") + "\n"
@@ -5554,13 +5554,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     /// would (`windowWillResize`), top-left staying put.
     func fitWindowToScreen(_ win: NSWindow, fallback: NSScreen? = nil) {
         guard !win.styleMask.contains(.fullScreen) else { return }
-        let f = win.frame
-        var g = frameFittedToScreen(f, fallback: fallback ?? win.screen)
-        if g.size != f.size {
+        let frame = win.frame
+        var g = frameFittedToScreen(frame, fallback: fallback ?? win.screen)
+        if g.size != frame.size {
             let s = windowWillResize(win, to: g.size)
             g = NSRect(x: g.minX, y: g.maxY - s.height, width: s.width, height: s.height)
         }
-        if g != f { win.setFrame(g, display: win.isVisible) }
+        if g != frame { win.setFrame(g, display: win.isVisible) }
     }
 
     // True when `frame` is at least partly on some currently-attached screen —
@@ -6349,7 +6349,7 @@ extension AppController {
         }
         // Wait for the Turbo Vision frame to come off first.
         guard on, chromes[id]?.tvFrame == nil else { return false }
-        let f = win.frame
+        let frame = win.frame
         let pf = PlatinumMainFrame(cell: v)
         pf.title = win.title
         pf.onClose = { [weak win] in win?.performClose(nil) }
@@ -6362,7 +6362,7 @@ extension AppController {
             guard let pf = pf, i < pf.projectTabs.tabs.count else { return }
             self?.closeProjectTab(pf.projectTabs.tabs[i].path)
         }
-        installLookFrame(win, pf, cell: v, at: f, background: Platinum.face,
+        installLookFrame(win, pf, cell: v, at: frame, background: Platinum.face,
                          shadow: Platinum.castShadow(under:))
         chrome(id).platinumFrame = pf
         _ = pollPlatinumChrome(v)
@@ -6387,7 +6387,7 @@ extension AppController {
         }
         // Wait for the Turbo Vision frame to come off first.
         guard on, chromes[id]?.tvPanelShadow == nil else { return false }
-        let f = win.frame
+        let frame = win.frame
         let pf = PlatinumMainFrame(cell: pv)
         pf.title = win.title
         // The close box closes the panels, as the red button does.
@@ -6400,7 +6400,7 @@ extension AppController {
             if let win = win { MainWindow.toggleFill(win, &unzoomed) }
         }
         pf.onCollapse = { [weak pf] in pf?.toggleShade() }
-        installLookFrame(win, pf, cell: pv, at: f, background: Platinum.face,
+        installLookFrame(win, pf, cell: pv, at: frame, background: Platinum.face,
                          shadow: Platinum.castShadow(under:))
         chrome(id).platinumPanelFrame = pf
         return true
@@ -6426,9 +6426,9 @@ extension AppController {
             chromes[id]?.tvPanelShadow = nil
             shadow.detach(restoreSystemShadow: true)
             pv.onChromeMouse = nil
-            let f = win.frame
+            let frame = win.frame
             win.styleMask = [.titled, .closable, .miniaturizable, .resizable]
-            win.setFrame(f, display: true)
+            win.setFrame(frame, display: true)
             win.makeFirstResponder(pv)
             pv.redraw()
             return true
@@ -6505,15 +6505,15 @@ extension AppController {
         // Wait for the Mac OS 9 frame to come off first.
         guard on, chromes[id]?.platinumFrame == nil else { return false }
         // Whole cells, top-left staying put, so the ring meets the edges.
-        var f = win.frame
+        var frame = win.frame
         if !win.styleMask.contains(.fullScreen) {
-            let w = (f.width / CELL_W).rounded(.down) * CELL_W
-            let h = (f.height / CELL_H).rounded(.down) * CELL_H
-            f = NSRect(x: f.minX, y: f.maxY - h, width: w, height: h)
+            let w = (frame.width / CELL_W).rounded(.down) * CELL_W
+            let h = (frame.height / CELL_H).rounded(.down) * CELL_H
+            frame = NSRect(x: frame.minX, y: frame.maxY - h, width: w, height: h)
         }
         let tf = TVMainFrame(cell: view)
         win.collectionBehavior.insert(.fullScreenPrimary)
-        installLookFrame(win, tf, cell: view, at: f, background: .black,
+        installLookFrame(win, tf, cell: view, at: frame, background: .black,
                          shadow: { RetroShadow(under: $0) })
         chrome(id).tvFrame = tf
         _ = pollTVChrome(view)
@@ -15511,9 +15511,9 @@ final class GitWindowPlacement {
         } else {
             if win.parent != nil { win.parent?.removeChildWindow(win) }
             if !restore() { win.setFrame(snap(defaultFrame(parent)), display: win.isVisible) }
-            let f = win.frame
-            let fitted = snap(frameFittedToScreen(f, fallback: parent.screen))
-            if fitted != f { win.setFrame(fitted, display: win.isVisible) }
+            let frame = win.frame
+            let fitted = snap(frameFittedToScreen(frame, fallback: parent.screen))
+            if fitted != frame { win.setFrame(fitted, display: win.isVisible) }
         }
         onDockChange?(docked)
     }
@@ -15939,18 +15939,18 @@ final class PlatinumMainFrame: PlatinumFrameView {
     /// meanwhile — the window just clips it away — so nothing relays out.
     func toggleShade() {
         guard let win = window else { return }
-        let f = win.frame
+        let frame = win.frame
         if let s = unrolledSize {
             unrolledSize = nil
             shaded = false
-            win.setFrame(NSRect(x: f.minX, y: f.maxY - s.height, width: s.width, height: s.height), display: true)
+            win.setFrame(NSRect(x: frame.minX, y: frame.maxY - s.height, width: s.width, height: s.height), display: true)
             win.makeFirstResponder(cell)
         } else {
-            unrolledSize = f.size
+            unrolledSize = frame.size
             shaded = true
             // Typing would go to an editor nobody can see.
             win.makeFirstResponder(nil)
-            win.setFrame(NSRect(x: f.minX, y: f.maxY - Self.titleH, width: f.width, height: Self.titleH),
+            win.setFrame(NSRect(x: frame.minX, y: frame.maxY - Self.titleH, width: frame.width, height: Self.titleH),
                          display: true)
         }
     }
@@ -16435,10 +16435,10 @@ final class PlatinumDialog: NSObject, DeclarativeSurface, NSTextFieldDelegate {
                           height: ch + frameView.topInset + frameView.side)
         if win.frame.size != size {
             let top = win.frame.maxY
-            var f = win.frame
-            f.size = size
-            if win.isVisible { f.origin.y = top - size.height }
-            win.setFrame(f, display: false)
+            var frame = win.frame
+            frame.size = size
+            if win.isVisible { frame.origin.y = top - size.height }
+            win.setFrame(frame, display: false)
         }
         let c = frameView.content
         r.place(NSRect(x: c.minX + m.left, y: c.minY + m.top,
