@@ -18,9 +18,9 @@ from .desktop import (
     DEBUG_FOCUS_PANE,
     EDITOR_BOOKMARK_CLEAR, EDITOR_BOOKMARK_COPY, EDITOR_BOOKMARK_CUT,
     EDITOR_BOOKMARK_DELETE, EDITOR_BOOKMARK_INVERT, EDITOR_BOOKMARK_NEXT,
-    EDITOR_BOOKMARK_PREV, EDITOR_BOOKMARK_TOGGLE,
+    EDITOR_BOOKMARK_PREVIOUS, EDITOR_BOOKMARK_TOGGLE,
     EDITOR_COMPARE_CLIPBOARD, EDITOR_COPY, EDITOR_CUT, EDITOR_FILL,
-    EDITOR_FIND, EDITOR_FIND_NEXT, EDITOR_FIND_PREV, EDITOR_FIND_SYMBOL,
+    EDITOR_FIND, EDITOR_FIND_NEXT, EDITOR_FIND_PREVIOUS, EDITOR_FIND_SYMBOL,
     EDITOR_GOTO,
     EDITOR_GOTO_SYMBOL, EDITOR_LOOKUP_DOCS, EDITOR_NEW, EDITOR_OPEN,
     EDITOR_FORMAT_DOCUMENT, EDITOR_FORMAT_SELECTION,
@@ -46,7 +46,7 @@ from .desktop import (
     PROJECT_FIND, PROJECT_OPEN, PROJECT_REPLACE, PROJECT_TREE_ACTION,
     TARGET_RUN, TARGET_TEST, TASKS_TOGGLE, TERMINAL_CLAUDE, TERMINAL_NEW,
     WINDOW_CLOSE, WINDOW_CLOSE_ALL,
-    WINDOW_ROTATE_NEXT, WINDOW_ROTATE_PREV,
+    WINDOW_ROTATE_NEXT, WINDOW_ROTATE_PREVIOUS,
     synth_key_action,
 )
 from .events import (
@@ -87,7 +87,7 @@ def build_edit_items(has_extra_carets: Bool) -> List[MenuItem]:
     e.append(MenuItem.separator())
     e.append(MenuItem(String("Find..."),               EDITOR_FIND, icon=String("magnifyingglass")))
     e.append(MenuItem(String("Find Next"),             EDITOR_FIND_NEXT))
-    e.append(MenuItem(String("Find Previous"),         EDITOR_FIND_PREV))
+    e.append(MenuItem(String("Find Previous"),         EDITOR_FIND_PREVIOUS))
     e.append(MenuItem(String("Replace..."),            EDITOR_REPLACE))
     e.append(MenuItem(String("Find in project..."),    PROJECT_FIND))
     e.append(MenuItem(String("Replace in project..."), PROJECT_REPLACE))
@@ -110,7 +110,7 @@ def build_edit_items(has_extra_carets: Bool) -> List[MenuItem]:
     e.append(MenuItem.separator())
     e.append(MenuItem(String("Toggle Bookmark"),         EDITOR_BOOKMARK_TOGGLE, icon=String("bookmark")))
     e.append(MenuItem(String("Next Bookmark"),           EDITOR_BOOKMARK_NEXT))
-    e.append(MenuItem(String("Previous Bookmark"),       EDITOR_BOOKMARK_PREV))
+    e.append(MenuItem(String("Previous Bookmark"),       EDITOR_BOOKMARK_PREVIOUS))
     e.append(MenuItem(String("Invert Bookmarks"),        EDITOR_BOOKMARK_INVERT))
     e.append(MenuItem(String("Clear All Bookmarks"),     EDITOR_BOOKMARK_CLEAR))
     e.append(MenuItem(String("Copy Bookmarked Lines"),   EDITOR_BOOKMARK_COPY))
@@ -245,7 +245,7 @@ def build_menus(mut desktop: Desktop, native: Bool):
     nav.append(MenuItem(String("Find Symbol..."),   EDITOR_FIND_SYMBOL))
     nav.append(MenuItem.separator())
     nav.append(MenuItem(String("Find Next"),        EDITOR_FIND_NEXT))
-    nav.append(MenuItem(String("Find Previous"),    EDITOR_FIND_PREV))
+    nav.append(MenuItem(String("Find Previous"),    EDITOR_FIND_PREVIOUS))
     nav.append(MenuItem.separator())
     nav.append(MenuItem(
         String("Navigate Back"), EDITOR_NAV_BACK, icon=String("chevron.backward"),
@@ -255,7 +255,7 @@ def build_menus(mut desktop: Desktop, native: Bool):
     nav.append(MenuItem(
         String("Next Bookmark"), EDITOR_BOOKMARK_NEXT, icon=String("bookmark"),
     ))
-    nav.append(MenuItem(String("Previous Bookmark"), EDITOR_BOOKMARK_PREV))
+    nav.append(MenuItem(String("Previous Bookmark"), EDITOR_BOOKMARK_PREVIOUS))
     nav.append(MenuItem.separator())
     nav.append(MenuItem(String("Word Left"),
         synth_key_action(KEY_LEFT, MOD_ALT)))
@@ -281,7 +281,7 @@ def build_menus(mut desktop: Desktop, native: Bool):
         synth_key_action(KEY_DOWN, MOD_CTRL | MOD_SHIFT)))
     nav.append(MenuItem.separator())
     nav.append(MenuItem(
-        String("Previous Window"), WINDOW_ROTATE_PREV, icon=String("macwindow"),
+        String("Previous Window"), WINDOW_ROTATE_PREVIOUS, icon=String("macwindow"),
     ))
     nav.append(MenuItem(String("Next Window"),     WINDOW_ROTATE_NEXT))
     nav.append(MenuItem(String("Focus File Tree"), FILE_TREE_FOCUS))

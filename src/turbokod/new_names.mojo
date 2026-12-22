@@ -228,7 +228,7 @@ def _skip_space(line: Span[UInt8, _], i: Int) -> Int:
     return offset
 
 
-def _prev_word(line: Span[UInt8, _], mask: List[Bool], s: Int) -> Tuple[Int, Int]:
+def _previous_word(line: Span[UInt8, _], mask: List[Bool], s: Int) -> Tuple[Int, Int]:
     """The word right before ``s`` with only whitespace between, as
     ``(start, end)``, or ``(-1, -1)``. A word preceded by ``.`` is a
     member, not a keyword, so it doesn't count."""
@@ -402,28 +402,28 @@ def find_definitions(
             var name = _word(line, s, e)
             var kind = -1
             var what = String("")
-            var pw = _prev_word(line, mask, s)
+            var pw = _previous_word(line, mask, s)
             if pw[0] >= 0:
-                var prev = _word(line, pw[0], pw[1])
-                if _is_function_keyword(prev):
+                var previous = _word(line, pw[0], pw[1])
+                if _is_function_keyword(previous):
                     kind = NAME_FUNCTION
-                elif _is_type_keyword(prev):
+                elif _is_type_keyword(previous):
                     kind = NAME_TYPE
-                    what = prev
-                elif _is_variable_keyword(prev):
+                    what = previous
+                elif _is_variable_keyword(previous):
                     kind = NAME_VARIABLE
-                    if _word_in(prev, "const comptime alias"):
+                    if _word_in(previous, "const comptime alias"):
                         what = String("constant")
                     var rhs = _assignment_rhs(line, mask, e)
                     if rhs >= 0 and _rhs_is_function(line, rhs):
                         kind = NAME_FUNCTION
-                elif prev == "mut":
-                    var pp = _prev_word(line, mask, pw[0])
+                elif previous == "mut":
+                    var pp = _previous_word(line, mask, pw[0])
                     if pp[0] >= 0 and _word_in(
                         _word(line, pp[0], pp[1]), "let static",
                     ):
                         kind = NAME_VARIABLE
-                elif c_like and not _is_c_non_type(prev) \
+                elif c_like and not _is_c_non_type(previous) \
                         and not _is_c_non_type(name):
                     var j = _skip_space(line, e)
                     if j < length and line[j] == 0x28:

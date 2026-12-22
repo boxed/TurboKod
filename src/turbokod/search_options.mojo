@@ -1,7 +1,7 @@
 """Shared search-mode flags: case sensitive, whole word, regex.
 
 Used by the in-file Find/Replace flow (``editor.find_next``,
-``editor.find_prev``, ``editor.replace_all``) and the project-wide
+``editor.find_previous``, ``editor.replace_all``) and the project-wide
 search (``project_find.ProjectFind`` and ``project.find_in_project`` /
 ``project.replace_in_project``). The values map directly onto the
 three toggle buttons on the Find prompt and the Find-in-Project
@@ -45,7 +45,7 @@ struct SearchOptions(ImplicitlyCopyable, Movable):
 
 def default_search_options() -> SearchOptions:
     """Factory for the all-flags-off default. Used as the default
-    argument value for ``find_next`` / ``find_prev`` / ``replace_all``
+    argument value for ``find_next`` / ``find_previous`` / ``replace_all``
     and the project-wide variants so callers that don't care about
     toggles get a literal, case-insensitive substring search."""
     return SearchOptions()

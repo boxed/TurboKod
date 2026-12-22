@@ -43,7 +43,7 @@ from .file_io import basename
 from .geometry import Point, Rect, center_in
 from .scrollbar import ScrollBarArea
 from .string_utils import (
-    display_columns, is_printable_text_key, prev_codepoint_start,
+    display_columns, is_printable_text_key, previous_codepoint_start,
     utf8_codepoint_size,
 )
 from .view import FocusGroup
@@ -617,7 +617,7 @@ struct MergeView(Movable):
             return
         if key == KEY_LEFT:
             if self.edit_col > 0:
-                self.edit_col = prev_codepoint_start(
+                self.edit_col = previous_codepoint_start(
                     self.states[conflict_index].edited_lines[self.edit_row], self.edit_col)
             return
         if key == KEY_RIGHT:
@@ -700,7 +700,7 @@ struct MergeView(Movable):
         if self.edit_col > 0:
             var line = self.states[conflict_index].edited_lines[self.edit_row]
             var bytes = line.as_bytes()
-            var start = prev_codepoint_start(line, self.edit_col)
+            var start = previous_codepoint_start(line, self.edit_col)
             var head = String(StringSpan(unsafe_from_utf8=bytes[0:start]))
             var tail = String(StringSpan(unsafe_from_utf8=bytes[self.edit_col:len(bytes)]))
             self.states[conflict_index].edited_lines[self.edit_row] = head + tail
@@ -709,10 +709,10 @@ struct MergeView(Movable):
             return
         elif self.edit_row > 0:
             # Join with the previous line.
-            var prev = self.states[conflict_index].edited_lines[self.edit_row - 1]
+            var previous = self.states[conflict_index].edited_lines[self.edit_row - 1]
             var cur = self.states[conflict_index].edited_lines[self.edit_row]
-            self.edit_col = len(prev.as_bytes())
-            self.states[conflict_index].edited_lines[self.edit_row - 1] = prev + cur
+            self.edit_col = len(previous.as_bytes())
+            self.states[conflict_index].edited_lines[self.edit_row - 1] = previous + cur
             _ = self.states[conflict_index].edited_lines.pop(self.edit_row)
             self.edit_row -= 1
         self._rows_dirty = True

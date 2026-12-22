@@ -332,16 +332,16 @@ struct ColorPickerDialog(Movable):
         var lum = (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) // 1000
         var sw_fg = BLACK if lum > 140 else WHITE
         var sw_attr = Attr(sw_fg, BLACK).with_bg_rgb(packed)
-        var prev_y = rect.a.y + 8
+        var previous_y = rect.a.y + 8
         _ = canvas.put_text(
-            Point(content_x, prev_y), String("Preview "), attr, clip,
+            Point(content_x, previous_y), String("Preview "), attr, clip,
         )
         canvas.fill(
-            Rect(content_x + 8, prev_y, content_x + 18, prev_y + 1),
+            Rect(content_x + 8, previous_y, content_x + 18, previous_y + 1),
             String(" "), sw_attr,
         )
         _ = canvas.put_text(
-            Point(content_x + 20, prev_y),
+            Point(content_x + 20, previous_y),
             format_hex(rgb[0], rgb[1], rgb[2]), attr, clip,
         )
         # Hint line.

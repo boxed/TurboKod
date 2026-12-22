@@ -353,9 +353,9 @@ struct TestReport(Copyable, Movable):
                 var at = self._entry(id)
                 # A second result for the same id (a rerun plugin) replaces
                 # the first, in the counts too.
-                var prev = self.tests[at].outcome
-                if prev != OUTCOME_RUNNING:
-                    self.counts[Int(prev)] -= 1
+                var previous = self.tests[at].outcome
+                if previous != OUTCOME_RUNNING:
+                    self.counts[Int(previous)] -= 1
                 self.counts[Int(outcome)] += 1
                 if id == self.current:
                     self.current = String("")

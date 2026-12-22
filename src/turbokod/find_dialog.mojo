@@ -29,7 +29,7 @@ struct FindDialog(Movable, UIDialog):
     var replacement: String
     var opts: SearchOptions
     var op: String
-    """The button just pressed (``next`` / ``prev`` / ``mark`` /
+    """The button just pressed (``next`` / ``previous`` / ``mark`` /
     ``unmark`` / ``replace`` / ``replace_all``), for the host to run and
     clear; "" when none."""
 

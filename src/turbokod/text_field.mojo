@@ -61,7 +61,7 @@ from .posix import monotonic_ms
 from .geometry import Point, Rect
 from .string_utils import (
     is_printable_text_key, leading_indent_bytes, next_token_end,
-    prev_codepoint_start, prev_token_start, text_cells, utf8_byte_of_cell,
+    previous_codepoint_start, previous_token_start, text_cells, utf8_byte_of_cell,
     utf8_cell_of_byte, utf8_step_forward, word_range_at,
 )
 
@@ -308,7 +308,7 @@ struct TextField(Copyable, Movable):
         if not extend and self.has_selection():
             self._move(self._sel_range()[0], False)
             return
-        self._move(prev_codepoint_start(self.text, self.cursor), extend)
+        self._move(previous_codepoint_start(self.text, self.cursor), extend)
 
     def _step_right(mut self, extend: Bool):
         if not extend and self.has_selection():
@@ -317,7 +317,7 @@ struct TextField(Copyable, Movable):
         self._move(utf8_step_forward(self.text, self.cursor), extend)
 
     def _word_left(mut self, extend: Bool):
-        self._move(prev_token_start(self.text, self.cursor), extend)
+        self._move(previous_token_start(self.text, self.cursor), extend)
 
     def _word_right(mut self, extend: Bool):
         self._move(next_token_end(self.text, self.cursor), extend)
@@ -369,10 +369,10 @@ struct TextField(Copyable, Movable):
         if self.cursor == 0:
             return False
         self._push_undo()
-        var prev = prev_codepoint_start(self.text, self.cursor)
-        self.text = _splice(self.text, prev, self.cursor, String(""))
-        self.cursor = prev
-        self.anchor = prev
+        var previous = previous_codepoint_start(self.text, self.cursor)
+        self.text = _splice(self.text, previous, self.cursor, String(""))
+        self.cursor = previous
+        self.anchor = previous
         return True
 
     def delete_forward(mut self) -> Bool:

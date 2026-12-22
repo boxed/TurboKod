@@ -1019,21 +1019,21 @@ def _flatten_cell(s: String) -> String:
     var bytes = s.as_bytes()
     var length = len(bytes)
     var out = List[UInt8]()
-    var prev_space = True    # treat the start as "after a space" so leading WS is dropped
+    var previous_space = True    # treat the start as "after a space" so leading WS is dropped
     for offset in range(length):
         var c = bytes[offset]
         if c == 0x0A or c == 0x0D or c == 0x09 or c == 0x20:
-            if not prev_space:
+            if not previous_space:
                 out.append(0x20)
-                prev_space = True
+                previous_space = True
             continue
         if c == 0x7C:    # '|'
             out.append(0x5C)    # '\'
             out.append(0x7C)
-            prev_space = False
+            previous_space = False
             continue
         out.append(c)
-        prev_space = False
+        previous_space = False
     while len(out) > 0 and out[len(out) - 1] == 0x20:
         _ = out.pop()
     return String(StringSpan(unsafe_from_utf8=Span(out)))

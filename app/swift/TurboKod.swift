@@ -10214,7 +10214,7 @@ final class ReviewPickerController: NSObject, NSTableViewDataSource, NSTableView
 
 final class ReviewBar: NSVisualEffectView {
     private weak var cellView: CellView?
-    private let prev = NSButton(title: "Previous Change", target: nil, action: nil)
+    private let previous = NSButton(title: "Previous Change", target: nil, action: nil)
     private let next = NSButton(title: "Next Change", target: nil, action: nil)
     private let files = NSPopUpButton()
     private let counter = NSTextField(labelWithString: "")
@@ -10226,18 +10226,18 @@ final class ReviewBar: NSVisualEffectView {
         super.init(frame: .zero)
         material = .titlebar
         blendingMode = .withinWindow
-        prev.image = NSImage(systemSymbolName: "chevron.left", accessibilityDescription: nil)
-        prev.imagePosition = .imageLeading
+        previous.image = NSImage(systemSymbolName: "chevron.left", accessibilityDescription: nil)
+        previous.imagePosition = .imageLeading
         next.image = NSImage(systemSymbolName: "chevron.right", accessibilityDescription: nil)
         next.imagePosition = .imageTrailing
-        for b in [prev, next] {
+        for b in [previous, next] {
             b.bezelStyle = .texturedRounded
             b.controlSize = .small
             b.target = self
         }
-        prev.action = #selector(prevClicked)
+        previous.action = #selector(previousClicked)
         next.action = #selector(nextClicked)
-        prev.toolTip = "Previous change (⇧⌘←)"
+        previous.toolTip = "Previous change (⇧⌘←)"
         next.toolTip = "Next change (⇧⌘→)"
         files.controlSize = .small
         files.target = self
@@ -10250,7 +10250,7 @@ final class ReviewBar: NSVisualEffectView {
         let done = NSButton(title: "Done Reviewing", target: self, action: #selector(doneClicked))
         done.bezelStyle = .texturedRounded
         done.controlSize = .small
-        let stack = NSStackView(views: [prev, progress, counter, files, NSView(), next, done])
+        let stack = NSStackView(views: [previous, progress, counter, files, NSView(), next, done])
         stack.spacing = 8
         stack.edgeInsets = NSEdgeInsets(top: 0, left: 8, bottom: 0, right: 8)
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -10309,7 +10309,7 @@ final class ReviewBar: NSVisualEffectView {
         v.redraw()
     }
 
-    @objc private func prevClicked() { act(4) }
+    @objc private func previousClicked() { act(4) }
     @objc private func nextClicked() { act(3) }
     @objc private func doneClicked() { act(2) }
     @objc private func fileChosen() { act(5, files.indexOfSelectedItem) }
@@ -13066,8 +13066,8 @@ final class DeclarativeList: NSObject, NSTableViewDataSource, NSTableViewDelegat
         let row = table.selectedRow
         // A Shift range grows from where it was anchored; failing that,
         // from its far end.
-        let prev = ends(selection).anchor
-        let anchor = index.contains(prev) ? prev : (row == lo ? hi : lo)
+        let previous = ends(selection).anchor
+        let anchor = index.contains(previous) ? previous : (row == lo ? hi : lo)
         selection = multi ? ListSelection.encode(anchor: anchor, row: row, rows: Array(index)) : "\(row)"
         set?(key, selection)
     }
@@ -13271,7 +13271,7 @@ enum Platinum {
         let line = CTLineCreateWithAttributedString(NSAttributedString(string: s, attributes: attrs(font, black)))
         var x: CGFloat = 0
         var out: [Run] = []
-        var prev: (end: CGFloat, rsb: CGFloat)? = nil
+        var previous: (end: CGFloat, rsb: CGFloat)? = nil
         for case let run as CTRun in CTLineGetGlyphRuns(line) as NSArray {
             let n = CTRunGetGlyphCount(run)
             var glyphs = [CGGlyph](repeating: 0, count: n)
@@ -13288,15 +13288,15 @@ enum Platinum {
                 guard !fixed, let k = ink(rf, glyphs[glyphIndex]) else {
                     xs.append(x)
                     x += a
-                    prev = nil
+                    previous = nil
                     continue
                 }
                 var origin = x
-                if let p = prev {
+                if let p = previous {
                     origin = p.end + 1 + max(1, floor(p.rsb + bounds[glyphIndex].minX)) - CGFloat(k.lo)
                 }
                 xs.append(origin)
-                prev = (origin + CGFloat(k.hi), adv[glyphIndex].width - bounds[glyphIndex].maxX)
+                previous = (origin + CGFloat(k.hi), adv[glyphIndex].width - bounds[glyphIndex].maxX)
                 x = origin + a
             }
             out.append(Run(font: rf, glyphs: glyphs, xs: xs))

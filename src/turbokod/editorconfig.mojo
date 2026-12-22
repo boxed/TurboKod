@@ -263,10 +263,10 @@ def parse_editorconfig(dir: String, contents: String) -> EditorConfigFile:
                 continue
             # Flush the previous section before starting a new one.
             if has_section:
-                var prev = EditorConfigSection(current_pat^)
-                prev.keys = current_keys^
-                prev.values = current_values^
-                file.sections.append(prev^)
+                var previous = EditorConfigSection(current_pat^)
+                previous.keys = current_keys^
+                previous.values = current_values^
+                file.sections.append(previous^)
                 current_keys = List[String]()
                 current_values = List[String]()
             current_pat = byte_slice(line, 1, offset)

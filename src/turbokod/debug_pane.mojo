@@ -952,7 +952,7 @@ struct DebugPane(Copyable, Movable):
         self.repl_history_index = len(self.repl_history)
         self.repl_input.clear()
 
-    def _repl_history_prev(mut self):
+    def _repl_history_previous(mut self):
         """Up: recall an older entry."""
         if len(self.repl_history) == 0:
             return
@@ -1536,7 +1536,7 @@ struct DebugPane(Copyable, Movable):
                 return True
             if event.key == KEY_UP:
                 self._close_completions()
-                self._repl_history_prev()
+                self._repl_history_previous()
                 return True
             if event.key == KEY_DOWN:
                 self._close_completions()

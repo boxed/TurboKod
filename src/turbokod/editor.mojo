@@ -82,7 +82,7 @@ from .string_utils import (
     byte_of_cell_in, byte_slice, cells_between, codepoint_at, display_columns,
     is_ascii_ident_byte, is_printable_text_key, is_word_codepoint,
     leading_indent_bytes, next_token_end, past_empty_match,
-    prev_codepoint_start, prev_token_start, same_text, seg_cell_offset,
+    previous_codepoint_start, previous_token_start, same_text, seg_cell_offset,
     split_lines,
     split_lines_no_trailing, text_cells, trailing_ws_start,
     truncate_to_columns, utf8_byte_of_cell, utf8_cell_of_byte,
@@ -814,13 +814,13 @@ struct TextBuffer(Copyable, Movable):
     def delete_before(mut self, row: Int, col: Int) -> Tuple[Int, Int]:
         """Backspace one codepoint. Returns the new cursor (row, col)."""
         if col > 0:
-            var prev_col = prev_codepoint_start(self.lines[row], col)
-            _ = self.replace_range(row, prev_col, row, col, String(""))
-            return (row, prev_col)
+            var previous_col = previous_codepoint_start(self.lines[row], col)
+            _ = self.replace_range(row, previous_col, row, col, String(""))
+            return (row, previous_col)
         if row > 0:
-            var prev_len = len(self.lines[row - 1].as_bytes())
-            _ = self.replace_range(row - 1, prev_len, row, 0, String(""))
-            return (row - 1, prev_len)
+            var previous_len = len(self.lines[row - 1].as_bytes())
+            _ = self.replace_range(row - 1, previous_len, row, 0, String(""))
+            return (row - 1, previous_len)
         return (row, col)
 
     def split(mut self, row: Int, col: Int) -> Tuple[Int, Int]:
@@ -2440,14 +2440,14 @@ struct Editor(Copyable, Movable):
         var start = List[Int32](length=n_rows + 1, fill=0)
         var length = len(self.highlights)
         var in_order = True
-        var prev = 0
+        var previous = 0
         for highlight_index in range(length):
             var r = self.highlights.row(highlight_index)
             if 0 <= r and r < n_rows:
                 start[r + 1] += 1
-                if r < prev:
+                if r < previous:
                     in_order = False
-                prev = r
+                previous = r
             else:
                 in_order = False
         for r in range(n_rows):
@@ -3359,8 +3359,8 @@ struct Editor(Copyable, Movable):
             self.selections = only_primary^
 
     def _typing_key_edit(
-        mut self, kind: Int, was_typing: Bool, prev_kind: Int,
-        prev_ms: Int, pre_dirty_row: Int, text: String = String(""),
+        mut self, kind: Int, was_typing: Bool, previous_kind: Int,
+        previous_ms: Int, pre_dirty_row: Int, text: String = String(""),
     ):
         """One single-caret keystroke edit of ``kind`` — ``_RUN_INSERT``
         (type ``text``), ``_RUN_BACKSPACE`` or ``_RUN_DELETE`` — with a
@@ -3382,8 +3382,8 @@ struct Editor(Copyable, Movable):
         elif kind == _RUN_DELETE:
             can_edit = col < self.buffer.line_length(row) \
                 or row + 1 < self.buffer.line_count()
-        var extend_run = plain and was_typing and prev_kind == kind \
-            and now - prev_ms <= _TYPING_DEBOUNCE_MS
+        var extend_run = plain and was_typing and previous_kind == kind \
+            and now - previous_ms <= _TYPING_DEBOUNCE_MS
         if not extend_run and (not plain or can_edit):
             self._push_undo()
         self.clear_extra_carets()
@@ -3473,14 +3473,14 @@ struct Editor(Copyable, Movable):
         var deduped = List[Caret]()
         for ref c in carets:
             if len(deduped) > 0:
-                var prev = deduped[len(deduped) - 1]
-                if prev.row == c.row and prev.col == c.col:
+                var previous = deduped[len(deduped) - 1]
+                if previous.row == c.row and previous.col == c.col:
                     # Keep whichever has the larger selection span;
                     # equal-span ties break in favor of the existing
                     # entry (insertion order = ``carets`` order).
-                    var prev_span = _caret_anchor_span(prev)
+                    var previous_span = _caret_anchor_span(previous)
                     var cur_span = _caret_anchor_span(c)
-                    if cur_span > prev_span:
+                    if cur_span > previous_span:
                         deduped[len(deduped) - 1] = c
                     continue
             deduped.append(c)
@@ -3493,9 +3493,9 @@ struct Editor(Copyable, Movable):
             var merged = List[Caret]()
             merged.append(by_range[0])
             for edit_index in range(1, len(by_range)):
-                var prev = merged[len(merged) - 1]
+                var previous = merged[len(merged) - 1]
                 var cur = by_range[edit_index]
-                var m = _try_merge_carets(prev, cur, self.buffer)
+                var m = _try_merge_carets(previous, cur, self.buffer)
                 if m:
                     merged[len(merged) - 1] = m.value()
                 else:
@@ -5022,15 +5022,15 @@ struct Editor(Copyable, Movable):
         and editorconfig are restored — observable state matches the
         original "noop on failure" contract.
         """
-        var prev_path = self.file_path
-        var prev_config = self.editorconfig
+        var previous_path = self.file_path
+        var previous_config = self.editorconfig
         self.editorconfig = load_editorconfig_for_path(path)
         self.file_path = path^
         var disk = self._disk_text()
         var stamp = write_file_stamped(self.file_path, disk)
         if not stamp.ok:
-            self.file_path = prev_path^
-            self.editorconfig = prev_config^
+            self.file_path = previous_path^
+            self.editorconfig = previous_config^
             return False
         self._adopt_written(disk^, stamp)
         # Extension may have changed (e.g., ``.txt`` → ``.mojo``): the cached
@@ -8229,13 +8229,13 @@ struct Editor(Copyable, Movable):
         one text for all of them."""
         var carets = self._all_carets_asc()
         var new_carets = List[Caret]()
-        var prev_row = -1
+        var previous_row = -1
         var column_shift = 0
         for caret_index in range(len(carets)):
             var c = carets[caret_index]
-            if c.row != prev_row:
+            if c.row != previous_row:
                 column_shift = 0
-                prev_row = c.row
+                previous_row = c.row
             ref text = texts[caret_index] if len(texts) > 1 else texts[0]
             var n_text = len(text.as_bytes())
             var actual_cur = c.col + column_shift
@@ -8260,7 +8260,7 @@ struct Editor(Copyable, Movable):
                     )
                     continue
                 if op == _RUN_BACKSPACE:
-                    actual_sc = prev_codepoint_start(line_ro, actual_cur)
+                    actual_sc = previous_codepoint_start(line_ro, actual_cur)
                     actual_ec = actual_cur
                 elif op == _RUN_DELETE:
                     actual_sc = actual_cur
@@ -8302,14 +8302,14 @@ struct Editor(Copyable, Movable):
             if row <= 0:
                 new_carets.append(Caret(0, 0, 0, 0, 0))
                 continue
-            var prev_len = self.buffer.line_length(row - 1)
+            var previous_len = self.buffer.line_length(row - 1)
             _ = self.buffer.delete_before(row, 0)
             removed += 1
             var desired = utf8_cell_of_byte(
-                self.buffer.line(row - 1), prev_len,
+                self.buffer.line(row - 1), previous_len,
             )
             new_carets.append(
-                Caret(row - 1, prev_len, desired, row - 1, prev_len),
+                Caret(row - 1, previous_len, desired, row - 1, previous_len),
             )
         self._install_carets(new_carets^)
 
@@ -8995,8 +8995,8 @@ struct Editor(Copyable, Movable):
         # ``was_typing`` to decide whether to extend, then explicitly
         # re-arms the flag at the end of its work.
         var was_typing = self._typing_active
-        var prev_typing_ms = self._typing_last_ms
-        var prev_typing_kind = self._typing_kind
+        var previous_typing_ms = self._typing_last_ms
+        var previous_typing_kind = self._typing_kind
         self._typing_active = False
         # As-you-type completion: set to True by the typing / backspace
         # branches when they stamp a fresh ``pending_completion_request``.
@@ -9171,7 +9171,7 @@ struct Editor(Copyable, Movable):
                     and not self.has_extra_carets() \
                     and (self.selections[0].col > 0 or self.selections[0].row > 0):
                 self._push_undo()
-                var p = self._prev_word_pos(
+                var p = self._previous_word_pos(
                     self.selections[0].row, self.selections[0].col,
                 )
                 self.move_to(p[0], p[1], True)
@@ -9211,8 +9211,8 @@ struct Editor(Copyable, Movable):
                 # step, like a run of typed characters: a snapshot per
                 # press copied the line list every time.
                 self._typing_key_edit(
-                    _RUN_BACKSPACE, was_typing, prev_typing_kind,
-                    prev_typing_ms, pre_dirty_row,
+                    _RUN_BACKSPACE, was_typing, previous_typing_kind,
+                    previous_typing_ms, pre_dirty_row,
                 )
             # As-you-type completion: when the popup is visible and
             # the cursor is still inside an identifier after the
@@ -9236,8 +9236,8 @@ struct Editor(Copyable, Movable):
                 # capturing extras so a single undo walks back to the
                 # multi-caret state.
                 self._typing_key_edit(
-                    _RUN_DELETE, was_typing, prev_typing_kind,
-                    prev_typing_ms, pre_dirty_row,
+                    _RUN_DELETE, was_typing, previous_typing_kind,
+                    previous_typing_ms, pre_dirty_row,
                 )
         elif key == KEY_ENTER:
             # Alt+Enter on a misspelled word stamps a pending
@@ -9294,9 +9294,9 @@ struct Editor(Copyable, Movable):
             # mirror the source line's leading whitespace (and add one
             # extra step when the cursor sits after a brace, bracket,
             # paren, or Python ``:``).
-            var prev_line = self.buffer.line(self.selections[0].row)
+            var previous_line = self.buffer.line(self.selections[0].row)
             var indent = _smart_indent_for_enter(
-                prev_line, self.selections[0].col, self.editorconfig,
+                previous_line, self.selections[0].col, self.editorconfig,
             )
             var p = self.buffer.split(self.selections[0].row, self.selections[0].col)
             self.move_to(p[0], p[1], False)
@@ -9414,8 +9414,8 @@ struct Editor(Copyable, Movable):
                 # continuation), or anything that already cleared
                 # ``was_typing`` (cursor move, edit, paste, mouse, …).
                 self._typing_key_edit(
-                    _RUN_INSERT, was_typing, prev_typing_kind,
-                    prev_typing_ms, pre_dirty_row, chr(Int(key)),
+                    _RUN_INSERT, was_typing, previous_typing_kind,
+                    previous_typing_ms, pre_dirty_row, chr(Int(key)),
                 )
             # As-you-type completion. Stamp a fresh request whenever
             # the typed byte extends an identifier (ASCII letter,
@@ -9973,7 +9973,7 @@ struct Editor(Copyable, Movable):
                     return True
         return False
 
-    def find_prev(
+    def find_previous(
         mut self, needle: String,
         opts: SearchOptions = default_search_options(),
     ) -> Bool:
@@ -10723,11 +10723,11 @@ struct Editor(Copyable, Movable):
     def _move_left(mut self, extend: Bool):
         if self.selections[0].col > 0:
             var line = self.buffer.line(self.selections[0].row)
-            var nc = prev_codepoint_start(line, self.selections[0].col)
+            var nc = previous_codepoint_start(line, self.selections[0].col)
             self.move_to(self.selections[0].row, nc, extend)
         elif self.selections[0].row > 0:
-            var prev = self.buffer.line_length(self.selections[0].row - 1)
-            self.move_to(self.selections[0].row - 1, prev, extend)
+            var previous = self.buffer.line_length(self.selections[0].row - 1)
+            self.move_to(self.selections[0].row - 1, previous, extend)
 
     def _move_right(mut self, extend: Bool):
         var n = self.buffer.line_length(self.selections[0].row)
@@ -10864,7 +10864,7 @@ struct Editor(Copyable, Movable):
         var is_last_seg = (tci + 1 >= len(tsegs))
         if tbyte >= tseg.byte_end and not is_last_seg \
                 and tseg.byte_end > tseg.byte_start:
-            tbyte = prev_codepoint_start(tline, tseg.byte_end)
+            tbyte = previous_codepoint_start(tline, tseg.byte_end)
         self.move_to(trow, tbyte, extend, set_desired_col=False)
         self.selections[0].desired_col = vcol
         self._vmove_streak = True
@@ -10896,7 +10896,7 @@ struct Editor(Copyable, Movable):
         self.move_to(p[0], p[1], extend)
 
     def _move_word_left(mut self, extend: Bool):
-        var p = self._prev_word_pos(self.selections[0].row, self.selections[0].col)
+        var p = self._previous_word_pos(self.selections[0].row, self.selections[0].col)
         self.move_to(p[0], p[1], extend)
 
     def _next_word_pos(self, row: Int, col: Int) -> Tuple[Int, Int]:
@@ -10910,14 +10910,14 @@ struct Editor(Copyable, Movable):
             return (row, n)
         return (row, next_token_end(self.buffer.lines[row], col))
 
-    def _prev_word_pos(self, row: Int, col: Int) -> Tuple[Int, Int]:
+    def _previous_word_pos(self, row: Int, col: Int) -> Tuple[Int, Int]:
         """The start of the previous token on this line
-        (``prev_token_start``); at column 0, the end of the line above."""
+        (``previous_token_start``); at column 0, the end of the line above."""
         if col == 0:
             if row > 0:
                 return (row - 1, self.buffer.line_length(row - 1))
             return (0, 0)
-        return (row, prev_token_start(self.buffer.line(row), col))
+        return (row, previous_token_start(self.buffer.line(row), col))
 
     def _scroll_to_cursor(mut self, view: Rect):
         """The plain edge scroll: just bring the cursor into view —
@@ -11225,14 +11225,14 @@ struct Editor(Copyable, Movable):
             self._max_scroll_y_key = self._wrap_key(
                 view.height(), self._content_width(view),
             )
-        var prev_scroll_y = self.scroll_y
+        var previous_scroll_y = self.scroll_y
         if self.scroll_y > max_y:
             self.scroll_y = max_y
         if self.scroll_y < 0:
             self.scroll_y = 0
         # A resize that pulled scroll_y back in range also invalidates any
         # smooth-scroll sub-row offset anchored to the old position.
-        if self.scroll_y != prev_scroll_y:
+        if self.scroll_y != previous_scroll_y:
             self.scroll_sub = 0
             self.scroll_frac = 0.0
 
@@ -11282,10 +11282,10 @@ struct Editor(Copyable, Movable):
             var acc = 0
             var top = self.selections[0].row
             while top > 0:
-                var prev_rows = self._line_visual_rows(top - 1, w)
-                if acc + prev_rows > above:
+                var previous_rows = self._line_visual_rows(top - 1, w)
+                if acc + previous_rows > above:
                     break
-                acc += prev_rows
+                acc += previous_rows
                 top -= 1
             self.scroll_y = top
             var ms = self.max_scroll_y(view)
@@ -11512,7 +11512,7 @@ def _word_run_at_or_left(line: String, col: Int) -> Tuple[Int, Int]:
     var length = len(line.as_bytes())
     var c = col
     if c >= length:
-        c = prev_codepoint_start(line, length)
+        c = previous_codepoint_start(line, length)
     if c < 0:
         return (0, 0)
     if is_word_codepoint(codepoint_at(line, c)[0]):
@@ -11534,7 +11534,7 @@ def _smart_dotted_extend(
     var s = start_col
     var e = end_col
     while s >= 2 and Int(bytes[s - 1]) == 0x2E:
-        var before_dot = prev_codepoint_start(line, s - 1)
+        var before_dot = previous_codepoint_start(line, s - 1)
         var info = codepoint_at(line, before_dot)
         if not is_word_codepoint(info[0]):
             break

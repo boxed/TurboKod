@@ -790,9 +790,9 @@ struct SymbolIndex(Movable):
             var h = Int(_hash_bytes(name_span)) & mask
             var dup = False
             while Int(slots[h]) != 0:
-                var prev = Int(slots[h]) - 1
-                if self._entry_length(prev) == ln \
-                        and self._entry_equals(prev, name_span):
+                var previous = Int(slots[h]) - 1
+                if self._entry_length(previous) == ln \
+                        and self._entry_equals(previous, name_span):
                     dup = True
                     var k = Int(slot_out[h])
                     if prio < out_prio[k]:

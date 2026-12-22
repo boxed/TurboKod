@@ -248,7 +248,7 @@ def extract_path_line_links(line: String) -> List[LinkHit]:
     var tok_has_dot = False
     var tok_last_dot_byte = -1
     var tok_double_slash = False
-    var tok_prev_slash = False
+    var tok_previous_slash = False
     while offset < length:
         var b = Int(bytes[offset])
         if _is_path_byte(b):
@@ -258,16 +258,16 @@ def extract_path_line_links(line: String) -> List[LinkHit]:
                 tok_has_dot = False
                 tok_last_dot_byte = -1
                 tok_double_slash = False
-                tok_prev_slash = False
+                tok_previous_slash = False
             if b == 0x2E:  # '.'
                 tok_has_dot = True
                 tok_last_dot_byte = offset
             if b == 0x2F:  # '/'
-                if tok_prev_slash:
+                if tok_previous_slash:
                     tok_double_slash = True
-                tok_prev_slash = True
+                tok_previous_slash = True
             else:
-                tok_prev_slash = False
+                tok_previous_slash = False
             if (b & 0xC0) != 0x80:
                 cell += char_width(codepoint_at(line, offset)[0])
             offset += 1
@@ -362,14 +362,14 @@ def extract_url_links(line: String) -> List[LinkHit]:
         # Probe for ``http://`` / ``https://`` at a codepoint boundary.
         if b == 0x68:  # 'h'
             # Don't match mid-word (e.g. the "http" inside "xhttp").
-            var prev_alnum = False
+            var previous_alnum = False
             if offset > 0:
                 var pb = Int(bytes[offset - 1])
-                prev_alnum = (pb >= 0x30 and pb <= 0x39) \
+                previous_alnum = (pb >= 0x30 and pb <= 0x39) \
                     or (pb >= 0x41 and pb <= 0x5A) \
                     or (pb >= 0x61 and pb <= 0x7A)
             var scheme_len = 0
-            if not prev_alnum and offset + 7 <= length \
+            if not previous_alnum and offset + 7 <= length \
                     and bytes[offset + 1] == 0x74 and bytes[offset + 2] == 0x74 \
                     and bytes[offset + 3] == 0x70:
                 if offset + 8 <= length and bytes[offset + 4] == 0x73 \

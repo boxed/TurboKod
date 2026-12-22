@@ -33,7 +33,7 @@ from .query_memory import QueryMemory
 from .search_options import SearchOptions
 from .string_utils import (
     byte_slice, char_width, codepoint_at, display_columns, utf8_prefix,
-    is_ascii_ident_byte, prev_codepoint_start, split_lines, TAB_WIDTH,
+    is_ascii_ident_byte, previous_codepoint_start, split_lines, TAB_WIDTH,
 )
 from .text_field import TextField
 from .case_fold import find_exact
@@ -727,12 +727,12 @@ def _back_cells(text: String, from_byte: Int, n_cells: Int) -> Int:
         offset = len(bytes)
     var left = n_cells
     while offset > 0 and left > 0:
-        var prev = prev_codepoint_start(text, offset)
-        if Int(bytes[prev]) == 0x09:
+        var previous = previous_codepoint_start(text, offset)
+        if Int(bytes[previous]) == 0x09:
             left -= TAB_WIDTH
         else:
-            left -= char_width(codepoint_at(text, prev)[0])
-        offset = prev
+            left -= char_width(codepoint_at(text, previous)[0])
+        offset = previous
     return offset
 
 

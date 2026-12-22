@@ -11,7 +11,7 @@ It does two things at once:
   restores the block to HEAD.
 
 While open it also forwards Ctrl+Shift+Up/Down back to the host as
-``GUTTER_ACTION_PREV`` / ``GUTTER_ACTION_NEXT`` so the user can walk
+``GUTTER_ACTION_PREVIOUS`` / ``GUTTER_ACTION_NEXT`` so the user can walk
 through every change chunk, re-anchoring the preview at each one.
 
 The host (Desktop) owns opening it from ``Editor.consume_git_revert_request``
@@ -39,7 +39,7 @@ from .anchored_menu import anchored_menu_mouse
 # Action codes returned to the host on resolve.
 comptime GUTTER_ACTION_NONE   = 0
 comptime GUTTER_ACTION_REVERT = 1
-comptime GUTTER_ACTION_PREV   = 2
+comptime GUTTER_ACTION_PREVIOUS   = 2
 comptime GUTTER_ACTION_NEXT   = 3
 
 
@@ -203,7 +203,7 @@ struct GitGutterMenu(Movable):
         if (mods & MOD_CTRL) != 0 and (mods & MOD_SHIFT) != 0 \
                 and (mods & MOD_ALT) == 0 and (mods & MOD_META) == 0:
             if key == KEY_UP:
-                self._resolve(GUTTER_ACTION_PREV)
+                self._resolve(GUTTER_ACTION_PREVIOUS)
                 return True
             if key == KEY_DOWN:
                 self._resolve(GUTTER_ACTION_NEXT)

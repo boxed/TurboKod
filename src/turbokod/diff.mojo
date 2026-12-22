@@ -162,33 +162,33 @@ def _myers(
     var d_cur = found_d
     while d_cur > 0:
         var k_cur = x_cur - y_cur
-        var prev_k: Int
+        var previous_k: Int
         if k_cur == -d_cur:
-            prev_k = k_cur + 1
+            previous_k = k_cur + 1
         elif k_cur == d_cur:
-            prev_k = k_cur - 1
+            previous_k = k_cur - 1
         else:
             var down = Int(trace[d_cur][k_cur + 1 + d_cur])
             var right = Int(trace[d_cur][k_cur - 1 + d_cur]) + 1
             if down > right:
-                prev_k = k_cur + 1
+                previous_k = k_cur + 1
             else:
-                prev_k = k_cur - 1
-        var prev_x = Int(trace[d_cur][prev_k + d_cur])
-        var prev_y = prev_x - prev_k
+                previous_k = k_cur - 1
+        var previous_x = Int(trace[d_cur][previous_k + d_cur])
+        var previous_y = previous_x - previous_k
         # Snake first (in reverse): walk diagonally down-left until either
         # x or y reaches the predecessor's coordinate.
-        while x_cur > prev_x and y_cur > prev_y:
+        while x_cur > previous_x and y_cur > previous_y:
             ops_rev.append(DiffOp(OP_EQUAL, a_lo + x_cur - 1, b_lo + y_cur - 1))
             x_cur -= 1
             y_cur -= 1
-        # Then the single non-diagonal step from (prev_x, prev_y).
-        if x_cur > prev_x:
-            ops_rev.append(DiffOp(OP_DELETE, a_lo + prev_x, -1))
-        elif y_cur > prev_y:
-            ops_rev.append(DiffOp(OP_INSERT, -1, b_lo + prev_y))
-        x_cur = prev_x
-        y_cur = prev_y
+        # Then the single non-diagonal step from (previous_x, previous_y).
+        if x_cur > previous_x:
+            ops_rev.append(DiffOp(OP_DELETE, a_lo + previous_x, -1))
+        elif y_cur > previous_y:
+            ops_rev.append(DiffOp(OP_INSERT, -1, b_lo + previous_y))
+        x_cur = previous_x
+        y_cur = previous_y
         d_cur -= 1
     # (No common prefix is left at d=0: ``diff_lines`` matched it already.)
 
@@ -1051,9 +1051,9 @@ def _diff3_walk(
 
     var regions = List[_Diff3Region]()
 
-    var i_prev = -1
-    var oi_prev = -1
-    var ti_prev = -1
+    var i_previous = -1
+    var oi_previous = -1
+    var ti_previous = -1
     var our_line_index = 0
     var length = len(base)
     while our_line_index <= length:
@@ -1071,11 +1071,11 @@ def _diff3_walk(
         if not is_anchor:
             our_line_index += 1
             continue
-        var b_lo = i_prev + 1
+        var b_lo = i_previous + 1
         var b_hi = our_line_index
-        var o_lo = oi_prev + 1
+        var o_lo = oi_previous + 1
         var o_hi = oi
-        var t_lo = ti_prev + 1
+        var t_lo = ti_previous + 1
         var t_hi = ti
         var ours_changed = not _slice_eq(ours, o_lo, o_hi, base, b_lo, b_hi)
         var theirs_changed = not _slice_eq(theirs, t_lo, t_hi, base, b_lo, b_hi)
@@ -1094,9 +1094,9 @@ def _diff3_walk(
         regions.append(_Diff3Region(
             kind, b_lo, b_hi, o_lo, o_hi, t_lo, t_hi, anchor_line,
         ))
-        i_prev = our_line_index
-        oi_prev = oi
-        ti_prev = ti
+        i_previous = our_line_index
+        oi_previous = oi
+        ti_previous = ti
         our_line_index += 1
     return regions^
 

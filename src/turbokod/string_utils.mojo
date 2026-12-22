@@ -712,10 +712,10 @@ def word_start_before(line: String, col: Int) -> Int:
     ``Godkänn`` is one word."""
     var c = col
     while c > 0:
-        var prev = prev_codepoint_start(line, c)
-        if not is_word_codepoint(codepoint_at(line, prev)[0]):
+        var previous = previous_codepoint_start(line, c)
+        if not is_word_codepoint(codepoint_at(line, previous)[0]):
             break
-        c = prev
+        c = previous
     return c
 
 
@@ -770,33 +770,33 @@ def next_token_end(line: String, col: Int) -> Int:
     return c
 
 
-def prev_token_start(line: String, col: Int) -> Int:
+def previous_token_start(line: String, col: Int) -> Int:
     """Mirror of ``next_token_end`` going left: the start of the previous
     token (word run or repeated-punctuation run), after skipping any
     whitespace to the left of ``col``."""
     var c = min(col, len(line.as_bytes()))
     while c > 0:
-        var prev = prev_codepoint_start(line, c)
-        if not is_space_codepoint(codepoint_at(line, prev)[0]):
+        var previous = previous_codepoint_start(line, c)
+        if not is_space_codepoint(codepoint_at(line, previous)[0]):
             break
-        c = prev
+        c = previous
     if c <= 0:
         return 0
-    var first = codepoint_at(line, prev_codepoint_start(line, c))
+    var first = codepoint_at(line, previous_codepoint_start(line, c))
     var word = is_word_codepoint(first[0])
     while c > 0:
-        var prev = prev_codepoint_start(line, c)
-        var cp = codepoint_at(line, prev)[0]
+        var previous = previous_codepoint_start(line, c)
+        var cp = codepoint_at(line, previous)[0]
         if word:
             if not is_word_codepoint(cp):
                 break
         elif cp != first[0]:
             break
-        c = prev
+        c = previous
     return c
 
 
-def prev_codepoint_start(s: String, col: Int) -> Int:
+def previous_codepoint_start(s: String, col: Int) -> Int:
     """Byte offset of the codepoint that ends at ``col``. Use to walk
     a byte array backwards one codepoint at a time. ``col == 0`` returns
     ``0``.
@@ -988,11 +988,11 @@ def word_range_at(line: String, col: Int) -> Tuple[Int, Int]:
     var cls = char_class(here[0])
     var start = col
     while start > 0:
-        var prev = prev_codepoint_start(line, start)
-        var info = codepoint_at(line, prev)
+        var previous = previous_codepoint_start(line, start)
+        var info = codepoint_at(line, previous)
         if char_class(info[0]) != cls:
             break
-        start = prev
+        start = previous
     var end = col + here[1]
     while end < length:
         var info = codepoint_at(line, end)

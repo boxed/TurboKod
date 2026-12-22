@@ -515,19 +515,19 @@ def test_editor_find_is_case_insensitive_by_default() raises:
     assert_false(editor.find_next(String("nowhere")))
 
 
-def test_editor_find_prev_walks_backwards() raises:
+def test_editor_find_previous_walks_backwards() raises:
     onig_global_init()
     var editor = Editor(String(
         "one HIT two hit\nthree Hit four\nfive"
     ))
     editor.move_to(2, 4, False)
-    assert_true(editor.find_prev(String("hit")))
+    assert_true(editor.find_previous(String("hit")))
     assert_equal(editor.selections[0].anchor_row, 1)
     assert_equal(editor.selections[0].anchor_col, 6)
-    assert_true(editor.find_prev(String("hit")))
+    assert_true(editor.find_previous(String("hit")))
     assert_equal(editor.selections[0].anchor_row, 0)
     assert_equal(editor.selections[0].anchor_col, 12)
-    assert_true(editor.find_prev(String("hit")))
+    assert_true(editor.find_previous(String("hit")))
     assert_equal(editor.selections[0].anchor_row, 0)
     assert_equal(editor.selections[0].anchor_col, 4)
 

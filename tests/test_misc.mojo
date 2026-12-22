@@ -28,7 +28,7 @@ from turbokod.text_select import PaneTextSelect
 from turbokod.project_targets import resolve_python_interpreter
 from turbokod.string_utils import (
     TAB_WIDTH, byte_slice, cells_between, char_width, codepoint_at,
-    display_columns, escape_drop_paths, prev_codepoint_start, shell_fetch,
+    display_columns, escape_drop_paths, previous_codepoint_start, shell_fetch,
     shell_move_into_place, split_whitespace, string_list, tail_to_columns,
     text_cells,
 )
@@ -101,7 +101,7 @@ def test_help_hotkeys_opens_readonly_reference() raises:
     assert_equal(len(desktop.windows.windows), before + 1)
 
 
-def test_prev_codepoint_start_tolerates_past_eol_columns() raises:
+def test_previous_codepoint_start_tolerates_past_eol_columns() raises:
     """A byte column past the end of the string degrades to "start of the
     last codepoint" instead of indexing out of bounds. ``codepoint_at``
     already tolerates past-EOL and ``utf8_step_forward`` clamps the
@@ -109,16 +109,16 @@ def test_prev_codepoint_start_tolerates_past_eol_columns() raises:
     from a longer version of the line reaching here used to abort the
     process, taking the whole app down."""
     var ascii = String("hello")
-    assert_equal(prev_codepoint_start(ascii, 5), 4)
-    assert_equal(prev_codepoint_start(ascii, 99), 4)
-    assert_equal(prev_codepoint_start(String(""), 7), 0)
+    assert_equal(previous_codepoint_start(ascii, 5), 4)
+    assert_equal(previous_codepoint_start(ascii, 99), 4)
+    assert_equal(previous_codepoint_start(String(""), 7), 0)
     # "a\u00e4" is 3 bytes: the clamp must land on the lead byte of the
     # final codepoint, never inside its continuation byte.
     var multi = String("a\u00e4")
     assert_equal(len(multi.as_bytes()), 3)
-    assert_equal(prev_codepoint_start(multi, 3), 1)
-    assert_equal(prev_codepoint_start(multi, 42), 1)
-    assert_equal(prev_codepoint_start(multi, 0), 0)
+    assert_equal(previous_codepoint_start(multi, 3), 1)
+    assert_equal(previous_codepoint_start(multi, 42), 1)
+    assert_equal(previous_codepoint_start(multi, 0), 0)
 
 
 def _cells_one_at_a_time(line: String, lo: Int, hi: Int) -> Int:

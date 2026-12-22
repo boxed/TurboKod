@@ -1915,7 +1915,7 @@ struct Window(Copyable, Movable):
 
     def _paint_editor(self, mut canvas: Canvas, focused: Bool):
         """The editor in the code font; the frame around it stays UI."""
-        var prev = canvas.font
+        var previous = canvas.font
         canvas.font = FONT_CODE
         var frame = self.code_frame()
         if frame.scaled():
@@ -1926,7 +1926,7 @@ struct Window(Copyable, Movable):
             frame.end(canvas, grid^)
         else:
             self.editor.paint(canvas, self.interior(), focused)
-        canvas.font = prev
+        canvas.font = previous
 
     def _paint_frameless(
         self, mut canvas: Canvas, focused: Bool, content_attr: Attr,
@@ -2376,8 +2376,8 @@ struct WindowManager(Movable):
                 window._has_baseline = True
                 window._last_observed_rect = window.rect
         elif self._last_workspace != workspace:
-            var prev_ws = self._last_workspace
-            self._scale_from_baselines(prev_ws, workspace)
+            var previous_ws = self._last_workspace
+            self._scale_from_baselines(previous_ws, workspace)
         else:
             self._rebase_user_changes(workspace)
         # Always clamp scrolls: layout might be unchanged but a buffer
@@ -2453,7 +2453,7 @@ struct WindowManager(Movable):
                     Rect(ax, ay, ax + w, ay + height), workspace,
                 )
 
-    def _scale_from_baselines(mut self, prev_ws: Rect, new_ws: Rect):
+    def _scale_from_baselines(mut self, previous_ws: Rect, new_ws: Rect):
         """Workspace just changed. Scale every non-maximized window's
         rect from its own baseline pair to ``new_ws``; pin maximized
         windows to ``new_ws`` and proportionally scale their
@@ -2468,11 +2468,11 @@ struct WindowManager(Movable):
         for ref window in self.windows:
             if not window._has_baseline:
                 window._baseline_rect = window.rect
-                window._baseline_ws = prev_ws
+                window._baseline_ws = previous_ws
                 window._has_baseline = True
             var base_ws = window._baseline_ws
             if base_ws.width() <= 0 or base_ws.height() <= 0:
-                base_ws = prev_ws
+                base_ws = previous_ws
             if window.is_maximized:
                 window.rect = new_ws
                 window._restore_rect = _scale_rect(

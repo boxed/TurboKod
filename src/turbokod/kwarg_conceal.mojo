@@ -112,8 +112,8 @@ def kwarg_conceal_ranges(
             while w >= 0 and _is_space_byte(Int(bytes[w])):
                 w -= 1
             if w >= 0:
-                var prev = Int(bytes[w])
-                if not (prev == 0x28 or prev == 0x2C):
+                var previous = Int(bytes[w])
+                if not (previous == 0x28 or previous == 0x2C):
                     # Not an argument start — skip this identifier run.
                     var s = offset + 1
                     while s < length and _is_ident_byte(Int(bytes[s])):
@@ -199,24 +199,24 @@ def build_concealed_segment(
     var sep_bytes = sep_glyph.as_bytes()
     var cell = 0
     var offset = 0
-    var prev_hidden = False
+    var previous_hidden = False
     while offset < length:
         if _in_spans(offset, hide_ranges):
             byte_to_cell.append(cell)  # collapsed — no glyph, no advance
             offset += 1
-            prev_hidden = True
+            previous_hidden = True
             continue
         # The first visible byte after a concealed label is the separator;
         # repaint it as the distinct marker (one cell, possibly multi-byte).
-        if prev_hidden and len(sep_bytes) > 0:
+        if previous_hidden and len(sep_bytes) > 0:
             byte_to_cell.append(cell)
             for sb in range(len(sep_bytes)):
                 disp.append(sep_bytes[sb])
             cell += 1
             offset += 1
-            prev_hidden = False
+            previous_hidden = False
             continue
-        prev_hidden = False
+        previous_hidden = False
         var b = Int(bytes[offset])
         if b == 0x09:  # tab expands to the next TAB_WIDTH boundary
             byte_to_cell.append(cell)

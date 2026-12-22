@@ -97,11 +97,11 @@ struct BlameTable(Copyable, Movable, Sized):
         var out = Self()
         out.line_commit = List[Int32](capacity=len(lines))
         var seen = Dict[String, Int]()
-        var prev = -1
+        var previous = -1
         for ref line in lines:
-            if prev >= 0 and _same_blame(line, out.commits[prev]):
+            if previous >= 0 and _same_blame(line, out.commits[previous]):
                 # Blame comes in runs of lines from one commit.
-                out.line_commit.append(Int32(prev))
+                out.line_commit.append(Int32(previous))
                 continue
             var key = _blame_key(line)
             var at = seen.get(key, -1)
@@ -110,7 +110,7 @@ struct BlameTable(Copyable, Movable, Sized):
                 out.commits.append(line)
                 seen[key] = at
             out.line_commit.append(Int32(at))
-            prev = at
+            previous = at
         return out^
 
     def __len__(self) -> Int:

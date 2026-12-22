@@ -448,15 +448,15 @@ struct FindSymbol(Movable):
         # reorder below doesn't yank their selection out from under
         # them mid-stream. If they haven't actively navigated yet, the
         # selection sticks to the top (the best-ranked entry).
-        var prev_selected_name = String("")
+        var previous_selected_name = String("")
         if self._user_navigated \
                 and 0 <= self.selected \
                 and self.selected < len(self.entries):
-            prev_selected_name = self.entries[self.selected].name
+            previous_selected_name = self.entries[self.selected].name
         _sort_entries_ranked(self.entries, _query_member(self.query.text))
-        if len(prev_selected_name.as_bytes()) > 0:
+        if len(previous_selected_name.as_bytes()) > 0:
             for entry_index in range(len(self.entries)):
-                if self.entries[entry_index].name == prev_selected_name:
+                if self.entries[entry_index].name == previous_selected_name:
                     self.selected = entry_index
                     return
         self.selected = 0
@@ -590,7 +590,7 @@ struct FindSymbol(Movable):
             return
         _ = self.runner.start(member, self.root)
 
-    def _query_changed(mut self, prev_query: String):
+    def _query_changed(mut self, previous_query: String):
         # Filter the new value down to identifier bytes only — the
         # query is interpolated into rg's regex, so leaving
         # punctuation (or worse, a leading ``-``) in place would let
@@ -599,7 +599,7 @@ struct FindSymbol(Movable):
         var sanitized = sanitize_symbol_query(self.query.text)
         if sanitized != self.query.text:
             self.query.set_text(sanitized)
-        if self.query.text != prev_query:
+        if self.query.text != previous_query:
             if self.state == _STATE_ERROR:
                 self.state = _STATE_IDLE
                 self.status_message = String("")
@@ -629,11 +629,11 @@ struct FindSymbol(Movable):
         like typing is."""
         if self._chooser_mode or self.state == _STATE_PENDING:
             return
-        var prev = self.query.text
-        if text == prev:
+        var previous = self.query.text
+        if text == previous:
             return
         self.query.set_text(text^)
-        self._query_changed(prev)
+        self._query_changed(previous)
 
     def select(mut self, index: Int):
         if index < 0 or index >= len(self.entries):

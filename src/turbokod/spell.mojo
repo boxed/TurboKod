@@ -656,27 +656,27 @@ def find_misspelled_runs(
             continue
         var seg = offset
         var byte_offset = offset
-        var prev_upper = False
+        var previous_upper = False
         var prev2_upper = False
-        var prev_start = -1
+        var previous_start = -1
         while byte_offset < length:
             var c = codepoint_at(text, byte_offset)
             if _is_letter_cp(c[0]):
                 var up = _is_upper_cp(c[0])
-                if prev_start >= 0:
-                    if up and not prev_upper:
+                if previous_start >= 0:
+                    if up and not previous_upper:
                         # fooBar: a capital after a lowercase letter.
                         _check_segment(speller, text, seg, byte_offset, out)
                         seg = byte_offset
-                    elif not up and prev_upper and prev2_upper \
-                            and prev_start > seg:
+                    elif not up and previous_upper and prev2_upper \
+                            and previous_start > seg:
                         # HTTPServer: the last capital of a run starts
                         # the next word.
-                        _check_segment(speller, text, seg, prev_start, out)
-                        seg = prev_start
-                prev2_upper = prev_upper
-                prev_upper = up
-                prev_start = byte_offset
+                        _check_segment(speller, text, seg, previous_start, out)
+                        seg = previous_start
+                prev2_upper = previous_upper
+                previous_upper = up
+                previous_start = byte_offset
                 byte_offset += c[1]
             elif bytes[byte_offset] == 0x27 and byte_offset > seg and _is_letter(bytes[byte_offset - 1]) \
                     and byte_offset + 1 < length and _is_letter(bytes[byte_offset + 1]):

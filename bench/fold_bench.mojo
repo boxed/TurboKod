@@ -555,7 +555,7 @@ def main() raises:
           " per keystroke:", (t1 - t0) // keystrokes, "ms  hits:",
           hits // keystrokes)
 
-    # --- 5. regex compile cost, paid per find_next/find_prev keypress -
+    # --- 5. regex compile cost, paid per find_next/find_previous keypress -
     print("")
     print("--- 5. OnigRegex compile (build_search_regex per keypress) ---")
     t0 = monotonic_ms()

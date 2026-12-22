@@ -717,13 +717,13 @@ def test_review_progress_spans_whole_changeset() raises:
     while fi < 3:
         rv.cur_file = fi
         assert_equal(rv.changed_lines_through(-1), rv.files[fi].changed_lines)
-        var prev = 0
+        var previous = 0
         var b = 0
         while b <= 6:
             var cum = rv.changed_lines_through(b)
-            assert_true(cum >= prev)               # never decreases
+            assert_true(cum >= previous)               # never decreases
             assert_true(cum <= rv.files[fi].changed_lines)  # never overshoots
-            prev = cum
+            previous = cum
             b += 1
         fi += 1
 
@@ -4504,14 +4504,14 @@ def test_fetch_git_branches_carries_age_newest_first() raises:
     var branches = fetch_git_branches(dir)
     assert_true(len(branches) > 1)
     var now = wall_clock_ms() // 1000
-    var prev = branches[0].committer_unix
+    var previous = branches[0].committer_unix
     for ref branch in branches:
         # A real ref always has a parseable committer date, and these
         # commits were made moments ago.
         assert_true(branch.committer_unix > 0)
         assert_true(now - branch.committer_unix < 600)
-        assert_true(branch.committer_unix <= prev)
-        prev = branch.committer_unix
+        assert_true(branch.committer_unix <= previous)
+        previous = branch.committer_unix
     _rm_rf(dir)
 
 

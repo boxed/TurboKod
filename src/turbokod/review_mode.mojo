@@ -240,8 +240,8 @@ struct ReviewMode(Movable):
     # Geometry stamped by ``paint`` so event handling can hit-test the
     # toolbar buttons. ``-1`` until painted.
     var tb_y: Int
-    var tb_prev_lo: Int
-    var tb_prev_hi: Int
+    var tb_previous_lo: Int
+    var tb_previous_hi: Int
     var tb_next_lo: Int
     var tb_next_hi: Int
     var pk_list_rect: Rect   # where the list painted last
@@ -291,8 +291,8 @@ struct ReviewMode(Movable):
         self.mem_files = List[Int]()
         self.last_key = String("")
         self.tb_y = -1
-        self.tb_prev_lo = -1
-        self.tb_prev_hi = -1
+        self.tb_previous_lo = -1
+        self.tb_previous_hi = -1
         self.tb_next_lo = -1
         self.tb_next_hi = -1
         self.pk_list_rect = Rect.empty()
@@ -829,14 +829,14 @@ struct ReviewMode(Movable):
         # Let go of the file being left: stepping through a changeset
         # otherwise ends up holding both sides of every file visited. It
         # is fetched again if the review comes back to it.
-        var prev = self.cur_file
-        if prev != file_index and not self._keep_all_text \
-                and 0 <= prev and prev < len(self.files) \
-                and self.files[prev].loaded:
-            self.files[prev].before = String("")
-            self.files[prev].after = String("")
-            self.files[prev].loaded = False
-            if self._cum_file == prev:
+        var previous = self.cur_file
+        if previous != file_index and not self._keep_all_text \
+                and 0 <= previous and previous < len(self.files) \
+                and self.files[previous].loaded:
+            self.files[previous].before = String("")
+            self.files[previous].after = String("")
+            self.files[previous].loaded = False
+            if self._cum_file == previous:
                 self._cum_file = -1
         self.cur_file = file_index
         self.load_file(file_index)
@@ -991,7 +991,7 @@ struct ReviewMode(Movable):
         var total = self.file_count()
         # Prev/Next walk change-to-change and roll across files, so a button
         # is live when there's an earlier/later change *or* file to reach.
-        var have_prev = self.cur_file > 0 or self.change_index > 1
+        var have_previous = self.cur_file > 0 or self.change_index > 1
         var have_next = (
             (total > 0 and self.cur_file < total - 1)
             or self.change_index < self.change_total
@@ -1000,14 +1000,14 @@ struct ReviewMode(Movable):
         var enabled = Attr(BLACK, CYAN)
         var disabled = Attr(DARK_GRAY, LIGHT_GRAY)
         # Buttons advertise their keyboard shortcut (⇧⌘← / ⇧⌘→).
-        var prev_label = String(" ‹ Prev change ⇧⌘← ")
+        var previous_label = String(" ‹ Prev change ⇧⌘← ")
         var next_label = String(" ⇧⌘→ Next change › ")
-        var prev_w = display_columns(prev_label)
-        self.tb_prev_lo = screen.a.x
-        self.tb_prev_hi = screen.a.x + prev_w
+        var previous_w = display_columns(previous_label)
+        self.tb_previous_lo = screen.a.x
+        self.tb_previous_hi = screen.a.x + previous_w
         _ = painter.put_text(
-            canvas, Point(self.tb_prev_lo, y), prev_label,
-            enabled if have_prev else disabled,
+            canvas, Point(self.tb_previous_lo, y), previous_label,
+            enabled if have_previous else disabled,
         )
         var next_w = display_columns(next_label)
         self.tb_next_lo = screen.b.x - next_w
@@ -1018,7 +1018,7 @@ struct ReviewMode(Movable):
         )
         # Progress bar fills the gap between the two buttons (no padding),
         # with the counter centered on top.
-        var mid_lo = self.tb_prev_hi
+        var mid_lo = self.tb_previous_hi
         var mid_hi = self.tb_next_lo
         if mid_hi <= mid_lo:
             return
@@ -1165,7 +1165,7 @@ struct ReviewMode(Movable):
         if event.button == MOUSE_BUTTON_LEFT and event.pressed \
                 and not event.motion and event.pos.y == self.tb_y:
             var px = event.pos.x
-            if self.tb_prev_lo <= px and px < self.tb_prev_hi:
+            if self.tb_previous_lo <= px and px < self.tb_previous_hi:
                 self.pending_nav = -1
                 return True
             if self.tb_next_lo <= px and px < self.tb_next_hi:

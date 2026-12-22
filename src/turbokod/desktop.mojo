@@ -87,7 +87,7 @@ from .git_changes import (
     project_is_git_repo,
 )
 from .git_gutter_menu import (
-    GUTTER_ACTION_NEXT, GUTTER_ACTION_PREV, GUTTER_ACTION_REVERT,
+    GUTTER_ACTION_NEXT, GUTTER_ACTION_PREVIOUS, GUTTER_ACTION_REVERT,
     GitGutterMenu,
 )
 from .test_gutter_menu import (
@@ -322,7 +322,7 @@ comptime EDITOR_QUICK_OPEN    = String("file:quick_open")
 comptime EDITOR_OPEN_RECENT   = String("file:open_recent")
 comptime EDITOR_FIND          = String("edit:find")
 comptime EDITOR_FIND_NEXT     = String("edit:find_next")
-comptime EDITOR_FIND_PREV     = String("edit:find_prev")
+comptime EDITOR_FIND_PREVIOUS     = String("edit:find_prev")
 # Internal pending-action tag for the "install LSP server?" prompt. Not a
 # public action — it never enters ``dispatch_action`` because the prompt
 # is triggered programmatically from ``_maybe_lsp_open``.
@@ -452,7 +452,7 @@ comptime EDITOR_SORT_LINES    = String("edit:sort_lines")
 # dialog's [ Mark all ] / [ Unmark all ] buttons.
 comptime EDITOR_BOOKMARK_TOGGLE = String("edit:bookmark_toggle")
 comptime EDITOR_BOOKMARK_NEXT   = String("edit:bookmark_next")
-comptime EDITOR_BOOKMARK_PREV   = String("edit:bookmark_prev")
+comptime EDITOR_BOOKMARK_PREVIOUS   = String("edit:bookmark_prev")
 comptime EDITOR_BOOKMARK_CLEAR  = String("edit:bookmark_clear")
 comptime EDITOR_BOOKMARK_INVERT = String("edit:bookmark_invert")
 comptime EDITOR_BOOKMARK_COPY   = String("edit:bookmark_copy")
@@ -682,7 +682,7 @@ comptime WINDOW_CLOSE         = String("window:close")
 # same path that ``close_project`` does.
 comptime WINDOW_CLOSE_ALL     = String("window:close_all")
 comptime WINDOW_ROTATE_NEXT   = String("window:rotate_next")
-comptime WINDOW_ROTATE_PREV   = String("window:rotate_prev")
+comptime WINDOW_ROTATE_PREVIOUS   = String("window:rotate_prev")
 comptime _WINDOW_MENU_LABEL   = String("Window")
 
 # Navigation history (Cmd+[ / Cmd+]). Records cursor positions across
@@ -2677,7 +2677,7 @@ struct Desktop(Movable):
         )
         # Find Previous: Cmd+Shift+G — the de-facto editor binding.
         self._bind(
-            char_key("g"), MOD_META | MOD_SHIFT, EDITOR_FIND_PREV, HKG_FIND,
+            char_key("g"), MOD_META | MOD_SHIFT, EDITOR_FIND_PREVIOUS, HKG_FIND,
             "Find previous",
         )
         # Window switching: Ctrl+1 .. Ctrl+9 focus the first nine windows by
@@ -2758,7 +2758,7 @@ struct Desktop(Movable):
         )
         self._bind(KEY_F2, MOD_ALT, EDITOR_BOOKMARK_NEXT, HKG_FIND, "Next bookmark")
         self._bind(
-            KEY_F2, MOD_ALT | MOD_SHIFT, EDITOR_BOOKMARK_PREV, HKG_FIND,
+            KEY_F2, MOD_ALT | MOD_SHIFT, EDITOR_BOOKMARK_PREVIOUS, HKG_FIND,
             "Previous bookmark",
         )
         # LSP completion request. Two default triggers so at least one
@@ -2836,10 +2836,10 @@ struct Desktop(Movable):
             char_key("`"), MOD_META, WINDOW_ROTATE_NEXT, HKG_WINDOWS, "Next window",
         )
         self._bind(
-            char_key("`"), MOD_META | MOD_SHIFT, WINDOW_ROTATE_PREV, HKG_WINDOWS,
+            char_key("`"), MOD_META | MOD_SHIFT, WINDOW_ROTATE_PREVIOUS, HKG_WINDOWS,
             "Previous window",
         )
-        self._bind(char_key("~"), MOD_META | MOD_SHIFT, WINDOW_ROTATE_PREV)
+        self._bind(char_key("~"), MOD_META | MOD_SHIFT, WINDOW_ROTATE_PREVIOUS)
         # Cmd+Shift+] / Cmd+Shift+[ — cycle tabs right / left, the
         # editor-standard binding. Same forward/back rotation as Cmd+`.
         # Shift turns ``]``/``[`` into ``}``/``{`` on US layouts, so bind
@@ -2850,11 +2850,11 @@ struct Desktop(Movable):
             "Next tab",
         )
         self._bind(
-            char_key("["), MOD_META | MOD_SHIFT, WINDOW_ROTATE_PREV, HKG_WINDOWS,
+            char_key("["), MOD_META | MOD_SHIFT, WINDOW_ROTATE_PREVIOUS, HKG_WINDOWS,
             "Previous tab",
         )
         self._bind(char_key("}"), MOD_META | MOD_SHIFT, WINDOW_ROTATE_NEXT)
-        self._bind(char_key("{"), MOD_META | MOD_SHIFT, WINDOW_ROTATE_PREV)
+        self._bind(char_key("{"), MOD_META | MOD_SHIFT, WINDOW_ROTATE_PREVIOUS)
         # Cmd+Shift+Right / Cmd+Shift+Left are NOT tab navigation — they're
         # line-level select-to-end / select-to-start, handled in-editor
         # (the Shift extension of plain Cmd+Right/Left). Tab switching lives
@@ -4889,11 +4889,11 @@ struct Desktop(Movable):
         panel can be in any state: dragging a rolled-up one's bottom edge
         down opens it, and under a maximized one the splitter sizes the
         lower panel instead (``_panels_drag_splitter``)."""
-        var prev = -1
+        var previous = -1
         for slot_index in range(len(slots)):
             if slots[slot_index].rect.is_empty():
                 continue
-            if prev >= 0:
+            if previous >= 0:
                 var lower = slots[slot_index].rect
                 # The lower panel's min/max chrome and title commands
                 # (Stop / Restart / Clear, …) live on the splitter row and
@@ -4906,8 +4906,8 @@ struct Desktop(Movable):
                 if pos.y == lower.a.y \
                         and pos.x >= lower.a.x and pos.x < lower.b.x \
                         and not on_button:
-                    return prev
-            prev = slot_index
+                    return previous
+            previous = slot_index
         return -1
 
     def _panels_drive_resize(
@@ -12133,7 +12133,7 @@ struct Desktop(Movable):
         if action == EDITOR_FIND:
             self._open_find_prompt()
             return Optional[String]()
-        if action == EDITOR_FIND_NEXT or action == EDITOR_FIND_PREV:
+        if action == EDITOR_FIND_NEXT or action == EDITOR_FIND_PREVIOUS:
             # Repeat the previous Find without re-prompting, forward or
             # back (wrapping past either end). With no prior search, the
             # Find prompt instead, so Cmd+G is still useful on a fresh
@@ -12468,7 +12468,7 @@ struct Desktop(Movable):
             # when the user expects them at the editor cursor.
             self._focus_dock(DOCK_NONE)
             return Optional[String]()
-        if action == WINDOW_ROTATE_NEXT or action == WINDOW_ROTATE_PREV:
+        if action == WINDOW_ROTATE_NEXT or action == WINDOW_ROTATE_PREVIOUS:
             # ⇧⌘→ / ⇧⌘← are native NSMenu key-equivalents, so AppKit
             # dispatches these actions before the keystroke can reach
             # review's own event handling. While reviewing, repurpose them
@@ -16754,10 +16754,10 @@ struct Desktop(Movable):
             cur_path = self.windows.windows[index].editor.file_path
         if cur_path == self._focus_path:
             return
-        var prev = self._focus_path
+        var previous = self._focus_path
         self._focus_path = cur_path
-        if self.config.auto_save and len(prev.as_bytes()) > 0:
-            self._autosave_path(prev)
+        if self.config.auto_save and len(previous.as_bytes()) > 0:
+            self._autosave_path(previous)
         if len(cur_path.as_bytes()) == 0:
             return
         var canon = realpath(cur_path)
@@ -17064,7 +17064,7 @@ struct Desktop(Movable):
         opts: SearchOptions,
     ):
         """One of the native find bar's buttons on the focused editor:
-        ``next`` / ``prev`` / ``replace`` (the match under the caret, then
+        ``next`` / ``previous`` / ``replace`` (the match under the caret, then
         on) / ``replace_all`` / ``mark`` / ``unmark``. Remembers the needle
         so F3 repeats it, like the in-grid prompt."""
         if len(find.as_bytes()) == 0:
@@ -17100,7 +17100,7 @@ struct Desktop(Movable):
         through matches doesn't yank the view on every hit."""
         ref editor = self.windows.windows[index].editor
         var found = editor.find_next(needle, opts) if forward \
-            else editor.find_prev(needle, opts)
+            else editor.find_previous(needle, opts)
         if found:
             editor.reveal_cursor(
                 self.windows.windows[index].editor_view(),
@@ -17117,7 +17117,7 @@ struct Desktop(Movable):
         var msg = String("")
         if action == EDITOR_BOOKMARK_TOGGLE:
             editor.toggle_bookmark()
-        elif action == EDITOR_BOOKMARK_NEXT or action == EDITOR_BOOKMARK_PREV:
+        elif action == EDITOR_BOOKMARK_NEXT or action == EDITOR_BOOKMARK_PREVIOUS:
             if not editor.goto_bookmark(
                 action == EDITOR_BOOKMARK_NEXT,
                 self.windows.windows[index].editor_view(),
@@ -18881,8 +18881,8 @@ struct Desktop(Movable):
         # change chunk and re-open the preview there. ``goto_change_chunk``
         # moves the caret, scrolls, and re-stamps ``pending_git_revert``;
         # draining it immediately re-opens on the same frame.
-        if act == GUTTER_ACTION_PREV or act == GUTTER_ACTION_NEXT:
-            var direction = -1 if act == GUTTER_ACTION_PREV else 1
+        if act == GUTTER_ACTION_PREVIOUS or act == GUTTER_ACTION_NEXT:
+            var direction = -1 if act == GUTTER_ACTION_PREVIOUS else 1
             var view = self.windows.windows[index].editor_view()
             _ = self.windows.windows[index].editor.goto_change_chunk(
                 direction, view,

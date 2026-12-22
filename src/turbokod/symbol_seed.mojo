@@ -123,17 +123,17 @@ def is_definition_site(line: Span[UInt8, _], start: Int, end: Int) -> Bool:
         # a caller with rg's column may hand us one), or the identifier
         # is the first thing on the line.
         return False
-    var prev_end = offset
+    var previous_end = offset
     while offset > 0 and is_ascii_ident_byte(line[offset - 1]):
         offset -= 1
-    if offset == prev_end:
+    if offset == previous_end:
         return False
     # ``obj.def Name`` — a member named like a keyword is not the
     # keyword. Anything else in front of it (line start, whitespace,
     # ``(``, ``@``, ``;``) leaves the keyword standing on its own.
     if offset > 0 and line[offset - 1] == 0x2E:
         return False
-    return is_definition_keyword(line[offset:prev_end])
+    return is_definition_keyword(line[offset:previous_end])
 
 
 def is_definition_keyword(word: Span[UInt8, _]) -> Bool:
