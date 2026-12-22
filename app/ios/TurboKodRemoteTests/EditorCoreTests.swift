@@ -14,8 +14,8 @@ final class EditorCoreTests: XCTestCase {
     }
 
     /// The text of visual row `r`, cells joined.
-    func text(_ doc: EditorDoc, _ r: Int) -> String {
-        let cells = doc.paint(first: r, count: 1)
+    func text(_ doc: EditorDoc, _ row: Int) -> String {
+        let cells = doc.paint(first: row, count: 1)
         var s = String.UnicodeScalarView()
         for x in 0..<doc.width where cells[x * 4 + 3] >> 8 != 0 {
             s.append(Unicode.Scalar(cells[x * 4]) ?? "?")

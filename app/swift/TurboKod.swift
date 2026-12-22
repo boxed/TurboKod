@@ -940,25 +940,25 @@ final class CellView: NSView {
     // Surface-aware C-ABI shims: `.main` drives the whole Desktop; `.panels`
     // draws only the tool panels and never ticks (the main window's tick runs
     // the shared Desktop's per-frame work for both surfaces).
-    private func layoutSurface(_ c: Int, _ r: Int, _ cap: Int) -> Int {
+    private func layoutSurface(_ c: Int, _ row: Int, _ cap: Int) -> Int {
         let p = Int64(Int(bitPattern: buf))
         switch surface {
-        case .main:     return Int(tk_desktop_layout(handle, Int64(c), Int64(r), p, Int64(cap)))
+        case .main:     return Int(tk_desktop_layout(handle, Int64(c), Int64(row), p, Int64(cap)))
         case .panels, .settings, .dialog, .git:
-            return Int(tk_desktop_surface_layout(handle, surface.code, Int64(c), Int64(r), p, Int64(cap)))
+            return Int(tk_desktop_surface_layout(handle, surface.code, Int64(c), Int64(row), p, Int64(cap)))
         case .frame:
             let w = window
             let zoomed = (w?.styleMask.contains(.fullScreen) ?? false) || ((w as? MainWindow)?.filled ?? false)
-            return Int(tk_desktop_layout_frame(handle, Int64(c), Int64(r), zoomed ? 1 : 0, p, Int64(cap)))
+            return Int(tk_desktop_layout_frame(handle, Int64(c), Int64(row), zoomed ? 1 : 0, p, Int64(cap)))
         }
     }
-    private func tickSurface(_ c: Int, _ r: Int) {
-        if surface == .main { tk_desktop_tick(handle, Int64(c), Int64(r)) }
+    private func tickSurface(_ c: Int, _ row: Int) {
+        if surface == .main { tk_desktop_tick(handle, Int64(c), Int64(row)) }
     }
-    private func keySurface(_ key: UInt32, _ m: UInt8, _ c: Int, _ r: Int) -> Int32 {
+    private func keySurface(_ key: UInt32, _ m: UInt8, _ c: Int, _ row: Int) -> Int32 {
         // The frame ring only draws (its code is the main surface's).
         if surface == .frame { return 0 }
-        return tk_desktop_surface_key(handle, surface.code, key, m, Int64(c), Int64(r))
+        return tk_desktop_surface_key(handle, surface.code, key, m, Int64(c), Int64(row))
     }
     private func modKeySurface(_ modId: UInt32, _ pressed: UInt8) -> Int32 {
         // Editors only live on the main Desktop surface; the floating
@@ -12005,9 +12005,9 @@ final class DebugInspectOverlay: NSView, NSTableViewDataSource, NSTableViewDeleg
 
     func tableViewSelectionDidChange(_ notification: Notification) {
         guard !syncing, (notification.object as? NSTableView) === stackTable else { return }
-        let r = stackTable.selectedRow
-        guard r >= 0, r < frames.count else { return }
-        act(0, frames[r][0] as? Int ?? -1)
+        let row = stackTable.selectedRow
+        guard row >= 0, row < frames.count else { return }
+        act(0, frames[row][0] as? Int ?? -1)
     }
 
     // MARK: actions
@@ -12021,9 +12021,9 @@ final class DebugInspectOverlay: NSView, NSTableViewDataSource, NSTableViewDeleg
     }
 
     @objc private func varsDoubleClicked() {
-        let r = varsTable.clickedRow
-        guard r >= 0, r < vars.count, vars[r][6] as? Bool ?? false else { return }
-        act(1, vars[r][0] as? Int ?? -1)
+        let row = varsTable.clickedRow
+        guard row >= 0, row < vars.count, vars[row][6] as? Bool ?? false else { return }
+        act(1, vars[row][0] as? Int ?? -1)
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -13485,7 +13485,7 @@ enum Platinum {
         func run(_ a: Int, _ b: Int, _ y: Int, _ v: Int) {
             if b >= a { fill(NSRect(x: CGFloat(a), y: CGFloat(y), width: CGFloat(b - a + 1), height: 1), gray(v)) }
         }
-        func slant(_ r: Int) -> Int { tabSlant[min(max(0, r + tabSlant.count - n), tabSlant.count - 1)] }
+        func slant(_ row: Int) -> Int { tabSlant[min(max(0, row + tabSlant.count - n), tabSlant.count - 1)] }
         for r in 0..<n {
             let lx = l0 + slant(r), rx = r0 - slant(r), y = top + r
             let step = r > 0 && slant(r) < slant(r - 1)
@@ -14512,10 +14512,10 @@ final class PList: PNode {
         needsDisplay = true
     }
 
-    private func reveal(_ r: Int) {
-        guard r >= 0 else { return }
-        if r < top { top = r }
-        if r >= top + visible { top = r - visible + 1 }
+    private func reveal(_ row: Int) {
+        guard row >= 0 else { return }
+        if row < top { top = row }
+        if row >= top + visible { top = row - visible + 1 }
         top = max(0, min(top, maxTop))
     }
 
@@ -14600,15 +14600,15 @@ final class PList: PNode {
         if event.clickCount == 2 && !activate.isEmpty { dialog?.act(activate) }
     }
 
-    private func choose(_ r: Int) {
-        guard r >= 0, r < rows.count else { return }
-        if r != selected {
+    private func choose(_ row: Int) {
+        guard row >= 0, row < rows.count else { return }
+        if row != selected {
             var n = node
-            n["n"] = r
+            n["n"] = row
             node = n
-            dialog?.set(key, "\(r)")
+            dialog?.set(key, "\(row)")
         }
-        reveal(r)
+        reveal(row)
         needsDisplay = true
     }
 
@@ -16726,32 +16726,32 @@ final class PlatinumRows: NSView {
             ?? NSRect(x: sbRect.minX, y: sbRect.minY + Self.sbW, width: Self.sbW, height: Self.sbW)
     }
 
-    private func isMarked(_ r: Int) -> Bool { multi ? marked.contains(r) : r == selected }
+    private func isMarked(_ row: Int) -> Bool { multi ? marked.contains(row) : row == selected }
 
     /// A multi list's click or arrow onto `r`: Shift extends the range from
     /// the anchor, Cmd toggles `r`, otherwise `r` alone.
-    func select(_ r: Int, extend: Bool, toggle: Bool) {
-        guard r >= 0, r < rows.count, rows[r].selectable else { return }
+    func select(_ row: Int, extend: Bool, toggle: Bool) {
+        guard row >= 0, row < rows.count, rows[row].selectable else { return }
         if extend {
-            let a = anchorRow >= 0 ? anchorRow : (selected >= 0 ? selected : r)
-            marked = Set((min(a, r)...max(a, r)).filter { rows[$0].selectable })
+            let a = anchorRow >= 0 ? anchorRow : (selected >= 0 ? selected : row)
+            marked = Set((min(a, row)...max(a, row)).filter { rows[$0].selectable })
             anchorRow = a
         } else if toggle {
-            if marked.contains(r) { marked.remove(r) } else { marked.insert(r) }
-            anchorRow = r
+            if marked.contains(row) { marked.remove(row) } else { marked.insert(row) }
+            anchorRow = row
         } else {
-            marked = [r]
-            anchorRow = r
+            marked = [row]
+            anchorRow = row
         }
-        selected = r
-        reveal(r)
-        onSelection?(anchorRow, r, marked.sorted())
+        selected = row
+        reveal(row)
+        onSelection?(anchorRow, row, marked.sorted())
     }
 
-    func reveal(_ r: Int) {
-        guard r >= 0 else { return }
-        if r < top { top = r }
-        if r >= top + visible { top = r - visible + 1 }
+    func reveal(_ row: Int) {
+        guard row >= 0 else { return }
+        if row < top { top = row }
+        if row >= top + visible { top = row - visible + 1 }
         top = max(0, min(top, maxTop))
         needsDisplay = true
     }
@@ -16821,17 +16821,17 @@ final class PlatinumRows: NSView {
     }
 
     /// Select row `r` as the user did; `onChoose` only when it moved.
-    func choose(_ r: Int) {
-        guard r >= 0, r < rows.count, rows[r].selectable else { return }
-        if r != selected {
-            selected = r
-            onChoose?(r)
+    func choose(_ row: Int) {
+        guard row >= 0, row < rows.count, rows[row].selectable else { return }
+        if row != selected {
+            selected = row
+            onChoose?(row)
         }
-        reveal(r)
+        reveal(row)
     }
 
     /// Put row `r` at the top of the view.
-    func scrollTo(_ r: Int) { scroll(to: r) }
+    func scrollTo(_ row: Int) { scroll(to: row) }
 
     /// Rows that fit.
     var page: Int { visible }
@@ -17323,14 +17323,14 @@ final class PlatinumGitView: GitViewBase, GitSurface {
         let addBg = NSColor(srgbRed: 0.2, green: 0.75, blue: 0.2, alpha: 0.22)
         let remBg = NSColor(srgbRed: 0.9, green: 0.15, blue: 0.15, alpha: 0.22)
         let reindentBg = NSColor(srgbRed: 0.1, green: 0.6, blue: 0.7, alpha: 0.12)
-        func runs(_ text: String, _ r: Int) -> [(String, NSColor)] {
+        func runs(_ text: String, _ row: Int) -> [(String, NSColor)] {
             let u = Array(text.utf8)
             func piece(_ a: Int, _ b: Int) -> String {
                 String(decoding: u[a..<b], as: UTF8.self).replacingOccurrences(of: "\t", with: "    ")
             }
             var out: [(String, NSColor)] = []
             var pos = 0
-            for sp in (spans[r] ?? []).sorted(by: { $0[1] < $1[1] }) {
+            for sp in (spans[row] ?? []).sorted(by: { $0[1] < $1[1] }) {
                 let a = min(max(sp[1], pos), u.count), b = min(max(sp[2], a), u.count)
                 if a > pos { out.append((piece(pos, a), fg)) }
                 if b > a { out.append((piece(a, b), NSColor.rgb(sp[3]))) }
@@ -17376,9 +17376,9 @@ final class PlatinumGitView: GitViewBase, GitSurface {
         }
     }
 
-    private func listMenu(_ pane: Int, _ r: Int, _ event: NSEvent) {
-        guard let index = coreIndex(pane, r) else { return }
-        popUp(listMenuItems(pane, index) { [weak self] in self?.activate(pane, r) }, at: event)
+    private func listMenu(_ pane: Int, _ row: Int, _ event: NSEvent) {
+        guard let index = coreIndex(pane, row) else { return }
+        popUp(listMenuItems(pane, index) { [weak self] in self?.activate(pane, row) }, at: event)
     }
 
     private func diffMenu(_ rows: PlatinumRows, _ line: Int, _ event: NSEvent) {
