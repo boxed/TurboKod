@@ -626,12 +626,12 @@ def _compile_pattern(
 
     var mi = node.object_index(String("match"))
     if mi >= 0:
-        var pat_str = node.obj_v[mi].value.as_str()
+        var pattern_str = node.obj_v[mi].value.as_str()
         # Not compiled here: ``Grammar.regex`` does that on first use,
         # and a regex libonig rejects then just never matches — "this
         # pattern is dead" rather than a failed load, with the
         # surrounding patterns still lighting up.
-        b.regex_sources.append(pat_str)
+        b.regex_sources.append(pattern_str)
         b.regex_partner.append(-1)
         var match_index = len(b.regex_sources) - 1
         var caps = _parse_captures(

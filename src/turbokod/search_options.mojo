@@ -88,18 +88,18 @@ def build_search_regex(
     treat that the same as "no match" rather than crashing."""
     if opts.case_sensitive and not opts.whole_word and not opts.regex:
         return Optional[OnigRegex]()
-    var pat: String
+    var pattern: String
     if opts.regex:
-        pat = needle
+        pattern = needle
     else:
-        pat = regex_escape_literal(needle)
+        pattern = regex_escape_literal(needle)
     if opts.whole_word:
-        pat = String("\\b(?:") + pat + String(")\\b")
+        pattern = String("\\b(?:") + pattern + String(")\\b")
     if not opts.case_sensitive:
-        var joined = String("(?i)") + pat
-        pat = joined^
+        var joined = String("(?i)") + pattern
+        pattern = joined^
     try:
-        return Optional[OnigRegex](OnigRegex(pat))
+        return Optional[OnigRegex](OnigRegex(pattern))
     except:
         return Optional[OnigRegex]()
 

@@ -234,7 +234,7 @@ def parse_editorconfig(dir: String, contents: String) -> EditorConfigFile:
     var length = len(bytes)
     var line_start = 0
     var has_section = False
-    var current_pat = String("")
+    var current_pattern = String("")
     var current_keys = List[String]()
     var current_values = List[String]()
     while line_start < length:
@@ -263,13 +263,13 @@ def parse_editorconfig(dir: String, contents: String) -> EditorConfigFile:
                 continue
             # Flush the previous section before starting a new one.
             if has_section:
-                var previous = EditorConfigSection(current_pat^)
+                var previous = EditorConfigSection(current_pattern^)
                 previous.keys = current_keys^
                 previous.values = current_values^
                 file.sections.append(previous^)
                 current_keys = List[String]()
                 current_values = List[String]()
-            current_pat = byte_slice(line, 1, offset)
+            current_pattern = byte_slice(line, 1, offset)
             has_section = True
             continue
         # key = value
@@ -292,7 +292,7 @@ def parse_editorconfig(dir: String, contents: String) -> EditorConfigFile:
         current_values.append(value^)
     # Flush the final section, if any.
     if has_section:
-        var last = EditorConfigSection(current_pat^)
+        var last = EditorConfigSection(current_pattern^)
         last.keys = current_keys^
         last.values = current_values^
         file.sections.append(last^)
@@ -330,14 +330,14 @@ def _split_alts(bytes: Span[UInt8, _], start: Int, end: Int) -> List[String]:
     return alts^
 
 
-def _expand_alternations(pat: String) -> List[String]:
+def _expand_alternations(pattern: String) -> List[String]:
     """Expand ``{a,b,c}`` alternations into one pattern per alternative.
 
     Recurses so nested alternations like ``{x,{y,z}}`` flatten correctly.
     Output is a list of patterns containing only ``*``, ``**``, ``?`` and
     ``[...]`` — no more ``{}``.
     """
-    var bytes = pat.as_bytes()
+    var bytes = pattern.as_bytes()
     var offset = 0
     while offset < len(bytes):
         if bytes[offset] == 0x7B:    # '{'
@@ -354,8 +354,8 @@ def _expand_alternations(pat: String) -> List[String]:
             if end >= len(bytes):
                 break    # unclosed brace; treat the rest as literal
             var alts = _split_alts(bytes, offset + 1, end)
-            var prefix = byte_slice(pat, 0, offset)
-            var suffix = byte_slice(pat, end + 1, len(bytes))
+            var prefix = byte_slice(pattern, 0, offset)
+            var suffix = byte_slice(pattern, end + 1, len(bytes))
             var out = List[String]()
             for ref alt in alts:
                 var combined = prefix + alt + suffix
@@ -365,17 +365,17 @@ def _expand_alternations(pat: String) -> List[String]:
             return out^
         offset += 1
     var single = List[String]()
-    single.append(pat)
+    single.append(pattern)
     return single^
 
 
 def _gm(
-    pat: Span[UInt8, _], pi: Int, path: Span[UInt8, _], ti: Int,
+    pattern: Span[UInt8, _], pi: Int, path: Span[UInt8, _], ti: Int,
     mut memo: List[Int],
 ) -> Bool:
     """Memoized glob matcher (no alternation — that's expanded upstream).
 
-    The result depends only on ``(pi, ti)`` for a fixed ``pat``/``path``,
+    The result depends only on ``(pi, ti)`` for a fixed ``pattern``/``path``,
     so caching it turns the previously exponential ``*``/``**`` backtracking
     (a pattern like ``a*a*a*…b`` against a long path) into O(len(pat) *
     len(path)). ``memo`` is tri-state per ``(pi, ti)``: 0 unknown, 1 true,
@@ -384,38 +384,38 @@ def _gm(
     var cached = memo[key]
     if cached != 0:
         return cached == 1
-    var r = _gm_compute(pat, pi, path, ti, memo)
+    var r = _gm_compute(pattern, pi, path, ti, memo)
     memo[key] = 1 if r else 2
     return r
 
 
 def _gm_compute(
-    pat: Span[UInt8, _], pi: Int, path: Span[UInt8, _], ti: Int,
+    pattern: Span[UInt8, _], pi: Int, path: Span[UInt8, _], ti: Int,
     mut memo: List[Int],
 ) -> Bool:
-    var pn = len(pat)
+    var pn = len(pattern)
     var tn = len(path)
     if pi == pn:
         return ti == tn
-    var c = pat[pi]
+    var c = pattern[pi]
     if c == 0x2A:    # '*'
-        if pi + 1 < pn and pat[pi + 1] == 0x2A:
+        if pi + 1 < pn and pattern[pi + 1] == 0x2A:
             # ``**`` matches anything (including ``/``). A following ``/``
             # is allowed to consume zero directories — i.e. ``**/foo``
             # matches ``foo`` at the top.
             var rest = pi + 2
-            if rest < pn and pat[rest] == 0x2F:
-                if _gm(pat, rest + 1, path, ti, memo):
+            if rest < pn and pattern[rest] == 0x2F:
+                if _gm(pattern, rest + 1, path, ti, memo):
                     return True
             for path_offset in range(ti, tn + 1):
-                if _gm(pat, rest, path, path_offset, memo):
+                if _gm(pattern, rest, path, path_offset, memo):
                     return True
             return False
         else:
             # ``*`` matches anything except ``/``.
             var offset = ti
             while True:
-                if _gm(pat, pi + 1, path, offset, memo):
+                if _gm(pattern, pi + 1, path, offset, memo):
                     return True
                 if offset >= tn:
                     return False
@@ -425,47 +425,47 @@ def _gm_compute(
     elif c == 0x3F:    # '?'
         if ti >= tn or path[ti] == 0x2F:
             return False
-        return _gm(pat, pi + 1, path, ti + 1, memo)
+        return _gm(pattern, pi + 1, path, ti + 1, memo)
     elif c == 0x5B:    # '['
         var offset = pi + 1
         var negated = False
-        if offset < pn and pat[offset] == 0x21:    # '!'
+        if offset < pn and pattern[offset] == 0x21:    # '!'
             negated = True
             offset += 1
         var cls_start = offset
-        while offset < pn and pat[offset] != 0x5D:    # ']'
+        while offset < pn and pattern[offset] != 0x5D:    # ']'
             offset += 1
         if offset >= pn:
             # malformed — fall through to literal match of '['
             if ti >= tn or path[ti] != c:
                 return False
-            return _gm(pat, pi + 1, path, ti + 1, memo)
+            return _gm(pattern, pi + 1, path, ti + 1, memo)
         if ti >= tn or path[ti] == 0x2F:
             return False
         var ch = path[ti]
         var matched = False
         var m = cls_start
         while m < offset:
-            if m + 2 < offset and pat[m + 1] == 0x2D:    # 'a-z'
-                if pat[m] <= ch and ch <= pat[m + 2]:
+            if m + 2 < offset and pattern[m + 1] == 0x2D:    # 'a-z'
+                if pattern[m] <= ch and ch <= pattern[m + 2]:
                     matched = True
                 m += 3
             else:
-                if pat[m] == ch:
+                if pattern[m] == ch:
                     matched = True
                 m += 1
         if matched == negated:
             return False
-        return _gm(pat, offset + 1, path, ti + 1, memo)
+        return _gm(pattern, offset + 1, path, ti + 1, memo)
     else:
         if ti >= tn or path[ti] != c:
             return False
-        return _gm(pat, pi + 1, path, ti + 1, memo)
+        return _gm(pattern, pi + 1, path, ti + 1, memo)
 
 
-def _glob_match_one(pat: String, path: String) -> Bool:
+def _glob_match_one(pattern: String, path: String) -> Bool:
     """Match a single (alternation-expanded) glob against ``path``."""
-    var pattern_bytes = pat.as_bytes()
+    var pattern_bytes = pattern.as_bytes()
     var path_bytes = path.as_bytes()
     # Tri-state memo over (pi, ti): the matcher revisits the same state
     # combinatorially on multi-star patterns without it.
@@ -475,10 +475,10 @@ def _glob_match_one(pat: String, path: String) -> Bool:
     return _gm(pattern_bytes, 0, path_bytes, 0, memo)
 
 
-def _pattern_has_internal_slash(pat: String) -> Bool:
+def _pattern_has_internal_slash(pattern: String) -> Bool:
     """A path separator anywhere except a single trailing slash. Trailing
     slashes are stripped by the caller, so this stays simple."""
-    var bytes = pat.as_bytes()
+    var bytes = pattern.as_bytes()
     for ref byte in bytes:
         if byte == 0x2F:
             return True
@@ -497,20 +497,20 @@ def match_section(pattern: String, rel_path: String) -> Bool:
     start. A leading ``/`` on the pattern is consumed as an explicit
     anchor.
     """
-    var pat = pattern
+    var trimmed = pattern
     # Trailing slash isn't significant for matching files; drop it.
-    if _ends_with_byte(pat, 0x2F):
-        pat = byte_slice(pat, 0, len(pat.as_bytes()) - 1)
+    if _ends_with_byte(trimmed, 0x2F):
+        trimmed = byte_slice(trimmed, 0, len(trimmed.as_bytes()) - 1)
     var has_slash: Bool
-    if starts_with(pat, String("/")):
-        pat = byte_slice(pat, 1, len(pat.as_bytes()))
+    if starts_with(trimmed, String("/")):
+        trimmed = byte_slice(trimmed, 1, len(trimmed.as_bytes()))
         has_slash = True
     else:
-        has_slash = _pattern_has_internal_slash(pat)
+        has_slash = _pattern_has_internal_slash(trimmed)
     if not has_slash:
-        var joined = String("**/") + pat
-        pat = joined^
-    var alts = _expand_alternations(pat)
+        var joined = String("**/") + trimmed
+        trimmed = joined^
+    var alts = _expand_alternations(trimmed)
     for ref alt in alts:
         if _glob_match_one(alt, rel_path):
             return True

@@ -192,22 +192,22 @@ def _gitignore_path_match(p: GitignorePattern, rel: String) -> Bool:
 
 
 def _components_match(
-    pat: List[String], pi: Int, path: List[String], ti: Int,
+    pattern: List[String], pi: Int, path: List[String], ti: Int,
 ) -> Bool:
-    """``path[ti:]`` against the glob components ``pat[pi:]``, where a
+    """``path[ti:]`` against the glob components ``pattern[pi:]``, where a
     ``**`` component spans any number of path components — at least one
     when it ends the pattern (``logs/**`` is what's inside ``logs``)."""
-    if pi == len(pat):
+    if pi == len(pattern):
         return ti == len(path)
-    if pat[pi] == String("**"):
-        var least = 1 if pi + 1 == len(pat) else 0
+    if pattern[pi] == String("**"):
+        var least = 1 if pi + 1 == len(pattern) else 0
         for path_index in range(ti + least, len(path) + 1):
-            if _components_match(pat, pi + 1, path, path_index):
+            if _components_match(pattern, pi + 1, path, path_index):
                 return True
         return False
-    if ti == len(path) or not _glob_match(pat[pi], path[ti]):
+    if ti == len(path) or not _glob_match(pattern[pi], path[ti]):
         return False
-    return _components_match(pat, pi + 1, path, ti + 1)
+    return _components_match(pattern, pi + 1, path, ti + 1)
 
 
 def load_project_gitignore(root: String) -> GitignoreMatcher:

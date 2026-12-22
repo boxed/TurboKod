@@ -1200,12 +1200,12 @@ def _lit_at(s: String, off: Int, lit: StaticString) -> Bool:
     return True
 
 
-def _glob_match(name: String, pat: String) -> Bool:
+def _glob_match(name: String, pattern: String) -> Bool:
     """fnmatch-style wildcard match for ``*`` and ``?`` (case-sensitive),
     matching how pytest applies its ``python_files`` patterns. Iterative
     backtracking so ``*__tests.py`` etc. work without recursion."""
     var name_bytes = name.as_bytes()
-    var pattern_bytes = pat.as_bytes()
+    var pattern_bytes = pattern.as_bytes()
     var length = len(name_bytes)
     var m = len(pattern_bytes)
     var offset = 0
