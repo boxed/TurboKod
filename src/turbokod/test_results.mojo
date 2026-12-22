@@ -436,10 +436,10 @@ struct TestResultsView(Copyable, Movable):
         them when the host has another run's. ``outcome`` is an
         ``OUTCOME_*`` (6 running); ``tone`` 0 neutral, 1 good, 2 bad."""
         ref r = self.report
-        var o = json_object()
-        o.put(String("generation"), json_int(r.generation))
-        o.put(String("version"), json_int(r.version))
-        o.put(String("count"), json_int(len(r.tests)))
+        var object = json_object()
+        object.put(String("generation"), json_int(r.generation))
+        object.put(String("version"), json_int(r.version))
+        object.put(String("count"), json_int(len(r.tests)))
         var all = generation != r.generation
         var rows = json_array()
         for test_index in range(len(r.tests)):
@@ -451,30 +451,30 @@ struct TestResultsView(Copyable, Movable):
             row.append(json_int(Int(t.outcome)))
             row.append(json_str(t.id))
             rows.append(row)
-        o.put(String("rows"), rows)
-        o.put(String("selected"), json_int(self.selected))
-        o.put(String("picked"), json_bool(self._picked))
-        o.put(String("reporting"), json_bool(r.reporting()))
-        o.put(String("total"), json_int(r.total))
-        o.put(String("done"), json_int(r.done()))
-        o.put(String("failed"), json_int(r.failed()))
+        object.put(String("rows"), rows)
+        object.put(String("selected"), json_int(self.selected))
+        object.put(String("picked"), json_bool(self._picked))
+        object.put(String("reporting"), json_bool(r.reporting()))
+        object.put(String("total"), json_int(r.total))
+        object.put(String("done"), json_int(r.done()))
+        object.put(String("failed"), json_int(r.failed()))
         var counts = json_array()
         for ref count in r.counts:
             counts.append(json_int(count))
-        o.put(String("counts"), counts)
+        object.put(String("counts"), counts)
         var st = self._status_line(self._running, self._exited, self._exit_code)
-        o.put(String("status"), json_str(st[0]))
+        object.put(String("status"), json_str(st[0]))
         var tone = 0
         if st[1].fg == LIGHT_GREEN:
             tone = 1
         elif st[1].fg == LIGHT_RED:
             tone = 2
-        o.put(String("tone"), json_int(tone))
-        o.put(String("waiting"), json_str(
+        object.put(String("tone"), json_int(tone))
+        object.put(String("waiting"), json_str(
             String("") if r.reporting()
             else _waiting_message(self._running, self._started)
         ))
-        return o^
+        return object^
 
     def native_detail(self) -> JsonValue:
         """The selected test for the native detail: ``{index, outcome, id,
@@ -483,32 +483,32 @@ struct TestResultsView(Copyable, Movable):
         removed), ``links`` the spans in it to make clickable (0-based
         line, cell columns, the target's 1-based line ``n``).
         ``index`` -1 when nothing is selected."""
-        var o = json_object()
+        var object = json_object()
         ref tests = self.report.tests
         if self.selected < 0 or self.selected >= len(tests):
-            o.put(String("index"), json_int(-1))
-            o.put(String("hint"), json_str(
+            object.put(String("index"), json_int(-1))
+            object.put(String("hint"), json_str(
                 String("Select a test to see its output.") if len(tests) > 0
                 else String("")
             ))
-            return o^
+            return object^
         ref t = tests[self.selected]
-        o.put(String("index"), json_int(self.selected))
-        o.put(String("outcome"), json_int(Int(t.outcome)))
-        o.put(String("id"), json_str(t.id))
-        o.put(String("file"), json_str(t.file))
-        o.put(String("line"), json_int(t.line))
+        object.put(String("index"), json_int(self.selected))
+        object.put(String("outcome"), json_int(Int(t.outcome)))
+        object.put(String("id"), json_str(t.id))
+        object.put(String("file"), json_str(t.file))
+        object.put(String("line"), json_int(t.line))
         var state = outcome_name(t.outcome)
         if t.outcome != OUTCOME_RUNNING:
             state = state + String(" in ") + _duration(t.duration_ms)
-        o.put(String("state"), json_str(state))
+        object.put(String("state"), json_str(state))
         var text = clean_output(t.message)
         var out = clean_output(t.output)
         if len(out.as_bytes()) > 0:
             if len(text.as_bytes()) > 0:
                 text = text + String("\n\n")
             text = text + out
-        o.put(String("text"), json_str(text))
+        object.put(String("text"), json_str(text))
         var links = json_array()
         var lines = text.split("\n")
         for line_index in range(len(lines)):
@@ -522,8 +522,8 @@ struct TestResultsView(Copyable, Movable):
                 l.append(json_int(hit.line))
                 l.append(json_bool(hit.is_url))
                 links.append(l)
-        o.put(String("links"), links)
-        return o^
+        object.put(String("links"), links)
+        return object^
 
     def native_act(mut self, op: Int, index: Int, text: String):
         """A native view's action: ``op`` 0 select test ``index``, 1 open

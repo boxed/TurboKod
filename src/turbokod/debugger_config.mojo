@@ -363,20 +363,20 @@ def _launch_args_debugpy(
             # error explicitly than to silently drop a flag.
             script_program = args[0]
             first_arg = 1
-    var o = json_object()
+    var object = json_object()
     if len(module_name.as_bytes()) > 0:
-        o.put(String("module"), json_str(module_name))
+        object.put(String("module"), json_str(module_name))
     elif len(script_program.as_bytes()) > 0:
-        o.put(String("program"), json_str(script_program))
+        object.put(String("program"), json_str(script_program))
     else:
-        o.put(String("program"), json_str(program))
-    o.put(String("cwd"), json_str(cwd))
-    o.put(String("args"), json_string_array(args[first_arg:]))
-    o.put(String("console"), json_str(String("internalConsole")))
-    o.put(String("stopOnEntry"), json_bool(stop_on_entry))
-    o.put(String("justMyCode"), json_bool(False))
-    o.put(String("subProcess"), json_bool(True))
-    return o^
+        object.put(String("program"), json_str(program))
+    object.put(String("cwd"), json_str(cwd))
+    object.put(String("args"), json_string_array(args[first_arg:]))
+    object.put(String("console"), json_str(String("internalConsole")))
+    object.put(String("stopOnEntry"), json_bool(stop_on_entry))
+    object.put(String("justMyCode"), json_bool(False))
+    object.put(String("subProcess"), json_bool(True))
+    return object^
 
 
 
@@ -440,21 +440,21 @@ def _launch_args_generic(
 ) -> JsonValue:
     """The spec-literal launch body: ``program`` / ``cwd`` / ``args`` /
     ``stopOnEntry``."""
-    var o = json_object()
-    o.put(String("program"), json_str(program))
-    o.put(String("cwd"), json_str(cwd))
-    o.put(String("args"), json_string_array(args))
-    o.put(String("stopOnEntry"), json_bool(stop_on_entry))
-    return o^
+    var object = json_object()
+    object.put(String("program"), json_str(program))
+    object.put(String("cwd"), json_str(cwd))
+    object.put(String("args"), json_string_array(args))
+    object.put(String("stopOnEntry"), json_bool(stop_on_entry))
+    return object^
 
 
 def _env_list_to_json(env: List[String]) -> JsonValue:
     """``["A=1", "B=x=y"]`` → ``{"A": "1", "B": "x=y"}``. A later
     duplicate key wins, matching what a shell ``export`` sequence does."""
-    var o = json_object()
+    var object = json_object()
     for ref variable in env:
         var kv = split_env_entry(variable)
         if len(kv[0].as_bytes()) == 0:
             continue
-        o.put(kv[0], json_str(kv[1]))
-    return o^
+        object.put(kv[0], json_str(kv[1]))
+    return object^

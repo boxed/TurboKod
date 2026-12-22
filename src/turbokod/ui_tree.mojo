@@ -588,21 +588,21 @@ def ui_to_json(node: UINode) -> JsonValue:
     """``{k, key, text, value, ph, opts, rows, n, h, f, kids}`` (a list
     adds ``count``, ``first`` and ``spans``) — empty
     fields are left out to keep the per-frame payload small."""
-    var o = json_object()
-    o.put(String("k"), json_str(node.kind.name()))
+    var object = json_object()
+    object.put(String("k"), json_str(node.kind.name()))
     if len(node.key.as_bytes()) > 0:
-        o.put(String("key"), json_str(node.key))
+        object.put(String("key"), json_str(node.key))
     if len(node.text.as_bytes()) > 0:
-        o.put(String("text"), json_str(node.text))
+        object.put(String("text"), json_str(node.text))
     if len(node.value.as_bytes()) > 0:
-        o.put(String("value"), json_str(node.value))
+        object.put(String("value"), json_str(node.value))
     if len(node.placeholder.as_bytes()) > 0:
-        o.put(String("ph"), json_str(node.placeholder))
+        object.put(String("ph"), json_str(node.placeholder))
     if len(node.options) > 0:
         var a = json_array()
         for ref option in node.options:
             a.append(json_str(option))
-        o.put(String("opts"), a)
+        object.put(String("opts"), a)
     if len(node.rows) > 0:
         var rs = json_array()
         for ref row in node.rows:
@@ -610,16 +610,16 @@ def ui_to_json(node: UINode) -> JsonValue:
             for ref cell_text in row:
                 r.append(json_str(cell_text))
             rs.append(r)
-        o.put(String("rows"), rs)
+        object.put(String("rows"), rs)
     if node.number != 0:
-        o.put(String("n"), json_int(node.number))
+        object.put(String("n"), json_int(node.number))
     if node.height != 0:
-        o.put(String("h"), json_int(node.height))
+        object.put(String("h"), json_int(node.height))
     if node.flags != 0:
-        o.put(String("f"), json_int(node.flags))
+        object.put(String("f"), json_int(node.flags))
     if node.kind == UI_LIST:
-        o.put(String("count"), json_int(node.count))
-        o.put(String("first"), json_int(node.first))
+        object.put(String("count"), json_int(node.count))
+        object.put(String("first"), json_int(node.first))
         if len(node.spans) > 0:
             var sp = json_array()
             for ref s in node.spans:
@@ -631,10 +631,10 @@ def ui_to_json(node: UINode) -> JsonValue:
                 a.append(json_int(s.fg))
                 a.append(json_int(s.bg))
                 sp.append(a)
-            o.put(String("spans"), sp)
+            object.put(String("spans"), sp)
     if len(node.children) > 0:
         var kids = json_array()
         for ref child in node.children:
             kids.append(ui_to_json(child))
-        o.put(String("kids"), kids)
-    return o^
+        object.put(String("kids"), kids)
+    return object^

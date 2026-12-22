@@ -128,10 +128,10 @@ def _register_push(req: JsonValue) raises -> JsonValue:
         entry.put(key, json_str(json_get_string(req, key, String(""))))
     phones.append(entry)
     var n = phones.array_len()
-    var o = json_object()
-    o.put_owned(String("phones"), phones^)
+    var object = json_object()
+    object.put_owned(String("phones"), phones^)
     make_parent_dirs(path)
-    if not write_file(path, encode_json(o)):
+    if not write_file(path, encode_json(object)):
         raise Error("register_push: can't write " + path)
     var r = json_object()
     r.put(String("phones"), json_int(n))
@@ -157,20 +157,20 @@ def _desktop_for_root(desks: List[Int], root: String) -> Int:
 
 def _summary(mut desktop: Desktop) -> JsonValue:
     var root = desktop.project.value()
-    var o = json_object()
-    o.put(String("root"), json_str(root))
-    o.put(String("name"), json_str(basename(root)))
-    o.put(String("group"), json_str(desktop.task_group()))
-    o.put(String("claude"), json_str(desktop.task_claude().name()))
-    o.put(String("unseen"), json_int(desktop.attention_unseen()))
-    o.put(String("dirty"), json_bool(desktop._project_dirty))
-    o.put(String("unpushed"), json_int(desktop._project_unpushed))
+    var object = json_object()
+    object.put(String("root"), json_str(root))
+    object.put(String("name"), json_str(basename(root)))
+    object.put(String("group"), json_str(desktop.task_group()))
+    object.put(String("claude"), json_str(desktop.task_claude().name()))
+    object.put(String("unseen"), json_int(desktop.attention_unseen()))
+    object.put(String("dirty"), json_bool(desktop._project_dirty))
+    object.put(String("unpushed"), json_int(desktop._project_unpushed))
     var editors = 0
     for ref window in desktop.windows.windows:
         if window.is_editor:
             editors += 1
-    o.put(String("editors"), json_int(editors))
-    return o^
+    object.put(String("editors"), json_int(editors))
+    return object^
 
 
 def _projects(desks: List[Int]) -> JsonValue:
@@ -193,19 +193,19 @@ def _tasks(desks: List[Int], group: String) raises -> JsonValue:
         ref t = trees[tree_index]
         if t.bare or t.prunable:
             continue
-        var o = json_object()
-        o.put(String("path"), json_str(t.path))
-        o.put(String("name"), json_str(t.name()))
-        o.put(String("main"), json_bool(tree_index == 0))
+        var object = json_object()
+        object.put(String("path"), json_str(t.path))
+        object.put(String("name"), json_str(t.name()))
+        object.put(String("main"), json_bool(tree_index == 0))
         var h = _desktop_for_root(desks, t.path)
-        o.put(String("live"), json_bool(h != 0))
+        object.put(String("live"), json_bool(h != 0))
         if h != 0:
             ref desktop = _desk(h)[]
-            o.put(String("claude"), json_str(desktop.task_claude().name()))
-            o.put(String("unseen"), json_int(desktop.attention_unseen()))
-            o.put(String("dirty"), json_bool(desktop._project_dirty))
-            o.put(String("unpushed"), json_int(desktop._project_unpushed))
-        out.append_owned(o^)
+            object.put(String("claude"), json_str(desktop.task_claude().name()))
+            object.put(String("unseen"), json_int(desktop.attention_unseen()))
+            object.put(String("dirty"), json_bool(desktop._project_dirty))
+            object.put(String("unpushed"), json_int(desktop._project_unpushed))
+        out.append_owned(object^)
     return out^
 
 
@@ -216,14 +216,14 @@ def _terminals(mut desktop: Desktop) -> JsonValue:
     var out = json_array()
     var sessions = tmux_project_sessions(root)
     for ref s in sessions:
-        var o = json_object()
-        o.put(String("session"), json_str(s.name))
-        o.put(String("kind"), json_str(
+        var object = json_object()
+        object.put(String("session"), json_str(s.name))
+        object.put(String("kind"), json_str(
             tmux_kind(s.startup_command, s.run_target, s.tests),
         ))
-        o.put(String("command"), json_str(s.startup_command))
-        o.put(String("run_target"), json_str(s.run_target))
-        o.put(String("tests"), json_bool(s.tests))
+        object.put(String("command"), json_str(s.startup_command))
+        object.put(String("run_target"), json_str(s.run_target))
+        object.put(String("tests"), json_bool(s.tests))
         var claude = TaskClaude.none
         var shown = False
         var unseen = 0
@@ -233,10 +233,10 @@ def _terminals(mut desktop: Desktop) -> JsonValue:
                 claude = pane.task_claude()
                 unseen = pane.dock.attention_unseen
                 break
-        o.put(String("shown"), json_bool(shown))
-        o.put(String("claude"), json_str(claude.name()))
-        o.put(String("unseen"), json_int(unseen))
-        out.append_owned(o^)
+        object.put(String("shown"), json_bool(shown))
+        object.put(String("claude"), json_str(claude.name()))
+        object.put(String("unseen"), json_int(unseen))
+        out.append_owned(object^)
     return out^
 
 
@@ -270,13 +270,13 @@ def _claude_sessions(desks: List[Int]) -> JsonValue:
             var claude = pane.task_claude()
             if claude == TaskClaude.none:
                 continue
-            var o = json_object()
-            o.put(String("root"), json_str(root))
-            o.put(String("name"), json_str(basename(root)))
-            o.put(String("group"), json_str(desktop.task_group()))
-            o.put(String("session"), json_str(pane.tmux_session))
-            o.put(String("claude"), json_str(claude.name()))
-            out.append_owned(o^)
+            var object = json_object()
+            object.put(String("root"), json_str(root))
+            object.put(String("name"), json_str(basename(root)))
+            object.put(String("group"), json_str(desktop.task_group()))
+            object.put(String("session"), json_str(pane.tmux_session))
+            object.put(String("claude"), json_str(claude.name()))
+            out.append_owned(object^)
     return out^
 
 
@@ -287,13 +287,13 @@ def _editors(mut desktop: Desktop) -> JsonValue:
         ref w = desktop.windows.windows[window_index]
         if not w.is_editor:
             continue
-        var o = json_object()
-        o.put(String("path"), json_str(w.editor.file_path))
-        o.put(String("dirty"), json_bool(w.editor.dirty))
-        o.put(String("row"), json_int(w.editor.selections[0].row))
-        o.put(String("col"), json_int(w.editor.selections[0].col))
-        o.put(String("focused"), json_bool(window_index == desktop.windows.focused))
-        out.append_owned(o^)
+        var object = json_object()
+        object.put(String("path"), json_str(w.editor.file_path))
+        object.put(String("dirty"), json_bool(w.editor.dirty))
+        object.put(String("row"), json_int(w.editor.selections[0].row))
+        object.put(String("col"), json_int(w.editor.selections[0].col))
+        object.put(String("focused"), json_bool(window_index == desktop.windows.focused))
+        out.append_owned(object^)
     return out^
 
 
@@ -316,10 +316,10 @@ def _ls(root: String, dir: String) raises -> JsonValue:
     list_project_dir(root, load_project_gitignore(root), path, names, is_dirs)
     var out = json_array()
     for name_index in range(len(names)):
-        var o = json_object()
-        o.put(String("name"), json_str(names[name_index]))
-        o.put(String("dir"), json_bool(is_dirs[name_index]))
-        out.append_owned(o^)
+        var object = json_object()
+        object.put(String("name"), json_str(names[name_index]))
+        object.put(String("dir"), json_bool(is_dirs[name_index]))
+        out.append_owned(object^)
     return out^
 
 
@@ -332,11 +332,11 @@ def _recent_projects(desks: List[Int]) -> JsonValue:
         return out^
     var paths = _desk(desks[0])[]._project_menu_paths()
     for ref path in paths:
-        var o = json_object()
-        o.put(String("root"), json_str(path))
-        o.put(String("name"), json_str(basename(path)))
-        o.put(String("open"), json_bool(_desktop_for_root(desks, path) != 0))
-        out.append_owned(o^)
+        var object = json_object()
+        object.put(String("root"), json_str(path))
+        object.put(String("name"), json_str(basename(path)))
+        object.put(String("open"), json_bool(_desktop_for_root(desks, path) != 0))
+        out.append_owned(object^)
     return out^
 
 
@@ -357,12 +357,12 @@ def _browse(dir_arg: String) raises -> JsonValue:
     stable_sort(names, lambda (a, b): a.lower() < b.lower())
     var entries = json_array()
     for ref name in names:
-        var o = json_object()
-        o.put(String("name"), json_str(name))
-        o.put(String("git"), json_bool(
+        var object = json_object()
+        object.put(String("name"), json_str(name))
+        object.put(String("git"), json_bool(
             stat_file(join_path(join_path(dir, name), String(".git"))).ok
         ))
-        entries.append_owned(o^)
+        entries.append_owned(object^)
     var o = json_object()
     o.put(String("dir"), json_str(dir))
     o.put(String("parent"), json_str(parent_path(dir)))
@@ -383,9 +383,9 @@ def _open_project(path_arg: String) raises -> JsonValue:
     )
     if rc != 0:
         raise Error("can't open: " + path)
-    var o = json_object()
-    o.put(String("root"), json_str(path))
-    return o^
+    var object = json_object()
+    object.put(String("root"), json_str(path))
+    return object^
 
 
 def _new_task(desks: List[Int], req: JsonValue) raises -> JsonValue:
@@ -410,10 +410,10 @@ def _new_task(desks: List[Int], req: JsonValue) raises -> JsonValue:
         json_get_string(req, String("name"), String("")),
         json_get_string(req, String("prompt"), String("")),
     )
-    var o = json_object()
-    o.put(String("path"), json_str(path))
-    o.put(String("name"), json_str(basename(path)))
-    return o^
+    var object = json_object()
+    object.put(String("path"), json_str(path))
+    object.put(String("name"), json_str(basename(path)))
+    return object^
 
 
 def _new_terminal(mut desktop: Desktop, claude: Bool, prompt: String) raises -> JsonValue:
@@ -434,10 +434,10 @@ def _new_terminal(mut desktop: Desktop, claude: Bool, prompt: String) raises -> 
             command += String(" ") + shell_single_quote(prompt)
     desktop._open_terminal_pane(command)
     ref pane = desktop.terminal_panes[len(desktop.terminal_panes) - 1]
-    var o = json_object()
-    o.put(String("session"), json_str(pane.tmux_session))
-    o.put(String("kind"), json_str(tmux_kind(command, String(""))))
-    return o^
+    var object = json_object()
+    object.put(String("session"), json_str(pane.tmux_session))
+    object.put(String("kind"), json_str(tmux_kind(command, String(""))))
+    return object^
 
 
 def _new_project(dir_arg: String, name: String, git: Bool) raises -> JsonValue:
@@ -477,10 +477,10 @@ def _keychain() -> JsonValue:
     ``tk_keychain_locked``, asked in the app's own security session):
     ``{locked, known}``, ``known`` false when macOS wouldn't say."""
     var rc = Int(external_call["tk_keychain_locked", Int32](Int(0), Int(0)))
-    var o = json_object()
-    o.put(String("locked"), json_bool(rc == 1))
-    o.put(String("known"), json_bool(rc == 0 or rc == 1))
-    return o^
+    var object = json_object()
+    object.put(String("locked"), json_bool(rc == 1))
+    object.put(String("known"), json_bool(rc == 0 or rc == 1))
+    return object^
 
 
 def _unlock_keychain(password: String) raises -> JsonValue:
@@ -507,18 +507,18 @@ def _text_json(
     """An editor's text, where its cursor is, and the view settings the
     phone's own copy of the editor (``app/ios/core``) lays it out with:
     the phone highlights, wraps and paints it itself."""
-    var o = json_object()
-    o.put(String("path"), json_str(path))
-    o.put(String("open"), json_bool(open))
-    o.put(String("dirty"), json_bool(editor.dirty))
+    var object = json_object()
+    object.put(String("path"), json_str(path))
+    object.put(String("open"), json_bool(open))
+    object.put(String("dirty"), json_bool(editor.dirty))
     var text = String("")
     for line_index in range(editor.buffer.line_count()):
         if line_index > 0:
             text += "\n"
         text += editor.buffer.lines[line_index]
-    o.put(String("text"), json_str(text))
-    o.put(String("row"), json_int(editor.selections[0].row if open else 0))
-    o.put(String("col"), json_int(editor.selections[0].col if open else 0))
+    object.put(String("text"), json_str(text))
+    object.put(String("row"), json_int(editor.selections[0].row if open else 0))
+    object.put(String("col"), json_int(editor.selections[0].col if open else 0))
     var view = json_object()
     view.put(String("wrap_mode"), json_int(desktop.config.wrap_mode))
     view.put(String("line_numbers"), json_bool(desktop.config.line_numbers))
@@ -531,8 +531,8 @@ def _text_json(
         String("indent_size"),
         json_int(editor.editorconfig.effective_indent_size()),
     )
-    o.put_owned(String("view"), view^)
-    return o^
+    object.put_owned(String("view"), view^)
+    return object^
 
 
 def _follow(mut desktop: Desktop, have_path: String, have_change: Int) -> JsonValue:
@@ -542,24 +542,24 @@ def _follow(mut desktop: Desktop, have_path: String, have_change: Int) -> JsonVa
     ``file`` (``read``'s answer) only when the phone's copy, ``have_path``
     at ``have_change``, is out of date; else null. ``path`` is empty while
     no editor has the focus."""
-    var o = json_object()
+    var object = json_object()
     var focused = desktop.windows.focused
     if focused < 0 or focused >= len(desktop.windows.windows) or not desktop.windows.windows[focused].is_editor:
-        o.put(String("path"), json_str(String("")))
-        return o^
+        object.put(String("path"), json_str(String("")))
+        return object^
     ref editor = desktop.windows.windows[focused].editor
     var path = editor.file_path
-    o.put(String("path"), json_str(path))
-    o.put(String("change"), json_int(editor.change_count))
-    o.put(String("dirty"), json_bool(editor.dirty))
-    o.put(String("row"), json_int(editor.selections[0].row))
-    o.put(String("col"), json_int(editor.selections[0].col))
-    o.put(String("anchor_row"), json_int(editor.selections[0].anchor_row))
-    o.put(String("anchor_col"), json_int(editor.selections[0].anchor_col))
-    o.put(String("top"), json_int(editor.scroll_y))
+    object.put(String("path"), json_str(path))
+    object.put(String("change"), json_int(editor.change_count))
+    object.put(String("dirty"), json_bool(editor.dirty))
+    object.put(String("row"), json_int(editor.selections[0].row))
+    object.put(String("col"), json_int(editor.selections[0].col))
+    object.put(String("anchor_row"), json_int(editor.selections[0].anchor_row))
+    object.put(String("anchor_col"), json_int(editor.selections[0].anchor_col))
+    object.put(String("top"), json_int(editor.scroll_y))
     if path != have_path or editor.change_count != have_change:
-        o.put_owned(String("file"), _text_json(editor, desktop, path, True))
-    return o^
+        object.put_owned(String("file"), _text_json(editor, desktop, path, True))
+    return object^
 
 
 def _read(mut desktop: Desktop, path_arg: String) raises -> JsonValue:
@@ -579,17 +579,17 @@ def _read(mut desktop: Desktop, path_arg: String) raises -> JsonValue:
 
 
 def _hello() -> JsonValue:
-    var o = json_object()
-    o.put(String("app"), json_str(String("turbokod")))
-    o.put(String("protocol"), json_int(REMOTE_PROTOCOL))
-    o.put(String("tmux"), json_str(tmux_binary()))
-    o.put(String("tmux_socket"), json_str(tmux_socket_path()))
+    var object = json_object()
+    object.put(String("app"), json_str(String("turbokod")))
+    object.put(String("protocol"), json_int(REMOTE_PROTOCOL))
+    object.put(String("tmux"), json_str(tmux_binary()))
+    object.put(String("tmux_socket"), json_str(tmux_socket_path()))
     # For the phone's text search, which runs it over SSH itself; empty
     # when the app found none.
-    o.put(String("rg"), json_str(which(String("rg"))))
+    object.put(String("rg"), json_str(which(String("rg"))))
     # The Mac's name, to know it by in a Handoff from it.
-    o.put(String("hostname"), json_str(_hostname()))
-    return o^
+    object.put(String("hostname"), json_str(_hostname()))
+    return object^
 
 
 def _hostname() -> String:
@@ -610,11 +610,11 @@ def _symbols(mut desktop: Desktop, query: String, fresh: Bool) -> JsonValue:
     file list and starts its staleness sweep, as opening the picker does.
     While the index is building, each request builds a slice of it and
     answers ``ready: false``: the phone asks again."""
-    var o = json_object()
+    var object = json_object()
     if not desktop.project:
-        o.put_owned(String("ready"), json_bool(True))
-        o.put_owned(String("hits"), json_array())
-        return o^
+        object.put_owned(String("ready"), json_bool(True))
+        object.put_owned(String("hits"), json_array())
+        return object^
     if fresh or desktop._symbol_index_root != desktop.project.value():
         desktop._prepare_symbol_index()
     var was_ready = desktop.symbol_index.is_ready()
@@ -636,9 +636,9 @@ def _symbols(mut desktop: Desktop, query: String, fresh: Bool) -> JsonValue:
             h.put(String("line"), json_int(found_item.line))
             h.put(String("column"), json_int(found_item.column))
             hits.append_owned(h^)
-    o.put_owned(String("ready"), json_bool(ready))
-    o.put_owned(String("hits"), hits^)
-    return o^
+    object.put_owned(String("ready"), json_bool(ready))
+    object.put_owned(String("hits"), hits^)
+    return object^
 
 
 def _theme(desks: List[Int]) -> JsonValue:
@@ -646,25 +646,25 @@ def _theme(desks: List[Int]) -> JsonValue:
     ANSI colors and the panes' default fg / bg for terminals (above 15 a
     terminal uses the xterm cube, as ``vt.mojo`` does), the editor's for
     code. Settings are global, so any window's theme is the theme."""
-    var o = json_object()
+    var object = json_object()
     if len(desks) == 0:
-        return o^
+        return object^
     ref t = _desk(desks[0])[].active_theme
-    o.put(String("name"), json_str(t.name))
+    object.put(String("name"), json_str(t.name))
     var ansi = json_array()
     for slot in range(16):
         ansi.append_owned(json_int(Int(t.palette[slot])))
-    o.put_owned(String("ansi"), ansi^)
-    o.put(String("pane_fg"), json_int(_rgb(t.palette, PANE_FG)))
-    o.put(String("pane_bg"), json_int(_rgb(t.palette, PANE_BG)))
-    o.put(String("editor_fg"), json_int(_rgb(t.palette, EDITOR_FG)))
-    o.put(String("editor_bg"), json_int(_rgb(t.palette, EDITOR_BG)))
+    object.put_owned(String("ansi"), ansi^)
+    object.put(String("pane_fg"), json_int(_rgb(t.palette, PANE_FG)))
+    object.put(String("pane_bg"), json_int(_rgb(t.palette, PANE_BG)))
+    object.put(String("editor_fg"), json_int(_rgb(t.palette, EDITOR_FG)))
+    object.put(String("editor_bg"), json_int(_rgb(t.palette, EDITOR_BG)))
     # All of it, for the phone's editor, which paints in palette indices.
     var palette = json_array()
     for ref color in t.palette:
         palette.append_owned(json_int(Int(color)))
-    o.put_owned(String("palette"), palette^)
-    return o^
+    object.put_owned(String("palette"), palette^)
+    return object^
 
 
 def _project_desk(desks: List[Int], req: JsonValue) raises -> Int:

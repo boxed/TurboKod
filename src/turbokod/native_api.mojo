@@ -322,10 +322,10 @@ def tk_desktop_project_tabs(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
         tabs.append(t)
         if list[element_index].current:
             focused = element_index
-    var o = json_object()
-    o.put(String("focused"), json_int(focused))
-    o.put(String("tabs"), tabs)
-    return _write_out(encode_json(o), out_ptr, cap)
+    var object = json_object()
+    object.put(String("focused"), json_int(focused))
+    object.put(String("tabs"), tabs)
+    return _write_out(encode_json(object), out_ptr, cap)
 
 
 @export
@@ -1244,12 +1244,12 @@ def tk_desktop_attention_flashes(
         return 0
     var a = json_array()
     for ref f in flashes:
-        var o = json_object()
-        o.put(String("kind"), json_int(f.kind))
-        o.put(String("index"), json_int(f.index))
-        _put_rect(o, f.rect)
-        o.put(String("age"), json_int(f.age_ms))
-        a.append(o)
+        var object = json_object()
+        object.put(String("kind"), json_int(f.kind))
+        object.put(String("index"), json_int(f.index))
+        _put_rect(object, f.rect)
+        object.put(String("age"), json_int(f.age_ms))
+        a.append(object)
     return _write_out(encode_json(a), out_ptr, cap)
 
 
@@ -1686,37 +1686,37 @@ def _native_dialog_json(ref desktop: Desktop) -> String:
     """The dialog the host should be showing natively, as JSON, or empty."""
     if not desktop.native_dialog_active():
         return String("")
-    var o = json_object()
+    var object = json_object()
     if desktop.confirm_dialog.active:
-        o.put(String("kind"), json_str(String("confirm")))
-        o.put(String("message"), json_str(desktop.confirm_dialog.message))
-        o.put(String("buttons"), json_string_array(desktop.confirm_dialog.labels))
-        o.put(String("default"), json_int(desktop.confirm_dialog.default_index))
-        o.put(
+        object.put(String("kind"), json_str(String("confirm")))
+        object.put(String("message"), json_str(desktop.confirm_dialog.message))
+        object.put(String("buttons"), json_string_array(desktop.confirm_dialog.labels))
+        object.put(String("default"), json_int(desktop.confirm_dialog.default_index))
+        object.put(
             String("destructive"),
             json_int(desktop.confirm_dialog.destructive_index()),
         )
     elif desktop.color_picker.active:
-        o.put(String("kind"), json_str(String("color")))
-        o.put(String("rgb"), json_int(desktop.color_picker.current_rgb_packed()))
-        o.put(String("mode"), json_int(desktop.color_picker.mode))
+        object.put(String("kind"), json_str(String("color")))
+        object.put(String("rgb"), json_int(desktop.color_picker.current_rgb_packed()))
+        object.put(String("mode"), json_int(desktop.color_picker.mode))
     elif desktop.message_request_dialog.active:
-        o.put(String("kind"), json_str(String("choice")))
-        o.put(String("message"), json_str(desktop.message_request_dialog.message))
-        o.put(
+        object.put(String("kind"), json_str(String("choice")))
+        object.put(String("message"), json_str(desktop.message_request_dialog.message))
+        object.put(
             String("actions"),
             json_string_array(desktop.message_request_dialog.actions),
         )
     elif desktop.native_prompt_active():
-        o.put(String("kind"), json_str(String("prompt")))
-        o.put(String("label"), json_str(desktop.prompt.label))
-        o.put(String("text"), json_str(desktop.prompt.input.text))
-        o.put(String("action"), json_str(desktop.native_prompt_action()))
+        object.put(String("kind"), json_str(String("prompt")))
+        object.put(String("label"), json_str(desktop.prompt.label))
+        object.put(String("text"), json_str(desktop.prompt.input.text))
+        object.put(String("action"), json_str(desktop.native_prompt_action()))
     else:
-        o.put(String("kind"), json_str(String("save_as")))
-        o.put(String("dir"), json_str(desktop.save_as_dialog.browser.dir))
-        o.put(String("name"), json_str(desktop.save_as_dialog.filename.text))
-    return encode_json(o)
+        object.put(String("kind"), json_str(String("save_as")))
+        object.put(String("dir"), json_str(desktop.save_as_dialog.browser.dir))
+        object.put(String("name"), json_str(desktop.save_as_dialog.filename.text))
+    return encode_json(object)
 
 
 @export
@@ -1810,10 +1810,10 @@ def tk_desktop_focused_file(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     ref editor = desktop.windows.windows[f].editor
     if len(editor.file_path.as_bytes()) == 0:
         return 0
-    var o = json_object()
-    o.put(String("path"), json_str(editor.file_path))
-    o.put(String("row"), json_int(editor.selections[0].row))
-    return _write_out(encode_json(o), out_ptr, cap)
+    var object = json_object()
+    object.put(String("path"), json_str(editor.file_path))
+    object.put(String("row"), json_int(editor.selections[0].row))
+    return _write_out(encode_json(object), out_ptr, cap)
 
 
 @export
@@ -1852,13 +1852,13 @@ def tk_desktop_dialog_window(
     if len(kind.as_bytes()) == 0:
         return 0
     var size = desktop.dialog_window_size(Rect(0, 0, cols, rows))
-    var o = json_object()
-    o.put(String("kind"), json_str(kind))
-    o.put(String("title"), json_str(desktop.dialog_window_title()))
-    o.put(String("cols"), json_int(size[0]))
-    o.put(String("rows"), json_int(size[1]))
-    o.put(String("resizable"), json_bool(size[2]))
-    return _write_out(encode_json(o), out_ptr, cap)
+    var object = json_object()
+    object.put(String("kind"), json_str(kind))
+    object.put(String("title"), json_str(desktop.dialog_window_title()))
+    object.put(String("cols"), json_int(size[0]))
+    object.put(String("rows"), json_int(size[1]))
+    object.put(String("resizable"), json_bool(size[2]))
+    return _write_out(encode_json(object), out_ptr, cap)
 
 
 # --- the git view's window -----------------------------------------------------
@@ -1878,9 +1878,9 @@ def tk_desktop_git_window(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     ref desktop = _desk(h)[]
     if not desktop.git_window_open():
         return 0
-    var o = json_object()
-    o.put(String("title"), json_str(desktop.git_window_title()))
-    return _write_out(encode_json(o), out_ptr, cap)
+    var object = json_object()
+    object.put(String("title"), json_str(desktop.git_window_title()))
+    return _write_out(encode_json(object), out_ptr, cap)
 
 
 @export
@@ -1940,11 +1940,11 @@ def tk_desktop_frame_info(h: Int, cols: Int, out_ptr: Int, cap: Int) abi("C") ->
         return 0
     ref desktop = _desk(h)[]
     var span = desktop.frame_title_span(cols)
-    var o = json_object()
-    o.put(String("path"), json_str(desktop.frame_path()))
-    o.put(String("icon"), json_int(span[0]))
-    o.put(String("title"), _json_span(span[1], span[2]))
-    return _write_out(encode_json(o), out_ptr, cap)
+    var object = json_object()
+    object.put(String("path"), json_str(desktop.frame_path()))
+    object.put(String("icon"), json_int(span[0]))
+    object.put(String("title"), _json_span(span[1], span[2]))
+    return _write_out(encode_json(object), out_ptr, cap)
 
 
 @export
@@ -1973,10 +1973,10 @@ def tk_desktop_tabs(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
         )
         t.put(String("dirty"), json_bool(w.is_editor and w.editor.dirty))
         tabs.append(t)
-    var o = json_object()
-    o.put(String("focused"), json_int(desktop.windows.focused))
-    o.put(String("tabs"), tabs)
-    return _write_out(encode_json(o), out_ptr, cap)
+    var object = json_object()
+    object.put(String("focused"), json_int(desktop.windows.focused))
+    object.put(String("tabs"), tabs)
+    return _write_out(encode_json(object), out_ptr, cap)
 
 
 @export
@@ -2001,11 +2001,11 @@ def tk_desktop_status_layout(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
         targets.append(r)
     var git = _json_span(sb._git_start_x, sb._git_end_x)
     var msg = _json_span(sb._message_start_x, sb._message_end_x)
-    var o = json_object()
-    o.put(String("git"), git)
-    o.put(String("message"), msg)
-    o.put(String("targets"), targets)
-    return _write_out(encode_json(o), out_ptr, cap)
+    var object = json_object()
+    object.put(String("git"), git)
+    object.put(String("message"), msg)
+    object.put(String("targets"), targets)
+    return _write_out(encode_json(object), out_ptr, cap)
 
 
 @export
@@ -2044,9 +2044,9 @@ def tk_desktop_merge(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     if not desktop.native_merge_active():
         return 0
     ref m = desktop.merge_view
-    var o = json_object()
-    o.put(String("file"), json_str(m.file_path))
-    o.put(String("current"), json_int(m.current))
+    var object = json_object()
+    object.put(String("file"), json_str(m.file_path))
+    object.put(String("current"), json_int(m.current))
     var cs = json_array()
     var conflict_index = 0
     for region_index in range(len(m.regions)):
@@ -2069,8 +2069,8 @@ def tk_desktop_merge(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
         c.put(String("edited"), json_string_array(m.states[conflict_index].edited_lines))
         cs.append(c)
         conflict_index += 1
-    o.put(String("conflicts"), cs)
-    return _write_out(encode_json(o), out_ptr, cap)
+    object.put(String("conflicts"), cs)
+    return _write_out(encode_json(object), out_ptr, cap)
 
 
 @export
@@ -2123,9 +2123,9 @@ def tk_desktop_history(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     if not desktop.native_history_active():
         return 0
     ref hs = desktop.history
-    var o = json_object()
-    o.put(String("title"), json_str(hs.title))
-    o.put(String("selected"), json_int(hs.list.selected))
+    var object = json_object()
+    object.put(String("title"), json_str(hs.title))
+    object.put(String("selected"), json_int(hs.list.selected))
     var es = json_array()
     for ref e in hs.entries:
         var r = json_array()
@@ -2135,8 +2135,8 @@ def tk_desktop_history(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
         r.append(json_str(e.subject))
         r.append(json_bool(e.is_pushed))
         es.append(r)
-    o.put(String("entries"), es)
-    return _write_out(encode_json(o), out_ptr, cap)
+    object.put(String("entries"), es)
+    return _write_out(encode_json(object), out_ptr, cap)
 
 
 @export
@@ -2170,11 +2170,11 @@ def tk_desktop_history_act(h: Int, op: Int, index: Int) abi("C"):
 
 def _tree_json(ref t: FileTree, screen: Rect) -> String:
     var r = t.content_rect(screen)
-    var o = json_object()
-    _put_rect(o, r)
-    o.put(String("root"), json_str(t.root))
-    o.put(String("selected"), json_int(t.selected))
-    o.put(String("focused"), json_bool(t.focused))
+    var object = json_object()
+    _put_rect(object, r)
+    object.put(String("root"), json_str(t.root))
+    object.put(String("selected"), json_int(t.selected))
+    object.put(String("focused"), json_bool(t.focused))
     var es = json_array()
     for ref e in t.entries:
         var row = json_array()
@@ -2185,8 +2185,8 @@ def _tree_json(ref t: FileTree, screen: Rect) -> String:
         row.append(json_bool(t.is_modified(e.path)))
         row.append(json_str(e.path))
         es.append(row)
-    o.put(String("entries"), es)
-    return encode_json(o)
+    object.put(String("entries"), es)
+    return encode_json(object)
 
 
 def _review_tree_shown(ref desktop: Desktop) -> Bool:
@@ -2301,33 +2301,33 @@ def tk_desktop_host_items(
     ref desktop = _desk(h)[]
     var arr = json_array()
     for ref it in desktop.host_items[surface]:
-        var o = json_object()
-        o.put(String("kind"), json_str(it.kind.name()))
+        var object = json_object()
+        object.put(String("kind"), json_str(it.kind.name()))
         if it.kind == HOST_DOCK_TAB:
-            o.put(String("label"), json_str(it.label))
-        o.put(String("x"), json_int(it.x))
-        o.put(String("y"), json_int(it.y))
-        o.put(String("w"), json_int(it.w))
-        o.put(String("h"), json_int(it.h))
-        o.put(String("side"), json_bool(it.side_by_side))
-        o.put(String("active"), json_bool(it.active))
-        o.put(String("ka"), json_int(it.knob_a))
-        o.put(String("kb"), json_int(it.knob_b))
-        o.put(String("fg"), json_int(_attr_rgb(desktop, it.attr, True)))
-        o.put(String("bg"), json_int(_attr_rgb(desktop, it.attr, False)))
-        o.put(String("tag"), json_int(it.tag))
-        arr.append(o)
+            object.put(String("label"), json_str(it.label))
+        object.put(String("x"), json_int(it.x))
+        object.put(String("y"), json_int(it.y))
+        object.put(String("w"), json_int(it.w))
+        object.put(String("h"), json_int(it.h))
+        object.put(String("side"), json_bool(it.side_by_side))
+        object.put(String("active"), json_bool(it.active))
+        object.put(String("ka"), json_int(it.knob_a))
+        object.put(String("kb"), json_int(it.knob_b))
+        object.put(String("fg"), json_int(_attr_rgb(desktop, it.attr, True)))
+        object.put(String("bg"), json_int(_attr_rgb(desktop, it.attr, False)))
+        object.put(String("tag"), json_int(it.tag))
+        arr.append(object)
     if arr.array_len() == 0:
         return 0
     return _write_out(encode_json(arr), out_ptr, cap)
 
 
-def _put_rect(mut o: JsonValue, r: Rect):
-    """``r`` as cell ``x`` / ``y`` / ``w`` / ``h`` fields of ``o``."""
-    o.put(String("x"), json_int(r.a.x))
-    o.put(String("y"), json_int(r.a.y))
-    o.put(String("w"), json_int(r.width()))
-    o.put(String("h"), json_int(r.height()))
+def _put_rect(mut object: JsonValue, r: Rect):
+    """``r`` as cell ``x`` / ``y`` / ``w`` / ``h`` fields of ``object``."""
+    object.put(String("x"), json_int(r.a.x))
+    object.put(String("y"), json_int(r.a.y))
+    object.put(String("w"), json_int(r.width()))
+    object.put(String("h"), json_int(r.height()))
 
 
 def _attr_rgb(ref desktop: Desktop, attr: Attr, fg: Bool) -> Int:
@@ -2408,14 +2408,14 @@ def tk_desktop_editor_scroller(
     var win = desktop.windows.focused
     var r = desktop.windows.windows[win].interior()
     var m = desktop.smooth_begin(win)
-    var o = json_object()
-    o.put(String("win"), json_int(win))
-    _put_rect(o, r)
-    o.put(String("cur"), json_int(Int(m[0] * 1000.0)))
-    o.put(String("max"), json_int(Int(m[1] * 1000.0)))
+    var object = json_object()
+    object.put(String("win"), json_int(win))
+    _put_rect(object, r)
+    object.put(String("cur"), json_int(Int(m[0] * 1000.0)))
+    object.put(String("max"), json_int(Int(m[1] * 1000.0)))
     # The editor background, so the knob can contrast with it.
-    o.put(String("bg"), json_int(Int(desktop.active_theme.palette[Int(EDITOR_BG)])))
-    return _write_out(encode_json(o), out_ptr, cap)
+    object.put(String("bg"), json_int(Int(desktop.active_theme.palette[Int(EDITOR_BG)])))
+    return _write_out(encode_json(object), out_ptr, cap)
 
 
 # --- macOS-style UI: tool-pane headers -----------------------------------------
@@ -2425,18 +2425,18 @@ def _pane_json(
     kind: Int, index: Int, r: Rect, title: String, focused: Bool,
     ref dock: PanelDock, hint: String,
 ) -> JsonValue:
-    var o = json_object()
-    o.put(String("kind"), json_int(kind))
-    o.put(String("index"), json_int(index))
-    o.put(String("x"), json_int(r.a.x))
-    o.put(String("y"), json_int(r.a.y))
-    o.put(String("w"), json_int(r.width()))
-    o.put(String("h"), json_int(min(dock.header_rows(), r.height())))
-    o.put(String("title"), json_str(title))
-    o.put(String("focused"), json_bool(focused))
-    o.put(String("state"), json_int(Int(dock.state)))
-    o.put(String("hint"), json_str(hint))
-    o.put(String("close"), json_bool(len(dock.close_button_id.as_bytes()) > 0))
+    var object = json_object()
+    object.put(String("kind"), json_int(kind))
+    object.put(String("index"), json_int(index))
+    object.put(String("x"), json_int(r.a.x))
+    object.put(String("y"), json_int(r.a.y))
+    object.put(String("w"), json_int(r.width()))
+    object.put(String("h"), json_int(min(dock.header_rows(), r.height())))
+    object.put(String("title"), json_str(title))
+    object.put(String("focused"), json_bool(focused))
+    object.put(String("state"), json_int(Int(dock.state)))
+    object.put(String("hint"), json_str(hint))
+    object.put(String("close"), json_bool(len(dock.close_button_id.as_bytes()) > 0))
     var cmds = json_array()
     for ref command in dock.commands:
         # The grid draws ``[Label]``; a native button wants just the label.
@@ -2448,8 +2448,8 @@ def _pane_json(
         c.append(json_str(label))
         c.append(json_str(command.id))
         cmds.append(c)
-    o.put(String("commands"), cmds)
-    return o^
+    object.put(String("commands"), cmds)
+    return object^
 
 
 def _pane_slot_json(ref desktop: Desktop, s: PanelSlot) -> JsonValue:
@@ -2580,11 +2580,11 @@ def tk_desktop_debug_inspect(
         for ref s in slots:
             if s.kind == PANEL_KIND_DEBUG:
                 pane_bottom = s.rect.b.y
-    var o = json_object()
-    _put_rect(o, r)
-    o.put(String("output"), json_bool(r.b.y < pane_bottom))
-    o.put(String("focused"), json_bool(p.focused))
-    o.put(String("status"), json_str(p.status_text))
+    var object = json_object()
+    _put_rect(object, r)
+    object.put(String("output"), json_bool(r.b.y < pane_bottom))
+    object.put(String("focused"), json_bool(p.focused))
+    object.put(String("status"), json_str(p.status_text))
     var frames = json_array()
     var vars = json_array()
     var stack_section = True
@@ -2630,9 +2630,9 @@ def tk_desktop_debug_inspect(
         v.append(json_bool(row.kind == PANE_ROW_VARIABLE and row.ref_id != 0))
         v.append(json_bool(row.expanded))
         vars.append(v)
-    o.put(String("frames"), frames)
-    o.put(String("vars"), vars)
-    return _write_out(encode_json(o), out_ptr, cap)
+    object.put(String("frames"), frames)
+    object.put(String("vars"), vars)
+    return _write_out(encode_json(object), out_ptr, cap)
 
 
 @export
@@ -2665,21 +2665,21 @@ def tk_desktop_review(
         return 0
     ref desktop = _desk(h)[]
     ref rv = desktop.review
-    var o = json_object()
+    var object = json_object()
     if desktop.native_review_picker():
-        o.put(String("mode"), json_str(String("picker")))
-        o.put(String("tab"), json_int(rv.picker_tab))
-        o.put(String("labels"), json_string_array(rv.picker_labels))
+        object.put(String("mode"), json_str(String("picker")))
+        object.put(String("tab"), json_int(rv.picker_tab))
+        object.put(String("labels"), json_string_array(rv.picker_labels))
         var pushed = json_array()
         for ref pushed_row in rv.picker_pushed:
             pushed.append(json_bool(pushed_row))
-        o.put(String("pushed"), pushed)
-        o.put(String("cursor"), json_int(max(rv.picker_list.selected, 0)))
-        return _write_out(encode_json(o), out_ptr, cap)
+        object.put(String("pushed"), pushed)
+        object.put(String("cursor"), json_int(max(rv.picker_list.selected, 0)))
+        return _write_out(encode_json(object), out_ptr, cap)
     if not desktop.native_review_reviewing():
         return 0
-    o.put(String("mode"), json_str(String("reviewing")))
-    o.put(String("title"), json_str(rv.title))
+    object.put(String("mode"), json_str(String("reviewing")))
+    object.put(String("title"), json_str(rv.title))
     var files = json_array()
     for file_index in range(rv.file_count()):
         var f = json_array()
@@ -2687,14 +2687,14 @@ def tk_desktop_review(
         f.append(json_bool(rv.files[file_index].added))
         f.append(json_bool(rv.files[file_index].deleted))
         files.append(f)
-    o.put(String("files"), files)
-    o.put(String("cur_file"), json_int(rv.cur_file))
-    o.put(String("change_index"), json_int(rv.change_index))
-    o.put(String("change_total"), json_int(rv.change_total))
+    object.put(String("files"), files)
+    object.put(String("cur_file"), json_int(rv.cur_file))
+    object.put(String("change_index"), json_int(rv.change_index))
+    object.put(String("change_total"), json_int(rv.change_total))
     var p = desktop.native_review_progress()
-    o.put(String("num"), json_int(p[0]))
-    o.put(String("den"), json_int(p[1]))
-    o.put(String("editable"), json_bool(rv.is_editable()))
+    object.put(String("num"), json_int(p[0]))
+    object.put(String("den"), json_int(p[1]))
+    object.put(String("editable"), json_bool(rv.is_editable()))
     var bar = json_object()
     bar.put(String("x"), json_int(0))
     # Two rows: the toolbar row plus the one ``_review_body_rect`` keeps
@@ -2702,8 +2702,8 @@ def tk_desktop_review(
     bar.put(String("y"), json_int(rows - 2))
     bar.put(String("w"), json_int(cols))
     bar.put(String("h"), json_int(2))
-    o.put(String("bar"), bar)
-    return _write_out(encode_json(o), out_ptr, cap)
+    object.put(String("bar"), bar)
+    return _write_out(encode_json(object), out_ptr, cap)
 
 
 @export
@@ -2741,13 +2741,13 @@ def tk_desktop_take_find_request(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int
     ref desktop = _desk(h)[]
     if len(desktop.native_find_request.as_bytes()) == 0:
         return 0
-    var o = json_object()
-    o.put(String("mode"), json_str(desktop.native_find_request))
-    o.put(String("seed"), json_str(desktop.native_find_seed))
-    o.put(String("case"), json_bool(desktop._last_search_opts.case_sensitive))
-    o.put(String("word"), json_bool(desktop._last_search_opts.whole_word))
-    o.put(String("regex"), json_bool(desktop._last_search_opts.regex))
-    var n = _write_out(encode_json(o), out_ptr, cap)
+    var object = json_object()
+    object.put(String("mode"), json_str(desktop.native_find_request))
+    object.put(String("seed"), json_str(desktop.native_find_seed))
+    object.put(String("case"), json_bool(desktop._last_search_opts.case_sensitive))
+    object.put(String("word"), json_bool(desktop._last_search_opts.whole_word))
+    object.put(String("regex"), json_bool(desktop._last_search_opts.regex))
+    var n = _write_out(encode_json(object), out_ptr, cap)
     if n > 0 and n <= cap:
         desktop.native_find_request = String("")
     return n
@@ -2793,14 +2793,14 @@ def tk_desktop_popup(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     var kind = desktop.native_popup_kind()
     if len(kind.as_bytes()) == 0:
         return 0
-    var o = json_object()
-    o.put(String("kind"), json_str(kind))
+    var object = json_object()
+    object.put(String("kind"), json_str(kind))
     var at = desktop.native_popup_anchor()
-    o.put(String("x"), json_int(at.x))
-    o.put(String("y"), json_int(at.y))
+    object.put(String("x"), json_int(at.x))
+    object.put(String("y"), json_int(at.y))
     if desktop.popup_on_panels():
         # The anchor is in the floating panels' window's cells.
-        o.put(String("surface"), json_str(String("panels")))
+        object.put(String("surface"), json_str(String("panels")))
     var items = json_array()
     var rows = desktop.native_popup_items()
     for ref row in rows:
@@ -2813,8 +2813,8 @@ def tk_desktop_popup(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
         if row.is_separator():
             it.put(String("separator"), json_bool(True))
         items.append(it)
-    o.put(String("items"), items)
-    return _write_out(encode_json(o), out_ptr, cap)
+    object.put(String("items"), items)
+    return _write_out(encode_json(object), out_ptr, cap)
 
 
 @export
@@ -2836,12 +2836,12 @@ def _git_state_json(mut desktop: Desktop) -> String:
     if not desktop.native_git_active():
         return String("")
     ref g = desktop.local_changes
-    var o = json_object()
-    o.put(String("look"), json_str(
+    var object = json_object()
+    object.put(String("look"), json_str(
         String("platinum") if desktop.platinum_ui() else String("macos"),
     ))
-    o.put(String("root"), json_str(g.root))
-    o.put(String("title"), json_str(desktop.git_window_title()))
+    object.put(String("root"), json_str(g.root))
+    object.put(String("title"), json_str(desktop.git_window_title()))
     var files = json_array()
     for ref file in g.files:
         var f = json_object()
@@ -2849,7 +2849,7 @@ def _git_state_json(mut desktop: Desktop) -> String:
         f.put(String("x"), json_str(String(chr(Int(file.staged)))))
         f.put(String("y"), json_str(String(chr(Int(file.worktree)))))
         files.append(f)
-    o.put(String("files"), files)
+    object.put(String("files"), files)
     var now = wall_clock_ms() // 1000
     var current = String("")
     var branches = json_array()
@@ -2865,8 +2865,8 @@ def _git_state_json(mut desktop: Desktop) -> String:
             format_age(now - b.committer_unix) if now > 0 else String("")
         ))
         branches.append(r)
-    o.put(String("branches"), branches)
-    o.put(String("branch"), json_str(current))
+    object.put(String("branches"), branches)
+    object.put(String("branch"), json_str(current))
     var commits = json_array()
     for ref c in g.commits:
         var r = json_object()
@@ -2877,16 +2877,16 @@ def _git_state_json(mut desktop: Desktop) -> String:
         r.put(String("pushed"), json_bool(c.is_pushed))
         r.put(String("tags"), json_str(c.tags))
         commits.append(r)
-    o.put(String("commits"), commits)
-    o.put(String("sel_file"), json_int(g.sel_file))
-    o.put(String("sel_branch"), json_int(g.sel_branch))
-    o.put(String("sel_commit"), json_int(g.sel_commit))
-    o.put(String("focus"), json_int(g.focus))
-    o.put(String("busy"), json_bool(g.native_busy()))
-    o.put(String("busy_label"), json_str(g.native_busy_label()))
-    o.put(String("tests"), json_int(g.native_tests()))
-    o.put(String("tests_title"), json_str(g.native_tests_title()))
-    o.put(String("flash"), json_str(g.flash_message))
+    object.put(String("commits"), commits)
+    object.put(String("sel_file"), json_int(g.sel_file))
+    object.put(String("sel_branch"), json_int(g.sel_branch))
+    object.put(String("sel_commit"), json_int(g.sel_commit))
+    object.put(String("focus"), json_int(g.focus))
+    object.put(String("busy"), json_bool(g.native_busy()))
+    object.put(String("busy_label"), json_str(g.native_busy_label()))
+    object.put(String("tests"), json_int(g.native_tests()))
+    object.put(String("tests_title"), json_str(g.native_tests_title()))
+    object.put(String("flash"), json_str(g.flash_message))
     var hints = json_array()
     var hl = g.hints()
     for ref highlight in hl:
@@ -2897,8 +2897,8 @@ def _git_state_json(mut desktop: Desktop) -> String:
         r.append(json_int(Int(highlight.mods)))
         r.append(json_bool(highlight.button))
         hints.append(r)
-    o.put(String("hints"), hints)
-    o.put(String("status"), json_str(g.status_message))
+    object.put(String("hints"), hints)
+    object.put(String("status"), json_str(g.status_message))
     var ov = json_object()
     ov.put(String("kind"), json_str(g.native_overlay_kind()))
     ov.put(String("message"), json_str(g.overlay_message))
@@ -2911,21 +2911,21 @@ def _git_state_json(mut desktop: Desktop) -> String:
     ov.put(String("remote_sel"), json_int(g._remote_sel))
     ov.put(String("prefix"), json_str(g.native_typed_prefix()))
     ov.put(String("into_main"), json_bool(g.native_merge_branch_is_main()))
-    o.put(String("overlay"), ov)
-    return encode_json(o)
+    object.put(String("overlay"), ov)
+    return encode_json(object)
 
 
 def _panel_json(ref desktop: Desktop, ref p: RightPanel, pane: Int) -> JsonValue:
-    var o = json_object()
-    o.put(String("pane"), json_int(pane))
-    o.put(String("cursor"), json_int(p.cursor))
+    var object = json_object()
+    object.put(String("pane"), json_int(pane))
+    object.put(String("cursor"), json_int(p.cursor))
     var rows = json_array()
     for line_index in range(len(p.lines)):
         var r = json_array()
         r.append(json_int(p.kind[line_index]))
         r.append(json_str(p.lines[line_index]))
         rows.append(r)
-    o.put(String("rows"), rows)
+    object.put(String("rows"), rows)
     var spans = json_array()
     for ref h in p.highlights:
         var sp = json_array()
@@ -2934,8 +2934,8 @@ def _panel_json(ref desktop: Desktop, ref p: RightPanel, pane: Int) -> JsonValue
         sp.append(json_int(h.col_end))
         sp.append(json_int(_attr_rgb(desktop, h.attr, True)))
         spans.append(sp)
-    o.put(String("spans"), spans)
-    return o^
+    object.put(String("spans"), spans)
+    return object^
 
 
 @export
@@ -2969,11 +2969,11 @@ def tk_desktop_git_panels(
         panels.append(_panel_json(desktop, desktop.local_changes.staged, 4))
     else:
         panels.append(_panel_json(desktop, desktop.local_changes.info, 5))
-    var o = json_object()
-    o.put(String("panels"), panels)
-    o.put(String("bg"), json_int(Int(desktop.active_theme.palette[Int(EDITOR_BG)])))
-    o.put(String("fg"), json_int(Int(desktop.active_theme.palette[Int(EDITOR_FG)])))
-    return _write_out(encode_json(o), out_ptr, cap)
+    var object = json_object()
+    object.put(String("panels"), panels)
+    object.put(String("bg"), json_int(Int(desktop.active_theme.palette[Int(EDITOR_BG)])))
+    object.put(String("fg"), json_int(Int(desktop.active_theme.palette[Int(EDITOR_FG)])))
+    return _write_out(encode_json(object), out_ptr, cap)
 
 
 @export
@@ -3070,18 +3070,18 @@ def tk_desktop_welcome_options(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     if h == 0:
         return 0
     ref desktop = _desk(h)[]
-    var o = json_object()
-    o.put(String("themes"), json_string_array(theme_names()))
+    var object = json_object()
+    object.put(String("themes"), json_string_array(theme_names()))
     var fonts = json_array()
     fonts.append(json_str(default_font_label()))
     fonts.append(json_str(chicago_font_label()))
-    o.put(String("builtin_fonts"), fonts)
-    o.put(String("native_ui"), json_bool(desktop.config.native_ui))
-    o.put(String("platinum_ui"), json_bool(desktop.config.platinum_ui))
-    o.put(String("theme"), json_str(desktop.config.theme))
-    o.put(String("font"), json_str(desktop.font_label()))
-    o.put(String("font_size"), json_int(desktop.config.font_size))
-    return _write_out(encode_json(o), out_ptr, cap)
+    object.put(String("builtin_fonts"), fonts)
+    object.put(String("native_ui"), json_bool(desktop.config.native_ui))
+    object.put(String("platinum_ui"), json_bool(desktop.config.platinum_ui))
+    object.put(String("theme"), json_str(desktop.config.theme))
+    object.put(String("font"), json_str(desktop.font_label()))
+    object.put(String("font_size"), json_int(desktop.config.font_size))
+    return _write_out(encode_json(object), out_ptr, cap)
 
 
 @export
@@ -3157,10 +3157,10 @@ def tk_desktop_ui(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
 def _ui_stack_json(mut desktop: Desktop, names: List[String]) -> JsonValue:
     var stack = json_array()
     for ref name in names:
-        var o = json_object()
-        o.put(String("name"), json_str(name))
-        o.put(String("tree"), ui_to_json(desktop.ui_tree(name)))
-        stack.append(o)
+        var object = json_object()
+        object.put(String("name"), json_str(name))
+        object.put(String("tree"), ui_to_json(desktop.ui_tree(name)))
+        stack.append(object)
     return stack^
 
 
