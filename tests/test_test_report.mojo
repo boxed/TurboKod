@@ -203,17 +203,17 @@ def test_one_run_report_starts_over_with_each_run() raises:
     """A terminal's report follows every run in the shell: the next run
     replaces the finished one rather than adding to it, and the view
     forgets the old run's selection."""
-    var v = TestResultsView()
+    var view = TestResultsView()
     var path = _temp_path(String("one-run.jsonl"))
-    v.start(path, one_run=True)
+    view.start(path, one_run=True)
     _ = write_file(path, String(
         '{"event": "collected", "total": 2}\n'
         '{"event": "result", "id": "a", "outcome": "failed"}\n'
         '{"event": "finish", "exit_code": 1}\n'
     ))
-    v.poll()
-    assert_equal(v.title_suffix(), String(" · 1/2 · 1 failed"))
-    var g = v.report.generation
+    view.poll()
+    assert_equal(view.title_suffix(), String(" · 1/2 · 1 failed"))
+    var g = view.report.generation
     _ = write_file(path, String(
         '{"event": "collected", "total": 2}\n'
         '{"event": "result", "id": "a", "outcome": "failed"}\n'
@@ -221,15 +221,15 @@ def test_one_run_report_starts_over_with_each_run() raises:
         '{"event": "collected", "total": 5}\n'
         '{"event": "result", "id": "b", "outcome": "passed"}\n'
     ))
-    v.poll()
-    assert_true(v.report.generation > g)
-    assert_equal(len(v.report.tests), 1)
-    assert_equal(v.report.tests[0].id, String("b"))
-    assert_equal(v.title_suffix(), String(" · 1/5"))
-    assert_false(v.report.finished)
-    assert_equal(v.report.exit_code, 0)
-    assert_equal(v.selected, -1)
-    v.discard()
+    view.poll()
+    assert_true(view.report.generation > g)
+    assert_equal(len(view.report.tests), 1)
+    assert_equal(view.report.tests[0].id, String("b"))
+    assert_equal(view.title_suffix(), String(" · 1/5"))
+    assert_false(view.report.finished)
+    assert_equal(view.report.exit_code, 0)
+    assert_equal(view.selected, -1)
+    view.discard()
 
 
 def test_reporting_env_loads_the_pytest_plugin() raises:
@@ -273,12 +273,12 @@ def test_report_a_second_result_replaces_the_first() raises:
 
 
 def _painted_view(w: Int, height: Int) raises -> Tuple[TestResultsView, Canvas]:
-    var v = TestResultsView()
-    v.report = _sample_report()
+    var view = TestResultsView()
+    view.report = _sample_report()
     var grid = Canvas(w, height)
     grid.clear(Attr(WHITE, PANE_BG))
-    v.paint(grid, grid.bounds(), _BG, FONT_TERMINAL, True, True, False, 0)
-    return (v^, grid^)
+    view.paint(grid, grid.bounds(), _BG, FONT_TERMINAL, True, True, False, 0)
+    return (view^, grid^)
 
 
 def test_results_view_splits_side_by_side_when_landscape() raises:
@@ -426,15 +426,15 @@ def test_results_view_chrome_is_ui_when_the_terminal_font_is_sized() raises:
     is a grid of its cells; the header, list, divider and scroll bars are
     the screen's, in the UI font — and a click on the detail maps into
     its grid."""
-    var v = TestResultsView()
-    v.report = _sample_report()
+    var view = TestResultsView()
+    view.report = _sample_report()
     var canvas = Canvas(90, 20)
     canvas.area_scale[2 * Int(FONT_TERMINAL)] = 500
     canvas.area_scale[2 * Int(FONT_TERMINAL) + 1] = 500
     var area = Rect(10, 6, 90, 20)
-    v.paint(canvas, area, _BG, FONT_TERMINAL, False, True, True, 1)
+    view.paint(canvas, area, _BG, FONT_TERMINAL, False, True, True, 1)
     assert_equal(len(canvas.sub_grids), 1)
-    var div = v.split_wide.divider_rect()
+    var div = view.split_wide.divider_rect()
     assert_false(div.is_empty())
     assert_equal(canvas.get(div.a.x, div.a.y).font, FONT_UI)
     assert_equal(canvas.get(div.a.x, div.a.y).glyph, String("│"))
@@ -448,8 +448,8 @@ def test_results_view_chrome_is_ui_when_the_terminal_font_is_sized() raises:
         Point(div.b.x + 2, 8), MOUSE_BUTTON_LEFT, True, False,
     )
     event.fine = Point((div.b.x + 2) * 1000 + 200, 8 * 1000 + 200)
-    _ = v.handle_mouse(event, True)
-    var link = v.take_link()
+    _ = view.handle_mouse(event, True)
+    var link = view.take_link()
     assert_true(Bool(link))
     assert_equal(link.value().line, 7)
 
@@ -457,17 +457,17 @@ def test_results_view_chrome_is_ui_when_the_terminal_font_is_sized() raises:
 def test_results_view_list_follows_the_run_until_scrolled() raises:
     """With nothing failed (so nothing selected) the list shows the newest
     tests; scrolling it by hand stops that."""
-    var v = TestResultsView()
+    var view = TestResultsView()
     for number in range(20):
-        _feed(v.report, String('{"event": "result", "id": "t') + String(number)
+        _feed(view.report, String('{"event": "result", "id": "t') + String(number)
             + String('", "outcome": "passed"}\n'))
     var grid = Canvas(80, 8)
-    v.paint(grid, grid.bounds(), _BG, FONT_TERMINAL, True, True, False, 0)
+    view.paint(grid, grid.bounds(), _BG, FONT_TERMINAL, True, True, False, 0)
     assert_true(_row(grid, 7).startswith(" ✓ t19"))
     var wheel = Event.mouse_event(Point(3, 4), MOUSE_WHEEL_UP, True, False)
-    _ = v.handle_mouse(wheel, True)
-    _feed(v.report, String('{"event": "start", "id": "t20"}\n'))
-    v.paint(grid, grid.bounds(), _BG, FONT_TERMINAL, True, True, False, 0)
+    _ = view.handle_mouse(wheel, True)
+    _feed(view.report, String('{"event": "start", "id": "t20"}\n'))
+    view.paint(grid, grid.bounds(), _BG, FONT_TERMINAL, True, True, False, 0)
     assert_true(_row(grid, 7).startswith(" ✓ t16"))
 
 
@@ -516,12 +516,12 @@ def test_results_view_leaves_its_regions_to_a_host_that_draws() raises:
     """In the native looks the view paints blank cells and says where its
     header, list and detail are (tagged with its pane), the divider being
     the split's own item."""
-    var v = TestResultsView()
-    v.report = _sample_report()
-    v.host_tag = 3
+    var view = TestResultsView()
+    view.report = _sample_report()
+    view.host_tag = 3
     var grid = Canvas(80, 12)
     grid.host_draws_chrome = True
-    v.paint(grid, grid.bounds(), _BG, FONT_TERMINAL, False, True, True, 1)
+    view.paint(grid, grid.bounds(), _BG, FONT_TERMINAL, False, True, True, 1)
     var kinds = List[String]()
     for ref host_item in grid.host_items:
         kinds.append(host_item.kind.name())
@@ -536,34 +536,34 @@ def test_results_view_leaves_its_regions_to_a_host_that_draws() raises:
 
 
 def test_native_state_sends_only_what_changed() raises:
-    var v = TestResultsView()
-    v.report = _sample_report()
-    var first = v.native_state(-1, -1)
+    var view = TestResultsView()
+    view.report = _sample_report()
+    var first = view.native_state(-1, -1)
     var gen = json_get_int(first, String("generation"), -9)
     var ver = json_get_int(first, String("version"), -9)
     assert_equal(json_get_int(first, String("count"), 0), 2)
     assert_equal(first.object_get(String("rows")).value().array_len(), 2)
     # Nothing new: no rows.
-    var same = v.native_state(gen, ver)
+    var same = view.native_state(gen, ver)
     assert_equal(same.object_get(String("rows")).value().array_len(), 0)
-    _feed(v.report, String('{"event": "start", "id": "t.py::c"}\n'))
-    var next = v.native_state(gen, ver)
+    _feed(view.report, String('{"event": "start", "id": "t.py::c"}\n'))
+    var next = view.native_state(gen, ver)
     var rows = next.object_get(String("rows")).value().copy()
     assert_equal(rows.array_len(), 1)
     assert_equal(rows.array_at(0).array_at(0).as_int(), 2)
     assert_equal(rows.array_at(0).array_at(1).as_int(), Int(OUTCOME_RUNNING))
     # A new run: everything again.
-    v.start(String(""))
-    _feed(v.report, String('{"event": "start", "id": "x"}\n'))
-    var fresh = v.native_state(gen, json_get_int(next, String("version"), 0))
+    view.start(String(""))
+    _feed(view.report, String('{"event": "start", "id": "x"}\n'))
+    var fresh = view.native_state(gen, json_get_int(next, String("version"), 0))
     assert_equal(fresh.object_get(String("rows")).value().array_len(), 1)
 
 
 def test_native_detail_carries_text_and_links() raises:
-    var v = TestResultsView()
-    v.report = _sample_report()
-    v.select(1)
-    var d = v.native_detail()
+    var view = TestResultsView()
+    view.report = _sample_report()
+    view.select(1)
+    var d = view.native_detail()
     assert_equal(json_get_string(d, String("id")), String("t.py::b"))
     var text = json_get_string(d, String("text"))
     assert_true(text.startswith("assert 1 == 2\n\n"))
@@ -574,12 +574,12 @@ def test_native_detail_carries_text_and_links() raises:
     assert_equal(l.array_at(3).as_str(), String("/p/t.py"))
     assert_equal(l.array_at(4).as_int(), 9)
     # Opening it, and the test, from the host.
-    v.native_act(2, 9, String("/p/t.py"))
-    assert_equal(v.take_link().value().line, 9)
-    v.native_act(1, 1, String(""))
-    assert_equal(v.take_link().value().line, 7)
-    v.native_act(0, 0, String(""))
-    assert_equal(v.selected, 0)
+    view.native_act(2, 9, String("/p/t.py"))
+    assert_equal(view.take_link().value().line, 9)
+    view.native_act(1, 1, String(""))
+    assert_equal(view.take_link().value().line, 7)
+    view.native_act(0, 0, String(""))
+    assert_equal(view.selected, 0)
 
 
 # --- the pane ---------------------------------------------------------------
