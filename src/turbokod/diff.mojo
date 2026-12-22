@@ -157,39 +157,39 @@ def _myers(
 
     # Trace back. Emit ops in reverse, then reverse the list.
     var ops_rev = List[DiffOp]()
-    var x_cur = n
-    var y_cur = m
-    var d_cur = found_d
-    while d_cur > 0:
-        var k_cur = x_cur - y_cur
+    var x_current = n
+    var y_current = m
+    var d_current = found_d
+    while d_current > 0:
+        var k_current = x_current - y_current
         var previous_k: Int
-        if k_cur == -d_cur:
-            previous_k = k_cur + 1
-        elif k_cur == d_cur:
-            previous_k = k_cur - 1
+        if k_current == -d_current:
+            previous_k = k_current + 1
+        elif k_current == d_current:
+            previous_k = k_current - 1
         else:
-            var down = Int(trace[d_cur][k_cur + 1 + d_cur])
-            var right = Int(trace[d_cur][k_cur - 1 + d_cur]) + 1
+            var down = Int(trace[d_current][k_current + 1 + d_current])
+            var right = Int(trace[d_current][k_current - 1 + d_current]) + 1
             if down > right:
-                previous_k = k_cur + 1
+                previous_k = k_current + 1
             else:
-                previous_k = k_cur - 1
-        var previous_x = Int(trace[d_cur][previous_k + d_cur])
+                previous_k = k_current - 1
+        var previous_x = Int(trace[d_current][previous_k + d_current])
         var previous_y = previous_x - previous_k
         # Snake first (in reverse): walk diagonally down-left until either
         # x or y reaches the predecessor's coordinate.
-        while x_cur > previous_x and y_cur > previous_y:
-            ops_rev.append(DiffOp(OP_EQUAL, a_lo + x_cur - 1, b_lo + y_cur - 1))
-            x_cur -= 1
-            y_cur -= 1
+        while x_current > previous_x and y_current > previous_y:
+            ops_rev.append(DiffOp(OP_EQUAL, a_lo + x_current - 1, b_lo + y_current - 1))
+            x_current -= 1
+            y_current -= 1
         # Then the single non-diagonal step from (previous_x, previous_y).
-        if x_cur > previous_x:
+        if x_current > previous_x:
             ops_rev.append(DiffOp(OP_DELETE, a_lo + previous_x, -1))
-        elif y_cur > previous_y:
+        elif y_current > previous_y:
             ops_rev.append(DiffOp(OP_INSERT, -1, b_lo + previous_y))
-        x_cur = previous_x
-        y_cur = previous_y
-        d_cur -= 1
+        x_current = previous_x
+        y_current = previous_y
+        d_current -= 1
     # (No common prefix is left at d=0: ``diff_lines`` matched it already.)
 
     var ops = List[DiffOp]()

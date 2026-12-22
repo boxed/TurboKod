@@ -185,7 +185,7 @@ struct ReviewMode(Movable):
     var checkout_request: String
 
     # Current changeset. ``src`` / ``source_ref`` identify it; ``files`` holds
-    # one entry per changed file. ``cur_file`` is the file currently
+    # one entry per changed file. ``current_file`` is the file currently
     # hosted in the editor body.
     var src: Int
     var source_ref: String
@@ -201,16 +201,16 @@ struct ReviewMode(Movable):
     # Bumped whenever the file list is rebuilt, so the host can tell when
     # anything derived from it (the review file tree) is stale.
     var model_gen: Int
-    var cur_file: Int
+    var current_file: Int
 
     # In-file change counter, fed by the host each frame from the hosted
     # editor's git-change chunks so the toolbar can show "change z of w".
-    # ``cur_file_cum_lines`` is the changed-line count from the file's top
+    # ``current_file_cum_lines`` is the changed-line count from the file's top
     # through the *current* change chunk — the within-file part of the
     # line-weighted progress.
     var change_index: Int
     var change_total: Int
-    var cur_file_cum_lines: Int
+    var current_file_cum_lines: Int
     # Cache for ``changed_lines_through``: a prefix-sum of changed diff rows
     # (added + removed, the same basis as ``changed_lines``) by after-file
     # row, rebuilt only when the hosted file changes. ``_cum_file`` is the file
@@ -280,10 +280,10 @@ struct ReviewMode(Movable):
         self._keep_all_text = False
         self.base_ref = String("")
         self.model_gen = 0
-        self.cur_file = 0
+        self.current_file = 0
         self.change_index = 0
         self.change_total = 0
-        self.cur_file_cum_lines = 0
+        self.current_file_cum_lines = 0
         self._cum_file = -1
         self._cum_prefix = List[Int]()
         self.pending_nav = 0
@@ -358,10 +358,10 @@ struct ReviewMode(Movable):
         var k = self._mem_key()
         for mem_key_index in range(len(self.mem_keys)):
             if self.mem_keys[mem_key_index] == k:
-                self.mem_files[mem_key_index] = self.cur_file
+                self.mem_files[mem_key_index] = self.current_file
                 return
         self.mem_keys.append(k)
-        self.mem_files.append(self.cur_file)
+        self.mem_files.append(self.current_file)
 
     def _recall_file(self) -> Int:
         """Remembered file index for the current changeset, or 0."""
@@ -389,10 +389,10 @@ struct ReviewMode(Movable):
         self._keep_all_text = False
         self.base_ref = String("")
         self.model_gen += 1
-        self.cur_file = 0
+        self.current_file = 0
         self.change_index = 0
         self.change_total = 0
-        self.cur_file_cum_lines = 0
+        self.current_file_cum_lines = 0
         self._cum_file = -1
         self._cum_prefix = List[Int]()
 
@@ -495,10 +495,10 @@ struct ReviewMode(Movable):
         if self.src == _SRC_BRANCH:
             self.title = self.source_ref + String(" vs ") + self.main_branch
         # Restore the file we were last on for this changeset (if any).
-        self.cur_file = self._recall_file()
-        if self.cur_file < 0 or self.cur_file >= self.file_count():
-            self.cur_file = 0
-        self.load_file(self.cur_file)
+        self.current_file = self._recall_file()
+        if self.current_file < 0 or self.current_file >= self.file_count():
+            self.current_file = 0
+        self.load_file(self.current_file)
         self.change_index = 0
         self.change_total = 0
         self.mode = _MODE_REVIEW
@@ -672,33 +672,33 @@ struct ReviewMode(Movable):
 
     def current_path(self) -> String:
         """Repo-relative path of the current file (empty when none)."""
-        if 0 <= self.cur_file and self.cur_file < len(self.files):
-            return self.files[self.cur_file].path
+        if 0 <= self.current_file and self.current_file < len(self.files):
+            return self.files[self.current_file].path
         return String("")
 
     def current_before(self) -> String:
-        if 0 <= self.cur_file and self.cur_file < len(self.files):
-            return self.files[self.cur_file].before
+        if 0 <= self.current_file and self.current_file < len(self.files):
+            return self.files[self.current_file].before
         return String("")
 
     def current_after(self) -> String:
-        if 0 <= self.cur_file and self.cur_file < len(self.files):
-            return self.files[self.cur_file].after
+        if 0 <= self.current_file and self.current_file < len(self.files):
+            return self.files[self.current_file].after
         return String("")
 
     def current_is_binary(self) -> Bool:
-        if 0 <= self.cur_file and self.cur_file < len(self.files):
-            return self.files[self.cur_file].binary
+        if 0 <= self.current_file and self.current_file < len(self.files):
+            return self.files[self.current_file].binary
         return False
 
     def current_is_deleted(self) -> Bool:
-        if 0 <= self.cur_file and self.cur_file < len(self.files):
-            return self.files[self.cur_file].deleted
+        if 0 <= self.current_file and self.current_file < len(self.files):
+            return self.files[self.current_file].deleted
         return False
 
     def current_changed_lines(self) -> Int:
-        if 0 <= self.cur_file and self.cur_file < len(self.files):
-            return self.files[self.cur_file].changed_lines
+        if 0 <= self.current_file and self.current_file < len(self.files):
+            return self.files[self.current_file].changed_lines
         return 0
 
     def is_editable(self) -> Bool:
@@ -724,10 +724,10 @@ struct ReviewMode(Movable):
     def set_change_counter(mut self, index: Int, total: Int, cum_lines: Int):
         self.change_index = index
         self.change_total = total
-        self.cur_file_cum_lines = cum_lines
+        self.current_file_cum_lines = cum_lines
 
     def _ensure_cum_cache(mut self):
-        """Build ``_cum_prefix`` for ``cur_file`` if stale. ``_cum_prefix[b]``
+        """Build ``_cum_prefix`` for ``current_file`` if stale. ``_cum_prefix[b]``
         is the count of changed diff rows (added + removed) anchored at
         after-file rows ``< b``. A removed (deleted) row is anchored to the
         after-row it renders before — pure-deletion runs to the next surviving
@@ -736,16 +736,16 @@ struct ReviewMode(Movable):
         ``build_diff_rows`` pass as ``changed_lines`` (``_count_changed_lines``),
         so ``_cum_prefix[-1]`` equals this file's ``changed_lines``
         exactly — no drift between the bar's numerator and denominator."""
-        if self._cum_file == self.cur_file and len(self._cum_prefix) > 0:
+        if self._cum_file == self.current_file and len(self._cum_prefix) > 0:
             return
-        self._cum_file = self.cur_file
+        self._cum_file = self.current_file
         var prefix = List[Int]()
         prefix.append(0)
-        if self.cur_file < 0 or self.cur_file >= len(self.files):
+        if self.current_file < 0 or self.current_file >= len(self.files):
             self._cum_prefix = prefix^
             return
-        var before_lines = split_lines_no_trailing(self.files[self.cur_file].before)
-        var after_lines = split_lines_no_trailing(self.files[self.cur_file].after)
+        var before_lines = split_lines_no_trailing(self.files[self.current_file].before)
+        var after_lines = split_lines_no_trailing(self.files[self.current_file].after)
         var n_after = len(after_lines)
         var drows = build_diff_rows(before_lines, after_lines)
         # delta[a] = changed rows anchored at after-row a (index n_after = EOF).
@@ -802,9 +802,9 @@ struct ReviewMode(Movable):
     def goto_file(mut self, index: Int) -> Bool:
         """Jump straight to file ``index`` (the review file tree's click).
         Returns True if the current file actually changed."""
-        var before = self.cur_file
+        var before = self.current_file
         self._goto_file(index)
-        return self.cur_file != before
+        return self.current_file != before
 
     def consume_nav(mut self) -> Int:
         var n = self.pending_nav
@@ -814,9 +814,9 @@ struct ReviewMode(Movable):
     def goto_file_rel(mut self, direction: Int) -> Bool:
         """Move to the adjacent file (host calls this when a file's changes
         run out). Returns True if the file actually changed."""
-        var before = self.cur_file
-        self._goto_file(self.cur_file + direction)
-        return self.cur_file != before
+        var before = self.current_file
+        self._goto_file(self.current_file + direction)
+        return self.current_file != before
 
     def _goto_file(mut self, index: Int):
         if self.file_count() == 0:
@@ -829,7 +829,7 @@ struct ReviewMode(Movable):
         # Let go of the file being left: stepping through a changeset
         # otherwise ends up holding both sides of every file visited. It
         # is fetched again if the review comes back to it.
-        var previous = self.cur_file
+        var previous = self.current_file
         if previous != file_index and not self._keep_all_text \
                 and 0 <= previous and previous < len(self.files) \
                 and self.files[previous].loaded:
@@ -838,7 +838,7 @@ struct ReviewMode(Movable):
             self.files[previous].loaded = False
             if self._cum_file == previous:
                 self._cum_file = -1
-        self.cur_file = file_index
+        self.current_file = file_index
         self.load_file(file_index)
         self.change_index = 0
         self.change_total = 0
@@ -991,9 +991,9 @@ struct ReviewMode(Movable):
         var total = self.file_count()
         # Prev/Next walk change-to-change and roll across files, so a button
         # is live when there's an earlier/later change *or* file to reach.
-        var have_previous = self.cur_file > 0 or self.change_index > 1
+        var have_previous = self.current_file > 0 or self.change_index > 1
         var have_next = (
-            (total > 0 and self.cur_file < total - 1)
+            (total > 0 and self.current_file < total - 1)
             or self.change_index < self.change_total
         )
 
@@ -1023,13 +1023,13 @@ struct ReviewMode(Movable):
         if mid_hi <= mid_lo:
             return
         var mid_w = mid_hi - mid_lo
-        var file_number = self.cur_file + 1 if total > 0 else 0
+        var file_number = self.current_file + 1 if total > 0 else 0
         # Line-weighted fill: each file's / change's share of the bar is
         # proportional to how many lines it touches. ``num`` = changed lines
         # through the current change (all prior files + the current file up
         # to the current chunk); ``den`` = changed lines across the review.
-        var num = self.cur_file_cum_lines
-        for file_index in range(self.cur_file):
+        var num = self.current_file_cum_lines
+        for file_index in range(self.current_file):
             if file_index < len(self.files):
                 num += self.files[file_index].changed_lines
         var den = 0

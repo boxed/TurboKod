@@ -715,7 +715,7 @@ def test_review_progress_spans_whole_changeset() raises:
     # property that makes numerator and denominator share one basis.
     var fi = 0
     while fi < 3:
-        rv.cur_file = fi
+        rv.current_file = fi
         assert_equal(rv.changed_lines_through(-1), rv.files[fi].changed_lines)
         var previous = 0
         var b = 0
@@ -734,7 +734,7 @@ def test_review_progress_spans_whole_changeset() raises:
     var last_num = 0
     var f = 0
     while f < 3:
-        rv.cur_file = f
+        rv.current_file = f
         # Stepping through this file's boundaries, then finishing it (-1).
         var b2 = 0
         while b2 <= 6:
@@ -2950,12 +2950,12 @@ def test_review_mode_builds_changeset_model() raises:
     assert_equal(rv.consume_nav(), -1)            # backward intent
     # Cross-file moves clamp at both ends.
     assert_true(rv.goto_file_rel(1))              # 0 -> 1
-    assert_equal(rv.cur_file, 1)
+    assert_equal(rv.current_file, 1)
     assert_equal(rv.current_path(), String("b.txt"))
     assert_true(not rv.goto_file_rel(1))          # clamp at last file
-    assert_equal(rv.cur_file, 1)
+    assert_equal(rv.current_file, 1)
     assert_true(rv.goto_file_rel(-1))             # 1 -> 0
-    assert_equal(rv.cur_file, 0)
+    assert_equal(rv.current_file, 0)
     # A plain arrow key is NOT review chrome — it returns False so the host
     # forwards it to the hosted editor.
     assert_true(not rv.handle_event(Event.key_event(KEY_LEFT), view, 0))

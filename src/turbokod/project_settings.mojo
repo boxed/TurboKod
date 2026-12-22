@@ -389,9 +389,9 @@ struct ProjectSettings(Movable, UIDialog):
             self._target_commit_fields()
         elif key == String("target_language"):
             if self.selected_target >= 0 and self.selected_target < len(self.targets.targets):
-                var cur = self.targets.targets[self.selected_target].debug_language
+                var current = self.targets.targets[self.selected_target].debug_language
                 self.targets.targets[self.selected_target].debug_language = _pick(
-                    action_language_options(), cur, value,
+                    action_language_options(), current, value,
                 )
                 self.targets_dirty = True
         elif key == String("gr"):

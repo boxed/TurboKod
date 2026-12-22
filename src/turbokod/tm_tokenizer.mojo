@@ -422,16 +422,16 @@ def _tokenize_line_scan(
             # Pathological zero-width oscillation — step past this byte.
             pos += 1
             continue
-        var cur_top = -1 if len(stack) == 0 \
+        var current_top = -1 if len(stack) == 0 \
             else stack[len(stack) - 1].pattern_index
-        if cur_top != cands_top:
+        if current_top != cands_top:
             if cands_slot >= 0:
                 parked_slots.append(cands_slot)
                 parked_starts.append(cached_start^)
                 parked_matches.append(cached_match^)
-            cands_slot = memo.slot(grammar, cur_top)
+            cands_slot = memo.slot(grammar, current_top)
             cands = memo.lists[cands_slot].copy()
-            cands_top = cur_top
+            cands_top = current_top
             # Recompute the top frame's substituted end regex (if its
             # end back-references begin captures). Empty stack or a
             # plain end leaves ``dyn_end`` cleared, so the loop below

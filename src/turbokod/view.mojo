@@ -293,18 +293,18 @@ struct FocusGroup(Movable):
         if length == 0:
             self.focused = -1
             return
-        var cur = self.focused
-        if cur < 0:
+        var current = self.focused
+        if current < 0:
             # Bias the seed so the first forward step lands on slot 0
             # and the first backward step lands on slot n-1.
-            cur = -1 if not backward else length
+            current = -1 if not backward else length
         for _ in range(length):
             if backward:
-                cur = (cur - 1 + length) % length
+                current = (current - 1 + length) % length
             else:
-                cur = (cur + 1) % length
-            if self.slots[cur].visitable:
-                self.focused = cur
+                current = (current + 1) % length
+            if self.slots[current].visitable:
+                self.focused = current
                 return
         self.focused = -1
 

@@ -6089,12 +6089,12 @@ struct LocalChanges(Movable):
         view moves, the selection / cursor stay where they are unless
         they'd leave the view (a right panel's line cursor follows)."""
         if pane <= _PANE_COMMITS:
-            var cur = self._pane_scroll_state(pane)[1]
-            self._scroll_pane_view(pane, scroll - cur, bounds)
+            var current = self._pane_scroll_state(pane)[1]
+            self._scroll_pane_view(pane, scroll - current, bounds)
             return
         var height = self._right_panel_height(pane, bounds)
-        var cur = self._panel(pane).scroll
-        _scroll_panel(self._panel(pane), scroll - cur, height)
+        var current = self._panel(pane).scroll
+        _scroll_panel(self._panel(pane), scroll - current, height)
 
     def _scroll_pane_view(
         mut self, pane: Int, delta: Int, container_bounds: Rect,

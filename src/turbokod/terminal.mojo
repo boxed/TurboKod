@@ -882,22 +882,22 @@ def _parse_csi(data: String) -> Tuple[Event, Int]:
     # means we drop the sequence — but we drop it whole, never piecemeal.
     var params = List[Int]()
     var offset = 2
-    var cur = 0
+    var current = 0
     var has_digit = False
     while offset < end:
         var b = bytes[offset]
         if b >= 0x30 and b <= 0x39:
-            cur = cur * 10 + Int(b) - 0x30
+            current = current * 10 + Int(b) - 0x30
             has_digit = True
         elif b == 0x3B:  # ';'
-            params.append(cur)
-            cur = 0
+            params.append(current)
+            current = 0
             has_digit = False
         else:
             return (Event(), consumed)
         offset += 1
     if has_digit:
-        params.append(cur)
+        params.append(current)
 
     if final == 0x7E:
         if len(params) == 1 or len(params) == 2:
@@ -991,22 +991,22 @@ def _parse_sgr_mouse(data: String) -> Tuple[Event, Int]:
     var bytes = data.as_bytes()
     var offset = 3  # past `ESC [ <`
     var nums = List[Int]()
-    var cur = 0
+    var current = 0
     var has_digit = False
     while offset < len(bytes):
         var b = bytes[offset]
         if b >= 0x30 and b <= 0x39:
-            cur = cur * 10 + Int(b) - 0x30
+            current = current * 10 + Int(b) - 0x30
             has_digit = True
             offset += 1
         elif b == 0x3B:  # ';'
-            nums.append(cur)
-            cur = 0
+            nums.append(current)
+            current = 0
             has_digit = False
             offset += 1
         elif b == 0x4D or b == 0x6D:  # 'M' (press/drag) or 'm' (release)
             if has_digit:
-                nums.append(cur)
+                nums.append(current)
             if len(nums) < 3:
                 # Malformed (terminator before three numbers) — drop silently.
                 return (Event(), offset + 1)

@@ -392,14 +392,14 @@ def _rgb_to_256(r: Int, g: Int, b: Int) -> UInt8:
     return UInt8(index)
 
 
-def _apply_sgr(cur: Attr, base: Attr, params: List[Int]) -> Attr:
-    """Fold one SGR parameter list onto ``cur``. ``base`` is the fallback
+def _apply_sgr(current: Attr, base: Attr, params: List[Int]) -> Attr:
+    """Fold one SGR parameter list onto ``current``. ``base`` is the fallback
     for reset (``0``) and default fg/bg (``39`` / ``49``) — for a tool pane
     that's the per-stream color, so a ``\\x1b[0m`` returns to it rather than
     to a hardcoded gray-on-black."""
     if len(params) == 0:
         return base
-    var a = cur
+    var a = current
     var param_index = 0
     var length = len(params)
     while param_index < length:
@@ -477,7 +477,7 @@ def parse_sgr(text: String, base_attr: Attr) -> Tuple[String, List[ColorRun]]:
     var length = len(src)
     var clean = List[UInt8]()
     var runs = List[ColorRun]()
-    var cur = base_attr
+    var current = base_attr
     var run_start = 0
     var offset = 0
     while offset < length:
@@ -509,12 +509,12 @@ def parse_sgr(text: String, base_attr: Attr) -> Tuple[String, List[ColorRun]]:
                         if byte_offset >= scan_offset:
                             break
                         byte_offset += 1  # skip the ';'
-                    var new = _apply_sgr(cur, base_attr, params)
-                    if new != cur:
-                        if len(clean) > run_start and cur != base_attr:
-                            runs.append(ColorRun(run_start, len(clean), cur))
+                    var new = _apply_sgr(current, base_attr, params)
+                    if new != current:
+                        if len(clean) > run_start and current != base_attr:
+                            runs.append(ColorRun(run_start, len(clean), current))
                         run_start = len(clean)
-                        cur = new
+                        current = new
                 offset = scan_offset + 1 if scan_offset < length else length
                 continue
             else:
@@ -522,8 +522,8 @@ def parse_sgr(text: String, base_attr: Attr) -> Tuple[String, List[ColorRun]]:
                 continue
         clean.append(src[offset])
         offset += 1
-    if len(clean) > run_start and cur != base_attr:
-        runs.append(ColorRun(run_start, len(clean), cur))
+    if len(clean) > run_start and current != base_attr:
+        runs.append(ColorRun(run_start, len(clean), current))
     var clean_str = String("")
     if len(clean) > 0:
         clean_str = String(

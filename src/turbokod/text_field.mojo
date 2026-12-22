@@ -752,8 +752,8 @@ struct TextField(Copyable, Movable):
                 painter.set_attr(canvas, x, rect.a.y, sel_attr)
                 x += 1
         if focused:
-            var cur_x = rect.a.x + self.cursor_cell() - self._scroll
-            if cur_x < rect.b.x and cur_x >= rect.a.x:
+            var current_x = rect.a.x + self.cursor_cell() - self._scroll
+            if current_x < rect.b.x and current_x >= rect.a.x:
                 # Reverse-video block over the current cell: the field's own
                 # fg/bg swapped, so the caret contrasts with the field under
                 # every theme (a fixed color pair can land invisible when a
@@ -763,12 +763,12 @@ struct TextField(Copyable, Movable):
                 var glyph: String
                 # Use the existing glyph at that cell if we painted one
                 # (so a selected char shows under the caret), else " ".
-                if cur_x < self._text_end_x(rect.a.x):
-                    glyph = canvas.get(cur_x, rect.a.y).glyph
+                if current_x < self._text_end_x(rect.a.x):
+                    glyph = canvas.get(current_x, rect.a.y).glyph
                 else:
                     glyph = String(" ")
                 painter.set(
-                    canvas, cur_x, rect.a.y,
+                    canvas, current_x, rect.a.y,
                     Cell(glyph, Attr(attr.bg, attr.fg), 1),
                 )
 

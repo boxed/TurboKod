@@ -700,13 +700,13 @@ struct DebugPane(Copyable, Movable):
         completions for something no longer there."""
         if not self.repl_enabled or self._completion_anchor >= 0:
             return   # gone, or the cursor is in a key position now
-        var cur = self.repl_input.text.as_bytes()
+        var current = self.repl_input.text.as_bytes()
         var bytes = text.as_bytes()
-        if len(bytes) > len(cur) or _utf16_len(self.repl_input.text,
+        if len(bytes) > len(current) or _utf16_len(self.repl_input.text,
                 self.repl_input.cursor) < cursor:
             return
         for offset in range(len(bytes)):
-            if bytes[offset] != cur[offset]:
+            if bytes[offset] != current[offset]:
                 return
         self._completion_items = items^
         self._completion_selected = 0
@@ -758,8 +758,8 @@ struct DebugPane(Copyable, Movable):
         none). None elsewhere, including ``expr[name`` (an index by
         variable, which plain name completion covers)."""
         var bytes = self.repl_input.text.as_bytes()
-        var cur = min(self.repl_input.cursor, len(bytes))
-        var offset = cur
+        var current = min(self.repl_input.cursor, len(bytes))
+        var offset = current
         while offset > 0 and bytes[offset - 1] != 0x5B and bytes[offset - 1] != 0x5D \
                 and bytes[offset - 1] != 0x27 and bytes[offset - 1] != 0x22:
             offset -= 1
@@ -770,7 +770,7 @@ struct DebugPane(Copyable, Movable):
         var anchor = offset
         if offset == 0 or bytes[offset - 1] != 0x5B:
             return None
-        if quote == 0 and anchor < cur:
+        if quote == 0 and anchor < current:
             var c = bytes[anchor]
             if (c >= 0x61 and c <= 0x7A) or (c >= 0x41 and c <= 0x5A) \
                     or c == 0x5F:

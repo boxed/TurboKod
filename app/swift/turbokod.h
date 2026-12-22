@@ -226,7 +226,7 @@ void tk_desktop_history_act(int64_t h, int64_t op, int64_t index);
 int64_t tk_desktop_tree(int64_t h, int64_t cols, int64_t rows, int64_t out_ptr, int64_t cap);
 int64_t tk_desktop_tree_stamp(int64_t h, int64_t cols, int64_t rows);
 // macOS-style UI review mode: _review {mode: picker {tab, labels, cursor} |
-// reviewing {title, files, cur_file, change_index, change_total, num, den,
+// reviewing {title, files, current_file, change_index, change_total, num, den,
 // editable, bar}} (0 = not up natively); _review_act op 0 tab, 1 pick row,
 // 2 cancel / end, 3 next change, 4 previous change, 5 review file arg.
 int64_t tk_desktop_review(int64_t h, int64_t cols, int64_t rows, int64_t out_ptr, int64_t cap);

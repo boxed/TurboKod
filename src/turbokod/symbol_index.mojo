@@ -903,7 +903,7 @@ struct SymbolIndex(Movable):
         # way is O(len(text_bytes)) across every hit rather than per hit.
         var from_ = 0
         var scan = 0
-        var cur_line = 1
+        var current_line = 1
         var line_start = 0
         var best_line = -1
         var best_col = -1
@@ -914,7 +914,7 @@ struct SymbolIndex(Movable):
             from_ = at + 1
             while scan < at:
                 if text_bytes[scan] == 0x0A:
-                    cur_line += 1
+                    current_line += 1
                     line_start = scan + 1
                 scan += 1
             # Whole-identifier only: the picker's entries are whole
@@ -926,10 +926,10 @@ struct SymbolIndex(Movable):
             if after < len(text_bytes) and is_ascii_ident_byte(text_bytes[after]):
                 continue
             var col = at - line_start + 1
-            if cur_line == line and col == column:
+            if current_line == line and col == column:
                 return Optional[Tuple[Int, Int]]((line, column))
             if best_line < 0:
-                best_line = cur_line
+                best_line = current_line
                 best_col = col
         if best_line >= 0:
             return Optional[Tuple[Int, Int]]((best_line, best_col))

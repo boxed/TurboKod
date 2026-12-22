@@ -765,17 +765,17 @@ def cursor_keys_to_click(vt: Vt, sel: GridSelection, pos: Point) -> String:
     if tr == cr:
         end = max(end, cc)
     tc = min(tc, end)
-    var cur = cr * cols + cc
+    var current = cr * cols + cc
     var target = tr * cols + tc
-    var lo = min(cur, target)
-    var hi = max(cur, target)
+    var lo = min(current, target)
+    var hi = max(current, target)
     var presses = 0
     for p in range(lo, hi):
         if cells.cell(p // cols, p % cols).width != 0:
             presses += 1
     if presses == 0:
         return String("")
-    var key = vt.encode_key(KEY_RIGHT if target > cur else KEY_LEFT, 0)
+    var key = vt.encode_key(KEY_RIGHT if target > current else KEY_LEFT, 0)
     var out = String("")
     for _ in range(presses):
         out += key

@@ -710,9 +710,9 @@ struct MergeView(Movable):
         elif self.edit_row > 0:
             # Join with the previous line.
             var previous = self.states[conflict_index].edited_lines[self.edit_row - 1]
-            var cur = self.states[conflict_index].edited_lines[self.edit_row]
+            var current = self.states[conflict_index].edited_lines[self.edit_row]
             self.edit_col = len(previous.as_bytes())
-            self.states[conflict_index].edited_lines[self.edit_row - 1] = previous + cur
+            self.states[conflict_index].edited_lines[self.edit_row - 1] = previous + current
             _ = self.states[conflict_index].edited_lines.pop(self.edit_row)
             self.edit_row -= 1
         self._rows_dirty = True

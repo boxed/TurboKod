@@ -2536,11 +2536,11 @@ struct WindowManager(Movable):
         var length = len(self.windows)
         if length <= 1:
             return
-        var cur = self.focused
-        if cur < 0 or cur >= length:
-            cur = 0
+        var current = self.focused
+        if current < 0 or current >= length:
+            current = 0
         var step = 1 if forward else length - 1
-        var nxt = (cur + step) % length
+        var nxt = (current + step) % length
         self.focused = nxt
         self._raise_in_z(nxt)
 

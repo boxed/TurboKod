@@ -57,35 +57,35 @@ def parse_worktree_list(text: String) -> List[Worktree]:
     """Parse ``git worktree list --porcelain``: blocks of ``key value``
     lines, one block per worktree, separated by a blank line."""
     var out = List[Worktree]()
-    var cur = Optional[Worktree]()
+    var current = Optional[Worktree]()
     for line in split_lines(text):
         if len(line.as_bytes()) == 0:
-            if cur:
-                out.append(cur.value().copy())
-                cur = None
+            if current:
+                out.append(current.value().copy())
+                current = None
             continue
         if starts_with(line, String("worktree ")):
-            if cur:
-                out.append(cur.value().copy())
-            cur = Worktree(
+            if current:
+                out.append(current.value().copy())
+            current = Worktree(
                 _after(line, 9), String(""), String(""), False, False,
             )
             continue
-        if not cur:
+        if not current:
             continue
         if starts_with(line, String("HEAD ")):
-            cur.value().head = _after(line, 5)
+            current.value().head = _after(line, 5)
         elif starts_with(line, String("branch ")):
             var name = _after(line, 7)
             if starts_with(name, String("refs/heads/")):
                 name = _after(name, 11)
-            cur.value().branch = name
+            current.value().branch = name
         elif line == String("bare"):
-            cur.value().bare = True
+            current.value().bare = True
         elif starts_with(line, String("prunable")):
-            cur.value().prunable = True
-    if cur:
-        out.append(cur.value().copy())
+            current.value().prunable = True
+    if current:
+        out.append(current.value().copy())
     return out^
 
 

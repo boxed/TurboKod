@@ -1327,14 +1327,14 @@ def fetch_git_branches(project_root: String) -> List[GitBranch]:
             continue
         var fields = _split_tab_fields(line, 5)
         var marker = fields[0]
-        var is_cur = (len(marker.as_bytes()) > 0
+        var is_current = (len(marker.as_bytes()) > 0
                       and marker.as_bytes()[0] == 0x2A)
         # ``%(committerdate:unix)`` is plain seconds; anything else (an
         # ancient git that doesn't know the ``:unix`` modifier and echoes
         # the format back) parses to -1 and shows no age.
         var when = parse_int_all(fields[3])
         out.append(
-            GitBranch(fields[1], fields[2], fields[4], is_cur,
+            GitBranch(fields[1], fields[2], fields[4], is_current,
                       when if when > 0 else 0, String("")),
         )
     return out^

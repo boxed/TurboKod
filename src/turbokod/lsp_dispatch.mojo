@@ -6588,21 +6588,21 @@ def _parse_selection_ranges(value: JsonValue) -> List[TextEditEntry]:
 
 
 def _collect_selection_ranges(
-    cur: JsonValue, depth: Int, mut out: List[TextEditEntry],
+    current: JsonValue, depth: Int, mut out: List[TextEditEntry],
 ):
     """One link of a ``SelectionRange`` parent chain, then its parent —
     each read in place."""
-    if not cur.is_object() or depth >= 128:
+    if not current.is_object() or depth >= 128:
         return
-    var ri = cur.object_index(String("range"))
+    var ri = current.object_index(String("range"))
     if ri >= 0:
-        var r = _parse_range(cur.obj_v[ri].value)
+        var r = _parse_range(current.obj_v[ri].value)
         if r:
             var t = r.value()
             out.append(TextEditEntry(t[0], t[1], t[2], t[3], String("")))
-    var pi = cur.object_index(String("parent"))
+    var pi = current.object_index(String("parent"))
     if pi >= 0:
-        _collect_selection_ranges(cur.obj_v[pi].value, depth + 1, out)
+        _collect_selection_ranges(current.obj_v[pi].value, depth + 1, out)
 
 
 def _parse_signature_help(value: JsonValue) -> String:

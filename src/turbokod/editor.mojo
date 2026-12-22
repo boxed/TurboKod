@@ -3479,8 +3479,8 @@ struct Editor(Copyable, Movable):
                     # equal-span ties break in favor of the existing
                     # entry (insertion order = ``carets`` order).
                     var previous_span = _caret_anchor_span(previous)
-                    var cur_span = _caret_anchor_span(c)
-                    if cur_span > previous_span:
+                    var current_span = _caret_anchor_span(c)
+                    if current_span > previous_span:
                         deduped[len(deduped) - 1] = c
                     continue
             deduped.append(c)
@@ -3494,12 +3494,12 @@ struct Editor(Copyable, Movable):
             merged.append(by_range[0])
             for edit_index in range(1, len(by_range)):
                 var previous = merged[len(merged) - 1]
-                var cur = by_range[edit_index]
-                var m = _try_merge_carets(previous, cur, self.buffer)
+                var current = by_range[edit_index]
+                var m = _try_merge_carets(previous, current, self.buffer)
                 if m:
                     merged[len(merged) - 1] = m.value()
                 else:
-                    merged.append(cur)
+                    merged.append(current)
             # Re-sort by cursor (row, col) so the primary slot is the
             # topmost caret, matching the rest of the editor.
             _sort_carets(merged, False)
@@ -4231,7 +4231,7 @@ struct Editor(Copyable, Movable):
                 ed.end_line, ed.end_char, ed.new_text,
             )
             for c in range(len(self.selections)):
-                var cur = self._shift_pos_after_edit(
+                var current = self._shift_pos_after_edit(
                     self.selections[c].row, self.selections[c].col,
                     res[1], res[2], res[0], res[3],
                 )
@@ -4239,8 +4239,8 @@ struct Editor(Copyable, Movable):
                     self.selections[c].anchor_row, self.selections[c].anchor_col,
                     res[1], res[2], res[0], res[3],
                 )
-                self.selections[c].row = cur[0]
-                self.selections[c].col = cur[1]
+                self.selections[c].row = current[0]
+                self.selections[c].col = current[1]
                 self.selections[c].anchor_row = anc[0]
                 self.selections[c].anchor_col = anc[1]
             if ed.start_line < hl_low:
@@ -7188,12 +7188,12 @@ struct Editor(Copyable, Movable):
                         var sx = text_x0 + cc
                         if sx >= content_right:
                             break
-                        var cur = canvas.attr_at(sx, y)
+                        var current = canvas.attr_at(sx, y)
                         var na: Attr
                         if (hl.attr.color_mode & FG_TRUECOLOR) != 0:
-                            na = cur.with_fg_rgb(hl.attr.fg_rgb)
+                            na = current.with_fg_rgb(hl.attr.fg_rgb)
                         else:
-                            na = cur.with_fg(hl.attr.fg)
+                            na = current.with_fg(hl.attr.fg)
                         canvas.set_attr(sx, y, na.with_style(hl.attr.style))
             # Intra-line emphasis: a stronger red on the characters that
             # actually changed within this (modified) line.
@@ -7210,8 +7210,8 @@ struct Editor(Copyable, Movable):
                         var sx = text_x0 + cc
                         if sx >= content_right:
                             break
-                        var cur = canvas.attr_at(sx, y)
-                        canvas.set_attr(sx, y, cur.with_bg(DIFF_REM_EMPH))
+                        var current = canvas.attr_at(sx, y)
+                        canvas.set_attr(sx, y, current.with_bg(DIFF_REM_EMPH))
             # Selection wash: when this phantom row is inside the primary
             # selection, recolor it like a selected line (same rule as
             # ``_diff_selection_text``). A trailing marker cell shows the
@@ -8064,8 +8064,8 @@ struct Editor(Copyable, Movable):
                             var sx = text_x0 + cc
                             if sx >= wash_r:
                                 break
-                            var cur = canvas.attr_at(sx, wy)
-                            canvas.set_attr(sx, wy, cur.with_bg(DIFF_ADD_EMPH))
+                            var current = canvas.attr_at(sx, wy)
+                            canvas.set_attr(sx, wy, current.with_bg(DIFF_ADD_EMPH))
         # Inline-diff removed (phantom) rows: red wash + before-file syntax,
         # no line number. Painted after the wash/dim so it owns those rows.
         if self.diff_active:
@@ -8238,36 +8238,36 @@ struct Editor(Copyable, Movable):
                 previous_row = c.row
             ref text = texts[caret_index] if len(texts) > 1 else texts[0]
             var n_text = len(text.as_bytes())
-            var actual_cur = c.col + column_shift
+            var actual_current = c.col + column_shift
             var actual_anc = c.anchor_col + column_shift
             var has_sel = c.col != c.anchor_col
             var actual_sc: Int
             var actual_ec: Int
             if has_sel:
-                if actual_cur < actual_anc:
-                    actual_sc = actual_cur
+                if actual_current < actual_anc:
+                    actual_sc = actual_current
                     actual_ec = actual_anc
                 else:
                     actual_sc = actual_anc
-                    actual_ec = actual_cur
+                    actual_ec = actual_current
             else:
                 var line_ro = self.buffer.line(c.row)
-                if (op == _RUN_BACKSPACE and actual_cur <= 0) \
-                        or (op == _RUN_DELETE and actual_cur >= len(line_ro.as_bytes())):
+                if (op == _RUN_BACKSPACE and actual_current <= 0) \
+                        or (op == _RUN_DELETE and actual_current >= len(line_ro.as_bytes())):
                     # Nothing to delete for this caret: keep it as is.
                     new_carets.append(
-                        Caret(c.row, actual_cur, c.desired_col, c.row, actual_cur),
+                        Caret(c.row, actual_current, c.desired_col, c.row, actual_current),
                     )
                     continue
                 if op == _RUN_BACKSPACE:
-                    actual_sc = previous_codepoint_start(line_ro, actual_cur)
-                    actual_ec = actual_cur
+                    actual_sc = previous_codepoint_start(line_ro, actual_current)
+                    actual_ec = actual_current
                 elif op == _RUN_DELETE:
-                    actual_sc = actual_cur
-                    actual_ec = utf8_step_forward(line_ro, actual_cur)
+                    actual_sc = actual_current
+                    actual_ec = utf8_step_forward(line_ro, actual_current)
                 else:
-                    actual_sc = actual_cur
-                    actual_ec = actual_cur
+                    actual_sc = actual_current
+                    actual_ec = actual_current
             _ = self.buffer.replace_range(
                 c.row, actual_sc, c.row, actual_ec, text,
             )
@@ -9843,9 +9843,9 @@ struct Editor(Copyable, Movable):
         if self.buffer.mark_count == 0:
             return False
         var line_count = self.buffer.line_count()
-        var cur = self.selections[0].row
+        var current = self.selections[0].row
         for step in range(1, line_count + 1):
-            var r = cur + step if forward else cur - step
+            var r = current + step if forward else current - step
             if r >= line_count:
                 r -= line_count
             elif r < 0:
@@ -9892,18 +9892,18 @@ struct Editor(Copyable, Movable):
         if self.read_only or self.buffer.mark_count == 0:
             return 0
         self._push_undo()
-        var cur = self.selections[0].row
+        var current = self.selections[0].row
         var first = -1
         var above = 0
         for r in range(self.buffer.line_count()):
             if self.buffer.is_marked(r):
                 if first < 0:
                     first = r
-                if r < cur:
+                if r < current:
                     above += 1
         var n = self.buffer.delete_marked_rows()
         self.clear_extra_carets()
-        self.move_to(cur - above, 0, False)
+        self.move_to(current - above, 0, False)
         # Scattered deletions defeat the speculative diagnostic shift;
         # the LSP refresh repopulates them.
         self.clear_diagnostics()
@@ -10691,10 +10691,10 @@ struct Editor(Copyable, Movable):
         while True:
             var line = self.buffer.line(r)
             var anc_byte = utf8_byte_of_cell(line, self._box_anchor_cell)
-            var cur_byte = utf8_byte_of_cell(line, target_cell)
+            var current_byte = utf8_byte_of_cell(line, target_cell)
             carets.append(
                 Caret(
-                    r, cur_byte, utf8_cell_of_byte(line, cur_byte),
+                    r, current_byte, utf8_cell_of_byte(line, current_byte),
                     r, anc_byte,
                 )
             )
@@ -10939,12 +10939,12 @@ struct Editor(Copyable, Movable):
                 self.scroll_y = self.selections[0].row
             return
         var line = self.buffer.line(self.selections[0].row)
-        var cur_cell = utf8_cell_of_byte(line, self.selections[0].col)
+        var current_cell = utf8_cell_of_byte(line, self.selections[0].col)
         var scroll_cell = utf8_cell_of_byte(line, self.scroll_x)
-        if cur_cell < scroll_cell:
-            scroll_cell = cur_cell
-        elif cur_cell >= scroll_cell + w:
-            scroll_cell = cur_cell - w + 1
+        if current_cell < scroll_cell:
+            scroll_cell = current_cell
+        elif current_cell >= scroll_cell + w:
+            scroll_cell = current_cell - w + 1
         self.scroll_x = utf8_byte_of_cell(line, scroll_cell)
 
     def _line_visual_rows(self, i: Int, content_w: Int) -> Int:
@@ -11094,9 +11094,9 @@ struct Editor(Copyable, Movable):
             sy = len(self._vis_prefix) - 2
         if sy < 0:
             sy = 0
-        var cur = Float64(Int(self._vis_prefix[sy]) + self.scroll_sub) \
+        var current = Float64(Int(self._vis_prefix[sy]) + self.scroll_sub) \
             + self.scroll_frac
-        return (cur, mx)
+        return (current, mx)
 
     def smooth_set(mut self, view: Rect, vis: Float64):
         """Set the smooth-scroll anchor from a global visual-row coordinate
@@ -11428,18 +11428,18 @@ def _try_merge_carets(
     var a_empty = a.row == a.anchor_row and a.col == a.anchor_col
     var b_empty = b.row == b.anchor_row and b.col == b.anchor_col
     var fwd = a_fwd or b_fwd or (a_empty and b_empty)
-    var cur_r: Int
-    var cur_c: Int
+    var current_r: Int
+    var current_c: Int
     var anc_r: Int
     var anc_c: Int
     if fwd:
-        cur_r = u_end_r; cur_c = u_end_c
+        current_r = u_end_r; current_c = u_end_c
         anc_r = u_start_r; anc_c = u_start_c
     else:
-        cur_r = u_start_r; cur_c = u_start_c
+        current_r = u_start_r; current_c = u_start_c
         anc_r = u_end_r; anc_c = u_end_c
-    var desired = utf8_cell_of_byte(buffer.line(cur_r), cur_c)
-    return Optional[Caret](Caret(cur_r, cur_c, desired, anc_r, anc_c))
+    var desired = utf8_cell_of_byte(buffer.line(current_r), current_c)
+    return Optional[Caret](Caret(current_r, current_c, desired, anc_r, anc_c))
 
 
 def _smart_indent_for_enter(

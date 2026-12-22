@@ -659,20 +659,20 @@ struct Settings(Movable, UIDialog):
         var e = ui_int(value)
         if e < 0 or e > Int(EDGE_FLOAT):
             return False
-        var cur: String
+        var current: String
         if suffix == "terminal":
-            cur = self.config.dock_terminal
+            current = self.config.dock_terminal
         elif suffix == "debug":
-            cur = self.config.dock_debug
+            current = self.config.dock_debug
         elif suffix == "test":
-            cur = self.config.dock_test
+            current = self.config.dock_test
         elif suffix == "find_results":
-            cur = self.config.dock_find_results
+            current = self.config.dock_find_results
         elif suffix == "tasks":
-            cur = self.config.dock_tasks
+            current = self.config.dock_tasks
         else:
             return False
-        var spec = dock_spec(UInt8(e), dock_spec_home(cur))
+        var spec = dock_spec(UInt8(e), dock_spec_home(current))
         if e != Int(EDGE_FLOAT):
             spec = dock_spec(UInt8(e), UInt8(e))
         if suffix == "terminal":

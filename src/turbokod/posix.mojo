@@ -551,25 +551,25 @@ def _parse_dotted_ipv4(host: String) -> Tuple[UInt32, Bool]:
     """
     var bytes = host.as_bytes()
     var parts = List[Int]()
-    var cur = 0
+    var current = 0
     var have_digit = False
     for ref c in bytes:
         if c == 0x2E:    # '.'
             if not have_digit:
                 return (UInt32(0), False)
-            parts.append(cur)
-            cur = 0
+            parts.append(current)
+            current = 0
             have_digit = False
         elif c >= 0x30 and c <= 0x39:
-            cur = cur * 10 + Int(c - 0x30)
-            if cur > 255:
+            current = current * 10 + Int(c - 0x30)
+            if current > 255:
                 return (UInt32(0), False)
             have_digit = True
         else:
             return (UInt32(0), False)
     if not have_digit:
         return (UInt32(0), False)
-    parts.append(cur)
+    parts.append(current)
     if len(parts) != 4:
         return (UInt32(0), False)
     # Network byte order is big-endian, and the bytes go in the order the

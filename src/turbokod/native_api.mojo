@@ -723,7 +723,7 @@ def tk_editor_smooth_begin(
     """Seed a smooth-scroll gesture on editor ``window_index``. Writes two Int32
     words to ``out_ptr``: ``[cur_vis_milli, max_vis_milli]`` — the current
     vertical position and the maximum, as continuous *visual-row*
-    coordinates × 1000. The host seeds its gesture from ``cur`` and clamps
+    coordinates × 1000. The host seeds its gesture from ``current`` and clamps
     its rubber-band against ``max``. Returns 1 on success, 0 on bad args."""
     if handle == 0 or out_ptr == 0:
         return 0
@@ -2658,7 +2658,7 @@ def tk_desktop_review(
     """Review mode for the native host. Picking: ``{mode: "picker", tab,
     labels, pushed, cursor}`` (``pushed[i]`` false for a commit that isn't
     on a remote). Reviewing: ``{mode: "reviewing", title, files:
-    [[path, added, deleted]], cur_file, change_index, change_total, num,
+    [[path, added, deleted]], current_file, change_index, change_total, num,
     den, editable, bar: {x, y, w, h}}`` with ``bar`` the toolbar row's
     cells to overlay. 0 when review isn't up natively."""
     if handle == 0:
@@ -2688,7 +2688,7 @@ def tk_desktop_review(
         f.append(json_bool(rv.files[file_index].deleted))
         files.append(f)
     object.put(String("files"), files)
-    object.put(String("cur_file"), json_int(rv.cur_file))
+    object.put(String("cur_file"), json_int(rv.current_file))
     object.put(String("change_index"), json_int(rv.change_index))
     object.put(String("change_total"), json_int(rv.change_total))
     var p = desktop.native_review_progress()

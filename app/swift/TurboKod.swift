@@ -1531,31 +1531,31 @@ final class CellView: NSView {
     /// One store of rendered glyphs, bounded by bytes rather than entries
     /// (a glyph at 2x is ~6 KB, and a count cap let a store reach ~100 MB).
     /// Two generations make it an approximate LRU with no per-hit
-    /// bookkeeping: new glyphs go into `cur`; when `cur` reaches the budget
+    /// bookkeeping: new glyphs go into `current`; when `current` reaches the budget
     /// it becomes `old` (the previous `old` is dropped), and a hit in `old`
-    /// moves back into `cur`. So whatever is on screen survives a turnover,
+    /// moves back into `current`. So whatever is on screen survives a turnover,
     /// instead of every glyph re-rendering at once as a full flush did.
     private struct GlyphStore {
         static let budget = 24 << 20
-        var cur: [UInt64: CachedGlyph] = [:]
+        var current: [UInt64: CachedGlyph] = [:]
         var old: [UInt64: CachedGlyph] = [:]
-        var curBytes = 0
+        var currentBytes = 0
 
         mutating func get(_ key: UInt64) -> CachedGlyph? {
-            if let g = cur[key] { return g }
+            if let g = current[key] { return g }
             guard let g = old.removeValue(forKey: key) else { return nil }
             put(key, g)
             return g
         }
 
         mutating func put(_ key: UInt64, _ g: CachedGlyph) {
-            if curBytes >= Self.budget {
-                old = cur
-                cur = [:]
-                curBytes = 0
+            if currentBytes >= Self.budget {
+                old = current
+                current = [:]
+                currentBytes = 0
             }
-            cur[key] = g
-            curBytes += g.bytes
+            current[key] = g
+            currentBytes += g.bytes
         }
     }
 
@@ -3846,8 +3846,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         // dangling reference to the previous menu's submenu.
         NSApp.helpMenu = nil
 
-        var curSubmenu: NSMenu? = nil
-        var curIsSystem = false
+        var currentSubmenu: NSMenu? = nil
+        var currentIsSystem = false
 
         for rawLine in text.split(separator: "\n", omittingEmptySubsequences: false) {
             let parts = rawLine.split(separator: "\t", omittingEmptySubsequences: false)
@@ -3859,13 +3859,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                 let label = String(parts[1])
                 // The snapshot only emits visible menus, but defensively
                 // honor the flag in case that ever changes.
-                guard parts[2] == "1" else { curSubmenu = nil; continue }
-                curIsSystem = parts[3] == "1"
-                let title = curIsSystem ? "TurboKod" : label
+                guard parts[2] == "1" else { currentSubmenu = nil; continue }
+                currentIsSystem = parts[3] == "1"
+                let title = currentIsSystem ? "TurboKod" : label
                 let submenu = NSMenu(title: title)
                 submenu.delegate = self
                 submenu.autoenablesItems = false
-                if curIsSystem {
+                if currentIsSystem {
                     sawSystem = true
                     // macOS app-menu conventions on top of Mojo's items.
                     addAboutItem(to: submenu)
@@ -3874,17 +3874,17 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                 item.title = title
                 item.submenu = submenu
                 mainMenu.addItem(item)
-                curSubmenu = submenu
+                currentSubmenu = submenu
                 // Designating the "Help" submenu as the app's help menu is
                 // what makes AppKit add its built-in search field (which
                 // searches every menu item across the bar). The Mojo core
                 // places Help rightmost via `_menu_rank`.
-                if !curIsSystem && label == "Help" {
+                if !currentIsSystem && label == "Help" {
                     NSApp.helpMenu = submenu
                 }
             case "I":
                 // I\t<label>\t<action>\t<is_separator>\t<checkable>\t<checked>\t<shortcut>\t<mark>\t<icon>
-                guard let menu = curSubmenu, parts.count >= 7 else { continue }
+                guard let menu = currentSubmenu, parts.count >= 7 else { continue }
                 let label = String(parts[1])
                 let action = String(parts[2])
                 let isSep = parts[3] == "1"
@@ -10158,10 +10158,10 @@ final class ReviewPickerController: NSObject, NSTableViewDataSource, NSTableView
         let l = o["labels"] as? [String] ?? []
         let p = o["pushed"] as? [Bool] ?? []
         if l != labels || p != pushed { labels = l; pushed = p; table.reloadData() }
-        let cur = o["cursor"] as? Int ?? 0
-        if cur >= 0 && cur < labels.count && table.selectedRow < 0 {
-            table.selectRowIndexes(IndexSet(integer: cur), byExtendingSelection: false)
-            table.scrollRowToVisible(cur)
+        let current = o["cursor"] as? Int ?? 0
+        if current >= 0 && current < labels.count && table.selectedRow < 0 {
+            table.selectRowIndexes(IndexSet(integer: current), byExtendingSelection: false)
+            table.scrollRowToVisible(current)
         }
     }
 
@@ -10290,11 +10290,11 @@ final class ReviewBar: NSVisualEffectView {
             files.removeAllItems()
             files.addItems(withTitles: titles)
         }
-        let cur = o["cur_file"] as? Int ?? 0
-        if cur >= 0 && cur < titles.count { files.selectItem(at: cur) }
+        let current = o["cur_file"] as? Int ?? 0
+        if current >= 0 && current < titles.count { files.selectItem(at: current) }
         let ci = o["change_index"] as? Int ?? 0, ct = o["change_total"] as? Int ?? 0
         // ``change_index`` is already 1-based (0 = before the first).
-        counter.stringValue = "File \(min(cur + 1, fl.count)) of \(fl.count) · change \(min(ci, ct)) of \(ct)"
+        counter.stringValue = "File \(min(current + 1, fl.count)) of \(fl.count) · change \(min(ci, ct)) of \(ct)"
         let num = o["num"] as? Int ?? 0, den = o["den"] as? Int ?? 0
         progress.maxValue = Double(max(den, 1))
         progress.doubleValue = Double(num)
@@ -11884,10 +11884,10 @@ final class DebugInspectOverlay: NSView, NSTableViewDataSource, NSTableViewDeleg
                 varsTable.selectRowIndexes(IndexSet(integer: keep), byExtendingSelection: false)
             }
         }
-        if let cur = frames.firstIndex(where: { $0[4] as? Bool ?? false }) {
-            if stackTable.selectedRow != cur {
-                stackTable.selectRowIndexes(IndexSet(integer: cur), byExtendingSelection: false)
-                stackTable.scrollRowToVisible(cur)
+        if let current = frames.firstIndex(where: { $0[4] as? Bool ?? false }) {
+            if stackTable.selectedRow != current {
+                stackTable.selectRowIndexes(IndexSet(integer: current), byExtendingSelection: false)
+                stackTable.scrollRowToVisible(current)
             }
         } else {
             stackTable.deselectAll(nil)
@@ -12096,7 +12096,7 @@ final class MenuClosure: NSObject {
 final class EditorScroller: NSView {
     private weak var cellView: CellView?
     private var windowIndex = 0
-    private var cur = 0.0, maxv = 0.0, rows = 1.0
+    private var current = 0.0, maxv = 0.0, rows = 1.0
     private var lastData = Data()
     private var hovering = false
     private var dragOffset: CGFloat? = nil
@@ -12117,7 +12117,7 @@ final class EditorScroller: NSView {
         guard let data = try? JSONSerialization.data(withJSONObject: o), data != lastData else { return false }
         lastData = data
         windowIndex = o["win"] as? Int ?? 0
-        cur = Double(o["cur"] as? Int ?? 0) / 1000
+        current = Double(o["cur"] as? Int ?? 0) / 1000
         maxv = Double(o["max"] as? Int ?? 0) / 1000
         rows = Double(max(o["h"] as? Int ?? 1, 1))
         let bg = o["bg"] as? Int ?? 0
@@ -12134,7 +12134,7 @@ final class EditorScroller: NSView {
     private var knob: NSRect {
         let h = bounds.height
         let kh = max(28, h * CGFloat(rows / (maxv + rows)))
-        let ky = maxv > 0 ? (h - kh) * CGFloat(cur / maxv) : 0
+        let ky = maxv > 0 ? (h - kh) * CGFloat(current / maxv) : 0
         let w: CGFloat = hovering || dragOffset != nil ? 8 : 5
         return NSRect(x: bounds.width - w - 2, y: ky + 2, width: w, height: kh - 4)
     }
@@ -12164,7 +12164,7 @@ final class EditorScroller: NSView {
         let travel = bounds.height - knob.height - 4
         let frac = travel > 0 ? min(max(y / travel, 0), 1) : 0
         tk_editor_minimap_to(v.handle, Int64(windowIndex), Int64(frac * 1_000_000))
-        cur = Double(frac) * maxv
+        current = Double(frac) * maxv
         needsDisplay = true
         v.redraw()
     }
@@ -12628,9 +12628,9 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
                     builtins: n["opts"] as? [String] ?? []))
             }
         case "tabs":
-            if let tv = v as? NSTabView, let cur = tv.selectedTabViewItem {
+            if let tv = v as? NSTabView, let current = tv.selectedTabViewItem {
                 let sel = n["n"] as? Int ?? 0
-                if sel < tv.numberOfTabViewItems && tv.indexOfTabViewItem(cur) != sel {
+                if sel < tv.numberOfTabViewItems && tv.indexOfTabViewItem(current) != sel {
                     tv.selectTabViewItem(at: sel)
                 }
                 (views[path + ".seg"] as? NSSegmentedControl)?.selectedSegment = sel
@@ -16172,7 +16172,7 @@ final class PlatinumScroller: NSView {
     private weak var cellView: CellView?
     private var windowIndex = 0
     /// Position and maximum in visual rows; `page` rows on screen.
-    private var cur = 0.0, maxv = 0.0, page = 1.0
+    private var current = 0.0, maxv = 0.0, page = 1.0
     private var lastData = Data()
     private var pressedPart = 0 { didSet { needsDisplay = true } }
 
@@ -16189,7 +16189,7 @@ final class PlatinumScroller: NSView {
         guard let data = try? JSONSerialization.data(withJSONObject: o), data != lastData else { return false }
         lastData = data
         windowIndex = o["win"] as? Int ?? 0
-        cur = Double(o["cur"] as? Int ?? 0) / 1000
+        current = Double(o["cur"] as? Int ?? 0) / 1000
         maxv = Double(o["max"] as? Int ?? 0) / 1000
         page = Double(max(o["h"] as? Int ?? 1, 1))
         // The grow box takes the gutter's last square.
@@ -16204,7 +16204,7 @@ final class PlatinumScroller: NSView {
     private var w: CGFloat { bounds.width }
 
     private var thumb: NSRect? {
-        Platinum.thumb(in: bounds, pos: cur, max: maxv, visible: page)
+        Platinum.thumb(in: bounds, pos: current, max: maxv, visible: page)
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -16215,7 +16215,7 @@ final class PlatinumScroller: NSView {
         guard let cv = cellView, cv.handle != 0, maxv > 0 else { return }
         let n = min(max(v, 0), maxv)
         tk_editor_minimap_to(cv.handle, Int64(windowIndex), Int64(n / maxv * 1_000_000))
-        cur = n
+        current = n
         display()
         cv.invalidateFrame()
         cv.display()
@@ -16240,10 +16240,10 @@ final class PlatinumScroller: NSView {
         let part = start.y < w ? 1 : start.y > bounds.height - w ? 2 : start.y < t.minY ? 3 : 4
         func step() {
             switch part {
-            case 1: go(to: cur - 1)
-            case 2: go(to: cur + 1)
-            case 3: if let t = thumb, start.y < t.minY { go(to: cur - page + 1) }
-            default: if let t = thumb, start.y > t.maxY { go(to: cur + page - 1) }
+            case 1: go(to: current - 1)
+            case 2: go(to: current + 1)
+            case 3: if let t = thumb, start.y < t.minY { go(to: current - page + 1) }
+            default: if let t = thumb, start.y > t.maxY { go(to: current + page - 1) }
             }
         }
         if part <= 2 { pressedPart = part }
@@ -17244,9 +17244,9 @@ final class PlatinumGitView: GitViewBase, GitSurface {
 
     private func cycleFocus(back: Bool) {
         let ring: [PlatinumRows] = [filesList, branchesList, commitsList, unstaged] + (showsFile ? [staged] : [])
-        let cur = ring.firstIndex { $0 === win.firstResponder } ?? -1
+        let current = ring.firstIndex { $0 === win.firstResponder } ?? -1
         let n = ring.count
-        win.makeFirstResponder(ring[((cur < 0 ? 0 : cur) + (back ? n - 1 : 1)) % n])
+        win.makeFirstResponder(ring[((current < 0 ? 0 : current) + (back ? n - 1 : 1)) % n])
     }
 
     // MARK: action bar
@@ -17358,8 +17358,8 @@ final class PlatinumGitView: GitViewBase, GitSurface {
             map.append(r)
         }
         d.rows = out
-        let cur = p["cursor"] as? Int ?? -1
-        d.selected = focus == pane ? (map.firstIndex { $0 == cur } ?? -1) : -1
+        let current = p["cursor"] as? Int ?? -1
+        d.selected = focus == pane ? (map.firstIndex { $0 == current } ?? -1) : -1
         if d.selected >= 0 { d.reveal(d.selected) }
         return map
     }
@@ -17555,7 +17555,7 @@ final class PlatinumMenuPanel: NSPanel {
 enum PlatinumMenuSession {
     static func run(menus: [[PMItem]], titles: [NSRect], start: Int, item: Int? = nil,
                     origin: (Int, NSSize) -> NSPoint, highlight: (Int?) -> Void) -> (Int, Int)? {
-        var cur = start
+        var current = start
         var panel: PlatinumMenuPanel? = nil
         var sticky = false
         func open(_ i: Int) {
@@ -17563,7 +17563,7 @@ enum PlatinumMenuSession {
             let p = PlatinumMenuPanel(items: menus[i])
             p.show(topLeft: origin(i, p.frame.size))
             panel = p
-            cur = i
+            current = i
             highlight(i)
         }
         func title(at p: NSPoint) -> Int? { titles.firstIndex { $0.contains(p) } }
@@ -17591,19 +17591,19 @@ enum PlatinumMenuSession {
             switch e.type {
             case .periodic, .leftMouseDragged:
                 if e.type == .periodic && sticky && panel?.frame.contains(p) != true { continue }
-                if let t = title(at: p), t != cur, titles.count > 1 { open(t) }
+                if let t = title(at: p), t != current, titles.count > 1 { open(t) }
                 if let pn = panel {
                     let over = pn.item(atScreen: p)
                     if over != nil || pn.frame.contains(p) || !sticky { pn.menuView.selected = over }
                 }
             case .leftMouseUp:
-                if let pn = panel, let i = pn.item(atScreen: p) { return (cur, i) }
+                if let pn = panel, let i = pn.item(atScreen: p) { return (current, i) }
                 if title(at: p) != nil { sticky = true; continue }
                 if !sticky { return nil }
             case .leftMouseDown:
                 if let pn = panel, pn.frame.contains(p) { sticky = false; continue }
                 if let t = title(at: p) {
-                    if t == cur { return nil }
+                    if t == current { return nil }
                     open(t)
                     sticky = false
                     continue
@@ -17616,12 +17616,12 @@ enum PlatinumMenuSession {
                 switch e.keyCode {
                 case 53: return nil
                 case 36, 76:
-                    if let s = panel?.menuView.selected { return (cur, s) }
+                    if let s = panel?.menuView.selected { return (current, s) }
                     return nil
                 case 125: move(1)
                 case 126: move(-1)
-                case 123 where titles.count > 1: open((cur - 1 + menus.count) % menus.count)
-                case 124 where titles.count > 1: open((cur + 1) % menus.count)
+                case 123 where titles.count > 1: open((current - 1 + menus.count) % menus.count)
+                case 124 where titles.count > 1: open((current + 1) % menus.count)
                 default: break
                 }
             default: break

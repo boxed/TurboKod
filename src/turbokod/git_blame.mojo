@@ -227,7 +227,7 @@ def parse_blame_porcelain(text: String) -> List[BlameLine]:
 
     * Top: expect a header (``<sha> <orig> <final> [count]``). Parse
       SHA + final-line-num, then find-or-create this SHA's slot in the
-      ``commits`` / ``metas`` cache and point ``cur`` at it.
+      ``commits`` / ``metas`` cache and point ``current`` at it.
     * Header consumed → read metadata lines (``key value``) until we
       hit the ``\\t<content>`` marker, folding each recognized key into
       the cached record. Because the record lives in the cache, the
@@ -242,16 +242,16 @@ def parse_blame_porcelain(text: String) -> List[BlameLine]:
     var metas = List[BlameLine]()      # ↳ metadata record for that SHA
     var out = List[BlameLine]()
 
-    var cur = -1                       # index into commits/metas, -1 = none
+    var current = -1                       # index into commits/metas, -1 = none
     var current_final = -1
     var in_header = False
 
     for li in range(len(lines)):
         var ln = lines[li]
         var bytes = ln.as_bytes()
-        if in_header and cur >= 0 and len(bytes) > 0 and bytes[0] == 0x09:
+        if in_header and current >= 0 and len(bytes) > 0 and bytes[0] == 0x09:
             # ``\t<content>`` — flush a record for current_final.
-            var rec = metas[cur]
+            var rec = metas[current]
             if len(rec.author.as_bytes()) == 0:
                 rec.author = String("Not Committed Yet")
             # Pad ``out`` so index = current_final - 1.
@@ -276,40 +276,40 @@ def parse_blame_porcelain(text: String) -> List[BlameLine]:
             # Find-or-create this SHA's metadata slot. A repeated SHA
             # reuses the slot, which is what carries the metadata across
             # the header-only lines of a group.
-            cur = -1
+            current = -1
             for commit_index in range(len(commits)):
                 if commits[commit_index] == sha:
-                    cur = commit_index
+                    current = commit_index
                     break
-            if cur < 0:
+            if current < 0:
                 var fresh = BlameLine()
                 fresh.sha = sha
                 fresh.short_sha = String(StringSpan(unsafe_from_utf8=bytes[:8]))
                 commits.append(sha^)
                 metas.append(fresh^)
-                cur = len(commits) - 1
+                current = len(commits) - 1
             in_header = True
             continue
-        if in_header and cur >= 0:
+        if in_header and current >= 0:
             var author = _metadata_value(ln, String("author"))
             if author:
-                metas[cur].author = author.value()
+                metas[current].author = author.value()
                 continue
             var mail = _metadata_value(ln, String("author-mail"))
             if mail:
-                metas[cur].author_mail = mail.value()
+                metas[current].author_mail = mail.value()
                 continue
             var when = _metadata_value(ln, String("author-time"))
             if when:
-                metas[cur].author_time = parse_int_all(when.value())
+                metas[current].author_time = parse_int_all(when.value())
                 continue
             var tz = _metadata_value(ln, String("author-tz"))
             if tz:
-                metas[cur].author_tz = tz.value()
+                metas[current].author_tz = tz.value()
                 continue
             var summary = _metadata_value(ln, String("summary"))
             if summary:
-                metas[cur].summary = summary.value()
+                metas[current].summary = summary.value()
                 continue
         # Other metadata (committer, previous, filename, boundary, ...)
         # is intentionally ignored — nothing displays it.

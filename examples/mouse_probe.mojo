@@ -55,19 +55,19 @@ def _decode_sgr_mouse(buffer: List[UInt8], start: Int, end: Int) -> String:
     if buffer[start] != 0x1B or buffer[start + 1] != 0x5B or buffer[start + 2] != 0x3C:
         return String("")
     var nums = List[Int]()
-    var cur = 0
+    var current = 0
     var offset = start + 3
     var has = False
     var final: UInt8 = 0
     while offset < end:
         var b = buffer[offset]
         if b >= 0x30 and b <= 0x39:
-            cur = cur * 10 + Int(b) - 0x30
+            current = current * 10 + Int(b) - 0x30
             has = True
         elif b == 0x3B:
-            nums.append(cur); cur = 0; has = False
+            nums.append(current); current = 0; has = False
         elif b == 0x4D or b == 0x6D:
-            if has: nums.append(cur)
+            if has: nums.append(current)
             final = b
             break
         else:

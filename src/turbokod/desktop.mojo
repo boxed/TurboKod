@@ -5922,10 +5922,10 @@ struct Desktop(Movable):
                     self.review_tree.added_paths.append(full)
                 elif self.review.file_is_deleted(file_index):
                     self.review_tree.removed_paths.append(full)
-        var cur = self.review.current_path()
-        if len(cur.as_bytes()) == 0:
+        var current = self.review.current_path()
+        if len(current.as_bytes()) == 0:
             return
-        var abs = join_path(root, cur)
+        var abs = join_path(root, current)
         var sel = self.review_tree.selected
         if sel < 0 or sel >= len(self.review_tree.entries) \
                 or self.review_tree.entries[sel].path != abs:
@@ -6158,7 +6158,7 @@ struct Desktop(Movable):
         var cursor_row = self.windows.windows[index].editor.selections[0].row
         var length = len(self.windows.windows[index].editor.git_change_lines)
         var total_chunks = 0
-        var cur_chunk = 0
+        var current_chunk = 0
         var boundary = -1
         var found = False
         var r = 0
@@ -6171,7 +6171,7 @@ struct Desktop(Movable):
                     r += 1
                 if not found and cursor_row < r:
                     found = True
-                    cur_chunk = total_chunks
+                    current_chunk = total_chunks
                     boundary = r
             else:
                 r += 1
@@ -6180,17 +6180,17 @@ struct Desktop(Movable):
             # some lines): the gutter has no +/~ chunk, but the file is still
             # one change to review, not "0 of 0".
             total_chunks = 1
-            cur_chunk = 1
+            current_chunk = 1
             boundary = -1
         elif not found:
-            cur_chunk = total_chunks
+            current_chunk = total_chunks
             boundary = -1
-        elif cur_chunk == total_chunks:
+        elif current_chunk == total_chunks:
             # On the last change → fill this file's share completely (include
             # any trailing deletions) so the changeset bar can reach 100%.
             boundary = -1
         var cum_lines = self.review.changed_lines_through(boundary)
-        self.review.set_change_counter(cur_chunk, total_chunks, cum_lines)
+        self.review.set_change_counter(current_chunk, total_chunks, cum_lines)
 
     def _review_handle_body_mouse(mut self, event: Event):
         """Route a non-chrome mouse event in review to the hosted editor.
@@ -11443,8 +11443,8 @@ struct Desktop(Movable):
         """``(num, den)`` of the toolbar's line-weighted progress: changed
         lines through the current change, over all changed lines (what the
         in-grid bar fills by)."""
-        var num = self.review.cur_file_cum_lines
-        for file_index in range(self.review.cur_file):
+        var num = self.review.current_file_cum_lines
+        for file_index in range(self.review.current_file):
             if file_index < len(self.review.files):
                 num += self.review.files[file_index].changed_lines
         var den = 0
@@ -12062,10 +12062,10 @@ struct Desktop(Movable):
             self._open_spelling_dialog()
             return Optional[String]()
         if action == APP_SETTINGS:
-            var cur_ext = String("")
+            var current_ext = String("")
             var focused_index = self._focused_editor_index()
             if focused_index >= 0:
-                cur_ext = extension_of(
+                current_ext = extension_of(
                     self.windows.windows[focused_index].editor.file_path,
                 )
             # Font list for the Settings Font section: the built-in VGA
@@ -12079,7 +12079,7 @@ struct Desktop(Movable):
                 for ref host_font_name in self.host_font_names:
                     font_names.append(host_font_name)
             self.settings.open(
-                self.config, cur_ext, self.font_label(), font_names^,
+                self.config, current_ext, self.font_label(), font_names^,
                 self.host_font_effective_size, self.host_font_ideal_size,
             )
             self.settings.offer_native_ui = self.host_owns_menu
@@ -12946,18 +12946,18 @@ struct Desktop(Movable):
                     # should replace what the user already typed.
                     var start_col = self.windows.windows[focused_index] \
                         .editor.completion_prefix_start()
-                    var cur_row = self.windows.windows[focused_index].editor.selections[0].row
+                    var current_row = self.windows.windows[focused_index].editor.selections[0].row
                     if len(items) == 0 and was_manual:
                         # User explicitly asked for completions and the
                         # server had none — show "<no completion found>"
                         # so the keypress isn't silently swallowed.
                         self.windows.windows[focused_index] \
                             .editor.show_no_completion_message(
-                                cur_row, start_col,
+                                current_row, start_col,
                             )
                     else:
                         self.windows.windows[focused_index].editor.set_completions(
-                            items^, cur_row, start_col,
+                            items^, current_row, start_col,
                         )
             if self.lsp_managers[manager_index].has_completion_resolve_result():
                 # Read detail before take_completion_resolve_aux clears it.
@@ -16749,20 +16749,20 @@ struct Desktop(Movable):
                 var stamp = max(wall_clock_ms(), self._focus_stamp + 1)
                 self.windows.windows[index]._last_focus_ms = stamp
                 self._focus_stamp = stamp
-        var cur_path = String("")
+        var current_path = String("")
         if index >= 0 and not self.windows.windows[index]._transient:
-            cur_path = self.windows.windows[index].editor.file_path
-        if cur_path == self._focus_path:
+            current_path = self.windows.windows[index].editor.file_path
+        if current_path == self._focus_path:
             return
         var previous = self._focus_path
-        self._focus_path = cur_path
+        self._focus_path = current_path
         if self.config.auto_save and len(previous.as_bytes()) > 0:
             self._autosave_path(previous)
-        if len(cur_path.as_bytes()) == 0:
+        if len(current_path.as_bytes()) == 0:
             return
-        var canon = realpath(cur_path)
+        var canon = realpath(current_path)
         if len(canon.as_bytes()) == 0:
-            canon = cur_path
+            canon = current_path
         # Already at the front — no change.
         if len(self.config.recent_files) > 0 \
                 and self.config.recent_files[0] == canon:
@@ -16807,12 +16807,12 @@ struct Desktop(Movable):
         if self._nav_pos < 0:
             self._push_nav_point(NavPoint(path, row, col))
             return
-        ref cur = self._nav_stack[self._nav_pos]
-        if cur.file_path == path:
-            var dr = row - cur.row
+        ref current = self._nav_stack[self._nav_pos]
+        if current.file_path == path:
+            var dr = row - current.row
             if dr < 0:
                 dr = -dr
-            var dc = col - cur.col
+            var dc = col - current.col
             if dc < 0:
                 dc = -dc
             if dr < _NAV_ROW_THRESHOLD and dc < _NAV_COL_THRESHOLD:
@@ -16825,9 +16825,9 @@ struct Desktop(Movable):
         current entry exactly (defensive against double-recording the
         same spot)."""
         if self._nav_pos >= 0 and self._nav_pos < len(self._nav_stack):
-            var cur = self._nav_stack[self._nav_pos]
-            if cur.file_path == p.file_path \
-                    and cur.row == p.row and cur.col == p.col:
+            var current = self._nav_stack[self._nav_pos]
+            if current.file_path == p.file_path \
+                    and current.row == p.row and current.col == p.col:
                 return
         # Drop any forward history past the current position — taking a
         # new branch wipes redo, same as the editor's undo/redo model.
@@ -20247,14 +20247,14 @@ struct Desktop(Movable):
         self.breakpoint_dialog.close()
         if not r.confirmed:
             return
-        var cur_en = self.dap.breakpoint_enabled(path, line)
-        if cur_en != r.enabled:
+        var current_en = self.dap.breakpoint_enabled(path, line)
+        if current_en != r.enabled:
             self.dap.set_breakpoint_enabled(path, line, r.enabled)
-        var cur_cond = self.dap.breakpoint_condition(path, line)
-        if cur_cond != r.condition:
+        var current_cond = self.dap.breakpoint_condition(path, line)
+        if current_cond != r.condition:
             self.dap.set_breakpoint_condition(path, line, r.condition)
-        var cur_wait = self.dap.breakpoint_wait_for(path, line)
-        if cur_wait != r.wait_for:
+        var current_wait = self.dap.breakpoint_wait_for(path, line)
+        if current_wait != r.wait_for:
             self.dap.set_breakpoint_wait_for(path, line, r.wait_for)
 
     def _on_breakpoint_error_submit(mut self):

@@ -7,16 +7,16 @@ enum PathMatch {
     static func parts(_ query: String) -> [String] {
         var out: [String] = []
         for token in query.lowercased().split(separator: " ") {
-            var cur = ""
+            var current = ""
             for ch in token {
                 if ch == "/" {
-                    if !cur.isEmpty { out.append(cur); cur = "" }
+                    if !current.isEmpty { out.append(current); current = "" }
                     out.append("/")
                 } else {
-                    cur.append(ch)
+                    current.append(ch)
                 }
             }
-            if !cur.isEmpty { out.append(cur) }
+            if !current.isEmpty { out.append(current) }
         }
         return out
     }
