@@ -26,10 +26,20 @@ done
 # shellcheck disable=SC1091
 source "$state/env.sh"
 cd app/ios
+status=0
 xcodebuild test -project TurboKodRemote.xcodeproj -scheme TurboKodRemote \
   -destination "platform=iOS Simulator,name=$sim" \
   -derivedDataPath build -clonedSourcePackagesDirPath build/packages \
-  > "$state/test.log" 2>&1 || true
+  > "$state/test.log" 2>&1 || status=$?
 grep -E "error:|Test Case|never saw|Fatal" "$state/test.log" || true
 for f in $(sed -n 's/^SNAPSHOT //p' "$state/test.log"); do cp "$f" "$state/shots/"; done
-grep -q "Test Case.*passed" "$state/test.log"
+if [ "$status" -ne 0 ]; then
+  echo "==> ios-e2e: FAILED (xcodebuild exit $status); full log in $state/test.log" >&2
+  exit 1
+fi
+# Without the scratch Mac its tests skip, which xcodebuild calls a success.
+if ! grep -q "Test Case.*testAgainstScratchMac.*passed" "$state/test.log"; then
+  echo "==> ios-e2e: FAILED (the scratch Mac's tests didn't run); full log in $state/test.log" >&2
+  exit 1
+fi
+echo "==> ios-e2e: OK"
