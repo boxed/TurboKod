@@ -363,20 +363,20 @@ enum FontCatalog {
 
 /// Read the configured cell-font family name out of a Mojo Desktop
 /// (empty = the bundled bitmap font).
-func fetchFontName(_ h: Int64) -> String {
+func fetchFontName(_ handle: Int64) -> String {
     var buf = [UInt8](repeating: 0, count: 256)
     let n = buf.withUnsafeMutableBufferPointer { b -> Int in
-        Int(tk_font_name(h, Int64(Int(bitPattern: b.baseAddress)), Int64(b.count)))
+        Int(tk_font_name(handle, Int64(Int(bitPattern: b.baseAddress)), Int64(b.count)))
     }
     return n > 0 ? (String(bytes: buf[0..<n], encoding: .utf8) ?? "") : ""
 }
 
 /// Read the font of area `slot` out of a Mojo Desktop, encoded like
 /// `fetchFontName`.
-func fetchAreaFontName(_ h: Int64, _ slot: Int) -> String {
+func fetchAreaFontName(_ handle: Int64, _ slot: Int) -> String {
     var buf = [UInt8](repeating: 0, count: 256)
     let n = buf.withUnsafeMutableBufferPointer { b -> Int in
-        Int(tk_font_area_name(h, Int64(slot), Int64(Int(bitPattern: b.baseAddress)), Int64(b.count)))
+        Int(tk_font_area_name(handle, Int64(slot), Int64(Int(bitPattern: b.baseAddress)), Int64(b.count)))
     }
     return n > 0 ? (String(bytes: buf[0..<n], encoding: .utf8) ?? "") : ""
 }
@@ -569,11 +569,11 @@ var CELL_W: CGFloat = 8, CELL_H: CGFloat = 16
 
 /// The 256-entry theme palette (0xRRGGBB per index) of desktop `h`, all
 /// zeros when there is none.
-func themePalette(_ h: Int64) -> [UInt32] {
+func themePalette(_ handle: Int64) -> [UInt32] {
     var p = [UInt32](repeating: 0, count: 256)
-    if h != 0 {
+    if handle != 0 {
         p.withUnsafeMutableBufferPointer { b in
-            _ = tk_theme_palette(h, Int64(Int(bitPattern: b.baseAddress)), Int64(b.count))
+            _ = tk_theme_palette(handle, Int64(Int(bitPattern: b.baseAddress)), Int64(b.count))
         }
     }
     return p
@@ -1198,8 +1198,8 @@ final class CellView: NSView {
 
     private func statusLayout() -> StatusLayout {
         var out = StatusLayout()
-        let h = handle
-        guard let data = readCoreData(&statusLayoutBuf, { tk_desktop_status_layout(h, $0, $1) }),
+        let handle = handle
+        guard let data = readCoreData(&statusLayoutBuf, { tk_desktop_status_layout(handle, $0, $1) }),
               let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { return out }
         func span(_ v: Any?) -> Range<Int> {
@@ -3661,12 +3661,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             // TK_CAPTURE_UI='{"<dialog>": [[is_action, key, value], …]}' drives
             // the declarative dialogs the actions opened — grid or native
             // alike — base dialogs before the ones they open on top.
-            if let js = env["TK_CAPTURE_UI"], let h = self.views.first?.handle, h != 0,
+            if let js = env["TK_CAPTURE_UI"], let handle = self.views.first?.handle, handle != 0,
                let o = (try? JSONSerialization.jsonObject(with: Data(js.utf8))) as? [String: Any] {
                 let order = ["settings", "project_settings", "fill", "breakpoint",
                              "breakpoint_error", "language_editor", "action_editor"]
                 for name in order {
-                    if let evs = o[name] as? [[Any]] { _ = sendUIEvents(h, name, evs) }
+                    if let evs = o[name] as? [[Any]] { _ = sendUIEvents(handle, name, evs) }
                 }
                 self.views.first?.invalidateFrame()
             }
@@ -3800,26 +3800,26 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     /// open NSMenu so the dropdown isn't ripped out mid-click.
     @discardableResult
     func refreshMenu() -> Bool {
-        let h = menuHandle()
+        let handle = menuHandle()
         // Before the snapshot, so the Project menu's open-elsewhere markers
         // are built from the current window set. Unguarded by menuTracking:
         // the core only rebuilds the menu when the list actually changes,
         // and a change while a dropdown is open should still land.
-        if h != 0 { pushOpenProjects(to: h) }
+        if handle != 0 { pushOpenProjects(to: handle) }
         // Only touch NSApp.mainMenu while the app is active. The menu bar is
         // only visible then, and installing it pre-active (during launch,
         // before the appearance is resolved) draws the bar with the wrong
         // label color until activation repaints it — the white-on-white /
         // black-on-black blink. didBecomeActive does the first install.
-        guard !menuTracking, h != 0, NSApp.isActive else { return false }
+        guard !menuTracking, handle != 0, NSApp.isActive else { return false }
         // The chrome Desktop never gets drawn (its draw cycle is what
         // ticks per-window Desktops via tk_desktop_tick), so its menu
         // visibility flags would otherwise never update — Edit / View
         // would stay visible with no editor. Tick it manually right
         // before snapshotting so the snapshot reflects "no editor
         // focused" state.
-        if h == chromeDesktop { tk_desktop_tick(h, 80, 24) }
-        let data = readCoreData(&menuBuf, { tk_desktop_menu_snapshot(h, $0, $1) }) ?? Data()
+        if handle == chromeDesktop { tk_desktop_tick(handle, 80, 24) }
+        let data = readCoreData(&menuBuf, { tk_desktop_menu_snapshot(handle, $0, $1) }) ?? Data()
         let hash = data.withUnsafeBytes { fingerprint($0) }
         if hash == lastMenuHash { return false }
         lastMenuHash = hash
@@ -4107,14 +4107,14 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         // windows exist) — same handle `refreshMenu` snapshotted from, so
         // the action's source-Desktop state (e.g. the recent-project
         // pending-path stash) is read back from the right place.
-        let h = view?.handle ?? chromeDesktop
-        guard h != 0 else { return }
+        let handle = view?.handle ?? chromeDesktop
+        guard handle != 0 else { return }
         let cols = Int64(view?.cols() ?? 80)
         let rows = Int64(view?.rows() ?? 24)
         let code = withUTF8Arg(action) { ptr, len in
-            tk_desktop_menu_invoke(h, ptr, len, cols, rows)
+            tk_desktop_menu_invoke(handle, ptr, len, cols, rows)
         }
-        handleHostAction(code, sourceHandle: h, view: view)
+        handleHostAction(code, sourceHandle: handle, view: view)
         view?.redraw()
     }
 
@@ -4457,8 +4457,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     func updateHandoff() {
         let view = NSApp.keyWindow?.cellView
         var shown: (path: String, row: Int)?
-        if let h = view?.handle,
-           let data = readCoreData(&handoffBuf, { tk_desktop_focused_file(h, $0, $1) }),
+        if let handle = view?.handle,
+           let data = readCoreData(&handoffBuf, { tk_desktop_focused_file(handle, $0, $1) }),
            let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
            let path = o["path"] as? String {
             shown = (path, o["row"] as? Int ?? 0)
@@ -4847,9 +4847,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     // Pull the path the Mojo Desktop queued when the user picked a
     // recent project from the right-aligned Project menu. Returns nil
     // when no path is queued (the usual case for File ▸ New window).
-    private func takePendingNewWindowProject(_ h: Int64) -> String? {
+    private func takePendingNewWindowProject(_ handle: Int64) -> String? {
         var buf = [UInt8](repeating: 0, count: 1024)
-        return readCoreData(&buf, { tk_desktop_take_pending_new_window_project(h, $0, $1) })
+        return readCoreData(&buf, { tk_desktop_take_pending_new_window_project(handle, $0, $1) })
             .flatMap { String(data: $0, encoding: .utf8) }
     }
 
@@ -5119,7 +5119,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         lastKeyTick[ObjectIdentifier(v)] = nil
         closePanelWindow(for: v, save: false)
         for d in dialogSurfaces { closeDialogWindow(d.surface, for: v, focusMain: false) }
-        let h = v.handle
+        let handle = v.handle
         v.handle = 0
         windows.remove(at: index)
         views.remove(at: index)
@@ -5134,10 +5134,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         // process exits as soon as applicationShouldTerminate returns — so
         // that path takes the blocking teardown.
         if isTerminating {
-            tk_desktop_free(h)
+            tk_desktop_free(handle)
         } else {
-            tk_desktop_begin_close(h)
-            drainClosingDesktop(h, deadline: Date().addingTimeInterval(2.0))
+            tk_desktop_begin_close(handle)
+            drainClosingDesktop(handle, deadline: Date().addingTimeInterval(2.0))
         }
         // Save the session each time a window closes so the on-disk state
         // matches what's open. `isTerminating` (set by applicationShould
@@ -5165,19 +5165,19 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     /// from `tk_desktop_free`, which is exactly what happened unconditionally
     /// before this path existed. Freeing is therefore guaranteed on both
     /// branches, which matters because the handle owns child processes.
-    func drainClosingDesktop(_ h: Int64, deadline: Date) {
-        if h == 0 { return }
-        if tk_desktop_close_poll(h) == 1 || Date() >= deadline {
-            tk_desktop_free(h)
+    func drainClosingDesktop(_ handle: Int64, deadline: Date) {
+        if handle == 0 { return }
+        if tk_desktop_close_poll(handle) == 1 || Date() >= deadline {
+            tk_desktop_free(handle)
             return
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.025) { [weak self] in
             guard let self = self else {
                 // The app is going away; don't strand the children.
-                tk_desktop_free(h)
+                tk_desktop_free(handle)
                 return
             }
-            self.drainClosingDesktop(h, deadline: deadline)
+            self.drainClosingDesktop(handle, deadline: deadline)
         }
     }
 
@@ -5211,9 +5211,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         // Skipped, the edits since the last save were gone. The handle is
         // zeroed first, as for a close: no tick may follow.
         for v in views where v.handle != 0 {
-            let h = v.handle
+            let handle = v.handle
             v.handle = 0
-            tk_desktop_begin_close(h)
+            tk_desktop_begin_close(handle)
         }
         // Free the chrome Desktop so a clean leaks(1) run reports zero
         // hangers. The per-window Desktops are started on their close above
@@ -5813,8 +5813,8 @@ extension AppController {
         "edit:redo": Selector(("redo:")),
     ]
 
-    private func nativeDialogJSON(_ h: Int64) -> [String: Any]? {
-        guard let data = readCoreData(&scratchBuffer, { tk_desktop_native_dialog(h, $0, $1) })
+    private func nativeDialogJSON(_ handle: Int64) -> [String: Any]? {
+        guard let data = readCoreData(&scratchBuffer, { tk_desktop_native_dialog(handle, $0, $1) })
         else { return nil }
         return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
     }
@@ -6591,9 +6591,9 @@ extension AppController {
             themePalette(self?.views.first?.handle ?? self?.chromeDesktop ?? 0)
         }) { [weak self] json, done in
             guard let self = self else { return }
-            let h = self.views.first?.handle ?? self.chromeDesktop
-            guard h != 0 else { return }
-            withUTF8Arg(json) { p, l in tk_desktop_welcome_apply(h, p, l, done ? 1 : 0) }
+            let handle = self.views.first?.handle ?? self.chromeDesktop
+            guard handle != 0 else { return }
+            withUTF8Arg(json) { p, l in tk_desktop_welcome_apply(handle, p, l, done ? 1 : 0) }
             for v in self.views { v.redraw() }
             if done { self.welcome = nil }
         }
@@ -9797,17 +9797,17 @@ final class HistoryController: NSObject, NSTableViewDataSource, NSTableViewDeleg
     }
 
     func tableViewSelectionDidChange(_ notification: Notification) {
-        guard !syncing, let h = view?.handle, h != 0, table.selectedRow >= 0 else { return }
-        tk_desktop_history_act(h, 0, Int64(table.selectedRow))
+        guard !syncing, let handle = view?.handle, handle != 0, table.selectedRow >= 0 else { return }
+        tk_desktop_history_act(handle, 0, Int64(table.selectedRow))
         lastData = Data()
     }
 
     private func showPatch(_ index: Int) {
         shown = index
-        guard let h = view?.handle, h != 0, index >= 0 else { patch.string = ""; return }
-        let data = readCoreData(&buf, { tk_desktop_history_patch(h, Int64(index), $0, $1) }) ?? Data()
+        guard let handle = view?.handle, handle != 0, index >= 0 else { patch.string = ""; return }
+        let data = readCoreData(&buf, { tk_desktop_history_patch(handle, Int64(index), $0, $1) }) ?? Data()
         let text = String(decoding: data, as: UTF8.self)
-        let palette = themePalette(h)
+        let palette = themePalette(handle)
         let bg = NSColor.rgb(Int(palette[16])), fg = NSColor.rgb(Int(palette[17]))
         let mono = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
         let out = NSMutableAttributedString()
@@ -9835,8 +9835,8 @@ final class HistoryController: NSObject, NSTableViewDataSource, NSTableViewDeleg
     }
 
     @objc private func closeClicked() {
-        guard let h = view?.handle, h != 0 else { return }
-        tk_desktop_history_act(h, 1, 0)
+        guard let handle = view?.handle, handle != 0 else { return }
+        tk_desktop_history_act(handle, 1, 0)
         view?.redraw()
     }
 }
@@ -10032,11 +10032,11 @@ final class MergeController: NSObject, NSTextViewDelegate {
     }
 
     private func choose(_ index: Int, _ choice: Int) {
-        guard let h = view?.handle, h != 0 else { return }
+        guard let handle = view?.handle, handle != 0 else { return }
         let lines = choice == 4 ? editViews[index].string.components(separatedBy: "\n") : []
         let json = (try? JSONSerialization.data(withJSONObject: lines))
             .flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
-        withUTF8Arg(json) { p, l in tk_desktop_merge_choose(h, Int64(index), Int64(choice), p, l) }
+        withUTF8Arg(json) { p, l in tk_desktop_merge_choose(handle, Int64(index), Int64(choice), p, l) }
         note.stringValue = ""
         lastData = Data()
     }
@@ -10193,8 +10193,8 @@ final class ReviewPickerController: NSObject, NSTableViewDataSource, NSTableView
     }
 
     private func act(_ op: Int, _ arg: Int) {
-        guard let h = view?.handle, h != 0 else { return }
-        tk_desktop_review_act(h, Int64(op), Int64(arg))
+        guard let handle = view?.handle, handle != 0 else { return }
+        tk_desktop_review_act(handle, Int64(op), Int64(arg))
         view?.redraw()
     }
 
@@ -10382,10 +10382,10 @@ func paneKey(_ p: [String: Any], _ platinum: Bool) -> String {
 
 /// Hand declarative dialog ``name`` its ``[is_action, key, value]`` events
 /// (``tk_desktop_ui_event``); the host action code they answer with.
-func sendUIEvents(_ h: Int64, _ name: String, _ events: [[Any]]) -> Int32 {
+func sendUIEvents(_ handle: Int64, _ name: String, _ events: [[Any]]) -> Int32 {
     guard let d = try? JSONSerialization.data(withJSONObject: ["name": name, "events": events]),
           let json = String(data: d, encoding: .utf8) else { return 0 }
-    return withUTF8Arg(json) { p, l in tk_desktop_ui_event(h, p, l) }
+    return withUTF8Arg(json) { p, l in tk_desktop_ui_event(handle, p, l) }
 }
 
 /// A declarative tree's shape — node kinds, keys and options, nested. The
@@ -12321,8 +12321,8 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
 
     private func send(_ events: [[Any]]) {
         if let f = onEvents { f(events); return }
-        guard let h = view?.handle, h != 0 else { return }
-        onAction?(sendUIEvents(h, name, events))
+        guard let handle = view?.handle, handle != 0 else { return }
+        onAction?(sendUIEvents(handle, name, events))
         view?.redraw()
     }
 
@@ -15629,8 +15629,8 @@ final class TVGitWindow: NSObject, GitSurface {
             return NSRect(x: floor(pf.midX - w / 2), y: floor(pf.maxY - 2 * CELL_H - h), width: w, height: h)
         }
         p.onDockChange = { [weak self] docked in
-            guard let self = self, let h = self.mainView?.handle, h != 0 else { return }
-            tk_desktop_set_git_docked(h, docked ? 1 : 0)
+            guard let self = self, let handle = self.mainView?.handle, handle != 0 else { return }
+            tk_desktop_set_git_docked(handle, docked ? 1 : 0)
             self.view.redraw()
         }
         placement = p
