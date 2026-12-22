@@ -750,20 +750,20 @@ def remote_respond(desks: List[Int], line: String) -> String:
     every Desktop the host holds. Never raises: a bad request is answered
     with an error."""
     var id = -1
-    var w = JsonObjectWriter()
+    var writer = JsonObjectWriter()
     try:
         var request = parse_json(line)
         id = json_get_int(request, String("id"), -1)
         var result = _answer(desks, request)
-        w.put_int("id", id)
-        w.put_bool("ok", True)
-        w.put_value("result", result)
+        writer.put_int("id", id)
+        writer.put_bool("ok", True)
+        writer.put_value("result", result)
     except e:
-        w = JsonObjectWriter()
-        w.put_int("id", id)
-        w.put_bool("ok", False)
-        w.put_str("error", String(e))
-    var bytes = w^.finish()
+        writer = JsonObjectWriter()
+        writer.put_int("id", id)
+        writer.put_bool("ok", False)
+        writer.put_str("error", String(e))
+    var bytes = writer^.finish()
     return String(StringSpan(
         unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr(), length=len(bytes)),
     ))

@@ -164,13 +164,13 @@ def test_object_writer_splices_members_as_encode_json_would() raises:
     what encoding the equivalent tree gives, escapes and multibyte runs
     included."""
     var params = parse_json("{\"text\": \"é—x\\n\\\"q\\\"\", \"n\": [1, true, null]}")
-    var w = JsonObjectWriter(8)
-    w.put_str("jsonrpc", "2.0")
-    w.put_int("id", 42)
-    w.put_bool("ok", False)
-    w.put_str("method", "a\tb")
-    w.put_value("params", params)
-    var bytes = w^.finish()
+    var writer = JsonObjectWriter(8)
+    writer.put_str("jsonrpc", "2.0")
+    writer.put_int("id", 42)
+    writer.put_bool("ok", False)
+    writer.put_str("method", "a\tb")
+    writer.put_value("params", params)
+    var bytes = writer^.finish()
     var got = String(StringSpan(unsafe_from_utf8=Span(bytes)))
     assert_equal(
         got,

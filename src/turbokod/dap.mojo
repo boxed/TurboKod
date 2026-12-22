@@ -117,12 +117,12 @@ struct DapClient(Copyable, Movable):
         var seq = self._next_seq
         self._next_seq += 1
         # Spliced as text: an envelope tree deep-copied ``arguments``.
-        var w = JsonObjectWriter()
-        w.put_int("seq", seq)
-        w.put_str("type", "request")
-        w.put_str("command", command)
-        w.put_value("arguments", arguments)
-        self.process.write_payload(w^.finish())
+        var writer = JsonObjectWriter()
+        writer.put_int("seq", seq)
+        writer.put_str("type", "request")
+        writer.put_str("command", command)
+        writer.put_value("arguments", arguments)
+        self.process.write_payload(writer^.finish())
         return seq
 
     def send_response(
@@ -133,14 +133,14 @@ struct DapClient(Copyable, Movable):
         layer uses this to answer ``runInTerminal`` and friends."""
         var seq = self._next_seq
         self._next_seq += 1
-        var w = JsonObjectWriter()
-        w.put_int("seq", seq)
-        w.put_str("type", "response")
-        w.put_int("request_seq", request_seq)
-        w.put_bool("success", success)
-        w.put_str("command", command)
-        w.put_value("body", body)
-        self.process.write_payload(w^.finish())
+        var writer = JsonObjectWriter()
+        writer.put_int("seq", seq)
+        writer.put_str("type", "response")
+        writer.put_int("request_seq", request_seq)
+        writer.put_bool("success", success)
+        writer.put_str("command", command)
+        writer.put_value("body", body)
+        self.process.write_payload(writer^.finish())
 
     def poll(mut self, timeout_ms: Int32) raises -> Optional[DapIncoming]:
         var maybe = self.process.poll_message(timeout_ms)

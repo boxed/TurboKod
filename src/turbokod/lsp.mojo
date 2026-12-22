@@ -930,20 +930,20 @@ struct LspClient(Copyable, Movable):
         everything on the same footing."""
         var id = String(self._next_id)
         self._next_id += 1
-        var w = _rpc_writer()
-        w.put_str("id", id)
-        w.put_str("method", method)
-        w.put_value("params", params)
-        self.process.write_payload(w^.finish())
+        var writer = _rpc_writer()
+        writer.put_str("id", id)
+        writer.put_str("method", method)
+        writer.put_value("params", params)
+        self.process.write_payload(writer^.finish())
         return id
 
     def send_notification(
         mut self, method: String, params: JsonValue,
     ) raises:
-        var w = _rpc_writer()
-        w.put_str("method", method)
-        w.put_value("params", params)
-        self.process.write_payload(w^.finish())
+        var writer = _rpc_writer()
+        writer.put_str("method", method)
+        writer.put_value("params", params)
+        self.process.write_payload(writer^.finish())
 
     def send_response(
         mut self, id: JsonValue, result: JsonValue,
@@ -955,10 +955,10 @@ struct LspClient(Copyable, Movable):
         client-side probe (taplo blocks all ``publishDiagnostics``
         until ``workspace/configuration`` is answered; esbonio
         similarly stalls)."""
-        var w = _rpc_writer()
-        w.put_value("id", id)
-        w.put_value("result", result)
-        self.process.write_payload(w^.finish())
+        var writer = _rpc_writer()
+        writer.put_value("id", id)
+        writer.put_value("result", result)
+        self.process.write_payload(writer^.finish())
 
     def send_error(
         mut self, id: JsonValue, code: Int, message: String,
@@ -967,14 +967,14 @@ struct LspClient(Copyable, Movable):
         envelope. Use ``-32601`` (MethodNotFound) for requests we don't
         recognize so the server stops waiting and falls back rather
         than blocking on our (absent) response."""
-        var w = _rpc_writer()
-        w.put_value("id", id)
-        w.key("error")
+        var writer = _rpc_writer()
+        writer.put_value("id", id)
+        writer.key("error")
         var err = JsonObjectWriter(64)
         err.put_int("code", code)
         err.put_str("message", message)
-        w.buf.extend(Span(err^.finish()))
-        self.process.write_payload(w^.finish())
+        writer.buf.extend(Span(err^.finish()))
+        self.process.write_payload(writer^.finish())
 
     def poll(mut self, timeout_ms: Int32) raises -> Optional[LspIncoming]:
         var maybe = self.process.poll_message(timeout_ms)
@@ -992,9 +992,9 @@ def _rpc_writer() -> JsonObjectWriter:
     Members are spliced as text — putting ``params`` into an envelope
     object deep-copied the tree (a didChange's whole document included)
     on every send."""
-    var w = JsonObjectWriter()
-    w.put_str("jsonrpc", "2.0")
-    return w^
+    var writer = JsonObjectWriter()
+    writer.put_str("jsonrpc", "2.0")
+    return writer^
 
 
 def classify_message(var value: JsonValue) -> LspIncoming:
