@@ -3915,17 +3915,17 @@ def test_rebase_success_output_is_routine() raises:
     """A finished rebase prints its progress counter and its verdict on one
     ``\\r``-joined line. That has to read as routine, or every successful
     rebase would pop the full-screen log."""
-    var m = GitOutputMatcher(GIT_OUT_REBASE)
-    assert_true(m.is_routine(String(
+    var matcher = GitOutputMatcher(GIT_OUT_REBASE)
+    assert_true(matcher.is_routine(String(
         "Rebasing (1/1)\rSuccessfully rebased and updated refs/heads/main.\n"
     )))
-    assert_true(m.is_routine(String(
+    assert_true(matcher.is_routine(String(
         "Rebasing (1/3)\rRebasing (2/3)\rRebasing (3/3)\r"
         "Successfully rebased and updated refs/heads/feature-x.\n"
     )))
-    assert_true(m.is_routine(String("Current branch main is up to date.\n")))
+    assert_true(matcher.is_routine(String("Current branch main is up to date.\n")))
     # A rebase that stopped has something to say, and must not be hidden.
-    assert_false(m.is_routine(String(
+    assert_false(matcher.is_routine(String(
         "Rebasing (1/2)\rerror: could not apply 1234abc... feat one\n"
         "hint: Resolve all conflicts manually.\n"
     )))
@@ -3937,9 +3937,9 @@ def test_autostash_pull_output_is_routine() raises:
     git 2.50 — note that the rebase backend prints ``Applied autostash.``
     at the *tail of the ``\\r`` redraw train* rather than on its own line,
     which is the shape a hand-written pattern gets wrong."""
-    var m = GitOutputMatcher(GIT_OUT_PULL)
+    var matcher = GitOutputMatcher(GIT_OUT_PULL)
     # merge backend: autostash lines on their own, around the diffstat.
-    assert_true(m.is_routine(String(
+    assert_true(matcher.is_routine(String(
         "From /tmp/up\n"
         "   9cac3e9..07a89b3  main       -> origin/main\n"
         "Updating 9cac3e9..07a89b3\n"
@@ -3951,7 +3951,7 @@ def test_autostash_pull_output_is_routine() raises:
     )))
     # rebase backend (``pull.rebase``): redraw train, then the apply
     # notice, then the rebase verdict.
-    assert_true(m.is_routine(String(
+    assert_true(matcher.is_routine(String(
         "Created autostash: 4620858\n"
         "Rebasing (1/3)\rRebasing (2/3)\rRebasing (3/3)\r"
         "Applied autostash.\n"
@@ -3962,7 +3962,7 @@ def test_autostash_pull_output_is_routine() raises:
     # while *still exiting 0* — so the exit code can't catch this and the
     # classifier is the only thing standing between the user and silently
     # losing sight of their work.
-    assert_false(m.is_routine(String(
+    assert_false(matcher.is_routine(String(
         "Created autostash: bdde665\n"
         "Rebasing (1/3)\rRebasing (2/3)\rRebasing (3/3)\r"
         "Applying autostash resulted in conflicts.\n"
@@ -3974,7 +3974,7 @@ def test_autostash_pull_output_is_routine() raises:
     # spaced differently from the push one the patterns were first
     # written against. Verbatim again, including the ``(none)`` source
     # git prints for a pruned remote branch.
-    assert_true(m.is_routine(String(
+    assert_true(matcher.is_routine(String(
         "From /tmp/up\n"
         " * [new branch]      sidebranch -> origin/sidebranch\n"
         " + f961126...e9952c6 sidebranch -> origin/sidebranch  (forced update)\n"
@@ -4520,10 +4520,10 @@ def test_routine_push_output_is_recognized() raises:
     request" nudge GitHub adds for a new branch, which is the case that
     makes a blanket ``remote:`` allow-list wrong in one direction and a
     blanket ``remote:`` reject wrong in the other."""
-    var m = GitOutputMatcher(GIT_OUT_PUSH)
-    assert_true(m.is_routine(String("")))
-    assert_true(m.is_routine(String("Everything up-to-date\n")))
-    assert_true(m.is_routine(String(
+    var matcher = GitOutputMatcher(GIT_OUT_PUSH)
+    assert_true(matcher.is_routine(String("")))
+    assert_true(matcher.is_routine(String("Everything up-to-date\n")))
+    assert_true(matcher.is_routine(String(
         "Enumerating objects: 17, done.\n"
         "Counting objects: 100% (17/17), done.\n"
         "Delta compression uses up to 10 threads\n"
@@ -4534,7 +4534,7 @@ def test_routine_push_output_is_recognized() raises:
         "To github.com:boxed/TurboKod.git\n"
         "   3fdfe00..bfc8c4a  main -> main\n"
     )))
-    assert_true(m.is_routine(String(
+    assert_true(matcher.is_routine(String(
         "To github.com:boxed/TurboKod.git\n"
         " * [new branch]      feature-x -> feature-x\n"
         "remote: \n"
@@ -4581,14 +4581,14 @@ def test_deploy_log_is_not_routine_push_output() raises:
     push prints, so it must classify as worth showing — and it must do so
     from the *first* few lines, since that's what promotes the spinner to
     a full-screen log while the deploy is still running."""
-    var m = GitOutputMatcher(GIT_OUT_PUSH)
+    var matcher = GitOutputMatcher(GIT_OUT_PUSH)
     var head = String(
         "Enumerating objects: 5, done.\n"
         "Counting objects: 100% (5/5), done.\n"
         "remote: -----> Cleaning up...\n"
     )
-    assert_false(m.is_routine(head))
-    assert_false(m.is_routine(String(
+    assert_false(matcher.is_routine(head))
+    assert_false(matcher.is_routine(String(
         "To ssh://dokku@example.com:22/myapp\n"
         "remote: -----> Building myapp from Dockerfile\n"
         "remote:        Step 1/12 : FROM python:3.12-slim\n"
@@ -4667,8 +4667,8 @@ def test_push_past_the_pull_request_rule_is_routine() raises:
     """GitHub tells an admin who pushes to a protected branch that the
     pull-request rule was bypassed. That alone is routine; another bypassed
     rule still shows the log."""
-    var m = GitOutputMatcher(GIT_OUT_PUSH)
-    assert_true(m.is_routine(String(
+    var matcher = GitOutputMatcher(GIT_OUT_PUSH)
+    assert_true(matcher.is_routine(String(
         "remote: Bypassed rule violations for refs/heads/master:\n"
         "remote: \n"
         "remote: - Changes must be made through a pull request\n"
@@ -4676,7 +4676,7 @@ def test_push_past_the_pull_request_rule_is_routine() raises:
         "To github.com:example/repo.git\n"
         "   abc1234..def5678  master -> master\n"
     )))
-    assert_false(m.is_routine(String(
+    assert_false(matcher.is_routine(String(
         "remote: Bypassed rule violations for refs/heads/master:\n"
         "remote: \n"
         "remote: - Required status check \"ci\" is expected.\n"
@@ -4696,10 +4696,10 @@ def test_complete_lines_drops_a_partial_tail() raises:
     assert_equal(complete_lines(String("no newline yet")), String(""))
     assert_equal(complete_lines(String("")), String(""))
     # And the partial-line case really would have misfired.
-    var m = GitOutputMatcher(GIT_OUT_PUSH)
+    var matcher = GitOutputMatcher(GIT_OUT_PUSH)
     var partial = String("Everything up-to-date\nremote: Resolving del")
-    assert_false(m.is_routine(partial))
-    assert_true(m.is_routine(complete_lines(partial)))
+    assert_false(matcher.is_routine(partial))
+    assert_true(matcher.is_routine(complete_lines(partial)))
 
 
 def test_deploy_log_promotes_the_spinner_to_full_screen() raises:
