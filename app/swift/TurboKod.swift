@@ -1861,12 +1861,12 @@ final class CellView: NSView {
             springLastTime = 0
             return
         }
-        let t = Timer(timeInterval: 1.0 / 120.0, repeats: true) { [weak self] tm in
+        let timer = Timer(timeInterval: 1.0 / 120.0, repeats: true) { [weak self] tm in
             guard let self = self else { tm.invalidate(); return }
             self.springStep(1.0 / 120.0)
         }
-        RunLoop.main.add(t, forMode: .common)
-        springTimer = t
+        RunLoop.main.add(timer, forMode: .common)
+        springTimer = timer
     }
 
     @available(macOS 14.0, *)
@@ -5512,12 +5512,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         guard let mv = mainView, mv.project != nil else { return }
         let key = ObjectIdentifier(win)
         frameSaveTimers[key]?.invalidate()
-        let t = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: false) {
+        let timer = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: false) {
             [weak self, weak mv] _ in
             if let mv = mv { self?.saveGeometryFor(mv) }
             self?.frameSaveTimers.removeValue(forKey: key)
         }
-        frameSaveTimers[key] = t
+        frameSaveTimers[key] = timer
     }
 
     // MARK: floating panels — window, toggle, restore, fallback
