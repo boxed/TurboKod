@@ -1186,25 +1186,25 @@ def test_picking_a_deleted_project_drops_it_from_the_recents() raises:
     desktop.shutdown()
 
 
-def _flip_json(v: JsonValue) -> JsonValue:
-    """Return a value that differs from ``v``, whatever its type. Arrays get
+def _flip_json(value: JsonValue) -> JsonValue:
+    """Return a value that differs from ``value``, whatever its type. Arrays get
     both a string and an object appended so the same flip works for the
     lists of paths and the lists of records."""
-    if v.is_bool():
-        return json_bool(not v.as_bool())
-    if v.is_int():
-        return json_int(v.as_int() + 1)
-    if v.is_string():
-        return json_str(v.as_str() + String("x"))
-    if v.is_array():
-        var out = v.copy()
+    if value.is_bool():
+        return json_bool(not value.as_bool())
+    if value.is_int():
+        return json_int(value.as_int() + 1)
+    if value.is_string():
+        return json_str(value.as_str() + String("x"))
+    if value.is_array():
+        var out = value.copy()
         out.append(json_str(String("/tmp/zz")))
         var item = json_object()
         item.put(String("language_id"), json_str(String("zz")))
         item.put(String("program"), json_str(String("/bin/true")))
         out.append(item)
         return out^
-    return v.copy()
+    return value.copy()
 
 
 def test_merge_covers_every_persisted_field() raises:

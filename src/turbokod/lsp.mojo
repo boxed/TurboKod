@@ -980,8 +980,8 @@ struct LspClient(Copyable, Movable):
         var maybe = self.process.poll_message(timeout_ms)
         if not maybe:
             return Optional[LspIncoming]()
-        var v = parse_json(maybe.value())
-        return Optional[LspIncoming](classify_message(v^))
+        var value = parse_json(maybe.value())
+        return Optional[LspIncoming](classify_message(value^))
 
     def terminate(mut self):
         self.process.terminate()
@@ -997,7 +997,7 @@ def _rpc_writer() -> JsonObjectWriter:
     return w^
 
 
-def classify_message(var v: JsonValue) -> LspIncoming:
+def classify_message(var value: JsonValue) -> LspIncoming:
     """Examine a parsed JSON-RPC envelope and tag it as response /
     notification / request. Top-level utility for tests + clients.
     Takes the envelope so its fields move out rather than being copied."""
@@ -1006,10 +1006,10 @@ def classify_message(var v: JsonValue) -> LspIncoming:
     var params_opt = Optional[JsonValue]()
     var result_opt = Optional[JsonValue]()
     var error_opt = Optional[JsonValue]()
-    if v.is_object():
+    if value.is_object():
         # Each field moves straight out of the envelope's member: a whole
         # completion or diagnostics payload must not be cloned per message.
-        for ref m in v.obj_v:
+        for ref m in value.obj_v:
             if m.key == String("id"):
                 id_opt = Optional[JsonValue](take_json(m.value))
             elif m.key == String("method"):
@@ -1244,7 +1244,7 @@ def file_uri_to_path(uri: String) -> String:
     return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=out.unsafe_ptr(), length=len(out))))
 
 
-def json_rpc_id(v: JsonValue) -> String:
+def json_rpc_id(value: JsonValue) -> String:
     """Canonicalize a JSON-RPC id (``integer | string``) to a String so
     callers can compare against ``_inflight_*_id`` (always String).
 
@@ -1256,8 +1256,8 @@ def json_rpc_id(v: JsonValue) -> String:
     shapes. Returns ``""`` for ids of any other JSON type (null,
     object, array — none are legal, but better to skip than crash).
     """
-    if v.is_string():
-        return v.as_str()
-    if v.is_int():
-        return String(v.as_int())
+    if value.is_string():
+        return value.as_str()
+    if value.is_int():
+        return String(value.as_int())
     return String("")

@@ -183,38 +183,38 @@ struct JsonValue(Copyable, Movable, Deinitable):
 
 
 def json_null() -> JsonValue:
-    var v = JsonValue()
-    v.kind = JSON_NULL
-    return v^
+    var value = JsonValue()
+    value.kind = JSON_NULL
+    return value^
 
 
-def take_json(mut v: JsonValue) -> JsonValue:
-    """Move ``v`` out, leaving null behind — for lifting a subtree out of a
+def take_json(mut value: JsonValue) -> JsonValue:
+    """Move ``value`` out, leaving null behind — for lifting a subtree out of a
     tree the caller owns without copying it."""
     var out = json_null()
-    swap(out, v)
+    swap(out, value)
     return out^
 
 
 def json_bool(b: Bool) -> JsonValue:
-    var v = JsonValue()
-    v.kind = JSON_BOOL
-    v.bool_v = b
-    return v^
+    var value = JsonValue()
+    value.kind = JSON_BOOL
+    value.bool_v = b
+    return value^
 
 
 def json_int(n: Int) -> JsonValue:
-    var v = JsonValue()
-    v.kind = JSON_INT
-    v.int_v = n
-    return v^
+    var value = JsonValue()
+    value.kind = JSON_INT
+    value.int_v = n
+    return value^
 
 
 def json_str(var s: String) -> JsonValue:
-    var v = JsonValue()
-    v.kind = JSON_STRING
-    v.str_v = s^
-    return v^
+    var value = JsonValue()
+    value.kind = JSON_STRING
+    value.str_v = s^
+    return value^
 
 
 def json_float(var text: String) -> JsonValue:
@@ -222,22 +222,22 @@ def json_float(var text: String) -> JsonValue:
     (e.g. ``"0.5"``). Floats are stored as verbatim text and ``_encode``
     round-trips that text, so this is the way to emit a non-integer number
     (LSP color components are 0..1 floats)."""
-    var v = JsonValue()
-    v.kind = JSON_FLOAT
-    v.str_v = text^
-    return v^
+    var value = JsonValue()
+    value.kind = JSON_FLOAT
+    value.str_v = text^
+    return value^
 
 
 def json_array() -> JsonValue:
-    var v = JsonValue()
-    v.kind = JSON_ARRAY
-    return v^
+    var value = JsonValue()
+    value.kind = JSON_ARRAY
+    return value^
 
 
 def json_object() -> JsonValue:
-    var v = JsonValue()
-    v.kind = JSON_OBJECT
-    return v^
+    var value = JsonValue()
+    value.kind = JSON_OBJECT
+    return value^
 
 
 def json_int_pair(a: Int, b: Int) -> JsonValue:
@@ -398,9 +398,9 @@ struct JsonObjectWriter(Movable):
         self.key(k)
         _append_bytes(self.buf, "true" if v else "false")
 
-    def put_value(mut self, k: StringSpan, v: JsonValue):
+    def put_value(mut self, k: StringSpan, value: JsonValue):
         self.key(k)
-        _encode(v, self.buf)
+        _encode(value, self.buf)
 
     def finish(deinit self) -> List[UInt8]:
         self.buf.append(UInt8(0x7D))  # '}'
@@ -779,10 +779,10 @@ def _parse_number(text: String, pos: Int) raises -> Tuple[JsonValue, Int]:
         raise _json_error("expected number", text, p)
     var token = String(StringSpan(unsafe_from_utf8=bytes[start:p]))
     if is_float:
-        var v = JsonValue()
-        v.kind = JSON_FLOAT
-        v.str_v = token^
-        return (v^, p)
+        var value = JsonValue()
+        value.kind = JSON_FLOAT
+        value.str_v = token^
+        return (value^, p)
     var n = Int(atol(token))
     return (json_int(n), p)
 

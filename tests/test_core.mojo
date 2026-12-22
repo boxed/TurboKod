@@ -2004,9 +2004,9 @@ def test_json_parse_errors_say_where() raises:
 
 
 def test_json_floats_round_trip_as_text() raises:
-    var v = parse_json(String("3.14"))
-    assert_true(v.is_float())
-    assert_equal(encode_json(v), String("3.14"))
+    var value = parse_json(String("3.14"))
+    assert_true(value.is_float())
+    assert_equal(encode_json(value), String("3.14"))
 
 
 def test_detect_project_language_python_markers() raises:

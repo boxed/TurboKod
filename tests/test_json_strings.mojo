@@ -79,8 +79,8 @@ def test_truncated_escapes_are_errors() raises:
 
 
 def test_windows_line_endings_are_whitespace() raises:
-    var v = parse_json("{\r\n  \"a\": [1,\r\n 2]\r\n}\r\n")
-    assert_equal(v.object_get("a").value().array_len(), 2)
+    var value = parse_json("{\r\n  \"a\": [1,\r\n 2]\r\n}\r\n")
+    assert_equal(value.object_get("a").value().array_len(), 2)
 
 
 def test_out_of_range_items_are_null() raises:
@@ -115,13 +115,13 @@ def test_int_pairs_and_quads_fall_back_on_anything_else() raises:
 
 def test_numbers_come_back_as_written() raises:
     var text = String("[0,9,19,-7,1.5,-0.25e+3,2E-3,1e5,3.0e-12,0.9e09,8.09E+90]")
-    var v = parse_json(text)
-    assert_equal(encode_json(v), text)
-    assert_true(v.array_at(1).is_int())
-    assert_equal(v.array_at(2).as_int(), 19)
-    assert_equal(v.array_at(3).as_int(), -7)
+    var value = parse_json(text)
+    assert_equal(encode_json(value), text)
+    assert_true(value.array_at(1).is_int())
+    assert_equal(value.array_at(2).as_int(), 19)
+    assert_equal(value.array_at(3).as_int(), -7)
     for number in range(4, 11):
-        assert_true(v.array_at(number).is_float(), String(number))
+        assert_true(value.array_at(number).is_float(), String(number))
     assert_equal(encode_json(parse_json("{\"a\":-12}")), "{\"a\":-12}")
     with assert_raises():
         _ = parse_json("[1:]")

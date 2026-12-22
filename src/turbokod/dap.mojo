@@ -146,8 +146,8 @@ struct DapClient(Copyable, Movable):
         var maybe = self.process.poll_message(timeout_ms)
         if not maybe:
             return Optional[DapIncoming]()
-        var v = parse_json(maybe.value())
-        return Optional[DapIncoming](classify_dap_message(v^))
+        var value = parse_json(maybe.value())
+        return Optional[DapIncoming](classify_dap_message(value^))
 
     def terminate(mut self):
         self.process.terminate()
@@ -156,7 +156,7 @@ struct DapClient(Copyable, Movable):
 # --- classification --------------------------------------------------------
 
 
-def classify_dap_message(var v: JsonValue) -> DapIncoming:
+def classify_dap_message(var value: JsonValue) -> DapIncoming:
     """Examine a parsed DAP envelope and tag it as response / event /
     (reverse) request. Top-level utility for tests + clients.
 
@@ -173,11 +173,11 @@ def classify_dap_message(var v: JsonValue) -> DapIncoming:
     var body_opt = Optional[JsonValue]()
     var arguments_opt = Optional[JsonValue]()
     var type_str = String("")
-    if v.is_object():
+    if value.is_object():
         # One pass over the members; ``body`` / ``arguments`` move out of
         # the envelope (it's ours): a stackTrace or variables response
         # must not be cloned per hop.
-        for ref m in v.obj_v:
+        for ref m in value.obj_v:
             if m.key == "seq":
                 if m.value.is_int():
                     seq = m.value.int_v

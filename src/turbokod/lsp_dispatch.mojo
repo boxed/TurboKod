@@ -528,18 +528,18 @@ struct CodeAction(Copyable, Movable):
 
 
 def _json_at_path(
-    v: JsonValue, keys: List[String], i: Int,
+    value: JsonValue, keys: List[String], i: Int,
 ) -> Optional[JsonValue]:
-    """A copy of the value at ``v.keys[i].keys[i+1]…``, or empty when a
+    """A copy of the value at ``value.keys[i].keys[i+1]…``, or empty when a
     step is absent or not an object. Only the leaf is copied."""
     if i == len(keys):
-        return v.copy()
-    if not v.is_object():
+        return value.copy()
+    if not value.is_object():
         return None
-    var k = v.object_index(keys[i])
+    var k = value.object_index(keys[i])
     if k < 0:
         return None
-    return _json_at_path(v.obj_v[k].value, keys, i + 1)
+    return _json_at_path(value.obj_v[k].value, keys, i + 1)
 
 
 struct _PositionRemapper(Copyable, Movable):
@@ -647,29 +647,29 @@ struct _PositionRemapper(Copyable, Movable):
             return -1
         return len(self.tables) - 1
 
-    def _own_uri(self, v: JsonValue) -> String:
-        """``v``'s own URI context: its ``uri`` / ``targetUri``, else the
+    def _own_uri(self, value: JsonValue) -> String:
+        """``value``'s own URI context: its ``uri`` / ``targetUri``, else the
         ``uri`` of a nested ``textDocument`` (the ``documentChanges``
         shape); ``""`` when it carries none and inherits its parent's."""
-        var di = v.object_index(String("uri"))
-        if di >= 0 and v.obj_v[di].value.is_string():
-            return v.obj_v[di].value.str_v
-        var ti = v.object_index(String("targetUri"))
-        if ti >= 0 and v.obj_v[ti].value.is_string():
-            return v.obj_v[ti].value.str_v
-        var tdi = v.object_index(String("textDocument"))
-        if tdi >= 0 and v.obj_v[tdi].value.is_object():
-            ref td = v.obj_v[tdi].value
+        var di = value.object_index(String("uri"))
+        if di >= 0 and value.obj_v[di].value.is_string():
+            return value.obj_v[di].value.str_v
+        var ti = value.object_index(String("targetUri"))
+        if ti >= 0 and value.obj_v[ti].value.is_string():
+            return value.obj_v[ti].value.str_v
+        var tdi = value.object_index(String("textDocument"))
+        if tdi >= 0 and value.obj_v[tdi].value.is_object():
+            ref td = value.obj_v[tdi].value
             var ui = td.object_index(String("uri"))
             if ui >= 0 and td.obj_v[ui].value.is_string():
                 return td.obj_v[ui].value.str_v
         return String("")
 
     def walk(
-        mut self, mut v: JsonValue, uri: String, to_bytes: Bool,
+        mut self, mut value: JsonValue, uri: String, to_bytes: Bool,
         docs: List[_OpenDoc],
     ):
-        """Convert every Position's ``character`` in ``v``, in place.
+        """Convert every Position's ``character`` in ``value``, in place.
 
         ``to_bytes`` True is the inbound direction (wire units → byte
         columns); False is outbound (byte columns → wire units).
@@ -677,50 +677,50 @@ struct _PositionRemapper(Copyable, Movable):
         if self.enc == POS_UTF8:
             return
         var slot = _SLOT_UNRESOLVED
-        self._walk(v, uri, slot, to_bytes, docs)
+        self._walk(value, uri, slot, to_bytes, docs)
 
     def _walk(
-        mut self, mut v: JsonValue, uri: String, mut slot: Int,
+        mut self, mut value: JsonValue, uri: String, mut slot: Int,
         to_bytes: Bool, docs: List[_OpenDoc],
     ):
         """``walk`` with the URI context's table slot, resolved on the
         first Position under it and shared by the rest (a 500-edit
         formatting result resolves its document once, not 500 times)."""
-        if v.is_array():
-            for ref element in v.arr_v:
+        if value.is_array():
+            for ref element in value.arr_v:
                 self._walk(element, uri, slot, to_bytes, docs)
             return
-        if not v.is_object():
+        if not value.is_object():
             return
-        var ln = v.object_index(String("line"))
-        var ch = v.object_index(String("character"))
-        if ln >= 0 and ch >= 0 and v.obj_v[ln].value.is_int() \
-                and v.obj_v[ch].value.is_int():
+        var ln = value.object_index(String("line"))
+        var ch = value.object_index(String("character"))
+        if ln >= 0 and ch >= 0 and value.obj_v[ln].value.is_int() \
+                and value.obj_v[ch].value.is_int():
             if slot == _SLOT_UNRESOLVED:
                 slot = self._slot_for(_uri_to_path(uri), docs)
             if slot < 0:
                 return
-            var row = v.obj_v[ln].value.int_v
-            var col = v.obj_v[ch].value.int_v
+            var row = value.obj_v[ln].value.int_v
+            var col = value.obj_v[ch].value.int_v
             if to_bytes:
                 col = self.tables[slot].wire_to_col(row, col, self.enc)
             else:
                 col = self.tables[slot].col_to_wire(row, col, self.enc)
-            v.obj_v[ch].value.int_v = col
+            value.obj_v[ch].value.int_v = col
             return
-        var own = self._own_uri(v)
+        var own = self._own_uri(value)
         if len(own.as_bytes()) > 0:
             # A new context: children resolve their own slot.
             var own_slot = _SLOT_UNRESOLVED
-            self._walk_members(v, own, own_slot, to_bytes, docs)
+            self._walk_members(value, own, own_slot, to_bytes, docs)
         else:
-            self._walk_members(v, uri, slot, to_bytes, docs)
+            self._walk_members(value, uri, slot, to_bytes, docs)
 
     def _walk_members(
-        mut self, mut v: JsonValue, uri: String, mut slot: Int,
+        mut self, mut value: JsonValue, uri: String, mut slot: Int,
         to_bytes: Bool, docs: List[_OpenDoc],
     ):
-        for ref member in v.obj_v:
+        for ref member in value.obj_v:
             # ``WorkspaceEdit.changes`` is a ``{uri: TextEdit[]}`` map — the
             # URI context for each group is the *key*, not a field.
             if member.key == String("changes") \
@@ -1634,7 +1634,7 @@ struct LspManager(Copyable, Movable):
 
     # --- position encoding ------------------------------------------------
 
-    def _from_wire(mut self, mut v: JsonValue, uri: String):
+    def _from_wire(mut self, mut value: JsonValue, uri: String):
         """Convert wire units in an inbound payload to byte columns, in
         place. ``uri`` is the document the payload is implicitly about
         (the in-flight request's file) — positions carrying their own
@@ -1642,7 +1642,7 @@ struct LspManager(Copyable, Movable):
         if self._position_encoding_tag == POS_UTF8:
             return
         self._remap.begin_walk()
-        self._remap.walk(v, uri, True, self._docs)
+        self._remap.walk(value, uri, True, self._docs)
 
     def _send_wire(
         mut self, method: String, params: JsonValue, is_request: Bool,
@@ -5436,53 +5436,53 @@ def _capability_key_for_method(method: String) -> String:
             return String("")
 
 
-def _parse_prepare_rename_placeholder(v: JsonValue) -> String:
+def _parse_prepare_rename_placeholder(value: JsonValue) -> String:
     """Extract the placeholder from a ``prepareRename`` object result. The
     response may be a bare ``Range`` (no placeholder — return empty so the
     host seeds the prompt from the word under the cursor), a
     ``{range, placeholder}`` pair, or ``{defaultBehavior: true}`` (no
     placeholder)."""
-    if not v.is_object():
+    if not value.is_object():
         return String("")
-    var ph_opt = v.object_get(String("placeholder"))
+    var ph_opt = value.object_get(String("placeholder"))
     if ph_opt and ph_opt.value().is_string():
         return ph_opt.value().as_str()
     return String("")
 
 
-def _parse_definition_result(v: JsonValue) -> Optional[FileLocation]:
+def _parse_definition_result(value: JsonValue) -> Optional[FileLocation]:
     """``textDocument/definition`` can return null, a single Location, or
     an array of Location/LocationLink. Pick the first usable hit."""
-    if v.is_null():
+    if value.is_null():
         return Optional[FileLocation]()
-    if v.is_array():
-        if v.array_len() == 0:
+    if value.is_array():
+        if value.array_len() == 0:
             return Optional[FileLocation]()
-        return _parse_one_definition(v.arr_v[0])
-    if v.is_object():
-        return _parse_one_definition(v)
+        return _parse_one_definition(value.arr_v[0])
+    if value.is_object():
+        return _parse_one_definition(value)
     return Optional[FileLocation]()
 
 
-def _parse_one_definition(v: JsonValue) -> Optional[FileLocation]:
-    if not v.is_object():
+def _parse_one_definition(value: JsonValue) -> Optional[FileLocation]:
+    if not value.is_object():
         return Optional[FileLocation]()
     # LocationLink: ``targetUri`` + ``targetSelectionRange`` (preferred) or
     # ``targetRange``. Plain Location: ``uri`` + ``range``.
-    var ui = v.object_index(String("uri"))
+    var ui = value.object_index(String("uri"))
     if ui < 0:
-        ui = v.object_index(String("targetUri"))
-    var ri = v.object_index(String("range"))
+        ui = value.object_index(String("targetUri"))
+    var ri = value.object_index(String("range"))
     if ri < 0:
-        ri = v.object_index(String("targetSelectionRange"))
+        ri = value.object_index(String("targetSelectionRange"))
     if ri < 0:
-        ri = v.object_index(String("targetRange"))
-    if ui < 0 or ri < 0 or not v.obj_v[ui].value.is_string():
+        ri = value.object_index(String("targetRange"))
+    if ui < 0 or ri < 0 or not value.obj_v[ui].value.is_string():
         return Optional[FileLocation]()
-    var path = _uri_to_path(v.obj_v[ui].value.str_v)
+    var path = _uri_to_path(value.obj_v[ui].value.str_v)
     if len(path.as_bytes()) == 0:
         return Optional[FileLocation]()
-    var start = _start_pos_of(v.obj_v[ri].value)
+    var start = _start_pos_of(value.obj_v[ri].value)
     if start[0] < 0:
         return Optional[FileLocation]()
     return Optional[FileLocation](FileLocation(
@@ -5490,15 +5490,15 @@ def _parse_one_definition(v: JsonValue) -> Optional[FileLocation]:
     ))
 
 
-def _parse_references_result(v: JsonValue) -> List[FileLocation]:
+def _parse_references_result(value: JsonValue) -> List[FileLocation]:
     """``textDocument/references`` returns ``Location[] | null``. Each
     entry has the same shape ``_parse_one_definition`` accepts (uri +
     range, no LocationLink variant in the spec), so we reuse that
     parser per element and skip malformed entries silently."""
     var out = List[FileLocation]()
-    if not v.is_array():
+    if not value.is_array():
         return out^
-    for ref element in v.arr_v:
+    for ref element in value.arr_v:
         var one = _parse_one_definition(element)
         if one:
             out.append(one.value())
@@ -5508,7 +5508,7 @@ def _parse_references_result(v: JsonValue) -> List[FileLocation]:
 # --- symbol parsing --------------------------------------------------------
 
 
-def _parse_symbols_result(v: JsonValue) -> List[SymbolItem]:
+def _parse_symbols_result(value: JsonValue) -> List[SymbolItem]:
     """``textDocument/documentSymbol`` returns ``DocumentSymbol[]`` (the
     hierarchical form, with ``range`` / ``selectionRange`` / ``children``)
     or the legacy flat ``SymbolInformation[]`` (with ``location`` and
@@ -5516,32 +5516,32 @@ def _parse_symbols_result(v: JsonValue) -> List[SymbolItem]:
     names joined by ``" > "``.
     """
     var out = List[SymbolItem]()
-    if not v.is_array():
+    if not value.is_array():
         return out^
-    if v.array_len() == 0:
+    if value.array_len() == 0:
         return out^
-    var first = v.array_at(0)
+    var first = value.array_at(0)
     if first.is_object() and first.object_has(String("location")):
         # Flat SymbolInformation[].
-        for ref element in v.arr_v:
+        for ref element in value.arr_v:
             _parse_symbol_information(element, out)
     else:
         # Hierarchical DocumentSymbol[].
-        for ref element in v.arr_v:
+        for ref element in value.arr_v:
             _parse_document_symbol(element, String(""), out)
     return out^
 
 
 def _parse_document_symbol(
-    v: JsonValue, container: String, mut out: List[SymbolItem],
+    value: JsonValue, container: String, mut out: List[SymbolItem],
 ):
-    if not v.is_object():
+    if not value.is_object():
         return
-    var name_opt = v.object_get(String("name"))
-    var kind_opt = v.object_get(String("kind"))
-    var sel_opt = v.object_get(String("selectionRange"))
+    var name_opt = value.object_get(String("name"))
+    var kind_opt = value.object_get(String("kind"))
+    var sel_opt = value.object_get(String("selectionRange"))
     if not sel_opt:
-        sel_opt = v.object_get(String("range"))
+        sel_opt = value.object_get(String("range"))
     if not name_opt or not sel_opt:
         return
     if not name_opt.value().is_string():
@@ -5553,7 +5553,7 @@ def _parse_document_symbol(
     var pos = _start_pos_of(sel_opt.value())
     if pos[0] >= 0:
         out.append(SymbolItem(name, kind, container, pos[0], pos[1]))
-    var children_opt = v.object_get(String("children"))
+    var children_opt = value.object_get(String("children"))
     if children_opt and children_opt.value().is_array():
         var sub_container: String
         if len(container.as_bytes()) == 0:
@@ -5565,13 +5565,13 @@ def _parse_document_symbol(
             _parse_document_symbol(element, sub_container, out)
 
 
-def _parse_symbol_information(v: JsonValue, mut out: List[SymbolItem]):
-    if not v.is_object():
+def _parse_symbol_information(value: JsonValue, mut out: List[SymbolItem]):
+    if not value.is_object():
         return
-    var name_opt = v.object_get(String("name"))
-    var kind_opt = v.object_get(String("kind"))
-    var loc_opt = v.object_get(String("location"))
-    var cont_opt = v.object_get(String("containerName"))
+    var name_opt = value.object_get(String("name"))
+    var kind_opt = value.object_get(String("kind"))
+    var loc_opt = value.object_get(String("location"))
+    var cont_opt = value.object_get(String("containerName"))
     if not name_opt or not loc_opt:
         return
     if not name_opt.value().is_string():
@@ -5593,7 +5593,7 @@ def _parse_symbol_information(v: JsonValue, mut out: List[SymbolItem]):
 
 
 def _parse_workspace_symbols_result(
-    v: JsonValue,
+    value: JsonValue,
 ) -> List[WorkspaceSymbolItem]:
     """``workspace/symbol`` returns ``SymbolInformation[]`` (legacy
     form, every entry has ``location``) or ``WorkspaceSymbol[]``
@@ -5607,25 +5607,25 @@ def _parse_workspace_symbols_result(
     malformed is silently dropped (servers occasionally emit half-
     populated entries; surfacing them as zeroed rows would be worse)."""
     var out = List[WorkspaceSymbolItem]()
-    if not v.is_array():
+    if not value.is_array():
         return out^
-    for ref element in v.arr_v:
+    for ref element in value.arr_v:
         _parse_workspace_symbol(element, out)
     return out^
 
 
 def _parse_workspace_symbol(
-    v: JsonValue, mut out: List[WorkspaceSymbolItem],
+    value: JsonValue, mut out: List[WorkspaceSymbolItem],
 ):
-    if not v.is_object():
+    if not value.is_object():
         return
-    var name_opt = v.object_get(String("name"))
+    var name_opt = value.object_get(String("name"))
     if not name_opt or not name_opt.value().is_string():
         return
     var name = name_opt.value().as_str()
-    var kind = json_get_int(v, String("kind"), 0)
-    var container = json_get_string(v, String("containerName"))
-    var loc_opt = v.object_get(String("location"))
+    var kind = json_get_int(value, String("kind"), 0)
+    var container = json_get_string(value, String("containerName"))
+    var loc_opt = value.object_get(String("location"))
     if not loc_opt or not loc_opt.value().is_object():
         return
     var uri_opt = loc_opt.value().object_get(String("uri"))
@@ -5657,7 +5657,7 @@ def _parse_additional_text_edits(entry: JsonValue) -> List[TextEditEntry]:
     return _parse_text_edits(entry.obj_v[ai].value)
 
 
-def _parse_completion_result(v: JsonValue) -> List[CompletionItem]:
+def _parse_completion_result(value: JsonValue) -> List[CompletionItem]:
     """``textDocument/completion`` returns either ``CompletionItem[]``
     directly, or a ``CompletionList`` object whose ``items`` field holds
     the array. Accept either, skip malformed entries.
@@ -5677,10 +5677,10 @@ def _parse_completion_result(v: JsonValue) -> List[CompletionItem]:
     # The array is borrowed, in place: copying it out of the response (and
     # each item out of it) cloned the whole list on every keystroke with
     # the popup open.
-    if v.is_array():
-        _parse_completion_items(v, out)
-    elif v.is_object():
-        for ref member in v.obj_v:
+    if value.is_array():
+        _parse_completion_items(value, out)
+    elif value.is_object():
+        for ref member in value.obj_v:
             if member.key == String("items"):
                 if member.value.is_array():
                     _parse_completion_items(member.value, out)
@@ -5762,7 +5762,7 @@ def _parse_completion_items(arr: JsonValue, mut out: List[CompletionItem]):
         ))
 
 
-def _parse_hover_result(v: JsonValue) -> String:
+def _parse_hover_result(value: JsonValue) -> String:
     """Extract a single human-readable string from a ``textDocument/hover``
     response. The response is ``{ contents: MarkupContent | MarkedString |
     MarkedString[] }`` where ``MarkupContent`` is ``{ kind, value }``,
@@ -5771,23 +5771,23 @@ def _parse_hover_result(v: JsonValue) -> String:
     return the joined ``value`` strings (newline-separated). Returns the
     empty string when the result has no usable text — the host treats
     that as 'nothing to show'."""
-    var ci = v.object_index(String("contents"))
+    var ci = value.object_index(String("contents"))
     if ci < 0:
         return String("")
-    return _hover_contents_to_string(v.obj_v[ci].value)
+    return _hover_contents_to_string(value.obj_v[ci].value)
 
 
-def _hover_contents_to_string(v: JsonValue) -> String:
+def _hover_contents_to_string(value: JsonValue) -> String:
     """Recursive helper for ``_parse_hover_result``: walks the polymorphic
     ``contents`` shape and concatenates the text segments."""
-    if v.is_string():
-        return v.as_str()
-    if v.is_object():
+    if value.is_string():
+        return value.as_str()
+    if value.is_object():
         # MarkupContent ({kind, value}) or MarkedString ({language, value}).
-        return json_get_string(v, String("value"))
-    if v.is_array():
+        return json_get_string(value, String("value"))
+    if value.is_array():
         var parts = List[String]()
-        for ref element in v.arr_v:
+        for ref element in value.arr_v:
             var piece = _hover_contents_to_string(element)
             if len(piece.as_bytes()) > 0:
                 parts.append(piece^)
@@ -5800,31 +5800,31 @@ def _hover_contents_to_string(v: JsonValue) -> String:
     return String("")
 
 
-def _code_action_edit_of(v: JsonValue) -> JsonValue:
+def _code_action_edit_of(value: JsonValue) -> JsonValue:
     """The ``edit`` object of a CodeAction, or JSON null. Split out so the
     resolve path reads it the same way the initial parse does."""
-    if not v.is_object():
+    if not value.is_object():
         return json_null()
-    var e = v.object_get(String("edit"))
+    var e = value.object_get(String("edit"))
     if e and e.value().is_object():
         return e.value().copy()
     return json_null()
 
 
 def _code_action_command_of(
-    v: JsonValue,
+    value: JsonValue,
 ) -> Tuple[String, Optional[JsonValue]]:
     """The ``(command, arguments)`` of a CodeAction. ``command`` is a string
     when the entry *is* a Command and an object when it's a CodeAction
     literal carrying one — both shapes are accepted."""
     var cmd = String("")
     var args = Optional[JsonValue]()
-    if not v.is_object():
+    if not value.is_object():
         return (cmd^, args^)
-    var c_opt = v.object_get(String("command"))
+    var c_opt = value.object_get(String("command"))
     if c_opt and c_opt.value().is_string():
         cmd = c_opt.value().as_str()
-        var a = v.object_get(String("arguments"))
+        var a = value.object_get(String("arguments"))
         if a and a.value().is_array():
             args = Optional[JsonValue](a.value().copy())
     elif c_opt and c_opt.value().is_object():
@@ -5836,7 +5836,7 @@ def _code_action_command_of(
     return (cmd^, args^)
 
 
-def _parse_code_action_result(v: JsonValue) -> List[CodeAction]:
+def _parse_code_action_result(value: JsonValue) -> List[CodeAction]:
     """Parse the result of ``textDocument/codeAction``.
 
     The result is ``(Command | CodeAction)[] | null``. ``Command``
@@ -5854,9 +5854,9 @@ def _parse_code_action_result(v: JsonValue) -> List[CodeAction]:
     ``codeAction/resolve`` round-trip; ``data`` is preserved for that.
     """
     var out = List[CodeAction]()
-    if not v.is_array():
+    if not value.is_array():
         return out^
-    for ref entry in v.arr_v:
+    for ref entry in value.arr_v:
         if not entry.is_object():
             continue
         # Only an entry without a string ``title`` is skipped. A raw
@@ -5989,16 +5989,16 @@ def _parse_workspace_edit_file_edits(edit: JsonValue) -> List[CodeActionFileEdit
     return parsed.file_edits.copy()
 
 
-def _parse_diagnostics_array(v: JsonValue) -> List[Diagnostic]:
+def _parse_diagnostics_array(value: JsonValue) -> List[Diagnostic]:
     """Parse the ``diagnostics`` array of a ``publishDiagnostics``
     notification into normalized buffer-relative entries. Skips
     malformed entries (missing range/severity is not fatal — the
     spec actually allows omitting severity, in which case we default
     to ``DIAG_SEVERITY_INFO`` so the diagnostic still surfaces)."""
     var out = List[Diagnostic]()
-    if not v.is_array():
+    if not value.is_array():
         return out^
-    for ref entry in v.arr_v:
+    for ref entry in value.arr_v:
         if not entry.is_object():
             continue
         var ri = entry.object_index(String("range"))
@@ -6028,32 +6028,32 @@ def _parse_diagnostics_array(v: JsonValue) -> List[Diagnostic]:
     return out^
 
 
-def _position_of(v: JsonValue) -> Optional[Tuple[Int, Int]]:
+def _position_of(value: JsonValue) -> Optional[Tuple[Int, Int]]:
     """``(line, character)`` of an LSP ``Position`` object, or empty when
     it isn't one."""
-    if not v.is_object():
+    if not value.is_object():
         return None
-    var ln = v.object_index(String("line"))
-    var ch = v.object_index(String("character"))
-    if ln < 0 or ch < 0 or not v.obj_v[ln].value.is_int() \
-            or not v.obj_v[ch].value.is_int():
+    var ln = value.object_index(String("line"))
+    var ch = value.object_index(String("character"))
+    if ln < 0 or ch < 0 or not value.obj_v[ln].value.is_int() \
+            or not value.obj_v[ch].value.is_int():
         return None
-    return (v.obj_v[ln].value.int_v, v.obj_v[ch].value.int_v)
+    return (value.obj_v[ln].value.int_v, value.obj_v[ch].value.int_v)
 
 
-def _parse_range(v: JsonValue) -> Optional[Tuple[Int, Int, Int, Int]]:
+def _parse_range(value: JsonValue) -> Optional[Tuple[Int, Int, Int, Int]]:
     """``(start_line, start_char, end_line, end_char)`` of an LSP ``Range``,
     or empty unless both ends are well-formed Positions. The one place a
     Range is taken apart — every result parser that carries one goes
     through here."""
-    if not v.is_object():
+    if not value.is_object():
         return None
-    var si = v.object_index(String("start"))
-    var ei = v.object_index(String("end"))
+    var si = value.object_index(String("start"))
+    var ei = value.object_index(String("end"))
     if si < 0 or ei < 0:
         return None
-    var sp = _position_of(v.obj_v[si].value)
-    var ep = _position_of(v.obj_v[ei].value)
+    var sp = _position_of(value.obj_v[si].value)
+    var ep = _position_of(value.obj_v[ei].value)
     if not sp or not ep:
         return None
     return (sp.value()[0], sp.value()[1], ep.value()[0], ep.value()[1])
@@ -6125,14 +6125,14 @@ def _formatting_options(tab_size: Int, insert_spaces: Bool) -> JsonValue:
     return opts^
 
 
-def _parse_inlay_hints(v: JsonValue) -> List[TextEditEntry]:
+def _parse_inlay_hints(value: JsonValue) -> List[TextEditEntry]:
     """Parse ``InlayHint[] | null`` into (row, label) carriers. ``label``
     is either a string or an array of ``InlayHintLabelPart`` objects with
     a ``value`` field — both are flattened to one string."""
     var out = List[TextEditEntry]()
-    if not v.is_array():
+    if not value.is_array():
         return out^
-    for ref e in v.arr_v:
+    for ref e in value.arr_v:
         var pi = e.object_index(String("position"))
         if pi < 0:
             continue
@@ -6154,15 +6154,15 @@ def _parse_inlay_hints(v: JsonValue) -> List[TextEditEntry]:
     return out^
 
 
-def _parse_code_lens(v: JsonValue) -> List[TextEditEntry]:
+def _parse_code_lens(value: JsonValue) -> List[TextEditEntry]:
     """Parse ``CodeLens[] | null`` into (row, title) carriers. Only lenses
     carrying a resolved ``command.title`` are kept — unresolved lenses
     (no command) need a ``codeLens/resolve`` round-trip we don't do here,
     so they're skipped rather than shown blank."""
     var out = List[TextEditEntry]()
-    if not v.is_array():
+    if not value.is_array():
         return out^
-    for ref e in v.arr_v:
+    for ref e in value.arr_v:
         var ri = e.object_index(String("range"))
         if ri < 0:
             continue
@@ -6179,16 +6179,16 @@ def _parse_code_lens(v: JsonValue) -> List[TextEditEntry]:
     return out^
 
 
-def _parse_inline_value_exprs(v: JsonValue) -> List[TextEditEntry]:
+def _parse_inline_value_exprs(value: JsonValue) -> List[TextEditEntry]:
     """Parse the non-text ``InlineValue`` variants into (row, expr)
     carriers the host evaluates via the debugger: ``InlineValueVariable
     Lookup`` contributes its ``variableName``, ``InlineValueEvaluable
     Expression`` its ``expression``. Entries that already carry ``text``
     (handled by ``_parse_inline_values``) are skipped."""
     var out = List[TextEditEntry]()
-    if not v.is_array():
+    if not value.is_array():
         return out^
-    for ref e in v.arr_v:
+    for ref e in value.arr_v:
         if not e.is_object():
             continue
         var t_opt = e.object_get(String("text"))
@@ -6210,15 +6210,15 @@ def _parse_inline_value_exprs(v: JsonValue) -> List[TextEditEntry]:
     return out^
 
 
-def _parse_folding_ranges(v: JsonValue) -> List[TextEditEntry]:
+def _parse_folding_ranges(value: JsonValue) -> List[TextEditEntry]:
     """Parse ``FoldingRange[] | null`` into range carriers
     (``start_line``..``end_line``; characters unused — folding is
     line-based). Entries needing both a startLine and endLine; the
     optional ``kind`` is ignored."""
     var out = List[TextEditEntry]()
-    if not v.is_array():
+    if not value.is_array():
         return out^
-    for ref e in v.arr_v:
+    for ref e in value.arr_v:
         var start_line = json_get_int(e, String("startLine"), -1)
         var end_line = json_get_int(e, String("endLine"), -1)
         if start_line < 0 or end_line <= start_line:
@@ -6227,15 +6227,15 @@ def _parse_folding_ranges(v: JsonValue) -> List[TextEditEntry]:
     return out^
 
 
-def _parse_inline_values(v: JsonValue) -> List[TextEditEntry]:
+def _parse_inline_values(value: JsonValue) -> List[TextEditEntry]:
     """Parse ``InlineValue[] | null`` into (row, text) carriers, keeping the
     ``InlineValueText`` variant (which carries ``text`` directly). The
     variable-lookup / evaluable-expression variants would need a DAP
     ``evaluate`` round-trip we don't do here, so they're skipped."""
     var out = List[TextEditEntry]()
-    if not v.is_array():
+    if not value.is_array():
         return out^
-    for ref e in v.arr_v:
+    for ref e in value.arr_v:
         if not e.is_object():
             continue
         var t_opt = e.object_get(String("text"))
@@ -6254,17 +6254,17 @@ def _parse_inline_values(v: JsonValue) -> List[TextEditEntry]:
     return out^
 
 
-def _parse_linked_ranges(v: JsonValue) -> List[TextEditEntry]:
+def _parse_linked_ranges(value: JsonValue) -> List[TextEditEntry]:
     """Parse ``LinkedEditingRanges`` (``{ranges: Range[], wordPattern?}``)
     into range carriers (``new_text`` unused). A malformed Range is
     skipped, not carried with a ``-1`` end."""
     var out = List[TextEditEntry]()
-    if not v.is_object():
+    if not value.is_object():
         return out^
-    var ri = v.object_index(String("ranges"))
-    if ri < 0 or not v.obj_v[ri].value.is_array():
+    var ri = value.object_index(String("ranges"))
+    if ri < 0 or not value.obj_v[ri].value.is_array():
         return out^
-    for ref rng in v.obj_v[ri].value.arr_v:
+    for ref rng in value.obj_v[ri].value.arr_v:
         var r = _parse_range(rng)
         guard case .some(t) = r else:
             continue
@@ -6272,14 +6272,14 @@ def _parse_linked_ranges(v: JsonValue) -> List[TextEditEntry]:
     return out^
 
 
-def _parse_inline_completion(v: JsonValue) -> String:
+def _parse_inline_completion(value: JsonValue) -> String:
     """Pull the first suggestion's insert text out of an
     ``InlineCompletionList`` (``{items: [...]}``) or a bare
     ``InlineCompletionItem[]``. ``insertText`` is a string (or, in the
     snippet form we don't render, an object with ``value``)."""
-    var items = v.copy()
-    if v.is_object():
-        var it_opt = v.object_get(String("items"))
+    var items = value.copy()
+    if value.is_object():
+        var it_opt = value.object_get(String("items"))
         if it_opt and it_opt.value().is_array():
             items = it_opt.value().copy()
         else:
@@ -6301,13 +6301,13 @@ def _parse_inline_completion(v: JsonValue) -> String:
     return String("")
 
 
-def _parse_monikers(v: JsonValue) -> String:
+def _parse_monikers(value: JsonValue) -> String:
     """Join a ``Moniker[] | null`` result into a ``scheme:identifier``
     status string (comma-separated), or empty when none."""
-    if not v.is_array():
+    if not value.is_array():
         return String("")
     var out = String("")
-    for ref e in v.arr_v:
+    for ref e in value.arr_v:
         if not e.is_object():
             continue
         var id_opt = e.object_get(String("identifier"))
@@ -6324,12 +6324,12 @@ def _parse_monikers(v: JsonValue) -> String:
     return out^
 
 
-def _document_link_target_of(v: JsonValue) -> String:
+def _document_link_target_of(value: JsonValue) -> String:
     """The ``target`` uri of a DocumentLink, or "" when the server deferred
     it to ``documentLink/resolve``."""
-    if not v.is_object():
+    if not value.is_object():
         return String("")
-    var t = v.object_get(String("target"))
+    var t = value.object_get(String("target"))
     if t and t.value().is_string():
         return t.value().as_str()
     return String("")
@@ -6362,13 +6362,13 @@ struct DocumentLinkParse(Copyable, Movable):
         self.unresolved_raw = List[JsonValue]()
 
 
-def _parse_document_links_full(v: JsonValue) -> DocumentLinkParse:
+def _parse_document_links_full(value: JsonValue) -> DocumentLinkParse:
     """Parse ``DocumentLink[] | null`` in one pass. See
     ``DocumentLinkParse``."""
     var out = DocumentLinkParse()
-    if not v.is_array():
+    if not value.is_array():
         return out^
-    for ref e in v.arr_v:
+    for ref e in value.arr_v:
         if not e.is_object():
             continue
         var rng_opt = e.object_get(String("range"))
@@ -6385,7 +6385,7 @@ def _parse_document_links_full(v: JsonValue) -> DocumentLinkParse:
     return out^
 
 
-def _parse_document_links(v: JsonValue) -> List[TextEditEntry]:
+def _parse_document_links(value: JsonValue) -> List[TextEditEntry]:
     """Range carriers whose ``new_text`` is the link ``target``, for links
     that have one.
 
@@ -6396,7 +6396,7 @@ def _parse_document_links(v: JsonValue) -> List[TextEditEntry]:
     slots, and ``_publish_document_links`` applies the same filter each
     time it re-publishes.
     """
-    var parsed = _parse_document_links_full(v)
+    var parsed = _parse_document_links_full(value)
     var out = List[TextEditEntry]()
     for ref link in parsed.links:
         if len(link.new_text.as_bytes()) > 0:
@@ -6427,14 +6427,14 @@ def _codelens_title_of(lens: JsonValue) -> String:
     return String("")
 
 
-def _collect_unresolved_lenses(v: JsonValue) -> List[JsonValue]:
+def _collect_unresolved_lenses(value: JsonValue) -> List[JsonValue]:
     """Return the raw CodeLens objects that have a ``range`` but no
     title-bearing ``command`` — they need a ``codeLens/resolve`` to fill
     in the title, and are otherwise dropped by ``_parse_code_lens``."""
     var out = List[JsonValue]()
-    if not v.is_array():
+    if not value.is_array():
         return out^
-    for ref e in v.arr_v:
+    for ref e in value.arr_v:
         if not e.is_object() or not e.object_has(String("range")):
             continue
         if len(_codelens_title_of(e).as_bytes()) == 0:
@@ -6452,19 +6452,19 @@ def _color_255_to_unit(n: Int) -> String:
     return String(Float64(n) / 255.0)
 
 
-def _color_unit_to_255(v: JsonValue) -> Int:
+def _color_unit_to_255(value: JsonValue) -> Int:
     """Convert an LSP color component (0..1, a JSON float stored as raw
     text, or an int 0/1) to a 0..255 channel value."""
-    if v.is_int():
-        var n = v.as_int() * 255
+    if value.is_int():
+        var n = value.as_int() * 255
         if n < 0:
             return 0
         if n > 255:
             return 255
         return n
-    if not v.is_float():
+    if not value.is_float():
         return 0
-    var bytes = v.as_str().as_bytes()
+    var bytes = value.as_str().as_bytes()
     var offset = 0
     if len(bytes) > 0 and (bytes[0] == 0x2D):  # leading '-': clamp to 0
         return 0
@@ -6491,14 +6491,14 @@ def _color_unit_to_255(v: JsonValue) -> Int:
     return out
 
 
-def _parse_document_colors(v: JsonValue) -> List[Highlight]:
+def _parse_document_colors(value: JsonValue) -> List[Highlight]:
     """Parse ``ColorInformation[] | null`` into swatch ``Highlight``s: the
     color literal's range recolored with the literal's actual color as a
     truecolor background (fg auto-picked for contrast)."""
     var out = List[Highlight]()
-    if not v.is_array():
+    if not value.is_array():
         return out^
-    for ref e in v.arr_v:
+    for ref e in value.arr_v:
         var ci = e.object_index(String("color"))
         var rni = e.object_index(String("range"))
         if ci < 0 or not e.obj_v[ci].value.is_object() or rni < 0:
@@ -6551,15 +6551,15 @@ def _hierarchy_item_location(item: JsonValue) -> Optional[FileLocation]:
     ))
 
 
-def _parse_hierarchy_result(v: JsonValue) -> List[FileLocation]:
+def _parse_hierarchy_result(value: JsonValue) -> List[FileLocation]:
     """Parse a hierarchy follow-up result into jump locations. Handles
     ``CallHierarchyIncomingCall[]`` (each wraps a ``from`` item),
     ``CallHierarchyOutgoingCall[]`` (each wraps a ``to`` item), and a bare
     item array (``typeHierarchy/supertypes`` / ``subtypes``)."""
     var out = List[FileLocation]()
-    if not v.is_array():
+    if not value.is_array():
         return out^
-    for ref e in v.arr_v:
+    for ref e in value.arr_v:
         if not e.is_object():
             continue
         var item = e.copy()
@@ -6576,14 +6576,14 @@ def _parse_hierarchy_result(v: JsonValue) -> List[FileLocation]:
     return out^
 
 
-def _parse_selection_ranges(v: JsonValue) -> List[TextEditEntry]:
+def _parse_selection_ranges(value: JsonValue) -> List[TextEditEntry]:
     """Parse ``SelectionRange[] | null`` for a single requested position.
     Walks the ``parent`` chain of the first entry, collecting ranges
     innermost→outermost (range carriers). Bounded to 128 levels."""
     var out = List[TextEditEntry]()
-    if not v.is_array() or v.array_len() == 0:
+    if not value.is_array() or value.array_len() == 0:
         return out^
-    _collect_selection_ranges(v.arr_v[0], 0, out)
+    _collect_selection_ranges(value.arr_v[0], 0, out)
     return out^
 
 
@@ -6605,18 +6605,18 @@ def _collect_selection_ranges(
         _collect_selection_ranges(cur.obj_v[pi].value, depth + 1, out)
 
 
-def _parse_signature_help(v: JsonValue) -> String:
+def _parse_signature_help(value: JsonValue) -> String:
     """Render the active signature of a ``SignatureHelp`` result to a
     one-line status string. Returns the signature ``label`` and, when an
     active parameter with a string ``label`` is resolvable, appends
     ``  ▸ <param>``. Empty string for ``null`` / no signatures."""
-    var si = v.object_index(String("signatures"))
-    if si < 0 or not v.obj_v[si].value.is_array():
+    var si = value.object_index(String("signatures"))
+    if si < 0 or not value.obj_v[si].value.is_array():
         return String("")
-    ref sigs = v.obj_v[si].value.arr_v
+    ref sigs = value.obj_v[si].value.arr_v
     if len(sigs) == 0:
         return String("")
-    var active = json_get_int(v, String("activeSignature"), 0)
+    var active = json_get_int(value, String("activeSignature"), 0)
     if active < 0 or active >= len(sigs):
         active = 0
     ref sig = sigs[active]
@@ -6625,7 +6625,7 @@ def _parse_signature_help(v: JsonValue) -> String:
         return String("")
     var label = sig.obj_v[li].value.as_str()
     # Resolve the active parameter's string label if present.
-    var ap = json_get_int(v, String("activeParameter"), -1)
+    var ap = json_get_int(value, String("activeParameter"), -1)
     ap = json_get_int(sig, String("activeParameter"), ap)
     var pi = sig.object_index(String("parameters"))
     if ap >= 0 and pi >= 0 and ap < sig.obj_v[pi].value.array_len():
@@ -6636,15 +6636,15 @@ def _parse_signature_help(v: JsonValue) -> String:
     return label
 
 
-def _parse_document_highlights(v: JsonValue) -> List[TextEditEntry]:
+def _parse_document_highlights(value: JsonValue) -> List[TextEditEntry]:
     """Parse ``DocumentHighlight[] | null`` into range carriers
     (``TextEditEntry`` with empty ``new_text``). Each entry has a
     ``range``; the optional ``kind`` (text/read/write) is ignored — we
     paint all occurrences the same."""
     var out = List[TextEditEntry]()
-    if not v.is_array():
+    if not value.is_array():
         return out^
-    for ref e in v.arr_v:
+    for ref e in value.arr_v:
         var ri = e.object_index(String("range"))
         if ri < 0:
             continue
@@ -6655,7 +6655,7 @@ def _parse_document_highlights(v: JsonValue) -> List[TextEditEntry]:
     return out^
 
 
-def _parse_text_edits(v: JsonValue) -> List[TextEditEntry]:
+def _parse_text_edits(value: JsonValue) -> List[TextEditEntry]:
     """Parse a ``(TextEdit | AnnotatedTextEdit | SnippetTextEdit)[] | null``
     into ``TextEditEntry`` rows, skipping malformed entries. The formatting
     response shape, and shared by the ``changes`` map and
@@ -6666,9 +6666,9 @@ def _parse_text_edits(v: JsonValue) -> List[TextEditEntry]:
     ``newText`` and is skipped — inserting its raw ``$1`` placeholders as
     literal text would be worse than not applying it."""
     var out = List[TextEditEntry]()
-    if not v.is_array():
+    if not value.is_array():
         return out^
-    for ref te in v.arr_v:
+    for ref te in value.arr_v:
         var ni = te.object_index(String("newText"))
         var ri = te.object_index(String("range"))
         if ni < 0 or not te.obj_v[ni].value.is_string() or ri < 0:

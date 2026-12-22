@@ -372,11 +372,11 @@ def test_lsp_parse_diagnostics_array_minimum_fields() raises:
     """A publishDiagnostics ``diagnostics`` array with only the spec-
     required fields (range only) must still parse. Severity defaults
     to Info per the spec; message/source come back empty."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "[{\"range\":{\"start\":{\"line\":3,\"character\":2},"
         + "\"end\":{\"line\":3,\"character\":7}}}]"
     ))
-    var diags = _parse_diagnostics_array(v)
+    var diags = _parse_diagnostics_array(value)
     assert_equal(len(diags), 1)
     assert_equal(diags[0].start_row, 3)
     assert_equal(diags[0].start_col, 2)
@@ -389,7 +389,7 @@ def test_lsp_parse_diagnostics_array_minimum_fields() raises:
 
 def test_lsp_parse_diagnostics_array_full_fields() raises:
     """All four severities + message + source round-trip exactly."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "["
         + "{\"range\":{\"start\":{\"line\":1,\"character\":0},"
         + "\"end\":{\"line\":1,\"character\":5}},"
@@ -405,7 +405,7 @@ def test_lsp_parse_diagnostics_array_full_fields() raises:
         + "\"severity\":4,\"message\":\"hint\"}"
         + "]"
     ))
-    var diags = _parse_diagnostics_array(v)
+    var diags = _parse_diagnostics_array(value)
     assert_equal(len(diags), 4)
     assert_equal(diags[0].severity, DIAG_SEVERITY_ERROR)
     assert_equal(diags[0].message, String("undefined name"))
@@ -423,7 +423,7 @@ def test_lsp_parse_diagnostics_preserves_code_field() raises:
     Without it, ty / ruff / pyright return ``result: null`` instead of
     the matching quickfix. Both string and integer codes are accepted
     (the LSP spec allows either)."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "["
         + "{\"range\":{\"start\":{\"line\":0,\"character\":4},"
         + "\"end\":{\"line\":0,\"character\":13}},"
@@ -434,7 +434,7 @@ def test_lsp_parse_diagnostics_preserves_code_field() raises:
         + "\"severity\":2,\"code\":42,\"message\":\"warn\"}"
         + "]"
     ))
-    var diags = _parse_diagnostics_array(v)
+    var diags = _parse_diagnostics_array(value)
     assert_equal(len(diags), 2)
     assert_equal(diags[0].code, String("unresolved-reference"))
     # Integer codes are coerced to their decimal string form.
@@ -446,7 +446,7 @@ def test_lsp_parse_code_action_result_quickfix_with_workspace_edit() raises:
     ``WorkspaceEdit.changes`` map. Verifies title / kind / isPreferred
     survive parsing and the file-edit group flattens correctly with the
     insertion range + ``newText`` preserved."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "["
         + "{\"title\":\"import typing.Any\",\"kind\":\"quickfix\","
         + "\"isPreferred\":true,"
@@ -458,7 +458,7 @@ def test_lsp_parse_code_action_result_quickfix_with_workspace_edit() raises:
         + "]}}}"
         + "]"
     ))
-    var actions = _parse_code_action_result(v)
+    var actions = _parse_code_action_result(value)
     assert_equal(len(actions), 1)
     assert_equal(actions[0].title, String("import typing.Any"))
     assert_equal(actions[0].kind, String("quickfix"))
@@ -478,7 +478,7 @@ def test_lsp_parse_code_action_result_keeps_command_only_actions() raises:
     """Entries without a ``title`` aren't valid CodeActions and are
     dropped; a ``Command``-only entry (no inline ``edit``) is kept, with
     its command."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "["
         + "{\"command\":\"server.fix\",\"arguments\":[1]},"
         + "{\"title\":\"Run code fix\",\"command\":\"server.fix\"},"
@@ -491,7 +491,7 @@ def test_lsp_parse_code_action_result_keeps_command_only_actions() raises:
         + "]}}}"
         + "]"
     ))
-    var actions = _parse_code_action_result(v)
+    var actions = _parse_code_action_result(value)
     # The bare command (no title) is dropped; the command-only action
     # (title but no edit) is kept with an empty file_edits list and its
     # command, which the host runs via workspace/executeCommand; the
@@ -520,7 +520,7 @@ def test_lsp_parse_rename_workspace_edit_multi_file() raises:
     ``changes`` map — across multiple files — into per-file edit groups,
     the same shape the code-action path produces, so the host can apply it
     with ``Editor.apply_code_action_edits``."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "{\"changes\":{"
         + "\"file:///tmp/a.py\":["
         + "{\"range\":{\"start\":{\"line\":0,\"character\":4},"
@@ -533,7 +533,7 @@ def test_lsp_parse_rename_workspace_edit_multi_file() raises:
         + "\"end\":{\"line\":5,\"character\":11}},\"newText\":\"baz\"}"
         + "]}}"
     ))
-    var groups = _parse_workspace_edit_file_edits(v)
+    var groups = _parse_workspace_edit_file_edits(value)
     assert_equal(len(groups), 2)
     # Locate each file's group (map order isn't guaranteed).
     var a_index = -1
@@ -582,7 +582,7 @@ def test_lsp_parse_text_edits_and_apply_formats_buffer() raises:
     descending so multiple edits don't shift each other. Models a tiny
     reformat: shrink a two-space run to one space and strip a line's
     two-space indent."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "["
         + "{\"range\":{\"start\":{\"line\":0,\"character\":3},"
         + "\"end\":{\"line\":0,\"character\":5}},\"newText\":\" \"},"
@@ -590,7 +590,7 @@ def test_lsp_parse_text_edits_and_apply_formats_buffer() raises:
         + "\"end\":{\"line\":1,\"character\":2}},\"newText\":\"\"}"
         + "]"
     ))
-    var edits = _parse_text_edits(v)
+    var edits = _parse_text_edits(value)
     assert_equal(len(edits), 2)
     assert_equal(edits[0].start_char, 3)
     assert_equal(edits[0].new_text, String(" "))
@@ -607,7 +607,7 @@ def test_lsp_parse_document_colors() raises:
     """``documentColor`` → swatch highlights: the color literal's range
     recolored with a truecolor bg matching the literal's color. Components
     arrive as 0..1 floats (raw-text) or ints."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "[{\"range\":{\"start\":{\"line\":3,\"character\":10},"
         + "\"end\":{\"line\":3,\"character\":17}},"
         + "\"color\":{\"red\":1,\"green\":0,\"blue\":0,\"alpha\":1}},"
@@ -615,7 +615,7 @@ def test_lsp_parse_document_colors() raises:
         + "\"end\":{\"line\":4,\"character\":9}},"
         + "\"color\":{\"red\":0.0,\"green\":0.5,\"blue\":1.0,\"alpha\":1.0}}]"
     ))
-    var sw = _parse_document_colors(v)
+    var sw = _parse_document_colors(value)
     assert_equal(len(sw), 2)
     assert_equal(sw[0].row, 3)
     assert_equal(sw[0].col_start, 10)
@@ -676,7 +676,7 @@ def test_lsp_parse_selection_ranges_walks_parent_chain() raises:
     """``selectionRange`` returns one entry per position, each a linked
     list via ``parent``; the parser flattens innermost→outermost. It also
     backs smart-select grow when cached on the editor."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "[{\"range\":{\"start\":{\"line\":0,\"character\":4},"
         + "\"end\":{\"line\":0,\"character\":7}},"
         + "\"parent\":{\"range\":{\"start\":{\"line\":0,\"character\":0},"
@@ -684,7 +684,7 @@ def test_lsp_parse_selection_ranges_walks_parent_chain() raises:
         + "\"parent\":{\"range\":{\"start\":{\"line\":0,\"character\":0},"
         + "\"end\":{\"line\":3,\"character\":1}}}}}]"
     ))
-    var ranges = _parse_selection_ranges(v)
+    var ranges = _parse_selection_ranges(value)
     assert_equal(len(ranges), 3)
     assert_equal(ranges[0].start_char, 4)
     assert_equal(ranges[0].end_char, 7)
@@ -704,14 +704,14 @@ def test_lsp_parse_selection_ranges_walks_parent_chain() raises:
 def test_lsp_parse_inlay_hints() raises:
     """``inlayHint`` entries carry a ``position`` + ``label`` (string or
     label-part array); the parser flattens to (row, text) carriers."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "["
         + "{\"position\":{\"line\":2,\"character\":7},\"label\":\": int\"},"
         + "{\"position\":{\"line\":5,\"character\":0},\"label\":["
         + "{\"value\":\"name\"},{\"value\":\": \"},{\"value\":\"str\"}]}"
         + "]"
     ))
-    var hints = _parse_inlay_hints(v)
+    var hints = _parse_inlay_hints(value)
     assert_equal(len(hints), 2)
     assert_equal(hints[0].start_line, 2)
     assert_equal(hints[0].new_text, String(": int"))
@@ -725,7 +725,7 @@ def test_lsp_parse_inlay_hints() raises:
 def test_lsp_parse_code_lens() raises:
     """``codeLens`` keeps only lenses with a resolved ``command.title``;
     unresolved (command-less) lenses are skipped."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "["
         + "{\"range\":{\"start\":{\"line\":0,\"character\":0},"
         + "\"end\":{\"line\":0,\"character\":0}},"
@@ -734,7 +734,7 @@ def test_lsp_parse_code_lens() raises:
         + "\"end\":{\"line\":4,\"character\":0}}}"
         + "]"
     ))
-    var lenses = _parse_code_lens(v)
+    var lenses = _parse_code_lens(value)
     assert_equal(len(lenses), 1)
     assert_equal(lenses[0].start_line, 0)
     assert_true(String("3 references") in lenses[0].new_text)
@@ -746,14 +746,14 @@ def test_lsp_parse_code_lens() raises:
 def test_lsp_parse_signature_help() raises:
     """``signatureHelp`` renders the active signature's label, marking the
     active parameter when its label is a string. ``null`` / empty → ""."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "{\"signatures\":["
         + "{\"label\":\"foo(a: int, b: str)\",\"parameters\":["
         + "{\"label\":\"a: int\"},{\"label\":\"b: str\"}]},"
         + "{\"label\":\"bar()\"}"
         + "],\"activeSignature\":0,\"activeParameter\":1}"
     ))
-    var s = _parse_signature_help(v)
+    var s = _parse_signature_help(value)
     assert_true((String("foo(a: int, b: str)") in s))
     assert_true(String("b: str") in s)
     # Second signature, no params → just the label.
@@ -772,7 +772,7 @@ def test_lsp_parse_signature_help() raises:
 def test_lsp_parse_document_highlights() raises:
     """``documentHighlight`` returns ``{range, kind?}[]``; the parser keeps
     the ranges (as carriers) and ignores ``kind``. ``null`` → empty."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "["
         + "{\"range\":{\"start\":{\"line\":0,\"character\":4},"
         + "\"end\":{\"line\":0,\"character\":7}},\"kind\":1},"
@@ -780,7 +780,7 @@ def test_lsp_parse_document_highlights() raises:
         + "\"end\":{\"line\":3,\"character\":3}},\"kind\":2}"
         + "]"
     ))
-    var occ = _parse_document_highlights(v)
+    var occ = _parse_document_highlights(value)
     assert_equal(len(occ), 2)
     assert_equal(occ[0].start_line, 0)
     assert_equal(occ[0].start_char, 4)
@@ -1232,7 +1232,7 @@ def test_lsp_color_unit_text() raises:
 def test_lsp_parse_inline_value_exprs() raises:
     """The variable-lookup / evaluable inline-value variants become
     (row, expr) carriers for DAP evaluation; text variants are skipped."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "[{\"range\":{\"start\":{\"line\":4,\"character\":2},"
         + "\"end\":{\"line\":4,\"character\":6}},\"text\":\"x = 41\"},"
         + "{\"range\":{\"start\":{\"line\":5,\"character\":0},"
@@ -1240,7 +1240,7 @@ def test_lsp_parse_inline_value_exprs() raises:
         + "{\"range\":{\"start\":{\"line\":6,\"character\":0},"
         + "\"end\":{\"line\":6,\"character\":4}},\"expression\":\"a+b\"}]"
     ))
-    var ex = _parse_inline_value_exprs(v)
+    var ex = _parse_inline_value_exprs(value)
     assert_equal(len(ex), 2)        # text variant skipped
     assert_equal(ex[0].start_line, 5)
     assert_equal(ex[0].new_text, String("y"))
@@ -1251,12 +1251,12 @@ def test_lsp_parse_inline_value_exprs() raises:
 def test_lsp_parse_folding_ranges() raises:
     """FoldingRange[] parse into start..end range carriers; single-line
     (endLine <= startLine) regions are dropped."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "[{\"startLine\":2,\"endLine\":8,\"kind\":\"region\"},"
         + "{\"startLine\":10,\"endLine\":10},"
         + "{\"startLine\":12,\"endLine\":15}]"
     ))
-    var fr = _parse_folding_ranges(v)
+    var fr = _parse_folding_ranges(value)
     assert_equal(len(fr), 2)
     assert_equal(fr[0].start_line, 2)
     assert_equal(fr[0].end_line, 8)
@@ -1267,13 +1267,13 @@ def test_lsp_parse_folding_ranges() raises:
 def test_lsp_parse_inline_values() raises:
     """InlineValueText entries become (row, text) carriers; the lookup /
     evaluable variants (no ``text`` field) are skipped."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "[{\"range\":{\"start\":{\"line\":4,\"character\":2},"
         + "\"end\":{\"line\":4,\"character\":6}},\"text\":\"x = 41\"},"
         + "{\"range\":{\"start\":{\"line\":5,\"character\":0},"
         + "\"end\":{\"line\":5,\"character\":3}},\"variableName\":\"y\"}]"
     ))
-    var iv = _parse_inline_values(v)
+    var iv = _parse_inline_values(value)
     assert_equal(len(iv), 1)
     assert_equal(iv[0].start_line, 4)
     assert_equal(iv[0].new_text, String("x = 41"))
@@ -1282,13 +1282,13 @@ def test_lsp_parse_inline_values() raises:
 
 def test_lsp_parse_linked_ranges() raises:
     """LinkedEditingRanges parse into range carriers (one per range)."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "{\"ranges\":[{\"start\":{\"line\":1,\"character\":1},"
         + "\"end\":{\"line\":1,\"character\":4}},"
         + "{\"start\":{\"line\":3,\"character\":2},"
         + "\"end\":{\"line\":3,\"character\":5}}],\"wordPattern\":\"x\"}"
     ))
-    var r = _parse_linked_ranges(v)
+    var r = _parse_linked_ranges(value)
     assert_equal(len(r), 2)
     assert_equal(r[0].start_line, 1)
     assert_equal(r[0].start_char, 1)
@@ -1321,25 +1321,25 @@ def test_lsp_parse_inline_completion() raises:
 
 def test_lsp_parse_monikers() raises:
     """Moniker[] joins into a scheme:identifier status string."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "[{\"scheme\":\"tsc\",\"identifier\":\"lib/foo\",\"unique\":\"scheme\"},"
         + "{\"identifier\":\"bare\"}]"
     ))
-    assert_equal(_parse_monikers(v), String("tsc:lib/foo, bare"))
+    assert_equal(_parse_monikers(value), String("tsc:lib/foo, bare"))
     assert_equal(_parse_monikers(parse_json(String("null"))), String(""))
 
 
 def test_lsp_parse_document_links() raises:
     """DocumentLink[] with inline targets become range carriers
     (new_text = target); targetless links are skipped."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "[{\"range\":{\"start\":{\"line\":1,\"character\":4},"
         + "\"end\":{\"line\":1,\"character\":20}},"
         + "\"target\":\"https://example.com\"},"
         + "{\"range\":{\"start\":{\"line\":2,\"character\":0},"
         + "\"end\":{\"line\":2,\"character\":5}}}]"
     ))
-    var links = _parse_document_links(v)
+    var links = _parse_document_links(value)
     assert_equal(len(links), 1)
     assert_equal(links[0].start_line, 1)
     assert_equal(links[0].start_char, 4)
@@ -1449,14 +1449,14 @@ def test_lsp_parse_workspace_edit_document_changes_form() raises:
     """The ``documentChanges`` array form parses to the same per-file groups
     as the ``changes`` map, with the URI read from the nested
     ``textDocument``."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "{\"documentChanges\":[{\"textDocument\":"
         + "{\"uri\":\"file:///a.py\",\"version\":3},"
         + "\"edits\":[{\"range\":{\"start\":{\"line\":1,"
         + "\"character\":0},\"end\":{\"line\":1,\"character\":4}},"
         + "\"newText\":\"spam\"}]}]}"
     ))
-    var parsed = _parse_workspace_edit(v)
+    var parsed = _parse_workspace_edit(value)
     assert_equal(parsed.unsupported_ops, 0)
     assert_equal(len(parsed.file_edits), 1)
     assert_equal(parsed.file_edits[0].uri, String("file:///a.py"))
@@ -1471,7 +1471,7 @@ def test_lsp_parse_workspace_edit_refuses_resource_operations() raises:
     Half-applying is the failure mode this prevents: a rename plus its
     reference rewrites is one atomic refactor, and applying only the text
     edits leaves the project pointing at a file that was supposed to move."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "{\"documentChanges\":[{\"textDocument\":"
         + "{\"uri\":\"file:///a.py\",\"version\":1},"
         + "\"edits\":[{\"range\":{\"start\":{\"line\":0,"
@@ -1480,7 +1480,7 @@ def test_lsp_parse_workspace_edit_refuses_resource_operations() raises:
         + "{\"kind\":\"rename\",\"oldUri\":\"file:///a.py\","
         + "\"newUri\":\"file:///b.py\"}]}"
     ))
-    var parsed = _parse_workspace_edit(v)
+    var parsed = _parse_workspace_edit(value)
     assert_equal(parsed.unsupported_ops, 1)
     assert_equal(len(parsed.file_edits), 0)
 
@@ -1490,7 +1490,7 @@ def test_lsp_parse_workspace_edit_prefers_document_changes() raises:
     wins. Servers do send both for backwards compatibility, and taking the
     ``changes`` map would silently drop the versioning the newer form
     carries."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "{\"changes\":{\"file:///old.py\":[{\"range\":{\"start\":"
         + "{\"line\":0,\"character\":0},\"end\":{\"line\":0,"
         + "\"character\":1}},\"newText\":\"legacy\"}]},"
@@ -1499,7 +1499,7 @@ def test_lsp_parse_workspace_edit_prefers_document_changes() raises:
         + "{\"start\":{\"line\":0,\"character\":0},\"end\":"
         + "{\"line\":0,\"character\":1}},\"newText\":\"modern\"}]}]}"
     ))
-    var parsed = _parse_workspace_edit(v)
+    var parsed = _parse_workspace_edit(value)
     assert_equal(len(parsed.file_edits), 1)
     assert_equal(parsed.file_edits[0].uri, String("file:///new.py"))
     assert_equal(parsed.file_edits[0].edits[0].new_text, String("modern"))
@@ -1509,14 +1509,14 @@ def test_lsp_parse_text_edits_skips_snippet_edits() raises:
     """A ``SnippetTextEdit`` carries ``snippet`` instead of ``newText`` and
     is skipped: inserting its raw ``$1`` placeholders as literal text would
     be worse than not applying the edit."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "[{\"range\":{\"start\":{\"line\":0,\"character\":0},"
         + "\"end\":{\"line\":0,\"character\":1}},\"newText\":\"ok\"},"
         + "{\"range\":{\"start\":{\"line\":1,\"character\":0},"
         + "\"end\":{\"line\":1,\"character\":1}},"
         + "\"snippet\":{\"value\":\"$1\"}}]"
     ))
-    var edits = _parse_text_edits(v)
+    var edits = _parse_text_edits(value)
     assert_equal(len(edits), 1)
     assert_equal(edits[0].new_text, String("ok"))
 
@@ -1528,13 +1528,13 @@ def test_lsp_parse_completion_result_array_shape() raises:
     label when no explicit ``insertText`` / ``textEdit`` is given.
     With no ``sortText`` on either entry the items sort by label,
     so ``bar`` lands first even though it was second on the wire."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "["
         + "{\"label\":\"foo\",\"kind\":3,\"detail\":\"() -> int\"},"
         + "{\"label\":\"bar\",\"kind\":6,\"insertText\":\"bar_\"}"
         + "]"
     ))
-    var items = _parse_completion_result(v)
+    var items = _parse_completion_result(value)
     assert_equal(len(items), 2)
     assert_equal(items[0].label, String("bar"))
     assert_equal(items[0].insert_text, String("bar_"))
@@ -1548,12 +1548,12 @@ def test_lsp_parse_completion_result_array_shape() raises:
 def test_lsp_parse_completion_result_list_shape() raises:
     """The CompletionList shape ``{isIncomplete,items:[...]}`` parses
     the same as a bare array. Servers like pyright return this form."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "{\"isIncomplete\":false,\"items\":["
         + "{\"label\":\"x\",\"kind\":6}"
         + "]}"
     ))
-    var items = _parse_completion_result(v)
+    var items = _parse_completion_result(value)
     assert_equal(len(items), 1)
     assert_equal(items[0].label, String("x"))
 
@@ -1565,14 +1565,14 @@ def test_lsp_parse_completion_result_honors_sort_text() raises:
     even though it would otherwise sort last. An entry with no
     ``sortText`` falls back to its label, so ``mmm`` lands last in the
     natural lexicographic slot (``m`` > digits in ASCII)."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "["
         + "{\"label\":\"aaa\",\"sortText\":\"2-aaa\"},"
         + "{\"label\":\"mmm\"},"
         + "{\"label\":\"zzz\",\"sortText\":\"0-zzz\"}"
         + "]"
     ))
-    var items = _parse_completion_result(v)
+    var items = _parse_completion_result(value)
     assert_equal(len(items), 3)
     assert_equal(items[0].label, String("zzz"))
     assert_equal(items[0].sort_text, String("0-zzz"))
@@ -1587,12 +1587,12 @@ def test_lsp_parse_completion_result_snippet_falls_back_to_label() raises:
     placeholders we don't render. Drop the snippet body and use the
     label as the inserted text — otherwise ``${1:arg}`` markers would
     land in the buffer verbatim."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "[{\"label\":\"print\",\"kind\":3,"
         + "\"insertText\":\"print(${1:value})\","
         + "\"insertTextFormat\":2}]"
     ))
-    var items = _parse_completion_result(v)
+    var items = _parse_completion_result(value)
     assert_equal(len(items), 1)
     assert_equal(items[0].label, String("print"))
     assert_equal(items[0].insert_text, String("print"))
@@ -1601,20 +1601,20 @@ def test_lsp_parse_completion_result_snippet_falls_back_to_label() raises:
 def test_lsp_parse_hover_result_string_contents() raises:
     """The legacy plain-string form (``{contents: "..."}``) parses to
     the string verbatim."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "{\"contents\":\"int — a built-in scalar\"}"
     ))
-    var text = _parse_hover_result(v)
+    var text = _parse_hover_result(value)
     assert_equal(text, String("int — a built-in scalar"))
 
 
 def test_lsp_parse_hover_result_markup_content() raises:
     """``MarkupContent`` (``{kind, value}``) — the modern shape pyright /
     ty / rust-analyzer use — returns the ``value`` field."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "{\"contents\":{\"kind\":\"markdown\",\"value\":\"```py\\nfoo: int\\n```\"}}"
     ))
-    var text = _parse_hover_result(v)
+    var text = _parse_hover_result(value)
     assert_equal(text, String("```py\nfoo: int\n```"))
 
 
@@ -1622,13 +1622,13 @@ def test_lsp_parse_hover_result_array_joins_with_newlines() raises:
     """``MarkedString[]`` joins each entry with a newline so a hover
     answer split across several blocks reads as one popup body. Mix of
     plain string and ``{language, value}`` is allowed by the spec."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "{\"contents\":["
         + "{\"language\":\"python\",\"value\":\"def foo() -> int\"},"
         + "\"Return the answer.\""
         + "]}"
     ))
-    var text = _parse_hover_result(v)
+    var text = _parse_hover_result(value)
     assert_equal(text, String("def foo() -> int\nReturn the answer."))
 
 
@@ -1647,14 +1647,14 @@ def test_lsp_parse_references_result_list_of_locations() raises:
     null). Each entry has uri+range; parse one ``FileLocation``
     per entry, anchored at the range start. Malformed entries (missing
     uri or range) are skipped, not crashed on."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "["
         + "{\"uri\":\"file:///a.py\",\"range\":{\"start\":{\"line\":3,\"character\":4},\"end\":{\"line\":3,\"character\":7}}},"
         + "{\"uri\":\"file:///b.py\",\"range\":{\"start\":{\"line\":10,\"character\":0},\"end\":{\"line\":10,\"character\":3}}},"
         + "{\"uri\":\"file:///c.py\"}"  # missing range — dropped
         + "]"
     ))
-    var refs = _parse_references_result(v)
+    var refs = _parse_references_result(value)
     assert_equal(len(refs), 2)
     assert_equal(refs[0].path, String("/a.py"))
     assert_equal(refs[0].line, 3)
@@ -1678,7 +1678,7 @@ def test_lsp_parse_completion_result_extracts_additional_text_edits() raises:
     ``TextEditEntry``. Auto-import responses (the canonical user)
     look like this — primary insert is the bare name, plus one
     aux edit at line 0 col 0 inserting ``import foo\\n``."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "[{\"label\":\"foo\",\"kind\":3,"
         + "\"insertText\":\"foo\","
         + "\"additionalTextEdits\":["
@@ -1687,7 +1687,7 @@ def test_lsp_parse_completion_result_extracts_additional_text_edits() raises:
         + "\"end\":{\"line\":0,\"character\":0}}}"
         + "]}]"
     ))
-    var items = _parse_completion_result(v)
+    var items = _parse_completion_result(value)
     assert_equal(len(items), 1)
     assert_equal(items[0].insert_text, String("foo"))
     assert_equal(len(items[0].additional_text_edits), 1)
@@ -1704,11 +1704,11 @@ def test_lsp_parse_completion_result_captures_data_for_resolve() raises:
     arrives with empty aux edits, ``resolved == False``, and its opaque
     ``data`` payload preserved as raw JSON so it can be echoed back in
     ``completionItem/resolve``."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "[{\"label\":\"foo\",\"kind\":3,"
         + "\"data\":{\"import\":\"bar\",\"id\":7}}]"
     ))
-    var items = _parse_completion_result(v)
+    var items = _parse_completion_result(value)
     assert_equal(len(items), 1)
     assert_equal(len(items[0].additional_text_edits), 0)
     assert_false(items[0].resolved)
@@ -1745,7 +1745,7 @@ def test_lsp_parse_completion_result_extracts_text_edit_range() raises:
     """A ``textEdit`` with a ``range`` populates ``has_range`` plus
     the start/end coords so the editor can replace exactly what the
     server intended, even across non-word punctuation."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "[{\"label\":\"reviews/reviews__tags.html\","
         + "\"kind\":17,"
         + "\"textEdit\":{"
@@ -1753,7 +1753,7 @@ def test_lsp_parse_completion_result_extracts_text_edit_range() raises:
         + "\"end\":{\"line\":3,\"character\":22}},"
         + "\"newText\":\"reviews/reviews__tags.html\"}}]"
     ))
-    var items = _parse_completion_result(v)
+    var items = _parse_completion_result(value)
     assert_equal(len(items), 1)
     assert_equal(
         items[0].insert_text, String("reviews/reviews__tags.html"),
@@ -1769,7 +1769,7 @@ def test_lsp_parse_completion_result_extracts_insert_replace_edit() raises:
     """``InsertReplaceEdit`` uses ``replace`` (not ``insert``) so
     accepting the completion overwrites the existing text rather than
     leaving a trailing suffix past the cursor."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "[{\"label\":\"foo\",\"kind\":3,"
         + "\"textEdit\":{"
         + "\"newText\":\"foobar\","
@@ -1778,7 +1778,7 @@ def test_lsp_parse_completion_result_extracts_insert_replace_edit() raises:
         + "\"replace\":{\"start\":{\"line\":1,\"character\":2},"
         + "\"end\":{\"line\":1,\"character\":8}}}}]"
     ))
-    var items = _parse_completion_result(v)
+    var items = _parse_completion_result(value)
     assert_equal(len(items), 1)
     assert_equal(items[0].insert_text, String("foobar"))
     assert_true(items[0].has_range)
@@ -1789,7 +1789,7 @@ def test_lsp_parse_completion_result_extracts_insert_replace_edit() raises:
 def test_lsp_parse_diagnostics_skips_malformed_entries() raises:
     """Entries missing ``range`` are dropped; malformed ones don't
     poison neighbors. The good entries either side must parse."""
-    var v = parse_json(String(
+    var value = parse_json(String(
         "["
         + "{\"range\":{\"start\":{\"line\":0,\"character\":0},"
         + "\"end\":{\"line\":0,\"character\":1}},\"severity\":1,"
@@ -1801,7 +1801,7 @@ def test_lsp_parse_diagnostics_skips_malformed_entries() raises:
         + "\"message\":\"third\"}"
         + "]"
     ))
-    var diags = _parse_diagnostics_array(v)
+    var diags = _parse_diagnostics_array(value)
     assert_equal(len(diags), 2)
     assert_equal(diags[0].message, String("first"))
     assert_equal(diags[1].message, String("third"))
@@ -2394,14 +2394,14 @@ def test_position_remapper_leaves_an_unreadable_files_columns_alone() raises:
     no text to convert against. It used to be read as empty text, which
     clamped every column to 0."""
     var rm = _PositionRemapper(POS_UTF16)
-    var v = parse_json(String(
+    var value = parse_json(String(
         "{\"uri\":\"file:///no/such/dir/x.py\",\"range\":"
         + "{\"start\":{\"line\":3,\"character\":5},"
         + "\"end\":{\"line\":3,\"character\":9}}}"
     ))
     rm.begin_walk()
-    rm.walk(v, String(""), True, List[_OpenDoc]())
-    var rng = v.object_get(String("range")).value().copy()
+    rm.walk(value, String(""), True, List[_OpenDoc]())
+    var rng = value.object_get(String("range")).value().copy()
     var start = rng.object_get(String("start")).value().copy()
     var end = rng.object_get(String("end")).value().copy()
     assert_equal(start.object_get(String("character")).value().as_int(), 5)

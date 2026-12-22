@@ -84,34 +84,34 @@ struct LanguageSpec(Copyable, Movable, ExtensionKeyed):
         self.comment_token = comment_token^
 
 
-def _candidate_from_json(v: JsonValue) -> ServerCandidate:
-    if not v.is_object():
+def _candidate_from_json(value: JsonValue) -> ServerCandidate:
+    if not value.is_object():
         return ServerCandidate(List[String]())
-    return ServerCandidate(json_get_string_array(v, String("argv")))
+    return ServerCandidate(json_get_string_array(value, String("argv")))
 
 
-def _spec_from_json(v: JsonValue) -> Optional[LanguageSpec]:
+def _spec_from_json(value: JsonValue) -> Optional[LanguageSpec]:
     """Translate one JSON catalog entry into a LanguageSpec. Returns
     None when required fields are missing — corrupt entries are skipped
     rather than aborting the whole load."""
-    if not v.is_object():
+    if not value.is_object():
         return Optional[LanguageSpec]()
 
-    var language_id = json_get_string(v, String("language_id"))
+    var language_id = json_get_string(value, String("language_id"))
     if len(language_id.as_bytes()) == 0:
         return Optional[LanguageSpec]()
 
-    var file_types = json_get_string_array(v, String("file_types"))
+    var file_types = json_get_string_array(value, String("file_types"))
 
     var candidates = List[ServerCandidate]()
-    var cands_v = v.object_get(String("candidates"))
+    var cands_v = value.object_get(String("candidates"))
     if cands_v and cands_v.value().is_array():
         var arr = cands_v.value().copy()
         for ref element in arr.arr_v:
             candidates.append(_candidate_from_json(element))
 
-    var install_hint = json_get_string(v, String("install_hint"))
-    var comment_token = json_get_string(v, String("comment_token"))
+    var install_hint = json_get_string(value, String("install_hint"))
+    var comment_token = json_get_string(value, String("comment_token"))
 
     return Optional[LanguageSpec](LanguageSpec(
         language_id^, file_types^, candidates^, install_hint^, comment_token^,
