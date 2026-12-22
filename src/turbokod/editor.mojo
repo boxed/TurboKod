@@ -2295,9 +2295,9 @@ struct Editor(Copyable, Movable):
         wrap/tokenize analysis, no line copies) and early-exits the moment
         either threshold is crossed, so a minified file bails on its first
         long line."""
-        var n = self.buffer.line_count()
+        var line_count = self.buffer.line_count()
         var total = 0
-        for row in range(n):
+        for row in range(line_count):
             var length = self.buffer.line_length(row)
             if length > _BIG_BUFFER_LINE_BYTES:
                 self._big_buffer = True
@@ -2525,8 +2525,8 @@ struct Editor(Copyable, Movable):
         # Enclosing collectable Test classes: parallel (indent, name).
         var stk_indent = List[Int]()
         var stk_name = List[String]()
-        var n = self.buffer.line_count()
-        for row in range(n):
+        var line_count = self.buffer.line_count()
+        for row in range(line_count):
             var line = self.buffer.line(row)
             var indent = leading_indent_bytes(line)
             if indent >= len(line.as_bytes()):
@@ -2781,16 +2781,16 @@ struct Editor(Copyable, Movable):
         """Step ``row`` off any collapsed region in the given direction to
         the nearest visible row (clamped to the buffer)."""
         var r = row
-        var n = self.buffer.line_count()
-        while r >= 0 and r < n and self._is_row_hidden(r):
+        var line_count = self.buffer.line_count()
+        while r >= 0 and r < line_count and self._is_row_hidden(r):
             if going_down:
                 r += 1
             else:
                 r -= 1
         if r < 0:
             r = 0
-        if r >= n:
-            r = n - 1
+        if r >= line_count:
+            r = line_count - 1
         return r
 
     def toggle_fold_at(mut self, row: Int):
@@ -4289,13 +4289,13 @@ struct Editor(Copyable, Movable):
         change a few lines: applied as is, that takes every bookmark along,
         and the caret off its line."""
         var out = List[TextEditEntry]()
-        var n = self.buffer.line_count()
+        var line_count = self.buffer.line_count()
         var start_line = e.start_line
         var start_char = e.start_char
         var end_line = e.end_line
         var end_char = e.end_char
-        if end_line >= n:
-            end_line = n - 1
+        if end_line >= line_count:
+            end_line = line_count - 1
             end_char = self.buffer.line_length(end_line)
         if start_line < 0 or start_line > end_line or start_char < 0 or end_char < 0 \
                 or start_char > self.buffer.line_length(start_line) \
@@ -4842,16 +4842,16 @@ struct Editor(Copyable, Movable):
         thread because the LSP completion path calls this on every
         keystroke.
         """
-        var n = self.buffer.line_count()
-        if n == 0:
+        var line_count = self.buffer.line_count()
+        if line_count == 0:
             return String("")
         # Sized up front: grown by doubling, the buffer left as much again
         # behind in outgrown blocks on every snapshot of a large file.
-        var total = n
-        for row in range(n):
+        var total = line_count
+        for row in range(line_count):
             total += len(self.buffer.line(row).as_bytes())
         var buf = List[UInt8](capacity=total)
-        for row in range(n):
+        for row in range(line_count):
             if row > 0:
                 buf.append(UInt8(0x0A))
             append_string_bytes(buf, self.buffer.line(row))
@@ -4904,18 +4904,18 @@ struct Editor(Copyable, Movable):
         if ifn < 0:
             ifn = self.default_insert_final_newline
         var sep = self.editorconfig.line_separator()
-        var n = self.buffer.line_count()
+        var line_count = self.buffer.line_count()
         # ``has_trailing_newline``: by buffer convention, a file that ends
         # in ``\n`` produces a final empty line. Use that as the test.
-        var has_trailing_newline = n > 0 \
-            and len(self.buffer.line(n - 1).as_bytes()) == 0
-        var emit_count = n
+        var has_trailing_newline = line_count > 0 \
+            and len(self.buffer.line(line_count - 1).as_bytes()) == 0
+        var emit_count = line_count
         if ifn == 1 and not has_trailing_newline:
             # Pretend there's an extra empty line at the end.
-            emit_count = n + 1
+            emit_count = line_count + 1
         elif ifn == 0 and has_trailing_newline:
             # Drop the trailing empty line.
-            emit_count = n - 1
+            emit_count = line_count - 1
         # Accumulate into a byte buffer (same O(N) reason as
         # ``text_snapshot``): ``out = out + line`` reallocates the whole
         # payload per line, which is O(N²) on a large file at save time.
@@ -4923,12 +4923,12 @@ struct Editor(Copyable, Movable):
         # reason as in ``text_snapshot``.
         var total = 0
         var sep_n = len(sep.as_bytes())
-        for row in range(n):
+        for row in range(line_count):
             total += len(self.buffer.line(row).as_bytes()) + sep_n
         var buf = List[UInt8](capacity=total + sep_n)
         for row in range(emit_count):
             var line: String
-            if row < n:
+            if row < line_count:
                 line = self.buffer.line(row)
             else:
                 line = String("")
@@ -5400,9 +5400,9 @@ struct Editor(Copyable, Movable):
         bookmarks, or zero when there are none."""
         if not self.line_numbers:
             return 1 if self.buffer.mark_count > 0 else 0
-        var n = self.buffer.line_count()
+        var line_count = self.buffer.line_count()
         var digits = 1
-        var v = n
+        var v = line_count
         while v >= 10:
             v //= 10
             digits += 1
@@ -8644,9 +8644,9 @@ struct Editor(Copyable, Movable):
             ):
                 return (block_start_row, 0, block_end_row, block_end_col)
         # 8) Whole file.
-        var n = self.buffer.line_count()
-        if n > 0:
-            var last = n - 1
+        var line_count = self.buffer.line_count()
+        if line_count > 0:
+            var last = line_count - 1
             var last_len = self.buffer.line_length(last)
             if _smart_strictly_inside(
                 start_row, start_col, end_row, end_col, 0, 0, last, last_len,
@@ -8779,8 +8779,8 @@ struct Editor(Copyable, Movable):
         introducer line above the current block enters the selection).
         Returns ``None`` only when nothing larger remains.
         """
-        var n = self.buffer.line_count()
-        if n == 0:
+        var line_count = self.buffer.line_count()
+        if line_count == 0:
             return Optional[Tuple[Int, Int]]()
         var min_indent = -1
         for r in range(start_row, end_row + 1):
@@ -9842,14 +9842,14 @@ struct Editor(Copyable, Movable):
         wrapping around the file. False when there are no bookmarks."""
         if self.buffer.mark_count == 0:
             return False
-        var n = self.buffer.line_count()
+        var line_count = self.buffer.line_count()
         var cur = self.selections[0].row
-        for step in range(1, n + 1):
+        for step in range(1, line_count + 1):
             var r = cur + step if forward else cur - step
-            if r >= n:
-                r -= n
+            if r >= line_count:
+                r -= line_count
             elif r < 0:
-                r += n
+                r += line_count
             if self.buffer.is_marked(r):
                 self.clear_extra_carets()
                 self.move_to(r, 0, False)
@@ -11055,11 +11055,11 @@ struct Editor(Copyable, Movable):
                 and self.wrap_mode == self._vis_mode \
                 and len(self._vis_prefix) == self.buffer.line_count() + 1:
             return
-        var n = self.buffer.line_count()
-        self._vis_prefix = List[Int32](capacity=n + 1)
+        var line_count = self.buffer.line_count()
+        self._vis_prefix = List[Int32](capacity=line_count + 1)
         self._vis_prefix.append(0)
         var total = 0
-        for row in range(n):
+        for row in range(line_count):
             total += self._line_visual_rows(row, w)
             self._vis_prefix.append(Int32(total))
         self._vis_w = w
@@ -11077,8 +11077,8 @@ struct Editor(Copyable, Movable):
         if content_h < 1:
             content_h = 1
         if not self._is_wrapping():
-            var n = self.buffer.line_count()
-            var mx = Float64(n - content_h)
+            var line_count = self.buffer.line_count()
+            var mx = Float64(line_count - content_h)
             if mx < 0.0:
                 mx = 0.0
             return (Float64(self.scroll_y) + self.scroll_frac, mx)
