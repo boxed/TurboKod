@@ -2168,21 +2168,21 @@ def tk_desktop_history_act(handle: Int, op: Int, index: Int) abi("C"):
 # --- macOS-style UI: file tree ------------------------------------------------
 
 
-def _tree_json(ref t: FileTree, screen: Rect) -> String:
-    var r = t.content_rect(screen)
+def _tree_json(ref tree: FileTree, screen: Rect) -> String:
+    var r = tree.content_rect(screen)
     var object = json_object()
     _put_rect(object, r)
-    object.put(String("root"), json_str(t.root))
-    object.put(String("selected"), json_int(t.selected))
-    object.put(String("focused"), json_bool(t.focused))
+    object.put(String("root"), json_str(tree.root))
+    object.put(String("selected"), json_int(tree.selected))
+    object.put(String("focused"), json_bool(tree.focused))
     var es = json_array()
-    for ref e in t.entries:
+    for ref e in tree.entries:
         var row = json_array()
         row.append(json_str(e.name))
         row.append(json_int(e.depth))
         row.append(json_bool(e.is_dir))
         row.append(json_bool(e.is_expanded))
-        row.append(json_bool(t.is_modified(e.path)))
+        row.append(json_bool(tree.is_modified(e.path)))
         row.append(json_str(e.path))
         es.append(row)
     object.put(String("entries"), es)
@@ -2193,14 +2193,14 @@ def _review_tree_shown(ref desktop: Desktop) -> Bool:
     return desktop.native_review_reviewing() and desktop.review_tree.visible
 
 
-def _tree_stamp(ref t: FileTree, screen: Rect, which: Int) -> Int:
+def _tree_stamp(ref tree: FileTree, screen: Rect, which: Int) -> Int:
     """Folds everything ``_tree_json`` reads into one Int (FNV-1a over
     the fields): the listing's version, selection, focus and rect."""
-    var r = t.content_rect(screen)
+    var r = tree.content_rect(screen)
     var hsh = fnv_int(fnv_start(), which)
-    hsh = fnv_int(hsh, t.entries_version)
-    hsh = fnv_int(hsh, t.selected)
-    hsh = fnv_int(hsh, 1 if t.focused else 0)
+    hsh = fnv_int(hsh, tree.entries_version)
+    hsh = fnv_int(hsh, tree.selected)
+    hsh = fnv_int(hsh, 1 if tree.focused else 0)
     hsh = fnv_int(hsh, r.a.x)
     hsh = fnv_int(hsh, r.a.y)
     hsh = fnv_int(hsh, r.width())

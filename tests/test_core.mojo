@@ -679,32 +679,32 @@ def test_system_menu_pins_to_left_edge() raises:
 
 
 def test_file_tree_expand_collapse() raises:
-    var t = FileTree()
-    t.open(String("."))   # repo root, contains examples/, src/, tests/, ...
-    var initial_count = len(t.entries)
+    var tree = FileTree()
+    tree.open(String("."))   # repo root, contains examples/, src/, tests/, ...
+    var initial_count = len(tree.entries)
     assert_true(initial_count > 0)
     # Find a known directory ("examples") and expand it.
     var examples_index = -1
-    for entry_index in range(len(t.entries)):
-        if t.entries[entry_index].name == String("examples") and t.entries[entry_index].is_dir:
+    for entry_index in range(len(tree.entries)):
+        if tree.entries[entry_index].name == String("examples") and tree.entries[entry_index].is_dir:
             examples_index = entry_index
             break
     assert_true(examples_index >= 0)
-    assert_false(t.entries[examples_index].is_expanded)
-    t._toggle_expand(examples_index)
-    assert_true(t.entries[examples_index].is_expanded)
-    assert_true(len(t.entries) > initial_count)
+    assert_false(tree.entries[examples_index].is_expanded)
+    tree._toggle_expand(examples_index)
+    assert_true(tree.entries[examples_index].is_expanded)
+    assert_true(len(tree.entries) > initial_count)
     # Children of examples/ have depth=1 and live right after the entry.
-    assert_equal(t.entries[examples_index + 1].depth, 1)
+    assert_equal(tree.entries[examples_index + 1].depth, 1)
     # Collapse: list shrinks back to the initial count.
-    t._toggle_expand(examples_index)
-    assert_false(t.entries[examples_index].is_expanded)
-    assert_equal(len(t.entries), initial_count)
+    tree._toggle_expand(examples_index)
+    assert_false(tree.entries[examples_index].is_expanded)
+    assert_equal(len(tree.entries), initial_count)
 
 
 def test_file_tree_hides_git_directory_and_gitignored_entries() raises:
-    var t = FileTree()
-    t.open(String("."))
+    var tree = FileTree()
+    tree.open(String("."))
     # ``.git`` must always be hidden, and ``.gitignore``'d entries
     # (``.pixi``, ``.build``) shouldn't leak through. ``.gitignore``
     # itself *should* be visible.
@@ -712,7 +712,7 @@ def test_file_tree_hides_git_directory_and_gitignored_entries() raises:
     var saw_pixi = False
     var saw_build = False
     var saw_gitignore = False
-    for ref entry in t.entries:
+    for ref entry in tree.entries:
         var n = entry.name
         if n == String(".git"):
             saw_git = True
@@ -732,20 +732,20 @@ def test_file_tree_chevron_click_expands_immediately() raises:
     """A click on a directory's expand/collapse chevron toggles it on the
     first click — it must not take one click to select the row and a
     second to expand."""
-    var t = FileTree()
-    t.open(String("."))
+    var tree = FileTree()
+    tree.open(String("."))
     var screen = Rect(0, 0, 100, 30)
-    var area = t.rect(screen)
+    var area = tree.rect(screen)
     var examples_index = -1
-    for entry_index in range(len(t.entries)):
-        if t.entries[entry_index].name == String("examples") and t.entries[entry_index].is_dir:
+    for entry_index in range(len(tree.entries)):
+        if tree.entries[entry_index].name == String("examples") and tree.entries[entry_index].is_dir:
             examples_index = entry_index
             break
     assert_true(examples_index >= 0)
     # Nothing selected yet — the chevron click must not need a
     # select-first round trip.
-    assert_equal(t.selected, -1)
-    var initial_count = len(t.entries)
+    assert_equal(tree.selected, -1)
+    var initial_count = len(tree.entries)
     # Chevron column for a depth-0 entry is the first content column;
     # rows start at the panel's top edge (no title row).
     var chevron_x = area.a.x + 1
@@ -753,24 +753,24 @@ def test_file_tree_chevron_click_expands_immediately() raises:
     var click = Event.mouse_event(
         Point(chevron_x, row_y), MOUSE_BUTTON_LEFT, True, False,
     )
-    assert_true(t.handle_mouse(click, screen))
-    assert_true(t.entries[examples_index].is_expanded)
-    assert_true(len(t.entries) > initial_count)
-    assert_equal(t.selected, examples_index)
+    assert_true(tree.handle_mouse(click, screen))
+    assert_true(tree.entries[examples_index].is_expanded)
+    assert_true(len(tree.entries) > initial_count)
+    assert_equal(tree.selected, examples_index)
     # Same click again collapses right back — still single-click.
-    assert_true(t.handle_mouse(click, screen))
-    assert_false(t.entries[examples_index].is_expanded)
-    assert_equal(len(t.entries), initial_count)
+    assert_true(tree.handle_mouse(click, screen))
+    assert_false(tree.entries[examples_index].is_expanded)
+    assert_equal(len(tree.entries), initial_count)
     # A click on the *name* (past the chevron) of a non-selected dir
     # still selects without toggling, preserving the two-step open for
     # everything that isn't the chevron.
-    t.selected = -1
+    tree.selected = -1
     var name_click = Event.mouse_event(
         Point(chevron_x + 2, row_y), MOUSE_BUTTON_LEFT, True, False,
     )
-    assert_true(t.handle_mouse(name_click, screen))
-    assert_false(t.entries[examples_index].is_expanded)
-    assert_equal(t.selected, examples_index)
+    assert_true(tree.handle_mouse(name_click, screen))
+    assert_false(tree.entries[examples_index].is_expanded)
+    assert_equal(tree.selected, examples_index)
 
 
 def test_file_tree_starts_at_top_row_when_host_owns_menu() raises:
@@ -778,9 +778,9 @@ def test_file_tree_starts_at_top_row_when_host_owns_menu() raises:
     at row 1. Swift frontend (host-owned menu): the workspace starts at
     row 0 and Desktop.paint syncs the tree up one row so the panel
     doesn't render a blank line above its title."""
-    var t = FileTree()
+    var tree = FileTree()
     var screen = Rect(0, 0, 100, 30)
-    assert_equal(t.rect(screen).a.y, 1)   # terminal default
+    assert_equal(tree.rect(screen).a.y, 1)   # terminal default
     var desktop = Desktop()
     desktop.detect_project_from(String("examples/hello.mojo"))
     desktop._cycle_file_tree()
@@ -798,51 +798,51 @@ def test_file_tree_starts_at_top_row_when_host_owns_menu() raises:
 def test_file_tree_reveal_expands_and_selects() raises:
     """View ▸ Show in file tree: ``reveal`` expands every ancestor of
     the target path and lands the selection on its entry."""
-    var t = FileTree()
-    t.open(String("."))
-    t.reveal(String("./src/turbokod/file_tree.mojo"))
-    assert_true(t.selected >= 0)
-    assert_equal(t.entries[t.selected].name, String("file_tree.mojo"))
-    assert_equal(t.entries[t.selected].depth, 2)
+    var tree = FileTree()
+    tree.open(String("."))
+    tree.reveal(String("./src/turbokod/file_tree.mojo"))
+    assert_true(tree.selected >= 0)
+    assert_equal(tree.entries[tree.selected].name, String("file_tree.mojo"))
+    assert_equal(tree.entries[tree.selected].depth, 2)
     # The ancestors got expanded along the way.
     var src_expanded = False
-    for ref entry in t.entries:
+    for ref entry in tree.entries:
         if entry.name == String("src") and entry.depth == 0:
             src_expanded = entry.is_expanded
     assert_true(src_expanded)
     # A path outside the root is a silent no-op.
-    var before = t.selected
-    t.reveal(String("/nonexistent/elsewhere.txt"))
-    assert_equal(t.selected, before)
+    var before = tree.selected
+    tree.reveal(String("/nonexistent/elsewhere.txt"))
+    assert_equal(tree.selected, before)
 
 
 def test_file_tree_modified_rows_tinted_like_tab_bar() raises:
     """Files with uncommitted changes pick up the tab bar's dirty
     colors: LIGHT_GREEN surface for plain rows, GREEN with WHITE text
     when the row is also the selection."""
-    var t = FileTree()
-    t.open(String("."))
+    var tree = FileTree()
+    tree.open(String("."))
     var screen = Rect(0, 0, 100, 40)
-    var area = t.rect(screen)
+    var area = tree.rect(screen)
     # Flag the first top-level file entry as modified.
     var file_index = -1
-    for entry_index in range(len(t.entries)):
-        if not t.entries[entry_index].is_dir:
+    for entry_index in range(len(tree.entries)):
+        if not tree.entries[entry_index].is_dir:
             file_index = entry_index
             break
     assert_true(file_index >= 0)
     var modified = List[String]()
-    modified.append(t.entries[file_index].path)
-    t.set_modified_paths(modified^)
+    modified.append(tree.entries[file_index].path)
+    tree.set_modified_paths(modified^)
     var canvas = Canvas(screen.width(), screen.height())
-    t.paint(canvas, screen)
+    tree.paint(canvas, screen)
     var row_y = area.a.y + file_index       # scroll is 0, no title row
     var cx = area.a.x + 1                 # first content column (right dock)
     assert_equal(canvas.get(cx, row_y).attr.bg, LIGHT_GREEN)
     assert_equal(canvas.get(cx, row_y).attr.fg, BLACK)
     # Selecting the row flips it to the active-tab dirty colors.
-    t.selected = file_index
-    t.paint(canvas, screen)
+    tree.selected = file_index
+    tree.paint(canvas, screen)
     assert_equal(canvas.get(cx, row_y).attr.bg, GREEN)
     assert_equal(canvas.get(cx, row_y).attr.fg, WHITE)
 
@@ -851,70 +851,70 @@ def test_file_tree_version_tracks_listing_and_modified_set() raises:
     """``entries_version`` (what the native tree's stamp hashes) moves
     when the listing or the modified set changes, and only then — the
     per-frame resync of an unchanged modified set leaves it alone."""
-    var t = FileTree()
-    t.open(String("."))
-    var v0 = t.entries_version
+    var tree = FileTree()
+    tree.open(String("."))
+    var v0 = tree.entries_version
     var file_index = -1
     var dir_index = -1
-    for entry_index in range(len(t.entries)):
-        if t.entries[entry_index].is_dir and dir_index < 0:
+    for entry_index in range(len(tree.entries)):
+        if tree.entries[entry_index].is_dir and dir_index < 0:
             dir_index = entry_index
-        if not t.entries[entry_index].is_dir and file_index < 0:
+        if not tree.entries[entry_index].is_dir and file_index < 0:
             file_index = entry_index
     assert_true(file_index >= 0 and dir_index >= 0)
-    var path = t.entries[file_index].path
+    var path = tree.entries[file_index].path
     var mods = List[String]()
     mods.append(path)
-    t.set_modified_paths(mods.copy())
-    var v1 = t.entries_version
+    tree.set_modified_paths(mods.copy())
+    var v1 = tree.entries_version
     assert_true(v1 != v0)
-    assert_true(t.is_modified(path))
-    t.set_modified_paths(mods.copy())
-    assert_equal(t.entries_version, v1)
-    t.set_modified_paths(List[String]())
-    assert_true(t.entries_version != v1)
-    assert_false(t.is_modified(path))
-    var v2 = t.entries_version
-    t._toggle_expand(dir_index)
-    assert_true(t.entries_version != v2)
+    assert_true(tree.is_modified(path))
+    tree.set_modified_paths(mods.copy())
+    assert_equal(tree.entries_version, v1)
+    tree.set_modified_paths(List[String]())
+    assert_true(tree.entries_version != v1)
+    assert_false(tree.is_modified(path))
+    var v2 = tree.entries_version
+    tree._toggle_expand(dir_index)
+    assert_true(tree.entries_version != v2)
 
 
 def test_file_tree_fixed_listing() raises:
     """``open_fixed`` lists only the given paths and the directories leading
     to them (all expanded, dirs first) without touching the filesystem, and
     tints added files green and removed files red."""
-    var t = FileTree()
+    var tree = FileTree()
     var paths = List[String]()
     paths.append(String("top.txt"))
     paths.append(String("src/a.txt"))
     paths.append(String("src/sub/b.txt"))
-    t.open_fixed(String("/nonexistent_proj"), paths)
-    assert_true(t.visible)
-    assert_equal(len(t.entries), 5)
-    assert_equal(t.entries[0].name, String("src"))
-    assert_true(t.entries[0].is_dir and t.entries[0].is_expanded)
-    assert_equal(t.entries[1].name, String("sub"))
-    assert_equal(t.entries[1].depth, 1)
-    assert_equal(t.entries[2].path, String("/nonexistent_proj/src/sub/b.txt"))
-    assert_equal(t.entries[2].depth, 2)
-    assert_equal(t.entries[3].name, String("a.txt"))
-    assert_equal(t.entries[4].name, String("top.txt"))
+    tree.open_fixed(String("/nonexistent_proj"), paths)
+    assert_true(tree.visible)
+    assert_equal(len(tree.entries), 5)
+    assert_equal(tree.entries[0].name, String("src"))
+    assert_true(tree.entries[0].is_dir and tree.entries[0].is_expanded)
+    assert_equal(tree.entries[1].name, String("sub"))
+    assert_equal(tree.entries[1].depth, 1)
+    assert_equal(tree.entries[2].path, String("/nonexistent_proj/src/sub/b.txt"))
+    assert_equal(tree.entries[2].depth, 2)
+    assert_equal(tree.entries[3].name, String("a.txt"))
+    assert_equal(tree.entries[4].name, String("top.txt"))
     # Collapse + re-expand goes through the fixed listing too.
-    t._toggle_expand(0)
-    assert_equal(len(t.entries), 2)
-    t._toggle_expand(0)
-    assert_equal(len(t.entries), 4)
-    t.added_paths.append(String("/nonexistent_proj/src/a.txt"))
-    t.removed_paths.append(String("/nonexistent_proj/top.txt"))
+    tree._toggle_expand(0)
+    assert_equal(len(tree.entries), 2)
+    tree._toggle_expand(0)
+    assert_equal(len(tree.entries), 4)
+    tree.added_paths.append(String("/nonexistent_proj/src/a.txt"))
+    tree.removed_paths.append(String("/nonexistent_proj/top.txt"))
     var screen = Rect(0, 0, 100, 40)
-    var area = t.rect(screen)
+    var area = tree.rect(screen)
     var canvas = Canvas(screen.width(), screen.height())
-    t.paint(canvas, screen)
+    tree.paint(canvas, screen)
     var cx = area.a.x + 1 + 4             # inside the depth-1 label
     assert_equal(canvas.get(cx, area.a.y + 2).attr.fg, GREEN)   # src/a.txt
     assert_equal(canvas.get(area.a.x + 3, area.a.y + 3).attr.fg, RED)  # top.txt
-    t.close()
-    assert_false(t._fixed)
+    tree.close()
+    assert_false(tree._fixed)
 
 
 def test_write_file_round_trip() raises:
