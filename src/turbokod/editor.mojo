@@ -4041,7 +4041,7 @@ struct Editor(Copyable, Movable):
         # the nudge the cursor would float into the wrong row.
         var hl_low = pre
         var hl_high = pre
-        self._apply_edits_desc(
+        self._apply_edits_description(
             item.additional_text_edits.copy(), hl_low, hl_high,
         )
         self._buffer_edited(hl_low, hl_high)
@@ -4201,7 +4201,7 @@ struct Editor(Copyable, Movable):
                     edits.append(edit)
         return self.apply_text_edits(edits^)
 
-    def _apply_edits_desc(
+    def _apply_edits_description(
         mut self, var edits: List[TextEditEntry], mut hl_low: Int,
         mut hl_high: Int,
     ):
@@ -4270,13 +4270,13 @@ struct Editor(Copyable, Movable):
         # renamed rows below it. Rows an edit adds or removes the buffer
         # reports itself (``TextBuffer.take_edit_span``), and
         # ``flush_highlights`` takes the more cautious of the two, so the
-        # pre-edit ``end_line`` that ``_apply_edits_desc`` tracks is enough.
+        # pre-edit ``end_line`` that ``_apply_edits_description`` tracks is enough.
         var hl_high = -1
         var finer = List[TextEditEntry]()
         for e in edits:
             for f in self._finer_edits(e):
                 finer.append(f)
-        self._apply_edits_desc(finer^, hl_low, hl_high)
+        self._apply_edits_description(finer^, hl_low, hl_high)
         # A caret inside a range taken out stays where it was: back into
         # the buffer with it, merged with any it now sits on
         self._install_carets(self.selections.copy())

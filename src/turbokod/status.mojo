@@ -59,7 +59,7 @@ def _spinner_glyph_now() -> String:
 @fieldwise_init
 struct StatusItem(ImplicitlyCopyable, Movable):
     var key: String
-    var desc: String
+    var description: String
 
 
 @fieldwise_init
@@ -172,8 +172,8 @@ struct StatusBar(Movable):
         self._git_start_x = 0
         self._git_end_x = 0
 
-    def add(mut self, var key: String, var desc: String):
-        self.items.append(StatusItem(key^, desc^))
+    def add(mut self, var key: String, var description: String):
+        self.items.append(StatusItem(key^, description^))
 
     def set_message(
         mut self, var text: String, attr: Attr, clickable: Bool = False,
@@ -237,7 +237,7 @@ struct StatusBar(Movable):
         # Same palette as the menu bar: dark text on light gray, hot keys in red.
         var bg = Attr(BLACK, LIGHT_GRAY)
         var key_attr = Attr(RED, LIGHT_GRAY)
-        var desc_attr = Attr(BLACK, LIGHT_GRAY)
+        var description_attr = Attr(BLACK, LIGHT_GRAY)
         var y = container_bounds.b.y - 1
         # Status bar owns the bottom row only — bind a Painter to that
         # one-row strip so an over-long label can't bleed up into the
@@ -248,10 +248,10 @@ struct StatusBar(Movable):
         var x = 1
         for ref item in self.items:
             var k = item.key
-            var d = item.desc
+            var d = item.description
             _ = painter.put_text(canvas, Point(x, y), k, key_attr)
             x += display_columns(k) + 1
-            _ = painter.put_text(canvas, Point(x, y), d, desc_attr)
+            _ = painter.put_text(canvas, Point(x, y), d, description_attr)
             x += display_columns(d) + 2
         # Project-level git cluster, first thing after the shortcuts:
         # the current branch, then a green dot plus "uncommitted" to tell
@@ -276,7 +276,7 @@ struct StatusBar(Movable):
             _ = painter.put_text(canvas, Point(x, y), String("●"), Attr(GREEN, LIGHT_GRAY))
             x += 2
             var lbl = String("uncommitted")
-            _ = painter.put_text(canvas, Point(x, y), lbl, desc_attr)
+            _ = painter.put_text(canvas, Point(x, y), lbl, description_attr)
             x += display_columns(lbl) + 2
         # Unpushed-commits indicator, just after the dirty dot: an up-arrow
         # plus "N unpushed" flags commits that are committed locally but not
@@ -287,7 +287,7 @@ struct StatusBar(Movable):
             _ = painter.put_text(canvas, Point(x, y), String("↑"), Attr(GREEN, LIGHT_GRAY))
             x += 2
             var ulbl = String(self.git_unpushed) + String(" unpushed")
-            _ = painter.put_text(canvas, Point(x, y), ulbl, desc_attr)
+            _ = painter.put_text(canvas, Point(x, y), ulbl, description_attr)
             x += display_columns(ulbl) + 2
         # End of the cluster (exclusive). The trailing ``+ 2`` gap above is
         # included so the whole painted span — not just the last glyph — is

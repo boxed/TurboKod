@@ -65,8 +65,8 @@ func loadCellFont(size: CGFloat = 16, file: String = BUNDLED_FONT_FILE) -> NSFon
         if FileManager.default.fileExists(atPath: url.path) {
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
             if let descs = CTFontManagerCreateFontDescriptorsFromURL(url as CFURL)
-                as? [CTFontDescriptor], let desc = descs.first {
-                return CTFontCreateWithFontDescriptor(desc, size, nil) as NSFont
+                as? [CTFontDescriptor], let description = descs.first {
+                return CTFontCreateWithFontDescriptor(description, size, nil) as NSFont
             }
         }
     }
