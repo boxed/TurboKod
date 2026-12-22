@@ -37,10 +37,10 @@ comptime _MIN_HEIGHT    = 5
 comptime _MIN_WIDTH     = 24
 
 
-def _lower_ascii(k: UInt32) -> UInt32:
-    if k >= 0x41 and k <= 0x5A:
-        return k + 0x20
-    return k
+def _lower_ascii(key: UInt32) -> UInt32:
+    if key >= 0x41 and key <= 0x5A:
+        return key + 0x20
+    return key
 
 
 struct ConfirmDialog(Movable):
@@ -223,20 +223,20 @@ struct ConfirmDialog(Movable):
             return False
         if event.kind != EVENT_KEY:
             return True
-        var k = event.key
-        if k == KEY_ESC:
+        var key = event.key
+        if key == KEY_ESC:
             self._resolve(CONFIRM_DISMISSED)
             return True
-        if k == KEY_ENTER:
+        if key == KEY_ENTER:
             self._resolve(self._focus.focused)
             return True
-        if k == KEY_TAB or k == KEY_RIGHT:
+        if key == KEY_TAB or key == KEY_RIGHT:
             self._focus.cycle()
             return True
-        if k == KEY_LEFT:
+        if key == KEY_LEFT:
             self._focus.cycle(backward=True)
             return True
-        var lk = _lower_ascii(k)
+        var lk = _lower_ascii(key)
         for key_index in range(len(self._keys)):
             if self._keys[key_index] != 0 and self._keys[key_index] == lk:
                 self._resolve(key_index)

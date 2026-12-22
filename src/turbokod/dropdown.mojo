@@ -279,32 +279,32 @@ struct Dropdown(Copyable, Movable):
         Caller is expected to gate this on focus before invoking."""
         if event.kind != EVENT_KEY:
             return False
-        var k = event.key
+        var key = event.key
         if not self.is_open:
             # Closed: Down / Enter open the popup. Up has no inverse
             # action so we leave it for the dialog's focus walk.
-            if k == KEY_DOWN or k == KEY_ENTER:
+            if key == KEY_DOWN or key == KEY_ENTER:
                 self.open()
                 return True
             return False
         # Open:
-        if k == KEY_ESC:
+        if key == KEY_ESC:
             self.close()
             return True
-        if k == KEY_ENTER:
+        if key == KEY_ENTER:
             self.index = self.highlight
             self.close()
             return True
-        if k == KEY_UP:
+        if key == KEY_UP:
             self._step(-1)
             return True
-        if k == KEY_DOWN:
+        if key == KEY_DOWN:
             self._step(1)
             return True
-        if k == KEY_PAGEUP:
+        if key == KEY_PAGEUP:
             self._step(-_MAX_POPUP_ROWS)
             return True
-        if k == KEY_PAGEDOWN:
+        if key == KEY_PAGEDOWN:
             self._step(_MAX_POPUP_ROWS)
             return True
         # Type-to-search: any printable ASCII byte extends the prefix
@@ -313,7 +313,7 @@ struct Dropdown(Copyable, Movable):
         # knows the file-list muscle memory gets it for free in
         # dropdowns too.
         if is_type_ahead_key(event):
-            _ = self.type_to_search(chr(Int(k)))
+            _ = self.type_to_search(chr(Int(key)))
             return True
         # Swallow other keys while open — the popup is modal-ish and
         # a keystroke that types into the underlying input would be

@@ -599,8 +599,8 @@ struct Prompt(Movable):
             return False
         if event.kind != EVENT_KEY:
             return True   # swallow non-keys while modal
-        var k = event.key
-        if k == KEY_ENTER:
+        var key = event.key
+        if key == KEY_ENTER:
             self.submitted = True
             # Two-field Replace dialog: Enter walks matches the same way
             # repeatedly hitting Find Next would. The dedicated buttons
@@ -613,10 +613,10 @@ struct Prompt(Movable):
             else:
                 self.submit_kind = SUBMIT_DEFAULT
             return True
-        if k == KEY_ESC:
+        if key == KEY_ESC:
             self.close()
             return True
-        if self.has_second and k == KEY_TAB:
+        if self.has_second and key == KEY_TAB:
             # Tab cycles focus across the registered visitable slots —
             # the framework owns the order, the dialog just registers
             # widgets in declaration order.

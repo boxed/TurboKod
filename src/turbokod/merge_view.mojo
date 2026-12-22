@@ -566,11 +566,11 @@ struct MergeView(Movable):
         if self.edit_mode:
             self._edit_key(event)
             return True
-        var k = event.key
-        if k == KEY_ESC:
+        var key = event.key
+        if key == KEY_ESC:
             self.cancelled = True
             return True
-        if k == KEY_TAB:
+        if key == KEY_TAB:
             if self.conflict_count > 0:
                 var backward = (event.mods & MOD_SHIFT) != 0
                 if backward:
@@ -579,81 +579,81 @@ struct MergeView(Movable):
                 else:
                     self.current = (self.current + 1) % self.conflict_count
             return True
-        if k == KEY_UP:
+        if key == KEY_UP:
             self.scroll = max(0, self.scroll - 1)
             return True
-        if k == KEY_DOWN:
+        if key == KEY_DOWN:
             self.scroll += 1
             return True
-        if k == KEY_PAGEUP:
+        if key == KEY_PAGEUP:
             self.scroll = max(0, self.scroll - 10)
             return True
-        if k == KEY_PAGEDOWN:
+        if key == KEY_PAGEDOWN:
             self.scroll += 10
             return True
-        if k == KEY_ENTER:
+        if key == KEY_ENTER:
             self._try_apply()
             return True
         # Letter shortcuts (raw codepoints; no char constants exist).
-        if k == UInt32(0x6C) or k == UInt32(0x4C):       # l / L
+        if key == UInt32(0x6C) or key == UInt32(0x4C):       # l / L
             self._set_choice(CHOICE_LOCAL)
             return True
-        if k == UInt32(0x64) or k == UInt32(0x44):       # d / D
+        if key == UInt32(0x64) or key == UInt32(0x44):       # d / D
             self._set_choice(CHOICE_DISK)
             return True
-        if k == UInt32(0x62) or k == UInt32(0x42):       # b / B
+        if key == UInt32(0x62) or key == UInt32(0x42):       # b / B
             self._set_choice(CHOICE_BOTH)
             return True
-        if k == UInt32(0x65) or k == UInt32(0x45):       # e / E
+        if key == UInt32(0x65) or key == UInt32(0x45):       # e / E
             self._set_choice(CHOICE_EDIT)
             return True
         return True
 
     def _edit_key(mut self, event: Event):
-        var k = event.key
+        var key = event.key
         var conflict_index = self.current
-        if k == KEY_ESC:
+        if key == KEY_ESC:
             self.edit_mode = False
             return
-        if k == KEY_LEFT:
+        if key == KEY_LEFT:
             if self.edit_col > 0:
                 self.edit_col = prev_codepoint_start(
                     self.states[conflict_index].edited_lines[self.edit_row], self.edit_col)
             return
-        if k == KEY_RIGHT:
+        if key == KEY_RIGHT:
             var line = self.states[conflict_index].edited_lines[self.edit_row]
             if self.edit_col < len(line.as_bytes()):
                 self.edit_col += utf8_codepoint_size(
                     Int(line.as_bytes()[self.edit_col]))
             return
-        if k == KEY_UP:
+        if key == KEY_UP:
             if self.edit_row > 0:
                 self.edit_row -= 1
                 self._clamp_edit_col()
             return
-        if k == KEY_DOWN:
+        if key == KEY_DOWN:
             if self.edit_row < len(self.states[conflict_index].edited_lines) - 1:
                 self.edit_row += 1
                 self._clamp_edit_col()
             return
-        if k == KEY_HOME:
+        if key == KEY_HOME:
             self.edit_col = 0
             return
-        if k == KEY_END:
+        if key == KEY_END:
             self.edit_col = len(self.states[conflict_index].edited_lines[self.edit_row].as_bytes())
             return
-        if k == KEY_BACKSPACE:
+        if key == KEY_BACKSPACE:
             self._edit_backspace()
             return
-        if k == KEY_ENTER:
+        if key == KEY_ENTER:
             self._edit_split()
             return
         # Printable insert: the same range the editor and the dialog
         # input fields use — see ``is_printable_text_key``.
-        if is_printable_text_key(k):
+        if is_printable_text_key(key):
             if (event.mods & (MOD_CTRL | MOD_ALT | MOD_META)) != 0:
                 return
-            self._edit_insert(chr(Int(k)))
+            self._edit_insert(chr(Int(key)))
 
     def _clamp_edit_col(mut self):
         var b = self.states[self.current].edited_lines[self.edit_row].as_bytes()

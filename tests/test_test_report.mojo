@@ -48,8 +48,8 @@ from support import (
 )
 
 
-def _key_event(k: UInt32) -> Event:
-    return Event.key_event(k, MOD_NONE)
+def _key_event(key: UInt32) -> Event:
+    return Event.key_event(key, MOD_NONE)
 
 
 def _feed(mut r: TestReport, s: String):

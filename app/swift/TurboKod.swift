@@ -1949,11 +1949,11 @@ final class CellView: NSView {
 
     private func mods(_ e: NSEvent) -> UInt8 {
         var m: UInt8 = 0
-        let f = e.modifierFlags
-        if f.contains(.shift) { m |= MOD_SHIFT }
-        if f.contains(.option) { m |= MOD_ALT }
-        if f.contains(.control) { m |= MOD_CTRL }
-        if f.contains(.command) { m |= MOD_META }
+        let flags = e.modifierFlags
+        if flags.contains(.shift) { m |= MOD_SHIFT }
+        if flags.contains(.option) { m |= MOD_ALT }
+        if flags.contains(.control) { m |= MOD_CTRL }
+        if flags.contains(.command) { m |= MOD_META }
         return m
     }
 
@@ -7948,15 +7948,15 @@ private enum GitLine {
 final class GitTable: NSTableView {
     var onKey: ((String) -> Bool)?
     override func keyDown(with e: NSEvent) {
-        let k: String
+        let key: String
         switch e.keyCode {
-        case 49: k = "space"
-        case 36, 76: k = "enter"
-        case 51, 117: k = "delete"
-        case 53: k = "esc"
-        default: k = ""
+        case 49: key = "space"
+        case 36, 76: key = "enter"
+        case 51, 117: key = "delete"
+        case 53: key = "esc"
+        default: key = ""
         }
-        if !k.isEmpty, onKey?(k) == true { return }
+        if !key.isEmpty, onKey?(key) == true { return }
         super.keyDown(with: e)
     }
 }
@@ -7965,9 +7965,9 @@ final class GitTable: NSTableView {
 final class GitDiffView: NSTextView {
     var onKey: ((String) -> Bool)?
     override func keyDown(with e: NSEvent) {
-        let k = e.keyCode == 49 ? "space" : e.keyCode == 53 ? "esc"
+        let key = e.keyCode == 49 ? "space" : e.keyCode == 53 ? "esc"
               : (e.keyCode == 36 || e.keyCode == 76) ? "enter" : ""
-        if !k.isEmpty, onKey?(k) == true { return }
+        if !key.isEmpty, onKey?(key) == true { return }
         super.keyDown(with: e)
     }
 }
@@ -9317,14 +9317,14 @@ final class FindBar: NSView, NSSearchFieldDelegate {
 final class FileTreeTable: NSTableView {
     var onKey: ((String) -> Bool)?
     override func keyDown(with e: NSEvent) {
-        let k: String
+        let key: String
         switch e.keyCode {
-        case 36, 76: k = "enter"
-        case 123: k = "left"
-        case 124: k = "right"
-        default: k = ""
+        case 36, 76: key = "enter"
+        case 123: key = "left"
+        case 124: key = "right"
+        default: key = ""
         }
-        if !k.isEmpty, onKey?(k) == true { return }
+        if !key.isEmpty, onKey?(key) == true { return }
         super.keyDown(with: e)
     }
 }

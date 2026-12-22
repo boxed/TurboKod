@@ -134,21 +134,21 @@ struct MessageRequestDialog(Movable):
             return False
         if event.kind != EVENT_KEY:
             return True
-        var k = event.key
-        if k == KEY_ESC:
+        var key = event.key
+        if key == KEY_ESC:
             self._resolve(-1)
             return True
-        if k == KEY_ENTER:
+        if key == KEY_ENTER:
             if len(self.actions) > 0:
                 self._resolve(self._sel)
             else:
                 self._resolve(-1)
             return True
-        if k == KEY_UP:
+        if key == KEY_UP:
             if self._sel > 0:
                 self._sel -= 1
             return True
-        if k == KEY_DOWN:
+        if key == KEY_DOWN:
             if self._sel < len(self.actions) - 1:
                 self._sel += 1
             return True

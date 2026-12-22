@@ -142,8 +142,8 @@ def _completion_kind_name(kind: Int) -> String:
     return String("")
 
 
-def _is_completion_autotrigger_byte(k: UInt32) -> Bool:
-    """True iff typing the ASCII byte ``k`` should kick off an
+def _is_completion_autotrigger_byte(key: UInt32) -> Bool:
+    """True iff typing the ASCII byte ``key`` should kick off an
     as-you-type completion request.
 
     Word codepoints (letters, digits, underscore) extend the current
@@ -153,9 +153,9 @@ def _is_completion_autotrigger_byte(k: UInt32) -> Bool:
     auto-import suggestions that are noisy when invoked on every
     keystroke.
     """
-    if k >= UInt32(0x80):
+    if key >= UInt32(0x80):
         return False
-    return is_ascii_ident_byte(UInt8(k)) or k == UInt32(0x2E)  # or '.'
+    return is_ascii_ident_byte(UInt8(key)) or key == UInt32(0x2E)  # or '.'
 
 
 
@@ -9014,7 +9014,7 @@ struct Editor(Copyable, Movable):
         var pre_dirty_row = self.selections[0].row
         if self.selections[0].anchor_row < pre_dirty_row:
             pre_dirty_row = self.selections[0].anchor_row
-        var k = event.key
+        var key = event.key
         # Single source of truth for the clipboard chords (Ctrl+A / C /
         # X / V). The four branches further down read this instead of
         # re-checking ``mods & MOD_CTRL && key == ord(...)`` each time.
@@ -9038,11 +9038,11 @@ struct Editor(Copyable, Movable):
         # else), and any other modifier combination falls through to
         # the existing handlers. Checked before the smart-select stack
         # gets cleared below so the run survives.
-        if event.mods == MOD_META and k == KEY_UP:
+        if event.mods == MOD_META and key == KEY_UP:
             self._smart_select_grow()
             self._scroll_to_cursor(view)
             return True
-        if event.mods == MOD_META and k == KEY_DOWN:
+        if event.mods == MOD_META and key == KEY_DOWN:
             self._smart_select_shrink()
             self._scroll_to_cursor(view)
             return True
@@ -9060,19 +9060,19 @@ struct Editor(Copyable, Movable):
         # within its own line, matching what plain Home/End already do.
         if (event.mods == MOD_META or event.mods == (MOD_META | MOD_SHIFT)):
             var extend_line = (event.mods & MOD_SHIFT) != 0
-            if k == KEY_RIGHT:
+            if key == KEY_RIGHT:
                 self._multi_move(7, extend_line, view.height(), self._content_width(view))
                 self._scroll_to_cursor(view)
                 return True
-            if k == KEY_LEFT:
+            if key == KEY_LEFT:
                 self._multi_move(10, extend_line, view.height(), self._content_width(view))
                 self._scroll_to_cursor(view)
                 return True
-        if has_ctrl and has_alt and k == KEY_UP:
+        if has_ctrl and has_alt and key == KEY_UP:
             self.add_caret_above()
             self._scroll_to_cursor(view)
             return True
-        if has_ctrl and has_alt and k == KEY_DOWN:
+        if has_ctrl and has_alt and key == KEY_DOWN:
             self.add_caret_below()
             self._scroll_to_cursor(view)
             return True
@@ -9083,18 +9083,18 @@ struct Editor(Copyable, Movable):
         var has_shift = (event.mods & MOD_SHIFT) != 0
         var has_meta = (event.mods & MOD_META) != 0
         if has_ctrl and has_shift and not has_alt and not has_meta \
-                and k == KEY_UP:
+                and key == KEY_UP:
             _ = self.goto_change_chunk(-1, view)
             return True
         if has_ctrl and has_shift and not has_alt and not has_meta \
-                and k == KEY_DOWN:
+                and key == KEY_DOWN:
             _ = self.goto_change_chunk(1, view)
             return True
         # Cmd+Alt+Z reverts the git-change chunk under the caret straight to
         # HEAD (no popup). Consumed on a git file even when the caret isn't on
         # a change, so it never falls through to insert a literal 'z'.
         if has_meta and has_alt and not has_ctrl and not has_shift \
-                and k == UInt32(ord("z")):
+                and key == UInt32(ord("z")):
             _ = self.revert_chunk_at_cursor()
             return True
         # Column-draw mode (set by tap-then-hold-Alt in ``handle_mod_key``):
@@ -9103,11 +9103,11 @@ struct Editor(Copyable, Movable):
         # modifier shouldn't be touching the word-jump path — Alt is
         # held but ``_column_mode`` says "use that hold for drawing,
         # not for word steering."
-        if self._column_mode and has_alt and not has_ctrl and k == KEY_UP:
+        if self._column_mode and has_alt and not has_ctrl and key == KEY_UP:
             self.add_caret_above()
             self._scroll_to_cursor(view)
             return True
-        if self._column_mode and has_alt and not has_ctrl and k == KEY_DOWN:
+        if self._column_mode and has_alt and not has_ctrl and key == KEY_DOWN:
             self.add_caret_below()
             self._scroll_to_cursor(view)
             return True
@@ -9135,29 +9135,29 @@ struct Editor(Copyable, Movable):
                 pre_dirty_row_multi_max = c.row
             if c.anchor_row > pre_dirty_row_multi_max:
                 pre_dirty_row_multi_max = c.anchor_row
-        if k == KEY_LEFT:
+        if key == KEY_LEFT:
             if word:
                 self._multi_move(2, extend, view.height(), self._content_width(view))
             else:
                 self._multi_move(0, extend, view.height(), self._content_width(view))
-        elif k == KEY_RIGHT:
+        elif key == KEY_RIGHT:
             if word:
                 self._multi_move(3, extend, view.height(), self._content_width(view))
             else:
                 self._multi_move(1, extend, view.height(), self._content_width(view))
-        elif k == KEY_UP:
+        elif key == KEY_UP:
             self._multi_move(4, extend, view.height(), self._content_width(view))
-        elif k == KEY_DOWN:
+        elif key == KEY_DOWN:
             self._multi_move(5, extend, view.height(), self._content_width(view))
-        elif k == KEY_HOME:
+        elif key == KEY_HOME:
             self._multi_move(6, extend, view.height(), self._content_width(view))
-        elif k == KEY_END:
+        elif key == KEY_END:
             self._multi_move(7, extend, view.height(), self._content_width(view))
-        elif k == KEY_PAGEUP:
+        elif key == KEY_PAGEUP:
             self._multi_move(8, extend, view.height(), self._content_width(view))
-        elif k == KEY_PAGEDOWN:
+        elif key == KEY_PAGEDOWN:
             self._multi_move(9, extend, view.height(), self._content_width(view))
-        elif k == KEY_BACKSPACE:
+        elif key == KEY_BACKSPACE:
             if self.read_only:
                 return True
             # Alt/Ctrl+Backspace deletes the whole word to the left
@@ -9223,7 +9223,7 @@ struct Editor(Copyable, Movable):
                     and self._cursor_after_word_codepoint():
                 self._stamp_completion_request()
                 did_auto_trigger = True
-        elif k == KEY_DELETE:
+        elif key == KEY_DELETE:
             if self.read_only:
                 return True
             if self.has_extra_carets() \
@@ -9239,7 +9239,7 @@ struct Editor(Copyable, Movable):
                     _RUN_DELETE, was_typing, prev_typing_kind,
                     prev_typing_ms, pre_dirty_row,
                 )
-        elif k == KEY_ENTER:
+        elif key == KEY_ENTER:
             # Alt+Enter on a misspelled word stamps a pending
             # ``SpellActionRequest`` for the host to surface its
             # spell-action popup. The naked ``KEY_ENTER`` path below
@@ -9314,7 +9314,7 @@ struct Editor(Copyable, Movable):
                 HoverRequest(self.selections[0].row, self.selections[0].col),
             )
             self.pending_on_type_ch = String("\n")
-        elif k == KEY_TAB:
+        elif key == KEY_TAB:
             if self.read_only:
                 return True
             var shift_tab = (event.mods & MOD_SHIFT) != 0
@@ -9371,7 +9371,7 @@ struct Editor(Copyable, Movable):
             # Multi-caret paste is supported (``_multi_paste``), so no
             # collapse here — the extras are what makes it a broadcast.
             self.paste_from_clipboard()
-        elif is_printable_text_key(k):
+        elif is_printable_text_key(key):
             # Printable text — the range and the reasoning behind each
             # exclusion live in ``is_printable_text_key``.
             # Modified letters are commands, not text — defer to whatever
@@ -9396,7 +9396,7 @@ struct Editor(Copyable, Movable):
             if self.has_extra_carets() \
                     and self._all_carets_inline_safe(_RUN_INSERT):
                 self._push_undo()
-                self._multi_edit_inline(chr(Int(k)), _RUN_INSERT)
+                self._multi_edit_inline(chr(Int(key)), _RUN_INSERT)
                 self._typing_active = True
                 self._typing_last_ms = now
                 self._typing_kind = _RUN_INSERT
@@ -9415,20 +9415,20 @@ struct Editor(Copyable, Movable):
                 # ``was_typing`` (cursor move, edit, paste, mouse, …).
                 self._typing_key_edit(
                     _RUN_INSERT, was_typing, prev_typing_kind,
-                    prev_typing_ms, pre_dirty_row, chr(Int(k)),
+                    prev_typing_ms, pre_dirty_row, chr(Int(key)),
                 )
             # As-you-type completion. Stamp a fresh request whenever
             # the typed byte extends an identifier (ASCII letter,
             # digit, or underscore) or is a member-access trigger
             # (``.``). Non-word punctuation falls through to the
             # bottom-of-handler logic, which closes any visible popup.
-            if _is_completion_autotrigger_byte(k):
+            if _is_completion_autotrigger_byte(key):
                 self._stamp_completion_request()
                 did_auto_trigger = True
             # Signature-help trigger: opening a call or stepping to the
             # next argument. The host gates the actual request behind the
             # ``lsp_signature_help`` setting + server capability.
-            if k == UInt32(ord("(")) or k == UInt32(ord(",")):
+            if key == UInt32(ord("(")) or key == UInt32(ord(",")):
                 self.pending_signature_help = Optional[HoverRequest](
                     HoverRequest(
                         self.selections[0].row, self.selections[0].col,
@@ -9442,7 +9442,7 @@ struct Editor(Copyable, Movable):
                     self.selections[0].row, self.selections[0].col,
                 ),
             )
-            self.pending_on_type_ch = chr(Int(k))
+            self.pending_on_type_ch = chr(Int(key))
         else:
             return False
         self._scroll_to_cursor(view)

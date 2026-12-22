@@ -263,33 +263,33 @@ struct SelectionHistory(Movable):
         var lay = self._layout(screen, top_y)
         var n = len(self.entries)
         if event.kind == EVENT_KEY:
-            var k = event.key
-            if k == KEY_ESC:
+            var key = event.key
+            if key == KEY_ESC:
                 self.close()
                 return True
-            if k == KEY_UP:
+            if key == KEY_UP:
                 if self.list.move_selection(-1, n):
                     self.patch_scroll = 0
                 return True
-            if k == KEY_DOWN:
+            if key == KEY_DOWN:
                 if self.list.move_selection(1, n):
                     self.patch_scroll = 0
                 return True
-            if k == KEY_HOME:
+            if key == KEY_HOME:
                 if n > 0:
                     self.list.set_selected(0)
                     self.patch_scroll = 0
                 return True
-            if k == KEY_END:
+            if key == KEY_END:
                 if n > 0:
                     self.list.set_selected(n - 1)
                     self.patch_scroll = 0
                 return True
-            if k == KEY_PAGEUP:
+            if key == KEY_PAGEUP:
                 self.patch_scroll -= lay.patch_rect.height()
                 self._clamp_patch_scroll(lay.patch_rect.height())
                 return True
-            if k == KEY_PAGEDOWN:
+            if key == KEY_PAGEDOWN:
                 self.patch_scroll += lay.patch_rect.height()
                 self._clamp_patch_scroll(lay.patch_rect.height())
                 return True

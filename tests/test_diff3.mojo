@@ -132,9 +132,9 @@ def test_resolving_keeps_the_agreed_text_between_conflicts() raises:
     assert_equal(mv.resolved_text(), "Z\nb\nc\nY\nt")
 
 
-def _press(mut mv: MergeView, k: UInt32, mods: UInt8 = MOD_NONE) raises:
+def _press(mut mv: MergeView, key: UInt32, mods: UInt8 = MOD_NONE) raises:
     # the view takes every key while it's open
-    assert_true(mv.handle_key(Event.key_event(k, mods)))
+    assert_true(mv.handle_key(Event.key_event(key, mods)))
 
 
 def _type(mut mv: MergeView, text: String) raises:

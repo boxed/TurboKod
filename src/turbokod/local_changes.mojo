@@ -4231,8 +4231,8 @@ struct LocalChanges(Movable):
         if self.overlay != _OVERLAY_NONE:
             return self._handle_overlay_key(event)
         var bounds = container_bounds
-        var k = event.key
-        if k == KEY_ESC:
+        var key = event.key
+        if key == KEY_ESC:
             # Refuse to close while a git op is in flight — the spinner
             # popup is the only feedback the user has and dropping the
             # modal would orphan the live child without surfacing its
@@ -4248,7 +4248,7 @@ struct LocalChanges(Movable):
         # ``_modal_owns_input`` gate in desktop.dispatch_action), so the
         # same branch serves both frontends. What gets copied depends on
         # the focused pane.
-        if k == UInt32(0x63) and (event.mods & MOD_META) != 0:
+        if key == UInt32(0x63) and (event.mods & MOD_META) != 0:
             self._copy_focused()
             return True
         # Below here the handler is bare-letter shortcuts, navigation and
@@ -4266,21 +4266,21 @@ struct LocalChanges(Movable):
         # Ctrl+P → push to a remote picked from a list. Sits next to
         # 'p' / 'P' (repo-wide, so any pane) but has to be matched
         # before the chord swallow below.
-        if k == UInt32(0x70) and event.mods == MOD_CTRL:
+        if key == UInt32(0x70) and event.mods == MOD_CTRL:
             self._open_remote_picker()
             return True
         if (event.mods & (MOD_CTRL | MOD_ALT | MOD_META)) != 0 \
-                and k != KEY_TAB:
+                and key != KEY_TAB:
             return True
         # Pull / push act on the repo as a whole — no selection is
         # involved — so they fire from every pane, the right-side
         # unstaged / staged / info subpanes included. On Branches /
         # Commits that costs 'p' / 'P' as type-to-jump letters, the same
         # trade those panes already make for their own bare-letter actions.
-        if k == UInt32(0x70):           # 'p' → pull
+        if key == UInt32(0x70):           # 'p' → pull
             self._run_pull()
             return True
-        if k == UInt32(0x50):           # 'P' → push
+        if key == UInt32(0x50):           # 'P' → push
             self._run_push()
             return True
         # File-pane git operations: c / A / d. These act on the
@@ -4289,28 +4289,28 @@ struct LocalChanges(Movable):
         # focus to avoid surprising the user when typing through
         # branches / commits / right-pane scrolling.
         if self.focus == _PANE_FILES:
-            if k == UInt32(0x63):       # 'c' → commit
+            if key == UInt32(0x63):       # 'c' → commit
                 self._open_commit_prompt()
                 return True
-            if k == UInt32(0x41):       # 'A' → amend
+            if key == UInt32(0x41):       # 'A' → amend
                 self._open_amend_confirm()
                 return True
-            if k == UInt32(0x64):       # 'd' → revert (discard) selected
+            if key == UInt32(0x64):       # 'd' → revert (discard) selected
                 self._open_revert_confirm()
                 return True
-        if k == KEY_TAB:
+        if key == KEY_TAB:
             if (event.mods & MOD_SHIFT) != 0:
                 self._cycle_focus(-1)
             else:
                 self._cycle_focus(1)
             return True
-        if k == KEY_RIGHT:
+        if key == KEY_RIGHT:
             self._enter_right_pane(bounds, registry)
             return True
-        if k == KEY_LEFT:
+        if key == KEY_LEFT:
             self._leave_right_pane()
             return True
-        if k == KEY_SPACE:
+        if key == KEY_SPACE:
             self._handle_space(bounds)
             return True
         # Branch-pane git operations: M / r / d / o. Placed before the
@@ -4318,16 +4318,16 @@ struct LocalChanges(Movable):
         # longer jump the cursor on this pane — the same trade the Files
         # pane already makes for c / A / d.
         if self.focus == _PANE_BRANCHES:
-            if k == UInt32(0x4D):       # 'M' (shift+m) → merge into HEAD
+            if key == UInt32(0x4D):       # 'M' (shift+m) → merge into HEAD
                 self._run_merge()
                 return True
-            if k == UInt32(0x64):       # 'd' → delete branch
+            if key == UInt32(0x64):       # 'd' → delete branch
                 self._delete_selected_branch()
                 return True
-            if k == UInt32(0x6F):       # 'o' → open GitHub compare page
+            if key == UInt32(0x6F):       # 'o' → open GitHub compare page
                 self._open_branch_compare()
                 return True
-            if k == _KEY_R_LOWER:       # 'r' → rebase onto the current branch
+            if key == _KEY_R_LOWER:       # 'r' → rebase onto the current branch
                 self._run_rebase()
                 return True
         # Commits pane: 'e' → edit the selected commit's message. Same
@@ -4335,60 +4335,60 @@ struct LocalChanges(Movable):
         # type-jumps here, which is why this sits above the type-to-jump
         # block below.
         if self.focus == _PANE_COMMITS:
-            if k == UInt32(0x65):       # 'e' → edit commit message
+            if key == UInt32(0x65):       # 'e' → edit commit message
                 self._open_reword_prompt()
                 return True
         if self._is_right_focus():
-            if self.focus == _PANE_RIGHT_UNSTAGED and k == UInt32(0x64):
+            if self.focus == _PANE_RIGHT_UNSTAGED and key == UInt32(0x64):
                 # 'd' → discard the worktree change on the cursor's line.
                 self._open_discard_line_confirm()
                 return True
-            if self.focus == _PANE_RIGHT_INFO and k == KEY_ENTER:
+            if self.focus == _PANE_RIGHT_INFO and key == KEY_ENTER:
                 if self._expand_commit_diff(self.info.cursor):
                     self._ensure_right_panels(registry, container_bounds)
                 return True
-            if k == KEY_UP:
+            if key == KEY_UP:
                 self._move_focused_right_cursor(-1, bounds)
                 return True
-            if k == KEY_DOWN:
+            if key == KEY_DOWN:
                 self._move_focused_right_cursor(1, bounds)
                 return True
-            if k == KEY_HOME:
+            if key == KEY_HOME:
                 self._move_focused_right_cursor(-100000, bounds)
                 return True
-            if k == KEY_END:
+            if key == KEY_END:
                 self._move_focused_right_cursor(100000, bounds)
                 return True
-            if k == KEY_PAGEUP:
+            if key == KEY_PAGEUP:
                 var h = self._focused_right_panel_height(bounds)
                 self._scroll_focused_right(-h, bounds)
                 self._move_focused_right_cursor(-h, bounds)
                 return True
-            if k == KEY_PAGEDOWN:
+            if key == KEY_PAGEDOWN:
                 var h = self._focused_right_panel_height(bounds)
                 self._scroll_focused_right(h, bounds)
                 self._move_focused_right_cursor(h, bounds)
                 return True
             return False
-        if k == KEY_UP:
+        if key == KEY_UP:
             self._set_focused_selection(self._focused_selection() - 1, bounds)
             return True
-        if k == KEY_DOWN:
+        if key == KEY_DOWN:
             self._set_focused_selection(self._focused_selection() + 1, bounds)
             return True
-        if k == KEY_HOME:
+        if key == KEY_HOME:
             self._set_focused_selection(0, bounds)
             return True
-        if k == KEY_END:
+        if key == KEY_END:
             self._set_focused_selection(self._focused_count() - 1, bounds)
             return True
-        if k == KEY_PAGEUP:
+        if key == KEY_PAGEUP:
             self._set_focused_selection(
                 self._focused_selection() - self._focused_panel_height(bounds),
                 bounds,
             )
             return True
-        if k == KEY_PAGEDOWN:
+        if key == KEY_PAGEDOWN:
             self._set_focused_selection(
                 self._focused_selection() + self._focused_panel_height(bounds),
                 bounds,
@@ -4410,12 +4410,12 @@ struct LocalChanges(Movable):
                 for ref commit in self.commits:
                     labels.append(commit.subject)
             var hit = type_ahead_pick(
-                self._type_ahead, labels, chr(Int(k)),
+                self._type_ahead, labels, chr(Int(key)),
             )
             if hit >= 0:
                 self._set_focused_selection(hit, bounds)
             return True
-        if k == KEY_ENTER:
+        if key == KEY_ENTER:
             # Enter only does something for file rows — open the file.
             # On branches/commits there's no obvious "open" action, and
             # branch checkout lives on Space (see ``_handle_space``), so
@@ -5068,21 +5068,21 @@ struct LocalChanges(Movable):
         overlay router): arrows / paging / Home / End move, a printable
         key jumps to the first remote starting with what's been typed so
         far, Enter pushes to the highlighted one."""
-        var k = event.key
+        var key = event.key
         var n = len(self._remotes)
-        if k == KEY_ENTER:
+        if key == KEY_ENTER:
             self._push_to_selected_remote()
             return
-        if picker_nav_key(k, n, self._remote_sel):
+        if picker_nav_key(key, n, self._remote_sel):
             return
-        if k == KEY_HOME:
+        if key == KEY_HOME:
             self._remote_sel = 0
             return
-        if k == KEY_END:
+        if key == KEY_END:
             self._remote_sel = n - 1
             return
         if is_type_ahead_key(event):
-            var hit = type_ahead_pick(self._type_ahead, self._remotes, chr(Int(k)))
+            var hit = type_ahead_pick(self._type_ahead, self._remotes, chr(Int(key)))
             if hit >= 0:
                 self._remote_sel = hit
 
@@ -5865,7 +5865,7 @@ struct LocalChanges(Movable):
     def _handle_overlay_key(mut self, event: Event) -> Bool:
         """Route key events while an overlay is active. Returns True to
         keep events from leaking to the underlying view."""
-        var k = event.key
+        var key = event.key
         if self.overlay == _OVERLAY_STATUS:
             # Any key dismisses the status flash. Pressing ESC again
             # afterwards closes the modal (normal handler runs next
@@ -5874,11 +5874,11 @@ struct LocalChanges(Movable):
             return True
         if self.overlay == _OVERLAY_OUTPUT:
             # Tab flips between the hooks' test results and git's output.
-            if k == KEY_TAB and self.op_tests.report.reporting():
+            if key == KEY_TAB and self.op_tests.report.reporting():
                 self._output_shows_tests = not self._output_shows_tests
                 return True
             if self._output_shows_tests:
-                if k == KEY_ESC:
+                if key == KEY_ESC:
                     self._close_overlay()
                     return True
                 # Up / Down / Home / End pick a test, Page Up / Down
@@ -5886,35 +5886,35 @@ struct LocalChanges(Movable):
                 if self.op_tests.handle_key(event):
                     self._open_op_test_link()
                     return True
-                if k == KEY_ENTER:
+                if key == KEY_ENTER:
                     self._close_overlay()
                 return True
             # A log is for reading, so arrows scroll it and only an
             # explicit ESC / Enter closes — "any key dismisses" would make
             # it impossible to page through.
-            if k == KEY_ESC or k == KEY_ENTER:
+            if key == KEY_ESC or key == KEY_ENTER:
                 self._close_overlay()
                 return True
-            if k == KEY_UP:
+            if key == KEY_UP:
                 self._scroll_output_overlay(-1)
                 return True
-            if k == KEY_DOWN:
+            if key == KEY_DOWN:
                 self._scroll_output_overlay(1)
                 return True
-            if k == KEY_PAGEUP:
+            if key == KEY_PAGEUP:
                 self._scroll_output_overlay(-_OUTPUT_PAGE)
                 return True
-            if k == KEY_PAGEDOWN:
+            if key == KEY_PAGEDOWN:
                 self._scroll_output_overlay(_OUTPUT_PAGE)
                 return True
-            if k == KEY_HOME:
+            if key == KEY_HOME:
                 self.overlay_output_scroll = 0
                 return True
-            if k == KEY_END:
+            if key == KEY_END:
                 self.overlay_output_scroll = 1 << 30
                 return True
             return True
-        if k == KEY_ESC:
+        if key == KEY_ESC:
             self._close_overlay()
             return True
         if self.overlay == _OVERLAY_EDIT_MSG:
@@ -5930,7 +5930,7 @@ struct LocalChanges(Movable):
             # That's why Save is also a real button: clicking it is the
             # keyboard-independent path, and it carries the chord on its
             # face so the shortcut is discoverable where it does work.
-            if k == KEY_ENTER and (event.mods & (MOD_CTRL | MOD_META)) != 0:
+            if key == KEY_ENTER and (event.mods & (MOD_CTRL | MOD_META)) != 0:
                 self._submit_reword()
                 return True
             # Undo / redo aren't bound inside ``Editor.handle_key`` — the
@@ -5940,13 +5940,13 @@ struct LocalChanges(Movable):
             # embedded editor's own history so the message box has real
             # undo rather than a dead shortcut.
             var chord_mods = (event.mods & (MOD_CTRL | MOD_META)) != 0
-            if chord_mods and k == UInt32(ord("z")):
+            if chord_mods and key == UInt32(ord("z")):
                 if (event.mods & MOD_SHIFT) != 0:
                     _ = self.overlay_editor.redo()
                 else:
                     _ = self.overlay_editor.undo()
                 return True
-            if chord_mods and k == UInt32(ord("y")):
+            if chord_mods and key == UInt32(ord("y")):
                 _ = self.overlay_editor.redo()
                 return True
             if self.overlay_editor.handle_key(event, self._reword_area_rect):
@@ -5955,14 +5955,14 @@ struct LocalChanges(Movable):
             # underneath while a modal editor is open.
             return True
         if self.overlay == _OVERLAY_DELETE_REMOTE_TYPED:
-            if k == KEY_ENTER:
+            if key == KEY_ENTER:
                 if self.overlay_input.text == self._remote_delete_prefix():
                     self._confirm_delete_branch()
                 return True
             _ = self.overlay_input.handle_key(event)
             return True
         if self.overlay == _OVERLAY_COMMIT:
-            if k == KEY_ENTER:
+            if key == KEY_ENTER:
                 self._submit_commit()
                 return True
             var r = self.overlay_input.handle_key(event)
@@ -5973,9 +5973,9 @@ struct LocalChanges(Movable):
             # Its own answer keys, and deliberately no default on Enter:
             # the two outcomes are different enough that guessing which one
             # a stray Return meant would be worse than doing nothing.
-            if k == _KEY_M_LOWER or k == _KEY_M_UPPER:
+            if key == _KEY_M_LOWER or key == _KEY_M_UPPER:
                 self._confirm_merge_commit()
-            elif k == _KEY_R_LOWER or k == _KEY_R_UPPER:
+            elif key == _KEY_R_LOWER or key == _KEY_R_UPPER:
                 self._confirm_merge_rebase()
             return True
         if self.overlay == _OVERLAY_REMOTE_PICK:
@@ -5984,7 +5984,7 @@ struct LocalChanges(Movable):
         # Confirmation overlays: Enter does the named action. Not the
         # action's letter — 'd' is what opens three of them, so a double
         # tap would discard / delete.
-        if k == KEY_ENTER:
+        if key == KEY_ENTER:
             self._confirm_overlay()
         return True
 

@@ -468,15 +468,15 @@ struct FindResultsPane(Movable, UIDialog):
             return False
         if event.kind != EVENT_KEY:
             return False
-        var k = event.key
-        if picker_nav_key(k, len(self.matches), self.selected):
+        var key = event.key
+        if picker_nav_key(key, len(self.matches), self.selected):
             self.anchor = self.selected
             self._reveal_selection()
             return True
-        if k == KEY_ENTER:
+        if key == KEY_ENTER:
             self._queue_opens()
             return True
-        if k == KEY_SPACE:
+        if key == KEY_SPACE:
             self._toggle_mark(self.selected)
             return True
         return False

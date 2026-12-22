@@ -600,17 +600,17 @@ struct Terminal:
         """
         if not ev.pressed or ev.motion:
             return UInt8(0)
-        var b = ev.button
-        if b != MOUSE_BUTTON_LEFT \
-                and b != MOUSE_BUTTON_MIDDLE \
-                and b != MOUSE_BUTTON_RIGHT:
+        var button = ev.button
+        if button != MOUSE_BUTTON_LEFT \
+                and button != MOUSE_BUTTON_MIDDLE \
+                and button != MOUSE_BUTTON_RIGHT:
             return UInt8(0)
         var now = monotonic_ms()
         var same = (
             now - self._last_press_ms <= DOUBLE_CLICK_MS
             and ev.pos.x == self._last_press_x
             and ev.pos.y == self._last_press_y
-            and b == self._last_press_button
+            and button == self._last_press_button
         )
         var count: UInt8
         if same:
@@ -623,7 +623,7 @@ struct Terminal:
         self._last_press_ms = now
         self._last_press_x = ev.pos.x
         self._last_press_y = ev.pos.y
-        self._last_press_button = b
+        self._last_press_button = button
         return count
 
     def _flush_pending_as_esc(mut self):

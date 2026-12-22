@@ -146,9 +146,9 @@ struct GridSelection(Copyable, Movable):
             return event
         if self._last_body.is_empty():
             return event
-        var f = event.fine_pos()
-        var dx = f.x - self._last_body.a.x * 1000
-        var dy = f.y - self._last_body.a.y * 1000
+        var fine_pos = event.fine_pos()
+        var dx = fine_pos.x - self._last_body.a.x * 1000
+        var dy = fine_pos.y - self._last_body.a.y * 1000
         var e = event
         e.pos = Point(
             self._last_body.a.x + floor_div(dx, self._scale_x),
@@ -498,11 +498,11 @@ struct GridSelection(Copyable, Movable):
         caller writes the bytes to the pty."""
         if self._last_body.is_empty():
             return String("")
-        var r = event.pos.y - self._last_body.a.y
-        var c = event.pos.x - self._last_body.a.x
-        if r < 0 or r >= vt.rows() or c < 0 or c >= vt.cols():
+        var row = event.pos.y - self._last_body.a.y
+        var col = event.pos.x - self._last_body.a.x
+        if row < 0 or row >= vt.rows() or col < 0 or col >= vt.cols():
             return String("")
-        return vt.encode_mouse(action, event.button, c, r, event.mods)
+        return vt.encode_mouse(action, event.button, col, row, event.mods)
 
 
 # --- grid paint -----------------------------------------------------------

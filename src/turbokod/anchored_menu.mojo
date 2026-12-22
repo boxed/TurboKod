@@ -313,14 +313,14 @@ struct AnchoredMenu(Movable):
             return False
         if event.kind != EVENT_KEY:
             return True
-        var k = event.key
-        if k == KEY_ESC:
+        var key = event.key
+        if key == KEY_ESC:
             self.choose(0)
-        elif k == KEY_UP:
+        elif key == KEY_UP:
             self._step(-1)
-        elif k == KEY_DOWN:
+        elif key == KEY_DOWN:
             self._step(1)
-        elif k == KEY_ENTER:
+        elif key == KEY_ENTER:
             self._pick(self.selected)
         return True
 

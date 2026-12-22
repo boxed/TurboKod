@@ -407,17 +407,17 @@ struct ColorPickerDialog(Movable):
     def handle_key(mut self, event: Event) -> Bool:
         if not self.active or event.kind != EVENT_KEY:
             return True
-        var k = event.key
+        var key = event.key
         # While typing a value, the field owns most keys.
         if self.editing:
-            if k == KEY_ENTER:
+            if key == KEY_ENTER:
                 self._commit_edit()
                 return True
-            if k == KEY_ESC:
+            if key == KEY_ESC:
                 self.editing = False
                 self.edit_buf = String("")
                 return True
-            if k == KEY_BACKSPACE:
+            if key == KEY_BACKSPACE:
                 var b = self.edit_buf.as_bytes()
                 if len(b) > 0:
                     # Temporary: ``b`` borrows ``self.edit_buf``, so the
@@ -427,38 +427,38 @@ struct ColorPickerDialog(Movable):
                     )
                     self.edit_buf = trimmed^
                 return True
-            if self._is_value_char(k):
-                self.edit_buf = self.edit_buf + chr(Int(k))
+            if self._is_value_char(key):
+                self.edit_buf = self.edit_buf + chr(Int(key))
                 return True
             # Tab commits and moves on; anything else is ignored.
-            if k == KEY_TAB:
+            if key == KEY_TAB:
                 self._commit_edit()
                 self.focus = (self.focus + 1) % 4
                 return True
             return True
         # Not editing.
-        if k == KEY_ESC:
+        if key == KEY_ESC:
             self._cancel()
             return True
-        if k == KEY_ENTER:
+        if key == KEY_ENTER:
             self._apply()
             return True
-        if k == KEY_TAB:
+        if key == KEY_TAB:
             self.focus = (self.focus + 1) % 4
             return True
-        if k == KEY_UP or k == KEY_RIGHT or self._is_char(k, ord("+")):
+        if key == KEY_UP or key == KEY_RIGHT or self._is_char(key, ord("+")):
             self._step(1)
             return True
         # '-' only steps down on the space selector; on a channel it begins
         # entry of a negative value (handled by the value-char branch below).
-        if k == KEY_DOWN or k == KEY_LEFT \
-                or (self._is_char(k, ord("-")) and self.focus == 0):
+        if key == KEY_DOWN or key == KEY_LEFT \
+                or (self._is_char(key, ord("-")) and self.focus == 0):
             self._step(-1)
             return True
         # On a channel, start text entry from a typed value char.
-        if self.focus >= 1 and self._is_value_char(k):
+        if self.focus >= 1 and self._is_value_char(key):
             self.editing = True
-            self.edit_buf = chr(Int(k))
+            self.edit_buf = chr(Int(key))
             return True
         return True
 
@@ -474,14 +474,14 @@ struct ColorPickerDialog(Movable):
             self._nudge_channel(self.focus - 1, dir)
 
     @staticmethod
-    def _is_char(k: UInt32, code: Int) -> Bool:
-        return UInt32(0x20) <= k and k < UInt32(0x7F) and Int(k) == code
+    def _is_char(key: UInt32, code: Int) -> Bool:
+        return UInt32(0x20) <= key and key < UInt32(0x7F) and Int(key) == code
 
     @staticmethod
-    def _is_value_char(k: UInt32) -> Bool:
-        if not (UInt32(0x20) <= k and k < UInt32(0x7F)):
+    def _is_value_char(key: UInt32) -> Bool:
+        if not (UInt32(0x20) <= key and key < UInt32(0x7F)):
             return False
-        var c = Int(k)
+        var c = Int(key)
         return (ord("0") <= c and c <= ord("9")) \
             or c == ord(".") or c == ord("-")
 
@@ -511,22 +511,22 @@ struct ColorPickerDialog(Movable):
         if not (event.button == MOUSE_BUTTON_LEFT and event.pressed
                 and not event.motion):
             return True
-        var p = event.pos
+        var pos = event.pos
         # Color-space row: clicking the label / arrows focuses the selector
         # and cycles forward.
         var space_y = rect.a.y + 2
-        if p.y == space_y:
+        if pos.y == space_y:
             self._commit_edit()
             self.focus = 0
             var arrows = self._mode_arrows_x(rect)
-            if p.x <= arrows[0] + 1:
+            if pos.x <= arrows[0] + 1:
                 self._set_mode((self.mode + _N_MODES - 1) % _N_MODES)
             else:
                 self._set_mode((self.mode + 1) % _N_MODES)
             return True
         # Channel rows: focus the clicked channel.
         for channel in range(3):
-            if p.y == self._channel_row_y(rect, channel):
+            if pos.y == self._channel_row_y(rect, channel):
                 self._commit_edit()
                 self.focus = channel + 1
                 return True

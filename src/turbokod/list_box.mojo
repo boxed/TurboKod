@@ -617,36 +617,36 @@ struct ListBox(Copyable, Movable):
         The host should call this only when the list has focus."""
         if event.kind != EVENT_KEY:
             return False
-        var k = event.key
+        var key = event.key
         var n = item_count
         var mods = event.mods
-        if k == KEY_UP:
+        if key == KEY_UP:
             if n > 0:
                 self._go(max(self.selected, 1) - 1, mods, n)
             return True
-        if k == KEY_DOWN:
+        if key == KEY_DOWN:
             if n > 0:
                 self._go(self.selected + 1, mods, n)
             return True
-        if k == KEY_PAGEUP:
+        if key == KEY_PAGEUP:
             if n > 0:
                 self._go(max(self.selected, 0) - max(page, 1), mods, n)
             return True
-        if k == KEY_PAGEDOWN:
+        if key == KEY_PAGEDOWN:
             if n > 0:
                 self._go(self.selected + max(page, 1), mods, n)
             return True
-        if k == KEY_HOME:
+        if key == KEY_HOME:
             if n > 0:
                 self._go(0, mods, n)
             return True
-        if k == KEY_END:
+        if key == KEY_END:
             if n > 0:
                 self._go(n - 1, mods, n)
             return True
         if not self.multi:
             return False
-        if k == KEY_SPACE:
+        if key == KEY_SPACE:
             if 0 <= self.selected and self.selected < n:
                 if (mods & (MOD_CTRL | MOD_META)) != 0:
                     self._toggle(self.selected, n)
@@ -655,7 +655,7 @@ struct ListBox(Copyable, Movable):
                 else:
                     self._collapse_to(self.selected, n)
             return True
-        if (k == _KEY_A or k == _KEY_A_UPPER) \
+        if (key == _KEY_A or key == _KEY_A_UPPER) \
                 and (mods & (MOD_CTRL | MOD_META)) != 0:
             self.select_all(n)
             return True

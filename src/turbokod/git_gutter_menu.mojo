@@ -193,27 +193,27 @@ struct GitGutterMenu(Movable):
             return False
         if event.kind != EVENT_KEY:
             return True
-        var k = event.key
-        var m = event.mods
-        if k == KEY_ESC:
+        var key = event.key
+        var mods = event.mods
+        if key == KEY_ESC:
             self._resolve(GUTTER_ACTION_NONE)
             return True
         # Ctrl+Shift+Up/Down walks to the previous / next chunk — the host
         # re-navigates the editor and re-opens the popup there.
-        if (m & MOD_CTRL) != 0 and (m & MOD_SHIFT) != 0 \
-                and (m & MOD_ALT) == 0 and (m & MOD_META) == 0:
-            if k == KEY_UP:
+        if (mods & MOD_CTRL) != 0 and (mods & MOD_SHIFT) != 0 \
+                and (mods & MOD_ALT) == 0 and (mods & MOD_META) == 0:
+            if key == KEY_UP:
                 self._resolve(GUTTER_ACTION_PREV)
                 return True
-            if k == KEY_DOWN:
+            if key == KEY_DOWN:
                 self._resolve(GUTTER_ACTION_NEXT)
                 return True
         # Cmd+Alt+Z is the same revert the action bar performs.
-        if (m & MOD_META) != 0 and (m & MOD_ALT) != 0 \
-                and k == UInt32(ord("z")):
+        if (mods & MOD_META) != 0 and (mods & MOD_ALT) != 0 \
+                and key == UInt32(ord("z")):
             self._resolve(GUTTER_ACTION_REVERT)
             return True
-        if k == KEY_ENTER:
+        if key == KEY_ENTER:
             self._resolve(GUTTER_ACTION_REVERT)
             return True
         # Modal — swallow everything else so it doesn't reach the editor.

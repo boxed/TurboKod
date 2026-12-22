@@ -199,11 +199,11 @@ final class TerminalCanvas: UIView, UIKeyInput {
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         var unhandled = Set<UIPress>()
         for press in presses {
-            guard let k = press.key else { unhandled.insert(press); continue }
+            guard let pressed = press.key else { unhandled.insert(press); continue }
             var mods: Vt.Mods = []
-            if k.modifierFlags.contains(.shift) { mods.insert(.shift) }
-            if k.modifierFlags.contains(.alternate) { mods.insert(.alt) }
-            if k.modifierFlags.contains(.control) { mods.insert(.ctrl) }
+            if pressed.modifierFlags.contains(.shift) { mods.insert(.shift) }
+            if pressed.modifierFlags.contains(.alternate) { mods.insert(.alt) }
+            if pressed.modifierFlags.contains(.control) { mods.insert(.ctrl) }
             let named: [UIKeyboardHIDUsage: Vt.Key] = [
                 .keyboardUpArrow: .up, .keyboardDownArrow: .down,
                 .keyboardLeftArrow: .left, .keyboardRightArrow: .right,
@@ -212,10 +212,10 @@ final class TerminalCanvas: UIView, UIKeyInput {
                 .keyboardPageUp: .pageUp, .keyboardPageDown: .pageDown,
                 .keyboardDeleteForward: .delete,
             ]
-            if let n = named[k.keyCode] {
+            if let n = named[pressed.keyCode] {
                 key(n, mods)
             } else if mods.contains(.ctrl) || mods.contains(.alt),
-                      let ch = k.charactersIgnoringModifiers.unicodeScalars.first {
+                      let ch = pressed.charactersIgnoringModifiers.unicodeScalars.first {
                 type(Int64(ch.value), mods)
             } else {
                 unhandled.insert(press)

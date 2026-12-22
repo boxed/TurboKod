@@ -259,20 +259,20 @@ struct SaveAsDialog(Movable):
             return False
         if event.kind != EVENT_KEY:
             return True
-        var k = event.key
+        var key = event.key
         var list_h = self._list_h
-        if k == KEY_ESC:
+        if key == KEY_ESC:
             self.close()
             return True
-        if k == KEY_TAB:
+        if key == KEY_TAB:
             self._focus.cycle()
             return True
         # Navigation keys always move the listing — they don't have a
         # natural meaning inside a single-line input, and giving the
         # listing a side-channel to its selection avoids an extra Tab.
-        if self.browser.handle_nav_key(k, list_h):
+        if self.browser.handle_nav_key(key, list_h):
             return True
-        if k == KEY_ENTER:
+        if key == KEY_ENTER:
             if self._focus.is_focused(_SLOT_LISTING):
                 # Descend / ascend; never submits from listing focus —
                 # users explicitly Tab back to the input to confirm.
@@ -290,7 +290,7 @@ struct SaveAsDialog(Movable):
             if r.consumed:
                 return True
         # Backspace on the listing ascends to the parent directory.
-        if k == KEY_BACKSPACE and self._focus.is_focused(_SLOT_LISTING):
+        if key == KEY_BACKSPACE and self._focus.is_focused(_SLOT_LISTING):
             self.browser.ascend()
             return True
         if is_type_ahead_key(event):
@@ -300,7 +300,7 @@ struct SaveAsDialog(Movable):
                 # buffer (case-insensitive). 800ms after the last
                 # keystroke the buffer resets — Finder / Explorer /
                 # GNOME Files all behave this way.
-                _ = self.browser.type_to_search(chr(Int(k)), list_h)
+                _ = self.browser.type_to_search(chr(Int(key)), list_h)
                 return True
         return True
 

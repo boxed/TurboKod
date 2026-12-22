@@ -537,20 +537,20 @@ struct MenuBar(Movable):
             return MenuResult(Optional[String](), False)
         if event.kind != EVENT_KEY:
             return MenuResult(Optional[String](), False)
-        var k = event.key
-        if k == KEY_UP:
+        var key = event.key
+        if key == KEY_UP:
             self._step_item(-1)
             return MenuResult(Optional[String](), True)
-        if k == KEY_DOWN:
+        if key == KEY_DOWN:
             self._step_item(1)
             return MenuResult(Optional[String](), True)
-        if k == KEY_LEFT:
+        if key == KEY_LEFT:
             self._step_menu(-1)
             return MenuResult(Optional[String](), True)
-        if k == KEY_RIGHT:
+        if key == KEY_RIGHT:
             self._step_menu(1)
             return MenuResult(Optional[String](), True)
-        if k == KEY_ENTER:
+        if key == KEY_ENTER:
             return self._activate_selected()
         # Framework type-to-jump: bare letters jump the highlight to
         # the first item whose label starts with the typed prefix.
@@ -571,7 +571,7 @@ struct MenuBar(Movable):
                 else:
                     labels.append(item.label)
             var hit = type_ahead_pick(
-                self._type_ahead, labels, chr(Int(k)),
+                self._type_ahead, labels, chr(Int(key)),
             )
             if hit >= 0:
                 self.selected_item = hit

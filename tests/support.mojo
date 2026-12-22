@@ -119,8 +119,8 @@ def _sorted_highlights(hls: List[Highlight]) -> List[Highlight]:
     return sorted^
 
 
-def _key(k: UInt32, mods: UInt8 = MOD_NONE) -> Event:
-    return Event.key_event(k, mods)
+def _key(key: UInt32, mods: UInt8 = MOD_NONE) -> Event:
+    return Event.key_event(key, mods)
 
 
 def _ps_open(

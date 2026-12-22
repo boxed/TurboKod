@@ -52,8 +52,8 @@ def _editor(text: String, *rows: Int) -> Editor:
     return ed^
 
 
-def _press(mut ed: Editor, k: UInt32, mods: UInt8 = 0):
-    _ = ed.handle_key(Event.key_event(k, mods), _VIEW)
+def _press(mut ed: Editor, key: UInt32, mods: UInt8 = 0):
+    _ = ed.handle_key(Event.key_event(key, mods), _VIEW)
 
 
 # --- the buffer ---------------------------------------------------------

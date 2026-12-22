@@ -17,8 +17,8 @@ from turbokod.highlight import Highlight, highlight_string_attr
 comptime _VIEW = Rect(0, 0, 80, 24)
 
 
-def _key(k: UInt32, mods: UInt8 = MOD_NONE) -> Event:
-    return Event.key_event(k, mods)
+def _key(key: UInt32, mods: UInt8 = MOD_NONE) -> Event:
+    return Event.key_event(key, mods)
 
 
 def _set_caret(mut ed: Editor, row: Int, col: Int):

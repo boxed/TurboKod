@@ -308,20 +308,20 @@ struct TasksPane(Movable, UIDialog):
     def handle_key(mut self, event: Event) -> Bool:
         if not self.focused or not self.visible or event.kind != EVENT_KEY:
             return False
-        var k = event.key
-        if k == KEY_DELETE or k == KEY_BACKSPACE:
+        var key = event.key
+        if key == KEY_DELETE or key == KEY_BACKSPACE:
             self.request_remove_selected()
             return True
-        if k == UInt32(ord("n")) and event.mods == 0:
+        if key == UInt32(ord("n")) and event.mods == 0:
             self._new = True
             return True
-        if k == KEY_ENTER:
+        if key == KEY_ENTER:
             # Straight to the action: in the native looks the host's list
             # has the selection and hands Return on (no grid form).
             self._activate(self._selected)
             return True
-        if k == KEY_UP or k == KEY_DOWN or k == KEY_PAGEUP \
-                or k == KEY_PAGEDOWN or k == KEY_HOME or k == KEY_END:
+        if key == KEY_UP or key == KEY_DOWN or key == KEY_PAGEUP \
+                or key == KEY_PAGEDOWN or key == KEY_HOME or key == KEY_END:
             var events = self.form.handle_event(self.ui(), event, self._bounds)
             apply_ui_events(self, events)
             return True

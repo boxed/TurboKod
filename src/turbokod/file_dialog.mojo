@@ -231,17 +231,17 @@ struct FileDialog(Movable):
             return False
         if event.kind != EVENT_KEY:
             return True
-        var k = event.key
+        var key = event.key
         var list_h = self._list_h
-        if k == KEY_ESC:
+        if key == KEY_ESC:
             self.close()
             return True
-        if self.browser.handle_nav_key(k, list_h):
+        if self.browser.handle_nav_key(key, list_h):
             return True
-        if k == KEY_BACKSPACE:
+        if key == KEY_BACKSPACE:
             self.browser.ascend()
             return True
-        if k == KEY_ENTER:
+        if key == KEY_ENTER:
             self._activate_selection()
             return True
         # Type-to-search: printable ASCII jumps the selection to the
@@ -251,7 +251,7 @@ struct FileDialog(Movable):
         # (control chars, function keys, etc.) is just swallowed
         # by the trailing ``return True`` below.
         if is_type_ahead_key(event):
-            _ = self.browser.type_to_search(chr(Int(k)), list_h)
+            _ = self.browser.type_to_search(chr(Int(key)), list_h)
             return True
         return True
 

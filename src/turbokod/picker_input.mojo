@@ -43,24 +43,24 @@ def scroll_to_reveal(scroll: Int, target: Int, window: Int) -> Int:
     return s
 
 
-def picker_nav_key(k: UInt32, matched_len: Int, mut selected: Int) -> Bool:
+def picker_nav_key(key: UInt32, matched_len: Int, mut selected: Int) -> Bool:
     """Apply UP / DOWN / PAGEUP / PAGEDOWN to ``selected``, clamped to
-    ``[0, matched_len)``. Returns ``True`` iff ``k`` was one of those
+    ``[0, matched_len)``. Returns ``True`` iff ``key`` was one of those
     keys (caller should consume the event and refresh scroll)."""
-    if k == KEY_UP:
+    if key == KEY_UP:
         if selected > 0:
             selected -= 1
         return True
-    if k == KEY_DOWN:
+    if key == KEY_DOWN:
         if selected + 1 < matched_len:
             selected += 1
         return True
-    if k == KEY_PAGEUP:
+    if key == KEY_PAGEUP:
         selected -= _PAGE_STEP
         if selected < 0:
             selected = 0
         return True
-    if k == KEY_PAGEDOWN:
+    if key == KEY_PAGEDOWN:
         selected += _PAGE_STEP
         if selected >= matched_len:
             selected = matched_len - 1

@@ -398,7 +398,7 @@ struct TextField(Copyable, Movable):
         dirty)."""
         if event.kind != EVENT_KEY:
             return TextFieldKeyResult(False, False)
-        var k = event.key
+        var key = event.key
         var extend = (event.mods & MOD_SHIFT) != 0
         # Word-jump on Ctrl OR Alt — same convention as the editor
         # (``editor.handle_key`` line ~2229). macOS terminals deliver
@@ -415,7 +415,7 @@ struct TextField(Copyable, Movable):
         # also accepts this combo) still picks the line-level path.
         var line_jump = (event.mods & MOD_META) != 0
         # --- cursor / selection movement ---
-        if k == KEY_LEFT:
+        if key == KEY_LEFT:
             if line_jump:
                 self._smart_home(extend)
             elif word_jump:
@@ -423,7 +423,7 @@ struct TextField(Copyable, Movable):
             else:
                 self._step_left(extend)
             return TextFieldKeyResult(True, False)
-        if k == KEY_RIGHT:
+        if key == KEY_RIGHT:
             if line_jump:
                 self._end(extend)
             elif word_jump:
@@ -431,16 +431,16 @@ struct TextField(Copyable, Movable):
             else:
                 self._step_right(extend)
             return TextFieldKeyResult(True, False)
-        if k == KEY_HOME:
+        if key == KEY_HOME:
             self._home(extend)
             return TextFieldKeyResult(True, False)
-        if k == KEY_END:
+        if key == KEY_END:
             self._end(extend)
             return TextFieldKeyResult(True, False)
         # --- editing ---
-        if k == KEY_BACKSPACE:
+        if key == KEY_BACKSPACE:
             return TextFieldKeyResult(True, self.backspace())
-        if k == KEY_DELETE:
+        if key == KEY_DELETE:
             return TextFieldKeyResult(True, self.delete_forward())
         # --- clipboard / select-all ---
         # Chord recognition lives in clipboard.mojo so the editor and
@@ -491,11 +491,11 @@ struct TextField(Copyable, Movable):
         # same affordance inside dialog fields).
         var chord_mod = (event.mods & (MOD_CTRL | MOD_META)) != 0
         var is_shift = (event.mods & MOD_SHIFT) != 0
-        if chord_mod and k == UInt32(ord("z")):
+        if chord_mod and key == UInt32(ord("z")):
             if is_shift:
                 return TextFieldKeyResult(True, self.redo())
             return TextFieldKeyResult(True, self.undo())
-        if chord_mod and not is_shift and k == UInt32(ord("y")):
+        if chord_mod and not is_shift and key == UInt32(ord("y")):
             return TextFieldKeyResult(True, self.redo())
         # Any chord modifier (Ctrl / Cmd / Alt) reaching this point
         # means the keystroke wasn't a clipboard / select-all / undo
@@ -527,12 +527,12 @@ struct TextField(Copyable, Movable):
         # time. A selection replacement or a paused-then-resumed run
         # breaks the group: the user expects undo to stop at those
         # natural boundaries.
-        if is_printable_text_key(k):
+        if is_printable_text_key(key):
             var now = monotonic_ms()
             var in_run = self._typing_active \
                 and now - self._typing_last_ms <= _TYPING_DEBOUNCE_MS \
                 and not self.has_selection()
-            var ch = chr(Int(k))
+            var ch = chr(Int(key))
             var changed: Bool
             if in_run:
                 # Bypass ``insert`` entirely so we don't push a per-key

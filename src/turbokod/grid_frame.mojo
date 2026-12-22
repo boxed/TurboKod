@@ -90,11 +90,11 @@ struct GridFrame(Copyable, ImplicitlyCopyable, Movable):
             return event
         if self.rect.is_empty():
             return event
-        var f = event.fine_pos()
+        var fine_pos = event.fine_pos()
         var e = event
         e.pos = Point(
-            self.rect.a.x + floor_div(f.x - self.rect.a.x * 1000, self.scale_x),
-            self.rect.a.y + floor_div(f.y - self.rect.a.y * 1000, self.scale_y),
+            self.rect.a.x + floor_div(fine_pos.x - self.rect.a.x * 1000, self.scale_x),
+            self.rect.a.y + floor_div(fine_pos.y - self.rect.a.y * 1000, self.scale_y),
         )
         return e
 

@@ -1081,12 +1081,12 @@ struct GridForm(Movable):
         return kept^
 
     def _key(mut self, event: Event, mut out: List[UIEvent]):
-        var k = event.key
+        var key = event.key
         var fi = self._focused()
         # An open pop-up takes the keys first.
         for drop_index in range(len(self._drops)):
             if self._drops[drop_index].is_open:
-                if k == KEY_ESC:
+                if key == KEY_ESC:
                     self._drops[drop_index].close()
                     return
                 var before = self._drops[drop_index].index
@@ -1094,16 +1094,16 @@ struct GridForm(Movable):
                 if self._drops[drop_index].index != before or not self._drops[drop_index].is_open:
                     out.append(ui_set(self._drop_keys[drop_index], String(self._drops[drop_index].index)))
                 return
-        if k == KEY_ESC:
+        if key == KEY_ESC:
             if not self.embedded:
                 out.append(ui_act(self._cancel))
             return
-        if k == KEY_TAB:
+        if key == KEY_TAB:
             if not self.embedded:
                 self._cycle((event.mods & MOD_SHIFT) != 0)
             return
         if fi < 0:
-            if k == KEY_ENTER:
+            if key == KEY_ENTER:
                 var d = self._default_action()
                 if len(d.as_bytes()) > 0:
                     out.append(ui_act(d))
@@ -1112,8 +1112,8 @@ struct GridForm(Movable):
         var kind = n.kind
         # One-key answers (Cancel / Delete / Save) outside text fields.
         if kind != UI_TEXT and (event.mods & (MOD_CTRL | MOD_META | MOD_ALT)) == 0 \
-                and k >= 0x21 and k < 0x7F:
-            var ch = k | 0x20 if k >= 0x41 and k <= 0x5A else k
+                and key >= 0x21 and key < 0x7F:
+            var ch = key | 0x20 if key >= 0x41 and key <= 0x5A else key
             for ref placed_node in self._placed:
                 ref b = placed_node.node
                 if b.kind == UI_BUTTON and b.has(UI_HOTKEY) and b.enabled():
@@ -1129,16 +1129,16 @@ struct GridForm(Movable):
             var target = self._nav_list_index()
             if target >= 0:
                 var ln = self._placed[target].node.copy()
-                if k == KEY_UP or k == KEY_DOWN or k == KEY_PAGEUP \
-                        or k == KEY_PAGEDOWN:
+                if key == KEY_UP or key == KEY_DOWN or key == KEY_PAGEUP \
+                        or key == KEY_PAGEDOWN:
                     var page = max(self._placed[target].rect.height() - 1, 1)
                     self._list_nav(ln, event, page, out)
                     return
-                if k == KEY_ENTER and len(ln.value.as_bytes()) > 0:
+                if key == KEY_ENTER and len(ln.value.as_bytes()) > 0:
                     out.append(ui_act(ln.value))
                     return
         if kind == UI_TEXT:
-            if k == KEY_ENTER:
+            if key == KEY_ENTER:
                 var d = self._default_action()
                 if len(d.as_bytes()) > 0:
                     out.append(ui_act(d))
@@ -1150,12 +1150,12 @@ struct GridForm(Movable):
                 out.append(ui_set(n.key, self._fields[field_index].text))
             return
         if kind == UI_CHECK:
-            if k == KEY_SPACE or k == KEY_ENTER:
+            if key == KEY_SPACE or key == KEY_ENTER:
                 out.append(ui_set(n.key, String("0") if n.number != 0 else String("1")))
             return
         if kind == UI_CHOICE:
             var drop_index = self._drop(n)
-            if k == KEY_ENTER or k == KEY_SPACE:
+            if key == KEY_ENTER or key == KEY_SPACE:
                 self._drops[drop_index].toggle()
                 return
             var before = self._drops[drop_index].index
@@ -1164,19 +1164,19 @@ struct GridForm(Movable):
                 out.append(ui_set(n.key, String(self._drops[drop_index].index)))
             return
         if kind == UI_BUTTON:
-            if k == KEY_ENTER or k == KEY_SPACE:
+            if key == KEY_ENTER or key == KEY_SPACE:
                 out.append(ui_act(n.key))
-            elif k == KEY_LEFT or k == KEY_RIGHT:
-                self._cycle(k == KEY_LEFT)
+            elif key == KEY_LEFT or key == KEY_RIGHT:
+                self._cycle(key == KEY_LEFT)
             return
         if kind == UI_TABS:
-            if k == KEY_LEFT and n.number > 0:
+            if key == KEY_LEFT and n.number > 0:
                 out.append(ui_set(n.key, String(n.number - 1)))
-            elif k == KEY_RIGHT and n.number + 1 < len(n.children):
+            elif key == KEY_RIGHT and n.number + 1 < len(n.children):
                 out.append(ui_set(n.key, String(n.number + 1)))
             return
         if kind == UI_LIST:
-            if k == KEY_ENTER:
+            if key == KEY_ENTER:
                 if len(n.value.as_bytes()) > 0:
                     out.append(ui_act(n.value))
                 return
@@ -1184,7 +1184,7 @@ struct GridForm(Movable):
             self._list_nav(n, event, page, out)
             return
         if kind == UI_TABLE:
-            if k == KEY_ENTER:
+            if key == KEY_ENTER:
                 if len(n.value.as_bytes()) > 0:
                     out.append(ui_act(n.value))
                 else:
@@ -1192,18 +1192,18 @@ struct GridForm(Movable):
                     if len(d.as_bytes()) > 0:
                         out.append(ui_act(d))
                 return
-            if k == KEY_SPACE and n.has(UI_CHECKABLE):
+            if key == KEY_SPACE and n.has(UI_CHECKABLE):
                 if n.number >= 0:
                     out.append(ui_act(String("toggle:") + String(n.number)))
                 return
-            if is_type_ahead_key(event) and k != KEY_SPACE:
+            if is_type_ahead_key(event) and key != KEY_SPACE:
                 # Type-to-jump on the row's first text column.
                 var labels = List[String]()
                 var col = 1 if n.has(UI_CHECKABLE) else 0
                 for r in range(len(n.rows)):
                     labels.append(n.rows[r][col] if col < len(n.rows[r]) else String(""))
                 var hit = type_ahead_pick(
-                    self._type_ahead, labels, String(chr(Int(k))),
+                    self._type_ahead, labels, String(chr(Int(key))),
                 )
                 if hit >= 0 and hit != n.number:
                     out.append(ui_set(n.key, String(hit)))

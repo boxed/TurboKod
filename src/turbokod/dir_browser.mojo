@@ -326,16 +326,16 @@ struct DirBrowser(Movable):
         the dialog geometry)."""
         self.set_selection(self.selected + delta, list_h)
 
-    def handle_nav_key(mut self, k: UInt32, list_h: Int) -> Bool:
+    def handle_nav_key(mut self, key: UInt32, list_h: Int) -> Bool:
         """Up / Down / PageUp / PageDown move the selection; True iff
-        ``k`` was one of them."""
-        if k == KEY_UP:
+        ``key`` was one of them."""
+        if key == KEY_UP:
             self.move_by(-1, list_h)
-        elif k == KEY_DOWN:
+        elif key == KEY_DOWN:
             self.move_by(1, list_h)
-        elif k == KEY_PAGEUP:
+        elif key == KEY_PAGEUP:
             self.move_by(-10, list_h)
-        elif k == KEY_PAGEDOWN:
+        elif key == KEY_PAGEDOWN:
             self.move_by(10, list_h)
         else:
             return False

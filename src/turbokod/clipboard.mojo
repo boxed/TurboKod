@@ -47,14 +47,14 @@ def clipboard_chord(event: Event) -> UInt8:
         return CLIP_NONE
     if (event.mods & (MOD_CTRL | MOD_META)) == 0:
         return CLIP_NONE
-    var k = event.key
-    if k == UInt32(ord("a")):
+    var key = event.key
+    if key == UInt32(ord("a")):
         return CLIP_SELECT_ALL
-    if k == UInt32(ord("c")):
+    if key == UInt32(ord("c")):
         return CLIP_COPY
-    if k == UInt32(ord("x")):
+    if key == UInt32(ord("x")):
         return CLIP_CUT
-    if k == UInt32(ord("v")):
+    if key == UInt32(ord("v")):
         return CLIP_PASTE
     return CLIP_NONE
 
