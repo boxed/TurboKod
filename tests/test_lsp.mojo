@@ -25,8 +25,8 @@ from turbokod.lsp import (
     classify_message, lsp_initialize_params
 )
 from turbokod.lsp_dispatch import (
-    CodeAction, CodeActionFileEdit, CompletionItem, DIAG_SEVERITY_ERROR,
-    DIAG_SEVERITY_HINT, DIAG_SEVERITY_INFO, DIAG_SEVERITY_WARNING, Diagnostic,
+    CodeAction, CodeActionFileEdit, CompletionItem, DIAGNOSTIC_SEVERITY_ERROR,
+    DIAGNOSTIC_SEVERITY_HINT, DIAGNOSTIC_SEVERITY_INFO, DIAGNOSTIC_SEVERITY_WARNING, Diagnostic,
     FileLocation, LspManager, _STATE_READY, TextEditEntry,
     _parse_additional_text_edits, _parse_code_action_result,
     _parse_completion_result, _parse_diagnostics_array, _parse_code_lens,
@@ -382,7 +382,7 @@ def test_lsp_parse_diagnostics_array_minimum_fields() raises:
     assert_equal(diags[0].start_col, 2)
     assert_equal(diags[0].end_row, 3)
     assert_equal(diags[0].end_col, 7)
-    assert_equal(diags[0].severity, DIAG_SEVERITY_INFO)
+    assert_equal(diags[0].severity, DIAGNOSTIC_SEVERITY_INFO)
     assert_equal(diags[0].message, String(""))
     assert_equal(diags[0].source, String(""))
 
@@ -407,13 +407,13 @@ def test_lsp_parse_diagnostics_array_full_fields() raises:
     ))
     var diags = _parse_diagnostics_array(value)
     assert_equal(len(diags), 4)
-    assert_equal(diags[0].severity, DIAG_SEVERITY_ERROR)
+    assert_equal(diags[0].severity, DIAGNOSTIC_SEVERITY_ERROR)
     assert_equal(diags[0].message, String("undefined name"))
     assert_equal(diags[0].source, String("pyright"))
-    assert_equal(diags[1].severity, DIAG_SEVERITY_WARNING)
+    assert_equal(diags[1].severity, DIAGNOSTIC_SEVERITY_WARNING)
     assert_equal(diags[1].source, String("ruff"))
-    assert_equal(diags[2].severity, DIAG_SEVERITY_INFO)
-    assert_equal(diags[3].severity, DIAG_SEVERITY_HINT)
+    assert_equal(diags[2].severity, DIAGNOSTIC_SEVERITY_INFO)
+    assert_equal(diags[3].severity, DIAGNOSTIC_SEVERITY_HINT)
 
 
 def test_lsp_parse_diagnostics_preserves_code_field() raises:
@@ -1819,22 +1819,22 @@ def test_lsp_diagnostics_inflight_tracking() raises:
     assert_equal(manager.diagnostics_inflight_ms_for(path), -1)
     # Simulate sending a didChange at version 3 — the
     # ``_send_did_change`` wrapper is the in-flight gate but it also
-    # touches the network; ``_mark_diag_inflight`` is the inner step
+    # touches the network; ``_mark_diagnostic_inflight`` is the inner step
     # we actually want to assert on.
-    manager._mark_diag_inflight(path, 3)
+    manager._mark_diagnostic_inflight(path, 3)
     assert_true(manager.diagnostics_inflight_ms_for(path) >= 0)
     # Stale publishDiagnostics (older version) must NOT clear the
     # spinner — we're still waiting on a fresh response for v3.
-    manager._clear_diag_inflight(path, 2)
+    manager._clear_diagnostic_inflight(path, 2)
     assert_true(manager.diagnostics_inflight_ms_for(path) >= 0)
     # Matching version clears.
-    manager._clear_diag_inflight(path, 3)
+    manager._clear_diagnostic_inflight(path, 3)
     assert_equal(manager.diagnostics_inflight_ms_for(path), -1)
     # Servers that don't echo a version (``pub_version <= 0``) clear
     # unconditionally — better to occasionally hide the spinner
     # early than leave it stuck on those servers.
-    manager._mark_diag_inflight(path, 7)
-    manager._clear_diag_inflight(path, 0)
+    manager._mark_diagnostic_inflight(path, 7)
+    manager._clear_diagnostic_inflight(path, 0)
     assert_equal(manager.diagnostics_inflight_ms_for(path), -1)
 
 
@@ -2147,7 +2147,7 @@ def test_ty_offers_quickfix_for_missing_any_import() raises:
     # Drain notifications until publishDiagnostics for our URI arrives
     # with a non-empty diagnostic list. ty emits one publishDiagnostics
     # immediately on didOpen, so a few hundred ms is plenty.
-    var diag_params: Optional[JsonValue] = Optional[JsonValue]()
+    var diagnostic_params: Optional[JsonValue] = Optional[JsonValue]()
     for _ in range(200):
         var maybe = client.poll(Int32(50))
         if not maybe:
@@ -2169,17 +2169,17 @@ def test_ty_offers_quickfix_for_missing_any_import() raises:
             continue
         if diags_v.value().array_len() == 0:
             continue
-        diag_params = Optional[JsonValue](pv^)
+        diagnostic_params = Optional[JsonValue](pv^)
         break
-    if not diag_params:
+    if not diagnostic_params:
         var err = client.process.drain_stderr()
         client.terminate()
         raise Error(String("ty: no diagnostics published; stderr=") + err)
 
-    var pv = diag_params.value().copy()
+    var pv = diagnostic_params.value().copy()
     var diags = pv.object_get(String("diagnostics")).value().copy()
-    var first_diag = diags.array_at(0)
-    var range_v = first_diag.object_get(String("range")).value().copy()
+    var first_diagnostic = diags.array_at(0)
+    var range_v = first_diagnostic.object_get(String("range")).value().copy()
 
     # textDocument/codeAction with a *minimal* echoed diagnostic — only
     # range + severity + message + source + code, matching exactly what
@@ -2188,20 +2188,20 @@ def test_ty_offers_quickfix_for_missing_any_import() raises:
     # rather than re-forwarding ty's original to guard against the
     # regression that motivated this test: when ``code`` is missing,
     # ty 0.0.34 returns ``result: null`` instead of the import quickfix.
-    var min_diag = json_object()
-    min_diag.put(String("range"), range_v.copy())
-    var sev_v = first_diag.object_get(String("severity"))
+    var min_diagnostic = json_object()
+    min_diagnostic.put(String("range"), range_v.copy())
+    var sev_v = first_diagnostic.object_get(String("severity"))
     if sev_v and sev_v.value().is_int():
-        min_diag.put(String("severity"), json_int(sev_v.value().as_int()))
-    var msg_v = first_diag.object_get(String("message"))
+        min_diagnostic.put(String("severity"), json_int(sev_v.value().as_int()))
+    var msg_v = first_diagnostic.object_get(String("message"))
     if msg_v and msg_v.value().is_string():
-        min_diag.put(String("message"), json_str(msg_v.value().as_str()))
-    var src_v = first_diag.object_get(String("source"))
+        min_diagnostic.put(String("message"), json_str(msg_v.value().as_str()))
+    var src_v = first_diagnostic.object_get(String("source"))
     if src_v and src_v.value().is_string():
-        min_diag.put(String("source"), json_str(src_v.value().as_str()))
-    var code_v = first_diag.object_get(String("code"))
+        min_diagnostic.put(String("source"), json_str(src_v.value().as_str()))
+    var code_v = first_diagnostic.object_get(String("code"))
     if code_v and code_v.value().is_string():
-        min_diag.put(String("code"), json_str(code_v.value().as_str()))
+        min_diagnostic.put(String("code"), json_str(code_v.value().as_str()))
     var ca_params = json_object()
     var ca_doc = json_object()
     ca_doc.put(String("uri"), json_str(doc_uri))
@@ -2209,7 +2209,7 @@ def test_ty_offers_quickfix_for_missing_any_import() raises:
     ca_params.put(String("range"), range_v.copy())
     var ctx = json_object()
     var ctx_diags = json_array()
-    ctx_diags.append(min_diag)
+    ctx_diags.append(min_diagnostic)
     ctx.put(String("diagnostics"), ctx_diags)
     ca_params.put(String("context"), ctx)
     var ca_id = client.send_request(String("textDocument/codeAction"), ca_params)
@@ -2306,7 +2306,7 @@ def test_taplo_publishes_diagnostics_after_workspace_configuration_probe() raise
     # ``realpath`` to dodge the macOS symlink: the scratch dir is under
     # ``/tmp`` → ``/private/tmp``, which makes URIs that taplo
     # canonicalizes back to the resolved path not match the ``/tmp/...``
-    # we stored in ``_diag_inflight_paths``. Real-world buffer paths
+    # we stored in ``_diagnostic_inflight_paths``. Real-world buffer paths
     # under a user's project root don't hit this since there's no
     # symlink in the way.
     var scratch = _temp_path(String("_taplo_probe"))

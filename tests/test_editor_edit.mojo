@@ -30,8 +30,8 @@ from turbokod.git_changes import (
 from turbokod.search_options import SearchOptions
 from turbokod.text_view import wrap_lines
 from turbokod.lsp_dispatch import (
-    CompletionItem, DIAG_SEVERITY_ERROR, DIAG_SEVERITY_HINT,
-    DIAG_SEVERITY_WARNING, Diagnostic, TextEditEntry
+    CompletionItem, DIAGNOSTIC_SEVERITY_ERROR, DIAGNOSTIC_SEVERITY_HINT,
+    DIAGNOSTIC_SEVERITY_WARNING, Diagnostic, TextEditEntry
 )
 from turbokod.highlight import (
     GrammarRegistry, Highlight, HighlightList, highlight_for_extension,
@@ -1359,24 +1359,24 @@ def test_editor_set_diagnostics_builds_per_row_severity_index() raises:
     var editor = Editor(String("first\nsecond\nthird\nfourth"))
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
-        0, 0, 0, 5, DIAG_SEVERITY_WARNING, String("warn"), String("test"),
+        0, 0, 0, 5, DIAGNOSTIC_SEVERITY_WARNING, String("warn"), String("test"),
     ))
     diags.append(Diagnostic(
-        1, 0, 1, 6, DIAG_SEVERITY_ERROR, String("err"), String("test"),
+        1, 0, 1, 6, DIAGNOSTIC_SEVERITY_ERROR, String("err"), String("test"),
     ))
     diags.append(Diagnostic(
         # Same row as the warning above — error must win.
-        0, 1, 0, 4, DIAG_SEVERITY_ERROR, String("err2"), String("test"),
+        0, 1, 0, 4, DIAGNOSTIC_SEVERITY_ERROR, String("err2"), String("test"),
     ))
     diags.append(Diagnostic(
-        2, 0, 2, 5, DIAG_SEVERITY_HINT, String("hint"), String("test"),
+        2, 0, 2, 5, DIAGNOSTIC_SEVERITY_HINT, String("hint"), String("test"),
     ))
     # Row 3 has no diagnostic; must stay clean.
     editor.set_diagnostics(diags^)
     assert_equal(len(editor.diagnostic_lines), 4)
-    assert_equal(editor.diagnostic_lines[0], DIAG_SEVERITY_ERROR)
-    assert_equal(editor.diagnostic_lines[1], DIAG_SEVERITY_ERROR)
-    assert_equal(editor.diagnostic_lines[2], DIAG_SEVERITY_HINT)
+    assert_equal(editor.diagnostic_lines[0], DIAGNOSTIC_SEVERITY_ERROR)
+    assert_equal(editor.diagnostic_lines[1], DIAGNOSTIC_SEVERITY_ERROR)
+    assert_equal(editor.diagnostic_lines[2], DIAGNOSTIC_SEVERITY_HINT)
     assert_equal(editor.diagnostic_lines[3], 0)
 
 
@@ -1399,7 +1399,7 @@ def test_editor_minimap_kind_prioritizes_error_over_git_and_spell() raises:
     # Error on the same row.
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
-        0, 0, 0, 3, DIAG_SEVERITY_ERROR, String("e"), String("test"),
+        0, 0, 0, 3, DIAGNOSTIC_SEVERITY_ERROR, String("e"), String("test"),
     ))
     editor.set_diagnostics(diags^)
     # Error wins (kind=3) over git (1) and spell (2).
@@ -1418,7 +1418,7 @@ def test_editor_minimap_warning_outranks_git_change() raises:
     editor.git_change_lines = git^
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
-        0, 0, 0, 1, DIAG_SEVERITY_WARNING, String("w"), String("t"),
+        0, 0, 0, 1, DIAGNOSTIC_SEVERITY_WARNING, String("w"), String("t"),
     ))
     editor.set_diagnostics(diags^)
     assert_equal(editor._minimap_kind_in_slice(0, 1), 4)
@@ -1434,7 +1434,7 @@ def test_editor_minimap_hint_loses_to_spell() raises:
     editor.spell_lines = spell^
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
-        0, 0, 0, 1, DIAG_SEVERITY_HINT, String("h"), String("t"),
+        0, 0, 0, 1, DIAGNOSTIC_SEVERITY_HINT, String("h"), String("t"),
     ))
     editor.set_diagnostics(diags^)
     # Spell (kind=2) beats hint (kind=6).
@@ -1762,7 +1762,7 @@ def test_editor_text_hover_over_diagnostic_records_kind_and_message() raises:
     var editor = Editor(String("alpha beta gamma"))
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
-        0, 3, 0, 7, DIAG_SEVERITY_WARNING,
+        0, 3, 0, 7, DIAGNOSTIC_SEVERITY_WARNING,
         String("unused identifier"), String("pyright"),
     ))
     editor.set_diagnostics(diags^)
@@ -1785,7 +1785,7 @@ def test_editor_text_hover_off_diagnostic_clears_state() raises:
     var editor = Editor(String("alpha beta gamma"))
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
-        0, 3, 0, 7, DIAG_SEVERITY_ERROR, String("oops"), String("t"),
+        0, 3, 0, 7, DIAGNOSTIC_SEVERITY_ERROR, String("oops"), String("t"),
     ))
     editor.set_diagnostics(diags^)
     var view = Rect(0, 0, 40, 5)
@@ -1811,15 +1811,15 @@ def test_editor_text_hover_picks_most_severe_diagnostic_on_overlap() raises:
     var diags = List[Diagnostic]()
     # Hint covering cols [0, 12).
     diags.append(Diagnostic(
-        0, 0, 0, 12, DIAG_SEVERITY_HINT, String("hint"), String("t"),
+        0, 0, 0, 12, DIAGNOSTIC_SEVERITY_HINT, String("hint"), String("t"),
     ))
     # Warning covering cols [3, 7).
     diags.append(Diagnostic(
-        0, 3, 0, 7, DIAG_SEVERITY_WARNING, String("warn"), String("t"),
+        0, 3, 0, 7, DIAGNOSTIC_SEVERITY_WARNING, String("warn"), String("t"),
     ))
     # Error at exactly col 5.
     diags.append(Diagnostic(
-        0, 5, 0, 6, DIAG_SEVERITY_ERROR, String("err"), String("t"),
+        0, 5, 0, 6, DIAGNOSTIC_SEVERITY_ERROR, String("err"), String("t"),
     ))
     editor.set_diagnostics(diags^)
     var view = Rect(0, 0, 40, 5)
@@ -1878,7 +1878,7 @@ def test_editor_text_hover_past_eol_clears_state() raises:
     var editor = Editor(String("ab"))
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
-        0, 0, 0, 2, DIAG_SEVERITY_ERROR, String("e"), String("t"),
+        0, 0, 0, 2, DIAGNOSTIC_SEVERITY_ERROR, String("e"), String("t"),
     ))
     editor.set_diagnostics(diags^)
     var view = Rect(0, 0, 40, 5)
@@ -1898,7 +1898,7 @@ def test_editor_text_hover_diagnostic_renders_tooltip() raises:
     var editor = Editor(String("alpha beta gamma"))
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
-        0, 6, 0, 10, DIAG_SEVERITY_ERROR,
+        0, 6, 0, 10, DIAGNOSTIC_SEVERITY_ERROR,
         String("unknown name"), String("pyright"),
     ))
     editor.set_diagnostics(diags^)
@@ -1937,7 +1937,7 @@ def test_editor_text_hover_anchor_aligns_with_underline_left() raises:
     var editor = Editor(String("alpha beta gamma"))
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
-        0, 6, 0, 10, DIAG_SEVERITY_ERROR,
+        0, 6, 0, 10, DIAGNOSTIC_SEVERITY_ERROR,
         String("oops"), String("t"),
     ))
     editor.set_diagnostics(diags^)

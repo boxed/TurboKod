@@ -94,7 +94,7 @@ from .test_gutter_menu import (
     TEST_ACTION_DEBUG, TEST_ACTION_RUN, test_menu_items,
 )
 from .diagnostic_menu import (
-    DIAG_MENU_ACTION_COPY, DIAG_MENU_ACTION_FIX_BASE, diagnostic_menu_items,
+    DIAGNOSTIC_MENU_ACTION_COPY, DIAGNOSTIC_MENU_ACTION_FIX_BASE, diagnostic_menu_items,
 )
 from .context_menu import (
     CTX_MENU_ACTION_CALLEES, CTX_MENU_ACTION_CALLERS,
@@ -168,7 +168,7 @@ from .language_config import (
     dependency_dirs_for_language_id, LanguageSpec,
 )
 from .lsp_dispatch import (
-    CodeAction, CodeActionFileEdit, FileLocation, DIAG_SEVERITY_ERROR,
+    CodeAction, CodeActionFileEdit, FileLocation, DIAGNOSTIC_SEVERITY_ERROR,
     Diagnostic, LibraryProbe,
     LspManager,
     TextEditEntry, WorkspaceSymbolItem, uri_to_path,
@@ -1673,8 +1673,8 @@ struct Desktop(Movable):
     var _diagnostic_menu_editor_index: Int
     # Code-action list parked alongside the open diagnostic menu so the
     # submit handler can find the chosen action's edits by its fix row's
-    # index (``DIAG_MENU_ACTION_FIX_BASE + i``), one row per entry.
-    var _diag_menu_actions: List[CodeAction]
+    # index (``DIAGNOSTIC_MENU_ACTION_FIX_BASE + i``), one row per entry.
+    var _diagnostic_menu_actions: List[CodeAction]
     # Right-click symbol-actions popup (Rename / Definition / References)
     # and the click context it was opened with, mirroring the diagnostic
     # menu's split of widget UI state vs. host routing state.
@@ -2408,7 +2408,7 @@ struct Desktop(Movable):
         self.blame_popup = BlamePopup()
         self.diagnostic_menu = AnchoredMenu()
         self._diagnostic_menu_editor_index = -1
-        self._diag_menu_actions = List[CodeAction]()
+        self._diagnostic_menu_actions = List[CodeAction]()
         self.editor_context_menu = AnchoredMenu()
         self._ctx_menu_editor_index = -1
         self._ctx_menu_row = 0
@@ -17537,7 +17537,7 @@ struct Desktop(Movable):
                 if len(msg.as_bytes()) == 0:
                     msg = String("failed here")
                 diags.append(Diagnostic(
-                    row, col, row, end_col, DIAG_SEVERITY_ERROR,
+                    row, col, row, end_col, DIAGNOSTIC_SEVERITY_ERROR,
                     msg, pa.label, String(ON_SAVE_DIAGNOSTIC_CODE),
                 ))
                 editor.show_save_notice(row, pa.label + String(": ") + msg)
@@ -18945,7 +18945,7 @@ struct Desktop(Movable):
         # is actually ready — otherwise we just leave the menu with
         # only the Copy row, no spinner.
         # The server has no fixes for what a formatter reported.
-        if req.diag.code == ON_SAVE_DIAGNOSTIC_CODE:
+        if req.diagnostic.code == ON_SAVE_DIAGNOSTIC_CODE:
             return
         var path = self.windows.windows[index].editor.file_path
         var lsp_index = self._ready_lsp_for_path(path)
@@ -18953,7 +18953,7 @@ struct Desktop(Movable):
             return
         var text = self.windows.windows[index].editor.text_snapshot()
         var ok = self.lsp_managers[lsp_index].request_code_actions(
-            path, req.diag, text^,
+            path, req.diagnostic, text^,
         )
         if ok:
             self.diagnostic_menu.set_items(
@@ -18997,7 +18997,7 @@ struct Desktop(Movable):
                 titles.append(a.title)
                 keep.append(a.copy())
         self.diagnostic_menu.set_items(diagnostic_menu_items(titles, False))
-        self._diag_menu_actions = keep^
+        self._diagnostic_menu_actions = keep^
 
     def _on_diagnostic_menu_submit(mut self):
         """Resolve the diagnostic context menu. Copy pushes the captured
@@ -19007,18 +19007,18 @@ struct Desktop(Movable):
         var act = self.diagnostic_menu.action
         var msg = self.diagnostic_menu.subject
         var editor_index = self._diagnostic_menu_editor_index
-        var actions = self._diag_menu_actions.copy()
+        var actions = self._diagnostic_menu_actions.copy()
         self.diagnostic_menu.close()
         self._diagnostic_menu_editor_index = -1
-        self._diag_menu_actions = List[CodeAction]()
-        if act == DIAG_MENU_ACTION_COPY:
+        self._diagnostic_menu_actions = List[CodeAction]()
+        if act == DIAGNOSTIC_MENU_ACTION_COPY:
             if len(msg.as_bytes()) == 0:
                 return
             clipboard_copy(msg)
             self._say(String("Copied diagnostic message"))
             return
-        if act >= DIAG_MENU_ACTION_FIX_BASE:
-            var fix_index = act - DIAG_MENU_ACTION_FIX_BASE
+        if act >= DIAGNOSTIC_MENU_ACTION_FIX_BASE:
+            var fix_index = act - DIAGNOSTIC_MENU_ACTION_FIX_BASE
             if fix_index >= len(actions):
                 return
             if editor_index < 0 or editor_index >= len(self.windows.windows):

@@ -63,8 +63,8 @@ from .kwarg_conceal import (
 )
 from .lsp_dispatch import (
     CodeAction, CodeActionFileEdit,
-    CompletionItem, DIAG_SEVERITY_ERROR, DIAG_SEVERITY_HINT,
-    DIAG_SEVERITY_INFO, DIAG_SEVERITY_WARNING, Diagnostic, TextEditEntry,
+    CompletionItem, DIAGNOSTIC_SEVERITY_ERROR, DIAGNOSTIC_SEVERITY_HINT,
+    DIAGNOSTIC_SEVERITY_INFO, DIAGNOSTIC_SEVERITY_WARNING, Diagnostic, TextEditEntry,
     uri_to_path,
 )
 from .spell import (
@@ -233,32 +233,32 @@ def _paint_attr_span(
         painter.set_attr(canvas, x0 + c, y, attr)
 
 
-def _diag_label(diag: Diagnostic) -> String:
+def _diagnostic_label(diagnostic: Diagnostic) -> String:
     """``[source] message`` — how a diagnostic reads in tooltips and menus
     (just the message when the server gave no source)."""
-    if len(diag.source.as_bytes()) > 0:
-        return String("[") + diag.source + String("] ") + diag.message
-    return diag.message
+    if len(diagnostic.source.as_bytes()) > 0:
+        return String("[") + diagnostic.source + String("] ") + diagnostic.message
+    return diagnostic.message
 
 
-def _diag_intersects_row(diag: Diagnostic, row: Int) -> Bool:
-    """True iff ``diag`` covers any byte on ``row``. LSP ranges can
+def _diagnostic_intersects_row(diagnostic: Diagnostic, row: Int) -> Bool:
+    """True iff ``diagnostic`` covers any byte on ``row``. LSP ranges can
     span multiple rows (e.g. an unclosed bracket marked from open to
     EOF), so the renderer needs to project per row."""
-    return diag.start_row <= row and row <= diag.end_row
+    return diagnostic.start_row <= row and row <= diagnostic.end_row
 
 
-def _diag_byte_start_for_row(diag: Diagnostic, row: Int) -> Int:
-    """Buffer-byte start column for ``diag`` *on row ``row``*. For the
-    first row of a multi-row diagnostic this is ``diag.start_col``; for
+def _diagnostic_byte_start_for_row(diagnostic: Diagnostic, row: Int) -> Int:
+    """Buffer-byte start column for ``diagnostic`` *on row ``row``*. For the
+    first row of a multi-row diagnostic this is ``diagnostic.start_col``; for
     a continuation row the diagnostic starts at column 0 of that row."""
-    if row == diag.start_row:
-        return diag.start_col
+    if row == diagnostic.start_row:
+        return diagnostic.start_col
     return 0
 
 
-def _diag_byte_end_for_row(diag: Diagnostic, row: Int, line_len: Int) -> Int:
-    """Buffer-byte end column for ``diag`` *on row ``row``*. For rows
+def _diagnostic_byte_end_for_row(diagnostic: Diagnostic, row: Int, line_len: Int) -> Int:
+    """Buffer-byte end column for ``diagnostic`` *on row ``row``*. For rows
     strictly between start and end, the diagnostic occupies the whole
     line; ``end_col`` only applies on ``end_row``. ``line_len`` is the
     underlying byte length of the line so a multi-row range can clip to
@@ -266,71 +266,71 @@ def _diag_byte_end_for_row(diag: Diagnostic, row: Int, line_len: Int) -> Int:
     minimum span on a single-row range with start==end so empty
     diagnostics (e.g. "missing semicolon at end-of-line") still paint
     a visible squiggle on at least one column."""
-    if row < diag.end_row:
+    if row < diagnostic.end_row:
         var n = line_len
         if n < 1:
             n = 1
         return n
     # row == diag.end_row
-    var hi = diag.end_col
-    if row == diag.start_row and hi <= diag.start_col:
-        hi = diag.start_col + 1
+    var hi = diagnostic.end_col
+    if row == diagnostic.start_row and hi <= diagnostic.start_col:
+        hi = diagnostic.start_col + 1
     return hi
 
 
-def _diag_covers_byte(diag: Diagnostic, row: Int, byte_col: Int) -> Bool:
-    """True iff ``(row, byte_col)`` falls inside ``diag``'s range.
+def _diagnostic_covers_byte(diagnostic: Diagnostic, row: Int, byte_col: Int) -> Bool:
+    """True iff ``(row, byte_col)`` falls inside ``diagnostic``'s range.
 
     Continuation rows (rows strictly between start and end) are treated
     as fully covered — that mirrors how the underline pass paints them.
     Zero-width single-row diagnostics ("missing semicolon at end of
     line") cover the one byte at ``start_col`` so the user can still
     hover them."""
-    if not _diag_intersects_row(diag, row):
+    if not _diagnostic_intersects_row(diagnostic, row):
         return False
-    if row > diag.start_row and row < diag.end_row:
+    if row > diagnostic.start_row and row < diagnostic.end_row:
         return byte_col >= 0
-    var lo = _diag_byte_start_for_row(diag, row)
+    var lo = _diagnostic_byte_start_for_row(diagnostic, row)
     if byte_col < lo:
         return False
-    if row < diag.end_row:
+    if row < diagnostic.end_row:
         # On the start row of a multi-row range — diagnostic continues
         # to end of line, so any byte at or past ``lo`` qualifies.
         return True
     # row == diag.end_row.
-    var hi = diag.end_col
-    if row == diag.start_row and hi <= diag.start_col:
-        hi = diag.start_col + 1
+    var hi = diagnostic.end_col
+    if row == diagnostic.start_row and hi <= diagnostic.start_col:
+        hi = diagnostic.start_col + 1
     return byte_col < hi
 
 
-def _diag_severity_to_minimap_kind(severity: Int) -> Int:
+def _diagnostic_severity_to_minimap_kind(severity: Int) -> Int:
     """Map LSP severity → the minimap-hover ``kind`` discriminant the
     tooltip-paint pass already understands. Errors=3, warnings=4,
     info=5, hints=6; unknown severities fall through to info so the
     tooltip still surfaces. Matches ``_minimap_kind_in_slice``'s
     numbering exactly so the rendering branches don't need to know
     where the hit came from."""
-    if severity == DIAG_SEVERITY_ERROR:
+    if severity == DIAGNOSTIC_SEVERITY_ERROR:
         return 3
-    if severity == DIAG_SEVERITY_WARNING:
+    if severity == DIAGNOSTIC_SEVERITY_WARNING:
         return 4
-    if severity == DIAG_SEVERITY_HINT:
+    if severity == DIAGNOSTIC_SEVERITY_HINT:
         return 6
     return 5
 
 
-def _diag_underline_color(severity: Int) -> UInt8:
+def _diagnostic_underline_color(severity: Int) -> UInt8:
     """Map LSP severity → squiggle color. Errors = LIGHT_RED, warnings
     = LIGHT_YELLOW, info = LIGHT_BLUE, hints = DARK_GRAY (subtle so
     they don't compete with real problems). Unknown severities default
     to LIGHT_BLUE — the spec says clients can ignore unknowns, but
     "color them as info" is friendlier than dropping them."""
-    if severity == DIAG_SEVERITY_ERROR:
+    if severity == DIAGNOSTIC_SEVERITY_ERROR:
         return LIGHT_RED
-    if severity == DIAG_SEVERITY_WARNING:
+    if severity == DIAGNOSTIC_SEVERITY_WARNING:
         return LIGHT_YELLOW
-    if severity == DIAG_SEVERITY_HINT:
+    if severity == DIAGNOSTIC_SEVERITY_HINT:
         return DARK_GRAY
     return LIGHT_BLUE
 
@@ -4127,7 +4127,7 @@ struct Editor(Copyable, Movable):
         hover tooltip so they agree on which diagnostic they pick."""
         var best = -1
         for d in range(len(self.diagnostics)):
-            if not _diag_covers_byte(self.diagnostics[d], row, col):
+            if not _diagnostic_covers_byte(self.diagnostics[d], row, col):
                 continue
             if best < 0 or self.diagnostics[d].severity \
                     < self.diagnostics[best].severity:
@@ -5530,21 +5530,21 @@ struct Editor(Copyable, Movable):
         # seen (rank 0 = error ... 6 = hint), instead of a pass per kind.
         var best = 7
         var best_row = -1
-        var n_diag = len(self.diagnostic_lines)
+        var n_diagnostic = len(self.diagnostic_lines)
         var n_git = len(self.git_change_lines)
         var n_spell = len(self.spell_lines)
         var marks = self.buffer.mark_count > 0
         for li in range(max(start, 0), end):
             var rank = 7
-            if li < n_diag:
+            if li < n_diagnostic:
                 var sev = self.diagnostic_lines[li]
-                if sev == DIAG_SEVERITY_ERROR:
+                if sev == DIAGNOSTIC_SEVERITY_ERROR:
                     rank = 0
-                elif sev == DIAG_SEVERITY_WARNING:
+                elif sev == DIAGNOSTIC_SEVERITY_WARNING:
                     rank = 1
-                elif sev == DIAG_SEVERITY_INFO:
+                elif sev == DIAGNOSTIC_SEVERITY_INFO:
                     rank = 5
-                elif sev == DIAG_SEVERITY_HINT:
+                elif sev == DIAGNOSTIC_SEVERITY_HINT:
                     rank = 6
             if rank > 2 and marks and self.buffer.is_marked(li):
                 rank = 2
@@ -5614,10 +5614,10 @@ struct Editor(Copyable, Movable):
         servers contribute). Empty string if no diagnostic covers that
         row."""
         for d in range(len(self.diagnostics)):
-            var diag = self.diagnostics[d]
-            if not _diag_intersects_row(diag, row):
+            var diagnostic = self.diagnostics[d]
+            if not _diagnostic_intersects_row(diagnostic, row):
                 continue
-            var msg = _diag_label(diag)
+            var msg = _diagnostic_label(diagnostic)
             return msg^
         return String("")
 
@@ -5724,16 +5724,16 @@ struct Editor(Copyable, Movable):
         # by an info hint that happens to overlap it.
         var best_diagnostic_index = self._best_diagnostic_at(row, byte_col)
         if best_diagnostic_index >= 0:
-            var diag = self.diagnostics[best_diagnostic_index]
-            var kind = _diag_severity_to_minimap_kind(diag.severity)
-            var span_start = _diag_byte_start_for_row(diag, row)
+            var diagnostic = self.diagnostics[best_diagnostic_index]
+            var kind = _diagnostic_severity_to_minimap_kind(diagnostic.severity)
+            var span_start = _diagnostic_byte_start_for_row(diagnostic, row)
             self._set_text_hover_anchor(
                 row, span_start, seg_byte_start, seg_byte_end, seg_x0,
                 pos.y,
             )
             self._tooltip_kind = kind
             self._tooltip_buf_row = row
-            var label = _diag_label(diag)
+            var label = _diagnostic_label(diagnostic)
             self._tooltip_label = label^
             return
         # Spell hit test. Spell highlights are stored as
@@ -5850,10 +5850,10 @@ struct Editor(Copyable, Movable):
         var best_index = self._best_diagnostic_at(row, byte_col)
         if best_index < 0:
             return False
-        var diag = self.diagnostics[best_index]
-        var label = _diag_label(diag)
+        var diagnostic = self.diagnostics[best_index]
+        var label = _diagnostic_label(diagnostic)
         self.pending_diagnostic_menu = Optional[DiagnosticMenuRequest](
-            DiagnosticMenuRequest(label^, pos.x, pos.y, diag),
+            DiagnosticMenuRequest(label^, pos.x, pos.y, diagnostic),
         )
         return True
 
@@ -6054,10 +6054,10 @@ struct Editor(Copyable, Movable):
                     break
         elif kind == 3 or kind == 4 or kind == 5 or kind == 6:
             for d in range(len(self.diagnostics)):
-                var diag = self.diagnostics[d]
-                if not _diag_intersects_row(diag, buf_row):
+                var diagnostic = self.diagnostics[d]
+                if not _diagnostic_intersects_row(diagnostic, buf_row):
                     continue
-                col = _diag_byte_start_for_row(diag, buf_row)
+                col = _diagnostic_byte_start_for_row(diagnostic, buf_row)
                 break
         self.move_to(buf_row, col, False)
         self.reveal_cursor(view, golden=True)
@@ -7442,7 +7442,7 @@ struct Editor(Copyable, Movable):
         # syntax pass uses ``hl_buckets`` — built once here instead of
         # rescanning every spell highlight / diagnostic for each visible row.
         var spell_buckets = List[List[Int]]()
-        var diag_buckets = List[List[Int]]()
+        var diagnostic_buckets = List[List[Int]]()
         var color_buckets = List[List[Int]]()
         var vis_lo = 0
         # First real (non-phantom) buffer row in the layout — phantom diff
@@ -7466,7 +7466,7 @@ struct Editor(Copyable, Movable):
             for _ in range(vis_hi - vis_lo + 1):
                 hl_buckets.append(List[Int]())
                 spell_buckets.append(List[Int]())
-                diag_buckets.append(List[Int]())
+                diagnostic_buckets.append(List[Int]())
                 color_buckets.append(List[Int]())
             # Syntax highlights through the row index: O(visible spans),
             # not a pass over the whole file's every frame.
@@ -7504,7 +7504,7 @@ struct Editor(Copyable, Movable):
             for d in range(len(self.diagnostics)):
                 ref dg = self.diagnostics[d]
                 for r in range(max(dg.start_row, vis_lo), min(dg.end_row, vis_hi) + 1):
-                    diag_buckets[r - vis_lo].append(d)
+                    diagnostic_buckets[r - vis_lo].append(d)
         # Bracket-match partner rows stay expanded too, so the pair highlight
         # lands on real geometry; same guard as the bracket overlay below.
         var bracket_rows = List[Int]()
@@ -7584,7 +7584,7 @@ struct Editor(Copyable, Movable):
                     match_sel_row = sel_norm[0]
                     match_sel_byte = sel_norm[1]
         # Loop-invariant (a chain of getenv lookups); evaluate once.
-        var diag_extended = terminal_supports_extended_underline()
+        var diagnostic_extended = terminal_supports_extended_underline()
         for screen_row in range(len(layout)):
             var buf_row = layout[screen_row].line_index
             # Phantom inline-diff (removed) rows have no buffer line — they're
@@ -7670,21 +7670,21 @@ struct Editor(Copyable, Movable):
             # underline_color, and write back. That preserves the
             # syntax color underneath while making severity readable
             # via the squiggle color.
-            ref diag_bucket = diag_buckets[buf_row - vis_lo]
-            for db in range(len(diag_bucket)):
-                ref diag = self.diagnostics[diag_bucket[db]]
-                var d_lo = _diag_byte_start_for_row(diag, buf_row)
-                var d_hi = _diag_byte_end_for_row(
-                    diag, buf_row, len(line.as_bytes()),
+            ref diagnostic_bucket = diagnostic_buckets[buf_row - vis_lo]
+            for db in range(len(diagnostic_bucket)):
+                ref diagnostic = self.diagnostics[diagnostic_bucket[db]]
+                var d_lo = _diagnostic_byte_start_for_row(diagnostic, buf_row)
+                var d_hi = _diagnostic_byte_end_for_row(
+                    diagnostic, buf_row, len(line.as_bytes()),
                 )
                 var d_cells = _span_cells(
                     visible_cell_map, visible_cell_count, d_lo - start_byte, d_hi - start_byte,
                 )
                 if d_cells[0] >= d_cells[1]:
                     continue
-                var underline_color = _diag_underline_color(diag.severity)
+                var underline_color = _diagnostic_underline_color(diagnostic.severity)
                 var add_style: UInt8
-                if diag_extended:
+                if diagnostic_extended:
                     add_style = STYLE_UNDERLINE | STYLE_UNDERLINE_CURLY
                 else:
                     add_style = STYLE_UNDERLINE
@@ -7695,7 +7695,7 @@ struct Editor(Copyable, Movable):
                     var existing = canvas.attr_at(sx_d, sy_hl)
                     var new_attr = existing.add_style(add_style) \
                         .with_underline_color(Int16(underline_color))
-                    if not diag_extended:
+                    if not diagnostic_extended:
                         # Legacy underline picks up the foreground
                         # color, so override fg to make the severity
                         # visible on its own.
@@ -9260,17 +9260,17 @@ struct Editor(Copyable, Movable):
                 # menu's ``_rect`` clamps to screen.
                 var dn = self.diagnostic_at_cursor()
                 if dn:
-                    var diag = dn.value()
+                    var diagnostic = dn.value()
                     var ax = view.a.x
                     var ay = view.a.y
                     var caret = self._cursor_screen_point(view)
                     if caret:
                         ax = caret.value().x
                         ay = caret.value().y
-                    var label = _diag_label(diag)
+                    var label = _diagnostic_label(diagnostic)
                     self.pending_diagnostic_menu = Optional[
                         DiagnosticMenuRequest
-                    ](DiagnosticMenuRequest(label^, ax, ay, diag))
+                    ](DiagnosticMenuRequest(label^, ax, ay, diagnostic))
                     return True
                 # Anywhere else: open the context menu at the caret — the
                 # keyboard counterpart to a right-click. The host drains

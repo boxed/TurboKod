@@ -12,8 +12,8 @@ from turbokod.colors import LIGHT_GRAY, default_attr
 from turbokod.editor import Editor
 from turbokod.file_io import write_file
 from turbokod.lsp_dispatch import (
-    CodeActionFileEdit, CompletionItem, DIAG_SEVERITY_ERROR,
-    DIAG_SEVERITY_HINT, DIAG_SEVERITY_WARNING, Diagnostic, TextEditEntry
+    CodeActionFileEdit, CompletionItem, DIAGNOSTIC_SEVERITY_ERROR,
+    DIAGNOSTIC_SEVERITY_HINT, DIAGNOSTIC_SEVERITY_WARNING, Diagnostic, TextEditEntry
 )
 from turbokod.highlight import GrammarRegistry
 from turbokod.posix import which
@@ -381,18 +381,18 @@ def test_editor_diagnostic_at_cursor_picks_most_severe() raises:
     editor.selections[0].col = 10  # inside "timedelta"
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
-        0, 9, 0, 18, DIAG_SEVERITY_HINT,
+        0, 9, 0, 18, DIAGNOSTIC_SEVERITY_HINT,
         String("unused import"), String("ty"),
     ))
     diags.append(Diagnostic(
-        0, 9, 0, 18, DIAG_SEVERITY_ERROR,
+        0, 9, 0, 18, DIAGNOSTIC_SEVERITY_ERROR,
         String("Name `timedelta` used when not defined"),
         String("ty"),
     ))
     editor.set_diagnostics(diags^)
     var picked = editor.diagnostic_at_cursor()
     assert_true(Bool(picked))
-    assert_equal(picked.value().severity, DIAG_SEVERITY_ERROR)
+    assert_equal(picked.value().severity, DIAGNOSTIC_SEVERITY_ERROR)
     # Cursor outside any diagnostic range → None.
     editor.selections[0].col = 0
     assert_false(Bool(editor.diagnostic_at_cursor()))
@@ -461,7 +461,7 @@ def test_editor_clear_diagnostics_drops_per_row_index() raises:
     var editor = Editor(String("a\nb"))
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
-        0, 0, 0, 1, DIAG_SEVERITY_ERROR, String("e"), String("t"),
+        0, 0, 0, 1, DIAGNOSTIC_SEVERITY_ERROR, String("e"), String("t"),
     ))
     editor.set_diagnostics(diags^)
     assert_equal(len(editor.diagnostic_lines), 2)
@@ -479,21 +479,21 @@ def test_editor_diagnostics_unchanged_on_inline_edit() raises:
     var editor = Editor(String("aaa\nbbb\nccc\nddd\neee"))
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
-        0, 0, 0, 3, DIAG_SEVERITY_WARNING, String("w0"), String("t"),
+        0, 0, 0, 3, DIAGNOSTIC_SEVERITY_WARNING, String("w0"), String("t"),
     ))
     diags.append(Diagnostic(
-        2, 0, 2, 3, DIAG_SEVERITY_HINT, String("h2"), String("t"),
+        2, 0, 2, 3, DIAGNOSTIC_SEVERITY_HINT, String("h2"), String("t"),
     ))
     diags.append(Diagnostic(
-        3, 0, 3, 3, DIAG_SEVERITY_ERROR, String("e3"), String("t"),
+        3, 0, 3, 3, DIAGNOSTIC_SEVERITY_ERROR, String("e3"), String("t"),
     ))
     editor.set_diagnostics(diags^)
     editor.move_to(2, 1, False)
     _ = editor.handle_key(_key(UInt32(ord("X"))), _VIEW)
     assert_equal(len(editor.diagnostics), 3)
-    assert_equal(editor.diagnostic_lines[0], DIAG_SEVERITY_WARNING)
-    assert_equal(editor.diagnostic_lines[2], DIAG_SEVERITY_HINT)
-    assert_equal(editor.diagnostic_lines[3], DIAG_SEVERITY_ERROR)
+    assert_equal(editor.diagnostic_lines[0], DIAGNOSTIC_SEVERITY_WARNING)
+    assert_equal(editor.diagnostic_lines[2], DIAGNOSTIC_SEVERITY_HINT)
+    assert_equal(editor.diagnostic_lines[3], DIAGNOSTIC_SEVERITY_ERROR)
 
 
 def test_editor_diagnostics_shifted_on_line_insertion() raises:
@@ -503,10 +503,10 @@ def test_editor_diagnostics_shifted_on_line_insertion() raises:
     var editor = Editor(String("aaa\nbbb\nccc\nddd\neee"))
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
-        0, 0, 0, 3, DIAG_SEVERITY_WARNING, String("w0"), String("t"),
+        0, 0, 0, 3, DIAGNOSTIC_SEVERITY_WARNING, String("w0"), String("t"),
     ))
     diags.append(Diagnostic(
-        3, 0, 3, 3, DIAG_SEVERITY_ERROR, String("e3"), String("t"),
+        3, 0, 3, 3, DIAGNOSTIC_SEVERITY_ERROR, String("e3"), String("t"),
     ))
     editor.set_diagnostics(diags^)
     editor.move_to(2, 0, False)
@@ -517,7 +517,7 @@ def test_editor_diagnostics_shifted_on_line_insertion() raises:
     assert_equal(editor.diagnostics[1].start_row, 4)
     assert_equal(editor.diagnostics[1].end_row, 4)
     assert_equal(len(editor.diagnostic_lines), editor.buffer.line_count())
-    assert_equal(editor.diagnostic_lines[4], DIAG_SEVERITY_ERROR)
+    assert_equal(editor.diagnostic_lines[4], DIAGNOSTIC_SEVERITY_ERROR)
 
 
 def test_editor_diagnostics_dropped_on_deleted_row_shifted_below() raises:
@@ -529,13 +529,13 @@ def test_editor_diagnostics_dropped_on_deleted_row_shifted_below() raises:
     var editor = Editor(String("aaa\nbbb\nccc\nddd\neee"))
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
-        0, 0, 0, 3, DIAG_SEVERITY_WARNING, String("w0"), String("t"),
+        0, 0, 0, 3, DIAGNOSTIC_SEVERITY_WARNING, String("w0"), String("t"),
     ))
     diags.append(Diagnostic(
-        2, 0, 2, 3, DIAG_SEVERITY_ERROR, String("e2"), String("t"),
+        2, 0, 2, 3, DIAGNOSTIC_SEVERITY_ERROR, String("e2"), String("t"),
     ))
     diags.append(Diagnostic(
-        4, 0, 4, 3, DIAG_SEVERITY_HINT, String("h4"), String("t"),
+        4, 0, 4, 3, DIAGNOSTIC_SEVERITY_HINT, String("h4"), String("t"),
     ))
     editor.set_diagnostics(diags^)
     # Cursor at start of row 2 → Backspace joins rows 1 and 2.
@@ -546,9 +546,9 @@ def test_editor_diagnostics_dropped_on_deleted_row_shifted_below() raises:
     assert_equal(len(editor.diagnostics), 2)
     assert_equal(editor.diagnostics[0].start_row, 0)
     assert_equal(editor.diagnostics[1].start_row, 3)
-    assert_equal(editor.diagnostics[1].severity, DIAG_SEVERITY_HINT)
+    assert_equal(editor.diagnostics[1].severity, DIAGNOSTIC_SEVERITY_HINT)
     assert_equal(len(editor.diagnostic_lines), editor.buffer.line_count())
-    assert_equal(editor.diagnostic_lines[3], DIAG_SEVERITY_HINT)
+    assert_equal(editor.diagnostic_lines[3], DIAGNOSTIC_SEVERITY_HINT)
 
 
 def test_editor_diagnostics_preserved_above_edit() raises:
@@ -558,14 +558,14 @@ def test_editor_diagnostics_preserved_above_edit() raises:
     var editor = Editor(String("aaa\nbbb\nccc"))
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
-        0, 0, 0, 3, DIAG_SEVERITY_ERROR, String("e0"), String("t"),
+        0, 0, 0, 3, DIAGNOSTIC_SEVERITY_ERROR, String("e0"), String("t"),
     ))
     editor.set_diagnostics(diags^)
     editor.move_to(2, 0, False)
     _ = editor.handle_key(_key(KEY_ENTER), _VIEW)
     assert_equal(len(editor.diagnostics), 1)
     assert_equal(editor.diagnostics[0].start_row, 0)
-    assert_equal(editor.diagnostic_lines[0], DIAG_SEVERITY_ERROR)
+    assert_equal(editor.diagnostic_lines[0], DIAGNOSTIC_SEVERITY_ERROR)
 
 
 def test_editor_active_overlay_bounds_covers_painted_tooltip() raises:
@@ -670,7 +670,7 @@ def test_editor_long_diagnostic_tooltip_through_window() raises:
     )
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
-        0, 6, 0, 10, DIAG_SEVERITY_ERROR,
+        0, 6, 0, 10, DIAGNOSTIC_SEVERITY_ERROR,
         String(
             "Cannot access attribute \"objects\" for class "
             "\"type[Action]\""
@@ -701,7 +701,7 @@ def test_editor_long_diagnostic_tooltip_fills_popup_interior() raises:
     var editor = Editor(String("alpha beta gamma"))
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
-        0, 6, 0, 10, DIAG_SEVERITY_ERROR,
+        0, 6, 0, 10, DIAGNOSTIC_SEVERITY_ERROR,
         String(
             "Cannot access attribute \"objects\" for class "
             "\"type[Action]\""

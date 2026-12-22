@@ -133,7 +133,7 @@ comptime _STATE_FAILED = LspState.failed
 # the indicator forever. 8 seconds covers a slow first-time
 # rust-analyzer / pyright cold start with a fresh cache, but stops
 # short of "user wonders if it's broken." Cheap to bump if needed.
-comptime _DIAG_INFLIGHT_TIMEOUT_MS = 8000
+comptime _DIAGNOSTIC_INFLIGHT_TIMEOUT_MS = 8000
 # Cap on each of the server's stderr and protocol-log captures.
 comptime _LOG_CAP = 16 * 1024
 
@@ -364,10 +364,10 @@ struct CompletionItem(Copyable, Movable):
 
 # LSP DiagnosticSeverity. Spec values; use the ``DIAG_SEVERITY_*`` names
 # at call sites instead of bare ints so the priority order is obvious.
-comptime DIAG_SEVERITY_ERROR   = Int(1)
-comptime DIAG_SEVERITY_WARNING = Int(2)
-comptime DIAG_SEVERITY_INFO    = Int(3)
-comptime DIAG_SEVERITY_HINT    = Int(4)
+comptime DIAGNOSTIC_SEVERITY_ERROR   = Int(1)
+comptime DIAGNOSTIC_SEVERITY_WARNING = Int(2)
+comptime DIAGNOSTIC_SEVERITY_INFO    = Int(3)
+comptime DIAGNOSTIC_SEVERITY_HINT    = Int(4)
 
 
 struct Diagnostic(ImplicitlyCopyable, Movable):
@@ -1253,14 +1253,14 @@ struct LspManager(Copyable, Movable):
     # when a matching ``publishDiagnostics`` arrives. Drives the status
     # bar's "analyzing edits…" spinner so the user can see why
     # squiggles haven't updated yet — distinguishes "server is slow"
-    # from "no diagnostics for this code". ``_diag_inflight_versions``
+    # from "no diagnostics for this code". ``_diagnostic_inflight_versions``
     # holds the version we sent so a stale publishDiagnostics for an
     # earlier version doesn't clear the flag for a newer in-flight
-    # change. ``_diag_inflight_since_ms`` is the wallclock at send
+    # change. ``_diagnostic_inflight_since_ms`` is the wallclock at send
     # time so the status bar can render elapsed seconds.
-    var _diag_inflight_paths: List[String]
-    var _diag_inflight_versions: List[Int]
-    var _diag_inflight_since_ms: List[Int]
+    var _diagnostic_inflight_paths: List[String]
+    var _diagnostic_inflight_versions: List[Int]
+    var _diagnostic_inflight_since_ms: List[Int]
 
     @no_inline
     def __deinit__(deinit self):
@@ -1381,9 +1381,9 @@ struct LspManager(Copyable, Movable):
         self._docs = List[_OpenDoc]()
         self._pending_opens = List[_IdText]()
         self._diagnostic_buckets = List[_DiagnosticBucket]()
-        self._diag_inflight_paths = List[String]()
-        self._diag_inflight_versions = List[Int]()
-        self._diag_inflight_since_ms = List[Int]()
+        self._diagnostic_inflight_paths = List[String]()
+        self._diagnostic_inflight_versions = List[Int]()
+        self._diagnostic_inflight_since_ms = List[Int]()
         self._stderr_log = CappedText(_LOG_CAP, keep_tail=False)
         self._log_capture = CappedText(_LOG_CAP, keep_tail=False)
 
@@ -2163,7 +2163,7 @@ struct LspManager(Copyable, Movable):
         self._drop_pull_diags(path)
         # Drop any "analyzing edits…" spinner state — a closed buffer
         # must not keep one spinning.
-        self._clear_diag_inflight(path, 0)
+        self._clear_diagnostic_inflight(path, 0)
         # Re-arm the initial pull: a reopen sends a fresh didOpen of what
         # may be different text (changed on disk while closed), and
         # without this ``has_pulled`` stayed true, so the reopened buffer
@@ -3023,10 +3023,10 @@ struct LspManager(Copyable, Movable):
         return out^
 
     def request_code_actions(
-        mut self, path: String, diag: Diagnostic, var text: String,
+        mut self, path: String, diagnostic: Diagnostic, var text: String,
     ) -> Bool:
         """Ask the server for ``textDocument/codeAction`` covering
-        ``diag``'s range, with ``diag`` echoed back in the request
+        ``diagnostic``'s range, with ``diagnostic`` echoed back in the request
         ``context.diagnostics`` array.
 
         The ``context.diagnostics`` echo is what unlocks "quickfix for
@@ -3044,35 +3044,35 @@ struct LspManager(Copyable, Movable):
             _lsp_debug_write(
                 String("→ request_code_actions lang=") + self._language_id
                 + String(" path=") + path
-                + String(" range=(") + String(diag.start_row)
-                + String(",") + String(diag.start_col)
-                + String(")-(") + String(diag.end_row)
-                + String(",") + String(diag.end_col) + String(")"),
+                + String(" range=(") + String(diagnostic.start_row)
+                + String(",") + String(diagnostic.start_col)
+                + String(")-(") + String(diagnostic.end_row)
+                + String(",") + String(diagnostic.end_col) + String(")"),
             )
         self._send_open_or_change(path, text^)
         var params = self._doc_params(path)
         var rng = _lsp_range(
-            diag.start_row, diag.start_col, diag.end_row, diag.end_col,
+            diagnostic.start_row, diagnostic.start_col, diagnostic.end_row, diagnostic.end_col,
         )
         params.put(String("range"), rng)
         var ctx = json_object()
-        var diag_obj = json_object()
+        var diagnostic_obj = json_object()
         var d_rng = _lsp_range(
-            diag.start_row, diag.start_col, diag.end_row, diag.end_col,
+            diagnostic.start_row, diagnostic.start_col, diagnostic.end_row, diagnostic.end_col,
         )
-        diag_obj.put(String("range"), d_rng)
-        diag_obj.put(String("severity"), json_int(diag.severity))
-        if len(diag.message.as_bytes()) > 0:
-            diag_obj.put(String("message"), json_str(diag.message))
-        if len(diag.source.as_bytes()) > 0:
-            diag_obj.put(String("source"), json_str(diag.source))
+        diagnostic_obj.put(String("range"), d_rng)
+        diagnostic_obj.put(String("severity"), json_int(diagnostic.severity))
+        if len(diagnostic.message.as_bytes()) > 0:
+            diagnostic_obj.put(String("message"), json_str(diagnostic.message))
+        if len(diagnostic.source.as_bytes()) > 0:
+            diagnostic_obj.put(String("source"), json_str(diagnostic.source))
         # The ``code`` echo is what makes ty / ruff / pyright return
         # actual fixes — they match quickfix rules by diagnostic code.
         # Sending the request without it gets ``result: null``.
-        if len(diag.code.as_bytes()) > 0:
-            diag_obj.put(String("code"), json_str(diag.code))
+        if len(diagnostic.code.as_bytes()) > 0:
+            diagnostic_obj.put(String("code"), json_str(diagnostic.code))
         var diags_arr = json_array()
-        diags_arr.append(diag_obj)
+        diags_arr.append(diagnostic_obj)
         ctx.put(String("diagnostics"), diags_arr)
         params.put(String("context"), ctx)
         var sent = self._request_replacing(
@@ -4419,7 +4419,7 @@ struct LspManager(Copyable, Movable):
                                 + String(" count=") + String(len(pdiags)),
                             )
                         self._store_diagnostics(ppath, pdiags^)
-                self._clear_diag_inflight(ppath, 0)
+                self._clear_diagnostic_inflight(ppath, 0)
                 continue
             if self._willsave.owns(id):
                 self._willsave.settle[_parse_text_edits](msg.result)
@@ -4560,7 +4560,7 @@ struct LspManager(Copyable, Movable):
         # diagnostics have been refreshed (or the server publishes
         # without versions and we have to assume any reply covers the
         # latest send).
-        self._clear_diag_inflight(path, pub_version)
+        self._clear_diagnostic_inflight(path, pub_version)
         var diags = _parse_diagnostics_array(params.obj_v[di].value)
         if self._logging():
             _lsp_debug_write(
@@ -5205,7 +5205,7 @@ struct LspManager(Copyable, Movable):
         "analyzing edits…" spinner so the user can see when squiggles
         are stale because the server hasn't caught up yet.
 
-        Caps the wait at ``_DIAG_INFLIGHT_TIMEOUT_MS``: some servers
+        Caps the wait at ``_DIAGNOSTIC_INFLIGHT_TIMEOUT_MS``: some servers
         push diagnostics only for project-scoped files and silently
         ignore the rest (esbonio doesn't publish for .rst files
         outside a Sphinx project; pyright with no ``pyproject.toml``
@@ -5215,36 +5215,36 @@ struct LspManager(Copyable, Movable):
         cap only affects what the user sees, not internal state.
         """
         var inflight_index = 0
-        while inflight_index < len(self._diag_inflight_paths):
-            if self._diag_inflight_paths[inflight_index] == path:
-                var elapsed = monotonic_ms() - self._diag_inflight_since_ms[inflight_index]
+        while inflight_index < len(self._diagnostic_inflight_paths):
+            if self._diagnostic_inflight_paths[inflight_index] == path:
+                var elapsed = monotonic_ms() - self._diagnostic_inflight_since_ms[inflight_index]
                 if elapsed < 0:
                     return 0
-                if elapsed >= _DIAG_INFLIGHT_TIMEOUT_MS:
-                    _ = self._diag_inflight_paths.pop(inflight_index)
-                    _ = self._diag_inflight_versions.pop(inflight_index)
-                    _ = self._diag_inflight_since_ms.pop(inflight_index)
+                if elapsed >= _DIAGNOSTIC_INFLIGHT_TIMEOUT_MS:
+                    _ = self._diagnostic_inflight_paths.pop(inflight_index)
+                    _ = self._diagnostic_inflight_versions.pop(inflight_index)
+                    _ = self._diagnostic_inflight_since_ms.pop(inflight_index)
                     return -1
                 return elapsed
             inflight_index += 1
         return -1
 
-    def _mark_diag_inflight(mut self, path: String, version: Int):
+    def _mark_diagnostic_inflight(mut self, path: String, version: Int):
         """Record that a didOpen / didChange for ``path`` at ``version``
         is now in flight. Replaces any prior entry for this path so a
         rapid burst of edits collapses to "the latest send is what
         we're waiting for"."""
         var now = monotonic_ms()
-        for inflight_index in range(len(self._diag_inflight_paths)):
-            if self._diag_inflight_paths[inflight_index] == path:
-                self._diag_inflight_versions[inflight_index] = version
-                self._diag_inflight_since_ms[inflight_index] = now
+        for inflight_index in range(len(self._diagnostic_inflight_paths)):
+            if self._diagnostic_inflight_paths[inflight_index] == path:
+                self._diagnostic_inflight_versions[inflight_index] = version
+                self._diagnostic_inflight_since_ms[inflight_index] = now
                 return
-        self._diag_inflight_paths.append(path)
-        self._diag_inflight_versions.append(version)
-        self._diag_inflight_since_ms.append(now)
+        self._diagnostic_inflight_paths.append(path)
+        self._diagnostic_inflight_versions.append(version)
+        self._diagnostic_inflight_since_ms.append(now)
 
-    def _clear_diag_inflight(mut self, path: String, pub_version: Int):
+    def _clear_diagnostic_inflight(mut self, path: String, pub_version: Int):
         """Drop the in-flight tracking for ``path`` if the published
         version covers the latest send. ``pub_version <= 0`` means the
         server didn't echo a version (older builds, partial impls); we
@@ -5254,13 +5254,13 @@ struct LspManager(Copyable, Movable):
         publishing N while we've moved on to N+1 would prematurely
         hide the spinner."""
         var inflight_index = 0
-        while inflight_index < len(self._diag_inflight_paths):
-            if self._diag_inflight_paths[inflight_index] == path:
+        while inflight_index < len(self._diagnostic_inflight_paths):
+            if self._diagnostic_inflight_paths[inflight_index] == path:
                 if pub_version <= 0 \
-                        or pub_version >= self._diag_inflight_versions[inflight_index]:
-                    _ = self._diag_inflight_paths.pop(inflight_index)
-                    _ = self._diag_inflight_versions.pop(inflight_index)
-                    _ = self._diag_inflight_since_ms.pop(inflight_index)
+                        or pub_version >= self._diagnostic_inflight_versions[inflight_index]:
+                    _ = self._diagnostic_inflight_paths.pop(inflight_index)
+                    _ = self._diagnostic_inflight_versions.pop(inflight_index)
+                    _ = self._diagnostic_inflight_since_ms.pop(inflight_index)
                     return
                 return
             inflight_index += 1
@@ -5280,7 +5280,7 @@ struct LspManager(Copyable, Movable):
         doc.put_owned(String("text"), json_str(text^))
         params.put_owned(String("textDocument"), doc^)
         self._notify(String("textDocument/didOpen"), params, path)
-        self._mark_diag_inflight(path, 1)
+        self._mark_diagnostic_inflight(path, 1)
 
     def _send_did_change(mut self, path: String, version: Int, var text: String):
         if self._logging():
@@ -5305,7 +5305,7 @@ struct LspManager(Copyable, Movable):
             String("textDocument/didChange"), params,
             path + String(" v=") + String(version),
         )
-        self._mark_diag_inflight(path, version)
+        self._mark_diagnostic_inflight(path, version)
 
 
 # --- response parsing ------------------------------------------------------
@@ -5994,7 +5994,7 @@ def _parse_diagnostics_array(value: JsonValue) -> List[Diagnostic]:
     notification into normalized buffer-relative entries. Skips
     malformed entries (missing range/severity is not fatal — the
     spec actually allows omitting severity, in which case we default
-    to ``DIAG_SEVERITY_INFO`` so the diagnostic still surfaces)."""
+    to ``DIAGNOSTIC_SEVERITY_INFO`` so the diagnostic still surfaces)."""
     var out = List[Diagnostic]()
     if not value.is_array():
         return out^
@@ -6007,7 +6007,7 @@ def _parse_diagnostics_array(value: JsonValue) -> List[Diagnostic]:
         var r = _parse_range(entry.obj_v[ri].value)
         guard case .some(rt) = r else:
             continue
-        var severity = json_get_int(entry, String("severity"), DIAG_SEVERITY_INFO)
+        var severity = json_get_int(entry, String("severity"), DIAGNOSTIC_SEVERITY_INFO)
         var message = json_get_string(entry, String("message"))
         var source = json_get_string(entry, String("source"))
         # ``code`` is required for code-action lookups (servers match

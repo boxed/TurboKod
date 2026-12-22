@@ -18,7 +18,7 @@ from turbokod.string_utils import byte_slice
 from turbokod.text_view import (
     Selection, VisualLine, smart_wrap_lines, wrap_lines,
 )
-from turbokod.lsp_dispatch import DIAG_SEVERITY_ERROR, Diagnostic
+from turbokod.lsp_dispatch import DIAGNOSTIC_SEVERITY_ERROR, Diagnostic
 from turbokod.highlight import GrammarRegistry
 from turbokod.spell import Speller
 from turbokod.spell_scan import misspelled_spans
@@ -709,7 +709,7 @@ def test_editor_alt_enter_on_diagnostic_stamps_menu_request() raises:
     editor.selections[0].col = 5  # inside "timedelta"
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
-        0, 4, 0, 13, DIAG_SEVERITY_ERROR,
+        0, 4, 0, 13, DIAGNOSTIC_SEVERITY_ERROR,
         String("Name `timedelta` used when not defined"),
         String("ty"),
     ))
@@ -728,8 +728,8 @@ def test_editor_alt_enter_on_diagnostic_stamps_menu_request() raises:
     )
     # Underlying diagnostic is carried through so the host can echo it
     # in the codeAction request's ``context.diagnostics``.
-    assert_equal(request.diag.severity, DIAG_SEVERITY_ERROR)
-    assert_equal(request.diag.start_col, 4)
+    assert_equal(request.diagnostic.severity, DIAGNOSTIC_SEVERITY_ERROR)
+    assert_equal(request.diagnostic.start_col, 4)
     # No diagnostic, no spell run, caret on blank space (not an
     # identifier) → the context menu, with no word for symbol actions.
     var ed2 = Editor(String("   "))
@@ -1236,7 +1236,7 @@ def test_editor_multiline_diagnostic_tooltip_renders_each_line() raises:
     var editor = Editor(String("alpha beta gamma\nlambda omega\n"))
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
-        0, 6, 0, 10, DIAG_SEVERITY_ERROR,
+        0, 6, 0, 10, DIAGNOSTIC_SEVERITY_ERROR,
         # Real-shape pyright diagnostic: header line, indented
         # snippet of the code under review, conclusion line.
         String(

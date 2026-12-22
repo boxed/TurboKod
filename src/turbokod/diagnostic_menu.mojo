@@ -19,12 +19,12 @@ from .lsp_dispatch import Diagnostic
 from .anchored_menu import NativeMenuItem
 
 
-comptime DIAG_MENU_ACTION_NONE      = 0
-comptime DIAG_MENU_ACTION_COPY      = 1
+comptime DIAGNOSTIC_MENU_ACTION_NONE      = 0
+comptime DIAGNOSTIC_MENU_ACTION_COPY      = 1
 
 
-comptime DIAG_MENU_ACTION_FIX_BASE = 100
-"""Action codes of the quick-fix rows: ``DIAG_MENU_ACTION_FIX_BASE + i`` picks the
+comptime DIAGNOSTIC_MENU_ACTION_FIX_BASE = 100
+"""Action codes of the quick-fix rows: ``DIAGNOSTIC_MENU_ACTION_FIX_BASE + i`` picks the
 ``i``-th fix."""
 
 
@@ -41,28 +41,28 @@ struct DiagnosticMenuRequest(ImplicitlyCopyable, Movable):
     ``message`` is the formatted ``[source] text`` label the menu copies
     on the Copy row. ``anchor_x``/``anchor_y`` are the screen cell the
     menu should open against (immediately below the underlined span,
-    left-aligned to its leftmost cell). ``diag`` is the underlying LSP
+    left-aligned to its leftmost cell). ``diagnostic`` is the underlying LSP
     diagnostic — the host forwards its range + severity + message in
     the ``textDocument/codeAction`` request so servers like ty / pyright
     can return quickfixes keyed to that specific diagnostic."""
     var message: String
     var anchor_x: Int
     var anchor_y: Int
-    var diag: Diagnostic
+    var diagnostic: Diagnostic
 
 
 def diagnostic_menu_items(
     fix_titles: List[String], loading_fixes: Bool,
 ) -> List[NativeMenuItem]:
     """The menu's rows, top to bottom: one per quick fix (answering
-    ``DIAG_MENU_ACTION_FIX_BASE + index``), a disabled ``Loading fixes…`` while the
+    ``DIAGNOSTIC_MENU_ACTION_FIX_BASE + index``), a disabled ``Loading fixes…`` while the
     code-action request is in flight, and ``Copy message`` last. The
     first pickable row is selected — the first fix once any arrived,
     since that's why the user opened the menu."""
     var out = List[NativeMenuItem]()
     for fix_title_index in range(len(fix_titles)):
-        out.append(NativeMenuItem(fix_titles[fix_title_index], DIAG_MENU_ACTION_FIX_BASE + fix_title_index, True))
+        out.append(NativeMenuItem(fix_titles[fix_title_index], DIAGNOSTIC_MENU_ACTION_FIX_BASE + fix_title_index, True))
     if loading_fixes:
-        out.append(NativeMenuItem(_LABEL_LOADING, DIAG_MENU_ACTION_NONE, False))
-    out.append(NativeMenuItem(_LABEL_COPY, DIAG_MENU_ACTION_COPY, True))
+        out.append(NativeMenuItem(_LABEL_LOADING, DIAGNOSTIC_MENU_ACTION_NONE, False))
+    out.append(NativeMenuItem(_LABEL_COPY, DIAGNOSTIC_MENU_ACTION_COPY, True))
     return out^
