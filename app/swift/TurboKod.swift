@@ -14284,12 +14284,12 @@ final class PText: PNode {
 
     private func pickFile() {
         guard let win = window else { return }
-        let p = NSOpenPanel()
-        p.canChooseFiles = true
-        p.canChooseDirectories = false
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
         let k = key
-        p.beginSheetModal(for: win) { [weak self] r in
-            if r == .OK, let url = p.url {
+        panel.beginSheetModal(for: win) { [weak self] r in
+            if r == .OK, let url = panel.url {
                 self?.field.stringValue = url.path
                 self?.dialog?.set(k, url.path)
             }
