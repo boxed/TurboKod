@@ -122,24 +122,24 @@ def kwarg_conceal_ranges(
                     continue
         # Read the label identifier.
         var label_start = offset
-        var j = offset
-        while j < n and _is_ident_byte(Int(bytes[j])):
-            j += 1
-        var label_end = j
+        var scan_offset = offset
+        while scan_offset < n and _is_ident_byte(Int(bytes[scan_offset])):
+            scan_offset += 1
+        var label_end = scan_offset
         # Skip whitespace up to the separator.
-        var k = j
-        while k < n and _is_space_byte(Int(bytes[k])):
-            k += 1
-        if k >= n or Int(bytes[k]) != sep_byte:
+        var byte_offset = scan_offset
+        while byte_offset < n and _is_space_byte(Int(bytes[byte_offset])):
+            byte_offset += 1
+        if byte_offset >= n or Int(bytes[byte_offset]) != sep_byte:
             offset = label_end
             continue
-        var sep_pos = k
+        var sep_pos = byte_offset
         # Reject doubled separators ('==', '::').
-        if k + 1 < n and Int(bytes[k + 1]) == sep_byte:
-            offset = k + 1
+        if byte_offset + 1 < n and Int(bytes[byte_offset + 1]) == sep_byte:
+            offset = byte_offset + 1
             continue
         # Skip whitespace after the separator, then read the value.
-        var m = k + 1
+        var m = byte_offset + 1
         while m < n and _is_space_byte(Int(bytes[m])):
             m += 1
         var value_start = m

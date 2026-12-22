@@ -90,8 +90,8 @@ def _step(b: Span[UInt8, _], i: Int, enc: UInt8) -> Tuple[Int, Int]:
         size = 4
     if size == 1 or i + size > len(b):
         return (1, 1)
-    for k in range(1, size):
-        if (Int(b[i + k]) & 0xC0) != 0x80:
+    for byte_index in range(1, size):
+        if (Int(b[i + byte_index]) & 0xC0) != 0x80:
             return (1, 1)
     if size < 4:
         return (size, 1)

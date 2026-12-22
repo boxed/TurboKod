@@ -226,8 +226,7 @@ def _terminals(mut d: Desktop) -> JsonValue:
         o.put(String("tests"), json_bool(s.tests))
         var claude = TaskClaude.none
         var shown = False
-        for j in range(len(d.terminal_panes)):
-            ref pane = d.terminal_panes[j]
+        for ref pane in d.terminal_panes:
             if pane.tmux_session == s.name:
                 shown = pane.visible
                 claude = pane.task_claude()
@@ -262,8 +261,7 @@ def _claude_sessions(desks: List[Int]) -> JsonValue:
         if not d.project:
             continue
         var root = d.project.value()
-        for j in range(len(d.terminal_panes)):
-            ref pane = d.terminal_panes[j]
+        for ref pane in d.terminal_panes:
             if len(pane.tmux_session.as_bytes()) == 0:
                 continue
             var claude = pane.task_claude()

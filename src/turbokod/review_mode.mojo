@@ -108,9 +108,9 @@ def _add_untracked(mut changed: List[ChangedFile], root: String):
     for ref path in paths:
         var cf = ChangedFile(path, compute_untracked_diff(root, path))
         var at = len(changed)
-        for j in range(len(changed)):
-            if changed[j].path > path:
-                at = j
+        for file_index in range(len(changed)):
+            if changed[file_index].path > path:
+                at = file_index
                 break
         changed.insert(at, cf)
 
@@ -753,12 +753,12 @@ struct ReviewMode(Movable):
         for _ in range(n_after + 1):
             delta.append(0)
         var pending = 0
-        for j in range(len(drows)):
-            var k = drows[j].kind
+        for ref display_row in drows:
+            var k = display_row.kind
             if k == DIFF_ROW_REMOVED:
                 pending += 1
                 continue
-            var ar = drows[j].after_row
+            var ar = display_row.after_row
             if ar < 0 or ar > n_after:
                 ar = n_after
             # Pending removed rows anchor just before this surviving row.

@@ -233,12 +233,12 @@ def _unquote_c(quoted: String) -> String:
         var e = Int(s[offset + 1])
         if 0x30 <= e and e <= 0x37:  # \ooo, a byte in octal
             var v = 0
-            var k = offset + 1
-            while k < n and k < offset + 4 and 0x30 <= Int(s[k]) and Int(s[k]) <= 0x37:
-                v = v * 8 + Int(s[k]) - 0x30
-                k += 1
+            var byte_offset = offset + 1
+            while byte_offset < n and byte_offset < offset + 4 and 0x30 <= Int(s[byte_offset]) and Int(s[byte_offset]) <= 0x37:
+                v = v * 8 + Int(s[byte_offset]) - 0x30
+                byte_offset += 1
             out.append(UInt8(v & 0xFF))
-            offset = k
+            offset = byte_offset
             continue
         if e == 0x6E:
             out.append(0x0A)
@@ -267,8 +267,8 @@ def _line_starts_with(text: String, s: Int, e: Int, prefix: String) -> Bool:
     var p = prefix.as_bytes()
     if e - s < len(p):
         return False
-    for k in range(len(p)):
-        if b[s + k] != p[k]:
+    for offset in range(len(p)):
+        if b[s + offset] != p[offset]:
             return False
     return True
 
@@ -310,9 +310,9 @@ def parse_unified_diff_files(diff: String) -> List[ChangedFile]:
         line_start_index += 1
     chunk_starts.append(len(b))    # sentinel
 
-    for k in range(len(chunk_starts) - 1):
-        var cs = chunk_starts[k]
-        var ce = chunk_starts[k + 1]
+    for chunk_start_index in range(len(chunk_starts) - 1):
+        var cs = chunk_starts[chunk_start_index]
+        var ce = chunk_starts[chunk_start_index + 1]
         if ce <= cs:
             continue
         var chunk = String(StringSpan(unsafe_from_utf8=b[cs:ce]))
@@ -500,8 +500,8 @@ def diff_buffer_marks(
         # ADDED — matching what git's diff anchors to. Deletes-only runs
         # (no inserts) leave no buffer row to mark, like VS Code.
         var pair_count = len(del_ai) if len(del_ai) < len(ins_bi) else len(ins_bi)
-        for k in range(len(ins_bi)):
-            out[ins_bi[k]] = GIT_CHANGE_ADDED
+        for ref inserted_row in ins_bi:
+            out[inserted_row] = GIT_CHANGE_ADDED
         if pair_count > 0:
             var ni = len(ins_bi)
             var nd = len(del_ai)
@@ -512,18 +512,18 @@ def diff_buffer_marks(
             var reach = max(1, _PAIRING_BUDGET // ni // 2)
             var scores = List[Int]()
             var top = -1
-            for k in range(ni):
+            for inserted_index in range(ni):
                 var best = -1
                 var lo = 0
                 var hi = nd
                 if ni * nd > _PAIRING_BUDGET:
-                    var mid = k * nd // ni
+                    var mid = inserted_index * nd // ni
                     lo = max(0, mid - reach)
                     hi = min(nd, mid + reach + 1)
                 for d in range(lo, hi):
                     var ai = del_ai[d]
                     if 0 <= ai and ai < len(head_lines):
-                        var s = _line_pair_score(head_lines[ai], buffer_lines[ins_bi[k]])
+                        var s = _line_pair_score(head_lines[ai], buffer_lines[ins_bi[inserted_index]])
                         if s > best:
                             best = s
                 scores.append(best)
@@ -1528,11 +1528,11 @@ def github_repo_web_url(remote_url: String) -> String:
     # the digits-then-slash shape; an scp path starts with the owner name,
     # and a GitHub owner can't be all digits.
     if b[cut] == 0x3A:
-        var j = pstart
-        while j < n and Int(b[j]) >= 0x30 and Int(b[j]) <= 0x39:
-            j += 1
-        if j > pstart and j < n and b[j] == 0x2F:
-            pstart = j + 1
+        var byte_offset = pstart
+        while byte_offset < n and Int(b[byte_offset]) >= 0x30 and Int(b[byte_offset]) <= 0x39:
+            byte_offset += 1
+        if byte_offset > pstart and byte_offset < n and b[byte_offset] == 0x2F:
+            pstart = byte_offset + 1
     if host != String("github.com") and host != String("www.github.com") \
             and host != String("ssh.github.com"):
         return String("")
@@ -1550,10 +1550,10 @@ def github_repo_web_url(remote_url: String) -> String:
     # bogus compare URL.
     var slashes = 0
     var slash_at = -1
-    for k in range(pstart, end):
-        if b[k] == 0x2F:
+    for byte_offset in range(pstart, end):
+        if b[byte_offset] == 0x2F:
             slashes += 1
-            slash_at = k
+            slash_at = byte_offset
     if slashes != 1 or slash_at == pstart or slash_at == end - 1:
         return String("")
     return String("https://github.com/") \

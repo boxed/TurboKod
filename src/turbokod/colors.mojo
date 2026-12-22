@@ -484,38 +484,38 @@ def parse_sgr(text: String, base_attr: Attr) -> Tuple[String, List[ColorRun]]:
         if Int(src[offset]) == 0x1B:  # ESC
             if offset + 1 < n and Int(src[offset + 1]) == 0x5B:  # '[' → CSI
                 # Scan to the final byte (0x40..0x7E ends a CSI sequence).
-                var j = offset + 2
-                while j < n and not (
-                    Int(src[j]) >= 0x40 and Int(src[j]) <= 0x7E
+                var scan_offset = offset + 2
+                while scan_offset < n and not (
+                    Int(src[scan_offset]) >= 0x40 and Int(src[scan_offset]) <= 0x7E
                 ):
-                    j += 1
-                if j < n and Int(src[j]) == 0x6D:  # 'm' → SGR
+                    scan_offset += 1
+                if scan_offset < n and Int(src[scan_offset]) == 0x6D:  # 'm' → SGR
                     # Parse the ';'-separated params between '[' and 'm',
                     # taking only the leading int of each ':'-subparam chunk.
                     var params = List[Int]()
-                    var k = offset + 2
-                    while k <= j:
+                    var byte_offset = offset + 2
+                    while byte_offset <= scan_offset:
                         var val = 0
-                        while k < j and Int(src[k]) != 0x3B:  # until ';'
-                            var c = Int(src[k])
+                        while byte_offset < scan_offset and Int(src[byte_offset]) != 0x3B:  # until ';'
+                            var c = Int(src[byte_offset])
                             if c >= 0x30 and c <= 0x39:
                                 val = val * 10 + (c - 0x30)
                             elif c == 0x3A:  # ':' subparam — skip the rest
-                                while k < j and Int(src[k]) != 0x3B:
-                                    k += 1
+                                while byte_offset < scan_offset and Int(src[byte_offset]) != 0x3B:
+                                    byte_offset += 1
                                 break
-                            k += 1
+                            byte_offset += 1
                         params.append(val)
-                        if k >= j:
+                        if byte_offset >= scan_offset:
                             break
-                        k += 1  # skip the ';'
+                        byte_offset += 1  # skip the ';'
                     var new = _apply_sgr(cur, base_attr, params)
                     if new != cur:
                         if len(clean) > run_start and cur != base_attr:
                             runs.append(ColorRun(run_start, len(clean), cur))
                         run_start = len(clean)
                         cur = new
-                offset = j + 1 if j < n else n
+                offset = scan_offset + 1 if scan_offset < n else n
                 continue
             else:
                 offset += 1  # lone ESC / non-CSI escape: drop just the ESC byte

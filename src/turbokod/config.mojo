@@ -742,8 +742,7 @@ def _config_from_json(root: JsonValue) raises -> TurbokodConfig:
             var argvs_v = item.object_get(String("argvs"))
             if argvs_v and argvs_v.value().is_array():
                 var aa = argvs_v.value().copy()
-                for k in range(aa.array_len()):
-                    var inner = aa.array_at(k)
+                for ref inner in aa.arr_v:
                     if not inner.is_array():
                         continue
                     var argv = List[String]()
@@ -923,8 +922,8 @@ def _config_to_json(config: TurbokodConfig) -> JsonValue:
         obj.put(String("language_id"), json_str(ov.language_id))
         obj.put(String("file_types"), json_string_array(ov.file_types))
         var aa = json_array()
-        for k in range(len(ov.argvs)):
-            aa.append(json_string_array(ov.argvs[k]))
+        for ref argv in ov.argvs:
+            aa.append(json_string_array(argv))
         obj.put(String("argvs"), aa)
         lsv.append(obj)
     root.put(String("language_servers"), lsv)
@@ -1031,8 +1030,8 @@ def lsp_overrides_equal(
             return False
         if len(a[server_index].argvs) != len(b[server_index].argvs):
             return False
-        for k in range(len(a[server_index].argvs)):
-            if a[server_index].argvs[k] != b[server_index].argvs[k]:
+        for argv_index in range(len(a[server_index].argvs)):
+            if a[server_index].argvs[argv_index] != b[server_index].argvs[argv_index]:
                 return False
     return True
 

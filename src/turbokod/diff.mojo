@@ -107,8 +107,8 @@ def _myers(
     var offset = max_d
     var size = 2 * max_d + 1
     var v = List[Int](length=size, fill=0)
-    # trace[d] is V before depth d was computed, for k in [-d, d] only
-    # (at index k + d): the rest isn't read back, and copying all of V per
+    # trace[d] is V before depth d was computed, for diagonals [-d, d] only
+    # (at index diagonal + d): the rest isn't read back, and copying all of V per
     # depth made a big rewrite take gigabytes. 32-bit, and each sized for
     # what it holds — at the cap that halves 32 MB and leaves no outgrown
     # blocks behind.
@@ -116,34 +116,34 @@ def _myers(
     var found_d = -1
     for d in range(min(max_d, _DIFF_MAX_D) + 1):
         var snap = List[Int32](capacity=2 * d + 1)
-        for k in range(-d, d + 1):
-            snap.append(Int32(v[k + offset]))
+        for diagonal in range(-d, d + 1):
+            snap.append(Int32(v[diagonal + offset]))
         trace.append(snap^)
-        var k = -d
+        var diagonal = -d
         var done = False
-        while k <= d:
+        while diagonal <= d:
             var x: Int
-            if k == -d:
-                x = v[k + 1 + offset]
-            elif k == d:
-                x = v[k - 1 + offset] + 1
+            if diagonal == -d:
+                x = v[diagonal + 1 + offset]
+            elif diagonal == d:
+                x = v[diagonal - 1 + offset] + 1
             else:
-                var down = v[k + 1 + offset]
-                var right = v[k - 1 + offset] + 1
+                var down = v[diagonal + 1 + offset]
+                var right = v[diagonal - 1 + offset] + 1
                 if down > right:
                     x = down
                 else:
                     x = right
-            var y = x - k
+            var y = x - diagonal
             while x < n and y < m and same_text(a[a_lo + x], b[b_lo + y]):
                 x += 1
                 y += 1
-            v[k + offset] = x
+            v[diagonal + offset] = x
             if x >= n and y >= m:
                 found_d = d
                 done = True
                 break
-            k += 2
+            diagonal += 2
         if done:
             break
     if found_d < 0:
@@ -151,8 +151,8 @@ def _myers(
         var block = List[DiffOp]()
         for deleted in range(n):
             block.append(DiffOp(OP_DELETE, a_lo + deleted, -1))
-        for j in range(m):
-            block.append(DiffOp(OP_INSERT, -1, b_lo + j))
+        for inserted in range(m):
+            block.append(DiffOp(OP_INSERT, -1, b_lo + inserted))
         return block^
 
     # Trace back. Emit ops in reverse, then reverse the list.
@@ -304,15 +304,15 @@ def build_diff_rows(before: List[String], after: List[String]) -> List[DiffRow]:
     var b = 0
     var runs = change_runs(diff_lines(before, after))
     for ref run in runs:
-        for k in range(b, run.b_lo):
-            out.append(DiffRow(k, after[k], DIFF_ROW_CONTEXT, k))
-        for k in range(run.a_lo, run.a_hi):
-            out.append(DiffRow(-1, before[k], DIFF_ROW_REMOVED, k))
-        for k in range(run.b_lo, run.b_hi):
-            out.append(DiffRow(k, after[k], DIFF_ROW_ADDED, k))
+        for after_line_index in range(b, run.b_lo):
+            out.append(DiffRow(after_line_index, after[after_line_index], DIFF_ROW_CONTEXT, after_line_index))
+        for before_line_index in range(run.a_lo, run.a_hi):
+            out.append(DiffRow(-1, before[before_line_index], DIFF_ROW_REMOVED, before_line_index))
+        for after_line_index in range(run.b_lo, run.b_hi):
+            out.append(DiffRow(after_line_index, after[after_line_index], DIFF_ROW_ADDED, after_line_index))
         b = run.b_hi
-    for k in range(b, len(after)):
-        out.append(DiffRow(k, after[k], DIFF_ROW_CONTEXT, k))
+    for after_line_index in range(b, len(after)):
+        out.append(DiffRow(after_line_index, after[after_line_index], DIFF_ROW_CONTEXT, after_line_index))
     return out^
 
 
@@ -326,11 +326,11 @@ def _codepoints_with_offsets(s: String) -> Tuple[List[String], List[Int]]:
     var offset = 0
     while offset < n:
         offs.append(offset)
-        var j = offset + 1
-        while j < n and (Int(b[j]) & 0xC0) == 0x80:
-            j += 1
-        cps.append(String(StringSpan(unsafe_from_utf8=b[offset:j])))
-        offset = j
+        var byte_offset = offset + 1
+        while byte_offset < n and (Int(b[byte_offset]) & 0xC0) == 0x80:
+            byte_offset += 1
+        cps.append(String(StringSpan(unsafe_from_utf8=b[offset:byte_offset])))
+        offset = byte_offset
     offs.append(n)
     return (cps^, offs^)
 
@@ -437,13 +437,13 @@ def diff_row_partner(rows: List[DiffRow]) -> List[Int]:
             continue
         var rem_idx = List[Int]()
         var add_idx = List[Int]()
-        var j = row_index
-        while j < n and rows[j].kind != DIFF_ROW_CONTEXT:
-            if rows[j].kind == DIFF_ROW_REMOVED:
-                rem_idx.append(j)
+        var current_row_index = row_index
+        while current_row_index < n and rows[current_row_index].kind != DIFF_ROW_CONTEXT:
+            if rows[current_row_index].kind == DIFF_ROW_REMOVED:
+                rem_idx.append(current_row_index)
             else:
-                add_idx.append(j)
-            j += 1
+                add_idx.append(current_row_index)
+            current_row_index += 1
         # Default to similarity-based matching so an inserted comment above a
         # modified line doesn't pair the code with the comment. A run too big
         # for the O(n²) search is aligned on its indent-stripped lines first.
@@ -451,7 +451,7 @@ def diff_row_partner(rows: List[DiffRow]) -> List[Int]:
             _pair_by_alignment(rows, rem_idx, add_idx, partner)
         else:
             _pair_by_similarity(rows, rem_idx, add_idx, partner)
-        row_index = j
+        row_index = current_row_index
     return partner^
 
 
@@ -466,22 +466,22 @@ def _pair_by_alignment(
     unmatched — never paired by position, which put every removed line above
     an unrelated added one and zigzagged the whole block."""
     var rem_text = List[String](capacity=len(rem_idx))
-    for k in range(len(rem_idx)):
-        rem_text.append(_lstrip_ws(rows[rem_idx[k]].text))
+    for ref found_index in rem_idx:
+        rem_text.append(_lstrip_ws(rows[found_index].text))
     var add_text = List[String](capacity=len(add_idx))
-    for k in range(len(add_idx)):
-        add_text.append(_lstrip_ws(rows[add_idx[k]].text))
+    for ref found_index in add_idx:
+        add_text.append(_lstrip_ws(rows[found_index].text))
     var ops = diff_lines(rem_text, add_text)
     var r0 = 0
     var a0 = 0
     var r = 0
     var a = 0
-    for k in range(len(ops) + 1):
-        var at_end = k == len(ops)
-        if not at_end and ops[k].kind == OP_DELETE:
+    for op_index in range(len(ops) + 1):
+        var at_end = op_index == len(ops)
+        if not at_end and ops[op_index].kind == OP_DELETE:
             r += 1
             continue
-        if not at_end and ops[k].kind == OP_INSERT:
+        if not at_end and ops[op_index].kind == OP_INSERT:
             a += 1
             continue
         # An anchor (or the end) closes the gap [r0, r) x [a0, a).
@@ -695,8 +695,8 @@ def unified_diff(
         var b_first = -1
         var a_count = 0
         var b_count = 0
-        for j in range(hunk_start, hunk_end):
-            var op = ops[j]
+        for body_index in range(hunk_start, hunk_end):
+            var op = ops[body_index]
             match op.kind:
                 case .equal:
                     if a_first < 0:
@@ -722,26 +722,26 @@ def unified_diff(
         # all deletes before all inserts. Myers' trace-back emits them in
         # an arbitrary interleaving — ``diff -u`` and ``git diff`` always
         # group them, and tooling that parses unified diffs expects that.
-        var j = hunk_start
-        while j < hunk_end:
-            var op = ops[j]
+        var body_index = hunk_start
+        while body_index < hunk_end:
+            var op = ops[body_index]
             if op.kind == OP_EQUAL:
                 out += String(" ") + a_lines[op.a_index] + String("\n")
                 out += _no_newline_note(a_lines, op.a_index, a_open)
-                j += 1
+                body_index += 1
                 continue
-            var run_end = j
+            var run_end = body_index
             while run_end < hunk_end and ops[run_end].kind != OP_EQUAL:
                 run_end += 1
-            for k in range(j, run_end):
-                if ops[k].kind == OP_DELETE:
-                    out += String("-") + a_lines[ops[k].a_index] + String("\n")
-                    out += _no_newline_note(a_lines, ops[k].a_index, a_open)
-            for k in range(j, run_end):
-                if ops[k].kind == OP_INSERT:
-                    out += String("+") + b_lines[ops[k].b_index] + String("\n")
-                    out += _no_newline_note(b_lines, ops[k].b_index, b_open)
-            j = run_end
+            for run_index in range(body_index, run_end):
+                if ops[run_index].kind == OP_DELETE:
+                    out += String("-") + a_lines[ops[run_index].a_index] + String("\n")
+                    out += _no_newline_note(a_lines, ops[run_index].a_index, a_open)
+            for run_index in range(body_index, run_end):
+                if ops[run_index].kind == OP_INSERT:
+                    out += String("+") + b_lines[ops[run_index].b_index] + String("\n")
+                    out += _no_newline_note(b_lines, ops[run_index].b_index, b_open)
+            body_index = run_end
         op_index = hunk_end
     return out^
 
@@ -838,10 +838,10 @@ def _realign_hunk(body: List[String], mut out: List[String]):
             out.append(body_line)
         return
     var marker = String("\\ No newline at end of file")
-    var j = 0
+    var op_index = 0
     var n = len(ops)
-    while j < n:
-        var op = ops[j]
+    while op_index < n:
+        var op = ops[op_index]
         if op.kind == OP_EQUAL:
             var a = op.a_index
             var b = op.b_index
@@ -856,23 +856,23 @@ def _realign_hunk(body: List[String], mut out: List[String]):
                 out.append(String("+") + new_lines[b])
                 if new_open[b]:
                     out.append(marker)
-            j += 1
+            op_index += 1
             continue
         # A run of changes: removals before additions, like git.
-        var run_end = j
+        var run_end = op_index
         while run_end < n and ops[run_end].kind != OP_EQUAL:
             run_end += 1
-        for k in range(j, run_end):
-            if ops[k].kind == OP_DELETE:
-                out.append(String("-") + old_lines[ops[k].a_index])
-                if old_open[ops[k].a_index]:
+        for run_index in range(op_index, run_end):
+            if ops[run_index].kind == OP_DELETE:
+                out.append(String("-") + old_lines[ops[run_index].a_index])
+                if old_open[ops[run_index].a_index]:
                     out.append(marker)
-        for k in range(j, run_end):
-            if ops[k].kind == OP_INSERT:
-                out.append(String("+") + new_lines[ops[k].b_index])
-                if new_open[ops[k].b_index]:
+        for run_index in range(op_index, run_end):
+            if ops[run_index].kind == OP_INSERT:
+                out.append(String("+") + new_lines[ops[run_index].b_index])
+                if new_open[ops[run_index].b_index]:
                     out.append(marker)
-        j = run_end
+        op_index = run_end
 
 
 def realign_whitespace_changes(diff: String) -> String:
@@ -903,8 +903,8 @@ def realign_whitespace_changes(diff: String) -> String:
             if len(out) - before != len(body):
                 changed = True
             else:
-                for k in range(len(body)):
-                    if out[before + k] != body[k]:
+                for body_index in range(len(body)):
+                    if out[before + body_index] != body[body_index]:
                         changed = True
                         break
     if not changed:
@@ -967,8 +967,8 @@ union MergeRegion(Copyable):
 def _append_range(
     mut dst: List[String], src: List[String], lo: Int, hi: Int,
 ):
-    for k in range(lo, hi):
-        dst.append(src[k])
+    for op_index in range(lo, hi):
+        dst.append(src[op_index])
 
 
 def _equal_match_map(ops: List[DiffOp], a_len: Int) -> List[Int]:

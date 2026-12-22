@@ -166,8 +166,8 @@ def _parse_target(node: JsonValue) -> RunTarget:
                 t.program = parts[0]
                 if len(t.args) == 0:
                     var rest = List[String]()
-                    for k in range(1, len(parts)):
-                        rest.append(parts[k])
+                    for part_index in range(1, len(parts)):
+                        rest.append(parts[part_index])
                     t.args = rest^
     var debug_v = node.object_get(String("debug"))
     if debug_v and debug_v.value().is_object():
@@ -523,12 +523,12 @@ def _toml_quoted_tokens(s: String) -> List[String]:
     while offset < n:
         var c = Int(b[offset])
         if c == 0x22 or c == 0x27:  # opening quote
-            var j = offset + 1
-            while j < n and Int(b[j]) != c:
-                j += 1
-            if j < n:
-                out.append(String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=b.unsafe_ptr().unsafe_offset(offset).unsafe_offset(1), length=j - offset - 1))))
-                offset = j + 1
+            var byte_offset = offset + 1
+            while byte_offset < n and Int(b[byte_offset]) != c:
+                byte_offset += 1
+            if byte_offset < n:
+                out.append(String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=b.unsafe_ptr().unsafe_offset(offset).unsafe_offset(1), length=byte_offset - offset - 1))))
+                offset = byte_offset + 1
                 continue
         offset += 1
     return out^
@@ -544,10 +544,10 @@ def _toml_array_closed(s: String) -> Bool:
     while offset < n:
         var c = Int(b[offset])
         if c == 0x22 or c == 0x27:  # skip over a quoted string
-            var j = offset + 1
-            while j < n and Int(b[j]) != c:
-                j += 1
-            offset = j + 1
+            var byte_offset = offset + 1
+            while byte_offset < n and Int(b[byte_offset]) != c:
+                byte_offset += 1
+            offset = byte_offset + 1
             continue
         if c == 0x5D:  # ']'
             return True

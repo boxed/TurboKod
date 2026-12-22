@@ -186,12 +186,12 @@ def _needle_at[fold: Bool](
     """Verify ``nb[from_:]`` against the haystack at ``at + from_``.
     ``nb`` is already folded when ``fold`` is set, so only the haystack
     side needs folding."""
-    for j in range(from_, len(nb)):
-        var c = p[unsafe_offset=at + j]
+    for offset in range(from_, len(nb)):
+        var c = p[unsafe_offset=at + offset]
 
         comptime if fold:
             c = fold_byte(c)
-        if c != nb[j]:
+        if c != nb[offset]:
             return False
     return True
 
@@ -230,9 +230,9 @@ def _find[fold: Bool](
             v1 = _fold_vec(v1)
         var m = v0.eq(first) & v1.eq(last)
         if m.reduce_or():
-            for k in range(FOLD_W):
-                if m[k] and _needle_at[fold](p, offset + k, nb, 1):
-                    return offset + k
+            for lane in range(FOLD_W):
+                if m[lane] and _needle_at[fold](p, offset + lane, nb, 1):
+                    return offset + lane
         offset += FOLD_W
     while offset <= last_i:
         var c = p[unsafe_offset=offset]
@@ -312,9 +312,9 @@ def scan_folded(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> FoldScan:
             var v1 = _fold_vec(p.unsafe_offset(offset + n - 1).unsafe_load[width=FOLD_W]())
             var m = _fold_vec(v0).eq(first) & v1.eq(last)
             if m.reduce_or():
-                for k in range(FOLD_W):
-                    if m[k] and _needle_at[True](p, offset + k, nb, 1):
-                        found = offset + k
+                for lane in range(FOLD_W):
+                    if m[lane] and _needle_at[True](p, offset + lane, nb, 1):
+                        found = offset + lane
                         break
         offset += FOLD_W
     var acc = acc_v.reduce_or()

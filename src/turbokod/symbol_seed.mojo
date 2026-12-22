@@ -108,32 +108,32 @@ def is_definition_site(line: Span[UInt8, _], start: Int, end: Int) -> Bool:
     if start < 0 or end > len(line) or start >= end:
         return False
     if start == 0:
-        var j = end
-        while j < len(line) and (line[j] == 0x20 or line[j] == 0x09):
-            j += 1
-        if j < len(line) and line[j] == 0x3D:
-            if j + 1 >= len(line) or line[j + 1] != 0x3D:
+        var offset = end
+        while offset < len(line) and (line[offset] == 0x20 or line[offset] == 0x09):
+            offset += 1
+        if offset < len(line) and line[offset] == 0x3D:
+            if offset + 1 >= len(line) or line[offset + 1] != 0x3D:
                 return True
     # Walk back over horizontal whitespace to the previous token.
-    var k = start
-    while k > 0 and (line[k - 1] == 0x20 or line[k - 1] == 0x09):
-        k -= 1
-    if k == start or k == 0:
+    var offset = start
+    while offset > 0 and (line[offset - 1] == 0x20 or line[offset - 1] == 0x09):
+        offset -= 1
+    if offset == start or offset == 0:
         # No gap at all (cannot happen for a tokenized identifier, but
         # a caller with rg's column may hand us one), or the identifier
         # is the first thing on the line.
         return False
-    var prev_end = k
-    while k > 0 and is_ascii_ident_byte(line[k - 1]):
-        k -= 1
-    if k == prev_end:
+    var prev_end = offset
+    while offset > 0 and is_ascii_ident_byte(line[offset - 1]):
+        offset -= 1
+    if offset == prev_end:
         return False
     # ``obj.def Name`` — a member named like a keyword is not the
     # keyword. Anything else in front of it (line start, whitespace,
     # ``(``, ``@``, ``;``) leaves the keyword standing on its own.
-    if k > 0 and line[k - 1] == 0x2E:
+    if offset > 0 and line[offset - 1] == 0x2E:
         return False
-    return is_definition_keyword(line[k:prev_end])
+    return is_definition_keyword(line[offset:prev_end])
 
 
 def is_definition_keyword(word: Span[UInt8, _]) -> Bool:

@@ -290,9 +290,9 @@ struct ListBox(Copyable, Movable):
         self._mask = List[Bool]()
         self._base = List[Bool]()
         self._fit(item_count)
-        for k in range(len(rows)):
-            if 0 <= rows[k] and rows[k] < item_count:
-                self._mask[rows[k]] = True
+        for ref row in rows:
+            if 0 <= row and row < item_count:
+                self._mask[row] = True
         for word_index in range(item_count):
             self._base[word_index] = self._mask[word_index]
         self._anchor_on = 0 <= anchor and anchor < item_count \
@@ -319,9 +319,9 @@ struct ListBox(Copyable, Movable):
         if not self.multi:
             return
         self._fit(n)
-        for k in range(n):
-            self._mask[k] = False
-            self._base[k] = False
+        for flag_index in range(n):
+            self._mask[flag_index] = False
+            self._base[flag_index] = False
         if 0 <= i and i < n:
             self._mask[i] = True
 
@@ -332,8 +332,8 @@ struct ListBox(Copyable, Movable):
         if 0 <= i and i < n:
             self._mask[i] = not self._mask[i]
             self._anchor_on = self._mask[i]
-        for k in range(n):
-            self._base[k] = self._mask[k]
+        for word_index in range(n):
+            self._base[word_index] = self._mask[word_index]
 
     def _extend_to(mut self, i: Int, n: Int, keep_base: Bool):
         """Select anchor..``i``. With ``keep_base`` the rows selected when
@@ -350,11 +350,11 @@ struct ListBox(Copyable, Movable):
         var lo = min(self._anchor, i)
         var hi = max(self._anchor, i)
         var range_on = self._anchor_on or not keep_base
-        for k in range(n):
-            if lo <= k and k <= hi:
-                self._mask[k] = range_on
+        for flag_index in range(n):
+            if lo <= flag_index and flag_index <= hi:
+                self._mask[flag_index] = range_on
             else:
-                self._mask[k] = keep_base and self._base[k]
+                self._mask[flag_index] = keep_base and self._base[flag_index]
 
     def _go(mut self, target: Int, mods: UInt8, n: Int):
         """Move the caret to ``target`` the way an arrow key does: only

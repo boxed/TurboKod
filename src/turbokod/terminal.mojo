@@ -1101,11 +1101,11 @@ def _parse_osc(data: String) -> Tuple[Event, Int]:
     var prefix = String("__mvc_open:").as_bytes()
     if body_end - pt_start < len(prefix):
         return (Event(), consumed)
-    var k = 0
-    while k < len(prefix):
-        if bytes[pt_start + k] != prefix[k]:
+    var byte_offset = 0
+    while byte_offset < len(prefix):
+        if bytes[pt_start + byte_offset] != prefix[byte_offset]:
             return (Event(), consumed)
-        k += 1
+        byte_offset += 1
     var path_start = pt_start + len(prefix)
     # The native wrapper carries an optional ``\x1f<line>`` suffix to
     # request a jump-to-line on open (translation target for the

@@ -63,10 +63,10 @@ def _rest(line: String, p: Int) -> String:
     while offset < len(bytes) and (bytes[offset] == 0x3A or bytes[offset] == 0x20
                               or bytes[offset] == 0x09):
         offset += 1
-    var j = len(bytes)
-    while j > offset and (bytes[j - 1] == 0x20 or bytes[j - 1] == 0x0D):
-        j -= 1
-    return String(line[byte=offset:j])
+    var byte_offset = len(bytes)
+    while byte_offset > offset and (bytes[byte_offset - 1] == 0x20 or bytes[byte_offset - 1] == 0x0D):
+        byte_offset -= 1
+    return String(line[byte=offset:byte_offset])
 
 
 def _line_col_after(bytes: Span[UInt8, _], start: Int) -> Tuple[Int, Int, Int]:
@@ -151,12 +151,12 @@ def locate_on_save_error(output: String, saved_path: String) -> OnSaveLocation:
     line, which is where a traceback says what went wrong."""
     var lines = output.split("\n")
     var last = String("")
-    for k in range(len(lines)):
-        var s = String(lines[k].strip())
+    for ref line in lines:
+        var s = String(line.strip())
         if len(s.as_bytes()) > 0:
             last = s^
-    for k in range(len(lines)):
-        var loc = _locate_in_line(String(lines[k]), saved_path)
+    for ref line in lines:
+        var loc = _locate_in_line(String(line), saved_path)
         if loc.line > 0:
             if len(loc.message.as_bytes()) == 0:
                 loc.message = last

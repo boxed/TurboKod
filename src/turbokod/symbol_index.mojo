@@ -616,8 +616,8 @@ struct SymbolIndex(Movable):
             self.entry_line.append(Int32(line))
             self.entry_col.append(Int32(start - line_start + 1))
             self.entry_is_definition.append(is_def)
-            for k in range(len(span)):
-                self.blob.append(span[k])
+            for ref byte in span:
+                self.blob.append(byte)
             self.blob.append(0)
         self.segments.append(_Segment(
             Int32(fid), Int32(blob_start), Int32(len(self.blob)),
@@ -650,8 +650,8 @@ struct SymbolIndex(Movable):
         """Byte-compare entry ``e``'s name against ``name``. The caller
         checks lengths first — that is the cheap discriminator."""
         var off = Int(self.entry_offset[e])
-        for k in range(len(name)):
-            if self.blob[off + k] != name[k]:
+        for offset in range(len(name)):
+            if self.blob[off + offset] != name[offset]:
                 return False
         return True
 
@@ -691,8 +691,8 @@ struct SymbolIndex(Movable):
                 new_line.append(self.entry_line[e])
                 new_col.append(self.entry_col[e])
                 new_def.append(self.entry_is_definition[e])
-                for k in range(off, off + ln):
-                    new_blob.append(self.blob[k])
+                for offset in range(off, off + ln):
+                    new_blob.append(self.blob[offset])
                 new_blob.append(0)
             new_segments.append(_Segment(
                 seg.file_id, Int32(blob_start), Int32(len(new_blob)),
@@ -852,15 +852,15 @@ struct SymbolIndex(Movable):
                 Int(self.entry_line[e]), Int(self.entry_col[e]),
             )
             # Insertion sort: a name is defined in a handful of files.
-            var k = len(out)
+            var rank = len(out)
             out.append(hit)
             prios.append(prio)
-            while k > 0 and prios[k - 1] > prio:
-                out[k] = out[k - 1]
-                prios[k] = prios[k - 1]
-                k -= 1
-            out[k] = hit
-            prios[k] = prio
+            while rank > 0 and prios[rank - 1] > prio:
+                out[rank] = out[rank - 1]
+                prios[rank] = prios[rank - 1]
+                rank -= 1
+            out[rank] = hit
+            prios[rank] = prio
         return out^
 
     # --- submit-time verification ----------------------------------------

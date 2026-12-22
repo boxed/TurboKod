@@ -1071,9 +1071,9 @@ struct GridForm(Movable):
                     unsafe_from_utf8=current_event.key.as_bytes()[len(String(_BROWSE_PREFIX).as_bytes()):]
                 ))
                 var seed = String("")
-                for j in range(len(self._placed)):
-                    if self._placed[j].node.key == key:
-                        seed = self._placed[j].node.value
+                for ref placed_node in self._placed:
+                    if placed_node.node.key == key:
+                        seed = placed_node.node.value
                 self._browse_key = key
                 self._file_dialog.open(_browse_seed(seed))
             else:

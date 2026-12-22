@@ -195,8 +195,8 @@ struct FindResultsPane(Movable, UIDialog):
         multi-select set is cleared."""
         self.selected = i
         self.anchor = i
-        for k in range(len(self.marked)):
-            self.marked[k] = False
+        for marked_row in range(len(self.marked)):
+            self.marked[marked_row] = False
 
     def _toggle_mark(mut self, i: Int):
         if 0 <= i and i < len(self.marked):
@@ -212,8 +212,8 @@ struct FindResultsPane(Movable, UIDialog):
         if lo > hi:
             lo = i
             hi = self.anchor
-        for k in range(len(self.marked)):
-            self.marked[k] = (k >= lo and k <= hi)
+        for marked_row in range(len(self.marked)):
+            self.marked[marked_row] = (marked_row >= lo and marked_row <= hi)
         self.selected = i
 
     def _queue_opens(mut self):
@@ -330,12 +330,12 @@ struct FindResultsPane(Movable, UIDialog):
         var anchor = ui_list_anchor(value)
         self.selected = row
         self.anchor = anchor if anchor >= 0 else row
-        for k in range(len(self.marked)):
-            self.marked[k] = False
+        for marked_row in range(len(self.marked)):
+            self.marked[marked_row] = False
         if len(picked) > 1:
-            for k in range(len(picked)):
-                if 0 <= picked[k] and picked[k] < len(self.marked):
-                    self.marked[picked[k]] = True
+            for ref picked_row in picked:
+                if 0 <= picked_row and picked_row < len(self.marked):
+                    self.marked[picked_row] = True
         _ = self._window.range(len(self.matches), row)
 
     def ui_act(mut self, id: String):

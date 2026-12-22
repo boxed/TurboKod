@@ -194,8 +194,8 @@ def apply_language_overrides(
         if len(ov.language_id.as_bytes()) == 0:
             continue
         var cands = List[ServerCandidate]()
-        for k in range(len(ov.argvs)):
-            cands.append(ServerCandidate(ov.argvs[k].copy()))
+        for ref argv in ov.argvs:
+            cands.append(ServerCandidate(argv.copy()))
         var idx = catalog_by_language(specs, ov.language_id)
         if idx >= 0:
             specs[idx].candidates = cands^

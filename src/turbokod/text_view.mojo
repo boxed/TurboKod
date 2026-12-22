@@ -86,21 +86,21 @@ def _string_spans(line: String) -> List[Tuple[Int, Int]]:
     while offset < n:
         var ch = Int(bytes[offset])
         if ch == 0x27 or ch == 0x22 or ch == 0x60:  # ' " `
-            var j = offset + 1
+            var byte_offset = offset + 1
             var closed = False
-            while j < n:
-                var cj = Int(bytes[j])
+            while byte_offset < n:
+                var cj = Int(bytes[byte_offset])
                 if cj == 0x5C:  # backslash escapes the next byte
-                    j += 2
+                    byte_offset += 2
                     continue
                 if cj == ch:
                     closed = True
-                    j += 1
+                    byte_offset += 1
                     break
-                j += 1
+                byte_offset += 1
             if closed:
-                spans.append((offset, j))
-                offset = j
+                spans.append((offset, byte_offset))
+                offset = byte_offset
                 continue
         offset += 1
     return spans^
@@ -532,14 +532,14 @@ def _scan_groups(line: String, line_comment: String) -> _Groups:
             var k = stack[len(stack) - 1]
             g.commas[k] += 1
             # Item boundary = first non-whitespace byte after the comma.
-            var j = offset + 1
-            while j < n and (Int(bytes[j]) == 0x20 or Int(bytes[j]) == 0x09):
-                j += 1
+            var byte_offset = offset + 1
+            while byte_offset < n and (Int(bytes[byte_offset]) == 0x20 or Int(bytes[byte_offset]) == 0x09):
+                byte_offset += 1
             # Not at/after the close (a trailing comma ``f(a, b,)``)
             # nor the end of the line: that would open an empty item.
-            if j < n and Int(bytes[j]) != 0x29 and Int(bytes[j]) != 0x5D \
-                    and Int(bytes[j]) != 0x7D:
-                g.items[k].append(j)
+            if byte_offset < n and Int(bytes[byte_offset]) != 0x29 and Int(bytes[byte_offset]) != 0x5D \
+                    and Int(bytes[byte_offset]) != 0x7D:
+                g.items[k].append(byte_offset)
         offset += 1
     return g^
 
@@ -553,29 +553,29 @@ def _finish_groups(mut g: _Groups, line: String, comma_threshold: Int):
     own unless this one breaks too)."""
     var bytes = line.as_bytes()
     var n = len(bytes)
-    for k in range(len(g.open)):
-        if g.first[k] < 0:
-            var end = g.close[k] if g.close[k] >= 0 else n
-            var f = g.open[k] + 1
+    for group_index in range(len(g.open)):
+        if g.first[group_index] < 0:
+            var end = g.close[group_index] if g.close[group_index] >= 0 else n
+            var f = g.open[group_index] + 1
             while f < end and (Int(bytes[f]) == 0x20 or Int(bytes[f]) == 0x09):
                 f += 1
-            g.first[k] = f
-        g.breakable.append(len(g.items[k]) > 0)
+            g.first[group_index] = f
+        g.breakable.append(len(g.items[group_index]) > 0)
         g.triggered.append(
-            comma_threshold >= 0 and g.commas[k] > comma_threshold
-            and len(g.items[k]) > 0
+            comma_threshold >= 0 and g.commas[group_index] > comma_threshold
+            and len(g.items[group_index]) > 0
         )
     # Children open after their parents: walking back, a group's verdict
     # is final before its parent's is read.
-    var k = len(g.open) - 1
-    while k >= 0:
-        var p = g.parent[k]
+    var group_index = len(g.open) - 1
+    while group_index >= 0:
+        var p = g.parent[group_index]
         if p >= 0:
-            if g.breakable[k]:
+            if g.breakable[group_index]:
                 g.breakable[p] = True
-            if g.triggered[k]:
+            if g.triggered[group_index]:
                 g.triggered[p] = True
-        k -= 1
+        group_index -= 1
 
 
 def _is_blank(b: Int) -> Bool:
@@ -671,12 +671,12 @@ def _scan_html_tag(mut g: _Groups, line: String, lt: Int) -> Int:
             ):
                 break
             offset += 1
-        var j = offset
-        while j < n and _is_blank(Int(bytes[j])):
-            j += 1
-        if j >= n or Int(bytes[j]) != 0x3D:
+        var byte_offset = offset
+        while byte_offset < n and _is_blank(Int(bytes[byte_offset])):
+            byte_offset += 1
+        if byte_offset >= n or Int(bytes[byte_offset]) != 0x3D:
             continue
-        offset = j + 1
+        offset = byte_offset + 1
         while offset < n and _is_blank(Int(bytes[offset])):
             offset += 1
         if offset < n and (Int(bytes[offset]) == 0x22 or Int(bytes[offset]) == 0x27):
@@ -702,19 +702,19 @@ def _scan_html_value(mut g: _Groups, line: String, q: Int, parent: Int) -> Int:
     var v = g.add(q, parent)
     var depth = 0
     var inner = 0
-    var k = q + 1
-    while k < n:
-        var c = Int(bytes[k])
+    var offset = q + 1
+    while offset < n:
+        var c = Int(bytes[offset])
         if inner != 0:
             if c == 0x5C:  # backslash escapes the next byte
-                k += 2
+                offset += 2
                 continue
             if c == inner:
                 inner = 0
-            k += 1
+            offset += 1
             continue
         if c == quote:
-            g.close[v] = k
+            g.close[v] = offset
             break
         if c == 0x22 or c == 0x27:  # an inner string in the other quote
             inner = c
@@ -724,14 +724,14 @@ def _scan_html_value(mut g: _Groups, line: String, q: Int, parent: Int) -> Int:
             if depth > 0:
                 depth -= 1
         elif c == 0x3B and depth == 0:  # ;
-            var j = k + 1
-            while j < n and _is_blank(Int(bytes[j])):
-                j += 1
+            var byte_offset = offset + 1
+            while byte_offset < n and _is_blank(Int(bytes[byte_offset])):
+                byte_offset += 1
             # Not a ``;`` that ends the value: its item would be empty.
-            if j < n and Int(bytes[j]) != quote:
-                g.items[v].append(j)
+            if byte_offset < n and Int(bytes[byte_offset]) != quote:
+                g.items[v].append(byte_offset)
                 g.commas[v] += 1
-        k += 1
+        offset += 1
     if g.close[v] < 0:
         g.in_str = True
         return n
@@ -773,11 +773,11 @@ def _smart_span(
     # Too wide: the first group that can break. Fitting: the first one
     # the comma trigger breaks, if any.
     var pick = -1
-    for k in range(len(g.open)):
-        if g.parent[k] == parent and g.breakable[k] \
-                and (not fits or g.triggered[k]) \
-                and lo <= g.open[k] and g.open[k] < hi:
-            pick = k
+    for group_index in range(len(g.open)):
+        if g.parent[group_index] == parent and g.breakable[group_index] \
+                and (not fits or g.triggered[group_index]) \
+                and lo <= g.open[group_index] and g.open[group_index] < hi:
+            pick = group_index
             break
     if pick < 0:
         return _smart_leaf(out, line_idx, line, shape, lo, hi, ind, level, fits,
@@ -933,9 +933,9 @@ def paint_text_segments(
 ):
     """Paint the text content of every visible visual row.
 
-    For row ``k``, slices ``lines[layout[first+k].line_idx]`` from
+    For row ``visible_row``, slices ``lines[layout[first+visible_row].line_idx]`` from
     ``byte_start`` to ``byte_end`` and ``put_text``s it at
-    ``view.a.x + layout[k].indent_cells`` on row ``view.a.y + k``.
+    ``view.a.x + layout[visible_row].indent_cells`` on row ``view.a.y + visible_row``.
     The row's base ``Attr`` comes from ``line_attrs[line_idx]`` if that
     index is in range, else ``default_attr``. ``view.b.x`` clips
     text that extends past the right margin.
@@ -948,8 +948,8 @@ def paint_text_segments(
     if visible <= 0:
         return
     var painter = Painter(view)
-    for k in range(visible):
-        var vidx = first + k
+    for visible_row in range(visible):
+        var vidx = first + visible_row
         if vidx < 0 or vidx >= len(layout):
             continue
         var vrow = layout[vidx]
@@ -970,7 +970,7 @@ def paint_text_segments(
             seg = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(lo), length=hi - lo)))
         _ = painter.put_text(
             canvas,
-            Point(view.a.x + vrow.indent_cells, view.a.y + k),
+            Point(view.a.x + vrow.indent_cells, view.a.y + visible_row),
             seg, attr,
         )
         # Overlay SGR color runs falling on this row, on top of the base.
@@ -989,7 +989,7 @@ def paint_text_segments(
                 var sub = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(rs), length=rce - rs)))
                 _ = painter.put_text(
                     canvas,
-                    Point(view.a.x + cellx, view.a.y + k),
+                    Point(view.a.x + cellx, view.a.y + visible_row),
                     sub, lr[ri].attr,
                 )
 
@@ -1030,8 +1030,8 @@ def paint_selection_overlay(
     var r = selection.normalized()
     var s_line = r[0]; var s_byte = r[1]
     var e_line = r[2]; var e_byte = r[3]
-    for k in range(visible):
-        var vidx = first + k
+    for visible_row in range(visible):
+        var vidx = first + visible_row
         if vidx < 0 or vidx >= len(layout):
             continue
         var vrow = layout[vidx]
@@ -1052,7 +1052,7 @@ def paint_selection_overlay(
         var is_last_seg = (vidx + 1 >= len(layout)) or (
             layout[vidx + 1].line_idx != vrow.line_idx
         )
-        var line_y = view.a.y + k
+        var line_y = view.a.y + visible_row
         if hi_byte > lo_byte:
             var lo_cell = _row_cell_offset(vrow, line, lo_byte)
             var hi_cell = _row_cell_offset(vrow, line, hi_byte)
@@ -1341,8 +1341,8 @@ struct TextLog(Copyable, Movable):
                 self.lines, self._layout_w,
                 start_line=len(self.lines) - 1,
             )
-            for k in range(len(new_rows)):
-                self.last_visual.append(new_rows[k])
+            for ref new_row in new_rows:
+                self.last_visual.append(new_row)
         # Trim in batches: let the backlog run an eighth over the cap, then
         # drop back to it at once. Dropping the one oldest line per append
         # moved (and renumbered) the whole backlog for every line appended
@@ -1364,8 +1364,8 @@ struct TextLog(Copyable, Movable):
                         and self.last_visual[dropped_rows].line_idx < drop:
                     dropped_rows += 1
                 _drop_front(self.last_visual, dropped_rows)
-                for k in range(len(self.last_visual)):
-                    self.last_visual[k].line_idx -= drop
+                for visual_index in range(len(self.last_visual)):
+                    self.last_visual[visual_index].line_idx -= drop
                 if not self.autoscroll:
                     self.scroll -= dropped_rows
                     if self.scroll < 0:

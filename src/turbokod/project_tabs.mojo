@@ -78,9 +78,9 @@ def project_tabs(summaries: List[TaskSummary], own: Int) -> List[ProjectTab]:
     for ref s in summaries:
         var key = summary_tab_key(s)
         var at = -1
-        for j in range(len(tabs)):
-            if tabs[j].key == key:
-                at = j
+        for tab_index in range(len(tabs)):
+            if tabs[tab_index].key == key:
+                at = tab_index
                 break
         if at < 0:
             tabs.append(ProjectTab(
@@ -99,8 +99,7 @@ def project_tabs(summaries: List[TaskSummary], own: Int) -> List[ProjectTab]:
     # Titles: the repository's (or project's) folder, then the task on
     # show when it isn't the main checkout; a window with no project goes
     # by its focused file.
-    for j in range(len(tabs)):
-        ref t = tabs[j]
+    for ref t in tabs:
         if t.key.startswith(NO_PROJECT_PREFIX):
             var label = String("Untitled")
             for ref summary in summaries:
@@ -113,29 +112,29 @@ def project_tabs(summaries: List[TaskSummary], own: Int) -> List[ProjectTab]:
             t.title = basename(t.key)
     # Two folders of one name: tell them apart by their parents.
     var dup = List[Bool]()
-    for j in range(len(tabs)):
+    for current_tab_index in range(len(tabs)):
         var d = False
-        for k in range(len(tabs)):
-            if k != j and tabs[k].title == tabs[j].title \
-                    and not tabs[j].key.startswith(NO_PROJECT_PREFIX):
+        for tab_index in range(len(tabs)):
+            if tab_index != current_tab_index and tabs[tab_index].title == tabs[current_tab_index].title \
+                    and not tabs[current_tab_index].key.startswith(NO_PROJECT_PREFIX):
                 d = True
         dup.append(d)
-    for j in range(len(tabs)):
-        if dup[j]:
-            var parent = _parent_name(tabs[j].key)
+    for tab_index in range(len(tabs)):
+        if dup[tab_index]:
+            var parent = _parent_name(tabs[tab_index].key)
             if len(parent.as_bytes()) > 0:
-                tabs[j].title = tabs[j].title + String(" (") + parent \
+                tabs[tab_index].title = tabs[tab_index].title + String(" (") + parent \
                     + String(")")
-        if not tabs[j].key.startswith(NO_PROJECT_PREFIX) \
-                and tabs[j].show_path != tabs[j].key \
-                and len(tabs[j].show_path.as_bytes()) > 0:
-            tabs[j].title = tabs[j].title + String(" · ") \
-                + basename(tabs[j].show_path)
+        if not tabs[tab_index].key.startswith(NO_PROJECT_PREFIX) \
+                and tabs[tab_index].show_path != tabs[tab_index].key \
+                and len(tabs[tab_index].show_path.as_bytes()) > 0:
+            tabs[tab_index].title = tabs[tab_index].title + String(" · ") \
+                + basename(tabs[tab_index].show_path)
     return tabs^
 
 
 def current_project_tab(tabs: List[ProjectTab]) -> Int:
-    for j in range(len(tabs)):
-        if tabs[j].current:
-            return j
+    for tab_index in range(len(tabs)):
+        if tabs[tab_index].current:
+            return tab_index
     return -1

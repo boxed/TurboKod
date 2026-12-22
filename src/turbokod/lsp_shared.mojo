@@ -190,9 +190,9 @@ struct _Session(Copyable, Movable):
             # Compact: move the live tail down, once per inbox's worth of
             # dropped messages.
             var live = List[_Queued](capacity=self.pending() + 1)
-            for k in range(self.head, len(self.inbox)):
+            for message_index in range(self.head, len(self.inbox)):
                 live.append(
-                    _Queued(self.inbox[k].msg.take(), self.inbox[k].replay),
+                    _Queued(self.inbox[message_index].msg.take(), self.inbox[message_index].replay),
                 )
             self.inbox = live^
             self.head = 0
@@ -284,12 +284,12 @@ struct LspChannel(Movable):
         var session_index = self._index_of(sid)
         if session_index >= 0:
             _ = self._sessions.pop(session_index)
-        var k = 0
-        while k < len(self._requests):
-            if self._requests[k].owner == sid:
-                _ = self._requests.pop(k)
+        var request_index = 0
+        while request_index < len(self._requests):
+            if self._requests[request_index].owner == sid:
+                _ = self._requests.pop(request_index)
             else:
-                k += 1
+                request_index += 1
         return len(self._sessions)
 
     def session_count(self) -> Int:
@@ -400,9 +400,9 @@ struct LspChannel(Movable):
     def _open_index(self, uri: String) -> Int:
         if len(uri.as_bytes()) == 0:
             return -1
-        for k in range(len(self._open)):
-            if self._open[k].uri == uri:
-                return k
+        for group_index in range(len(self._open)):
+            if self._open[group_index].uri == uri:
+                return group_index
         return -1
 
     def _other_session(self, sid: Int) -> Int:
@@ -466,10 +466,10 @@ struct LspChannel(Movable):
                 # Kept even if the session that asked has since left: the
                 # sessions waiting to join need it either way.
                 self.init_result = Optional[LspIncoming](msg.copy())
-            for k in range(len(self._requests)):
-                if self._requests[k].id == id:
-                    var owner = self._requests[k].owner
-                    _ = self._requests.pop(k)
+            for request_index in range(len(self._requests)):
+                if self._requests[request_index].id == id:
+                    var owner = self._requests[request_index].owner
+                    _ = self._requests.pop(request_index)
                     self._deliver(owner, msg^, False)
                     return
             return   # a reply to a session that has left

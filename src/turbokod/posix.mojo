@@ -877,8 +877,8 @@ def _path_has_entry(path: String, entry: String) -> Bool:
         if offset == len(pb) or pb[offset] == 0x3A:
             if offset - start == len(eb):
                 var matched = True
-                for k in range(len(eb)):
-                    if pb[start + k] != eb[k]:
+                for byte_offset in range(len(eb)):
+                    if pb[start + byte_offset] != eb[byte_offset]:
                         matched = False
                         break
                 if matched:

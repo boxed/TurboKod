@@ -726,11 +726,11 @@ struct _PositionRemapper(Copyable, Movable):
             if member.key == String("changes") \
                     and member.value.is_object():
                 ref changes = member.value
-                for k in range(len(changes.obj_v)):
-                    var curi = changes.obj_v[k].key
+                for ref current_member in changes.obj_v:
+                    var curi = current_member.key
                     var cslot = _SLOT_UNRESOLVED
                     self._walk(
-                        changes.obj_v[k].value, curi, cslot, to_bytes, docs,
+                        current_member.value, curi, cslot, to_bytes, docs,
                     )
                 continue
             self._walk(member.value, uri, slot, to_bytes, docs)
@@ -1466,9 +1466,9 @@ struct LspManager(Copyable, Movable):
         since the last ``take_diagnostics_for`` call. Lets the host
         avoid re-running the apply path every frame for buffers whose
         diagnostic set is unchanged."""
-        for k in range(len(self._diagnostic_buckets)):
-            if self._diagnostic_buckets[k].path == path \
-                    and not self._diagnostic_buckets[k].consumed:
+        for ref bucket in self._diagnostic_buckets:
+            if bucket.path == path \
+                    and not bucket.consumed:
                 return True
         return False
 
@@ -1477,14 +1477,14 @@ struct LspManager(Copyable, Movable):
         mark the bucket consumed so the host doesn't re-apply on every
         frame. Returns an empty list when nothing has been published
         for ``path`` (or it was already consumed)."""
-        for k in range(len(self._diagnostic_buckets)):
-            if self._diagnostic_buckets[k].path == path:
-                if self._diagnostic_buckets[k].consumed:
+        for ref bucket in self._diagnostic_buckets:
+            if bucket.path == path:
+                if bucket.consumed:
                     return List[Diagnostic]()
                 # Moved, not copied: nothing reads a consumed bucket's list.
                 var out = List[Diagnostic]()
-                swap(out, self._diagnostic_buckets[k].diags)
-                self._diagnostic_buckets[k].consumed = True
+                swap(out, bucket.diags)
+                bucket.consumed = True
                 return out^
         return List[Diagnostic]()
 
@@ -1499,8 +1499,8 @@ struct LspManager(Copyable, Movable):
         """True once we've issued at least one ``textDocument/diagnostic``
         for ``path``. Lets the host fire the *initial* pull exactly once
         per buffer (later pulls are edit-driven)."""
-        for k in range(len(self._pulled_paths)):
-            if self._pulled_paths[k] == path:
+        for ref pulled_path in self._pulled_paths:
+            if pulled_path == path:
                 return True
         return False
 
@@ -1604,8 +1604,8 @@ struct LspManager(Copyable, Movable):
             if Int(tfd) >= 0:
                 client.process.own_trace_fd(tfd)
                 var hdr = String("session start argv:")
-                for k in range(len(argv)):
-                    hdr = hdr + String(" ") + argv[k]
+                for ref argument in argv:
+                    hdr = hdr + String(" ") + argument
                 client.process.trace(hdr)
         if self._pool != 0:
             var key = server_key(language_id, argv)
@@ -2140,12 +2140,12 @@ struct LspManager(Copyable, Movable):
         if self.state == _STATE_FAILED or self.state == _STATE_NOT_STARTED:
             return
         if self.state == _STATE_INITIALIZING:
-            var j = 0
-            while j < len(self._pending_opens):
-                if self._pending_opens[j].key == path:
-                    _ = self._pending_opens.pop(j)
+            var pending_index = 0
+            while pending_index < len(self._pending_opens):
+                if self._pending_opens[pending_index].key == path:
+                    _ = self._pending_opens.pop(pending_index)
                 else:
-                    j += 1
+                    pending_index += 1
             return
         var idx = self._doc_index(path)
         if idx < 0:
@@ -2155,10 +2155,10 @@ struct LspManager(Copyable, Movable):
         # A consumed bucket is only a marker (its list went to the editor),
         # and a pull answered after the close would just park a report
         # nobody reads: drop both. An unconsumed bucket stays for a reopen.
-        for k in range(len(self._diagnostic_buckets)):
-            if self._diagnostic_buckets[k].path == path:
-                if self._diagnostic_buckets[k].consumed:
-                    _ = self._diagnostic_buckets.pop(k)
+        for bucket_index in range(len(self._diagnostic_buckets)):
+            if self._diagnostic_buckets[bucket_index].path == path:
+                if self._diagnostic_buckets[bucket_index].consumed:
+                    _ = self._diagnostic_buckets.pop(bucket_index)
                 break
         self._drop_pull_diags(path)
         # Drop any "analyzing edits…" spinner state — a closed buffer
@@ -2168,9 +2168,9 @@ struct LspManager(Copyable, Movable):
         # may be different text (changed on disk while closed), and
         # without this ``has_pulled`` stayed true, so the reopened buffer
         # showed the old report until its first edit.
-        for k in range(len(self._pulled_paths)):
-            if self._pulled_paths[k] == path:
-                _ = self._pulled_paths.pop(k)
+        for pulled_path_index in range(len(self._pulled_paths)):
+            if self._pulled_paths[pulled_path_index] == path:
+                _ = self._pulled_paths.pop(pulled_path_index)
                 break
         var params = json_object()
         var td = json_object()
@@ -2609,12 +2609,12 @@ struct LspManager(Copyable, Movable):
     def _drop_pull_diags(mut self, path: String):
         """Forget the pull-diagnostic requests outstanding for ``path`` (a
         newer pull supersedes them; a close makes them moot)."""
-        var k = 0
-        while k < len(self._pull_diags):
-            if self._pull_diags[k].text == path:
-                _ = self._pull_diags.pop(k)
+        var diagnostic_index = 0
+        while diagnostic_index < len(self._pull_diags):
+            if self._pull_diags[diagnostic_index].text == path:
+                _ = self._pull_diags.pop(diagnostic_index)
             else:
-                k += 1
+                diagnostic_index += 1
 
     # --- prepareRename ----------------------------------------------------
 
@@ -2782,14 +2782,14 @@ struct LspManager(Copyable, Movable):
             root_paths.append(_uri_to_path(root))
         var own = _uri_to_path(self._root_uri)
         var kept = List[WorkspaceSymbolItem]()
-        for k in range(len(items)):
+        for ref item in items:
             var owner = String("")
             for ref r in root_paths:
-                if (items[k].path == r or items[k].path.startswith(r + String("/"))) \
+                if (item.path == r or item.path.startswith(r + String("/"))) \
                         and len(r.as_bytes()) > len(owner.as_bytes()):
                     owner = r
             if len(owner.as_bytes()) == 0 or owner == own:
-                kept.append(items[k])
+                kept.append(item)
         return kept^
 
     def _request_replacing(
@@ -4268,8 +4268,7 @@ struct LspManager(Copyable, Movable):
                 var cp_edits = List[TextEditEntry]()
                 if msg.result and msg.result.value().is_array():
                     ref arr = msg.result.value()
-                    for k in range(len(arr.arr_v)):
-                        ref e = arr.arr_v[k]
+                    for ref e in arr.arr_v:
                         var li = e.object_index(String("label"))
                         if li < 0 or not e.obj_v[li].value.is_string():
                             continue
@@ -4578,13 +4577,13 @@ struct LspManager(Copyable, Movable):
         diagnostic``) paths. An empty set for a file that isn't open
         deletes the bucket: there is nothing to show on a reopen."""
         var drop = len(diags) == 0 and self._doc_index(path) < 0
-        for k in range(len(self._diagnostic_buckets)):
-            if self._diagnostic_buckets[k].path == path:
+        for bucket_index in range(len(self._diagnostic_buckets)):
+            if self._diagnostic_buckets[bucket_index].path == path:
                 if drop:
-                    _ = self._diagnostic_buckets.pop(k)
+                    _ = self._diagnostic_buckets.pop(bucket_index)
                     return
-                self._diagnostic_buckets[k].diags = diags^
-                self._diagnostic_buckets[k].consumed = False
+                self._diagnostic_buckets[bucket_index].diags = diags^
+                self._diagnostic_buckets[bucket_index].consumed = False
                 return
         if drop:
             return
@@ -5123,9 +5122,9 @@ struct LspManager(Copyable, Movable):
 
     def _doc_index(self, path: String) -> Int:
         """Index of the open document ``path`` in ``_docs``, or -1."""
-        for k in range(len(self._docs)):
-            if self._docs[k].path == path:
-                return k
+        for document_index in range(len(self._docs)):
+            if self._docs[document_index].path == path:
+                return document_index
         return -1
 
     def _doc_uri(self, path: String) -> String:
@@ -5215,19 +5214,19 @@ struct LspManager(Copyable, Movable):
         diagnostics arrive later they still process correctly — the
         cap only affects what the user sees, not internal state.
         """
-        var k = 0
-        while k < len(self._diag_inflight_paths):
-            if self._diag_inflight_paths[k] == path:
-                var elapsed = monotonic_ms() - self._diag_inflight_since_ms[k]
+        var inflight_index = 0
+        while inflight_index < len(self._diag_inflight_paths):
+            if self._diag_inflight_paths[inflight_index] == path:
+                var elapsed = monotonic_ms() - self._diag_inflight_since_ms[inflight_index]
                 if elapsed < 0:
                     return 0
                 if elapsed >= _DIAG_INFLIGHT_TIMEOUT_MS:
-                    _ = self._diag_inflight_paths.pop(k)
-                    _ = self._diag_inflight_versions.pop(k)
-                    _ = self._diag_inflight_since_ms.pop(k)
+                    _ = self._diag_inflight_paths.pop(inflight_index)
+                    _ = self._diag_inflight_versions.pop(inflight_index)
+                    _ = self._diag_inflight_since_ms.pop(inflight_index)
                     return -1
                 return elapsed
-            k += 1
+            inflight_index += 1
         return -1
 
     def _mark_diag_inflight(mut self, path: String, version: Int):
@@ -5236,10 +5235,10 @@ struct LspManager(Copyable, Movable):
         rapid burst of edits collapses to "the latest send is what
         we're waiting for"."""
         var now = monotonic_ms()
-        for k in range(len(self._diag_inflight_paths)):
-            if self._diag_inflight_paths[k] == path:
-                self._diag_inflight_versions[k] = version
-                self._diag_inflight_since_ms[k] = now
+        for inflight_index in range(len(self._diag_inflight_paths)):
+            if self._diag_inflight_paths[inflight_index] == path:
+                self._diag_inflight_versions[inflight_index] = version
+                self._diag_inflight_since_ms[inflight_index] = now
                 return
         self._diag_inflight_paths.append(path)
         self._diag_inflight_versions.append(version)
@@ -5254,17 +5253,17 @@ struct LspManager(Copyable, Movable):
         caught up to the newest send we made — otherwise a slow server
         publishing N while we've moved on to N+1 would prematurely
         hide the spinner."""
-        var k = 0
-        while k < len(self._diag_inflight_paths):
-            if self._diag_inflight_paths[k] == path:
+        var inflight_index = 0
+        while inflight_index < len(self._diag_inflight_paths):
+            if self._diag_inflight_paths[inflight_index] == path:
                 if pub_version <= 0 \
-                        or pub_version >= self._diag_inflight_versions[k]:
-                    _ = self._diag_inflight_paths.pop(k)
-                    _ = self._diag_inflight_versions.pop(k)
-                    _ = self._diag_inflight_since_ms.pop(k)
+                        or pub_version >= self._diag_inflight_versions[inflight_index]:
+                    _ = self._diag_inflight_paths.pop(inflight_index)
+                    _ = self._diag_inflight_versions.pop(inflight_index)
+                    _ = self._diag_inflight_since_ms.pop(inflight_index)
                     return
                 return
-            k += 1
+            inflight_index += 1
 
     def _send_did_open(mut self, path: String, var text: String):
         if self._logging():
@@ -5681,10 +5680,10 @@ def _parse_completion_result(v: JsonValue) -> List[CompletionItem]:
     if v.is_array():
         _parse_completion_items(v, out)
     elif v.is_object():
-        for k in range(len(v.obj_v)):
-            if v.obj_v[k].key == String("items"):
-                if v.obj_v[k].value.is_array():
-                    _parse_completion_items(v.obj_v[k].value, out)
+        for ref member in v.obj_v:
+            if member.key == String("items"):
+                if member.value.is_array():
+                    _parse_completion_items(member.value, out)
                 break
     # Stable, and in place by swapping: building a sorted copy cloned
     # every item (labels, aux edits and all).
@@ -5972,9 +5971,9 @@ def _parse_workspace_edit(edit: JsonValue) -> WorkspaceEditParse:
         return WorkspaceEditParse(file_edits^, 0)
     var changes = changes_opt.value().copy()
     # ``changes`` is an object keyed by URI.
-    for k in range(changes.object_len()):
-        var uri = changes.object_key_at(k)
-        var edits = _parse_text_edits(changes.object_value_at(k))
+    for member_index in range(changes.object_len()):
+        var uri = changes.object_key_at(member_index)
+        var edits = _parse_text_edits(changes.object_value_at(member_index))
         if len(edits) > 0:
             file_edits.append(CodeActionFileEdit(uri, edits^))
     return WorkspaceEditParse(file_edits^, 0)
@@ -6088,9 +6087,9 @@ def _first_nonempty_line(s: String) -> String:
             var trimmed = strip_trailing_newlines(seg)
             var tb = trimmed.as_bytes()
             var has_text = False
-            for k in range(len(tb)):
-                if tb[k] != 0x20 and tb[k] != 0x09 \
-                        and tb[k] != 0x0D and tb[k] != 0x0A:
+            for ref byte in tb:
+                if byte != 0x20 and byte != 0x09 \
+                        and byte != 0x0D and byte != 0x0A:
                     has_text = True
                     break
             if has_text:
@@ -6147,8 +6146,8 @@ def _parse_inlay_hints(v: JsonValue) -> List[TextEditEntry]:
             if lab.is_string():
                 label = lab.as_str()
             elif lab.is_array():
-                for k in range(len(lab.arr_v)):
-                    label += json_get_string(lab.arr_v[k], String("value"))
+                for ref element in lab.arr_v:
+                    label += json_get_string(element, String("value"))
         if len(label.as_bytes()) == 0:
             continue
         out.append(TextEditEntry(row, 0, row, 0, label))
@@ -6669,8 +6668,7 @@ def _parse_text_edits(v: JsonValue) -> List[TextEditEntry]:
     var out = List[TextEditEntry]()
     if not v.is_array():
         return out^
-    for j in range(len(v.arr_v)):
-        ref te = v.arr_v[j]
+    for ref te in v.arr_v:
         var ni = te.object_index(String("newText"))
         var ri = te.object_index(String("range"))
         if ni < 0 or not te.obj_v[ni].value.is_string() or ri < 0:

@@ -380,8 +380,8 @@ struct Speller(Movable):
                 if lo < hi and b[lo] == 0x23:    # '#'
                     continue
                 var spaced = False
-                for k in range(lo, hi):
-                    if b[k] == 0x20 or b[k] == 0x09:
+                for byte_offset in range(lo, hi):
+                    if b[byte_offset] == 0x20 or b[byte_offset] == 0x09:
                         spaced = True
                         break
                 if spaced:
@@ -392,8 +392,8 @@ struct Speller(Movable):
             # goes through ``_normalize``.
             scratch.clear()
             var ascii = True
-            for k in range(lo, hi):
-                var c = b[k]
+            for byte_offset in range(lo, hi):
+                var c = b[byte_offset]
                 if c >= 0x80:
                     ascii = False
                     break
@@ -655,19 +655,19 @@ def find_misspelled_runs(
             offset += info[1]
             continue
         var seg = offset
-        var j = offset
+        var byte_offset = offset
         var prev_upper = False
         var prev2_upper = False
         var prev_start = -1
-        while j < n:
-            var c = codepoint_at(text, j)
+        while byte_offset < n:
+            var c = codepoint_at(text, byte_offset)
             if _is_letter_cp(c[0]):
                 var up = _is_upper_cp(c[0])
                 if prev_start >= 0:
                     if up and not prev_upper:
                         # fooBar: a capital after a lowercase letter.
-                        _check_segment(speller, text, seg, j, out)
-                        seg = j
+                        _check_segment(speller, text, seg, byte_offset, out)
+                        seg = byte_offset
                     elif not up and prev_upper and prev2_upper \
                             and prev_start > seg:
                         # HTTPServer: the last capital of a run starts
@@ -676,15 +676,15 @@ def find_misspelled_runs(
                         seg = prev_start
                 prev2_upper = prev_upper
                 prev_upper = up
-                prev_start = j
-                j += c[1]
-            elif b[j] == 0x27 and j > seg and _is_letter(b[j - 1]) \
-                    and j + 1 < n and _is_letter(b[j + 1]):
-                j += 1
+                prev_start = byte_offset
+                byte_offset += c[1]
+            elif b[byte_offset] == 0x27 and byte_offset > seg and _is_letter(b[byte_offset - 1]) \
+                    and byte_offset + 1 < n and _is_letter(b[byte_offset + 1]):
+                byte_offset += 1
             else:
                 break
-        _check_segment(speller, text, seg, j, out)
-        offset = j
+        _check_segment(speller, text, seg, byte_offset, out)
+        offset = byte_offset
     return out^
 
 
@@ -695,13 +695,13 @@ def _check_segment(
     if end - start < 4:
         return
     var has_lower = False
-    var k = start
-    while k < end:
-        var c = codepoint_at(text, k)
+    var offset = start
+    while offset < end:
+        var c = codepoint_at(text, offset)
         if c[0] != 0x27 and not _is_upper_cp(c[0]):
             has_lower = True
             break
-        k += c[1]
+        offset += c[1]
     if not has_lower:
         return
     if speller.check_word(byte_slice(text, start, end)):
@@ -711,23 +711,23 @@ def _check_segment(
     # character in code (``f'dryft``, ``'a'+b``): retry each side of every
     # apostrophe on its own and flag only the pieces that still fail.
     var has_apos = False
-    k = start
-    while k < end:
-        if text.as_bytes()[k] == 0x27:
+    offset = start
+    while offset < end:
+        if text.as_bytes()[offset] == 0x27:
             has_apos = True
             break
-        k += 1
+        offset += 1
     if not has_apos:
         out.append((start, end))
         return
     var piece = start
-    k = start
-    while k <= end:
-        if k == end or text.as_bytes()[k] == 0x27:
-            if k > piece:
-                _check_segment_piece(speller, text, piece, k, out)
-            piece = k + 1
-        k += 1
+    offset = start
+    while offset <= end:
+        if offset == end or text.as_bytes()[offset] == 0x27:
+            if offset > piece:
+                _check_segment_piece(speller, text, piece, offset, out)
+            piece = offset + 1
+        offset += 1
 
 
 def _check_segment_piece(
@@ -739,13 +739,13 @@ def _check_segment_piece(
     if end - start < 4:
         return
     var has_lower = False
-    var k = start
-    while k < end:
-        var c = codepoint_at(text, k)
+    var offset = start
+    while offset < end:
+        var c = codepoint_at(text, offset)
         if not _is_upper_cp(c[0]):
             has_lower = True
             break
-        k += c[1]
+        offset += c[1]
     if not has_lower:
         return
     if not speller.check_word(byte_slice(text, start, end)):
@@ -799,8 +799,8 @@ def has_spell_noinspection_directive(text: String) -> Bool:
     var offset = 0
     while offset + kn <= n:
         var hit = True
-        for j in range(kn):
-            if b[offset + j] != kb[j]:
+        for byte_offset in range(kn):
+            if b[offset + byte_offset] != kb[byte_offset]:
                 hit = False
                 break
         if not hit:

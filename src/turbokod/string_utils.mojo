@@ -313,8 +313,8 @@ def shell_escape_path(path: String) -> String:
     var out = List[UInt8]()
     for ref byte in b:
         var special = False
-        for j in range(len(specials)):
-            if specials[j] == byte:
+        for ref current_byte in specials:
+            if current_byte == byte:
                 special = True
                 break
         if special:
@@ -611,8 +611,8 @@ def codepoint_at(s: String, col: Int) -> Tuple[Int, Int]:
     # Validate the expected continuation bytes. A malformed sequence decodes
     # as the lead byte alone (advance 1) rather than masking garbage and
     # swallowing the following valid bytes, which would skew the cell↔byte map.
-    for k in range(1, size):
-        if (Int(b[col + k]) & 0xC0) != 0x80:
+    for byte_index in range(1, size):
+        if (Int(b[col + byte_index]) & 0xC0) != 0x80:
             return (c, 1)
     if size == 2:
         return (((c & 0x1F) << 6) | (Int(b[col + 1]) & 0x3F), 2)

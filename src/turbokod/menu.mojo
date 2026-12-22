@@ -165,11 +165,11 @@ struct MenuBar(Movable):
         matches. No-op if no such item exists. Used by the host to keep
         the View-menu checkmarks in sync with persisted state."""
         for ref menu in self.menus:
-            for j in range(len(menu.items)):
-                if menu.items[j].is_separator:
+            for ref item in menu.items:
+                if item.is_separator:
                     continue
-                if menu.items[j].action == action:
-                    menu.items[j].checked = checked
+                if item.action == action:
+                    item.checked = checked
                     return
 
     def set_item_label(mut self, action: String, var label: String):
@@ -178,11 +178,11 @@ struct MenuBar(Movable):
         the current state (e.g. the View-menu file-tree cycle:
         hidden → right → left)."""
         for ref menu in self.menus:
-            for j in range(len(menu.items)):
-                if menu.items[j].is_separator:
+            for ref item in menu.items:
+                if item.is_separator:
                     continue
-                if menu.items[j].action == action:
-                    menu.items[j].label = label^
+                if item.action == action:
+                    item.label = label^
                     return
 
     def is_open(self) -> Bool:
@@ -254,8 +254,7 @@ struct MenuBar(Movable):
                 left.append(menu_index)
         self._rank_sort(left)
         var x = 3                                   # past `≡ `
-        for k in range(len(left)):
-            var menu_index = left[k]
+        for ref menu_index in left:
             var w = display_columns(self.menus[menu_index].label) + 2
             rects[menu_index] = Rect(x, 0, x + w, 1)
             x += w + 1
@@ -477,10 +476,10 @@ struct MenuBar(Movable):
             order.append(system)
         for ref left_item in left:
             order.append(left_item)
-        var k = len(right) - 1
-        while k >= 0:
-            order.append(right[k])
-            k -= 1
+        var right_index = len(right) - 1
+        while right_index >= 0:
+            order.append(right[right_index])
+            right_index -= 1
         if help >= 0:
             order.append(help)
         return order^

@@ -70,9 +70,9 @@ def _standard_palette() -> List[UInt32]:
                 p[idx] = (UInt32(cube[r]) << 16) \
                        | (UInt32(cube[g]) << 8) | UInt32(cube[b])
                 idx += 1
-    for k in range(24):
-        var v = UInt32(8 + 10 * k)
-        p[232 + k] = (v << 16) | (v << 8) | v
+    for step in range(24):
+        var v = UInt32(8 + 10 * step)
+        p[232 + step] = (v << 16) | (v << 8) | v
     return p^
 
 

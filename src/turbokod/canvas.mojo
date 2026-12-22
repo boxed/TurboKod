@@ -735,15 +735,15 @@ def wrap_to_width(text: String, width: Int) -> List[String]:
             end += 1
         if hard_break:
             var line = String("")
-            for j in range(pos, end):
-                line = line + cps[j]
+            for codepoint_index in range(pos, end):
+                line = line + cps[codepoint_index]
             lines.append(line)
             pos = end + 1   # skip the \n itself
             continue
         if end >= nc:
             var tail = String("")
-            for j in range(pos, nc):
-                tail = tail + cps[j]
+            for codepoint_index in range(pos, nc):
+                tail = tail + cps[codepoint_index]
             lines.append(tail)
             pos = nc
             continue
@@ -755,8 +755,8 @@ def wrap_to_width(text: String, width: Int) -> List[String]:
             # boundary (``end``, the first glyph that didn't fit).
             break_at = end
         var line = String("")
-        for j in range(pos, break_at):
-            line = line + cps[j]
+        for codepoint_index in range(pos, break_at):
+            line = line + cps[codepoint_index]
         lines.append(line)
         if break_at < nc and cps[break_at] == String(" "):
             pos = break_at + 1

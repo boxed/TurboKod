@@ -112,8 +112,8 @@ def jump_button_x(buttons: List[ShadowButton], i: Int, start_x: Int) -> Int:
     claims its label width plus one column for the right-edge shadow
     plus one column of separation before the next."""
     var x = start_x
-    for j in range(i):
-        x += display_columns(buttons[j].label) + 2
+    for button_index in range(i):
+        x += display_columns(buttons[button_index].label) + 2
     return x
 
 

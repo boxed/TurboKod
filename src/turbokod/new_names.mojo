@@ -85,18 +85,18 @@ def _word_in(word: String, words: StringSpan) -> Bool:
     var n = len(b)
     var offset = 0
     while offset < n:
-        var j = offset
-        while j < n and b[j] != 0x20:
-            j += 1
-        if j - offset == len(wb):
+        var scan_offset = offset
+        while scan_offset < n and b[scan_offset] != 0x20:
+            scan_offset += 1
+        if scan_offset - offset == len(wb):
             var same = True
-            for k in range(len(wb)):
-                if b[offset + k] != wb[k]:
+            for byte_offset in range(len(wb)):
+                if b[offset + byte_offset] != wb[byte_offset]:
                     same = False
                     break
             if same:
                 return True
-        offset = j + 1
+        offset = scan_offset + 1
     return False
 
 
@@ -222,27 +222,27 @@ def _word(line: Span[UInt8, _], s: Int, e: Int) -> String:
 
 
 def _skip_space(line: Span[UInt8, _], i: Int) -> Int:
-    var j = i
-    while j < len(line) and _is_space(line[j]):
-        j += 1
-    return j
+    var offset = i
+    while offset < len(line) and _is_space(line[offset]):
+        offset += 1
+    return offset
 
 
 def _prev_word(line: Span[UInt8, _], mask: List[Bool], s: Int) -> Tuple[Int, Int]:
     """The word right before ``s`` with only whitespace between, as
     ``(start, end)``, or ``(-1, -1)``. A word preceded by ``.`` is a
     member, not a keyword, so it doesn't count."""
-    var k = s
-    while k > 0 and _is_space(line[k - 1]):
-        k -= 1
-    if k == s:
+    var offset = s
+    while offset > 0 and _is_space(line[offset - 1]):
+        offset -= 1
+    if offset == s:
         return (-1, -1)
-    var pe = k
-    while k > 0 and is_ascii_ident_byte(line[k - 1]) and mask[k - 1]:
-        k -= 1
-    if k == pe or (k > 0 and line[k - 1] == 0x2E):
+    var pe = offset
+    while offset > 0 and is_ascii_ident_byte(line[offset - 1]) and mask[offset - 1]:
+        offset -= 1
+    if offset == pe or (offset > 0 and line[offset - 1] == 0x2E):
         return (-1, -1)
-    return (k, pe)
+    return (offset, pe)
 
 
 def _first_code(line: Span[UInt8, _]) -> Int:
@@ -273,15 +273,15 @@ def _assignment_rhs(line: Span[UInt8, _], mask: List[Bool], e: Int) -> Int:
         return j + 2   # :=
     if j < n and line[j] == 0x3A:
         # An annotation: look for a lone ``=`` further on.
-        var k = j + 1
-        while k < n:
-            if mask[k] and line[k] == 0x3D:
-                if (k + 1 < n and (line[k + 1] == 0x3D or line[k + 1] == 0x3E)) \
-                        or line[k - 1] == 0x3D or line[k - 1] == 0x21 \
-                        or line[k - 1] == 0x3C or line[k - 1] == 0x3E:
+        var flag_index = j + 1
+        while flag_index < n:
+            if mask[flag_index] and line[flag_index] == 0x3D:
+                if (flag_index + 1 < n and (line[flag_index + 1] == 0x3D or line[flag_index + 1] == 0x3E)) \
+                        or line[flag_index - 1] == 0x3D or line[flag_index - 1] == 0x21 \
+                        or line[flag_index - 1] == 0x3C or line[flag_index - 1] == 0x3E:
                     return -1
-                return k + 1
-            k += 1
+                return flag_index + 1
+            flag_index += 1
         return -1
     if j < n and line[j] == 0x3D:
         if j + 1 < n and (line[j + 1] == 0x3D or line[j + 1] == 0x3E):
@@ -447,27 +447,27 @@ def find_definitions(
             found.append(NameDef(name, kind, what, row, s))
             if kind == NAME_FUNCTION:
                 # Its parameters: skip generic brackets to the ``(``.
-                var j = _skip_space(line, e)
-                if j < n and (line[j] == 0x5B or line[j] == 0x3C):
+                var offset = _skip_space(line, e)
+                if offset < n and (line[offset] == 0x5B or line[offset] == 0x3C):
                     var depth = 0
-                    while j < n:
-                        if line[j] == 0x5B or line[j] == 0x3C:
+                    while offset < n:
+                        if line[offset] == 0x5B or line[offset] == 0x3C:
                             depth += 1
-                        elif line[j] == 0x5D or line[j] == 0x3E:
+                        elif line[offset] == 0x5D or line[offset] == 0x3E:
                             depth -= 1
                             if depth == 0:
-                                j += 1
+                                offset += 1
                                 break
-                        j += 1
-                    j = _skip_space(line, j)
-                if j < n and line[j] == 0x28 and mask[j]:
+                        offset += 1
+                    offset = _skip_space(line, offset)
+                if offset < n and line[offset] == 0x28 and mask[offset]:
                     ps = _ParamState()
                     ps.open = True
                     ps.depth = 1
-                    flag_index = _scan_params(line, mask, j + 1, row, ps, c_like, found)
+                    flag_index = _scan_params(line, mask, offset + 1, row, ps, c_like, found)
         if wanted:
-            for k in range(len(found)):
-                out.append(found[k])
+            for ref found_item in found:
+                out.append(found_item)
     return out^
 
 
@@ -512,12 +512,12 @@ def new_names_in(
         var defs = find_definitions(
             paths[f], afters[f], added_rows(befores[f], afters[f]),
         )
-        for k in range(len(defs)):
-            if defs[k].name in known or defs[k].name == "_":
+        for ref definition in defs:
+            if definition.name in known or definition.name == "_":
                 continue
-            known[defs[k].name] = True
+            known[definition.name] = True
             out.append(NewName(
-                defs[k].name, defs[k].kind, defs[k].what, f, defs[k].row,
-                defs[k].col,
+                definition.name, definition.kind, definition.what, f, definition.row,
+                definition.col,
             ))
     return out^

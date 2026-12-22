@@ -442,9 +442,9 @@ def _tokenize_line_scan(
                     grammar, stack[len(stack) - 1], dyn_keys, dyn_regexes,
                 )
             var parked = -1
-            for k in range(len(parked_slots)):
-                if parked_slots[k] == cands_slot:
-                    parked = k
+            for parked_slot_index in range(len(parked_slots)):
+                if parked_slots[parked_slot_index] == cands_slot:
+                    parked = parked_slot_index
                     break
             if parked >= 0:
                 _ = parked_slots.pop(parked)
@@ -702,8 +702,8 @@ def _tokenize_line_scan(
                     and c != 0x7B and c != 0x7D:
                 continue
             var covered = False
-            for k in range(hl_start, len(out)):
-                var h = out[k]
+            for highlight_index in range(hl_start, len(out)):
+                var h = out[highlight_index]
                 if h.col_start <= offset and offset < h.col_end:
                     var f = h.attr.fg
                     if f == comment_fg or f == string_fg or f == op_attr.fg:
@@ -1007,9 +1007,9 @@ def _dyn_end_regex(
     var src = _substitute_backrefs(
         pat.end_source, _unpack_groups(frame.begin_groups),
     )
-    for k in range(len(dyn_keys)):
-        if dyn_keys[k] == src:
-            return Optional[OnigRegex](dyn_regexes[k])
+    for key_index in range(len(dyn_keys)):
+        if dyn_keys[key_index] == src:
+            return Optional[OnigRegex](dyn_regexes[key_index])
     try:
         var rx = OnigRegex(src)
         dyn_keys.append(src)
@@ -1055,8 +1055,8 @@ def _candidates_under(
     var out = List[_Cand]()
     var seen = List[Int]()
     if top_pattern < 0:
-        for k in range(len(grammar.root_patterns)):
-            _expand_into(grammar, grammar.root_patterns[k], out, seen)
+        for ref root_pattern in grammar.root_patterns:
+            _expand_into(grammar, root_pattern, out, seen)
         return out^
     ref top_pat = grammar.patterns[top_pattern]
     # ``BEGIN_WHILE`` frames don't have an end-regex candidate —
@@ -1064,8 +1064,8 @@ def _candidates_under(
     # in ``_process_while_frames``, not an inline match.
     if top_pat.kind == PATTERN_BEGIN_END:
         out.append(_Cand(-1, top_pat.end_idx, _has_g(grammar, top_pat.end_idx)))
-    for k in range(len(top_pat.nested)):
-        _expand_into(grammar, top_pat.nested[k], out, seen)
+    for ref nested_pattern in top_pat.nested:
+        _expand_into(grammar, nested_pattern, out, seen)
     return out^
 
 
@@ -1090,9 +1090,9 @@ def _expand_into(
     if pat.kind == PATTERN_INCLUDE:
         var t = pat.include_target
         if t == String("$self"):
-            for k in range(len(grammar.root_patterns)):
+            for ref root_pattern in grammar.root_patterns:
                 _expand_into(
-                    grammar, grammar.root_patterns[k], out, seen,
+                    grammar, root_pattern, out, seen,
                 )
             return
         # Repository lookup ("#name" with the leading "#" already
@@ -1108,15 +1108,15 @@ def _expand_into(
         var ext_idx = grammar.lookup_external(t)
         if ext_idx >= 0:
             ref ext_roots = grammar.external_roots[ext_idx]
-            for k in range(len(ext_roots)):
-                _expand_into(grammar, ext_roots[k], out, seen)
+            for ref ext_root in ext_roots:
+                _expand_into(grammar, ext_root, out, seen)
         return
     if pat.kind == PATTERN_GROUP:
         # Container: expand to its children. Same shape as INCLUDE
         # follow-through; the cycle guard (``seen``) is shared so a
         # group that transitively references itself terminates.
-        for k in range(len(pat.nested)):
-            _expand_into(grammar, pat.nested[k], out, seen)
+        for ref nested_pattern in pat.nested:
+            _expand_into(grammar, nested_pattern, out, seen)
         return
     if pat.kind == PATTERN_MATCH:
         out.append(

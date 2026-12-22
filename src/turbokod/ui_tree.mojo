@@ -607,8 +607,8 @@ def ui_to_json(node: UINode) -> JsonValue:
         var rs = json_array()
         for ref row in node.rows:
             var r = json_array()
-            for j in range(len(row)):
-                r.append(json_str(row[j]))
+            for ref cell_text in row:
+                r.append(json_str(cell_text))
             rs.append(r)
         o.put(String("rows"), rs)
     if node.number != 0:

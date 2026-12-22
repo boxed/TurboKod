@@ -2189,12 +2189,12 @@ def compute_display_titles(windows: List[Window]) -> List[String]:
             continue
         ref title_i = windows[window_index].title
         var collides = False
-        for j in range(n):
+        for current_window_index in range(n):
             # Title first: it almost always differs, and that settles it.
-            if window_index == j or not windows[j].is_editor \
-                    or windows[j].title != title_i:
+            if window_index == current_window_index or not windows[current_window_index].is_editor \
+                    or windows[current_window_index].title != title_i:
                 continue
-            ref path_j = windows[j].editor.file_path
+            ref path_j = windows[current_window_index].editor.file_path
             if len(path_j.as_bytes()) > 0 and path_j != path_i:
                 collides = True
                 break
@@ -2565,8 +2565,8 @@ struct WindowManager(Movable):
         self.windows[idx].release()
         _ = self.windows.pop(idx)
         var new_z = List[Int]()
-        for k in range(len(self.z_order)):
-            var v = self.z_order[k]
+        for ref window_number in self.z_order:
+            var v = window_number
             if v == idx:
                 continue
             if v > idx:
@@ -2623,9 +2623,9 @@ struct WindowManager(Movable):
         """Move ``idx`` to the end of ``z_order`` (making it the topmost
         window in the paint stack)."""
         var new_z = List[Int]()
-        for k in range(len(self.z_order)):
-            if self.z_order[k] != idx:
-                new_z.append(self.z_order[k])
+        for ref window_number in self.z_order:
+            if window_number != idx:
+                new_z.append(window_number)
         new_z.append(idx)
         self.z_order = new_z^
 
@@ -2648,8 +2648,8 @@ struct WindowManager(Movable):
         var first = len(self.z_order) - 1 if self.tabbed else 0
         if first < 0:
             first = 0
-        for k in range(first, len(self.z_order)):
-            var window_index = self.z_order[k]
+        for z_index in range(first, len(self.z_order)):
+            var window_index = self.z_order[z_index]
             var sub = subdued[window_index] if window_index < len(subdued) else False
             var fwin = windows_active and (window_index == self.focused)
             var title = titles[window_index]
@@ -2698,12 +2698,12 @@ struct WindowManager(Movable):
             if not event.pressed:
                 return True
             self._title_hover_index = -1
-            var k = len(self.z_order) - 1
-            while k >= 0:
-                var window_index = self.z_order[k]
+            var z_index = len(self.z_order) - 1
+            while z_index >= 0:
+                var window_index = self.z_order[z_index]
                 if self.windows[window_index].rect.contains(event.pos):
                     return self.windows[window_index].handle_mouse_in_body(event)
-                k -= 1
+                z_index -= 1
             return True
         # Bare hover (button=NONE, motion=True under xterm 1003 mode):
         # forward to the editor body of whichever window the pointer is
@@ -2720,9 +2720,9 @@ struct WindowManager(Movable):
                     hit = i2
                     break
                 k2 -= 1
-            for j in range(len(self.windows)):
-                if self.windows[j].is_editor and j != hit:
-                    self.windows[j].editor.clear_tooltip()
+            for window_index in range(len(self.windows)):
+                if self.windows[window_index].is_editor and window_index != hit:
+                    self.windows[window_index].editor.clear_tooltip()
             # Title-bar full-path reveal: arm only when the pointer is
             # on the topmost window's title *label* (the filename itself,
             # not the whole title row) AND that window is a file-backed
@@ -2779,13 +2779,13 @@ struct WindowManager(Movable):
     def _handle_press(mut self, event: Event, workspace: Rect) -> Bool:
         # Hit-test top-down using ``z_order`` (last entry = topmost window).
         var clicked = -1
-        var k = len(self.z_order) - 1
-        while k >= 0:
-            var window_index = self.z_order[k]
+        var z_index = len(self.z_order) - 1
+        while z_index >= 0:
+            var window_index = self.z_order[z_index]
             if self.windows[window_index].rect.contains(event.pos):
                 clicked = window_index
                 break
-            k -= 1
+            z_index -= 1
         if clicked < 0:
             return False
         self.focused = clicked

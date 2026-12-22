@@ -431,9 +431,9 @@ struct FindSymbol(Movable):
                 # swap the location, keep the row.
                 if prio < self.seen_priority[seen_at]:
                     self.seen_priority[seen_at] = prio
-                    for k in range(len(self.entries)):
-                        if self.entries[k].name == name:
-                            self.entries[k] = FindSymbolMatch(
+                    for entry_index in range(len(self.entries)):
+                        if self.entries[entry_index].name == name:
+                            self.entries[entry_index] = FindSymbolMatch(
                                 name, path, line_no, col,
                             )
                             break
@@ -490,11 +490,11 @@ struct FindSymbol(Movable):
             if opens_container(text, line0, cls):
                 self._class_matched = True
             var found = container_members_matching(text, line0, cls, member)
-            for j in range(len(found)):
+            for ref found_item in found:
                 if len(self.entries) >= _ENTRIES_CAP:
                     break
                 self.entries.append(FindSymbolMatch(
-                    found[j][0], path, found[j][1], found[j][2], full,
+                    found_item[0], path, found_item[1], found_item[2], full,
                 ))
                 added = True
         if not self.runner.is_active() and len(self.entries) == 0 \
@@ -869,10 +869,10 @@ def enclosing_container(text: String, line: Int) -> String:
 
 
 def _line_indent(b: Span[UInt8, _], start: Int) -> Int:
-    var j = start
-    while j < len(b) and (b[j] == 0x20 or b[j] == 0x09):
-        j += 1
-    return j - start
+    var offset = start
+    while offset < len(b) and (b[offset] == 0x20 or b[offset] == 0x09):
+        offset += 1
+    return offset - start
 
 
 def _container_opener_name(b: Span[UInt8, _], start: Int) -> String:

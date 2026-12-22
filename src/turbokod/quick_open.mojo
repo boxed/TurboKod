@@ -248,8 +248,8 @@ struct QuickOpen(Movable):
         var fb = full.as_bytes()
         if len(fb) > len(rb) + 1:
             var matches_root = True
-            for k in range(len(rb)):
-                if fb[k] != rb[k]:
+            for offset in range(len(rb)):
+                if fb[offset] != rb[offset]:
                     matches_root = False
                     break
             if matches_root and fb[len(rb)] == 0x2F:

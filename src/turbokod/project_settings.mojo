@@ -64,8 +64,8 @@ def grammar_options() -> List[String]:
     for ref link in dls:
         var lang = link.language_id
         var dup = False
-        for j in range(len(bundled)):
-            if bundled[j] == lang:
+        for ref current_bundled_item in bundled:
+            if current_bundled_item == lang:
                 dup = True
                 break
         if not dup:
@@ -444,8 +444,8 @@ struct ProjectSettings(Movable, UIDialog):
         for ref action in self.project_actions:
             var pa = action.copy()
             var found = False
-            for j in range(len(self.library)):
-                if on_save_equal(pa, self.library[j]):
+            for ref current_action in self.library:
+                if on_save_equal(pa, current_action):
                     found = True
                     break
             if not found:

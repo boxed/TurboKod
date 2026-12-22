@@ -117,8 +117,8 @@ def detect_claude_state(lines: List[String]) -> ClaudeState:
     var joined_bytes = List[UInt8]()
     for ref row in rows_lc:
         var rb = row.as_bytes()
-        for k in range(len(rb)):
-            joined_bytes.append(rb[k])
+        for ref byte in rb:
+            joined_bytes.append(byte)
     var joined = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=joined_bytes.unsafe_ptr(), length=len(joined_bytes))))
 
     var has_working_marker  = False
@@ -309,8 +309,8 @@ def _join_lines(lines: List[String]) -> String:
         if line_index > 0:
             out.append(UInt8(0x0A))
         var rb = lines[line_index].as_bytes()
-        for k in range(len(rb)):
-            out.append(rb[k])
+        for ref byte in rb:
+            out.append(byte)
     return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=out.unsafe_ptr(), length=len(out))))
 
 
@@ -372,8 +372,8 @@ def _row_starts_with_glyph_space(row_lc: String, glyph: String) -> Bool:
         offset += 1
     if offset + gl + 1 > n:
         return False
-    for k in range(gl):
-        if b[offset + k] != gb[k]:
+    for byte_offset in range(gl):
+        if b[offset + byte_offset] != gb[byte_offset]:
             return False
     return b[offset + gl] == UInt8(0x20)
 

@@ -196,8 +196,7 @@ struct SpellingDialog(Movable, UIDialog):
                 continue
             ref occ = self.scan.occurrences[word_index]
             self._lib_left[w.key] = len(occ)
-            for k in range(len(occ)):
-                var at = occ[k]
+            for ref at in occ:
                 if at.path not in by_path:
                     by_path[at.path] = List[Int]()
                     paths.append(at.path)
@@ -209,8 +208,8 @@ struct SpellingDialog(Movable, UIDialog):
         for p in range(len(paths)):
             try:
                 ref ids = by_path[paths[p]]
-                for k in range(len(ids)):
-                    self._lib_jobs.append(flat[ids[k]])
+                for ref job_index in ids:
+                    self._lib_jobs.append(flat[job_index])
             except:
                 pass
 

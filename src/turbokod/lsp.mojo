@@ -117,8 +117,8 @@ def build_argv_buffer(args: List[String]) -> ArgvBuffer:
     for ref argument in args:
         offsets.append(len(blob))
         var b = argument.as_bytes()
-        for k in range(len(b)):
-            blob.append(b[k])
+        for ref byte in b:
+            blob.append(byte)
         blob.append(0)
     # ``pointers`` is a packed array of ``char *`` (8 bytes each), with a
     # NULL terminator at the end. We resolve offsets to absolute pointers
@@ -817,8 +817,8 @@ def _parse_content_length(buf: List[UInt8], start: Int, hdr_end: Int) -> Int:
         # Match the header name case-insensitively against the prefix
         # starting at position ``offset``.
         var ok = True
-        for k in range(len(nb)):
-            if fold_byte(buf[offset + k]) != nb[k]:
+        for byte_offset in range(len(nb)):
+            if fold_byte(buf[offset + byte_offset]) != nb[byte_offset]:
                 ok = False
                 break
         if ok:

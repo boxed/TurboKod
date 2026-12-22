@@ -413,9 +413,9 @@ struct _InspectRequests(Copyable, Movable):
         if rseq == self.keys_vars:
             self.keys_vars = 0
             return _InspectAnswer(_ANS_KEYS_VARS, String(""), String(""))
-        for k in range(len(self.evals)):
-            if self.evals[k].seq == rseq:
-                var e = self.evals.pop(k)
+        for eval_index in range(len(self.evals)):
+            if self.evals[eval_index].seq == rseq:
+                var e = self.evals.pop(eval_index)
                 return _InspectAnswer(
                     _ANS_TEST_EVALUATE if e.test else _ANS_EVALUATE,
                     e.expr, e.context,
@@ -822,8 +822,8 @@ struct DapManager(Copyable, Movable):
         # diagnostic surfaces (the pane log, status summaries) read
         # this without disturbing the spawn machinery.
         var argv_copy = List[String]()
-        for k in range(len(argv)):
-            argv_copy.append(argv[k])
+        for ref argument in argv:
+            argv_copy.append(argument)
         self.spawn_argv = argv_copy^
         try:
             self.client = DapClient.spawn(argv)
@@ -840,8 +840,8 @@ struct DapManager(Copyable, Movable):
         if Int(tfd) >= 0:
             self.client.process.own_trace_fd(tfd)
             var hdr = String("session start argv:")
-            for k in range(len(self.spawn_argv)):
-                hdr = hdr + String(" ") + self.spawn_argv[k]
+            for ref argument in self.spawn_argv:
+                hdr = hdr + String(" ") + argument
             self.client.process.trace(hdr)
         var init_args = dap_initialize_arguments(
             String("turbokod"), spec.name,
@@ -871,8 +871,8 @@ struct DapManager(Copyable, Movable):
             if len(which(c.argv[0]).as_bytes()) == 0:
                 continue
             var out = List[String]()
-            for k in range(len(c.argv)):
-                out.append(c.argv[k])
+            for ref argument in c.argv:
+                out.append(argument)
             return out^
         return List[String]()
 
@@ -1094,8 +1094,8 @@ struct DapManager(Copyable, Movable):
             b.armed = True
             if b.path not in changed_paths:
                 changed_paths.append(b.path)
-        for k in range(len(changed_paths)):
-            self._push_breakpoints_for_path(changed_paths[k])
+        for ref changed_path in changed_paths:
+            self._push_breakpoints_for_path(changed_path)
 
     def breakpoint_condition(self, path: String, line: Int) -> String:
         """Current condition for the breakpoint at ``(path, line)``,
@@ -1793,9 +1793,9 @@ struct DapManager(Copyable, Movable):
                 or self._subprocess.state == _STATE_TERMINATED \
                 or self._subprocess.state == _STATE_FAILED:
             return
-        var j = 0
-        while j < 32:
-            j += 1
+        var polls = 0
+        while polls < 32:
+            polls += 1
             var maybe: Optional[DapIncoming]
             try:
                 maybe = self._subprocess.client.poll(Int32(0))
@@ -2007,9 +2007,9 @@ struct DapManager(Copyable, Movable):
         # invalid ``condition``, and that's the trigger for the
         # condition-fix dialog.
         var sidx = -1
-        for k in range(len(self._inflight_set_breakpoints)):
-            if self._inflight_set_breakpoints[k].seq == rseq:
-                sidx = k
+        for inflight_index in range(len(self._inflight_set_breakpoints)):
+            if self._inflight_set_breakpoints[inflight_index].seq == rseq:
+                sidx = inflight_index
                 break
         if sidx >= 0:
             self._on_set_breakpoints_response(sidx, msg)

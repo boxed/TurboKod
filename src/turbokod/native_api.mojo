@@ -1631,8 +1631,8 @@ def tk_desktop_menu_snapshot(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     # appends them to NSMenu in this order, which puts e.g. Window second-
     # to-last (rank 90) and the project menu rightmost (right_aligned).
     var order = bar._display_order_indices()
-    for k in range(len(order)):
-        ref m = bar.menus[order[k]]
+    for ref ordered in order:
+        ref m = bar.menus[ordered]
         buf.append(UInt8(0x4D))  # 'M'
         _snap_field(buf, m.label)
         _snap_flag(buf, m.visible)

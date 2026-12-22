@@ -307,8 +307,8 @@ struct MergeView(Movable):
         for region_index in range(len(self.regions)):
             match self.regions[region_index]:
                 case .stable(ref lines):
-                    for j in range(len(lines)):
-                        rows.append(RenderRow(_ROW_TEXT, lines[j], -1, -1))
+                    for ref line in lines:
+                        rows.append(RenderRow(_ROW_TEXT, line, -1, -1))
                 case .conflict(ref ours, ref theirs, _):
                     var st_choice = self.states[conflict_index].choice
                     var hdr = String("── Conflict ") + String(conflict_index + 1) \
@@ -321,16 +321,16 @@ struct MergeView(Movable):
                         if len(ed) == 0:
                             rows.append(RenderRow(_ROW_EDIT, String(""), conflict_index, 0))
                         else:
-                            for j in range(len(ed)):
-                                rows.append(RenderRow(_ROW_EDIT, ed[j], conflict_index, j))
+                            for edited_index in range(len(ed)):
+                                rows.append(RenderRow(_ROW_EDIT, ed[edited_index], conflict_index, edited_index))
                     else:
                         rows.append(RenderRow(
                             _ROW_LABEL, String("LOCAL (your edits):"), conflict_index, -1))
-                        for j in range(len(ours)):
-                            rows.append(RenderRow(_ROW_LOCAL, ours[j], conflict_index, -1))
+                        for ref our_line in ours:
+                            rows.append(RenderRow(_ROW_LOCAL, our_line, conflict_index, -1))
                         rows.append(RenderRow(_ROW_LABEL, String("ON DISK:"), conflict_index, -1))
-                        for j in range(len(theirs)):
-                            rows.append(RenderRow(_ROW_DISK, theirs[j], conflict_index, -1))
+                        for ref their_line in theirs:
+                            rows.append(RenderRow(_ROW_DISK, their_line, conflict_index, -1))
                     rows.append(RenderRow(_ROW_ACTIONBAR, String(""), conflict_index, -1))
                     conflict_index += 1
         return rows^

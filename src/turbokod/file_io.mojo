@@ -545,8 +545,8 @@ def project_relative(
     var fb = cmp_full.as_bytes()
     if len(rb) == 0 or len(fb) < len(rb):
         return full
-    for k in range(len(rb)):
-        if fb[k] != rb[k]:
+    for offset in range(len(rb)):
+        if fb[offset] != rb[offset]:
             return full
     if len(fb) == len(rb):
         return String("") if empty_on_exact else full

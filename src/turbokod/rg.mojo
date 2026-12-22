@@ -58,20 +58,20 @@ def parse_rg_row(line: String) -> Optional[Tuple[String, Int, Int, String]]:
     var offset = 0
     while offset < len(b) and b[offset] != 0x00:
         offset += 1
-    var j = offset + 1
-    while j < len(b) and Int(b[j]) >= 0x30 and Int(b[j]) <= 0x39:
-        j += 1
-    if j == offset + 1 or j >= len(b) or b[j] != 0x3A:
+    var scan_offset = offset + 1
+    while scan_offset < len(b) and Int(b[scan_offset]) >= 0x30 and Int(b[scan_offset]) <= 0x39:
+        scan_offset += 1
+    if scan_offset == offset + 1 or scan_offset >= len(b) or b[scan_offset] != 0x3A:
         return None
-    var k = j + 1
-    while k < len(b) and Int(b[k]) >= 0x30 and Int(b[k]) <= 0x39:
-        k += 1
-    if k == j + 1 or k >= len(b) or b[k] != 0x3A:
+    var byte_offset = scan_offset + 1
+    while byte_offset < len(b) and Int(b[byte_offset]) >= 0x30 and Int(b[byte_offset]) <= 0x39:
+        byte_offset += 1
+    if byte_offset == scan_offset + 1 or byte_offset >= len(b) or b[byte_offset] != 0x3A:
         return None
-    var line_no = parse_uint_range(b, offset + 1, j)
-    var col_no = parse_uint_range(b, j + 1, k)
+    var line_no = parse_uint_range(b, offset + 1, scan_offset)
+    var col_no = parse_uint_range(b, scan_offset + 1, byte_offset)
     if line_no <= 0 or col_no <= 0:
         return None
     var path = String(StringSpan(unsafe_from_utf8=b[0:offset]))
-    var text = String(StringSpan(unsafe_from_utf8=b[k + 1:len(b)]))
+    var text = String(StringSpan(unsafe_from_utf8=b[byte_offset + 1:len(b)]))
     return (path^, line_no, col_no, text^)

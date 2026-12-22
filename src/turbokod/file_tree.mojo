@@ -312,8 +312,8 @@ struct FileTree(Movable):
             var name = String(StringSpan(unsafe_from_utf8=rb[ub:end]))
             var is_dir = end < len(rb)
             var seen = False
-            for j in range(len(names)):
-                if names[j] == name and is_dirs[j] == is_dir:
+            for name_index in range(len(names)):
+                if names[name_index] == name and is_dirs[name_index] == is_dir:
                     seen = True
                     break
             if not seen:

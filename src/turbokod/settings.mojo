@@ -436,8 +436,7 @@ struct Settings(Movable, UIDialog):
             areas.append(Int(FONT_DEBUGGER))
             if not tv_look:
                 areas.append(Int(FONT_UI))
-            for k in range(len(areas)):
-                var slot = areas[k]
+            for ref slot in areas:
                 rows.append(ui_row(_area_font_title(slot), _font_pick(
                     String("pick_font_") + String(slot),
                     self.area_font_choices[slot],
@@ -466,10 +465,10 @@ struct Settings(Movable, UIDialog):
         var rows = List[List[String]]()
         for ref spec in self.languages_view:
             var servers = String("")
-            for j in range(len(spec.candidates)):
-                if j > 0:
+            for candidate_index in range(len(spec.candidates)):
+                if candidate_index > 0:
                     servers += String(", ")
-                servers += join_args(spec.candidates[j].argv)
+                servers += join_args(spec.candidates[candidate_index].argv)
             rows.append([
                 spec.language_id
                     + (String(" *") if _has_override(self.cfg.language_servers, spec.language_id)
@@ -604,18 +603,18 @@ struct Settings(Movable, UIDialog):
         if self.offer_native_ui:
             edges.append(String("Floating"))
         var rows = List[UINode]()
-        for k in self._dock_kinds():
-            var edge = Int(dock_spec_edge(k[2]))
+        for dock_kind in self._dock_kinds():
+            var edge = Int(dock_spec_edge(dock_kind[2]))
             if edge >= len(edges):
-                edge = Int(dock_spec_home(k[2]))
+                edge = Int(dock_spec_home(dock_kind[2]))
             var line = List[UINode]()
             line.append(ui_choice(
-                String("dock_") + k[1], edges.copy(), edge,
+                String("dock_") + dock_kind[1], edges.copy(), edge,
             ))
             line.append(ui_check(
-                String("auto_hide_") + k[1], String("Auto-hide"), k[3],
+                String("auto_hide_") + dock_kind[1], String("Auto-hide"), dock_kind[3],
             ))
-            rows.append(ui_row(k[0], ui_hstack(line^)))
+            rows.append(ui_row(dock_kind[0], ui_hstack(line^)))
         var order = dock_order_edges(self.cfg.dock_order)
         var order_rows = List[List[String]]()
         for rank in range(len(order)):

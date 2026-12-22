@@ -100,16 +100,15 @@ struct BreakpointDialog(Movable, UIDialog):
         self.line = line
         self.enabled = enabled
         self.condition = condition^
-        for k in range(len(wait_for_options)):
-            var o = wait_for_options[k]
+        for ref o in wait_for_options:
             if len(o.as_bytes()) == 0 or o == _WAIT_FOR_NONE:
                 continue
             self.wait_for_options.append(o)
         if len(wait_for.as_bytes()) > 0:
             var found = -1
-            for k in range(len(self.wait_for_options)):
-                if self.wait_for_options[k] == wait_for:
-                    found = k
+            for option_index in range(len(self.wait_for_options)):
+                if self.wait_for_options[option_index] == wait_for:
+                    found = option_index
             if found < 0:
                 self.wait_for_options.append(wait_for)
                 found = len(self.wait_for_options) - 1

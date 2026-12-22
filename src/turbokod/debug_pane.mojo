@@ -506,8 +506,7 @@ struct DebugPane(Copyable, Movable):
         for row_index in range(len(self.rows)):
             out.append(self.rows[row_index])
             if row_index == parent_row:
-                for k in range(len(children)):
-                    var v = children[k]
+                for ref v in children:
                     out.append(PaneRow(
                         PANE_ROW_VARIABLE,
                         _format_variable(v.name, v.value),
@@ -536,14 +535,14 @@ struct DebugPane(Copyable, Movable):
                 # Skip every following row whose depth > parent_depth
                 # AND that's a variable. Stop at the first non-child
                 # row (different section, or shallower variable).
-                var j = row_index + 1
-                while j < len(self.rows):
-                    var r = self.rows[j]
+                var current_row_index = row_index + 1
+                while current_row_index < len(self.rows):
+                    var r = self.rows[current_row_index]
                     if r.kind == PANE_ROW_VARIABLE and r.depth > parent_depth:
-                        j += 1
+                        current_row_index += 1
                     else:
                         break
-                row_index = j - 1   # ``row_index += 1`` below advances past the last skipped
+                row_index = current_row_index - 1   # ``row_index += 1`` below advances past the last skipped
             row_index += 1
         self.rows = out^
 
@@ -777,31 +776,31 @@ struct DebugPane(Copyable, Movable):
                     or c == 0x5F:
                 return None
         var bracket = offset - 1
-        var j = bracket
-        while j > 0:
-            var c = b[j - 1]
+        var scan_offset = bracket
+        while scan_offset > 0:
+            var c = b[scan_offset - 1]
             if _is_ident_byte(c) or c == 0x2E:
-                j -= 1
+                scan_offset -= 1
             elif c == 0x5D or c == 0x29:   # ] ) — skip a balanced group
                 var open = UInt8(0x5B) if c == 0x5D else UInt8(0x28)
                 var depth = 0
-                var k = j - 1
-                while k >= 0:
-                    if b[k] == c:
+                var byte_offset = scan_offset - 1
+                while byte_offset >= 0:
+                    if b[byte_offset] == c:
                         depth += 1
-                    elif b[k] == open:
+                    elif b[byte_offset] == open:
                         depth -= 1
                         if depth == 0:
                             break
-                    k -= 1
-                if k < 0:
+                    byte_offset -= 1
+                if byte_offset < 0:
                     return None
-                j = k
+                scan_offset = byte_offset
             else:
                 break
-        if j == bracket:
+        if scan_offset == bracket:
             return None   # ``[`` opens a list literal, not a subscript
-        var expr = String(StringSpan(unsafe_from_utf8=b[j:bracket]))
+        var expr = String(StringSpan(unsafe_from_utf8=b[scan_offset:bracket]))
         return (expr^, anchor, quote)
 
     def _update_completion_mode(mut self):
@@ -871,9 +870,9 @@ struct DebugPane(Copyable, Movable):
             # Keys match exactly; names case-insensitively (like debugpy).
             var exact = self._completion_anchor >= 0
             var ok = True
-            for k in range(we - ws):
-                if (lb[k] != b[ws + k]) if exact \
-                        else (fold_byte(lb[k]) != fold_byte(b[ws + k])):
+            for offset in range(we - ws):
+                if (lb[offset] != b[ws + offset]) if exact \
+                        else (fold_byte(lb[offset]) != fold_byte(b[ws + offset])):
                     ok = False
                     break
             if ok:
@@ -1180,14 +1179,14 @@ struct DebugPane(Copyable, Movable):
         # top — ``TextLog`` is content-agnostic so this domain-specific
         # overlay lives here. We iterate the layout the log just
         # stamped instead of re-running the wrap math.
-        for k in range(self.output.last_visible_count):
-            var vidx = self.output.last_first_visual + k
+        for visible_row in range(self.output.last_visible_count):
+            var vidx = self.output.last_first_visual + visible_row
             if vidx < 0 or vidx >= len(self.output.last_visual):
                 continue
             ref vrow = self.output.last_visual[vidx]
             paint_row_links(
                 og, self.output.lines[vrow.line_idx],
-                self.output.last_y0 + k, self.output.last_x0,
+                self.output.last_y0 + visible_row, self.output.last_x0,
                 self.output.last_x_max, Point(0, 0), self._last_links,
                 seg_lo=vrow.cell_start,
                 seg_hi=vrow.cell_start + vrow.cell_count,
@@ -1237,10 +1236,10 @@ struct DebugPane(Copyable, Movable):
             left_visible = len(self._left_indices) - self.stack_scroll
         if left_visible < 0:
             left_visible = 0
-        for k in range(left_visible):
-            var ridx = self._left_indices[self.stack_scroll + k]
+        for visible_row in range(left_visible):
+            var ridx = self._left_indices[self.stack_scroll + visible_row]
             var r = self.rows[ridx]
-            var y = content_top + k
+            var y = content_top + visible_row
             if r.kind == PANE_ROW_HEADER:
                 _ = left_p.put_text(
                     g, Point(panel.a.x + 2, y), r.text + String(":"),
@@ -1275,10 +1274,10 @@ struct DebugPane(Copyable, Movable):
             right_visible = len(self._right_indices) - self.right_column_scroll
         if right_visible < 0:
             right_visible = 0
-        for k in range(right_visible):
-            var ridx = self._right_indices[self.right_column_scroll + k]
+        for visible_row in range(right_visible):
+            var ridx = self._right_indices[self.right_column_scroll + visible_row]
             var r = self.rows[ridx]
-            var y = content_top + k
+            var y = content_top + visible_row
             if r.kind == PANE_ROW_HEADER:
                 _ = right_p.put_text(
                     rg, Point(right_x0 + 1, y), r.text + String(":"),

@@ -218,9 +218,9 @@ struct TasksPane(Movable, UIDialog):
         own task when it is on screen again, not the one clicked last."""
         if 0 <= i and i < len(self.rows) and not self.rows[i].current:
             self._switch = self.rows[i].path
-            for k in range(len(self.rows)):
-                if self.rows[k].current:
-                    self._selected = k
+            for row_index in range(len(self.rows)):
+                if self.rows[row_index].current:
+                    self._selected = row_index
 
     # --- the body, declaratively -----------------------------------------
 

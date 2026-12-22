@@ -706,8 +706,8 @@ def _parse_string(text: String, pos: Int) raises -> Tuple[String, Int]:
                 if p + 5 >= len(bytes):
                     raise _json_error("truncated \\uXXXX escape", text, p)
                 var cp = 0
-                for k in range(4):
-                    cp = (cp << 4) | _hex_value(Int(bytes[p + 2 + k]))
+                for digit in range(4):
+                    cp = (cp << 4) | _hex_value(Int(bytes[p + 2 + digit]))
                 p += 6
                 # Combine a UTF-16 surrogate pair into one codepoint, else a
                 # non-BMP char (``😀``) would emit two 3-byte WTF-8
@@ -717,8 +717,8 @@ def _parse_string(text: String, pos: Int) raises -> Tuple[String, Int]:
                     if p + 5 < len(bytes) \
                             and bytes[p] == 0x5C and bytes[p + 1] == 0x75:
                         var lo = 0
-                        for k in range(4):
-                            lo = (lo << 4) | _hex_value(Int(bytes[p + 2 + k]))
+                        for digit in range(4):
+                            lo = (lo << 4) | _hex_value(Int(bytes[p + 2 + digit]))
                         if 0xDC00 <= lo and lo <= 0xDFFF:
                             cp = 0x10000 + ((cp - 0xD800) << 10) \
                                 + (lo - 0xDC00)

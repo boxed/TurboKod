@@ -402,8 +402,8 @@ def _is_python_interpreter(program: String) -> Bool:
     # so ``python``, ``python3``, ``python3.11`` match but ``pythonw``
     # and ``python-config`` don't.
     var nb = name.as_bytes()
-    for k in range(6, len(nb)):
-        if not (is_ascii_digit(nb[k]) or nb[k] == 0x2E):
+    for offset in range(6, len(nb)):
+        if not (is_ascii_digit(nb[offset]) or nb[offset] == 0x2E):
             return False
     return True
 

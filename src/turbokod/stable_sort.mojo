@@ -26,14 +26,14 @@ def sorted_indices[
             var hi = min(lo + 2 * width, n)
             var left = lo
             var right = mid
-            for k in range(lo, hi):
+            for merged in range(lo, hi):
                 # Take from the right run only when strictly before, so
                 # equal items keep their original order.
                 if left < mid and (right >= hi or not before(src[right], src[left])):
-                    dst[k] = src[left]
+                    dst[merged] = src[left]
                     left += 1
                 else:
-                    dst[k] = src[right]
+                    dst[merged] = src[right]
                     right += 1
             lo += 2 * width
         var t = src^

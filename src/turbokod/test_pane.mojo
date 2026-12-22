@@ -241,8 +241,8 @@ struct TestPane(Copyable, Movable):
         self.exit_code = 0
         self.started = True
         var cmd = program
-        for k in range(len(args)):
-            cmd = cmd + String(" ") + args[k]
+        for ref argument in args:
+            cmd = cmd + String(" ") + argument
         # Echo the command as a banner — a pty child doesn't echo its own
         # argv, and the user wants to see what ran.
         self._emit(String("$ ") + cmd + String("\r\n"))
@@ -250,11 +250,11 @@ struct TestPane(Copyable, Movable):
         var env = reporting_env(report_path, pytest_plugin)
         if len(env) > 0:
             argv.append(String("/usr/bin/env"))
-            for k in range(len(env)):
-                argv.append(env[k])
+            for ref variable in env:
+                argv.append(variable)
         argv.append(program)
-        for k in range(len(args)):
-            argv.append(args[k])
+        for ref argument in args:
+            argv.append(argument)
         self.pty = PtyProcess.spawn(
             argv, cwd=cwd, cols=self.vt.cols(), rows=self.vt.rows(),
         )

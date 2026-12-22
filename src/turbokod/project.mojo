@@ -147,35 +147,35 @@ def _glob_match_at(pattern: String, pi: Int, text: String, ti: Int) -> Bool:
     var pb = pattern.as_bytes()
     var tb = text.as_bytes()
     var offset = ti
-    var j = pi
+    var byte_offset = pi
     var star_after = -1  # pattern index right after the last '*' run
     var match_i = 0      # text index the '*' is currently matched up to
     while offset < len(tb):
-        if j < len(pb) and pb[j] == 0x2A:
-            while j < len(pb) and pb[j] == 0x2A:
-                j += 1
-            star_after = j
+        if byte_offset < len(pb) and pb[byte_offset] == 0x2A:
+            while byte_offset < len(pb) and pb[byte_offset] == 0x2A:
+                byte_offset += 1
+            star_after = byte_offset
             match_i = offset
             continue
-        if j < len(pb) and tb[offset] != 0x2F \
-                and (pb[j] == 0x3F or pb[j] == tb[offset]):
+        if byte_offset < len(pb) and tb[offset] != 0x2F \
+                and (pb[byte_offset] == 0x3F or pb[byte_offset] == tb[offset]):
             offset += 1
-            j += 1
+            byte_offset += 1
             continue
-        if j < len(pb) and pb[j] == tb[offset]:  # literal match (covers '/')
+        if byte_offset < len(pb) and pb[byte_offset] == tb[offset]:  # literal match (covers '/')
             offset += 1
-            j += 1
+            byte_offset += 1
             continue
         # Mismatch: extend the last '*' by one more non-slash byte.
         if star_after != -1 and tb[match_i] != 0x2F:
             match_i += 1
             offset = match_i
-            j = star_after
+            byte_offset = star_after
             continue
         return False
-    while j < len(pb) and pb[j] == 0x2A:
-        j += 1
-    return j == len(pb)
+    while byte_offset < len(pb) and pb[byte_offset] == 0x2A:
+        byte_offset += 1
+    return byte_offset == len(pb)
 
 
 def _gitignore_path_match(p: GitignorePattern, rel: String) -> Bool:
@@ -201,8 +201,8 @@ def _components_match(
         return ti == len(path)
     if pat[pi] == String("**"):
         var least = 1 if pi + 1 == len(pat) else 0
-        for k in range(ti + least, len(path) + 1):
-            if _components_match(pat, pi + 1, path, k):
+        for path_index in range(ti + least, len(path) + 1):
+            if _components_match(pat, pi + 1, path, path_index):
                 return True
         return False
     if ti == len(path) or not _glob_match(pat[pi], path[ti]):

@@ -388,13 +388,13 @@ def html_to_text(html: String) -> String:
             # Comment fast path: strip ``<!-- ... -->``.
             if end + 2 < n and b[end] == 0x21 and b[end + 1] == 0x2D \
                     and b[end + 2] == 0x2D:
-                var k = end + 3
-                while k + 2 < n:
-                    if b[k] == 0x2D and b[k + 1] == 0x2D and b[k + 2] == 0x3E:
-                        k += 3
+                var byte_offset = end + 3
+                while byte_offset + 2 < n:
+                    if b[byte_offset] == 0x2D and b[byte_offset + 1] == 0x2D and b[byte_offset + 2] == 0x3E:
+                        byte_offset += 3
                         break
-                    k += 1
-                offset = k
+                    byte_offset += 1
+                offset = byte_offset
                 continue
             while end < n and b[end] != 0x3E:
                 end += 1
@@ -599,8 +599,8 @@ def _extend(mut out: List[UInt8], s: String):
     the ``html_to_text`` buffer; ``String + String`` would re-allocate
     and copy on every step, regressing to O(N²) on multi-MB inputs."""
     var sb = s.as_bytes()
-    for k in range(len(sb)):
-        out.append(sb[k])
+    for ref byte in sb:
+        out.append(byte)
 
 
 def _ensure_blank_line(mut out: List[UInt8]):
@@ -613,10 +613,10 @@ def _ensure_blank_line(mut out: List[UInt8]):
     if len(out) == 0:
         return
     var nl = 0
-    var k = len(out) - 1
-    while k >= 0 and out[k] == 0x0A:
+    var offset = len(out) - 1
+    while offset >= 0 and out[offset] == 0x0A:
         nl += 1
-        k -= 1
+        offset -= 1
     while nl < 2:
         out.append(0x0A)
         nl += 1
@@ -673,8 +673,8 @@ def _get_attr(tag: String, attr: String) -> String:
             or tb[offset - 1] == 0x0A or tb[offset - 1] == 0x0D
         if boundary:
             var matches = True
-            for k in range(an):
-                if fold_byte(tb[offset + k]) != ab[k]:
+            for byte_offset in range(an):
+                if fold_byte(tb[offset + byte_offset]) != ab[byte_offset]:
                     matches = False
                     break
             if matches:
@@ -753,11 +753,11 @@ def _skip_to_close(html: String, start: Int, name: String) -> Int:
         if b[offset] == 0x3C and offset + 1 < n and b[offset + 1] == 0x2F:
             var k = offset + 2
             var matches = True
-            for j in range(len(nb)):
-                if k + j >= n:
+            for byte_offset in range(len(nb)):
+                if k + byte_offset >= n:
                     matches = False
                     break
-                if fold_byte(b[k + j]) != nb[j]:
+                if fold_byte(b[k + byte_offset]) != nb[byte_offset]:
                     matches = False
                     break
             if matches:

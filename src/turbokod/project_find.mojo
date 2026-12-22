@@ -309,8 +309,8 @@ struct ProjectFind(Movable):
                 var fresh = self._runner.drain_new()
                 if len(fresh) > 0:
                     var was_empty = len(self.matches) == 0
-                    for k in range(len(fresh)):
-                        self.matches.append(fresh[k])
+                    for ref fresh_item in fresh:
+                        self.matches.append(fresh_item)
                     # Hit the cap: the (_MAX_MATCHES + 1)th match (or
                     # later — a single ``tick`` can drain many lines at
                     # once) is the "there's more" sentinel. Drop the

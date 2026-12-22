@@ -239,27 +239,27 @@ def parse_editorconfig(dir: String, contents: String) -> EditorConfigFile:
     var current_values = List[String]()
     while line_start < n:
         # Find end of line.
-        var j = line_start
-        while j < n and bytes[j] != 0x0A:
-            j += 1
-        var line_end = j
+        var byte_offset = line_start
+        while byte_offset < n and bytes[byte_offset] != 0x0A:
+            byte_offset += 1
+        var line_end = byte_offset
         # Strip trailing \r.
         if line_end > line_start and bytes[line_end - 1] == 0x0D:
             line_end -= 1
         var raw = byte_slice(contents, line_start, line_end)
         var line = String(raw.strip())
         var lb = line.as_bytes()
-        line_start = j + 1   # advance past the \n
+        line_start = byte_offset + 1   # advance past the \n
         if len(lb) == 0:
             continue
         if lb[0] == 0x23 or lb[0] == 0x3B:    # '#' or ';'
             continue
         if lb[0] == 0x5B:    # '['
             # Find closing ']'.
-            var k = len(lb) - 1
-            while k > 0 and lb[k] != 0x5D:
-                k -= 1
-            if k <= 0:
+            var offset = len(lb) - 1
+            while offset > 0 and lb[offset] != 0x5D:
+                offset -= 1
+            if offset <= 0:
                 continue
             # Flush the previous section before starting a new one.
             if has_section:
@@ -269,14 +269,14 @@ def parse_editorconfig(dir: String, contents: String) -> EditorConfigFile:
                 file.sections.append(prev^)
                 current_keys = List[String]()
                 current_values = List[String]()
-            current_pat = byte_slice(line, 1, k)
+            current_pat = byte_slice(line, 1, offset)
             has_section = True
             continue
         # key = value
         var eq = -1
-        for k in range(len(lb)):
-            if lb[k] == 0x3D:
-                eq = k
+        for offset in range(len(lb)):
+            if lb[offset] == 0x3D:
+                eq = offset
                 break
         if eq < 0:
             continue
@@ -357,8 +357,8 @@ def _expand_alternations(pat: String) -> List[String]:
             var prefix = byte_slice(pat, 0, offset)
             var suffix = byte_slice(pat, end + 1, len(bytes))
             var out = List[String]()
-            for k in range(len(alts)):
-                var combined = prefix + alts[k] + suffix
+            for ref alt in alts:
+                var combined = prefix + alt + suffix
                 var sub = _expand_alternations(combined)
                 for jj in range(len(sub)):
                     out.append(sub[jj])
@@ -407,35 +407,35 @@ def _gm_compute(
             if rest < pn and pat[rest] == 0x2F:
                 if _gm(pat, rest + 1, path, ti, memo):
                     return True
-            for j in range(ti, tn + 1):
-                if _gm(pat, rest, path, j, memo):
+            for path_offset in range(ti, tn + 1):
+                if _gm(pat, rest, path, path_offset, memo):
                     return True
             return False
         else:
             # ``*`` matches anything except ``/``.
-            var j = ti
+            var offset = ti
             while True:
-                if _gm(pat, pi + 1, path, j, memo):
+                if _gm(pat, pi + 1, path, offset, memo):
                     return True
-                if j >= tn:
+                if offset >= tn:
                     return False
-                if path[j] == 0x2F:
+                if path[offset] == 0x2F:
                     return False
-                j += 1
+                offset += 1
     elif c == 0x3F:    # '?'
         if ti >= tn or path[ti] == 0x2F:
             return False
         return _gm(pat, pi + 1, path, ti + 1, memo)
     elif c == 0x5B:    # '['
-        var k = pi + 1
+        var offset = pi + 1
         var negated = False
-        if k < pn and pat[k] == 0x21:    # '!'
+        if offset < pn and pat[offset] == 0x21:    # '!'
             negated = True
-            k += 1
-        var cls_start = k
-        while k < pn and pat[k] != 0x5D:    # ']'
-            k += 1
-        if k >= pn:
+            offset += 1
+        var cls_start = offset
+        while offset < pn and pat[offset] != 0x5D:    # ']'
+            offset += 1
+        if offset >= pn:
             # malformed — fall through to literal match of '['
             if ti >= tn or path[ti] != c:
                 return False
@@ -445,8 +445,8 @@ def _gm_compute(
         var ch = path[ti]
         var matched = False
         var m = cls_start
-        while m < k:
-            if m + 2 < k and pat[m + 1] == 0x2D:    # 'a-z'
+        while m < offset:
+            if m + 2 < offset and pat[m + 1] == 0x2D:    # 'a-z'
                 if pat[m] <= ch and ch <= pat[m + 2]:
                     matched = True
                 m += 3
@@ -456,7 +456,7 @@ def _gm_compute(
                 m += 1
         if matched == negated:
             return False
-        return _gm(pat, k + 1, path, ti + 1, memo)
+        return _gm(pat, offset + 1, path, ti + 1, memo)
     else:
         if ti >= tn or path[ti] != c:
             return False

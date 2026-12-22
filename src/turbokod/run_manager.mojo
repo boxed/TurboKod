@@ -106,8 +106,8 @@ struct RunSession(Movable):
             var joined = String("cd ") + shell_single_quote(cwd) \
                 + String(" && ") + script
             script = joined^
-        for k in range(len(env)):
-            var joined = String("export ") + shell_single_quote(env[k]) \
+        for ref variable in env:
+            var joined = String("export ") + shell_single_quote(variable) \
                 + String("; ") + script
             script = joined^
         if cols > 0 and rows > 0:

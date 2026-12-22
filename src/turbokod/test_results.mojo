@@ -511,16 +511,16 @@ struct TestResultsView(Copyable, Movable):
         o.put(String("text"), json_str(text))
         var links = json_array()
         var lines = text.split("\n")
-        for k in range(len(lines)):
-            var hits = extract_all_links(String(lines[k]))
-            for j in range(len(hits)):
+        for line_index in range(len(lines)):
+            var hits = extract_all_links(String(lines[line_index]))
+            for ref hit in hits:
                 var l = json_array()
-                l.append(json_int(k))
-                l.append(json_int(hits[j].cell_start))
-                l.append(json_int(hits[j].cell_end))
-                l.append(json_str(hits[j].path))
-                l.append(json_int(hits[j].line))
-                l.append(json_bool(hits[j].is_url))
+                l.append(json_int(line_index))
+                l.append(json_int(hit.cell_start))
+                l.append(json_int(hit.cell_end))
+                l.append(json_str(hit.path))
+                l.append(json_int(hit.line))
+                l.append(json_bool(hit.is_url))
                 links.append(l)
         o.put(String("links"), links)
         return o^
@@ -1017,9 +1017,9 @@ def _word_cells(text: String, col: Int) -> Tuple[Int, Int]:
         cell += w
         offset += cp[1]
     var k = -1
-    for j in range(len(starts)):
-        if starts[j] <= col and col < starts[j] + widths[j]:
-            k = j
+    for start_index in range(len(starts)):
+        if starts[start_index] <= col and col < starts[start_index] + widths[start_index]:
+            k = start_index
             break
     if k < 0:
         return (col, col)
@@ -1133,8 +1133,8 @@ def _append_wrapped(
     var n = len(lines)
     while n > 0 and len(String(lines[n - 1]).strip().as_bytes()) == 0:
         n -= 1
-    for k in range(n):
-        var pieces = wrap_cells(String(lines[k]), avail)
+    for line_index in range(n):
+        var pieces = wrap_cells(String(lines[line_index]), avail)
         for p in range(len(pieces)):
             rows.append(ResultRow(
                 indent + pieces[p], attr, String(""), 0, p > 0,

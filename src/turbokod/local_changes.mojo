@@ -663,28 +663,28 @@ def build_minimal_patch(
         return String("")
     var hunk_start = -1
     var hunk_end = -1
-    var j = header_end
-    while j < len(lines):
-        if _line_starts_with_at_at(lines[j]):
-            var k = j + 1
-            while k < len(lines):
-                if _line_starts_with_at_at(lines[k]):
+    var hunk_line = header_end
+    while hunk_line < len(lines):
+        if _line_starts_with_at_at(lines[hunk_line]):
+            var next_hunk = hunk_line + 1
+            while next_hunk < len(lines):
+                if _line_starts_with_at_at(lines[next_hunk]):
                     break
-                var lb = lines[k].as_bytes()
+                var lb = lines[next_hunk].as_bytes()
                 if len(lb) == 0:
-                    k += 1
+                    next_hunk += 1
                     continue
                 var fc = Int(lb[0])
                 if fc != 0x20 and fc != 0x2B and fc != 0x2D and fc != 0x5C:
                     break
-                k += 1
-            if j <= target_line_idx and target_line_idx < k:
-                hunk_start = j
-                hunk_end = k
+                next_hunk += 1
+            if hunk_line <= target_line_idx and target_line_idx < next_hunk:
+                hunk_start = hunk_line
+                hunk_end = next_hunk
                 break
-            j = k
+            hunk_line = next_hunk
         else:
-            j += 1
+            hunk_line += 1
     if hunk_start < 0:
         return String("")
     # The kept body lines, and whether each ends without a newline (a
@@ -692,8 +692,8 @@ def build_minimal_patch(
     var body = List[String]()
     var no_newline = List[Bool]()
     var dropped = False
-    for k in range(hunk_start + 1, hunk_end):
-        var lk = lines[k]
+    for current_line_index in range(hunk_start + 1, hunk_end):
+        var lk = lines[current_line_index]
         var lb = lk.as_bytes()
         if len(lb) > 0 and Int(lb[0]) == 0x5C:
             # the marker belongs to the line before it, kept or not
@@ -702,7 +702,7 @@ def build_minimal_patch(
             continue
         dropped = False
         var fc = Int(lb[0]) if len(lb) > 0 else 0x20
-        if k != target_line_idx and k != partner_line_idx \
+        if current_line_index != target_line_idx and current_line_index != partner_line_idx \
                 and (fc == 0x2B or fc == 0x2D):
             if (fc == 0x2B) == reverse:
                 lk = _convert_to_context(lk)
@@ -717,25 +717,25 @@ def build_minimal_patch(
     # `+B`, which git applied as the one line `bB`.
     var last_old = -1
     var last_new = -1
-    for k in range(len(body)):
-        var kb = body[k].as_bytes()
+    for body_index in range(len(body)):
+        var kb = body[body_index].as_bytes()
         var fc = Int(kb[0]) if len(kb) > 0 else 0x20
         if fc != 0x2B:
-            last_old = k
+            last_old = body_index
         if fc != 0x2D:
-            last_new = k
+            last_new = body_index
     var out = List[UInt8]()
-    for k in range(header_end):
-        _append_line(out, lines[k])
+    for current_line_index in range(header_end):
+        _append_line(out, lines[current_line_index])
     _append_line(out, lines[hunk_start])
     var marker = String("\\ No newline at end of file")
     var tail = List[String]()
-    for k in range(len(body)):
-        var lk = body[k]
+    for body_index in range(len(body)):
+        var lk = body[body_index]
         var kb = lk.as_bytes()
         var fc = Int(kb[0]) if len(kb) > 0 else 0x20
-        var ends_old = no_newline[k] and k == last_old and fc != 0x2B
-        var ends_new = no_newline[k] and k == last_new and fc != 0x2D
+        var ends_old = no_newline[body_index] and body_index == last_old and fc != 0x2B
+        var ends_new = no_newline[body_index] and body_index == last_new and fc != 0x2D
         if fc == 0x2B or fc == 0x2D or ends_old == ends_new:
             _append_line(out, lk)
             if ends_old or ends_new:
@@ -753,8 +753,8 @@ def build_minimal_patch(
             # copy goes after them, last on the new side
             tail.append(String("+") + text)
             tail.append(marker)
-    for k in range(len(tail)):
-        _append_line(out, tail[k])
+    for ref tail_item in tail:
+        _append_line(out, tail_item)
     return String(StringSpan(unsafe_from_utf8=Span(out)))
 
 
@@ -1250,11 +1250,11 @@ def _emit_panel_highlights(
             r += 1
             continue
         var hi = r
-        var k = r + 1
-        while k < n and k <= hi + _HL_WINDOW_CONTEXT:
-            if len(inv[k]) > 0:
-                hi = k
-            k += 1
+        var look_row = r + 1
+        while look_row < n and look_row <= hi + _HL_WINDOW_CONTEXT:
+            if len(inv[look_row]) > 0:
+                hi = look_row
+            look_row += 1
         # Cut the run into pieces of at most half the byte budget (a new
         # file's diff is one run over the whole file), then spend what's
         # left of the budget on context above each piece. Long-lined
@@ -1324,10 +1324,10 @@ def _emit_window_highlights(
         if hl.row < 0 or row < first or row >= end \
                 or len(side_lines[row].as_bytes()) > _HL_LONG_LINE:
             continue
-        for k in range(len(inv[row])):
+        for ref panel_row in inv[row]:
             panel.highlights.append(
                 Highlight(
-                    row_offset + inv[row][k],
+                    row_offset + panel_row,
                     hl.col_start, hl.col_end, hl.attr,
                 ),
             )
@@ -2489,25 +2489,25 @@ struct LocalChanges(Movable):
         # dozens of large files, and fetching + tokenizing both blobs
         # for each one stalls the UI. The diff is already in hand, and
         # tokenizing it costs what the diff costs.
-        for k in range(len(changed)):
+        for file_index in range(len(changed)):
             # Summary row -> where this file's diff starts, so a click
             # can scroll there.
-            if summary_rows[k] >= 0:
-                self.info.file_line[summary_rows[k]] = len(self.info.lines)
+            if summary_rows[file_index] >= 0:
+                self.info.file_line[summary_rows[file_index]] = len(self.info.lines)
             var expanded = False
             for e in range(len(self._expanded_paths)):
-                if self._expanded_paths[e] == changed[k].path:
+                if self._expanded_paths[e] == changed[file_index].path:
                     expanded = True
                     break
             if not expanded:
-                if diff_line_counts[k] > _COMMIT_FILE_DIFF_CAP \
-                        or diff_line_counts[k] > budget:
-                    self._emit_collapsed_diff(changed[k].path, banner_w)
+                if diff_line_counts[file_index] > _COMMIT_FILE_DIFF_CAP \
+                        or diff_line_counts[file_index] > budget:
+                    self._emit_collapsed_diff(changed[file_index].path, banner_w)
                     continue
-                budget -= diff_line_counts[k]
+                budget -= diff_line_counts[file_index]
             _populate_diff_panel(
-                self.info, realign_whitespace_changes(changed[k].diff),
-                changed[k].path,
+                self.info, realign_whitespace_changes(changed[file_index].diff),
+                changed[file_index].path,
                 String(""), String(""), banner_w, registry,
                 sides_from_diff=True,
             )
@@ -2549,12 +2549,12 @@ struct LocalChanges(Movable):
         var total_add = 0
         var total_del = 0
         var width = 0
-        for k in range(len(changed)):
-            var w = display_columns(changed[k].path)
+        for ref changed_file in changed:
+            var w = display_columns(changed_file.path)
             if w > width:
                 width = w
-        for k in range(len(changed)):
-            var sm = summarize_file_diff(changed[k].diff)
+        for ref changed_file in changed:
+            var sm = summarize_file_diff(changed_file.diff)
             diff_line_counts.append(sm.lines)
             var added = sm.added
             var removed = sm.removed
@@ -2562,14 +2562,14 @@ struct LocalChanges(Movable):
             total_add += added
             total_del += removed
             var pad = String("")
-            for _ in range(width - display_columns(changed[k].path)):
+            for _ in range(width - display_columns(changed_file.path)):
                 pad += " "
             rows.append(
-                String("  ") + status + String("  ") + changed[k].path
+                String("  ") + status + String("  ") + changed_file.path
                 + pad + String("  +") + String(added)
                 + String(" -") + String(removed)
             )
-            paths.append(changed[k].path)
+            paths.append(changed_file.path)
         _emit_info(self.info, String(""))
         var noun = String(" files") if len(changed) != 1 else String(" file")
         _emit_info(
@@ -2577,10 +2577,10 @@ struct LocalChanges(Movable):
             String(len(changed)) + noun + String(" changed, +")
             + String(total_add) + String(" -") + String(total_del),
         )
-        for k in range(len(rows)):
+        for row_index in range(len(rows)):
             out.append(len(self.info.lines))
             _emit_row(
-                self.info, rows[k].copy(), _LINE_INFO, -1, paths[k], 1,
+                self.info, rows[row_index].copy(), _LINE_INFO, -1, paths[row_index], 1,
             )
         _emit_info(self.info, String(""))
         return out^

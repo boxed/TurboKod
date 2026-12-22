@@ -327,8 +327,8 @@ struct ProjectSpellScan(Movable):
         dictionary, so they no longer misspell. Later occurrences are
         already filtered by the speller itself."""
         var gone = Dict[String, Bool]()
-        for k in range(len(keys)):
-            gone[keys[k]] = True
+        for ref key in keys:
+            gone[key] = True
         var kept = List[SpellScanWord]()
         var kept_occ = List[List[SpellOccurrence]]()
         for word_index in range(len(self.words)):
