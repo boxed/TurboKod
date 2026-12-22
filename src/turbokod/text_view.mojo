@@ -1002,7 +1002,7 @@ def paint_selection_overlay(
     first: Int,
     visible: Int,
     selection: Selection,
-    sel_attr: Attr,
+    selected_attr: Attr,
     extend_past_eol: Bool = False,
 ):
     """Recolor cells covered by ``selection`` in every visible row.
@@ -1061,7 +1061,7 @@ def paint_selection_overlay(
             if x1 > view.b.x:
                 x1 = view.b.x
             for x in range(x0, x1):
-                painter.set_attr(canvas, x, line_y, sel_attr)
+                painter.set_attr(canvas, x, line_y, selected_attr)
         if extend_past_eol and is_last_seg \
                 and vrow.line_index < e_line:
             # The selection continues onto a later line — show the
@@ -1073,7 +1073,7 @@ def paint_selection_overlay(
             if x_marker < view.b.x:
                 painter.set(
                     canvas, x_marker, line_y,
-                    Cell(String(" "), sel_attr, 1),
+                    Cell(String(" "), selected_attr, 1),
                 )
 
 

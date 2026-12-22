@@ -39,7 +39,7 @@ struct MessageRequestDialog(Movable):
     """Index into the actions shown at ``open`` time, or -1 if dismissed."""
     var message: String
     var actions: List[String]
-    var _sel: Int
+    var _selection: Int
 
     def __init__(out self):
         self.active = False
@@ -47,7 +47,7 @@ struct MessageRequestDialog(Movable):
         self.selected_index = -1
         self.message = String("")
         self.actions = List[String]()
-        self._sel = 0
+        self._selection = 0
 
     def open(mut self, var message: String, var actions: List[String]):
         self.message = message^
@@ -55,7 +55,7 @@ struct MessageRequestDialog(Movable):
         self.active = True
         self.submitted = False
         self.selected_index = -1
-        self._sel = 0
+        self._selection = 0
 
     def close(mut self):
         self = MessageRequestDialog()
@@ -106,7 +106,7 @@ struct MessageRequestDialog(Movable):
         for action_index in range(n_actions):
             var y = first_row + action_index
             var row_attr = attr
-            if action_index == self._sel:
+            if action_index == self._selection:
                 row_attr = Attr(WHITE, BLUE)
             # Paint the full interior width so the selection bar is solid —
             # stop at ``rect.b.x - 1`` (exclusive) so the bar fills up to the
@@ -115,7 +115,7 @@ struct MessageRequestDialog(Movable):
                 Rect(rect.a.x + 1, y, rect.b.x - 1, y + 1),
                 String(" "), row_attr,
             )
-            var marker = String("▸ ") if action_index == self._sel else String("  ")
+            var marker = String("▸ ") if action_index == self._selection else String("  ")
             _ = canvas.put_text(
                 Point(content_x, y), marker + self.actions[action_index], row_attr, clip_x,
             )
@@ -140,17 +140,17 @@ struct MessageRequestDialog(Movable):
             return True
         if key == KEY_ENTER:
             if len(self.actions) > 0:
-                self._resolve(self._sel)
+                self._resolve(self._selection)
             else:
                 self._resolve(-1)
             return True
         if key == KEY_UP:
-            if self._sel > 0:
-                self._sel -= 1
+            if self._selection > 0:
+                self._selection -= 1
             return True
         if key == KEY_DOWN:
-            if self._sel < len(self.actions) - 1:
-                self._sel += 1
+            if self._selection < len(self.actions) - 1:
+                self._selection += 1
             return True
         return True
 

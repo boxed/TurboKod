@@ -390,8 +390,8 @@ struct MenuBar(Movable):
         var rect = self._dropdown_rect(screen_width)
         var attr     = Attr(BLACK, LIGHT_GRAY)
         var attr_key = Attr(RED,   LIGHT_GRAY)
-        var sel_attr = Attr(BLACK, GREEN)
-        var sel_key  = Attr(WHITE, GREEN)
+        var selected_attr = Attr(BLACK, GREEN)
+        var selected_key  = Attr(WHITE, GREEN)
         # Drop shadow paints into cells *outside* ``rect`` (one row
         # below + two columns right), so it intentionally bypasses the
         # dropdown's clip; the helper has its own bounds.
@@ -412,10 +412,10 @@ struct MenuBar(Movable):
                 for x in range(rect.a.x + 1, rect.b.x - 1):
                     painter.set(canvas, x, y, Cell(String("─"), attr, 1))
                 continue
-            var is_sel = (item_index == self.selected_item)
-            var row_attr = sel_attr if is_sel else attr
-            var row_key = sel_key if is_sel else attr_key
-            if is_sel:
+            var is_selected = (item_index == self.selected_item)
+            var row_attr = selected_attr if is_selected else attr
+            var row_key = selected_key if is_selected else attr_key
+            if is_selected:
                 # Fill the row so the green background spans label → shortcut.
                 painter.fill(
                     canvas, Rect(rect.a.x + 1, y, rect.b.x - 1, y + 1),

@@ -457,8 +457,8 @@ struct FileTree(Movable):
             return
         var bg          = Attr(BLACK,  LIGHT_GRAY)
         var dir_attr    = Attr(BLUE,   LIGHT_GRAY)
-        var sel_attr    = Attr(BLACK,  YELLOW)
-        var sel_dir_attr = Attr(BLUE,  YELLOW)
+        var selected_attr    = Attr(BLACK,  YELLOW)
+        var selected_dir_attr = Attr(BLUE,  YELLOW)
         # Separator column lives on the workspace-facing edge. Focus is
         # shown via line weight (single → double), mirroring how normal
         # windows render their frame.
@@ -487,10 +487,10 @@ struct FileTree(Movable):
             if index >= len(self.entries):
                 break
             var e = self.entries[index]
-            var is_sel = (index == self.selected)
+            var is_selected = (index == self.selected)
             var attr: Attr
-            if is_sel:
-                attr = sel_dir_attr if e.is_dir else sel_attr
+            if is_selected:
+                attr = selected_dir_attr if e.is_dir else selected_attr
             else:
                 attr = dir_attr if e.is_dir else bg
             # Uncommitted changes recolor the row with the same scheme
@@ -498,7 +498,7 @@ struct FileTree(Movable):
             # plain rows, GREEN (with the active tab's WHITE text) when
             # the row is also the selection.
             if not e.is_dir and self.is_modified(e.path):
-                if is_sel:
+                if is_selected:
                     attr = Attr(WHITE, GREEN)
                 else:
                     attr = attr.with_bg(LIGHT_GREEN)

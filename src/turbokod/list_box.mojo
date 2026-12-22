@@ -2,7 +2,7 @@
 
 The framework's reusable list control: a vertically scrolling list of
 text rows with a moveable selection. Replaces the hand-rolled
-``_paint_list`` / ``_list_scroll`` / ``_last_scroll_sel`` triple that
+``_paint_list`` / ``_list_scroll`` / ``_last_scroll_selection`` triple that
 had been duplicated across the settings, targets, and language
 dialogs — each copy with the same bug potential (paint outside the
 list rect when an item is too long).
@@ -188,7 +188,7 @@ struct ListBox(Copyable, Movable):
     *off* inside a selected block, Ctrl+Shift-click further on, and the
     range is deselected rather than selected (Win32 behavior)."""
     var _scroll: Int
-    var _last_scroll_sel: Int
+    var _last_scroll_selection: Int
     """Last ``selected`` value snapped into view by paint. Snap-to-
     selection only fires when this differs from ``selected`` — so the
     wheel can move the viewport without the next paint snapping it
@@ -207,7 +207,7 @@ struct ListBox(Copyable, Movable):
         self._base = List[Bool]()
         self._anchor_on = True
         self._scroll = 0
-        self._last_scroll_sel = -2
+        self._last_scroll_selection = -2
         self._dragging = False
         self._drag_keeps_base = False
         self._count = 0
@@ -222,7 +222,7 @@ struct ListBox(Copyable, Movable):
         self._base = List[Bool]()
         self._anchor_on = True
         self._scroll = 0
-        self._last_scroll_sel = -2
+        self._last_scroll_selection = -2
         self._dragging = False
         self._bar.hide()
 
@@ -397,7 +397,7 @@ struct ListBox(Copyable, Movable):
         """Put ``row`` at the top of the view (clamped at the next paint),
         without the next paint snapping back to the selection."""
         self._scroll = max(row, 0)
-        self._last_scroll_sel = self.selected
+        self._last_scroll_selection = self.selected
 
     def on_bar(self, p: Point) -> Bool:
         """``p`` is on the scroll bar as last painted (not on a row)."""
@@ -429,10 +429,10 @@ struct ListBox(Copyable, Movable):
         if visible <= 0:
             return 0
         self._scroll = clamp_list_scroll(
-            self._scroll, self.selected, self._last_scroll_sel, visible,
+            self._scroll, self.selected, self._last_scroll_selection, visible,
             item_count,
         )
-        self._last_scroll_sel = self.selected
+        self._last_scroll_selection = self.selected
         return self._scroll
 
     def paint_rows(

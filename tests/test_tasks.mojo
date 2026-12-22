@@ -169,10 +169,10 @@ def test_tasks_pane_is_a_list_box() raises:
     var at = line.find("working").or_else(-1)
     assert_equal(canvas.get(body.a.x + at, y).attr.fg, LIGHT_GREEN)
     # Row 1 is this Desktop's task, selected: the list's selection bar.
-    var sel = canvas.get(body.b.x - 1, y + 1).attr
+    var selection = canvas.get(body.b.x - 1, y + 1).attr
     var want = list_row_attr(True, True, Attr(PANE_FG, PANE_BG))
-    assert_equal(sel.fg, want.fg)
-    assert_equal(sel.bg, want.bg)
+    assert_equal(selection.fg, want.fg)
+    assert_equal(selection.bg, want.bg)
     _ = pane.handle_mouse(
         Event.mouse_event(Point(body.a.x + 3, y), MOUSE_BUTTON_LEFT), panel,
     )

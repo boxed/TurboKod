@@ -1364,7 +1364,7 @@ struct DebugPane(Copyable, Movable):
         var rect = Rect(x, repl_y - rows, x + w, repl_y)
         self._completion_rect = rect
         var attr = Attr(BLACK, LIGHT_GRAY)
-        var sel_attr = Attr(BLACK, LIGHT_GREEN)
+        var selected_attr = Attr(BLACK, LIGHT_GREEN)
         var type_attr = Attr(WHITE, DARK_GRAY)
         var pop = painter.sub(rect)
         pop.fill(canvas, rect, String(" "), attr)
@@ -1375,7 +1375,7 @@ struct DebugPane(Copyable, Movable):
                 break
             var item = self._completion_items[vis[vi]]
             var y = rect.a.y + r
-            var row_attr = sel_attr if vi == self._completion_selected else attr
+            var row_attr = selected_attr if vi == self._completion_selected else attr
             pop.fill(canvas, Rect(rect.a.x, y, rect.b.x, y + 1), String(" "), row_attr)
             _ = pop.put_text(canvas, Point(rect.a.x + 1, y), item.label, row_attr)
             if type_w > 0 and len(item.type_name.as_bytes()) > 0:

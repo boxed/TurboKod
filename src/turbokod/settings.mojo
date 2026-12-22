@@ -165,7 +165,7 @@ struct Settings(Movable, UIDialog):
     var project_input: String
 
     # Panels.
-    var dock_order_sel: Int
+    var dock_order_selection: Int
     """The selected row of the edge order list."""
 
     @no_inline
@@ -199,7 +199,7 @@ struct Settings(Movable, UIDialog):
         self.pending_dict_remove_language = String("")
         self.selected_project_dir = -1
         self.project_input = String("")
-        self.dock_order_sel = 0
+        self.dock_order_selection = 0
 
     def open(
         mut self, config: TurbokodConfig,
@@ -502,11 +502,11 @@ struct Settings(Movable, UIDialog):
 
     def _spelling_ui(self) -> UINode:
         var rows = List[List[String]]()
-        var sel_installed = False
+        var selected_installed = False
         for spec_index in range(len(self.dict_specs)):
             var installed = language_dictionary_installed(self.dict_specs[spec_index].language_id)
             if spec_index == self.selected_dict:
-                sel_installed = installed
+                selected_installed = installed
             rows.append([
                 self.dict_specs[spec_index].display, self.dict_specs[spec_index].language_id,
                 String("Installed") if installed else String(""),
@@ -515,11 +515,11 @@ struct Settings(Movable, UIDialog):
         var buttons = List[UINode]()
         buttons.append(ui_button(
             String("dict_install"), String("Install"),
-            0 if has and not sel_installed else UI_DISABLED,
+            0 if has and not selected_installed else UI_DISABLED,
         ))
         buttons.append(ui_button(
             String("dict_remove"), String("Remove"),
-            0 if has and sel_installed else UI_DISABLED,
+            0 if has and selected_installed else UI_DISABLED,
         ))
         var body = List[UINode]()
         body.append(ui_label(
@@ -624,17 +624,17 @@ struct Settings(Movable, UIDialog):
         var moves = List[UINode]()
         moves.append(ui_button(
             String("dock_up"), String("Move Up"),
-            0 if self.dock_order_sel > 0 else UI_DISABLED,
+            0 if self.dock_order_selection > 0 else UI_DISABLED,
         ))
         moves.append(ui_button(
             String("dock_down"), String("Move Down"),
-            0 if self.dock_order_sel < len(order) - 1 else UI_DISABLED,
+            0 if self.dock_order_selection < len(order) - 1 else UI_DISABLED,
         ))
         moves.append(ui_spacer())
         var order_line = List[UINode]()
         order_line.append(ui_table(
             String("dock_order"), [String("Edge")], order_rows^,
-            self.dock_order_sel, String(""), 4,
+            self.dock_order_selection, String(""), 4,
         ))
         order_line.append(ui_vstack(moves^))
         order_line.append(ui_dock_preview(self.config.dock_order))
@@ -690,13 +690,13 @@ struct Settings(Movable, UIDialog):
     def _move_dock_edge(mut self, delta: Int):
         """Move the selected edge of the order list up or down."""
         var order = dock_order_edges(self.config.dock_order)
-        var from_index = self.dock_order_sel
+        var from_index = self.dock_order_selection
         var j = from_index + delta
         if from_index < 0 or from_index >= len(order) or j < 0 or j >= len(order):
             return
         order.swap_elements(from_index, j)
         self.config.dock_order = dock_order_spec(order)
-        self.dock_order_sel = j
+        self.dock_order_selection = j
         self.dirty = True
 
     def ui_set(mut self, key: String, value: String):
@@ -724,9 +724,9 @@ struct Settings(Movable, UIDialog):
             self.project_input = value
             return
         if key == String("dock_order"):
-            var s = ui_int(value, self.dock_order_sel)
+            var s = ui_int(value, self.dock_order_selection)
             if s >= 0 and s < 4:
-                self.dock_order_sel = s
+                self.dock_order_selection = s
             return
         # Everything below is a setting.
         if key == String("auto_save"):

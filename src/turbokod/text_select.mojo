@@ -220,7 +220,7 @@ struct PaneTextSelect(Movable):
 
     # --- paint ------------------------------------------------------------
 
-    def paint_overlay(self, mut canvas: Canvas, view: Rect, sel_attr: Attr):
+    def paint_overlay(self, mut canvas: Canvas, view: Rect, selected_attr: Attr):
         """Recolor every selected cell across the stamped rows. Attr-only
         (``set_attr``), so the painted glyphs are preserved. Call after the
         panel has drawn its content."""
@@ -247,4 +247,4 @@ struct PaneTextSelect(Movable):
             if x1 > row.clip_x:
                 x1 = row.clip_x
             for x in range(x0, x1):
-                painter.set_attr(canvas, x, row.y, sel_attr)
+                painter.set_attr(canvas, x, row.y, selected_attr)

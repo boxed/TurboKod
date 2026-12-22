@@ -1618,7 +1618,7 @@ struct LocalChanges(Movable):
     # Tree-shaped display rows over ``files`` — directory headers plus
     # one basename row per file. Rebuilt by ``_rebuild_file_rows``
     # whenever ``files`` changes. ``scroll_files`` indexes THIS list;
-    # ``sel_file`` still indexes ``files``.
+    # ``selected_file`` still indexes ``files``.
     var file_rows: List[FileRow]
     var branches: List[GitBranch]
     var commits: List[GitCommit]
@@ -1628,9 +1628,9 @@ struct LocalChanges(Movable):
     var focus: Int
     var last_sidebar_focus: Int
     # Selection + scroll state, per sidebar panel.
-    var sel_file: Int
-    var sel_branch: Int
-    var sel_commit: Int
+    var selected_file: Int
+    var selected_branch: Int
+    var selected_commit: Int
     var scroll_files: Int
     var scroll_branches: Int
     var scroll_commits: Int
@@ -1651,7 +1651,7 @@ struct LocalChanges(Movable):
     # the selection is still moving under a held arrow key and builds
     # once the list settles. 0 means "never moved by a keystroke"
     # (a directly-assigned ``sel_*``, as tests do), which always builds.
-    var _sel_moved_ms: Int
+    var _selection_moved_ms: Int
     # When the user last scrolled or moved the selection
     # (``monotonic_ms``), regardless of whether it changed anything.
     # Only the external-change poll reads it — see
@@ -1662,7 +1662,7 @@ struct LocalChanges(Movable):
     # This is what makes the build debounce self-tuning: the selection
     # has to be still for longer than it was *moving*, so no repeat
     # rate can slip a rebuild between rows.
-    var _sel_move_gap_ms: Int
+    var _selection_move_gap_ms: Int
     # Where to put the right-panel cursor after a line-level stage /
     # unstage rebuilds the panels. ``_pending_cursor_path`` empty means
     # "nothing pending"; it's checked against the reselected file so a
@@ -1805,7 +1805,7 @@ struct LocalChanges(Movable):
     # Ctrl+P "push to remote" picker: the remotes offered, the highlighted
     # one, its scroll, and where the list was last painted (mouse hits).
     var _remotes: List[String]
-    var _remote_sel: Int
+    var _remote_selection: Int
     var _remote_scroll: Int
     var _remote_list_rect: Rect
     # Async runner for the slow git ops (commit / push / pull / amend /
@@ -1899,9 +1899,9 @@ struct LocalChanges(Movable):
         self.commits = List[GitCommit]()
         self.focus = _PANE_FILES
         self.last_sidebar_focus = _PANE_FILES
-        self.sel_file = 0
-        self.sel_branch = 0
-        self.sel_commit = 0
+        self.selected_file = 0
+        self.selected_branch = 0
+        self.selected_commit = 0
         self.scroll_files = 0
         self.scroll_branches = 0
         self.scroll_commits = 0
@@ -1909,8 +1909,8 @@ struct LocalChanges(Movable):
         self.staged = RightPanel()
         self.info = RightPanel()
         self._right_key = String("")
-        self._sel_moved_ms = 0
-        self._sel_move_gap_ms = 0
+        self._selection_moved_ms = 0
+        self._selection_move_gap_ms = 0
         self._input_ms = 0
         self._pending_cursor_path = String("")
         self._pending_cursor_line = 0
@@ -1965,7 +1965,7 @@ struct LocalChanges(Movable):
         _ = self.sidebar_dock.add(String("Commits"))
         self._type_ahead = TypeAhead()
         self._remotes = List[String]()
-        self._remote_sel = 0
+        self._remote_selection = 0
         self._remote_scroll = 0
         self._remote_list_rect = Rect(0, 0, 0, 0)
         self.git_runner = InstallRunner()
@@ -2093,7 +2093,7 @@ struct LocalChanges(Movable):
         visible — including any directory rows sitting immediately above
         it, which by construction are exactly its still-open ancestors,
         so landing on the first file of a folder shows the folder too."""
-        var row = self._file_row_of(self.sel_file)
+        var row = self._file_row_of(self.selected_file)
         if row < 0:
             self.scroll_files = 0
             return
@@ -2318,10 +2318,10 @@ struct LocalChanges(Movable):
     def _focus_key(self) -> String:
         var driving = self._driving_pane()
         if driving == _PANE_FILES:
-            return String("f:") + String(self.sel_file)
+            return String("f:") + String(self.selected_file)
         if driving == _PANE_BRANCHES:
-            return String("b:") + String(self.sel_branch)
-        return String("c:") + String(self.sel_commit)
+            return String("b:") + String(self.selected_branch)
+        return String("c:") + String(self.selected_commit)
 
     def _driving_pane(self) -> Int:
         """Which sidebar selection drives what shows on the right side.
@@ -2351,9 +2351,9 @@ struct LocalChanges(Movable):
         trackpad spins, which arrive faster still. An isolated move
         keeps the short floor, so a deliberate single Down still shows
         its diff right away."""
-        if self._sel_move_gap_ms <= 0:
+        if self._selection_move_gap_ms <= 0:
             return _SETTLE_MS
-        var burst = self._sel_move_gap_ms + _SETTLE_MARGIN_MS
+        var burst = self._selection_move_gap_ms + _SETTLE_MARGIN_MS
         return burst if burst > _SETTLE_MS else _SETTLE_MS
 
     def _ensure_right_panels(
@@ -2386,8 +2386,8 @@ struct LocalChanges(Movable):
                      or len(self.staged.lines) > 0
                      or len(self.info.lines) > 0):
             return
-        if defer_while_moving and self._sel_moved_ms > 0 \
-                and monotonic_ms() - self._sel_moved_ms \
+        if defer_while_moving and self._selection_moved_ms > 0 \
+                and monotonic_ms() - self._selection_moved_ms \
                     < self._settle_window_ms():
             return
         self._right_key = key
@@ -2402,13 +2402,13 @@ struct LocalChanges(Movable):
         self._collapsed_paths = List[String]()
         var driving = self._driving_pane()
         if driving == _PANE_FILES:
-            if 0 <= self.sel_file and self.sel_file < len(self.files):
+            if 0 <= self.selected_file and self.selected_file < len(self.files):
                 self._build_files_right_panels(registry)
                 self._apply_pending_cursor(panel_bounds)
             return
         if driving == _PANE_BRANCHES:
-            if 0 <= self.sel_branch and self.sel_branch < len(self.branches):
-                var b_name = self.branches[self.sel_branch].name
+            if 0 <= self.selected_branch and self.selected_branch < len(self.branches):
+                var b_name = self.branches[self.selected_branch].name
                 var lines = split_lines_no_trailing(
                     fetch_branch_log(self.root, b_name, 30),
                 )
@@ -2416,8 +2416,8 @@ struct LocalChanges(Movable):
                     _emit_info(self.info, lines[li])
             return
         # commits
-        if 0 <= self.sel_commit and self.sel_commit < len(self.commits):
-            var co = self.commits[self.sel_commit]
+        if 0 <= self.selected_commit and self.selected_commit < len(self.commits):
+            var co = self.commits[self.selected_commit]
             if not keep_view or co.short_sha != self._expanded_sha:
                 self._expanded_paths = List[String]()
                 self._expanded_sha = co.short_sha
@@ -2633,39 +2633,39 @@ struct LocalChanges(Movable):
         bounded by the hint row ``_build_files_right_panels`` always
         emits: the panel is never empty, so ``_ensure_right_panels``
         won't rebuild until the selection actually moves."""
-        if self.sel_file < 0 or self.sel_file >= len(self.files):
+        if self.selected_file < 0 or self.selected_file >= len(self.files):
             return
-        if self.files[self.sel_file].diffs_loaded:
+        if self.files[self.selected_file].diffs_loaded:
             return
-        var file = self.files[self.sel_file]
+        var file = self.files[self.selected_file]
         if file.is_untracked():
             if _untracked_size_over_limit(self.root, file.path) > 0:
                 # Not diffed: see ``_UNTRACKED_DIFF_MAX_BYTES``. The panel
                 # says so instead (``_build_files_right_panels``).
-                self.files[self.sel_file].diffs_loaded = True
+                self.files[self.selected_file].diffs_loaded = True
                 return
             var text = compute_untracked_diff(self.root, file.path)
             if len(text.as_bytes()) == 0:
                 return
-            self.files[self.sel_file].unstaged_diff = \
+            self.files[self.selected_file].unstaged_diff = \
                 _file_chunk(text, file.path)
-            self.files[self.sel_file].diffs_loaded = True
+            self.files[self.selected_file].diffs_loaded = True
             return
         if Int(file.staged) != 0x20:
-            self.files[self.sel_file].staged_diff = realign_whitespace_changes(
+            self.files[self.selected_file].staged_diff = realign_whitespace_changes(
                 _file_chunk(
                     compute_staged_diff(self.root, file.path, file.orig_path),
                     file.path,
                 ),
             )
         if Int(file.worktree) != 0x20:
-            self.files[self.sel_file].unstaged_diff = realign_whitespace_changes(
+            self.files[self.selected_file].unstaged_diff = realign_whitespace_changes(
                 _file_chunk(
                     compute_unstaged_diff(self.root, file.path, file.orig_path),
                     file.path,
                 ),
             )
-        self.files[self.sel_file].diffs_loaded = True
+        self.files[self.selected_file].diffs_loaded = True
 
     def _build_files_right_panels(
         mut self, mut registry: GrammarRegistry,
@@ -2683,7 +2683,7 @@ struct LocalChanges(Movable):
         see scope context that ends or starts outside the visible
         hunks (block comments, triple-quoted strings, …)."""
         self._ensure_file_diffs()
-        var file = self.files[self.sel_file]
+        var file = self.files[self.selected_file]
         # Banner width is a hint only — the painter clips long banners
         # at the panel edge, so a generous fixed width keeps the dashes
         # filling the row at any panel size we render at.
@@ -2755,8 +2755,8 @@ struct LocalChanges(Movable):
         var hint_attr   = Attr(BLACK,  LIGHT_GRAY)
         var list_attr   = Attr(YELLOW, EDITOR_BG)
         var list_dim    = Attr(EDITOR_FG, EDITOR_BG)
-        var sel_attr    = Attr(BLACK,  YELLOW)
-        var sel_inactive = Attr(BLACK, LIGHT_GRAY)
+        var selected_attr    = Attr(BLACK,  YELLOW)
+        var selection_inactive = Attr(BLACK, LIGHT_GRAY)
         var section_attr = Attr(WHITE, DARK_GRAY)
         var splitter_attr = Attr(EDITOR_FG, EDITOR_BG)
         var ctx_attr    = Attr(EDITOR_FG, EDITOR_BG)
@@ -2799,11 +2799,11 @@ struct LocalChanges(Movable):
         var right = bounds.a.x + sw - 1
         self._paint_section_body(
             canvas, left, right, rows[0], rows[1], _PANE_FILES,
-            list_attr, sel_attr, sel_inactive, list_dim,
+            list_attr, selected_attr, selection_inactive, list_dim,
         )
         self._paint_section_body(
             canvas, left, right, rows[2], rows[3], _PANE_BRANCHES,
-            list_attr, sel_attr, sel_inactive, list_dim,
+            list_attr, selected_attr, selection_inactive, list_dim,
         )
         if self.sidebar_dock.all_normal():
             self._files_split.paint(canvas, splitter_attr)
@@ -2817,7 +2817,7 @@ struct LocalChanges(Movable):
             )
         self._paint_section_body(
             canvas, left, right, rows[4], rows[5], _PANE_COMMITS,
-            list_attr, sel_attr, sel_inactive, list_dim,
+            list_attr, selected_attr, selection_inactive, list_dim,
         )
         # Headers + chrome buttons. Pass the focused section's index so
         # the marker (``> ``) lights the right title.
@@ -3120,7 +3120,7 @@ struct LocalChanges(Movable):
             )
             self._remote_list_rect = list_rect
             self._remote_scroll = clamp_list_scroll(
-                self._remote_scroll, self._remote_sel, -1,
+                self._remote_scroll, self._remote_selection, -1,
                 list_rect.height(), len(self._remotes),
             )
             var rows = List[String]()
@@ -3133,7 +3133,7 @@ struct LocalChanges(Movable):
             body_p.fill(canvas, list_rect, String(" "), list_bg)
             paint_list_rows(
                 canvas, body_p, list_rect, self._remote_scroll, rows,
-                self._remote_sel, True, list_bg,
+                self._remote_selection, True, list_bg,
             )
             _ = body_p.put_text(
                 canvas, Point(bx + 2, by + box_h - 2),
@@ -3411,8 +3411,8 @@ struct LocalChanges(Movable):
     def _paint_section_body(
         self, mut canvas: Canvas,
         left: Int, right: Int, top: Int, height: Int, pane: Int,
-        list_attr: Attr, sel_active: Attr,
-        sel_inactive: Attr, dim_attr: Attr,
+        list_attr: Attr, selection_active: Attr,
+        selection_inactive: Attr, dim_attr: Attr,
     ):
         """Paint a sidebar section's *body* only — the header row is
         owned by the framework dock (``DockedPanelStack.paint_headers``).
@@ -3428,26 +3428,26 @@ struct LocalChanges(Movable):
         if pane == _PANE_FILES:
             self._paint_files(
                 canvas, left, right, body_top, body_h, is_focused,
-                list_attr, sel_active, sel_inactive, dim_attr,
+                list_attr, selection_active, selection_inactive, dim_attr,
             )
         elif pane == _PANE_BRANCHES:
             self._paint_branches(
                 canvas, left, right, body_top, body_h, is_focused,
-                list_attr, sel_active, sel_inactive, dim_attr,
+                list_attr, selection_active, selection_inactive, dim_attr,
             )
         else:
             self._paint_commits(
                 canvas, left, right, body_top, body_h, is_focused,
-                list_attr, sel_active, sel_inactive, dim_attr,
+                list_attr, selection_active, selection_inactive, dim_attr,
             )
 
     def _row_attr(
-        self, is_sel: Bool, is_focused: Bool,
-        list_attr: Attr, sel_active: Attr, sel_inactive: Attr,
+        self, is_selected: Bool, is_focused: Bool,
+        list_attr: Attr, selection_active: Attr, selection_inactive: Attr,
     ) -> Attr:
-        if not is_sel:
+        if not is_selected:
             return list_attr
-        return sel_active if is_focused else sel_inactive
+        return selection_active if is_focused else selection_inactive
 
     def _paint_truncated(
         self, mut canvas: Canvas, x: Int, y: Int, right_excl: Int,
@@ -3474,7 +3474,7 @@ struct LocalChanges(Movable):
     def _paint_files(
         self, mut canvas: Canvas,
         left: Int, right: Int, top: Int, height: Int, is_focused: Bool,
-        list_attr: Attr, sel_active: Attr, sel_inactive: Attr,
+        list_attr: Attr, selection_active: Attr, selection_inactive: Attr,
         dim_attr: Attr,
     ):
         if len(self.files) == 0:
@@ -3513,9 +3513,9 @@ struct LocalChanges(Movable):
                     canvas, name_x, y, stop, row.label, dim_attr,
                 )
                 continue
-            var is_sel = (row.file_index == self.sel_file)
+            var is_selected = (row.file_index == self.selected_file)
             var row_attr = self._row_attr(
-                is_sel, is_focused, list_attr, sel_active, sel_inactive,
+                is_selected, is_focused, list_attr, selection_active, selection_inactive,
             )
             canvas.fill(
                 Rect(left, y, right + 1, y + 1), String(" "), row_attr,
@@ -3527,8 +3527,8 @@ struct LocalChanges(Movable):
             # row background.
             var x_char = _byte_to_string(file.staged)
             var y_char = _byte_to_string(file.worktree)
-            var x_attr = row_attr if is_sel else staged_attr
-            var y_attr = row_attr if is_sel else unstaged_attr
+            var x_attr = row_attr if is_selected else staged_attr
+            var y_attr = row_attr if is_selected else unstaged_attr
             x += canvas.put_text(Point(x, y), x_char, x_attr, stop)
             if x >= stop: continue
             x += canvas.put_text(Point(x, y), y_char, y_attr, stop)
@@ -3540,7 +3540,7 @@ struct LocalChanges(Movable):
     def _paint_branches(
         self, mut canvas: Canvas,
         left: Int, right: Int, top: Int, height: Int, is_focused: Bool,
-        list_attr: Attr, sel_active: Attr, sel_inactive: Attr,
+        list_attr: Attr, selection_active: Attr, selection_inactive: Attr,
         dim_attr: Attr,
     ):
         if len(self.branches) == 0:
@@ -3582,9 +3582,9 @@ struct LocalChanges(Movable):
             if index >= len(self.branches):
                 break
             var y = top + visible_row
-            var is_sel = (index == self.sel_branch)
+            var is_selected = (index == self.selected_branch)
             var attr = self._row_attr(
-                is_sel, is_focused, list_attr, sel_active, sel_inactive,
+                is_selected, is_focused, list_attr, selection_active, selection_inactive,
             )
             canvas.fill(
                 Rect(left, y, right + 1, y + 1), String(" "), attr,
@@ -3614,7 +3614,7 @@ struct LocalChanges(Movable):
                     gutter = String("")
                 else:
                     gutter = format_age(now - br.committer_unix)
-                    gutter_attr = attr if is_sel else dim_attr.with_bg(attr.bg)
+                    gutter_attr = attr if is_selected else dim_attr.with_bg(attr.bg)
             if len(gutter.as_bytes()) > 0:
                 _ = canvas.put_text(
                     Point(name_x - 1 - display_columns(gutter), y), gutter,
@@ -3627,7 +3627,7 @@ struct LocalChanges(Movable):
     def _paint_commits(
         self, mut canvas: Canvas,
         left: Int, right: Int, top: Int, height: Int, is_focused: Bool,
-        list_attr: Attr, sel_active: Attr, sel_inactive: Attr,
+        list_attr: Attr, selection_active: Attr, selection_inactive: Attr,
         dim_attr: Attr,
     ):
         if len(self.commits) == 0:
@@ -3661,9 +3661,9 @@ struct LocalChanges(Movable):
             if index >= len(self.commits):
                 break
             var y = top + visible_row
-            var is_sel = (index == self.sel_commit)
+            var is_selected = (index == self.selected_commit)
             var row_attr = self._row_attr(
-                is_sel, is_focused, list_attr, sel_active, sel_inactive,
+                is_selected, is_focused, list_attr, selection_active, selection_inactive,
             )
             canvas.fill(
                 Rect(left, y, right + 1, y + 1), String(" "), row_attr,
@@ -3675,17 +3675,17 @@ struct LocalChanges(Movable):
             var seg_author = Attr(_author_color(co.author), EDITOR_BG)
             var seg_tags   = tag_attr
             var seg_subj   = subject_attr
-            if is_sel:
+            if is_selected:
                 # On the selected row, keep the *foreground* color coding —
                 # the sha's pushed/unpushed tint and the per-author color —
                 # and only adopt the selection bar's background. Flattening
                 # every segment to black would hide exactly the signal the
                 # user is acting on. The subject carries no coding, so it
                 # takes the selection fg (black) where it reads best.
-                var sel_bg = row_attr.bg
-                seg_sha = seg_sha.with_bg(sel_bg)
-                seg_author = seg_author.with_bg(sel_bg)
-                seg_tags = seg_tags.with_bg(sel_bg)
+                var selected_bg = row_attr.bg
+                seg_sha = seg_sha.with_bg(selected_bg)
+                seg_author = seg_author.with_bg(selected_bg)
+                seg_tags = seg_tags.with_bg(selected_bg)
                 seg_subj = row_attr
             # Layout: ``<sha> <AB> <subject>`` painted in three
             # passes; each ``put_text`` clips at ``right + 1`` so a
@@ -3699,7 +3699,7 @@ struct LocalChanges(Movable):
             # space for pushed commits keeps the SHA column aligned. On the
             # selected row it keeps its red tint over the selection bg.
             var mark = String(" ") if co.is_pushed else String("↑")
-            var mark_attr = sha_local.with_bg(row_attr.bg) if is_sel else sha_local
+            var mark_attr = sha_local.with_bg(row_attr.bg) if is_selected else sha_local
             x += canvas.put_text(Point(x, y), mark, mark_attr, stop)
             if x >= stop: continue
             x += canvas.put_text(
@@ -4008,9 +4008,9 @@ struct LocalChanges(Movable):
         return 0
 
     def _focused_selection(self) -> Int:
-        if self.focus == _PANE_FILES: return self.sel_file
-        if self.focus == _PANE_BRANCHES: return self.sel_branch
-        if self.focus == _PANE_COMMITS: return self.sel_commit
+        if self.focus == _PANE_FILES: return self.selected_file
+        if self.focus == _PANE_BRANCHES: return self.selected_branch
+        if self.focus == _PANE_COMMITS: return self.selected_commit
         return 0
 
     def _focused_panel_height(self, container_bounds: Rect) -> Int:
@@ -4032,18 +4032,18 @@ struct LocalChanges(Movable):
             # Remember the cadence, not just the instant: a move that
             # follows hard on the previous one is a burst, and the
             # debounce widens to outlast it.
-            var gap = now - self._sel_moved_ms if self._sel_moved_ms > 0 else 0
-            self._sel_move_gap_ms = gap if gap <= _BURST_GAP_MS else 0
-            self._sel_moved_ms = now
+            var gap = now - self._selection_moved_ms if self._selection_moved_ms > 0 else 0
+            self._selection_move_gap_ms = gap if gap <= _BURST_GAP_MS else 0
+            self._selection_moved_ms = now
         var height = self._focused_panel_height(container_bounds)
         if height < 1: height = 1
         if self.focus == _PANE_FILES:
-            self.sel_file = new
+            self.selected_file = new
             # ``scroll_files`` lives in display-row space (directory
             # headers included); convert before clamping. Keeping the
             # selected row visible wins over revealing its headers when
             # the pane is too short for both.
-            var row = self._file_row_of(self.sel_file)
+            var row = self._file_row_of(self.selected_file)
             if row >= 0:
                 if row >= self.scroll_files + height:
                     self.scroll_files = row - height + 1
@@ -4051,29 +4051,29 @@ struct LocalChanges(Movable):
                     self._nudge_files_scroll_up()
             if self.scroll_files < 0: self.scroll_files = 0
         elif self.focus == _PANE_BRANCHES:
-            self.sel_branch = new
-            if self.sel_branch < self.scroll_branches:
-                self.scroll_branches = self.sel_branch
-            elif self.sel_branch >= self.scroll_branches + height:
-                self.scroll_branches = self.sel_branch - height + 1
+            self.selected_branch = new
+            if self.selected_branch < self.scroll_branches:
+                self.scroll_branches = self.selected_branch
+            elif self.selected_branch >= self.scroll_branches + height:
+                self.scroll_branches = self.selected_branch - height + 1
             if self.scroll_branches < 0: self.scroll_branches = 0
         elif self.focus == _PANE_COMMITS:
-            self.sel_commit = new
-            if self.sel_commit < self.scroll_commits:
-                self.scroll_commits = self.sel_commit
-            elif self.sel_commit >= self.scroll_commits + height:
-                self.scroll_commits = self.sel_commit - height + 1
+            self.selected_commit = new
+            if self.selected_commit < self.scroll_commits:
+                self.scroll_commits = self.selected_commit
+            elif self.selected_commit >= self.scroll_commits + height:
+                self.scroll_commits = self.selected_commit - height + 1
             if self.scroll_commits < 0: self.scroll_commits = 0
 
     def _select_branch_by_name(mut self, name: String):
-        """Move ``sel_branch`` onto the row named ``name``, if it's still
+        """Move ``selected_branch`` onto the row named ``name``, if it's still
         in the list. No container bounds here (we're called from ``tick``,
         which doesn't have them), so scroll only gets nudged up when the
         new row sits above the viewport — the paint's own scroll window is
         unchanged otherwise."""
         for branch_index in range(len(self.branches)):
             if self.branches[branch_index].name == name:
-                self.sel_branch = branch_index
+                self.selected_branch = branch_index
                 if self.scroll_branches > branch_index:
                     self.scroll_branches = branch_index
                 return
@@ -4202,20 +4202,20 @@ struct LocalChanges(Movable):
         Silent — copying is its own confirmation; an out-of-range
         cursor / empty pane just copies nothing."""
         if self.focus == _PANE_BRANCHES:
-            if 0 <= self.sel_branch and self.sel_branch < len(self.branches):
-                clipboard_copy(self.branches[self.sel_branch].name.copy())
+            if 0 <= self.selected_branch and self.selected_branch < len(self.branches):
+                clipboard_copy(self.branches[self.selected_branch].name.copy())
             return
         if self.focus == _PANE_COMMITS:
-            if 0 <= self.sel_commit and self.sel_commit < len(self.commits):
-                var c = self.commits[self.sel_commit]
+            if 0 <= self.selected_commit and self.selected_commit < len(self.commits):
+                var c = self.commits[self.selected_commit]
                 clipboard_copy(c.short_sha + String(" ") + c.subject)
             return
         # File row, or any of the three right diff/info panes: copy the
         # cursor's line. ``_PANE_FILES`` copies the project-relative path;
         # the right panes copy the diff/log line under the cursor.
         if self.focus == _PANE_FILES:
-            if 0 <= self.sel_file and self.sel_file < len(self.files):
-                clipboard_copy(self.files[self.sel_file].path.copy())
+            if 0 <= self.selected_file and self.selected_file < len(self.files):
+                clipboard_copy(self.files[self.selected_file].path.copy())
             return
         if self._is_right_focus():
             ref panel = self._panel(self.focus)
@@ -4421,8 +4421,8 @@ struct LocalChanges(Movable):
             # branch checkout lives on Space (see ``_handle_space``), so
             # Enter stays inert there rather than guessing.
             if self.focus == _PANE_FILES \
-                    and 0 <= self.sel_file \
-                    and self.sel_file < len(self.files):
+                    and 0 <= self.selected_file \
+                    and self.selected_file < len(self.files):
                 self._submit_selected_file()
             return True
         return False
@@ -4448,8 +4448,8 @@ struct LocalChanges(Movable):
         from a future binding.
         """
         if self.focus == _PANE_FILES:
-            if 0 <= self.sel_file and self.sel_file < len(self.files):
-                self._toggle_file_at(self.sel_file)
+            if 0 <= self.selected_file and self.selected_file < len(self.files):
+                self._toggle_file_at(self.selected_file)
             return
         if self.focus == _PANE_BRANCHES:
             self._run_checkout()
@@ -4494,10 +4494,10 @@ struct LocalChanges(Movable):
         keeps borrow-checker scope minimal."""
         if diff_line_index < 0:
             return
-        if self.sel_file < 0 or self.sel_file >= len(self.files):
+        if self.selected_file < 0 or self.selected_file >= len(self.files):
             return
         self._ensure_file_diffs()
-        var file = self.files[self.sel_file]
+        var file = self.files[self.selected_file]
         var source_diff: String
         if reverse:
             source_diff = file.staged_diff
@@ -4542,12 +4542,12 @@ struct LocalChanges(Movable):
         var line = self._pending_cursor_line
         var pane = self._pending_cursor_pane
         self._pending_cursor_path = String("")
-        if self.sel_file < 0 or self.sel_file >= len(self.files):
+        if self.selected_file < 0 or self.selected_file >= len(self.files):
             return
         # The file we acted on can drop off the list entirely (its last
         # unstaged change staged, nothing else pending) — then the
         # selection is some other file and the anchor means nothing.
-        if self.files[self.sel_file].path != path:
+        if self.files[self.selected_file].path != path:
             return
         if pane == _PANE_RIGHT_UNSTAGED or pane == _PANE_RIGHT_STAGED:
             var height = self._right_panel_height(pane, panel_bounds)
@@ -4559,7 +4559,7 @@ struct LocalChanges(Movable):
         no longer in the list (e.g. a fully-staged file with a clean
         worktree drops out the moment we run ``git add`` on its last
         unstaged change), fall back to the same numeric index clamped."""
-        var previous_index = self.sel_file
+        var previous_index = self.selected_file
         self._reload_files()
         var new_index = -1
         for file_index in range(len(self.files)):
@@ -4572,7 +4572,7 @@ struct LocalChanges(Movable):
             new_index = len(self.files) - 1
         if new_index < 0:
             new_index = 0
-        self.sel_file = new_index
+        self.selected_file = new_index
         self._nudge_files_scroll_up()
         self._invalidate_right_panels()
 
@@ -4581,8 +4581,8 @@ struct LocalChanges(Movable):
         built for, so the next paint recomputes them from the current
         selection (and drops any pending cursor restore / settle timer)."""
         self._right_key = String("")
-        self._sel_moved_ms = 0
-        self._sel_move_gap_ms = 0
+        self._selection_moved_ms = 0
+        self._selection_move_gap_ms = 0
         self._input_ms = 0
         self._pending_cursor_path = String("")
         self._pending_cursor_line = 0
@@ -4612,16 +4612,16 @@ struct LocalChanges(Movable):
         scrolls to the top (selection unchanged) so they're visible. A
         commit gone from the list (an amend) selects the top item."""
         var kept_sha = String("")
-        if 0 <= self.sel_commit and self.sel_commit < len(self.commits):
-            kept_sha = self.commits[self.sel_commit].short_sha
-        var commit_off = self.sel_commit - self.scroll_commits
+        if 0 <= self.selected_commit and self.selected_commit < len(self.commits):
+            kept_sha = self.commits[self.selected_commit].short_sha
+        var commit_off = self.selected_commit - self.scroll_commits
         var old_top_sha = String("")
         if len(self.commits) > 0:
             old_top_sha = self.commits[0].short_sha
         var kept_branch = String("")
-        if 0 <= self.sel_branch and self.sel_branch < len(self.branches):
-            kept_branch = self.branches[self.sel_branch].name
-        var branch_off = self.sel_branch - self.scroll_branches
+        if 0 <= self.selected_branch and self.selected_branch < len(self.branches):
+            kept_branch = self.branches[self.selected_branch].name
+        var branch_off = self.selected_branch - self.scroll_branches
         self._reload_files()
         self._load_branches()
         self.commits = fetch_git_commits(self.root, _COMMIT_LIMIT)
@@ -4632,13 +4632,13 @@ struct LocalChanges(Movable):
         if len(kept_sha.as_bytes()) > 0:
             for commit_index in range(len(self.commits)):
                 if self.commits[commit_index].short_sha == kept_sha:
-                    self.sel_commit = commit_index
+                    self.selected_commit = commit_index
                     self.scroll_commits = max(0, commit_index - commit_off)
                     found_commit = True
                     break
         if not found_commit:
             # Selected commit left the branch: fall to the top item.
-            self.sel_commit = 0
+            self.selected_commit = 0
             self.scroll_commits = 0
         elif new_top_sha != old_top_sha:
             # New commits arrived: show them; the selection stays put.
@@ -4646,22 +4646,22 @@ struct LocalChanges(Movable):
         if len(kept_branch.as_bytes()) > 0:
             for branch_index in range(len(self.branches)):
                 if self.branches[branch_index].name == kept_branch:
-                    self.sel_branch = branch_index
+                    self.selected_branch = branch_index
                     self.scroll_branches = max(0, branch_index - branch_off)
                     break
-        if self.sel_file >= len(self.files):
-            self.sel_file = len(self.files) - 1
-        if self.sel_file < 0:
-            self.sel_file = 0
+        if self.selected_file >= len(self.files):
+            self.selected_file = len(self.files) - 1
+        if self.selected_file < 0:
+            self.selected_file = 0
         self._nudge_files_scroll_up()
-        if self.sel_branch >= len(self.branches):
-            self.sel_branch = len(self.branches) - 1
-        if self.sel_branch < 0:
-            self.sel_branch = 0
-        if self.sel_commit >= len(self.commits):
-            self.sel_commit = len(self.commits) - 1
-        if self.sel_commit < 0:
-            self.sel_commit = 0
+        if self.selected_branch >= len(self.branches):
+            self.selected_branch = len(self.branches) - 1
+        if self.selected_branch < 0:
+            self.selected_branch = 0
+        if self.selected_commit >= len(self.commits):
+            self.selected_commit = len(self.commits) - 1
+        if self.selected_commit < 0:
+            self.selected_commit = 0
         self._invalidate_right_panels()
 
     # --- overlay (commit / confirm / status) ------------------------------
@@ -4730,9 +4730,9 @@ struct LocalChanges(Movable):
         """
         if self._refuse_if_git_busy():
             return
-        if self.sel_commit < 0 or self.sel_commit >= len(self.commits):
+        if self.selected_commit < 0 or self.selected_commit >= len(self.commits):
             return
-        var c = self.commits[self.sel_commit]
+        var c = self.commits[self.selected_commit]
         if c.is_pushed:
             self._show_status(
                 String("Commit ") + c.short_sha
@@ -4775,10 +4775,10 @@ struct LocalChanges(Movable):
     def _open_revert_confirm(mut self):
         if self._refuse_if_git_busy():
             return
-        if self.sel_file < 0 or self.sel_file >= len(self.files):
+        if self.selected_file < 0 or self.selected_file >= len(self.files):
             self._show_status(String("No file selected."), False)
             return
-        var file = self.files[self.sel_file]
+        var file = self.files[self.selected_file]
         self.overlay = _OVERLAY_REVERT_CONFIRM
         self.overlay_input = TextField()
         var untracked = file.is_untracked()
@@ -4799,7 +4799,7 @@ struct LocalChanges(Movable):
         have a change to throw away."""
         if self._refuse_if_git_busy():
             return
-        if self.sel_file < 0 or self.sel_file >= len(self.files):
+        if self.selected_file < 0 or self.selected_file >= len(self.files):
             return
         var cursor = self.unstaged.cursor
         if cursor < 0 or cursor >= len(self.unstaged.lines):
@@ -4830,13 +4830,13 @@ struct LocalChanges(Movable):
         ``git apply --reverse`` needs."""
         var diff_index = self._discard_diff_index
         self._discard_diff_index = -1
-        if self.sel_file < 0 or self.sel_file >= len(self.files):
+        if self.selected_file < 0 or self.selected_file >= len(self.files):
             self._close_overlay()
             return
         self._ensure_file_diffs()
-        var path = self.files[self.sel_file].path
+        var path = self.files[self.selected_file].path
         var patch = build_minimal_patch(
-            self.files[self.sel_file].unstaged_diff, diff_index, True,
+            self.files[self.selected_file].unstaged_diff, diff_index, True,
             self._discard_pair_index,
         )
         self._close_overlay()
@@ -5054,10 +5054,10 @@ struct LocalChanges(Movable):
         # Start on the remote a plain push would use, so Enter right away
         # does the expected thing.
         var default = branch_push_remote(self.root, self._current_branch_name())
-        self._remote_sel = 0
+        self._remote_selection = 0
         for remote_index in range(len(self._remotes)):
             if self._remotes[remote_index] == default:
-                self._remote_sel = remote_index
+                self._remote_selection = remote_index
                 break
         self._remote_scroll = 0
         self._type_ahead.reset()
@@ -5073,18 +5073,18 @@ struct LocalChanges(Movable):
         if key == KEY_ENTER:
             self._push_to_selected_remote()
             return
-        if picker_nav_key(key, length, self._remote_sel):
+        if picker_nav_key(key, length, self._remote_selection):
             return
         if key == KEY_HOME:
-            self._remote_sel = 0
+            self._remote_selection = 0
             return
         if key == KEY_END:
-            self._remote_sel = length - 1
+            self._remote_selection = length - 1
             return
         if is_type_ahead_key(event):
             var hit = type_ahead_pick(self._type_ahead, self._remotes, chr(Int(key)))
             if hit >= 0:
-                self._remote_sel = hit
+                self._remote_selection = hit
 
     def _remote_picker_mouse(mut self, event: Event):
         """A click selects a remote; clicking the highlighted one pushes."""
@@ -5097,17 +5097,17 @@ struct LocalChanges(Movable):
         var index = self._remote_scroll + (event.pos.y - r.a.y)
         if index >= len(self._remotes):
             return
-        if index == self._remote_sel:
+        if index == self._remote_selection:
             self._push_to_selected_remote()
         else:
-            self._remote_sel = index
+            self._remote_selection = index
 
     def _push_to_selected_remote(mut self):
         """``git push <remote> HEAD``: the current branch to the same-named
         branch on the chosen remote, whatever its configured upstream."""
-        if self._remote_sel < 0 or self._remote_sel >= len(self._remotes):
+        if self._remote_selection < 0 or self._remote_selection >= len(self._remotes):
             return
-        var remote = self._remotes[self._remote_sel]
+        var remote = self._remotes[self._remote_selection]
         self._close_overlay()
         var argv = string_list(String("push"), remote, String("HEAD"))
         self._start_git_op(_GITOP_PUSH, String("git push ") + remote, argv)
@@ -5118,10 +5118,10 @@ struct LocalChanges(Movable):
         row doesn't spin the runner for nothing. Open editors pick up the
         new file contents through the desktop's usual external-change
         poll."""
-        if self.sel_branch < 0 or self.sel_branch >= len(self.branches):
+        if self.selected_branch < 0 or self.selected_branch >= len(self.branches):
             self._show_status(String("No branch selected."), False)
             return
-        var br = self.branches[self.sel_branch]
+        var br = self.branches[self.selected_branch]
         if br.is_current:
             self._show_status(
                 String("Already on ") + br.name, True,
@@ -5195,10 +5195,10 @@ struct LocalChanges(Movable):
         Shared by both entry points — ``M``, which then asks how, and
         ``r``, which is the answer — so the two can't drift on which
         selections they accept."""
-        if self.sel_branch < 0 or self.sel_branch >= len(self.branches):
+        if self.selected_branch < 0 or self.selected_branch >= len(self.branches):
             self._show_status(String("No branch selected."), False)
             return False
-        var br = self.branches[self.sel_branch]
+        var br = self.branches[self.selected_branch]
         if br.is_current:
             self._show_status(
                 String("Can't merge ") + br.name + String(" into itself."),
@@ -5413,10 +5413,10 @@ struct LocalChanges(Movable):
         relaying its error."""
         if self._refuse_if_git_busy():
             return
-        if self.sel_branch < 0 or self.sel_branch >= len(self.branches):
+        if self.selected_branch < 0 or self.selected_branch >= len(self.branches):
             self._show_status(String("No branch selected."), False)
             return
-        var br = self.branches[self.sel_branch]
+        var br = self.branches[self.selected_branch]
         if br.is_remote():
             self._delete_selected_remote_branch(br)
             return
@@ -5519,10 +5519,10 @@ struct LocalChanges(Movable):
         of the key-dispatch path, and that's the same route the clickable
         URLs in the branch log already take.
         """
-        if self.sel_branch < 0 or self.sel_branch >= len(self.branches):
+        if self.selected_branch < 0 or self.selected_branch >= len(self.branches):
             self._show_status(String("No branch selected."), False)
             return
-        var br = self.branches[self.sel_branch]
+        var br = self.branches[self.selected_branch]
         var short = br.remote_branch_name()
         if short == String("main") or short == String("master"):
             self._show_status(
@@ -5669,10 +5669,10 @@ struct LocalChanges(Movable):
         )
 
     def _confirm_revert(mut self):
-        if self.sel_file < 0 or self.sel_file >= len(self.files):
+        if self.selected_file < 0 or self.selected_file >= len(self.files):
             self._close_overlay()
             return
-        var file = self.files[self.sel_file]
+        var file = self.files[self.selected_file]
         var untracked = file.is_untracked()
         var argv = List[String]()
         if untracked:
@@ -6249,7 +6249,7 @@ struct LocalChanges(Movable):
             try:
                 var remote_index = Int(text)
                 if remote_index >= 0 and remote_index < len(self._remotes):
-                    self._remote_sel = remote_index
+                    self._remote_selection = remote_index
                     self._push_to_selected_remote()
             except:
                 pass
@@ -6436,13 +6436,13 @@ struct LocalChanges(Movable):
         Enter key and the double-click handler. Prefers the worktree
         diff, falling back to the staged diff when a file is only
         staged."""
-        if not (0 <= self.sel_file and self.sel_file < len(self.files)):
+        if not (0 <= self.selected_file and self.selected_file < len(self.files)):
             return
         self._ensure_file_diffs()
-        self.selected_path = self.files[self.sel_file].path
-        var diff = self.files[self.sel_file].unstaged_diff
+        self.selected_path = self.files[self.selected_file].path
+        var diff = self.files[self.selected_file].unstaged_diff
         if len(diff.as_bytes()) == 0:
-            diff = self.files[self.sel_file].staged_diff
+            diff = self.files[self.selected_file].staged_diff
         self.selected_line = _first_change_line(diff)
         self.submitted = True
 
@@ -6622,8 +6622,8 @@ struct LocalChanges(Movable):
                     return True
                 self._set_focused_selection(file_index, bounds)
                 if Int(event.click_count) >= 2 \
-                        and 0 <= self.sel_file \
-                        and self.sel_file < len(self.files):
+                        and 0 <= self.selected_file \
+                        and self.selected_file < len(self.files):
                     self._submit_selected_file()
                 return True
             var scroll: Int

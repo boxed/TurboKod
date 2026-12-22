@@ -38,7 +38,7 @@ def _terminal_pane_with_text(text: String) -> TerminalPane:
     pane.vt.feed_string(text)
     # Body starts one row below the panel top (the chrome border row),
     # so a body click lands at y >= 1 and never trips chrome hit-tests.
-    pane.sel._last_body = Rect(Point(0, 1), Point(pane.vt.cols(), 25))
+    pane.selection._last_body = Rect(Point(0, 1), Point(pane.vt.cols(), 25))
     return pane^
 
 
@@ -230,8 +230,8 @@ def test_terminal_selection_follows_text_when_scrolled() raises:
     assert_equal(before, pane.vt.row_text(0))
     pane.vt.scroll_view_by(5)
     var top = pane.vt.scrollback_rows() - pane.vt.view_offset()
-    assert_true(pane.sel.cell_in_selection(top + 5, 0))
-    assert_false(pane.sel.cell_in_selection(top, 0))
+    assert_true(pane.selection.cell_in_selection(top + 5, 0))
+    assert_false(pane.selection.cell_in_selection(top, 0))
     assert_equal(pane.vt.row_text(5), before)
     assert_equal(pane.selected_text(), before)
     # Back to the live tail and past: the selected row is above the view.
@@ -302,9 +302,9 @@ def test_terminal_shift_click_extends_past_the_view() raises:
         Event.mouse_event(Point(3, 4), MOUSE_BUTTON_LEFT, False, False), panel,
     )
     assert_false(pane.has_selection())
-    assert_true(pane.sel._anchored)
-    pane.sel.clear()
-    assert_false(pane.sel._anchored)
+    assert_true(pane.selection._anchored)
+    pane.selection.clear()
+    assert_false(pane.selection._anchored)
     # With no anchor a Shift+click is a click.
     _ = pane.handle_mouse(
         Event.mouse_event(Point(3, 6), MOUSE_BUTTON_LEFT, True, False,
@@ -329,8 +329,8 @@ def test_terminal_wheel_mid_drag_grows_the_selection() raises:
     )
     _wheel_up(pane, panel, 10)
     # No motion, no release yet: the wheel alone moved the end.
-    assert_true(pane.sel.sel_dragging)
-    assert_true(pane.sel.cell_in_selection(pane.sel.sel_focus_r, 0))
+    assert_true(pane.selection.selection_dragging)
+    assert_true(pane.selection.cell_in_selection(pane.selection.selection_focus_r, 0))
     _ = pane.handle_mouse(
         Event.mouse_event(at, MOUSE_BUTTON_LEFT, False, False), panel,
     )
@@ -365,32 +365,32 @@ def test_terminal_drag_past_the_edge_scrolls() raises:
     # The next step waits its turn.
     pane.tick()
     assert_equal(pane.vt.view_offset(), 1)
-    pane.sel._edge_ms = 0
+    pane.selection._edge_ms = 0
     pane.tick()
     assert_equal(pane.vt.view_offset(), 2)
     # Far out is faster, but capped.
     _ = pane.handle_mouse(
         Event.mouse_event(Point(0, -40), MOUSE_BUTTON_LEFT, True, True), panel,
     )
-    pane.sel._edge_ms = 0
+    pane.selection._edge_ms = 0
     pane.tick()
     assert_equal(pane.vt.view_offset(), 8)
     # The end of the selection is the top row shown.
     assert_equal(
-        pane.sel.sel_focus_r, pane.vt.scrollback_rows() - pane.vt.view_offset(),
+        pane.selection.selection_focus_r, pane.vt.scrollback_rows() - pane.vt.view_offset(),
     )
     # Below the body it comes back.
     _ = pane.handle_mouse(
         Event.mouse_event(Point(0, 26), MOUSE_BUTTON_LEFT, True, True), panel,
     )
-    pane.sel._edge_ms = 0
+    pane.selection._edge_ms = 0
     pane.tick()
     assert_equal(pane.vt.view_offset(), 6)
     # Released, it stops.
     _ = pane.handle_mouse(
         Event.mouse_event(Point(0, 26), MOUSE_BUTTON_LEFT, False, False), panel,
     )
-    pane.sel._edge_ms = 0
+    pane.selection._edge_ms = 0
     pane.tick()
     assert_equal(pane.vt.view_offset(), 6)
 

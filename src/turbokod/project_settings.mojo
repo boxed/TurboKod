@@ -76,17 +76,17 @@ def grammar_options() -> List[String]:
 def _choice_of(var options: List[String], value: String) -> Tuple[List[String], Int]:
     """``options`` as a choice shows them — ``""`` as ``(none)``, plus
     ``value`` when it isn't one of them — and ``value``'s index."""
-    var sel = -1
+    var selection = -1
     for option_index in range(len(options)):
         if options[option_index] == value:
-            sel = option_index
-    if sel < 0:
+            selection = option_index
+    if selection < 0:
         options.append(value)
-        sel = len(options) - 1
+        selection = len(options) - 1
     var shown = List[String]()
     for ref option in options:
         shown.append(option if len(option.as_bytes()) > 0 else String("(none)"))
-    return (shown^, sel)
+    return (shown^, selection)
 
 
 def _pick(var options: List[String], current: String, value: String) -> String:

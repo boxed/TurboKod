@@ -92,7 +92,7 @@ struct TestPane(Copyable, Movable):
     changes so pytest reflows to the pane width; the emulator reflows the
     output already on screen, so a shrink-then-grow loses nothing even
     after the child has exited."""
-    var sel: GridSelection
+    var selection: GridSelection
     """Mouse selection over the grid, shared with the shell terminal."""
 
     # --- run state -----------------------------------------------------
@@ -139,7 +139,7 @@ struct TestPane(Copyable, Movable):
         # the child gets a SIGWINCH. A run before the first paint spawns
         # at this size and reflows on the next frame.
         self.vt = Vt(80, 24)
-        self.sel = GridSelection()
+        self.selection = GridSelection()
         self.started = False
         self.exited = False
         self.exit_code = 0
@@ -235,7 +235,7 @@ struct TestPane(Copyable, Movable):
         # pane; a never-painted pane keeps 80×24 and reflows on the first
         # frame).
         self.vt.reset()
-        self.sel.clear()
+        self.selection.clear()
         self.exited = False
         self._eof = False
         self.exit_code = 0
@@ -290,7 +290,7 @@ struct TestPane(Copyable, Movable):
         """Wipe the grid (Clear button). Doesn't kill a running child —
         new output keeps streaming into the blank grid."""
         self.vt.reset()
-        self.sel.clear()
+        self.selection.clear()
 
     # --- per-tick drain ------------------------------------------------
 
@@ -298,11 +298,11 @@ struct TestPane(Copyable, Movable):
         """Scroll under a selection drag held past the top or bottom
         edge, a step a frame, so the selection can outgrow the view.
         Apart from ``tick``: a finished run's output is still read."""
-        var rows = self.sel.edge_scroll(monotonic_ms())
+        var rows = self.selection.edge_scroll(monotonic_ms())
         if rows == 0:
             return
         self.vt.scroll_view_by(rows)
-        self.sel.redrag(self.vt)
+        self.selection.redrag(self.vt)
 
     def output_pending(self) -> Bool:
         """The pty has bytes ``tick`` hasn't read yet."""
@@ -389,7 +389,7 @@ struct TestPane(Copyable, Movable):
             String(""),
         )
         if body.is_empty():
-            self.sel._last_body = Rect.empty()
+            self.selection._last_body = Rect.empty()
             return
         # The right column is the scrollback bar's, so it never covers
         # output; the results view takes it too (it brings its own bars).
@@ -401,7 +401,7 @@ struct TestPane(Copyable, Movable):
         var bw = dims[0]
         var bh = dims[1]
         if bw <= 0 or bh <= 0:
-            self.sel._last_body = Rect.empty()
+            self.selection._last_body = Rect.empty()
             return
         # Sync grid size to the body. The emulator reflows the output on
         # resize, so the static post-exit text (nothing repaints it)
@@ -410,7 +410,7 @@ struct TestPane(Copyable, Movable):
             self.vt.resize(bw, bh)
             if self.pty.alive:
                 _ = self.pty.set_winsize(bw, bh)
-        self.sel.set_frame(canvas, body, bw, bh)
+        self.selection.set_frame(canvas, body, bw, bh)
         if self.mirroring():
             self.scroll_bar.hide()
             ref r = self.results.report
@@ -431,9 +431,9 @@ struct TestPane(Copyable, Movable):
         # terminal). The caret only shows while running so an exited
         # pane reads as static output.
         var grid = new_grid(bw, bh, bg)
-        paint_grid(grid, self.vt, self.sel, self.focused and self.running())
+        paint_grid(grid, self.vt, self.selection, self.focused and self.running())
         # Traceback-link overlay.
-        paint_grid_links(grid, self.vt, self.sel._last_body.a, self._last_links)
+        paint_grid_links(grid, self.vt, self.selection._last_body.a, self._last_links)
         place_grid(canvas, body, grid^)
         paint_scrollback_bar(
             canvas, painter, self.scroll_bar, bar_area, body, self.vt,
@@ -454,17 +454,17 @@ struct TestPane(Copyable, Movable):
     def has_selection(self) -> Bool:
         if self._showing_results():
             return self.results.has_selection()
-        return self.sel.has_selection()
+        return self.selection.has_selection()
 
     def selected_text(self) -> String:
         if self._showing_results():
             return self.results.selected_text()
-        return self.sel.selected_text(self.vt)
+        return self.selection.selected_text(self.vt)
 
     def copy_selection_to_clipboard(self) -> Bool:
         if self._showing_results():
             return self.results.copy_selection_to_clipboard()
-        return self.sel.copy_to_clipboard(self.vt)
+        return self.selection.copy_to_clipboard(self.vt)
 
     # --- mouse ---------------------------------------------------------
 
@@ -499,9 +499,9 @@ struct TestPane(Copyable, Movable):
         # From here on positions are the grid's (``grid_event``); the
         # panel test below still uses the screen's.
         var screen_pos = event.pos
-        event = self.sel.grid_event(event)
+        event = self.selection.grid_event(event)
         # In-flight drag selection keeps consuming past the body edge.
-        if self.sel.continue_drag(self.vt, event):
+        if self.selection.continue_drag(self.vt, event):
             return True
         if not panel.contains(screen_pos):
             if is_click_press(event):
@@ -515,7 +515,7 @@ struct TestPane(Copyable, Movable):
             self.focused = True
             self.vt.scroll_view_by(wheel_rows(event))
             # Mid-drag, the selection grows with the scroll.
-            self.sel.redrag(self.vt)
+            self.selection.redrag(self.vt)
             return True
         if event.button == MOUSE_BUTTON_LEFT and event.pressed \
                 and not event.motion:
@@ -526,7 +526,7 @@ struct TestPane(Copyable, Movable):
             if self.link_click.click(self._last_links, event.pos):
                 return True
             # Shift+click extends the selection to here.
-            self.sel.click(self.vt, event, (event.mods & MOD_SHIFT) != 0)
+            self.selection.click(self.vt, event, (event.mods & MOD_SHIFT) != 0)
             return True
         return True
 
@@ -557,7 +557,7 @@ struct TestPane(Copyable, Movable):
             return True
         # Everything else — scrollback, copy, and the keystroke itself
         # (Ctrl+C, ``q`` to quit a pager pytest spawned, pdb input, …).
-        return forward_key_to_pty(self.pty, self.vt, self.sel, event)
+        return forward_key_to_pty(self.pty, self.vt, self.selection, event)
 
 
     # --- output ---------------------------------------------------------

@@ -5010,21 +5010,21 @@ struct LspManager(Copyable, Movable):
                 # like workspace/applyEdit.
                 var uri = String("")
                 var external = False
-                var sel_line = -1
-                var sel_char = 0
+                var selected_line = -1
+                var selected_char = 0
                 if msg.params and msg.params.value().is_object():
                     var p = msg.params.value().copy()
                     uri = json_get_string(p, String("uri"), uri)
                     external = json_get_bool(p, String("external"), external)
-                    var sel_opt = p.object_get(String("selection"))
-                    if sel_opt and sel_opt.value().is_object():
-                        var pos = _start_pos_of(sel_opt.value())
-                        sel_line = pos[0]
-                        sel_char = pos[1]
+                    var selected_opt = p.object_get(String("selection"))
+                    if selected_opt and selected_opt.value().is_object():
+                        var pos = _start_pos_of(selected_opt.value())
+                        selected_line = pos[0]
+                        selected_char = pos[1]
                 self._show_doc_uri = uri^
                 self._show_doc_external = external
-                self._show_doc_line = sel_line
-                self._show_doc_char = sel_char
+                self._show_doc_line = selected_line
+                self._show_doc_char = selected_char
                 self._show_doc_pending = len(self._show_doc_uri.as_bytes()) > 0
                 var ok = json_object()
                 ok.put(String("success"), json_bool(self._show_doc_pending))
@@ -5539,10 +5539,10 @@ def _parse_document_symbol(
         return
     var name_opt = value.object_get(String("name"))
     var kind_opt = value.object_get(String("kind"))
-    var sel_opt = value.object_get(String("selectionRange"))
-    if not sel_opt:
-        sel_opt = value.object_get(String("range"))
-    if not name_opt or not sel_opt:
+    var selected_opt = value.object_get(String("selectionRange"))
+    if not selected_opt:
+        selected_opt = value.object_get(String("range"))
+    if not name_opt or not selected_opt:
         return
     if not name_opt.value().is_string():
         return
@@ -5550,7 +5550,7 @@ def _parse_document_symbol(
     var kind = 0
     if kind_opt and kind_opt.value().is_int():
         kind = kind_opt.value().as_int()
-    var pos = _start_pos_of(sel_opt.value())
+    var pos = _start_pos_of(selected_opt.value())
     if pos[0] >= 0:
         out.append(SymbolItem(name, kind, container, pos[0], pos[1]))
     var children_opt = value.object_get(String("children"))

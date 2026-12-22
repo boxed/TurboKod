@@ -2116,7 +2116,7 @@ def test_local_changes_swallows_unbound_command_chords() raises:
     var screen = Rect(0, 0, 100, 30)
     var registry = GrammarRegistry()
     var local_changes = _local_changes_with_branches()
-    local_changes.sel_branch = 1                       # feature-x
+    local_changes.selected_branch = 1                       # feature-x
     _ = local_changes.handle_key(_key(UInt32(0x70), MOD_META), screen, registry)   # ⌘P
     assert_equal(local_changes._git_op, _GITOP_NONE)
     _ = local_changes.handle_key(_key(UInt32(0x4D), MOD_META), screen, registry)   # ⌘M
@@ -2141,7 +2141,7 @@ def test_local_changes_shift_tab_still_cycles_focus_backward() raises:
     assert_equal(local_changes.focus, _PANE_RIGHT_STAGED)
     # Shift+M on a non-current branch asks how to merge it.
     local_changes.focus = _PANE_BRANCHES
-    local_changes.sel_branch = 1                       # feature-x
+    local_changes.selected_branch = 1                       # feature-x
     _ = local_changes.handle_key(_key(UInt32(0x4D), MOD_SHIFT), screen, registry)
     assert_equal(local_changes.overlay, _OVERLAY_MERGE_CHOICE)
     local_changes.overlay = _OVERLAY_NONE
@@ -2157,7 +2157,7 @@ def test_local_changes_space_on_branch_checks_it_out() raises:
     through the async runner (recorded as ``_GITOP_CHECKOUT``) rather
     than falling through to the files-pane staging path."""
     var local_changes = _local_changes_with_branches()
-    local_changes.sel_branch = 1                       # feature-x
+    local_changes.selected_branch = 1                       # feature-x
     var screen = Rect(0, 0, 100, 30)
     var registry = GrammarRegistry()
     _ = local_changes.handle_key(Event.key_event(KEY_SPACE), screen, registry)
@@ -2175,7 +2175,7 @@ def test_local_changes_space_on_current_branch_is_a_noop() raises:
     "Already on X" is a success, so it goes to the non-modal sub-title
     flash rather than a box the user has to dismiss."""
     var local_changes = _local_changes_with_branches()
-    local_changes.sel_branch = 0                       # main, is_current
+    local_changes.selected_branch = 0                       # main, is_current
     var screen = Rect(0, 0, 100, 30)
     var registry = GrammarRegistry()
     _ = local_changes.handle_key(Event.key_event(KEY_SPACE), screen, registry)
@@ -3099,7 +3099,7 @@ def test_local_changes_e_refuses_a_pushed_commit() raises:
         ),
     )
     local_changes.focus = _PANE_COMMITS
-    local_changes.sel_commit = 0
+    local_changes.selected_commit = 0
     var screen = Rect(0, 0, 100, 30)
     var registry = GrammarRegistry()
     _ = local_changes.handle_key(_key(UInt32(0x65)), screen, registry)   # 'e'
@@ -3121,7 +3121,7 @@ def test_local_changes_e_refuses_a_merge_commit() raises:
         ),
     )
     local_changes.focus = _PANE_COMMITS
-    local_changes.sel_commit = 0
+    local_changes.selected_commit = 0
     var screen = Rect(0, 0, 100, 30)
     var registry = GrammarRegistry()
     _ = local_changes.handle_key(_key(UInt32(0x65)), screen, registry)
@@ -3138,7 +3138,7 @@ def test_local_changes_e_opens_prefilled_editor_and_esc_cancels() raises:
     var local_changes = LocalChanges()
     local_changes.open(dir)
     local_changes.focus = _PANE_COMMITS
-    local_changes.sel_commit = 1                 # the multi-paragraph one
+    local_changes.selected_commit = 1                 # the multi-paragraph one
     var screen = Rect(0, 0, 100, 30)
     var registry = GrammarRegistry()
     _ = local_changes.handle_key(_key(UInt32(0x65)), screen, registry)
@@ -3185,7 +3185,7 @@ def test_reword_editor_supports_keyboard_selection() raises:
     var local_changes = LocalChanges()
     local_changes.open(dir)
     local_changes.focus = _PANE_COMMITS
-    local_changes.sel_commit = 0                 # message is "third"
+    local_changes.selected_commit = 0                 # message is "third"
     var screen = Rect(0, 0, 100, 30)
     var registry = GrammarRegistry()
     _ = local_changes.handle_key(_key(UInt32(0x65)), screen, registry)
@@ -3212,7 +3212,7 @@ def test_reword_editor_supports_mouse_selection_and_undo() raises:
     var local_changes = LocalChanges()
     local_changes.open(dir)
     local_changes.focus = _PANE_COMMITS
-    local_changes.sel_commit = 1                 # "second subject\n\nsecond body line"
+    local_changes.selected_commit = 1                 # "second subject\n\nsecond body line"
     var screen = Rect(0, 0, 100, 30)
     var registry = GrammarRegistry()
     _ = local_changes.handle_key(_key(UInt32(0x65)), screen, registry)
@@ -3260,7 +3260,7 @@ def test_local_changes_reword_head_amends_the_message() raises:
     var local_changes = LocalChanges()
     local_changes.open(dir)
     local_changes.focus = _PANE_COMMITS
-    local_changes.sel_commit = 0                 # HEAD
+    local_changes.selected_commit = 0                 # HEAD
     var screen = Rect(0, 0, 100, 30)
     var registry = GrammarRegistry()
     _ = local_changes.handle_key(_key(UInt32(0x65)), screen, registry)
@@ -3299,7 +3299,7 @@ def test_local_changes_reword_older_commit_keeps_its_children() raises:
     var local_changes = LocalChanges()
     local_changes.open(dir)
     local_changes.focus = _PANE_COMMITS
-    local_changes.sel_commit = 1                 # middle commit, not HEAD
+    local_changes.selected_commit = 1                 # middle commit, not HEAD
     var screen = Rect(0, 0, 100, 30)
     var registry = GrammarRegistry()
     _ = local_changes.handle_key(_key(UInt32(0x65)), screen, registry)
@@ -3334,7 +3334,7 @@ def test_local_changes_reword_older_commit_keeps_its_children() raises:
 def _select_file(mut local_changes: LocalChanges, path: String) raises:
     for file_index in range(len(local_changes.files)):
         if local_changes.files[file_index].path == path:
-            local_changes.sel_file = file_index
+            local_changes.selected_file = file_index
             return
     raise Error(String("not listed: ") + path)
 
@@ -3386,7 +3386,7 @@ def test_local_changes_reword_older_commit_keeps_author_and_branch() raises:
     var local_changes = LocalChanges()
     local_changes.open(dir)
     local_changes.focus = _PANE_COMMITS
-    local_changes.sel_commit = 1                 # "by orig"
+    local_changes.selected_commit = 1                 # "by orig"
     var screen = Rect(0, 0, 100, 30)
     var registry = GrammarRegistry()
     _ = local_changes.handle_key(_key(UInt32(0x65)), screen, registry)
@@ -3518,7 +3518,7 @@ def _init_repo_with_branches() raises -> String:
 def _select_branch(mut local_changes: LocalChanges, name: String) -> Bool:
     for branch_index in range(len(local_changes.branches)):
         if local_changes.branches[branch_index].name == name:
-            local_changes.sel_branch = branch_index
+            local_changes.selected_branch = branch_index
             return True
     return False
 
@@ -3593,7 +3593,7 @@ def test_local_changes_shift_m_asks_merge_commit_or_straight_history() raises:
     """``M`` on a non-current branch row doesn't run git — it asks which
     shape of history to produce, and only the answer spawns anything."""
     var local_changes = _local_changes_with_branches()
-    local_changes.sel_branch = 1                       # feature-x
+    local_changes.selected_branch = 1                       # feature-x
     var screen = Rect(0, 0, 100, 30)
     var registry = GrammarRegistry()
     _ = local_changes.handle_key(_key(UInt32(0x4D)), screen, registry)
@@ -3629,7 +3629,7 @@ def test_local_changes_merge_choice_m_spawns_a_no_ff_merge() raises:
     merge — a bare merge fast-forwards when it can, which is the *other*
     answer's outcome and would make the choice a lie."""
     var local_changes = _local_changes_with_branches()
-    local_changes.sel_branch = 1                       # feature-x
+    local_changes.selected_branch = 1                       # feature-x
     var screen = Rect(0, 0, 100, 30)
     var registry = GrammarRegistry()
     _ = local_changes.handle_key(_key(UInt32(0x4D)), screen, registry)
@@ -3657,7 +3657,7 @@ def test_local_changes_r_on_a_branch_rebases_without_asking() raises:
     onto-branch-first argument order (see
     ``test_local_changes_merge_choice_r_spawns_a_rebase``)."""
     var local_changes = _local_changes_with_branches()
-    local_changes.sel_branch = 1                       # feature-x
+    local_changes.selected_branch = 1                       # feature-x
     var screen = Rect(0, 0, 100, 30)
     var registry = GrammarRegistry()
     _ = local_changes.handle_key(_key(UInt32(0x72)), screen, registry)   # 'r'
@@ -3669,7 +3669,7 @@ def test_local_changes_r_on_a_branch_rebases_without_asking() raises:
     _drain_git_op(local_changes)
     # The selection is unchanged: 'r' no longer type-jumps on this pane,
     # which is the trade M / d / o already make.
-    assert_equal(local_changes.sel_branch, 1)
+    assert_equal(local_changes.selected_branch, 1)
     registry.release()
 
 
@@ -3680,7 +3680,7 @@ def test_local_changes_r_refuses_the_current_branch() raises:
     Rebasing the checked-out branch onto itself is the case that would
     otherwise spawn a nonsense git command."""
     var local_changes = _local_changes_with_branches()
-    local_changes.sel_branch = 0                       # main, the current branch
+    local_changes.selected_branch = 0                       # main, the current branch
     var screen = Rect(0, 0, 100, 30)
     var registry = GrammarRegistry()
     _ = local_changes.handle_key(_key(UInt32(0x72)), screen, registry)
@@ -3707,7 +3707,7 @@ def test_local_changes_merge_choice_r_spawns_a_rebase() raises:
     current branch's commits, which for ``main`` means rewriting already
     pushed history. See ``test_rebase_preserves_current_branch_shas``."""
     var local_changes = _local_changes_with_branches()
-    local_changes.sel_branch = 1                       # feature-x
+    local_changes.selected_branch = 1                       # feature-x
     var screen = Rect(0, 0, 100, 30)
     var registry = GrammarRegistry()
     _ = local_changes.handle_key(_key(UInt32(0x4D)), screen, registry)
@@ -4002,7 +4002,7 @@ def test_local_changes_shift_m_on_current_branch_is_refused() raises:
     """Merging the checked-out branch into itself is meaningless, so it
     is refused instead of spawning git."""
     var local_changes = _local_changes_with_branches()
-    local_changes.sel_branch = 0                       # main, is_current
+    local_changes.selected_branch = 0                       # main, is_current
     var screen = Rect(0, 0, 100, 30)
     var registry = GrammarRegistry()
     _ = local_changes.handle_key(_key(UInt32(0x4D)), screen, registry)
@@ -4018,7 +4018,7 @@ def test_local_changes_d_on_current_branch_is_refused() raises:
     """Git won't delete the branch you're standing on, and neither will
     we — with our own message rather than relaying git's."""
     var local_changes = _local_changes_with_branches()
-    local_changes.sel_branch = 0                       # main, is_current
+    local_changes.selected_branch = 0                       # main, is_current
     var screen = Rect(0, 0, 100, 30)
     var registry = GrammarRegistry()
     _ = local_changes.handle_key(_key(UInt32(0x64)), screen, registry)
@@ -4386,15 +4386,15 @@ def test_refresh_keeps_selected_commit_by_sha() raises:
     local_changes.open(dir)
     assert_true(len(local_changes.commits) >= 2)
     local_changes.focus = _PANE_COMMITS
-    local_changes.sel_commit = 1
+    local_changes.selected_commit = 1
     var sha = local_changes.commits[1].short_sha
     assert_equal(
         _commit_file(dir, String("new.txt"), String("x\n"), String("later")),
         0,
     )
     local_changes._refresh_full()
-    assert_equal(local_changes.sel_commit, 2)
-    assert_equal(local_changes.commits[local_changes.sel_commit].short_sha, sha)
+    assert_equal(local_changes.selected_commit, 2)
+    assert_equal(local_changes.commits[local_changes.selected_commit].short_sha, sha)
     assert_equal(local_changes.scroll_commits, 0)
     _rm_rf(dir)
 
@@ -4407,14 +4407,14 @@ def test_refresh_selects_top_when_selected_commit_is_gone() raises:
     local_changes.open(dir)
     assert_true(len(local_changes.commits) >= 2)
     local_changes.focus = _PANE_COMMITS
-    local_changes.sel_commit = 0
+    local_changes.selected_commit = 0
     var sha = local_changes.commits[0].short_sha
     assert_equal(_run_git(dir, string_list(
         String("commit"), String("-q"), String("--amend"),
         String("-m"), String("amended"),
     )), 0)
     local_changes._refresh_full()
-    assert_equal(local_changes.sel_commit, 0)
+    assert_equal(local_changes.selected_commit, 0)
     assert_equal(local_changes.scroll_commits, 0)
     assert_true(local_changes.commits[0].short_sha != sha)
     _rm_rf(dir)
@@ -4761,15 +4761,15 @@ def test_local_changes_success_flashes_without_a_modal() raises:
         row += canvas.get(x, bounds.a.y + 1).glyph
     assert_true(local_changes.flash_message in row)
     # And a keystroke afterwards is handled normally, not swallowed. Park
-    # the cursor on row 0 first: the delete left ``sel_branch`` wherever
+    # the cursor on row 0 first: the delete left ``selected_branch`` wherever
     # ``merged-x`` used to be, and ``fetch_git_branches`` sorts by
     # committer date — whether the surviving branches' commits land in the
     # same wall-clock second decides the order, so that row is sometimes
     # the last one, where Down legitimately can't move.
     if len(local_changes.branches) > 1:
-        local_changes.sel_branch = 0
+        local_changes.selected_branch = 0
         _ = local_changes.handle_key(_key(KEY_DOWN), screen, registry)
-        assert_equal(local_changes.sel_branch, 1)
+        assert_equal(local_changes.selected_branch, 1)
     _rm_rf(dir)
 
 
@@ -4779,7 +4779,7 @@ def test_local_changes_failure_shows_the_whole_output() raises:
     screen explains what happened. Merging a nonexistent branch is the
     cheapest way to make git exit non-zero with something to say."""
     var local_changes = _local_changes_with_branches()
-    local_changes.sel_branch = 1                       # feature-x, not a real branch
+    local_changes.selected_branch = 1                       # feature-x, not a real branch
     var screen = Rect(0, 0, 100, 30)
     var registry = GrammarRegistry()
     _ = local_changes.handle_key(_key(UInt32(0x4D)), screen, registry)
@@ -4897,7 +4897,7 @@ def test_local_changes_flash_expires_on_its_own() raises:
     """The flash ages out without any input — that's what makes it
     non-blocking rather than just quieter."""
     var local_changes = _local_changes_with_branches()
-    local_changes.sel_branch = 0
+    local_changes.selected_branch = 0
     var screen = Rect(0, 0, 100, 30)
     var registry = GrammarRegistry()
     _ = local_changes.handle_key(Event.key_event(KEY_SPACE), screen, registry)
@@ -4971,7 +4971,7 @@ def test_local_changes_release_stops_an_in_flight_git_child() raises:
     would still answer.
     """
     var local_changes = _local_changes_with_branches()
-    local_changes.sel_branch = 1                       # feature-x
+    local_changes.selected_branch = 1                       # feature-x
     var screen = Rect(0, 0, 100, 30)
     var registry = GrammarRegistry()
     _ = local_changes.handle_key(Event.key_event(KEY_SPACE), screen, registry)
@@ -5014,7 +5014,7 @@ def test_pull_and_push_work_from_every_pane() raises:
             assert_equal(local_changes._git_op, want)
             # The keystroke never reached the type-to-jump buffer, so the
             # selection is where it was.
-            assert_equal(local_changes.sel_branch, 0)
+            assert_equal(local_changes.selected_branch, 0)
             local_changes.release()
     registry.release()
 
@@ -5189,18 +5189,18 @@ def test_local_changes_defers_the_right_side_while_the_selection_moves() raises:
     # Move, then paint immediately: the file list follows the keystroke,
     # the right side does not.
     _ = local_changes.handle_key(_key(KEY_DOWN), screen, registry)
-    assert_equal(local_changes.sel_file, 1)
+    assert_equal(local_changes.selected_file, 1)
     local_changes.paint(canvas, screen, registry)
     assert_equal(local_changes._right_key, String("f:0"))
     # Settled (backdate the stamp rather than sleeping) — next frame builds.
-    local_changes._sel_moved_ms = monotonic_ms() - 5000
+    local_changes._selection_moved_ms = monotonic_ms() - 5000
     local_changes.paint(canvas, screen, registry)
     assert_equal(local_changes._right_key, String("f:1"))
     # A selection set without a keystroke (the mouse path, and every test
-    # that assigns ``sel_file``) is never deferred.
-    local_changes.sel_file = 0
+    # that assigns ``selected_file``) is never deferred.
+    local_changes.selected_file = 0
     local_changes._right_key = String("")
-    local_changes._sel_moved_ms = 0
+    local_changes._selection_moved_ms = 0
     local_changes.paint(canvas, screen, registry)
     assert_equal(local_changes._right_key, String("f:0"))
     local_changes.release()
@@ -5240,35 +5240,35 @@ def test_local_changes_settle_window_outlasts_the_key_repeat_rate() raises:
     # An isolated move keeps the short floor: a deliberate single Down
     # still shows its diff on the next settled frame.
     _ = local_changes.handle_key(_key(KEY_DOWN), screen, registry)
-    assert_equal(local_changes._sel_move_gap_ms, 0)
+    assert_equal(local_changes._selection_move_gap_ms, 0)
     assert_equal(local_changes._settle_window_ms(), _SETTLE_MS)
     # Now a second move one repeat interval later — that's a burst, and
     # the window has to grow past the interval itself.
     var repeat = 92
-    local_changes._sel_moved_ms = monotonic_ms() - repeat
+    local_changes._selection_moved_ms = monotonic_ms() - repeat
     _ = local_changes.handle_key(_key(KEY_DOWN), screen, registry)
-    assert_equal(local_changes.sel_file, 2)
+    assert_equal(local_changes.selected_file, 2)
     # The gap is read off the real clock, so it's ``repeat`` plus however
     # long the two statements above took — asserting it exactly is a race
     # this test lost under load. What matters is that the cadence
     # registered as a burst and that the window outgrew it.
-    assert_true(local_changes._sel_move_gap_ms >= repeat)
-    assert_true(local_changes._sel_move_gap_ms <= _BURST_GAP_MS)
-    assert_true(local_changes._settle_window_ms() > local_changes._sel_move_gap_ms)
+    assert_true(local_changes._selection_move_gap_ms >= repeat)
+    assert_true(local_changes._selection_move_gap_ms <= _BURST_GAP_MS)
+    assert_true(local_changes._settle_window_ms() > local_changes._selection_move_gap_ms)
     # Stillness longer than the old flat floor but shorter than the
     # cadence: the frame the next repeat would land on must not build.
-    local_changes._sel_moved_ms = monotonic_ms() - (_SETTLE_MS + 5)
+    local_changes._selection_moved_ms = monotonic_ms() - (_SETTLE_MS + 5)
     local_changes.paint(canvas, screen, registry)
     assert_equal(local_changes._right_key, String("f:0"))
     # Key released — the window elapses and the panels fill in.
-    local_changes._sel_moved_ms = monotonic_ms() - (local_changes._settle_window_ms() + 5)
+    local_changes._selection_moved_ms = monotonic_ms() - (local_changes._settle_window_ms() + 5)
     local_changes.paint(canvas, screen, registry)
     assert_equal(local_changes._right_key, String("f:2"))
     # A cadence slower than a burst isn't scrolling; it goes back to the
     # floor so stepping row by row stays immediate.
-    local_changes._sel_moved_ms = monotonic_ms() - (_BURST_GAP_MS + 50)
+    local_changes._selection_moved_ms = monotonic_ms() - (_BURST_GAP_MS + 50)
     _ = local_changes.handle_key(_key(KEY_UP), screen, registry)
-    assert_equal(local_changes._sel_move_gap_ms, 0)
+    assert_equal(local_changes._selection_move_gap_ms, 0)
     assert_equal(local_changes._settle_window_ms(), _SETTLE_MS)
     local_changes.release()
     registry.release()
@@ -5300,7 +5300,7 @@ def test_local_changes_wheel_scrolls_the_sidebar_view() raises:
     var screen = Rect(0, 0, 120, 40)
     var canvas = Canvas(screen.width(), screen.height())
     local_changes.paint(canvas, screen, registry)
-    var sel_before = local_changes.sel_file
+    var selection_before = local_changes.selected_file
     var focus_before = local_changes.focus
     # A point inside the Files pane body (the pane is the topmost of the
     # three, a couple of rows below the modal's title + subtitle).
@@ -5310,11 +5310,11 @@ def test_local_changes_wheel_scrolls_the_sidebar_view() raises:
         Event.mouse_event(over_files, MOUSE_WHEEL_DOWN), screen, registry,
     )
     assert_equal(local_changes.scroll_files, 3)
-    assert_equal(local_changes.sel_file, sel_before)
+    assert_equal(local_changes.selected_file, selection_before)
     assert_equal(local_changes.focus, focus_before)
     # The selection didn't move, so nothing asked the right side to
     # rebuild — that's what makes a fast spin free.
-    assert_equal(local_changes._sel_moved_ms, 0)
+    assert_equal(local_changes._selection_moved_ms, 0)
     # Clamped at both ends: a hard flick can't run off the list.
     for _ in range(200):
         _ = local_changes.handle_mouse(
@@ -5339,10 +5339,10 @@ def test_local_changes_wheel_scrolls_the_sidebar_view() raises:
         )
     assert_true(local_changes.scroll_files > 0)
     _ = local_changes.handle_key(_key(KEY_DOWN), screen, registry)
-    assert_equal(local_changes.sel_file, sel_before + 1)
+    assert_equal(local_changes.selected_file, selection_before + 1)
     # ``_nudge_files_scroll_up`` scrolls up *just* enough, so the newly
     # selected row lands on the pane's top line.
-    assert_equal(local_changes.scroll_files, local_changes._file_row_of(local_changes.sel_file))
+    assert_equal(local_changes.scroll_files, local_changes._file_row_of(local_changes.selected_file))
     local_changes.release()
     registry.release()
     _rm_rf(dir)
@@ -5601,7 +5601,7 @@ def test_branch_pane_o_opens_the_github_compare_page() raises:
         if local_changes.branches[branch_index].name == String("feature/thing"):
             target = branch_index
     assert_true(target >= 0)
-    local_changes.sel_branch = target
+    local_changes.selected_branch = target
     var screen = Rect(0, 0, 100, 30)
     var registry = GrammarRegistry()
     assert_true(
@@ -5628,7 +5628,7 @@ def test_branch_pane_o_refuses_main_and_a_non_github_remote() raises:
     var local_changes = _local_changes_with_branches()
     var screen = Rect(0, 0, 100, 30)
     var registry = GrammarRegistry()
-    local_changes.sel_branch = 0                       # main
+    local_changes.selected_branch = 0                       # main
     assert_true(local_changes.handle_key(_key(UInt32(ord("o"))), screen, registry))
     assert_equal(len(local_changes.consume_open_url().as_bytes()), 0)
     assert_equal(local_changes.overlay, _OVERLAY_STATUS)
@@ -5636,7 +5636,7 @@ def test_branch_pane_o_refuses_main_and_a_non_github_remote() raises:
     local_changes._close_overlay()
 
     # ``_not_a_repo()`` isn't a repo, so ``feature-x`` has no remote to resolve.
-    local_changes.sel_branch = 1                       # feature-x
+    local_changes.selected_branch = 1                       # feature-x
     assert_true(local_changes.handle_key(_key(UInt32(ord("o"))), screen, registry))
     assert_equal(len(local_changes.consume_open_url().as_bytes()), 0)
     assert_equal(local_changes.overlay, _OVERLAY_STATUS)
@@ -5665,7 +5665,7 @@ def test_local_changes_ctrl_p_pushes_to_a_picked_remote() raises:
     assert_equal(local_changes.overlay, _OVERLAY_REMOTE_PICK)
     assert_equal(len(local_changes._remotes), 4)
     # No upstream configured → a plain push would go to origin.
-    assert_equal(local_changes._remotes[local_changes._remote_sel], String("origin"))
+    assert_equal(local_changes._remotes[local_changes._remote_selection], String("origin"))
     # The picker lists every remote.
     var canvas = Canvas(screen.width(), screen.height())
     local_changes.paint(canvas, screen, registry)
@@ -5678,13 +5678,13 @@ def test_local_changes_ctrl_p_pushes_to_a_picked_remote() raises:
     # ``git remote`` lists alphabetically: fork, origin, upload, upstream.
     # Type-to-jump accumulates: "u" → upload, "ups" → upstream.
     _ = local_changes.handle_key(_key(UInt32(ord("u"))), screen, registry)
-    assert_equal(local_changes._remotes[local_changes._remote_sel], String("upload"))
+    assert_equal(local_changes._remotes[local_changes._remote_selection], String("upload"))
     _ = local_changes.handle_key(_key(UInt32(ord("p"))), screen, registry)
     _ = local_changes.handle_key(_key(UInt32(ord("s"))), screen, registry)
-    assert_equal(local_changes._remotes[local_changes._remote_sel], String("upstream"))
+    assert_equal(local_changes._remotes[local_changes._remote_selection], String("upstream"))
     # Arrows still move.
     _ = local_changes.handle_key(_key(KEY_UP), screen, registry)
-    assert_equal(local_changes._remotes[local_changes._remote_sel], String("upload"))
+    assert_equal(local_changes._remotes[local_changes._remote_selection], String("upload"))
     _ = local_changes.handle_key(_key(KEY_ENTER), screen, registry)
     assert_equal(local_changes.overlay, _OVERLAY_NONE)
     assert_equal(local_changes._git_op, _GITOP_PUSH)

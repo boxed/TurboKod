@@ -141,10 +141,10 @@ struct SelectionHistory(Movable):
         return out^
 
     def _patch_lines(self) -> List[String]:
-        var sel = self.list.selected
-        if sel < 0 or sel >= len(self.entries):
+        var selection = self.list.selected
+        if selection < 0 or selection >= len(self.entries):
             return List[String]()
-        return split_lines_no_trailing(self.entries[sel].patch)
+        return split_lines_no_trailing(self.entries[selection].patch)
 
     def _layout(self, screen: Rect, top_y: Int) -> _HistLayout:
         var x0 = screen.a.x

@@ -132,14 +132,14 @@ def main() raises:
     # The pointer has to sit over the files pane for the wheel to route
     # there; the pane starts a few rows down from the modal's top edge.
     var over_files = Point(6, 8)
-    var before_sel = desktop.local_changes.sel_file
+    var before_selection = desktop.local_changes.selected_file
     var before_scroll = desktop.local_changes.scroll_files
     _ = desktop.local_changes.handle_mouse(
         Event.mouse_event(over_files, MOUSE_WHEEL_DOWN),
         _SCREEN, desktop.grammar_registry,
     )
     print(
-        "one notch moves: sel ", before_sel, "->", desktop.local_changes.sel_file,
+        "one notch moves: sel ", before_selection, "->", desktop.local_changes.selected_file,
         "  scroll ", before_scroll, "->", desktop.local_changes.scroll_files,
         sep="",
     )

@@ -578,10 +578,10 @@ def find_hit(
 
 def paint_match_row(
     mut canvas: Canvas, container_bounds: Rect, painter: Painter,
-    y: Int, m: ProjectMatch, is_sel: Bool, query: String,
-    line_attr: Attr, sel_line: Attr,
-    hit_attr: Attr, sel_hit_attr: Attr,
-    path_attr: Attr, sel_path: Attr,
+    y: Int, m: ProjectMatch, is_selected: Bool, query: String,
+    line_attr: Attr, selected_line: Attr,
+    hit_attr: Attr, selected_hit_attr: Attr,
+    path_attr: Attr, selected_path: Attr,
     mut registry: GrammarRegistry,
     index: Int, hl_deadline: Int,
     mut row_hl_cache: List[List[Highlight]],
@@ -599,9 +599,9 @@ def paint_match_row(
     a non-empty ``mark`` is painted in the row's left-margin cell (the Find
     Results pane uses it for the multi-select tick). The Find Results pane
     is the one caller."""
-    var row_attr = sel_line if is_sel else line_attr
-    var row_path = sel_path if is_sel else path_attr
-    var row_hit_attr = sel_hit_attr if is_sel else hit_attr
+    var row_attr = selected_line if is_selected else line_attr
+    var row_path = selected_path if is_selected else path_attr
+    var row_hit_attr = selected_hit_attr if is_selected else hit_attr
     var inner_left = container_bounds.a.x + 1
     var inner_right = container_bounds.b.x - 1
     painter.fill(
@@ -659,7 +659,7 @@ def paint_match_row(
     # We tokenize just this one line, so a token that opened on a
     # prior line (e.g. a triple-quoted string) won't be recognized;
     # acceptable for a one-line preview.
-    if not is_sel and not force_plain and len(bytes) <= _ROW_HIGHLIGHT_CAP:
+    if not is_selected and not force_plain and len(bytes) <= _ROW_HIGHLIGHT_CAP:
         # Resolve this row's highlights, preferring the per-match
         # cache. The shared ``GrammarRegistry`` keeps compiled
         # grammars across the session, but tokenizing a single line

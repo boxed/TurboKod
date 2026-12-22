@@ -458,9 +458,9 @@ def _arrange(node: UINode, r: Rect, mut out: List[_Placed]):
         return
     if k == UI_TABS:
         out.append(_Placed(node.copy(), Rect(r.a.x, r.a.y, r.b.x, r.a.y + 1)))
-        var sel = node.number
-        if sel >= 0 and sel < len(node.children):
-            _arrange(node.children[sel], Rect(r.a.x, r.a.y + 2, r.b.x, r.b.y), out)
+        var selection = node.number
+        if selection >= 0 and selection < len(node.children):
+            _arrange(node.children[selection], Rect(r.a.x, r.a.y + 2, r.b.x, r.b.y), out)
         return
     if k == UI_DIALOG:
         _arrange(node.children[0], r, out)
@@ -897,16 +897,16 @@ struct GridForm(Movable):
             if j < 0 or j >= len(node.rows):
                 continue
             var y = r.a.y + (label_index - first)
-            var sel = not code and self._lists[li].is_selected(label_index)
+            var selection = not code and self._lists[li].is_selected(label_index)
             var row_attr = body_attr
-            if sel:
+            if selection:
                 row_attr = Attr(WHITE, BLUE) if focused else Attr(BLACK, GREEN)
             elif code and label_index == node.number:
                 row_attr = Attr(BLACK, CYAN)
                 painter.fill(canvas, Rect(r.a.x, y, r.b.x, y + 1), String(" "), row_attr)
                 _ = painter.put_text(canvas, Point(r.a.x + 1, y), labels[label_index - first], row_attr)
             ref cells = node.rows[j]
-            if not code and len(cells) > 1 and not sel:
+            if not code and len(cells) > 1 and not selection:
                 _ = painter.put_text(
                     canvas, Point(r.a.x + 1 + w0 + 2, y), cells[1],
                     Attr(DARK_GRAY, body_attr.bg),
@@ -927,11 +927,11 @@ struct GridForm(Movable):
                     continue
                 var attr = row_attr
                 if sp.fg >= UI_TONE:
-                    if not sel:
+                    if not selection:
                         attr = attr.with_fg(tone_color(sp.fg - UI_TONE))
                 elif sp.fg >= UI_RGB:
                     attr = attr.with_fg_rgb(UInt32(sp.fg & 0xFFFFFF))
-                elif sp.fg >= 0 and not sel:
+                elif sp.fg >= 0 and not selection:
                     attr = attr.with_fg(UInt8(sp.fg))
                 if sp.bg >= UI_RGB:
                     attr = attr.with_bg_rgb(UInt32(sp.bg & 0xFFFFFF))
@@ -1293,12 +1293,12 @@ struct GridForm(Movable):
                 if press:
                     self.focus_key = p.node.key
                 if self._lists[li].handle_mouse_press(event, body, len(p.node.rows)):
-                    var sel = self._lists[li].selected
-                    if sel != p.node.number:
-                        out.append(ui_set(p.node.key, String(sel)))
-                    if press and p.node.has(UI_CHECKABLE) and sel >= 0 \
+                    var selection = self._lists[li].selected
+                    if selection != p.node.number:
+                        out.append(ui_set(p.node.key, String(selection)))
+                    if press and p.node.has(UI_CHECKABLE) and selection >= 0 \
                             and event.pos.x < body.a.x + 5:
-                        out.append(ui_act(String("toggle:") + String(sel)))
+                        out.append(ui_act(String("toggle:") + String(selection)))
                     elif press and event.click_count >= 2 \
                             and len(p.node.value.as_bytes()) > 0:
                         out.append(ui_act(p.node.value))

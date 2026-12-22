@@ -695,9 +695,9 @@ def main() raises:
 def _clicked(vt: Vt, x: Int, y: Int) -> String:
     """``cursor_keys_to_click`` for a click at grid cell ``(x, y)``, the
     body at the screen's origin."""
-    var sel = GridSelection()
-    sel.set_frame(Canvas(vt.cols(), vt.rows()), Rect(0, 0, vt.cols(), vt.rows()), vt.cols(), vt.rows())
-    return cursor_keys_to_click(vt, sel, Point(x, y))
+    var selection = GridSelection()
+    selection.set_frame(Canvas(vt.cols(), vt.rows()), Rect(0, 0, vt.cols(), vt.rows()), vt.cols(), vt.rows())
+    return cursor_keys_to_click(vt, selection, Point(x, y))
 
 
 def test_option_click_walks_the_cursor_with_arrow_keys() raises:

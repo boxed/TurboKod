@@ -254,26 +254,26 @@ def test_pane_selection_maps_columns_across_multibyte_glyphs() raises:
     ``SelectableRow`` mapped byte to column as ``text_x + (b - byte_start)``,
     so every multi-byte glyph to the left of the pointer skewed the
     result by a column and a click could land mid-sequence."""
-    var sel = PaneTextSelect()
-    sel.begin_frame()
+    var selection = PaneTextSelect()
+    selection.begin_frame()
     # "aöbö" — bytes 0,1..2,3,4..5 ; columns 0,1,2,3.
-    sel.add_row(0, String("aöbö"), 5, 10, 0, 6, 40)
+    selection.add_row(0, String("aöbö"), 5, 10, 0, 6, 40)
     # Column 12 is the 'b' (third glyph), which starts at byte 3.
-    var p = sel.position_at(Point(12, 5))
+    var p = selection.position_at(Point(12, 5))
     assert_equal(p[0], 0)
     assert_equal(p[1], 3)
     # The right half of a multi-byte glyph resolves to its start, never
     # into the middle of the sequence.
-    assert_equal(sel.position_at(Point(11, 5))[1], 1)
+    assert_equal(selection.position_at(Point(11, 5))[1], 1)
     # Drag from the 'b' to the end selects "bö", not a byte-skewed span.
-    _ = sel.handle_mouse(
+    _ = selection.handle_mouse(
         Event.mouse_event(Point(12, 5), MOUSE_BUTTON_LEFT, True, False),
     )
-    _ = sel.handle_mouse(
+    _ = selection.handle_mouse(
         Event.mouse_event(Point(14, 5), MOUSE_BUTTON_LEFT, True, True),
     )
-    assert_true(sel.has_selection())
-    assert_equal(sel.text(), String("bö"))
+    assert_true(selection.has_selection())
+    assert_equal(selection.text(), String("bö"))
 
 
 def test_match_row_slides_a_long_line_to_show_the_hit() raises:

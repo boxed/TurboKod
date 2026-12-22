@@ -5130,10 +5130,10 @@ struct Editor(Copyable, Movable):
         wasn't actually part of the selection."""
         if not self.has_selection():
             return (self.selections[0].row, self.selections[0].row)
-        var sel = self.selection()
-        var start_row = sel[0]
-        var end_row = sel[2]
-        var end_col = sel[3]
+        var selection = self.selection()
+        var start_row = selection[0]
+        var end_row = selection[2]
+        var end_col = selection[3]
         if end_row > start_row and end_col == 0:
             end_row -= 1
         return (start_row, end_row)
@@ -6184,7 +6184,7 @@ struct Editor(Copyable, Movable):
         var kind_col_w = longest_kind + 2 if longest_kind > 0 else 0
         var rect = self._completion_popup_rect_at(view, anchor_x, anchor_y)
         var attr = Attr(BLACK, LIGHT_GRAY)
-        var sel_attr = Attr(BLACK, LIGHT_GREEN)
+        var selected_attr = Attr(BLACK, LIGHT_GREEN)
         # The right-edge kind column gets its own background so the
         # kind name doesn't visually merge with the label text. It
         # stays the same color across all rows (including the
@@ -6219,14 +6219,14 @@ struct Editor(Copyable, Movable):
             var ty = rect.a.y + r
             var item = self.completion_items[index].copy()
             var is_hl = (index == self.completion_selected)
-            var row_attr = sel_attr if is_hl else attr
+            var row_attr = selected_attr if is_hl else attr
             if is_hl:
                 # Selection spans the left pad, label area, and the
                 # pad-before-kind cell. When there's no kind column we
                 # extend to the right pad so the whole row is green.
-                var sel_right = kind_col_left if kind_col_w > 0 else rect.b.x
+                var selection_right = kind_col_left if kind_col_w > 0 else rect.b.x
                 pop_painter.fill(
-                    canvas, Rect(rect.a.x, ty, sel_right, ty + 1),
+                    canvas, Rect(rect.a.x, ty, selection_right, ty + 1),
                     String(" "), row_attr,
                 )
             if kind_col_w > 0:
@@ -7117,8 +7117,8 @@ struct Editor(Copyable, Movable):
 
     def _paint_phantom_rows(
         self, mut canvas: Canvas, view: Rect, layout: List[VisualLine],
-        sel_active: Bool, sel_s_line: Int, sel_e_line: Int, sel_eol: Bool,
-        sel_attr: Attr,
+        selection_active: Bool, selection_s_line: Int, selection_e_line: Int, selection_eol: Bool,
+        selected_attr: Attr,
     ):
         """Fill the inline-diff *removed* (phantom) rows. Real rows are
         painted by the normal pass (which skips ``line_index < 0``); these have
@@ -7127,8 +7127,8 @@ struct Editor(Copyable, Movable):
         ``byte_start`` on a phantom ``VisualLine`` carries its index into
         ``diff_phantom_text`` / ``diff_phantom_hl``.
 
-        When ``sel_active``, a phantom row that falls inside the primary
-        selection is recolored with ``sel_attr`` so it reads as selected —
+        When ``selection_active``, a phantom row that falls inside the primary
+        selection is recolored with ``selected_attr`` so it reads as selected —
         the same rows ``_diff_selection_text`` splices into the copy. A
         phantom block ``diff_phantom_buckets[a]`` renders just before row
         ``a``; the anchoring row is the first real row at or below it in the
@@ -7216,19 +7216,19 @@ struct Editor(Copyable, Movable):
             # selection, recolor it like a selected line (same rule as
             # ``_diff_selection_text``). A trailing marker cell shows the
             # removed line's newline is part of the selection too.
-            if sel_active:
+            if selection_active:
                 var anchor = self.buffer.line_count()
                 for sr2 in range(screen_row + 1, len(layout)):
                     if layout[sr2].line_index >= 0:
                         anchor = layout[sr2].line_index
                         break
-                var in_sel: Bool
+                var in_selection: Bool
                 if anchor < self.buffer.line_count():
-                    in_sel = sel_s_line < anchor and anchor <= sel_e_line
+                    in_selection = selection_s_line < anchor and anchor <= selection_e_line
                 else:
-                    in_sel = sel_eol \
-                        and sel_e_line == self.buffer.line_count() - 1
-                if in_sel:
+                    in_selection = selection_eol \
+                        and selection_e_line == self.buffer.line_count() - 1
+                if in_selection:
                     var tcells = text_cells(text)
                     var cc = 0
                     while cc <= tcells:
@@ -7236,10 +7236,10 @@ struct Editor(Copyable, Movable):
                         if sx >= content_right:
                             break
                         if cc < tcells:
-                            painter.set_attr(canvas, sx, y, sel_attr)
+                            painter.set_attr(canvas, sx, y, selected_attr)
                         else:
                             painter.set(
-                                canvas, sx, y, Cell(String(" "), sel_attr, 1),
+                                canvas, sx, y, Cell(String(" "), selected_attr, 1),
                             )
                         cc += 1
 
@@ -7262,7 +7262,7 @@ struct Editor(Copyable, Movable):
         # the exec-line marker in the gutter, dirty-buffer asterisk,
         # selection inversion below).
         var attr = Attr(SYN_IDENT, EDITOR_BG)
-        var sel_attr = Attr(SYN_IDENT, CYAN)
+        var selected_attr = Attr(SYN_IDENT, CYAN)
         # Single Painter for the entire editor view. Every gutter,
         # text, caret, and overlay write below routes through it so an
         # over-long highlight or a stray cell write at the right edge
@@ -7560,14 +7560,14 @@ struct Editor(Copyable, Movable):
         var match_active = False
         var match_needle = String("")
         var match_needle_n = 0
-        var match_sel_row = 0
-        var match_sel_byte = 0
+        var match_selection_row = 0
+        var match_selection_byte = 0
         var match_attr = Attr(LIGHT_GREEN, MAGENTA)
         if self.has_selection() and not self.has_extra_carets():
-            var sel_norm = self.selection()
-            if sel_norm[0] == sel_norm[2] and sel_norm[3] > sel_norm[1]:
+            var selection_norm = self.selection()
+            if selection_norm[0] == selection_norm[2] and selection_norm[3] > selection_norm[1]:
                 var cand = byte_slice(
-                    self.buffer.line(sel_norm[0]), sel_norm[1], sel_norm[3],
+                    self.buffer.line(selection_norm[0]), selection_norm[1], selection_norm[3],
                 )
                 var cand_bytes = cand.as_bytes()
                 var cand_n = len(cand_bytes)
@@ -7581,8 +7581,8 @@ struct Editor(Copyable, Movable):
                     match_active = True
                     match_needle = cand
                     match_needle_n = cand_n
-                    match_sel_row = sel_norm[0]
-                    match_sel_byte = sel_norm[1]
+                    match_selection_row = selection_norm[0]
+                    match_selection_byte = selection_norm[1]
         # Loop-invariant (a chain of getenv lookups); evaluate once.
         var diagnostic_extended = terminal_supports_extended_underline()
         for screen_row in range(len(layout)):
@@ -7751,8 +7751,8 @@ struct Editor(Copyable, Movable):
                             matched = False
                             break
                     if matched:
-                        if not (buf_row == match_sel_row \
-                                and ii == match_sel_byte):
+                        if not (buf_row == match_selection_row \
+                                and ii == match_selection_byte):
                             _paint_attr_span(
                                 canvas, painter, seg_x0, content_right, sy_hl,
                                 _span_cells(
@@ -7860,13 +7860,13 @@ struct Editor(Copyable, Movable):
             var c = all_carets_paint[ci]
             if c.row == c.anchor_row and c.col == c.anchor_col:
                 continue
-            var caret_sel = Selection(
+            var caret_selection = Selection(
                 True, False,
                 c.anchor_row, c.anchor_col, c.row, c.col,
             )
             paint_selection_overlay(
                 canvas, text_view, self.buffer.lines, layout,
-                0, len(layout), caret_sel, sel_attr,
+                0, len(layout), caret_selection, selected_attr,
                 extend_past_eol=True,
             )
         # Whole-line copy flash: a brief green overlay on the line that
@@ -7884,14 +7884,14 @@ struct Editor(Copyable, Movable):
                 var flash_line_n = len(
                     self.buffer.lines[self._copy_flash_line].as_bytes()
                 )
-                var flash_sel = Selection(
+                var flash_selection = Selection(
                     True, False,
                     self._copy_flash_line, 0,
                     self._copy_flash_line, flash_line_n,
                 )
                 paint_selection_overlay(
                     canvas, text_view, self.buffer.lines, layout,
-                    0, len(layout), flash_sel, Attr(BLACK, LIGHT_GREEN),
+                    0, len(layout), flash_selection, Attr(BLACK, LIGHT_GREEN),
                     extend_past_eol=False,
                 )
         # Bracket-match overlay: when the primary caret sits on / right
@@ -8071,17 +8071,17 @@ struct Editor(Copyable, Movable):
         if self.diff_active:
             # Primary-selection bounds drive the phantom-row selection wash
             # (the copy uses ``selections[0]`` too — keep them in lockstep).
-            var ph_sel_on = self.has_selection()
+            var ph_selection_on = self.has_selection()
             var ph_s = 0
             var ph_e = 0
             var ph_eol = False
-            if ph_sel_on:
+            if ph_selection_on:
                 var ph_norm = self.selection()
                 ph_s = ph_norm[0]
                 ph_e = ph_norm[2]
                 ph_eol = ph_norm[3] >= len(self.buffer.line(ph_e).as_bytes())
             self._paint_phantom_rows(
-                canvas, view, layout, ph_sel_on, ph_s, ph_e, ph_eol, sel_attr,
+                canvas, view, layout, ph_selection_on, ph_s, ph_e, ph_eol, selected_attr,
             )
         # Editor-body overlay popups (minimap tooltip / LSP hover /
         # completion). Skipped under ``_suppress_overlays`` — the host's
@@ -8240,10 +8240,10 @@ struct Editor(Copyable, Movable):
             var n_text = len(text.as_bytes())
             var actual_current = c.col + column_shift
             var actual_anc = c.anchor_col + column_shift
-            var has_sel = c.col != c.anchor_col
+            var has_selection = c.col != c.anchor_col
             var actual_sc: Int
             var actual_ec: Int
-            if has_sel:
+            if has_selection:
                 if actual_current < actual_anc:
                     actual_sc = actual_current
                     actual_ec = actual_anc
@@ -8520,11 +8520,11 @@ struct Editor(Copyable, Movable):
         # the user can always re-add carets after rewinding via Cmd+Down.
         self.clear_extra_carets()
         var before = self.primary_caret()
-        var sel = self.selection()
-        var start_row = sel[0]
-        var start_col = sel[1]
-        var end_row = sel[2]
-        var end_col = sel[3]
+        var selection = self.selection()
+        var start_row = selection[0]
+        var start_col = selection[1]
+        var end_row = selection[2]
+        var end_col = selection[3]
         var nxt = self._smart_compute_expansion(start_row, start_col, end_row, end_col)
         if nxt[0] == start_row and nxt[1] == start_col and nxt[2] == end_row and nxt[3] == end_col:
             return
@@ -9933,8 +9933,8 @@ struct Editor(Copyable, Movable):
         """
         if len(needle.as_bytes()) == 0:
             return False
-        var sel = self.selection_text()
-        return self._search_cache.get(needle, opts).matches_whole(sel)
+        var selection = self.selection_text()
+        return self._search_cache.get(needle, opts).matches_whole(selection)
 
     def find_next(
         mut self, needle: String,
@@ -9993,9 +9993,9 @@ struct Editor(Copyable, Movable):
         # Start: the leftmost end of the current selection / cursor. We
         # subtract one byte so a repeated press steps to the *previous*
         # match instead of re-finding the one already selected.
-        var sel = self.selection()
-        var start_row = sel[0]
-        var start_col = sel[1] - 1
+        var selection = self.selection()
+        var start_row = selection[0]
+        var start_col = selection[1] - 1
         # First pass walks rows from start_row down to 0 inclusive;
         # second pass wraps and walks from the last row back up to
         # start_row + 1 (so the start row's earlier columns get a
@@ -10135,9 +10135,9 @@ struct Editor(Copyable, Movable):
         if not self.has_selection():
             return
         self._push_undo()
-        var sel = self.selection()
-        var start_row = sel[0]; var start_col = sel[1]
-        var end_row = sel[2]; var end_col = sel[3]
+        var selection = self.selection()
+        var start_row = selection[0]; var start_col = selection[1]
+        var end_row = selection[2]; var end_col = selection[3]
         for r in range(start_row, end_row + 1):
             var line = self.buffer.line(r)
             var bytes = line.as_bytes()
@@ -10714,9 +10714,9 @@ struct Editor(Copyable, Movable):
         _ = self.buffer.replace_range(start_row, start_col, end_row, end_col, String(""))
 
     def _delete_selection(mut self):
-        var sel = self.selection()
-        self._delete_range(sel[0], sel[1], sel[2], sel[3])
-        self.move_to(sel[0], sel[1], False)
+        var selection = self.selection()
+        self._delete_range(selection[0], selection[1], selection[2], selection[3])
+        self.move_to(selection[0], selection[1], False)
 
     # --- cursor movement primitives ---------------------------------------
 

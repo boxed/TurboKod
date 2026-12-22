@@ -286,9 +286,9 @@ struct ColorPickerDialog(Movable):
         var content_x = rect.a.x + 3
         var clip = rect.b.x - 1
         # Color-space selector row.
-        var sel_attr = attr
+        var selected_attr = attr
         if self.focus == 0:
-            sel_attr = Attr(WHITE, BLUE)
+            selected_attr = Attr(WHITE, BLUE)
         var space_y = rect.a.y + 2
         _ = canvas.put_text(
             Point(content_x, space_y), String("Color space:  "), attr, clip,
@@ -297,7 +297,7 @@ struct ColorPickerDialog(Movable):
         var arrows = self._mode_arrows_x(rect)
         _ = canvas.put_text(Point(arrows[0], space_y), String("‹ "), attr, clip)
         _ = canvas.put_text(
-            Point(arrows[0] + 2, space_y), lbl, sel_attr, clip,
+            Point(arrows[0] + 2, space_y), lbl, selected_attr, clip,
         )
         _ = canvas.put_text(
             Point(arrows[0] + 2 + display_columns(lbl) + 1, space_y),

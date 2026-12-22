@@ -449,9 +449,9 @@ def test_text_view_selection_extracts_text() raises:
     lines.append(String("second line"))
     lines.append(String("third"))
     # Whole-buffer selection.
-    var sel = Selection(True, False, 0, 0, 2, 5)
+    var selection = Selection(True, False, 0, 0, 2, 5)
     assert_equal(
-        sel.extracted_text(lines),
+        selection.extracted_text(lines),
         String("hello world\nsecond line\nthird"),
     )
     # Mid-line selection on a single row.

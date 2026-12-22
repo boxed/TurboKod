@@ -135,7 +135,7 @@ struct TerminalPane(Copyable, Movable):
     so the child sees a SIGWINCH)."""
 
     # --- selection state (grid coordinates) ----------------------------
-    var sel: GridSelection
+    var selection: GridSelection
     """Mouse selection over the ``vt`` grid (cell / word / line drag),
     plus the last-painted body rect for screen→grid mapping. The shared
     ``GridSelection`` machinery is reused by the test pane."""
@@ -263,7 +263,7 @@ struct TerminalPane(Copyable, Movable):
         # first paint resizes to the actual body dimensions and
         # children get a SIGWINCH.
         self.vt = Vt(80, 24)
-        self.sel = GridSelection()
+        self.selection = GridSelection()
         self.scroll_bar = ScrollBarArea()
         self.cwd = String("")
         self.startup_command = String("")
@@ -531,11 +531,11 @@ struct TerminalPane(Copyable, Movable):
     def _drag_scroll(mut self):
         """Scroll under a selection drag held past the top or bottom
         edge, a step a tick, so the selection can outgrow the view."""
-        var rows = self.sel.edge_scroll(monotonic_ms())
+        var rows = self.selection.edge_scroll(monotonic_ms())
         if rows == 0:
             return
         self.scroll_view_by(rows)
-        self.sel.redrag(self._view())
+        self.selection.redrag(self._view())
 
     def clear(mut self):
         """Wipe the visible grid. Doesn't kill the shell — equivalent
@@ -846,7 +846,7 @@ struct TerminalPane(Copyable, Movable):
             self.focused, self.dock, String("T"),
         )
         if body.is_empty():
-            self.sel._last_body = Rect.empty()
+            self.selection._last_body = Rect.empty()
             return
         # Sync the emulator's grid size to the body. Anything other
         # than a no-op here ALSO needs to push the new winsize to the
@@ -862,13 +862,13 @@ struct TerminalPane(Copyable, Movable):
         var bw = dims[0]
         var bh = dims[1]
         if bw <= 0 or bh <= 0:
-            self.sel._last_body = Rect.empty()
+            self.selection._last_body = Rect.empty()
             return
         if bw != self.vt.cols() or bh != self.vt.rows():
             self.vt.resize(bw, bh)
             if self.pty.alive:
                 _ = self.pty.set_winsize(bw, bh)
-        self.sel.set_frame(canvas, body, bw, bh)
+        self.selection.set_frame(canvas, body, bw, bh)
         if self._showing_results():
             # The results take the whole body, scroll-bar column included:
             # they bring their own bar.
@@ -885,7 +885,7 @@ struct TerminalPane(Copyable, Movable):
         # pane via ``paint_grid``.
         var v = self._view()
         var grid = new_grid(bw, bh, bg)
-        paint_grid(grid, v, self.sel, self.focused)
+        paint_grid(grid, v, self.selection, self.focused)
         self._last_links = List[OutputLink]()
         if self.is_run():
             self._paint_links(grid, v)
@@ -899,7 +899,7 @@ struct TerminalPane(Copyable, Movable):
         """Underline a run's traceback / ``path:N`` / URL spans in the
         grid and record them for clicks, as the test pane does — a test
         run or a server's traceback jumps to the source."""
-        paint_grid_links(grid, v, self.sel._last_body.a, self._last_links)
+        paint_grid_links(grid, v, self.selection._last_body.a, self._last_links)
 
     def pointer_shape(self, pos: Point) -> String:
         """The results view's resize cursor over (or while dragging) its
@@ -913,17 +913,17 @@ struct TerminalPane(Copyable, Movable):
     def has_selection(self) -> Bool:
         if self._showing_results():
             return self.results.has_selection()
-        return self.sel.has_selection()
+        return self.selection.has_selection()
 
     def selected_text(self) -> String:
         if self._showing_results():
             return self.results.selected_text()
-        return self.sel.selected_text(self._view())
+        return self.selection.selected_text(self._view())
 
     def copy_selection_to_clipboard(self) -> Bool:
         if self._showing_results():
             return self.results.copy_selection_to_clipboard()
-        return self.sel.copy_to_clipboard(self._view())
+        return self.selection.copy_to_clipboard(self._view())
 
     # --- mouse ---------------------------------------------------------
 
@@ -962,11 +962,11 @@ struct TerminalPane(Copyable, Movable):
         # From here on positions are the grid's (``grid_event``); the
         # panel test below still uses the screen's.
         var screen_pos = event.pos
-        event = self.sel.grid_event(event)
+        event = self.selection.grid_event(event)
         # In-flight drag selection keeps consuming events even past
         # the body edge so the user can drag-select fast without the
         # selection cutting off when they overshoot.
-        if self.sel.continue_drag(self._view(), event):
+        if self.selection.continue_drag(self._view(), event):
             return True
         if not panel.contains(screen_pos):
             if is_click_press(event):
@@ -982,12 +982,12 @@ struct TerminalPane(Copyable, Movable):
             self.focused = True
             # A selection drag in flight is ours, so the wheel scrolls
             # under it and the selection grows past the view.
-            if (event.mods & MOD_SHIFT) == 0 and not self.sel.sel_dragging \
+            if (event.mods & MOD_SHIFT) == 0 and not self.selection.selection_dragging \
                     and self._child_tracks_mouse():
                 self._forward_mouse_to_pty(event, MOUSE_PRESS)
                 return True
             self.scroll_view_by(wheel_rows(event))
-            self.sel.redrag(self._view())
+            self.selection.redrag(self._view())
             return True
         # Press / release / motion. With tracking on and Shift not
         # held, route the event to the child instead of selection —
@@ -1005,9 +1005,9 @@ struct TerminalPane(Copyable, Movable):
                 return True
             # Option-click moves the cursor there, as in Terminal.app.
             if event.mods == MOD_ALT:
-                var keys = cursor_keys_to_click(self.vt, self.sel, event.pos)
+                var keys = cursor_keys_to_click(self.vt, self.selection, event.pos)
                 if len(keys.as_bytes()) > 0:
-                    self.sel.clear()
+                    self.selection.clear()
                     self.pty.write_all(keys)
                 return True
             # A run's traceback link opens its file (a URL the browser)
@@ -1017,7 +1017,7 @@ struct TerminalPane(Copyable, Movable):
             # Shift+click extends the selection to here — except in a
             # program that takes the mouse, where Shift is what makes the
             # click ours in the first place.
-            self.sel.click(self._view(), event, shift_held and not tracked)
+            self.selection.click(self._view(), event, shift_held and not tracked)
             return True
         if routes_to_child:
             # Release / motion / non-left presses. The encoder drops what
@@ -1036,7 +1036,7 @@ struct TerminalPane(Copyable, Movable):
         (``GridSelection.grid_event``; ``action`` a ``MOUSE_*``) via the
         shared view and write it to the pty master.
         No-op outside the body or when the child asked for no report."""
-        var encoded = self.sel.encode_mouse_forward(self.vt, event, action)
+        var encoded = self.selection.encode_mouse_forward(self.vt, event, action)
         if len(encoded.as_bytes()) > 0:
             self.pty.write_all(encoded)
 
@@ -1073,7 +1073,7 @@ struct TerminalPane(Copyable, Movable):
             var page = self.vt.rows() - 2
             self.scroll_view_by(page if event.key == KEY_PAGEUP else -page)
             return True
-        return forward_key_to_pty(self.pty, self.vt, self.sel, event)
+        return forward_key_to_pty(self.pty, self.vt, self.selection, event)
 
 
 comptime _CLAUDE_CLASSIC_ENV = "CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN"

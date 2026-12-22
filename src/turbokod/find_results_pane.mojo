@@ -350,9 +350,9 @@ struct FindResultsPane(Movable, UIDialog):
         if len(self.query.as_bytes()) > 0:
             title = String("Find: ") + self.query
         var info = String(" (") + String(len(self.matches)) + String(" hits")
-        var sel_n = self._marked_count()
-        if sel_n > 0:
-            info += String(", ") + String(sel_n) + String(" selected")
+        var selection_n = self._marked_count()
+        if selection_n > 0:
+            info += String(", ") + String(selection_n) + String(" selected")
         info += String(")")
         return title + info
 
@@ -368,11 +368,11 @@ struct FindResultsPane(Movable, UIDialog):
         # standard tool-pane chrome painted by ``paint_dock_chrome``).
         var bg          = Attr(YELLOW, EDITOR_BG)
         var line_attr   = Attr(YELLOW, EDITOR_BG)
-        var sel_line    = Attr(BLACK,  YELLOW)
+        var selected_line    = Attr(BLACK,  YELLOW)
         var mark_line   = Attr(BLACK,  CYAN)
         var hit_attr     = Attr(WHITE,  RED)
         var path_attr   = Attr(EDITOR_FG, EDITOR_BG)
-        var sel_path    = Attr(BLACK,  YELLOW)
+        var selected_path    = Attr(BLACK,  YELLOW)
         var mark_path   = Attr(BLACK,  CYAN)
         var dim         = Attr(EDITOR_FG, EDITOR_BG)
         var painter = Painter(panel)
@@ -427,7 +427,7 @@ struct FindResultsPane(Movable, UIDialog):
             if index >= len(self.matches):
                 break
             var m = self.matches[index]
-            var is_sel = index == self.selected
+            var is_selected = index == self.selected
             var is_marked = index < len(self.marked) and self.marked[index]
             # Cursor row → yellow (no overlay). Marked-but-not-cursor →
             # cyan tint + ✓, overlay forced off so the tint stays clean.
@@ -435,14 +435,14 @@ struct FindResultsPane(Movable, UIDialog):
             var row_line = line_attr
             var row_path = path_attr
             var force_plain = False
-            if not is_sel and is_marked:
+            if not is_selected and is_marked:
                 row_line = mark_line
                 row_path = mark_path
                 force_plain = True
             var mark = String("✓") if is_marked else String("")
             var geom = paint_match_row(
-                canvas, panel, painter, body.a.y + visible_row, m, is_sel, self.query,
-                row_line, sel_line, hit_attr, hit_attr, row_path, sel_path,
+                canvas, panel, painter, body.a.y + visible_row, m, is_selected, self.query,
+                row_line, selected_line, hit_attr, hit_attr, row_path, selected_path,
                 registry, index, hl_deadline,
                 self._row_hl_cache, self._row_hl_cached,
                 mark, force_plain, self.whole_word,

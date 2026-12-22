@@ -871,7 +871,7 @@ def test_test_pane_scrollback_has_a_scroll_bar() raises:
     var canvas = Canvas(60, 30)
     pane.paint(canvas, panel)
     var cols = pane.vt.cols()
-    assert_equal(cols, pane.sel._last_body.width())
+    assert_equal(cols, pane.selection._last_body.width())
     assert_false(pane.scroll_bar.bar.metrics().present)
     for number in range(200):
         pane.vt.feed_string(String("line ") + String(number) + String("\r\n"))
@@ -880,7 +880,7 @@ def test_test_pane_scrollback_has_a_scroll_bar() raises:
     assert_true(pane.scroll_bar.bar.metrics().present)
     # The bar sits right of the grid.
     var bx = pane.scroll_bar.bar.x
-    assert_true(bx >= pane.sel._last_body.b.x)
+    assert_true(bx >= pane.selection._last_body.b.x)
     # Its up arrow scrolls one row into history.
     var top = pane.scroll_bar.bar.top
     _ = pane.handle_mouse(

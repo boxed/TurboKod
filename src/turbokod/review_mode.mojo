@@ -973,12 +973,12 @@ struct ReviewMode(Movable):
                 break
             if self.picker_pushed[index]:
                 continue
-            var sel = self.picker_list.is_selected(index)
-            var bg = list_row_attr(sel, True, body_attr).bg
+            var selection = self.picker_list.is_selected(index)
+            var bg = list_row_attr(selection, True, body_attr).bg
             _ = painter.put_text(
                 canvas, Point(rect.a.x, rect.a.y + r),
                 String("↑") + self.picker_ref[index],
-                Attr(LIGHT_RED if sel else RED, bg),
+                Attr(LIGHT_RED if selection else RED, bg),
             )
 
     def _paint_toolbar(mut self, mut canvas: Canvas, screen: Rect):

@@ -225,14 +225,14 @@ def test_a_terminal_pane_lays_out_its_grid_in_the_terminal_fonts_cells() raises:
     var event = Event.mouse_event(at, MOUSE_BUTTON_LEFT, True, False, 0, 1)
     event.fine = Point(at.x * 1000 + 700, at.y * 1000 + 200)
     assert_true(pane.handle_mouse(event, panel))
-    assert_equal(pane.sel.sel_anchor_c, 3)
-    var ge = pane.sel.grid_event(event)
+    assert_equal(pane.selection.selection_anchor_c, 3)
+    var ge = pane.selection.grid_event(event)
     assert_equal(ge.pos.x, g.rect.a.x + 3)
     assert_equal(ge.pos.y, g.rect.a.y + 2)
     # A pos rewritten without its fine position maps from the cell's middle.
     var moved = event
     moved.pos = Point(at.x + 1, at.y)
-    assert_equal(pane.sel.grid_event(moved).pos.x, g.rect.a.x + 5)
+    assert_equal(pane.selection.grid_event(moved).pos.x, g.rect.a.x + 5)
 
 
 def test_a_grid_frame_paints_and_maps_in_its_own_coordinates() raises:

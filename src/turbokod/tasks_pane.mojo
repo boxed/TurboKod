@@ -147,9 +147,9 @@ struct TasksPane(Movable, UIDialog):
         moving it to the current one, the first time and whenever the
         current task changes (a switch in place)."""
         var keep = String("")
-        var sel = self._selected
-        if 0 <= sel and sel < len(self.rows):
-            keep = self.rows[sel].path
+        var selection = self._selected
+        if 0 <= selection and selection < len(self.rows):
+            keep = self.rows[selection].path
         var was_current = _current_path(self.rows)
         self.rows = rows^
         var follow = _current_path(self.rows) != was_current
@@ -184,17 +184,17 @@ struct TasksPane(Movable, UIDialog):
         return self._selected
 
     def selected_row(self) -> Optional[TaskRow]:
-        var sel = self._selected
-        if 0 <= sel and sel < len(self.rows):
-            return self.rows[sel].copy()
+        var selection = self._selected
+        if 0 <= selection and selection < len(self.rows):
+            return self.rows[selection].copy()
         return None
 
     # --- what the user asked for ---------------------------------------
 
     def request_remove_selected(mut self):
-        var sel = self._selected
-        if 0 <= sel and sel < len(self.rows):
-            self._remove = self.rows[sel].path
+        var selection = self._selected
+        if 0 <= selection and selection < len(self.rows):
+            self._remove = self.rows[selection].path
 
     def take_switch(mut self) -> String:
         var p = self._switch

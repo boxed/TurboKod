@@ -66,14 +66,14 @@ struct GridSelection(Copyable, Movable):
     or bottom edge (``edge_scroll``, stepped by the pane's tick), or
     click, scroll, and Shift+click where it should end (``click`` with
     ``extend``)."""
-    var sel_active: Bool
+    var selection_active: Bool
     """True when a finished selection is on screen."""
-    var sel_dragging: Bool
+    var selection_dragging: Bool
     """True between LMB-press and LMB-release while extending by drag."""
-    var sel_anchor_r: Int
-    var sel_anchor_c: Int
-    var sel_focus_r: Int
-    var sel_focus_c: Int
+    var selection_anchor_r: Int
+    var selection_anchor_c: Int
+    var selection_focus_r: Int
+    var selection_focus_c: Int
     var _drag_word: Bool
     """True while a double-click drag is in flight: the moving end snaps
     to whole-word boundaries, anchored on the double-clicked word."""
@@ -107,12 +107,12 @@ struct GridSelection(Copyable, Movable):
     (``Canvas.scale_of``), for ``grid_event``."""
 
     def __init__(out self):
-        self.sel_active = False
-        self.sel_dragging = False
-        self.sel_anchor_r = 0
-        self.sel_anchor_c = 0
-        self.sel_focus_r = 0
-        self.sel_focus_c = 0
+        self.selection_active = False
+        self.selection_dragging = False
+        self.selection_anchor_r = 0
+        self.selection_anchor_c = 0
+        self.selection_focus_r = 0
+        self.selection_focus_c = 0
         self._drag_word = False
         self._drag_line = False
         self._dc_anchor_r = 0
@@ -159,15 +159,15 @@ struct GridSelection(Copyable, Movable):
     # --- query ---------------------------------------------------------
 
     def has_selection(self) -> Bool:
-        return self.sel_active
+        return self.selection_active
 
     def cell_in_selection(self, r: Int, c: Int) -> Bool:
-        if not (self.sel_active or self.sel_dragging):
+        if not (self.selection_active or self.selection_dragging):
             return False
-        var sr0 = self.sel_anchor_r
-        var sc0 = self.sel_anchor_c
-        var sr1 = self.sel_focus_r
-        var sc1 = self.sel_focus_c
+        var sr0 = self.selection_anchor_r
+        var sc0 = self.selection_anchor_c
+        var sr1 = self.selection_focus_r
+        var sc1 = self.selection_focus_c
         # Order so (sr0, sc0) is the top-left in reading order.
         if sr1 < sr0 or (sr1 == sr0 and sc1 < sc0):
             var tmpr = sr0; sr0 = sr1; sr1 = tmpr
@@ -183,8 +183,8 @@ struct GridSelection(Copyable, Movable):
         return True
 
     def clear(mut self):
-        self.sel_active = False
-        self.sel_dragging = False
+        self.selection_active = False
+        self.selection_dragging = False
         self._drag_word = False
         self._drag_line = False
         self._anchored = False
@@ -193,28 +193,28 @@ struct GridSelection(Copyable, Movable):
         """Move everything held ``delta`` rows down: the same text has
         other absolute rows in another emulator (a tmux pane's captured
         history against its live screen)."""
-        self.sel_anchor_r += delta
-        self.sel_focus_r += delta
+        self.selection_anchor_r += delta
+        self.selection_focus_r += delta
         self._dc_anchor_r += delta
         self._tc_anchor_r += delta
 
     def reaches_above(self, row: Int) -> Bool:
         """Whether the selection — or, with none, the anchor a Shift+click
         would extend from — has a row above absolute row ``row``."""
-        if self.sel_active or self.sel_dragging:
-            return min(self.sel_anchor_r, self.sel_focus_r) < row
-        return self._anchored and self.sel_anchor_r < row
+        if self.selection_active or self.selection_dragging:
+            return min(self.selection_anchor_r, self.selection_focus_r) < row
+        return self._anchored and self.selection_anchor_r < row
 
     def shown_from(self, row: Int) -> Bool:
         """Whether a finished selection covers absolute row ``row`` or
         rows below it."""
-        return self.sel_active \
-            and max(self.sel_anchor_r, self.sel_focus_r) >= row
+        return self.selection_active \
+            and max(self.selection_anchor_r, self.selection_focus_r) >= row
 
     # --- copy ----------------------------------------------------------
 
     def selected_text(self, vt: Vt) -> String:
-        if not self.sel_active:
+        if not self.selection_active:
             return String("")
         return self._extract_selection(vt)
 
@@ -226,10 +226,10 @@ struct GridSelection(Copyable, Movable):
         return True
 
     def _extract_selection(self, vt: Vt) -> String:
-        var sr0 = self.sel_anchor_r
-        var sc0 = self.sel_anchor_c
-        var sr1 = self.sel_focus_r
-        var sc1 = self.sel_focus_c
+        var sr0 = self.selection_anchor_r
+        var sc0 = self.selection_anchor_c
+        var sr1 = self.selection_focus_r
+        var sc1 = self.selection_focus_c
         if sr1 < sr0 or (sr1 == sr0 and sc1 < sc0):
             var tmpr = sr0; sr0 = sr1; sr1 = tmpr
             var tmpc = sc0; sc0 = sc1; sc1 = tmpc
@@ -288,7 +288,7 @@ struct GridSelection(Copyable, Movable):
         """Feed an in-flight drag selection: a left release ends it, motion
         extends it. Runs before the pane's body hit-test so a fast drag
         that overshoots the edge keeps selecting. True when consumed."""
-        if not self.sel_dragging:
+        if not self.selection_dragging:
             return False
         if event.button == MOUSE_BUTTON_LEFT and not event.pressed:
             self.end_drag(vt, event.pos)
@@ -313,7 +313,7 @@ struct GridSelection(Copyable, Movable):
         elif event.click_count == 2:
             self.select_word_at(vt, event.pos)
         elif extend and self._anchored:
-            self.sel_dragging = True
+            self.selection_dragging = True
             self._drag_word = False
             self._drag_line = False
             self.extend_drag(vt, event.pos)
@@ -323,7 +323,7 @@ struct GridSelection(Copyable, Movable):
     def redrag(mut self, vt: Vt):
         """The view scrolled under a drag in flight: the moving end is
         whatever is under the (still) pointer now."""
-        if self.sel_dragging:
+        if self.selection_dragging:
             var pos = self._drag_pos
             self.extend_drag(vt, pos)
 
@@ -332,7 +332,7 @@ struct GridSelection(Copyable, Movable):
         (positive) while the pointer is above the body, toward the live
         tail below it, more the further out it is. 0 with no such drag,
         and between steps. The pane scrolls by it and calls ``redrag``."""
-        if not self.sel_dragging or self._last_body.is_empty():
+        if not self.selection_dragging or self._last_body.is_empty():
             return 0
         var rows = 0
         if self._drag_pos.y < self._last_body.a.y:
@@ -346,14 +346,14 @@ struct GridSelection(Copyable, Movable):
 
     def begin_drag(mut self, vt: Vt, pos: Point):
         var rc = self.grid_row_col_at(vt, pos)
-        self.sel_anchor_r = rc[0]
-        self.sel_anchor_c = rc[1]
-        self.sel_focus_r  = rc[0]
-        self.sel_focus_c  = rc[1]
+        self.selection_anchor_r = rc[0]
+        self.selection_anchor_c = rc[1]
+        self.selection_focus_r  = rc[0]
+        self.selection_focus_c  = rc[1]
         self._anchored = True
         self._drag_pos = pos
-        self.sel_dragging = True
-        self.sel_active   = False
+        self.selection_dragging = True
+        self.selection_active   = False
         # A plain single-click drag selects cell-by-cell, not snapped.
         self._drag_word = False
         self._drag_line = False
@@ -368,22 +368,22 @@ struct GridSelection(Copyable, Movable):
         elif self._drag_word:
             self._extend_word_drag(vt, rc[0], rc[1])
         else:
-            self.sel_focus_r = rc[0]
-            self.sel_focus_c = rc[1]
+            self.selection_focus_r = rc[0]
+            self.selection_focus_c = rc[1]
 
     def end_drag(mut self, vt: Vt, pos: Point):
         self.extend_drag(vt, pos)
-        self.sel_dragging = False
+        self.selection_dragging = False
         self._drag_word = False
         self._drag_line = False
         # Tiny drag (or single click) → no selection. Saves the user
         # from clobbering the clipboard with a one-cell capture when
         # they meant to focus the pane.
-        if self.sel_anchor_r == self.sel_focus_r \
-                and self.sel_anchor_c == self.sel_focus_c:
-            self.sel_active = False
+        if self.selection_anchor_r == self.selection_focus_r \
+                and self.selection_anchor_c == self.selection_focus_c:
+            self.selection_active = False
             return
-        self.sel_active = True
+        self.selection_active = True
 
     def _word_bounds_at(
         self, vt: Vt, r_abs: Int, c_in: Int,
@@ -420,19 +420,19 @@ struct GridSelection(Copyable, Movable):
         var c = rc[1]
         if c >= vt.cols(): c = vt.cols() - 1
         if c < 0:
-            self.sel_active = False
+            self.selection_active = False
             return
         var bounds = self._word_bounds_at(vt, r, c)
-        self.sel_anchor_r = r
-        self.sel_anchor_c = bounds[0]
-        self.sel_focus_r = r
-        self.sel_focus_c = bounds[1]
-        self.sel_active = True
+        self.selection_anchor_r = r
+        self.selection_anchor_c = bounds[0]
+        self.selection_focus_r = r
+        self.selection_focus_c = bounds[1]
+        self.selection_active = True
         self._anchored = True
         self._drag_pos = pos
         # Stay "dragging" so a drag without lifting keeps consuming
         # motion, and remember the clicked word as the fixed anchor.
-        self.sel_dragging = True
+        self.selection_dragging = True
         self._drag_word = True
         self._drag_line = False
         self._dc_anchor_r = r
@@ -447,25 +447,25 @@ struct GridSelection(Copyable, Movable):
             self._dc_anchor_r, self._dc_anchor_lo, self._dc_anchor_hi,
             r, bounds[0], bounds[1],
         )
-        self.sel_anchor_r = span[0]
-        self.sel_anchor_c = span[1]
-        self.sel_focus_r = span[2]
-        self.sel_focus_c = span[3]
-        self.sel_active = True
+        self.selection_anchor_r = span[0]
+        self.selection_anchor_c = span[1]
+        self.selection_focus_r = span[2]
+        self.selection_focus_c = span[3]
+        self.selection_active = True
 
     def select_line_at(mut self, vt: Vt, pos: Point):
         """Select the full visual row at ``pos`` (triple-click) and arm
         a line-snapped drag."""
         var rc = self.grid_row_col_at(vt, pos)
         var r = rc[0]
-        self.sel_anchor_r = r
-        self.sel_anchor_c = 0
-        self.sel_focus_r = r
-        self.sel_focus_c = vt.cols()
-        self.sel_active = True
+        self.selection_anchor_r = r
+        self.selection_anchor_c = 0
+        self.selection_focus_r = r
+        self.selection_focus_c = vt.cols()
+        self.selection_active = True
         self._anchored = True
         self._drag_pos = pos
-        self.sel_dragging = True
+        self.selection_dragging = True
         self._drag_word = False
         self._drag_line = True
         self._tc_anchor_r = r
@@ -475,16 +475,16 @@ struct GridSelection(Copyable, Movable):
         row to the row under the pointer."""
         var ar = self._tc_anchor_r
         if r >= ar:
-            self.sel_anchor_r = ar
-            self.sel_anchor_c = 0
-            self.sel_focus_r = r
-            self.sel_focus_c = vt.cols()
+            self.selection_anchor_r = ar
+            self.selection_anchor_c = 0
+            self.selection_focus_r = r
+            self.selection_focus_c = vt.cols()
         else:
-            self.sel_anchor_r = ar
-            self.sel_anchor_c = vt.cols()
-            self.sel_focus_r = r
-            self.sel_focus_c = 0
-        self.sel_active = True
+            self.selection_anchor_r = ar
+            self.selection_anchor_c = vt.cols()
+            self.selection_focus_r = r
+            self.selection_focus_c = 0
+        self.selection_active = True
 
     # --- mouse forward -------------------------------------------------
 
@@ -547,7 +547,7 @@ def place_grid(mut canvas: Canvas, body: Rect, var grid: Canvas):
 
 
 def paint_grid(
-    mut grid: Canvas, vt: Vt, sel: GridSelection, focused: Bool,
+    mut grid: Canvas, vt: Vt, selection: GridSelection, focused: Bool,
 ):
     """Paint the ``Vt`` grid into ``grid`` (from ``new_grid``) at its
     top-left. Overlays the selection and, when ``focused``, a
@@ -556,12 +556,12 @@ def paint_grid(
     Reads the viewport — scrollback included when the user has scrolled
     up — from one snapshot, so a frame costs one pass over the cells."""
     var body = Rect(0, 0, grid.width, grid.height)
-    _paint_grid_cells(grid, Painter(body), vt, sel, body, focused)
+    _paint_grid_cells(grid, Painter(body), vt, selection, body, focused)
 
 
 def _paint_grid_cells(
     mut canvas: Canvas, painter: Painter, vt: Vt,
-    sel: GridSelection, body: Rect, focused: Bool,
+    selection: GridSelection, body: Rect, focused: Bool,
 ):
     var grid = vt.grid()
     var top = view_top(vt)
@@ -570,7 +570,7 @@ def _paint_grid_cells(
             var cell = grid.cell(r, c)
             # Selection overlay: invert the selected cells — the same
             # affordance every terminal uses (xterm, iTerm, alacritty).
-            if sel.cell_in_selection(top + r, c):
+            if selection.cell_in_selection(top + r, c):
                 cell.attr = _invert_attr(cell.attr)
             painter.set(canvas, body.a.x + c, body.a.y + r, cell)
     # Cursor caret: reverse-video block over the cursor cell when the
@@ -692,7 +692,7 @@ def paste_to_pty(mut pty: PtyProcess, vt: Vt, text: String):
 
 
 def forward_key_to_pty(
-    mut pty: PtyProcess, mut vt: Vt, mut sel: GridSelection, event: Event,
+    mut pty: PtyProcess, mut vt: Vt, mut selection: GridSelection, event: Event,
 ) -> Bool:
     """The key handling a pty pane shares once its own chrome keys (Cmd+W,
     ESC) are dealt with: Shift+PgUp/PgDn scroll the scrollback, Cmd+C
@@ -706,15 +706,15 @@ def forward_key_to_pty(
         vt.scroll_view_by(-(vt.rows() - 2))
         return True
     if event.key == UInt32(ord("c")) and event.mods == MOD_META \
-            and sel.sel_active:
-        _ = sel.copy_to_clipboard(vt)
-        sel.clear()
+            and selection.selection_active:
+        _ = selection.copy_to_clipboard(vt)
+        selection.clear()
         return True
     # Any keystroke clears a finished selection (and what a Shift+click
     # would extend from), and typing snaps back to the live tail — same
     # as every terminal app.
-    sel.sel_active = False
-    sel._anchored = False
+    selection.selection_active = False
+    selection._anchored = False
     if vt.view_offset() != 0:
         vt.reset_view()
     var word = _word_motion(vt, event)
@@ -745,7 +745,7 @@ def _word_motion(vt: Vt, event: Event) -> String:
     return String("")
 
 
-def cursor_keys_to_click(vt: Vt, sel: GridSelection, pos: Point) -> String:
+def cursor_keys_to_click(vt: Vt, selection: GridSelection, pos: Point) -> String:
     """The arrow presses that walk the cursor to the cell at ``pos``, as
     Terminal.app sends for an Option-click: the cells between the two are
     read as one line (a long command wraps), one press per glyph, so a
@@ -754,7 +754,7 @@ def cursor_keys_to_click(vt: Vt, sel: GridSelection, pos: Point) -> String:
     scrollback, or when the cursor is already there."""
     if vt.view_offset() != 0:
         return String("")
-    var rc = sel.grid_row_col_at(vt, pos)
+    var rc = selection.grid_row_col_at(vt, pos)
     var cols = vt.cols()
     var tr = rc[0] - view_top(vt)
     var tc = min(rc[1], cols - 1)

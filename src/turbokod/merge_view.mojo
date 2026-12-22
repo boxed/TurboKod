@@ -465,8 +465,8 @@ struct MergeView(Movable):
         var spans = self._action_spans(content_x + 2)
         var choice = self.states[ordinal].choice
         for span_index in range(len(spans)):
-            var sel = choice == spans[span_index].action
-            var attr = Attr(BLACK, YELLOW) if sel else Attr(BLACK, CYAN)
+            var selection = choice == spans[span_index].action
+            var attr = Attr(BLACK, YELLOW) if selection else Attr(BLACK, CYAN)
             # spans align with the four buttons by index; pick the constant
             # directly instead of building a 4-element List every row.
             var label = _BUTTON_LOCAL

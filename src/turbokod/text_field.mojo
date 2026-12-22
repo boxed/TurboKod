@@ -50,7 +50,7 @@ from .colors import Attr, BLACK, BLUE, CYAN, WHITE
 def text_field_attr() -> Attr:
     return Attr(BLACK, CYAN)
 
-def text_field_sel_attr() -> Attr:
+def text_field_selected_attr() -> Attr:
     return Attr(WHITE, BLUE)
 from .events import (
     Event, EVENT_KEY, EVENT_MOUSE, KEY_BACKSPACE, KEY_DELETE, KEY_END,
@@ -263,7 +263,7 @@ struct TextField(Copyable, Movable):
     def has_selection(self) -> Bool:
         return self.cursor != self.anchor
 
-    def _sel_range(self) -> Tuple[Int, Int]:
+    def _selection_range(self) -> Tuple[Int, Int]:
         if self.cursor < self.anchor:
             return (self.cursor, self.anchor)
         return (self.anchor, self.cursor)
@@ -271,7 +271,7 @@ struct TextField(Copyable, Movable):
     def selection_text(self) -> String:
         if not self.has_selection():
             return String("")
-        var rng = self._sel_range()
+        var rng = self._selection_range()
         var bytes = self.text.as_bytes()
         return String(StringSpan(unsafe_from_utf8=bytes[rng[0]:rng[1]]))
 
@@ -291,7 +291,7 @@ struct TextField(Copyable, Movable):
         """
         if not self.has_selection():
             return False
-        var rng = self._sel_range()
+        var rng = self._selection_range()
         self.text = _splice(self.text, rng[0], rng[1], String(""))
         self.cursor = rng[0]
         self.anchor = rng[0]
@@ -306,13 +306,13 @@ struct TextField(Copyable, Movable):
 
     def _step_left(mut self, extend: Bool):
         if not extend and self.has_selection():
-            self._move(self._sel_range()[0], False)
+            self._move(self._selection_range()[0], False)
             return
         self._move(previous_codepoint_start(self.text, self.cursor), extend)
 
     def _step_right(mut self, extend: Bool):
         if not extend and self.has_selection():
-            self._move(self._sel_range()[1], False)
+            self._move(self._selection_range()[1], False)
             return
         self._move(utf8_step_forward(self.text, self.cursor), extend)
 
@@ -349,14 +349,14 @@ struct TextField(Copyable, Movable):
         path is special-cased in ``handle_key`` and bypasses this
         snapshotting to coalesce consecutive keystrokes.
         """
-        var had_sel = self.has_selection()
-        var will_change = had_sel or len(s.as_bytes()) > 0
+        var had_selection = self.has_selection()
+        var will_change = had_selection or len(s.as_bytes()) > 0
         if will_change:
             self._push_undo()
-        if had_sel:
+        if had_selection:
             _ = self.delete_selection()
         if len(s.as_bytes()) == 0:
-            return had_sel
+            return had_selection
         self.text = _splice(self.text, self.cursor, self.cursor, s)
         self.cursor = self.cursor + len(s.as_bytes())
         self.anchor = self.cursor
@@ -717,7 +717,7 @@ struct TextField(Copyable, Movable):
         method so the cyan-field idiom is consistent across the app.
         """
         var attr = text_field_attr()
-        var sel_attr = text_field_sel_attr()
+        var selected_attr = text_field_selected_attr()
         var painter = Painter(rect)
         painter.fill(canvas, rect, String(" "), attr)
         var width = rect.b.x - rect.a.x
@@ -739,7 +739,7 @@ struct TextField(Copyable, Movable):
         # Selection overlay: recolor the visible portion of the
         # selection without rewriting glyphs.
         if self.has_selection():
-            var rng = self._sel_range()
+            var rng = self._selection_range()
             var start_cell = utf8_cell_of_byte(self.text, rng[0])
             var end_cell = utf8_cell_of_byte(self.text, rng[1])
             var x = rect.a.x + start_cell - self._scroll
@@ -749,7 +749,7 @@ struct TextField(Copyable, Movable):
             if stop > rect.b.x:
                 stop = rect.b.x
             while x < stop:
-                painter.set_attr(canvas, x, rect.a.y, sel_attr)
+                painter.set_attr(canvas, x, rect.a.y, selected_attr)
                 x += 1
         if focused:
             var current_x = rect.a.x + self.cursor_cell() - self._scroll

@@ -235,7 +235,7 @@ struct Dropdown(Copyable, Movable):
             return
         var rect = self.popup_rect(anchor, container_bounds)
         var attr = Attr(BLACK, LIGHT_GRAY)
-        var sel_attr = Attr(BLACK, GREEN)
+        var selected_attr = Attr(BLACK, GREEN)
         paint_drop_shadow(canvas, rect)
         var painter = Painter(rect)
         painter.fill(canvas, rect, String(" "), attr)
@@ -250,7 +250,7 @@ struct Dropdown(Copyable, Movable):
             if len(label.as_bytes()) == 0:
                 label = String("(none)")
             var is_hl = (index == self.highlight)
-            var row_attr = sel_attr if is_hl else attr
+            var row_attr = selected_attr if is_hl else attr
             if is_hl:
                 # Fill the row so the green band reaches the inner
                 # right edge of the popup, not just under the label.

@@ -4851,9 +4851,9 @@ struct Desktop(Movable):
         """Whether a text-selection drag is in flight in the pty panel
         ``(kind, index)``."""
         if kind == PANEL_KIND_TERMINAL:
-            return self.terminal_panes[index].sel.sel_dragging
+            return self.terminal_panes[index].selection.selection_dragging
         if kind == PANEL_KIND_TEST:
-            return self.test_pane.sel.sel_dragging
+            return self.test_pane.selection.selection_dragging
         return False
 
     def _panel_dock(
@@ -5926,9 +5926,9 @@ struct Desktop(Movable):
         if len(current.as_bytes()) == 0:
             return
         var abs = join_path(root, current)
-        var sel = self.review_tree.selected
-        if sel < 0 or sel >= len(self.review_tree.entries) \
-                or self.review_tree.entries[sel].path != abs:
+        var selection = self.review_tree.selected
+        if selection < 0 or selection >= len(self.review_tree.entries) \
+                or self.review_tree.entries[selection].path != abs:
             self.review_tree.reveal(abs)
 
     def _review_answer_checkout_request(mut self):
@@ -11792,13 +11792,13 @@ struct Desktop(Movable):
             self._picker_window.reset()
             self._picker_code_window.reset()
         var count = self._picker_count()
-        var sel = self._picker_selection()
-        var span = self._picker_window.range(count, sel[0])
+        var selection = self._picker_selection()
+        var span = self._picker_window.range(count, selection[0])
         var first = span[0]
         var end = span[1]
-        var selected = String(sel[0])
-        if sel[1] >= 0 and sel[1] != sel[0]:
-            selected = String(sel[1]) + String(":") + String(sel[0])
+        var selected = String(selection[0])
+        if selection[1] >= 0 and selection[1] != selection[0]:
+            selected = String(selection[1]) + String(":") + String(selection[0])
         if kind == String("quick_open"):
             ref q = self.quick_open
             var status = String("")
@@ -11921,8 +11921,8 @@ struct Desktop(Movable):
                 return Optional[String]()
             try:
                 if e.key == String("open"):
-                    var sel = self._picker_selection()
-                    return self.picker_activate(sel[0], sel[1], screen)
+                    var selection = self._picker_selection()
+                    return self.picker_activate(selection[0], selection[1], screen)
                 self.picker_action(e.key, screen)
             except:
                 pass
@@ -16968,9 +16968,9 @@ struct Desktop(Movable):
             return
         var root = self.project.value()
         var rel = project_relative(root, path, canonicalize=True)
-        var sel = self.windows.windows[index].editor.selection()
-        var start = sel[0] + 1
-        var end = sel[2] + 1
+        var selection = self.windows.windows[index].editor.selection()
+        var start = selection[0] + 1
+        var end = selection[2] + 1
         if end < start:
             end = start
         var entries = fetch_line_history(root, rel, start, end)
@@ -17193,12 +17193,12 @@ struct Desktop(Movable):
         var index = self._focused_editor_index()
         if index < 0:
             return String("")
-        var sel = self.windows.windows[index].editor.selection_text()
-        var bytes = sel.as_bytes()
+        var selection = self.windows.windows[index].editor.selection_text()
+        var bytes = selection.as_bytes()
         for ref byte in bytes:
             if byte == 0x0A or byte == 0x0D:
                 return String("")
-        return sel
+        return selection
 
     def _autosave_all_dirty(mut self):
         """Save every dirty editor that has a backing path. Called on
@@ -19705,11 +19705,11 @@ struct Desktop(Movable):
         var first = row
         var last = row
         if editor.has_selection():
-            var sel = editor.selection()
-            var sr = sel[0]
-            var er = sel[2]
+            var selection = editor.selection()
+            var sr = selection[0]
+            var er = selection[2]
             # A selection ending at column 0 doesn't take in that line.
-            if er > sr and sel[3] == 0:
+            if er > sr and selection[3] == 0:
                 er -= 1
             if sr <= row and row <= er:
                 first = sr
@@ -20059,11 +20059,11 @@ struct Desktop(Movable):
             self._say_error(String("Range formatting not available"))
             return
         # Normalize the selection so start precedes end.
-        var sel = self.windows.windows[index].editor.selections[0]
-        var sr = sel.row
-        var sc = sel.col
-        var er = sel.anchor_row
-        var ec = sel.anchor_col
+        var selection = self.windows.windows[index].editor.selections[0]
+        var sr = selection.row
+        var sc = selection.col
+        var er = selection.anchor_row
+        var ec = selection.anchor_col
         if er < sr or (er == sr and ec < sc):
             var tr = sr; var tc = sc
             sr = er; sc = ec

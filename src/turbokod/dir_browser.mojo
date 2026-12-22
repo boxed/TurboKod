@@ -414,7 +414,7 @@ struct DirBrowser(Movable):
         # listing reads as inactive without disappearing.
         var bg = Attr(WHITE, CYAN)
         var dir_entry_attr = Attr(LIGHT_YELLOW, CYAN)
-        var sel_attr = (
+        var selected_attr = (
             Attr(BLACK, LIGHT_CYAN) if focused
             else Attr(LIGHT_GRAY, BLUE)
         )
@@ -428,7 +428,7 @@ struct DirBrowser(Movable):
             var is_dir = self.entry_is_dir[index]
             var attr: Attr
             if index == self.selected:
-                attr = sel_attr
+                attr = selected_attr
             else:
                 attr = dir_entry_attr if is_dir else bg
             var row_y = list_rect.a.y + visible_row

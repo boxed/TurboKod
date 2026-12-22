@@ -234,58 +234,58 @@ def test_pane_text_select_drag() raises:
     # PaneTextSelect drives the mouse-drag text selection shared by the
     # Find-in-Project context panel and the docked Find Results pane. Two
     # rows are stamped (byte==cell: byte b lands at text_x + (b - byte_start)).
-    var sel = PaneTextSelect()
-    sel.begin_frame()
-    sel.add_row(0, String("hello world"), 5, 2, 0, 11, 40)
-    sel.add_row(1, String("second line"), 6, 2, 0, 11, 40)
+    var selection = PaneTextSelect()
+    selection.begin_frame()
+    selection.add_row(0, String("hello world"), 5, 2, 0, 11, 40)
+    selection.add_row(1, String("second line"), 6, 2, 0, 11, 40)
 
     # A bare press (no motion yet) is not a selection — the caller still
     # treats it as a click. Press at byte 0 of row 0 (x == text_x == 2).
     assert_true(
-        not sel.handle_mouse(Event.mouse_event(
+        not selection.handle_mouse(Event.mouse_event(
             Point(2, 5), MOUSE_BUTTON_LEFT, True, False, MOD_NONE, 1,
         ))
     )
-    assert_true(not sel.has_selection())
+    assert_true(not selection.has_selection())
 
     # Drag to byte 5 of the same row (x == 2 + 5). Motion returns True so the
     # caller suppresses its own click handling; the span is "hello".
-    _ = sel.handle_mouse(Event.mouse_event(
+    _ = selection.handle_mouse(Event.mouse_event(
         Point(7, 5), MOUSE_BUTTON_LEFT, True, True, MOD_NONE, 1,
     ))
-    assert_true(sel.has_selection())
-    assert_equal(sel.text(), String("hello"))
+    assert_true(selection.has_selection())
+    assert_equal(selection.text(), String("hello"))
 
     # Extend across into row 1 byte 6 (x == 2 + 6) — multi-row spans join
     # rows with a newline and include the rest of the first line.
-    _ = sel.handle_mouse(Event.mouse_event(
+    _ = selection.handle_mouse(Event.mouse_event(
         Point(8, 6), MOUSE_BUTTON_LEFT, True, True, MOD_NONE, 1,
     ))
-    assert_equal(sel.text(), String("hello world\nsecond"))
+    assert_equal(selection.text(), String("hello world\nsecond"))
 
     # Release commits — the selection persists for a subsequent Cmd+C.
-    _ = sel.handle_mouse(Event.mouse_event(
+    _ = selection.handle_mouse(Event.mouse_event(
         Point(8, 6), MOUSE_BUTTON_LEFT, False, False, MOD_NONE, 1,
     ))
-    assert_true(sel.has_selection())
-    assert_equal(sel.text(), String("hello world\nsecond"))
+    assert_true(selection.has_selection())
+    assert_equal(selection.text(), String("hello world\nsecond"))
 
     # A dragged-backwards selection normalizes to document order.
-    sel.begin_frame()
-    sel.add_row(0, String("alpha"), 5, 2, 0, 5, 40)
-    _ = sel.handle_mouse(Event.mouse_event(
+    selection.begin_frame()
+    selection.add_row(0, String("alpha"), 5, 2, 0, 5, 40)
+    _ = selection.handle_mouse(Event.mouse_event(
         Point(5, 5), MOUSE_BUTTON_LEFT, True, False, MOD_NONE, 1,   # byte 3
     ))
-    _ = sel.handle_mouse(Event.mouse_event(
+    _ = selection.handle_mouse(Event.mouse_event(
         Point(2, 5), MOUSE_BUTTON_LEFT, True, True, MOD_NONE, 1,    # byte 0
     ))
-    assert_equal(sel.text(), String("alp"))
+    assert_equal(selection.text(), String("alp"))
 
     # A fresh press clears the prior selection (until it moves again).
-    _ = sel.handle_mouse(Event.mouse_event(
+    _ = selection.handle_mouse(Event.mouse_event(
         Point(4, 5), MOUSE_BUTTON_LEFT, True, False, MOD_NONE, 1,
     ))
-    assert_true(not sel.has_selection())
+    assert_true(not selection.has_selection())
 
 
 def test_hit_title_command_returns_id_under_cursor() raises:

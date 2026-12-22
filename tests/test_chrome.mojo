@@ -1094,21 +1094,21 @@ def test_terminal_selection_drag_leaves_the_pane_and_scrolls() raises:
         Event.mouse_event(Point(0, rect.b.y - 2), MOUSE_BUTTON_LEFT, True, False),
         screen,
     )
-    assert_true(desktop.terminal_panes[0].sel.sel_dragging)
+    assert_true(desktop.terminal_panes[0].selection.selection_dragging)
     # Up into the editor area, four rows above the pane's first text row.
     _ = desktop.handle_event(
         Event.mouse_event(Point(0, rect.a.y - 3), MOUSE_BUTTON_LEFT, True, True),
         screen,
     )
     for _ in range(3):
-        desktop.terminal_panes[0].sel._edge_ms = 0
+        desktop.terminal_panes[0].selection._edge_ms = 0
         desktop.terminal_tick()
     assert_equal(desktop.terminal_panes[0].vt.view_offset(), 12)
     _ = desktop.handle_event(
         Event.mouse_event(Point(0, rect.a.y - 3), MOUSE_BUTTON_LEFT, False, False),
         screen,
     )
-    assert_false(desktop.terminal_panes[0].sel.sel_dragging)
+    assert_false(desktop.terminal_panes[0].selection.selection_dragging)
     assert_true(desktop.terminal_panes[0].has_selection())
     var bytes = desktop.terminal_panes[0].selected_text().as_bytes()
     var lines = 0

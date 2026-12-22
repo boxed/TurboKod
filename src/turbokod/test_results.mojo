@@ -162,14 +162,14 @@ struct TestResultsView(Copyable, Movable):
     var _rows_selected: Int
     var _last_links: List[OutputLink]
     var _clicked: Optional[OutputLink]
-    var _sel_anchor: Point
+    var _selection_anchor: Point
     """Where the detail's text selection starts: ``y`` a ``_rows`` index,
     ``x`` a cell column of that row's text."""
-    var _sel_focus: Point
+    var _selection_focus: Point
     """Where it ends — the end that moves while dragging."""
-    var _sel_dragging: Bool
+    var _selection_dragging: Bool
     """Between a press in the detail and its release."""
-    var _sel_placed: Bool
+    var _selection_placed: Bool
     """A press put the anchor down (so a Shift+click has a place to
     extend from); dropped when the rows it points into go."""
     var host_tag: Int
@@ -209,10 +209,10 @@ struct TestResultsView(Copyable, Movable):
         self._rows_selected = -1
         self._last_links = List[OutputLink]()
         self._clicked = Optional[OutputLink]()
-        self._sel_anchor = Point(0, 0)
-        self._sel_focus = Point(0, 0)
-        self._sel_dragging = False
-        self._sel_placed = False
+        self._selection_anchor = Point(0, 0)
+        self._selection_focus = Point(0, 0)
+        self._selection_dragging = False
+        self._selection_placed = False
         self.host_tag = 0
         self._running = False
         self._started = False
@@ -568,14 +568,14 @@ struct TestResultsView(Copyable, Movable):
                 break
             var y = area.a.y + visible_row
             var icon = outcome_icon(tests[ti].outcome)
-            var sel = ti == self.selected
-            var text_attr = Attr(BLACK, LIGHT_GRAY) if sel \
+            var selection = ti == self.selected
+            var text_attr = Attr(BLACK, LIGHT_GRAY) if selection \
                 else Attr(WHITE, PANE_BG)
-            if sel:
+            if selection:
                 for x in range(area.a.x, right):
                     canvas.set(x, y, Cell(String(" "), text_attr))
-            var icon_attr = Attr(icon[1], LIGHT_GRAY if sel else PANE_BG)
-            if sel and icon[1] == LIGHT_GRAY:
+            var icon_attr = Attr(icon[1], LIGHT_GRAY if selection else PANE_BG)
+            if selection and icon[1] == LIGHT_GRAY:
                 icon_attr = Attr(BLACK, LIGHT_GRAY)
             _ = canvas.put_text(Point(area.a.x + 1, y), icon[0], icon_attr, max_x=right)
             _ = canvas.put_text(
@@ -769,13 +769,13 @@ struct TestResultsView(Copyable, Movable):
             self._detail_scroll = s
             return True
         # A selection drag keeps going past the pane's edge.
-        if self._sel_dragging:
+        if self._selection_dragging:
             if event.button == MOUSE_BUTTON_LEFT and not event.pressed:
-                self._sel_focus = self._detail_pos(d.pos, True)
-                self._sel_dragging = False
+                self._selection_focus = self._detail_pos(d.pos, True)
+                self._selection_dragging = False
                 return True
             if event.motion:
-                self._sel_focus = self._detail_pos(d.pos, True)
+                self._selection_focus = self._detail_pos(d.pos, True)
                 return True
         if not inside:
             return False
@@ -866,19 +866,19 @@ struct TestResultsView(Copyable, Movable):
 
     def has_selection(self) -> Bool:
         """Some of the detail's text is selected."""
-        return self._sel_placed and not self._sel_dragging \
-            and self._sel_anchor != self._sel_focus
+        return self._selection_placed and not self._selection_dragging \
+            and self._selection_anchor != self._selection_focus
 
     def clear_selection(mut self):
-        self._sel_placed = False
-        self._sel_dragging = False
-        self._sel_anchor = Point(0, 0)
-        self._sel_focus = Point(0, 0)
+        self._selection_placed = False
+        self._selection_dragging = False
+        self._selection_anchor = Point(0, 0)
+        self._selection_focus = Point(0, 0)
 
-    def _sel_ordered(self) -> Tuple[Point, Point]:
+    def _selection_ordered(self) -> Tuple[Point, Point]:
         """The selection's ends in reading order."""
-        var a = self._sel_anchor
-        var b = self._sel_focus
+        var a = self._selection_anchor
+        var b = self._selection_focus
         if b.y < a.y or (b.y == a.y and b.x < a.x):
             return (b, a)
         return (a, b)
@@ -886,9 +886,9 @@ struct TestResultsView(Copyable, Movable):
     def _selected_cells(self, row: Int) -> Tuple[Int, Int]:
         """The cell columns ``[lo, hi)`` of ``_rows[row]`` that are
         selected; ``lo == hi`` for none."""
-        if not self._sel_placed or self._sel_anchor == self._sel_focus:
+        if not self._selection_placed or self._selection_anchor == self._selection_focus:
             return (0, 0)
-        var ends = self._sel_ordered()
+        var ends = self._selection_ordered()
         if row < ends[0].y or row > ends[1].y:
             return (0, 0)
         var cells = text_cells(self._rows[row].text)
@@ -900,7 +900,7 @@ struct TestResultsView(Copyable, Movable):
         """The selected text, a wrapped line joined back into one."""
         if not self.has_selection():
             return String("")
-        var ends = self._sel_ordered()
+        var ends = self._selection_ordered()
         var out = String("")
         for r in range(ends[0].y, min(ends[1].y + 1, len(self._rows))):
             ref text = self._rows[r].text
@@ -960,20 +960,20 @@ struct TestResultsView(Copyable, Movable):
             var last = at.y
             while last + 1 < len(self._rows) and self._rows[last + 1].joined:
                 last += 1
-            self._sel_anchor = Point(0, first)
-            self._sel_focus = Point(text_cells(self._rows[last].text), last)
+            self._selection_anchor = Point(0, first)
+            self._selection_focus = Point(text_cells(self._rows[last].text), last)
         elif clicks == 2:
             var w = _word_cells(self._rows[at.y].text, at.x)
-            self._sel_anchor = Point(w[0], at.y)
-            self._sel_focus = Point(w[1], at.y)
-        elif extend and self._sel_placed:
-            self._sel_focus = at
+            self._selection_anchor = Point(w[0], at.y)
+            self._selection_focus = Point(w[1], at.y)
+        elif extend and self._selection_placed:
+            self._selection_focus = at
         else:
-            self._sel_anchor = at
-            self._sel_focus = at
-        self._sel_placed = True
+            self._selection_anchor = at
+            self._selection_focus = at
+        self._selection_placed = True
         # A word or line stays as picked; the release mustn't move it.
-        self._sel_dragging = clicks < 2
+        self._selection_dragging = clicks < 2
 
 
 def _waiting_message(running: Bool, started: Bool) -> String:
