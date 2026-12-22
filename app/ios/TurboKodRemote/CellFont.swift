@@ -9,11 +9,20 @@ import UIKit
 /// is drawn sharp: a multiple of 32 draws the outlines unsmoothed, as the
 /// Mac does on a Retina screen; an odd multiple of 16 draws the original
 /// pixels at 16 px and scales them up by a whole number, unsmoothed.
+///
+/// Or (`init(points:)`, the terminal's) the system's monospaced font, drawn
+/// smoothed in a cell no bigger than its line: a third more columns and
+/// rows than the VGA font at its default size, and every size is drawable.
 struct CellFace: Equatable {
     /// Cell height in device pixels.
     let px: Int
     /// The cell, in points.
     let cell: CGSize
+    /// The system font's size; nil for the VGA font.
+    let points: CGFloat?
+
+    static let pointSizes: ClosedRange<CGFloat> = 6...24
+    static let defaultPoints: CGFloat = 10
 
     static let postScriptName = "TurboKodVGA16x32"
     static let sizes = [32, 48, 64, 80, 96, 112, 128]
@@ -34,9 +43,27 @@ struct CellFace: Equatable {
         _ = Self.registered
         let p = Self.sizes.min { abs($0 - px) < abs($1 - px) } ?? Self.defaultPx
         self.px = p
+        points = nil
         let h = CGFloat(p) / Self.scale
         cell = CGSize(width: h / 2, height: h)
     }
+
+    /// The system's monospaced font at `points`, to the nearest half point.
+    init(points: CGFloat) {
+        let size = min(max((points * 2).rounded() / 2, Self.pointSizes.lowerBound), Self.pointSizes.upperBound)
+        self.points = size
+        let font = Self.systemFont(size)
+        let advance = ("0" as NSString).size(withAttributes: [.font: font]).width
+        // Whole device pixels, so cells' backgrounds meet; the width rounded
+        // down, so a box's lines do too.
+        px = Int(((font.ascender - font.descender) * Self.scale).rounded())
+        cell = CGSize(width: max((advance * Self.scale).rounded(.down), 1) / Self.scale, height: CGFloat(px) / Self.scale)
+    }
+
+    private static func systemFont(_ points: CGFloat) -> UIFont { .monospacedSystemFont(ofSize: points, weight: .regular) }
+
+    /// The font its cells are drawn in.
+    var font: UIFont { points.map(Self.systemFont) ?? Self.font(points: cell.height) }
 
     /// The size nearest `px` that `sizes` offers.
     static func snapped(_ px: CGFloat) -> Int {
@@ -45,7 +72,7 @@ struct CellFace: Equatable {
 
     /// The whole number the original 16 px pixels are scaled up by; 0 when
     /// the outlines are drawn instead.
-    var upscale: Int { px % 32 == 0 ? 0 : px / 16 }
+    var upscale: Int { points != nil || px % 32 == 0 ? 0 : px / 16 }
 
     static func font(points: CGFloat) -> UIFont {
         _ = registered
@@ -83,15 +110,15 @@ enum CellPainter {
         let grid = (0..<rows).map { r in
             (0..<cols).map { c -> DrawCell in
                 var d = cell(r, c)
-                d.scalar = shown(d.scalar)
+                d.scalar = shown(d.scalar, squareCorners: face.points == nil)
                 return d
             }
         }
-        let font = CellFace.font(points: face.cell.height)
+        let font = face.font
         if face.upscale == 0 {
             ctx.saveGState()
-            ctx.setShouldAntialias(false)
-            ctx.setAllowsAntialiasing(false)
+            ctx.setShouldAntialias(face.points != nil)
+            ctx.setAllowsAntialiasing(face.points != nil)
             draw(ctx, size: face.cell, font: font, origin: o, grid: grid, background: background,
                  backgrounds: true, glyphs: .all)
             ctx.restoreGState()
@@ -128,13 +155,14 @@ enum CellPainter {
     /// What a scalar is drawn as: the VGA font's square corners for the
     /// rounded ones (Claude's boxes), which then join its lines, as the
     /// Mac's Turbo Vision look draws them; Claude's ⎿ as a corner too, and
-    /// its ⏺ as a dot rather than the emoji it has a form of.
-    static func shown(_ scalar: UInt32) -> UInt32 {
+    /// its ⏺ as a dot rather than the emoji it has a form of. The system
+    /// font has the rounded corners (`squareCorners` off).
+    static func shown(_ scalar: UInt32, squareCorners: Bool = true) -> UInt32 {
         switch scalar {
-        case 0x256D: return 0x250C  // ╭ ┌
-        case 0x256E: return 0x2510  // ╮ ┐
-        case 0x256F: return 0x2518  // ╯ ┘
-        case 0x2570: return 0x2514  // ╰ └
+        case 0x256D where squareCorners: return 0x250C  // ╭ ┌
+        case 0x256E where squareCorners: return 0x2510  // ╮ ┐
+        case 0x256F where squareCorners: return 0x2518  // ╯ ┘
+        case 0x2570 where squareCorners: return 0x2514  // ╰ └
         case 0x23BF: return 0x2514  // ⎿ └
         case 0x23FA: return 0x25CF  // ⏺ ●
         default: return scalar

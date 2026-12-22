@@ -52,11 +52,11 @@ final class TerminalCanvas: UIView, UIKeyInput {
     var onResize: (Int, Int) -> Void = { _, _ in }
     var onTitle: (String) -> Void = { _ in }
 
-    /// The Mac's VGA font, at the size pinched to (remembered).
-    private(set) var face = CellFace(px: CellFace.defaultPx)
+    /// The system's monospaced font, at the size pinched to (remembered).
+    private(set) var face = CellFace(points: CellFace.defaultPoints)
     private var cell: CGSize { face.cell }
-    private var pinchStart = 0
-    private static let faceKey = "terminalCellPx"
+    private var pinchStart: CGFloat = 0
+    private static let faceKey = "terminalFontPoints"
     private var scrollCarry: CGFloat = 0
     private var lastTitle = ""
     /// Ctrl and Alt from the key bar: on for the next key, or locked on.
@@ -71,8 +71,8 @@ final class TerminalCanvas: UIView, UIKeyInput {
         super.init(frame: frame)
         isOpaque = true
         contentMode = .redraw
-        let saved = UserDefaults.standard.integer(forKey: Self.faceKey)
-        setFace(px: saved > 0 ? saved : CellFace.defaultPx)
+        let saved = UserDefaults.standard.double(forKey: Self.faceKey)
+        setFace(CellFace(points: saved > 0 ? saved : CellFace.defaultPoints))
         addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
         let pan = UIPanGestureRecognizer(target: self, action: #selector(panned(_:)))
         pan.maximumNumberOfTouches = 1
@@ -82,8 +82,8 @@ final class TerminalCanvas: UIView, UIKeyInput {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    func setFace(px: Int) {
-        face = CellFace(px: px)
+    func setFace(_ newFace: CellFace) {
+        face = newFace
         setNeedsLayout()
         setNeedsDisplay()
     }
@@ -252,12 +252,12 @@ final class TerminalCanvas: UIView, UIKeyInput {
     @objc private func pinched(_ g: UIPinchGestureRecognizer) {
         switch g.state {
         case .began:
-            pinchStart = face.px
+            pinchStart = face.points ?? CellFace.defaultPoints
         case .changed:
-            let px = CellFace.snapped(CGFloat(pinchStart) * g.scale)
-            if px != face.px { setFace(px: px) }
+            let pinched = CellFace(points: pinchStart * g.scale)
+            if pinched != face { setFace(pinched) }
         case .ended:
-            UserDefaults.standard.set(face.px, forKey: Self.faceKey)
+            UserDefaults.standard.set(Double(face.points ?? CellFace.defaultPoints), forKey: Self.faceKey)
         default:
             break
         }

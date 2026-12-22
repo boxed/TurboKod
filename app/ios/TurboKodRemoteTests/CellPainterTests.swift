@@ -6,10 +6,15 @@ import XCTest
 /// around it (`CellPainter`).
 @MainActor
 final class CellPainterTests: XCTestCase {
-    /// `bytes` through a terminal of 20 × 2 cells at the size `px`, drawn.
-    private func render(_ bytes: String, px: Int = CellFace.defaultPx) -> UIImage {
+    /// The terminal's font at a few sizes, and the code's VGA font drawn
+    /// both ways (its bitmap and its outlines).
+    private static let faces = [CellFace(points: CellFace.defaultPoints), CellFace(points: 7.5), CellFace(points: 15),
+                                CellFace(px: CellFace.defaultPx), CellFace(px: 32), CellFace(px: 64)]
+
+    /// `bytes` through a terminal of 20 × 2 cells in `face`, drawn.
+    private func render(_ bytes: String, face: CellFace) -> UIImage {
         let canvas = TerminalCanvas(frame: .zero)
-        canvas.setFace(px: px)
+        canvas.setFace(face)
         canvas.frame = CGRect(origin: .zero, size: CGSize(width: canvas.face.cell.width * 20,
                                                           height: canvas.face.cell.height * 2))
         canvas.layoutIfNeeded()
@@ -22,8 +27,7 @@ final class CellPainterTests: XCTestCase {
     }
 
     /// The pixels of cells `cols` on the first row.
-    private func pixels(_ image: UIImage, cols: Range<Int>, px: Int = CellFace.defaultPx) -> Data {
-        let face = CellFace(px: px)
+    private func pixels(_ image: UIImage, cols: Range<Int>, face: CellFace) -> Data {
         let scale = image.scale
         let rect = CGRect(x: CGFloat(cols.lowerBound) * face.cell.width * scale, y: 0,
                           width: CGFloat(cols.count) * face.cell.width * scale, height: face.cell.height * scale)
@@ -32,25 +36,40 @@ final class CellPainterTests: XCTestCase {
     }
 
     func testABlankCellTmuxSkipsIsASpace() {
-        for px in [CellFace.defaultPx, 32, 64] {
+        for face in Self.faces {
             // tmux moves the cursor over a cell that's blank already rather
             // than writing a space there ("\e[C"): the typed space.
-            let skipped = render("foo\u{1B}[Cbar\u{1B}[2Cbaz", px: px)
-            let written = render("foo bar  baz", px: px)
-            XCTAssertEqual(pixels(skipped, cols: 0..<20, px: px), pixels(written, cols: 0..<20, px: px),
-                           "px \(px): text after a skipped cell moved")
+            let skipped = render("foo\u{1B}[Cbar\u{1B}[2Cbaz", face: face)
+            let written = render("foo bar  baz", face: face)
+            XCTAssertEqual(pixels(skipped, cols: 0..<20, face: face), pixels(written, cols: 0..<20, face: face),
+                           "\(face): text after a skipped cell moved")
         }
     }
 
     func testAGlyphFromAnotherFontKeepsItsCell() {
-        for px in [CellFace.defaultPx, 32, 64] {
-            // ❯ and ╭ aren't the VGA font's: what follows stays in its cells.
-            let symbol = render("\u{276F} abc\u{256D}d", px: px)
-            let plain = render("  abc d", px: px)
-            XCTAssertEqual(pixels(symbol, cols: 2..<5, px: px), pixels(plain, cols: 2..<5, px: px), "px \(px)")
-            XCTAssertEqual(pixels(symbol, cols: 6..<7, px: px), pixels(plain, cols: 6..<7, px: px), "px \(px)")
-            XCTAssertNotEqual(pixels(symbol, cols: 0..<1, px: px), pixels(plain, cols: 0..<1, px: px),
-                              "px \(px): the symbol is drawn")
+        for face in Self.faces {
+            // ❯ and ╭ aren't in every font: what follows stays in its cells.
+            // (Not the cell right after ╭: its line runs a hair into it, to
+            // join the next one's.)
+            let symbol = render("\u{276F} abc\u{256D} d", face: face)
+            let plain = render("  abc  d", face: face)
+            XCTAssertEqual(pixels(symbol, cols: 2..<5, face: face), pixels(plain, cols: 2..<5, face: face), "\(face)")
+            XCTAssertEqual(pixels(symbol, cols: 7..<8, face: face), pixels(plain, cols: 7..<8, face: face), "\(face)")
+            XCTAssertNotEqual(pixels(symbol, cols: 0..<1, face: face), pixels(plain, cols: 0..<1, face: face),
+                              "\(face): the symbol is drawn")
+        }
+    }
+
+    /// The terminal's cell is at least a fifth smaller each way than the
+    /// code's, and its cells are whole pixels.
+    func testTheTerminalsFontIsCompact() {
+        let compact = CellFace(points: CellFace.defaultPoints), vga = CellFace(px: CellFace.defaultPx)
+        XCTAssertLessThanOrEqual(compact.cell.width, vga.cell.width * 0.8)
+        XCTAssertLessThanOrEqual(compact.cell.height, vga.cell.height * 0.8)
+        for face in Self.faces {
+            for side in [face.cell.width, face.cell.height] {
+                XCTAssertEqual(side * CellFace.scale, (side * CellFace.scale).rounded(), accuracy: 0.001, "\(face)")
+            }
         }
     }
 
