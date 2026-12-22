@@ -4784,18 +4784,18 @@ struct Desktop(Movable):
         return self.tab_context_menu.active \
             and self._dock_menu_kind != DOCK_NONE and self._dock_menu_on_panels
 
-    def _paint_slot(mut self, mut canvas: Canvas, s: PanelSlot):
-        if s.kind == PANEL_KIND_TERMINAL:
-            self.terminal_panes[s.index].paint(canvas, s.rect)
-        elif s.kind == PANEL_KIND_DEBUG:
-            self.debug_pane.paint(canvas, s.rect)
-        elif s.kind == PANEL_KIND_FIND_RESULTS:
-            self.find_results_pane.paint(canvas, s.rect, self.grammar_registry)
-        elif s.kind == PANEL_KIND_TASKS:
+    def _paint_slot(mut self, mut canvas: Canvas, slot: PanelSlot):
+        if slot.kind == PANEL_KIND_TERMINAL:
+            self.terminal_panes[slot.index].paint(canvas, slot.rect)
+        elif slot.kind == PANEL_KIND_DEBUG:
+            self.debug_pane.paint(canvas, slot.rect)
+        elif slot.kind == PANEL_KIND_FIND_RESULTS:
+            self.find_results_pane.paint(canvas, slot.rect, self.grammar_registry)
+        elif slot.kind == PANEL_KIND_TASKS:
             self._refresh_task_rows()
-            self.tasks_pane.paint(canvas, s.rect)
+            self.tasks_pane.paint(canvas, slot.rect)
         else:
-            self.test_pane.paint(canvas, s.rect)
+            self.test_pane.paint(canvas, slot.rect)
 
     def _panel_slot_handle_mouse(
         mut self, kind: Int, index: Int, event: Event, rect: Rect,

@@ -2452,31 +2452,31 @@ def _pane_json(
     return object^
 
 
-def _pane_slot_json(ref desktop: Desktop, s: PanelSlot) -> JsonValue:
-    if s.kind == PANEL_KIND_TERMINAL:
-        ref t = desktop.terminal_panes[s.index]
+def _pane_slot_json(ref desktop: Desktop, slot: PanelSlot) -> JsonValue:
+    if slot.kind == PANEL_KIND_TERMINAL:
+        ref t = desktop.terminal_panes[slot.index]
         return _pane_json(
-            Int(DOCK_TERMINAL), s.index, s.rect, t.header_title(), t.focused,
+            Int(DOCK_TERMINAL), slot.index, slot.rect, t.header_title(), t.focused,
             t.dock, String("T"),
         )
-    if s.kind == PANEL_KIND_DEBUG:
+    if slot.kind == PANEL_KIND_DEBUG:
         return _pane_json(
-            Int(DOCK_DEBUG_PANE), 0, s.rect, desktop.debug_pane.header_title(),
+            Int(DOCK_DEBUG_PANE), 0, slot.rect, desktop.debug_pane.header_title(),
             desktop.debug_pane.focused, desktop.debug_pane.dock, String("9"),
         )
-    if s.kind == PANEL_KIND_FIND_RESULTS:
+    if slot.kind == PANEL_KIND_FIND_RESULTS:
         return _pane_json(
-            Int(DOCK_FIND_RESULTS_PANE), 0, s.rect,
+            Int(DOCK_FIND_RESULTS_PANE), 0, slot.rect,
             desktop.find_results_pane.header_title(), desktop.find_results_pane.focused,
             desktop.find_results_pane.dock, String(""),
         )
-    if s.kind == PANEL_KIND_TASKS:
+    if slot.kind == PANEL_KIND_TASKS:
         return _pane_json(
-            Int(DOCK_TASKS_PANE), 0, s.rect, desktop.tasks_pane.header_title(),
+            Int(DOCK_TASKS_PANE), 0, slot.rect, desktop.tasks_pane.header_title(),
             desktop.tasks_pane.focused, desktop.tasks_pane.dock, String(""),
         )
     return _pane_json(
-        Int(DOCK_TEST_PANE), 0, s.rect, desktop.test_pane.header_title(),
+        Int(DOCK_TEST_PANE), 0, slot.rect, desktop.test_pane.header_title(),
         desktop.test_pane.focused, desktop.test_pane.dock, String(""),
     )
 
