@@ -492,7 +492,7 @@ def _scan_groups(line: String, line_comment: String) -> _Groups:
     closer with no open group (the tail of a call begun on an earlier
     line) is text. A group breaks when it has an item after a comma, or
     holds a group that breaks."""
-    var g = _Groups()
+    var groups = _Groups()
     var bytes = line.as_bytes()
     var length = len(bytes)
     var lc_bytes = line_comment.as_bytes()
@@ -502,12 +502,12 @@ def _scan_groups(line: String, line_comment: String) -> _Groups:
     var offset = 0
     while offset < length:
         var b = Int(bytes[offset])
-        if g.in_str:
+        if groups.in_str:
             if b == 0x5C:  # backslash escape — skip the next byte
                 offset += 2
                 continue
             if b == quote:
-                g.in_str = False
+                groups.in_str = False
             offset += 1
             continue
         if lc_n > 0 and offset + lc_n <= length:
@@ -519,18 +519,18 @@ def _scan_groups(line: String, line_comment: String) -> _Groups:
             if matched:
                 break
         if b == 0x22 or b == 0x27:  # " or '
-            g.in_str = True
+            groups.in_str = True
             quote = b
         elif b == 0x28 or b == 0x5B or b == 0x7B:  # ( [ {
             stack.append(
-                g.add(offset, stack[len(stack) - 1] if len(stack) > 0 else -1)
+                groups.add(offset, stack[len(stack) - 1] if len(stack) > 0 else -1)
             )
         elif b == 0x29 or b == 0x5D or b == 0x7D:  # ) ] }
             if len(stack) > 0:
-                g.close[stack.pop()] = offset
+                groups.close[stack.pop()] = offset
         elif b == 0x2C and len(stack) > 0:  # ,
             var k = stack[len(stack) - 1]
-            g.commas[k] += 1
+            groups.commas[k] += 1
             # Item boundary = first non-whitespace byte after the comma.
             var byte_offset = offset + 1
             while byte_offset < length and (Int(bytes[byte_offset]) == 0x20 or Int(bytes[byte_offset]) == 0x09):
@@ -539,12 +539,12 @@ def _scan_groups(line: String, line_comment: String) -> _Groups:
             # nor the end of the line: that would open an empty item.
             if byte_offset < length and Int(bytes[byte_offset]) != 0x29 and Int(bytes[byte_offset]) != 0x5D \
                     and Int(bytes[byte_offset]) != 0x7D:
-                g.items[k].append(byte_offset)
+                groups.items[k].append(byte_offset)
         offset += 1
-    return g^
+    return groups^
 
 
-def _finish_groups(mut g: _Groups, line: String, comma_threshold: Int):
+def _finish_groups(mut groups: _Groups, line: String, comma_threshold: Int):
     """Where each group's first item starts (right after its opener,
     blanks skipped, unless the scanner said), whether it breaks — it has
     an item after a separator, or holds a group that breaks — and whether
@@ -553,28 +553,28 @@ def _finish_groups(mut g: _Groups, line: String, comma_threshold: Int):
     own unless this one breaks too)."""
     var bytes = line.as_bytes()
     var length = len(bytes)
-    for group_index in range(len(g.open)):
-        if g.first[group_index] < 0:
-            var end = g.close[group_index] if g.close[group_index] >= 0 else length
-            var f = g.open[group_index] + 1
+    for group_index in range(len(groups.open)):
+        if groups.first[group_index] < 0:
+            var end = groups.close[group_index] if groups.close[group_index] >= 0 else length
+            var f = groups.open[group_index] + 1
             while f < end and (Int(bytes[f]) == 0x20 or Int(bytes[f]) == 0x09):
                 f += 1
-            g.first[group_index] = f
-        g.breakable.append(len(g.items[group_index]) > 0)
-        g.triggered.append(
-            comma_threshold >= 0 and g.commas[group_index] > comma_threshold
-            and len(g.items[group_index]) > 0
+            groups.first[group_index] = f
+        groups.breakable.append(len(groups.items[group_index]) > 0)
+        groups.triggered.append(
+            comma_threshold >= 0 and groups.commas[group_index] > comma_threshold
+            and len(groups.items[group_index]) > 0
         )
     # Children open after their parents: walking back, a group's verdict
     # is final before its parent's is read.
-    var group_index = len(g.open) - 1
+    var group_index = len(groups.open) - 1
     while group_index >= 0:
-        var p = g.parent[group_index]
+        var p = groups.parent[group_index]
         if p >= 0:
-            if g.breakable[group_index]:
-                g.breakable[p] = True
-            if g.triggered[group_index]:
-                g.triggered[p] = True
+            if groups.breakable[group_index]:
+                groups.breakable[p] = True
+            if groups.triggered[group_index]:
+                groups.triggered[p] = True
         group_index -= 1
 
 
@@ -593,7 +593,7 @@ def _scan_html_groups(line: String) -> _Groups:
     string doesn't separate). A quoted value outside any tag — an
     attribute on its own line inside a tag spread over lines — is a
     top-level group. Comments are skipped."""
-    var g = _Groups()
+    var groups = _Groups()
     var bytes = line.as_bytes()
     var length = len(bytes)
     var offset = 0
@@ -611,17 +611,17 @@ def _scan_html_groups(line: String) -> _Groups:
             offset = e + 3
             continue
         if b == 0x3C and offset + 1 < length and _is_alpha(Int(bytes[offset + 1])):
-            offset = _scan_html_tag(g, line, offset)
-            if g.in_str:
-                return g^
+            offset = _scan_html_tag(groups, line, offset)
+            if groups.in_str:
+                return groups^
             continue
         if (b == 0x22 or b == 0x27) and _after_equals(line, offset):
-            offset = _scan_html_value(g, line, offset, -1)
-            if g.in_str:
-                return g^
+            offset = _scan_html_value(groups, line, offset, -1)
+            if groups.in_str:
+                return groups^
             continue
         offset += 1
-    return g^
+    return groups^
 
 
 def _after_equals(line: String, q: Int) -> Bool:
@@ -634,13 +634,13 @@ def _after_equals(line: String, q: Int) -> Bool:
     return p >= 0 and Int(bytes[p]) == 0x3D
 
 
-def _scan_html_tag(mut g: _Groups, line: String, lt: Int) -> Int:
+def _scan_html_tag(mut groups: _Groups, line: String, lt: Int) -> Int:
     """The start tag opening at ``lt``: a group whose items are its
     attributes, closing at its ``>`` (at the ``/`` of ``/>``). Returns
     the byte after it."""
     var bytes = line.as_bytes()
     var length = len(bytes)
-    var t = g.add(lt, -1)
+    var t = groups.add(lt, -1)
     var offset = lt + 1
     while offset < length and not _is_blank(Int(bytes[offset])) and Int(bytes[offset]) != 0x3E \
             and Int(bytes[offset]) != 0x2F:
@@ -652,17 +652,17 @@ def _scan_html_tag(mut g: _Groups, line: String, lt: Int) -> Int:
             offset += 1
             continue
         if b == 0x3E:
-            g.close[t] = offset
+            groups.close[t] = offset
             return offset + 1
         if b == 0x2F and offset + 1 < length and Int(bytes[offset + 1]) == 0x3E:
-            g.close[t] = offset
+            groups.close[t] = offset
             return offset + 2
         # An attribute: its name, then ``=`` and a value, maybe.
         if attrs == 0:
-            g.first[t] = offset
+            groups.first[t] = offset
         else:
-            g.items[t].append(offset)
-            g.commas[t] += 1
+            groups.items[t].append(offset)
+            groups.commas[t] += 1
         attrs += 1
         while offset < length:
             var c = Int(bytes[offset])
@@ -680,26 +680,26 @@ def _scan_html_tag(mut g: _Groups, line: String, lt: Int) -> Int:
         while offset < length and _is_blank(Int(bytes[offset])):
             offset += 1
         if offset < length and (Int(bytes[offset]) == 0x22 or Int(bytes[offset]) == 0x27):
-            offset = _scan_html_value(g, line, offset, t)
-            if g.in_str:
+            offset = _scan_html_value(groups, line, offset, t)
+            if groups.in_str:
                 return length
         else:
             while offset < length and not _is_blank(Int(bytes[offset])) \
                     and Int(bytes[offset]) != 0x3E:
                 offset += 1
     if attrs == 0:
-        g.first[t] = length
+        groups.first[t] = length
     return length
 
 
-def _scan_html_value(mut g: _Groups, line: String, q: Int, parent: Int) -> Int:
+def _scan_html_value(mut groups: _Groups, line: String, q: Int, parent: Int) -> Int:
     """The attribute value quoted at ``q``: a group whose items are its
     ``;``-separated parts. Returns the byte after its closing quote; one
     that never closes sets ``in_str``."""
     var bytes = line.as_bytes()
     var length = len(bytes)
     var quote = Int(bytes[q])
-    var v = g.add(q, parent)
+    var v = groups.add(q, parent)
     var depth = 0
     var inner = 0
     var offset = q + 1
@@ -714,7 +714,7 @@ def _scan_html_value(mut g: _Groups, line: String, q: Int, parent: Int) -> Int:
             offset += 1
             continue
         if c == quote:
-            g.close[v] = offset
+            groups.close[v] = offset
             break
         if c == 0x22 or c == 0x27:  # an inner string in the other quote
             inner = c
@@ -729,13 +729,13 @@ def _scan_html_value(mut g: _Groups, line: String, q: Int, parent: Int) -> Int:
                 byte_offset += 1
             # Not a ``;`` that ends the value: its item would be empty.
             if byte_offset < length and Int(bytes[byte_offset]) != quote:
-                g.items[v].append(byte_offset)
-                g.commas[v] += 1
+                groups.items[v].append(byte_offset)
+                groups.commas[v] += 1
         offset += 1
-    if g.close[v] < 0:
-        g.in_str = True
+    if groups.close[v] < 0:
+        groups.in_str = True
         return length
-    return g.close[v] + 1
+    return groups.close[v] + 1
 
 
 @fieldwise_init
@@ -754,7 +754,7 @@ struct _SmartShape(ImplicitlyCopyable, Movable):
 
 
 def _smart_span(
-    mut out: List[VisualLine], line_index: Int, line: String, g: _Groups,
+    mut out: List[VisualLine], line_index: Int, line: String, groups: _Groups,
     shape: _SmartShape, lo: Int, hi: Int, parent: Int, level: Int,
     cell_offset: Int,
 ) -> Int:
@@ -773,32 +773,32 @@ def _smart_span(
     # Too wide: the first group that can break. Fitting: the first one
     # the comma trigger breaks, if any.
     var pick = -1
-    for group_index in range(len(g.open)):
-        if g.parent[group_index] == parent and g.breakable[group_index] \
-                and (not fits or g.triggered[group_index]) \
-                and lo <= g.open[group_index] and g.open[group_index] < hi:
+    for group_index in range(len(groups.open)):
+        if groups.parent[group_index] == parent and groups.breakable[group_index] \
+                and (not fits or groups.triggered[group_index]) \
+                and lo <= groups.open[group_index] and groups.open[group_index] < hi:
             pick = group_index
             break
     if pick < 0:
         return _smart_leaf(out, line_index, line, shape, lo, hi, ind, level, fits,
                            cell_offset)
-    var close = g.close[pick]
+    var close = groups.close[pick]
     var end = close if close >= 0 else hi
-    var first = g.first[pick]
+    var first = groups.first[pick]
     var head_fits = ind + cells_between(line, lo, first) <= shape.content_w
     var off = _smart_leaf(out, line_index, line, shape, lo, first, ind, level,
                           head_fits, cell_offset)
     var starts = List[Int]()
     starts.append(first)
-    for s in g.items[pick]:
+    for s in groups.items[pick]:
         if s > starts[len(starts) - 1] and s < end:
             starts.append(s)
     for start_index in range(len(starts)):
         var item_end = starts[start_index + 1] if start_index + 1 < len(starts) else end
-        off = _smart_span(out, line_index, line, g, shape, starts[start_index], item_end,
+        off = _smart_span(out, line_index, line, groups, shape, starts[start_index], item_end,
                           pick, level + 1, off)
     if close >= 0:
-        off = _smart_span(out, line_index, line, g, shape, close, hi, parent, level,
+        off = _smart_span(out, line_index, line, groups, shape, close, hi, parent, level,
                           off)
     return off
 
