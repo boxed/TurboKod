@@ -7691,8 +7691,8 @@ final class LookCard: NSView {
         d.draw(in: NSRect(x: shot.minX, y: shot.maxY + 34, width: shot.width, height: 40))
     }
 
-    private func fill(_ c: NSColor, _ rect: NSRect, radius: CGFloat = 0) {
-        c.setFill()
+    private func fill(_ color: NSColor, _ rect: NSRect, radius: CGFloat = 0) {
+        color.setFill()
         radius > 0 ? NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill() : rect.fill()
     }
 
@@ -13172,7 +13172,7 @@ enum Platinum {
     // A ``UIFlag`` the host adds: the alert's right-aligned button row.
     static let RIGHT = 1 << 30
 
-    static func fill(_ rect: NSRect, _ c: NSColor) { c.setFill(); NSBezierPath.fill(rect) }
+    static func fill(_ rect: NSRect, _ color: NSColor) { color.setFill(); NSBezierPath.fill(rect) }
 
     /// Whether `v`'s window is the active one. As on Mac OS 9, an inactive
     /// window's frame goes flat and its controls draw dimmed.
@@ -13213,11 +13213,11 @@ enum Platinum {
     /// bevel leaves its top-right and bottom-left corner points to whatever
     /// is beneath (where its light and dark edges meet), which shows as a
     /// bright notch in a dark frame — a list well's corners.
-    static func outline(_ rect: NSRect, _ c: NSColor) {
-        fill(NSRect(x: rect.minX, y: rect.minY, width: rect.width, height: 1), c)
-        fill(NSRect(x: rect.minX, y: rect.maxY - 1, width: rect.width, height: 1), c)
-        fill(NSRect(x: rect.minX, y: rect.minY, width: 1, height: rect.height), c)
-        fill(NSRect(x: rect.maxX - 1, y: rect.minY, width: 1, height: rect.height), c)
+    static func outline(_ rect: NSRect, _ color: NSColor) {
+        fill(NSRect(x: rect.minX, y: rect.minY, width: rect.width, height: 1), color)
+        fill(NSRect(x: rect.minX, y: rect.maxY - 1, width: rect.width, height: 1), color)
+        fill(NSRect(x: rect.minX, y: rect.minY, width: 1, height: rect.height), color)
+        fill(NSRect(x: rect.maxX - 1, y: rect.minY, width: 1, height: rect.height), color)
     }
 
     /// A sunken well: the Platinum frame of a text field or a list, a
@@ -13670,11 +13670,11 @@ enum Platinum {
         // count columns from `x0`, the first inside the black sides (0...13).
         let w = sb.width
         let x0 = sb.minX + 1
-        func row(_ y: CGFloat, _ from: Int, _ to: Int, _ c: NSColor) {
-            if to >= from { fill(NSRect(x: x0 + CGFloat(from), y: y, width: CGFloat(to - from + 1), height: 1), c) }
+        func row(_ y: CGFloat, _ from: Int, _ to: Int, _ color: NSColor) {
+            if to >= from { fill(NSRect(x: x0 + CGFloat(from), y: y, width: CGFloat(to - from + 1), height: 1), color) }
         }
-        func col(_ i: Int, _ y: CGFloat, _ h: CGFloat, _ c: NSColor) {
-            if h > 0 { fill(NSRect(x: x0 + CGFloat(i), y: y, width: 1, height: h), c) }
+        func col(_ i: Int, _ y: CGFloat, _ h: CGFloat, _ color: NSColor) {
+            if h > 0 { fill(NSRect(x: x0 + CGFloat(i), y: y, width: 1, height: h), color) }
         }
         fill(sb, .black)
         let inner = Int(w) - 2   // 14
