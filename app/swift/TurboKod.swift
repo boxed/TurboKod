@@ -2981,19 +2981,19 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     /// Lay (or lift) the attention outlines the core reports over `v`'s
     /// panes, in the macOS and Mac OS 9 looks (the Turbo Vision look's are
     /// in its cells).
-    func pollAttentionFlashes(_ v: CellView, panels: Bool = false) -> Bool {
-        let id = ObjectIdentifier(v)
-        let cols = Int64(v.cols()), rows = Int64(v.rows())
+    func pollAttentionFlashes(_ view: CellView, panels: Bool = false) -> Bool {
+        let id = ObjectIdentifier(view)
+        let cols = Int64(view.cols()), rows = Int64(view.rows())
         let data = readCoreData(&scratchBuffer, {
-            tk_desktop_attention_flashes(v.handle, panels ? 1 : 0, cols, rows, $0, $1)
+            tk_desktop_attention_flashes(view.handle, panels ? 1 : 0, cols, rows, $0, $1)
         })
         let list = jsonList(data)
         var current = chromes[id]?.attentionFlashes ?? [:]
         if list.isEmpty && current.isEmpty { return false }
-        let platinum = tk_desktop_platinum_ui(v.handle) != 0
+        let platinum = tk_desktop_platinum_ui(view.handle) != 0
         _ = reconcileViews(&current, list, key: { paneKey($0, platinum) }, make: { _ in
             let f = AttentionFlashView(platinum: platinum)
-            v.addSubview(f, positioned: .above, relativeTo: nil)
+            view.addSubview(f, positioned: .above, relativeTo: nil)
             return f
         }, update: { f, p in f.update(p); return true }, remove: { $0.removeFromSuperview() })
         chrome(id).attentionFlashes = current
@@ -3585,9 +3585,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             guard let self,
                   let w = note.object as? NSWindow,
                   w.occlusionState.contains(.visible),
-                  let v = w.cellView else { return }
+                  let view = w.cellView else { return }
             self.idleTicks = 0
-            v.redraw()
+            view.redraw()
         }
         // Display connect/disconnect / resolution change: re-evaluate every
         // open project against the now-current configuration, floating or
@@ -3641,7 +3641,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         }
         // TK_OPEN takes a comma-separated list; the last one ends up focused.
         for spec in (env["TK_OPEN"] ?? "").split(separator: ",").map(String.init) {
-            guard let v = views.first else { break }
+            guard let view = views.first else { break }
             // "path[:line]" — only treat the suffix as a line number when
             // it parses, so plain paths containing ':' still open.
             var path = spec
@@ -3651,7 +3651,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                 path = String(spec[..<index])
                 line0 = n - 1
             }
-            openFileAt(v, path, line0, 0)
+            openFileAt(view, path, line0, 0)
         }
         var actions = (env["TK_CAPTURE_ACTIONS"] ?? "")
             .split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
@@ -3706,11 +3706,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     // between them — debug:start_or_continue must see the breakpoint
     // debug:toggle_bp just registered.
     private func invokeCaptureActions(_ actions: [String], then done: @escaping () -> Void) {
-        guard let action = actions.first, let v = views.first else { done(); return }
+        guard let action = actions.first, let view = views.first else { done(); return }
         _ = withUTF8Arg(action) { ptr, len in
-            tk_desktop_menu_invoke(v.handle, ptr, len, Int64(v.cols()), Int64(v.rows()))
+            tk_desktop_menu_invoke(view.handle, ptr, len, Int64(view.cols()), Int64(view.rows()))
         }
-        v.needsDisplay = true
+        view.needsDisplay = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
             self.invokeCaptureActions(Array(actions.dropFirst()), then: done)
         }
@@ -3718,8 +3718,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
 
     private func awaitCaptureCondition(_ cond: String?, timeout: Double,
                                        _ done: @escaping () -> Void) {
-        guard cond == "debug-stopped", let v = views.first else { done(); return }
-        if tk_desktop_debug_stopped(v.handle) != 0 {
+        guard cond == "debug-stopped", let view = views.first else { done(); return }
+        if tk_desktop_debug_stopped(view.handle) != 0 {
             // Paused — give the stack / variables / debug pane a beat to
             // fetch and paint before the grab.
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0, execute: done)
@@ -3767,10 +3767,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     // no windows exist. Returns 0 only if even the chrome Desktop failed
     // to allocate.
     private func menuHandle() -> Int64 {
-        if let v = NSApp.keyWindow?.cellView, v.handle != 0 {
-            return v.handle
+        if let view = NSApp.keyWindow?.cellView, view.handle != 0 {
+            return view.handle
         }
-        if let v = views.first, v.handle != 0 { return v.handle }
+        if let view = views.first, view.handle != 0 { return view.handle }
         return chromeDesktop
     }
 
@@ -4084,21 +4084,21 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         // the project window is used: tell the core which has the keyboard,
         // or an Edit-menu action (Paste, Undo, …) typed in the project window
         // lands in that dialog's field instead of the editor or terminal.
-        if let v = view, v.handle != 0 {
+        if let view, view.handle != 0 {
             let s = NSApp.keyWindow?.cellView?.surface
-            tk_desktop_set_key_surface(v.handle, s == .main || s == .panels ? s!.code : -1)
+            tk_desktop_set_key_surface(view.handle, s == .main || s == .panels ? s!.code : -1)
         }
         // Paste of a file (e.g. copied in Finder) offers the same full-path /
         // filename / relative menu as a drop, inserting the chosen form at the
         // caret. Only kicks in for an editor with a file on the clipboard;
         // otherwise falls through to the normal text paste below.
-        if action == "edit:paste", let v = view {
+        if action == "edit:paste", let view {
             // File(s) on the clipboard → the path-format menu.
-            if v.pasteFilesWithMenu() { return }
+            if view.pasteFilesWithMenu() { return }
             // Plain text → NFC-normalize in the host (macOS hands out
             // decomposed text that the bitmap font can't render) then paste.
-            if v.pasteTextNormalized() {
-                v.redraw()
+            if view.pasteTextNormalized() {
+                view.redraw()
                 return
             }
         }
@@ -4312,8 +4312,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         if let w = NSApp.keyWindow, let v = gitWindowOwner(w) { return v }
         // The Turbo Vision look's dialog window acts for its project window
         // (a chord the menu replays lands in the dialog through the core).
-        guard let v = NSApp.keyWindow?.cellView else { return nil }
-        return v.surface == .dialog ? (v.mainPeer ?? v) : v
+        guard let view = NSApp.keyWindow?.cellView else { return nil }
+        return view.surface == .dialog ? (view.mainPeer ?? view) : view
     }
 
     /// The project window's view whose git window `w` is.
@@ -4425,9 +4425,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             // "Close project". The window is the project on macOS, so close
             // it (same path as the red close button). The Project menu only
             // offers this when a project is open, so `view` is its window.
-            if let v = view { closeWindow(v) }
+            if let view { closeWindow(view) }
         case .toggleFloatingGit:
-            if let v = view { toggleFloatingGit(v.surface == .panels ? (v.mainPeer ?? v) : v) }
+            if let view { toggleFloatingGit(view.surface == .panels ? (view.mainPeer ?? view) : view) }
         }
     }
 
@@ -4455,9 +4455,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     /// Offer the key window's focused file and line to the phone, kept up
     /// to date once a second; nothing while no editor has a file.
     func updateHandoff() {
-        let v = NSApp.keyWindow?.cellView
+        let view = NSApp.keyWindow?.cellView
         var shown: (path: String, row: Int)?
-        if let h = v?.handle,
+        if let h = view?.handle,
            let data = readCoreData(&handoffBuf, { tk_desktop_focused_file(h, $0, $1) }),
            let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
            let path = o["path"] as? String {
@@ -4570,20 +4570,20 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     }
 
     /// Bring a project window forward (out of the Dock if minimized).
-    func focusWindow(_ v: CellView) {
-        guard let w = v.window else { return }
+    func focusWindow(_ view: CellView) {
+        guard let w = view.window else { return }
         if w.isMiniaturized { w.deminiaturize(nil) }
         w.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    func openFileAt(_ v: CellView, _ path: String, _ line: Int, _ character: Int) {
+    func openFileAt(_ view: CellView, _ path: String, _ line: Int, _ character: Int) {
         withUTF8Arg(path) { ptr, len in
-            tk_desktop_open_file_at(v.handle, ptr, len, Int64(line), Int64(character),
-                                    Int64(v.cols()), Int64(v.rows()))
+            tk_desktop_open_file_at(view.handle, ptr, len, Int64(line), Int64(character),
+                                    Int64(view.cols()), Int64(view.rows()))
         }
-        if v.project == nil { setWindowPath(v, path) }
-        v.needsDisplay = true
+        if view.project == nil { setWindowPath(view, path) }
+        view.needsDisplay = true
     }
 
     // Open one forwarded filesystem path (`tk <path>`, a Dock drop, Open
@@ -4634,9 +4634,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
 
     /// The task group (main checkout) of the window's repository; nil with
     /// no project.
-    func taskGroup(_ v: CellView) -> String? {
-        guard v.handle != 0 else { return nil }
-        return coreText { tk_desktop_task_group(v.handle, $0, $1) }
+    func taskGroup(_ view: CellView) -> String? {
+        guard view.handle != 0 else { return nil }
+        return coreText { tk_desktop_task_group(view.handle, $0, $1) }
     }
 
     func viewForTask(_ path: String) -> CellView? {
@@ -4707,15 +4707,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     /// View ▸ Projects as Tabs. The setting is global, so any window's
     /// Desktop answers.
     var projectTabsOn: Bool {
-        guard let v = views.first(where: { $0.handle != 0 }) else { return false }
-        return tk_desktop_project_tabs_on(v.handle) != 0
+        guard let view = views.first(where: { $0.handle != 0 }) else { return false }
+        return tk_desktop_project_tabs_on(view.handle) != 0
     }
 
     /// The project tab `v` is on: its repository, its project, or
     /// `#<owner>` with no project.
-    func projectTabKey(_ v: CellView) -> String? {
-        guard v.handle != 0 else { return nil }
-        return coreText { tk_desktop_project_tab_key(v.handle, $0, $1) }
+    func projectTabKey(_ view: CellView) -> String? {
+        guard view.handle != 0 else { return nil }
+        return coreText { tk_desktop_project_tab_key(view.handle, $0, $1) }
     }
 
     /// The frontmost project window on screen.
@@ -4780,9 +4780,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     }
 
     /// A click on one of `v`'s project tabs (native or Platinum).
-    func selectProjectTab(_ v: CellView, _ i: Int) {
-        guard v.handle != 0 else { return }
-        tk_desktop_project_tab_select(v.handle, Int64(i))
+    func selectProjectTab(_ view: CellView, _ i: Int) {
+        guard view.handle != 0 else { return }
+        tk_desktop_project_tab_select(view.handle, Int64(i))
         _ = drainTaskRequests()
     }
 
@@ -4832,15 +4832,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
 
     /// Order a task window out with its floating panels; it keeps ticking
     /// (`tickOnly`), so its Claude sessions still ping.
-    func hideTaskWindow(_ v: CellView) {
-        panels[ObjectIdentifier(v)]?.window.orderOut(nil)
-        v.window?.orderOut(nil)
+    func hideTaskWindow(_ view: CellView) {
+        panels[ObjectIdentifier(view)]?.window.orderOut(nil)
+        view.window?.orderOut(nil)
     }
 
     /// Whether a window is a task window stepped out of the way, rather
     /// than closed or minimized.
-    func isHiddenTask(_ v: CellView) -> Bool {
-        guard let w = v.window else { return false }
+    func isHiddenTask(_ view: CellView) -> Bool {
+        guard let w = view.window else { return false }
         return !w.isVisible && !w.isMiniaturized
     }
 
@@ -4967,43 +4967,43 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     }
 
     // Title the window after `path` and give it that path's proxy icon.
-    private func setWindowPath(_ v: CellView, _ path: String) {
-        guard let win = v.window else { return }
+    private func setWindowPath(_ view: CellView, _ path: String) {
+        guard let win = view.window else { return }
         let url = URL(fileURLWithPath: path)
         win.title = url.lastPathComponent
         win.representedURL = url
     }
 
-    func openFile(_ v: CellView, _ path: String) {
+    func openFile(_ view: CellView, _ path: String) {
         withUTF8Arg(path) { ptr, len in
-            tk_desktop_open_file(v.handle, ptr, len, Int64(v.cols()), Int64(v.rows()))
+            tk_desktop_open_file(view.handle, ptr, len, Int64(view.cols()), Int64(view.rows()))
         }
         // File-only windows (no project loaded): title + proxy track the
         // file itself. When a project is loaded the title is the project
         // name and stays put even as additional files are opened — the
         // window represents the project, not the active buffer.
-        if v.project == nil { setWindowPath(v, path) }
-        v.needsDisplay = true
+        if view.project == nil { setWindowPath(view, path) }
+        view.needsDisplay = true
     }
 
-    func openProject(_ v: CellView, _ path: String) {
-        withUTF8Arg(path) { ptr, len in tk_desktop_open_project(v.handle, ptr, len) }
-        v.project = path
+    func openProject(_ view: CellView, _ path: String) {
+        withUTF8Arg(path) { ptr, len in tk_desktop_open_project(view.handle, ptr, len) }
+        view.project = path
         // Title + proxy icon: macOS convention is for project/document
         // windows to show the project name with a draggable folder proxy
         // icon next to it. `representedURL` is what makes the proxy appear;
         // AppKit picks up the icon from the URL itself (the OS folder icon
         // for a directory, the file's icon for a file). Cmd-click the title
         // for the path popover; drag the icon to other apps.
-        setWindowPath(v, path)
+        setWindowPath(view, path)
         // Apply the per-display-config layout: size the window and float or
         // dock the tool panels per what was saved for the current set of
         // screens. New-window-at-launch paths pre-apply the main frame via
         // newWindow(frame:) so there's no visible resize flash; this also
         // restores the floating panel window when the config calls for it.
-        applyGeometryForCurrentConfig(v)
+        applyGeometryForCurrentConfig(view)
         saveSession()
-        v.needsDisplay = true
+        view.needsDisplay = true
     }
 
     // One NSOpenPanel for files (multi-select) or a directory (single).
@@ -5019,9 +5019,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
 
     // File ▸ Open…: load the picks into `v`, or into a fresh window when
     // no window is open (dropping the user's pick on the floor is worse).
-    func openFilePanel(_ v: CellView?) {
+    func openFilePanel(_ view: CellView?) {
         guard let urls = runOpenPanel(directories: false) else { return }
-        let target = v ?? newWindow()
+        let target = view ?? newWindow()
         for url in urls { openFile(target, url.path) }
     }
 
@@ -5659,16 +5659,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
 
     /// Open or close `v`'s dialog-surface windows (Settings) to match the
     /// core. True when one changed.
-    private func syncSurfaceWindows(_ v: CellView) -> Bool {
+    private func syncSurfaceWindows(_ view: CellView) -> Bool {
         var changed = false
-        let id = ObjectIdentifier(v)
+        let id = ObjectIdentifier(view)
         for d in dialogSurfaces {
             let open = dialogWins[d.surface]?[id] != nil
-            let active = d.isActive(v.handle) != 0
+            let active = d.isActive(view.handle) != 0
             if active && !open {
-                showDialogWindow(d, for: v); changed = true
+                showDialogWindow(d, for: view); changed = true
             } else if !active && open {
-                closeDialogWindow(d.surface, for: v); changed = true
+                closeDialogWindow(d.surface, for: view); changed = true
             }
         }
         return changed
@@ -5676,10 +5676,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
 
     /// Right after input to one of `v`'s dialog windows: close whichever
     /// the input closed in the core, without waiting for the next tick.
-    func syncDialogWindows(_ v: CellView) {
-        guard v.handle != 0 else { return }
-        _ = syncSurfaceWindows(v)
-        _ = pollTVDialog(v)
+    func syncDialogWindows(_ view: CellView) {
+        guard view.handle != 0 else { return }
+        _ = syncSurfaceWindows(view)
+        _ = pollTVDialog(view)
     }
 
     private func showDialogWindow(_ d: DialogSurface, for mainView: CellView) {
@@ -5820,18 +5820,18 @@ extension AppController {
     }
 
     /// Keep the focused editor's overlay scroller in step with its position.
-    func pollScroller(_ v: CellView) -> Bool {
-        let id = ObjectIdentifier(v)
-        let cols = Int64(v.cols()), rows = Int64(v.rows())
-        let o = readCoreData(&scratchBuffer, { tk_desktop_editor_scroller(v.handle, cols, rows, $0, $1) })
+    func pollScroller(_ view: CellView) -> Bool {
+        let id = ObjectIdentifier(view)
+        let cols = Int64(view.cols()), rows = Int64(view.rows())
+        let o = readCoreData(&scratchBuffer, { tk_desktop_editor_scroller(view.handle, cols, rows, $0, $1) })
             .flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }
         // The Mac OS 9 look: a Platinum scroll bar in the editor's gutter,
         // there (disabled) even when there's nothing to scroll.
-        if tk_desktop_platinum_ui(v.handle) != 0, let o = o {
+        if tk_desktop_platinum_ui(view.handle) != 0, let o = o {
             if let sc = chromes[id]?.take(\.scroller) { sc.removeFromSuperview() }
             let sc = chromes[id]?.platinumScroller ?? {
-                let s = PlatinumScroller(view: v)
-                v.addSubview(s)
+                let s = PlatinumScroller(view: view)
+                view.addSubview(s)
                 chrome(id).platinumScroller = s
                 return s
             }()
@@ -5849,8 +5849,8 @@ extension AppController {
             return false
         }
         let sc = chromes[id]?.scroller ?? {
-            let s = EditorScroller(view: v)
-            v.addSubview(s)
+            let s = EditorScroller(view: view)
+            view.addSubview(s)
             chrome(id).scroller = s
             return s
         }()
@@ -5861,31 +5861,31 @@ extension AppController {
     /// host this frame (a split's divider, …). They only draw; the cells
     /// under them keep the mouse, so dragging and the cursor are the
     /// core's in every look.
-    func pollHostItems(_ v: CellView, panels: Bool = false) -> Bool {
-        let id = ObjectIdentifier(v)
+    func pollHostItems(_ view: CellView, panels: Bool = false) -> Bool {
+        let id = ObjectIdentifier(view)
         // The frame ring has no host items (its code is the main surface's).
-        guard panels || v.surface != .frame else { return false }
-        let surface = (panels ? CellSurface.panels : v.surface).code
+        guard panels || view.surface != .frame else { return false }
+        let surface = (panels ? CellSurface.panels : view.surface).code
         let data = readCoreData(&scratchBuffer, {
-            tk_desktop_host_items(v.handle, surface, $0, $1)
+            tk_desktop_host_items(view.handle, surface, $0, $1)
         })
         let list = jsonList(data)
         var current = chromes[id]?.hostItems ?? [:]
         var changed = false
-        let platinum = tk_desktop_platinum_ui(v.handle) != 0
+        let platinum = tk_desktop_platinum_ui(view.handle) != 0
         // The test results views' regions, by pane.
         var tests: [Int: [String: NSRect]] = [:]
         for o in list {
             guard let kind = o["kind"] as? String, kind.hasPrefix("test_") else { continue }
             tests[o["tag"] as? Int ?? 0, default: [:]][kind] = hostItemFrame(o)
         }
-        if pollTestHosts(v, tests, platinum: platinum) { changed = true }
+        if pollTestHosts(view, tests, platinum: platinum) { changed = true }
         // Tool panes' declarative bodies, by pane.
         var bodies: [Int: NSRect] = [:]
         for o in list where (o["kind"] as? String) == "ui" {
             bodies[o["tag"] as? Int ?? 0] = hostItemFrame(o)
         }
-        if pollPaneUIs(v, bodies, platinum: platinum) { changed = true }
+        if pollPaneUIs(view, bodies, platinum: platinum) { changed = true }
         let barItems = list.enumerated().filter {
             ["split", "vscroll", "hscroll", "dock_tab"].contains($0.element["kind"] as? String ?? "")
         }
@@ -5903,7 +5903,7 @@ extension AppController {
             case (false, "bar"): h = HostScrollBar()
             default: h = SplitDivider()
             }
-            v.addSubview(h)
+            view.addSubview(h)
             return h
         }, update: { h, e in h.update(e.element) }, remove: { $0.removeFromSuperview() }) {
             changed = true
@@ -5914,13 +5914,13 @@ extension AppController {
 
     /// Keep one native test results view per pane that has regions this
     /// frame, in the window's look.
-    func pollTestHosts(_ v: CellView, _ regions: [Int: [String: NSRect]], platinum: Bool) -> Bool {
-        let id = ObjectIdentifier(v)
+    func pollTestHosts(_ view: CellView, _ regions: [Int: [String: NSRect]], platinum: Bool) -> Bool {
+        let id = ObjectIdentifier(view)
         var current = chromes[id]?.testHosts ?? [:]
         let changed = reconcileViews(&current, Array(regions), key: {
             "\(platinum ? "p" : "n"):\($0.key)"
         }, make: {
-            TestResultsHost(view: v, tag: $0.key, platinum: platinum)
+            TestResultsHost(view: view, tag: $0.key, platinum: platinum)
         }, update: { host, e in
             host.update(header: e.value["test_header"], list: e.value["test_list"],
                         detail: e.value["test_detail"])
@@ -5931,13 +5931,13 @@ extension AppController {
 
     /// Keep one native projection per tool pane body on screen, in the
     /// window's look.
-    func pollPaneUIs(_ v: CellView, _ bodies: [Int: NSRect], platinum: Bool) -> Bool {
-        let id = ObjectIdentifier(v)
+    func pollPaneUIs(_ view: CellView, _ bodies: [Int: NSRect], platinum: Bool) -> Bool {
+        let id = ObjectIdentifier(view)
         var current = chromes[id]?.paneUIs ?? [:]
         let changed = reconcileViews(&current, Array(bodies), key: {
             "\(platinum ? "p" : "n"):\($0.key)"
         }, make: {
-            PaneUIHost(view: v, tag: $0.key, platinum: platinum)
+            PaneUIHost(view: view, tag: $0.key, platinum: platinum)
         }, update: { host, e in host.update(e.value) }, remove: { $0.remove() })
         chrome(id).paneUIs = current
         return changed
@@ -5945,20 +5945,20 @@ extension AppController {
 
     /// Lay native headers over the docked tool panes' header rows.
     /// `panels`: `v` is a floating-panels window's view.
-    func pollPaneHeaders(_ v: CellView, panels: Bool = false) -> Bool {
-        let id = ObjectIdentifier(v)
-        let cols = Int64(v.cols()), rows = Int64(v.rows())
+    func pollPaneHeaders(_ view: CellView, panels: Bool = false) -> Bool {
+        let id = ObjectIdentifier(view)
+        let cols = Int64(view.cols()), rows = Int64(view.rows())
         let data = readCoreData(&scratchBuffer, {
-            panels ? tk_desktop_panels_panes(v.handle, cols, rows, $0, $1)
-                   : tk_desktop_panes(v.handle, cols, rows, $0, $1)
+            panels ? tk_desktop_panels_panes(view.handle, cols, rows, $0, $1)
+                   : tk_desktop_panes(view.handle, cols, rows, $0, $1)
         })
         let list = jsonList(data)
         var current = chromes[id]?.paneHeaders ?? [:]
         // Keyed by look too, so switching looks swaps every header.
-        let platinum = tk_desktop_platinum_ui(v.handle) != 0
+        let platinum = tk_desktop_platinum_ui(view.handle) != 0
         let changed = reconcileViews(&current, list, key: { paneKey($0, platinum) }, make: { _ in
-            let h: PaneHeaderView = platinum ? PlatinumPaneHeader(view: v) : PaneHeader(view: v)
-            v.addSubview(h)
+            let h: PaneHeaderView = platinum ? PlatinumPaneHeader(view: view) : PaneHeader(view: view)
+            view.addSubview(h)
             return h
         }, update: { h, p in h.update(p) }, remove: { $0.removeFromSuperview() })
         chrome(id).paneHeaders = current
@@ -5967,11 +5967,11 @@ extension AppController {
 
     /// Lay (or lift) the native Stack / Locals / Watches tables over the
     /// debug pane's inspect cells.
-    func pollDebugInspect(_ v: CellView, panels: Bool = false) -> Bool {
-        let id = ObjectIdentifier(v)
-        let cols = Int64(v.cols()), rows = Int64(v.rows())
+    func pollDebugInspect(_ view: CellView, panels: Bool = false) -> Bool {
+        let id = ObjectIdentifier(view)
+        let cols = Int64(view.cols()), rows = Int64(view.rows())
         guard let data = readCoreData(&debugInspectBuf, {
-            tk_desktop_debug_inspect(v.handle, panels ? 1 : 0, cols, rows, $0, $1)
+            tk_desktop_debug_inspect(view.handle, panels ? 1 : 0, cols, rows, $0, $1)
         }) else {
             if let d = chromes[id]?.debugInspector {
                 d.removeFromSuperview()
@@ -5981,8 +5981,8 @@ extension AppController {
             return false
         }
         let d = chromes[id]?.debugInspector ?? {
-            let d = DebugInspectOverlay(view: v)
-            v.addSubview(d)
+            let d = DebugInspectOverlay(view: view)
+            view.addSubview(d)
             chrome(id).debugInspector = d
             return d
         }()
@@ -5991,10 +5991,10 @@ extension AppController {
 
     /// Review mode: the picker sheet while choosing, the native bar while
     /// reviewing, neither otherwise.
-    func pollReview(_ v: CellView) -> Bool {
-        let id = ObjectIdentifier(v)
-        let cols = Int64(v.cols()), rows = Int64(v.rows())
-        let data = readCoreData(&scratchBuffer, { tk_desktop_review(v.handle, cols, rows, $0, $1) })
+    func pollReview(_ view: CellView) -> Bool {
+        let id = ObjectIdentifier(view)
+        let cols = Int64(view.cols()), rows = Int64(view.rows())
+        let data = readCoreData(&scratchBuffer, { tk_desktop_review(view.handle, cols, rows, $0, $1) })
         let c = chromes[id]
         if data == nil, c?.reviewPicker == nil, c?.reviewBar == nil { return false }
         let o: [String: Any]?
@@ -6009,7 +6009,7 @@ extension AppController {
         var changed = false
         // Picker sheet. It steps aside while the core asks a question of
         // its own (check out the branch?) — a window shows one sheet.
-        let asking = tk_desktop_native_dialog_up(v.handle) != 0
+        let asking = tk_desktop_native_dialog_up(view.handle) != 0
         if let pc = chromes[id]?.reviewPicker, mode != "picker" || asking {
             chromes[id]?.reviewPicker = nil
             pc.dismiss()
@@ -6018,23 +6018,23 @@ extension AppController {
         if mode == "picker", !asking, let o = o {
             if let pc = chromes[id]?.reviewPicker {
                 pc.update(o)
-            } else if let win = v.window, win.isVisible, win.attachedSheet == nil {
-                let pc = ReviewPickerController(view: v)
+            } else if let win = view.window, win.isVisible, win.attachedSheet == nil {
+                let pc = ReviewPickerController(view: view)
                 chrome(id).reviewPicker = pc
                 pc.update(o)
                 pc.present(in: win)
                 changed = true
                 // Scripted screenshots: pick a row to show the review bar.
                 if isCapturing, let n = Int(ProcessInfo.processInfo.environment["TK_CAPTURE_REVIEW_PICK"] ?? "") {
-                    tk_desktop_review_act(v.handle, 1, Int64(n))
+                    tk_desktop_review_act(view.handle, 1, Int64(n))
                 }
             }
         }
         // Reviewing bar.
         if mode == "reviewing", let o = o {
             let bar = chromes[id]?.reviewBar ?? {
-                let b = ReviewBar(view: v)
-                v.addSubview(b)
+                let b = ReviewBar(view: view)
+                view.addSubview(b)
                 chrome(id).reviewBar = b
                 return b
             }()
@@ -6047,25 +6047,25 @@ extension AppController {
     }
 
     /// Show, refresh or retract `v`'s merge sheet.
-    func pollMerge(_ v: CellView) -> Bool {
-        pollSheet(v, \.mergeSheet, fetch: tk_desktop_merge) { mc in
-            mc.onAfterAction = { [weak v] in v?.redraw() }
+    func pollMerge(_ view: CellView) -> Bool {
+        pollSheet(view, \.mergeSheet, fetch: tk_desktop_merge) { mc in
+            mc.onAfterAction = { [weak view] in view?.redraw() }
         }
     }
 
     /// Show, refresh or retract `v`'s Git history sheet.
-    func pollHistory(_ v: CellView) -> Bool {
-        pollSheet(v, \.historySheet, fetch: tk_desktop_history)
+    func pollHistory(_ view: CellView) -> Bool {
+        pollSheet(view, \.historySheet, fetch: tk_desktop_history)
     }
 
     /// Show a core-fed sheet while `fetch` has JSON for it, refresh it as
     /// that changes, and retract it once the core stops asking.
     private func pollSheet<S: CoreSheet>(
-        _ v: CellView, _ slot: ReferenceWritableKeyPath<ViewChrome, S?>,
+        _ view: CellView, _ slot: ReferenceWritableKeyPath<ViewChrome, S?>,
         fetch: (Int64, Int64, Int64) -> Int64,
         setUp: (S) -> Void = { _ in }) -> Bool {
-        let id = ObjectIdentifier(v)
-        let data = readCoreData(&scratchBuffer, { fetch(v.handle, $0, $1) })
+        let id = ObjectIdentifier(view)
+        let data = readCoreData(&scratchBuffer, { fetch(view.handle, $0, $1) })
         if let sheet = chromes[id]?[keyPath: slot] {
             guard let data = data else {
                 chromes[id]?[keyPath: slot] = nil
@@ -6074,9 +6074,9 @@ extension AppController {
             }
             return sheet.update(data)
         }
-        guard let data = data, let win = v.window, win.isVisible, win.attachedSheet == nil
+        guard let data = data, let win = view.window, win.isVisible, win.attachedSheet == nil
         else { return false }
-        let sheet = S(view: v)
+        let sheet = S(view: view)
         setUp(sheet)
         chrome(id)[keyPath: slot] = sheet
         _ = sheet.update(data)
@@ -6085,15 +6085,15 @@ extension AppController {
     }
 
     /// Lay (or lift) the native source list over the file tree's cells.
-    func pollTree(_ v: CellView) -> Bool {
-        let id = ObjectIdentifier(v)
-        let cols = Int64(v.cols()), rows = Int64(v.rows())
+    func pollTree(_ view: CellView) -> Bool {
+        let id = ObjectIdentifier(view)
+        let cols = Int64(view.cols()), rows = Int64(view.rows())
         // The stamp changes whenever the payload would: skip the fetch (and
         // the core's JSON build) on the frames where nothing did.
-        let stamp = tk_desktop_tree_stamp(v.handle, cols, rows)
+        let stamp = tk_desktop_tree_stamp(view.handle, cols, rows)
         if stamp != 0, let t = chromes[id]?.tree, t.stamp == stamp { return false }
         guard stamp != 0,
-              let data = readCoreData(&treeBuf, { tk_desktop_tree(v.handle, cols, rows, $0, $1) }) else {
+              let data = readCoreData(&treeBuf, { tk_desktop_tree(view.handle, cols, rows, $0, $1) }) else {
             if let t = chromes[id]?.tree {
                 t.removeFromSuperview()
                 chromes[id]?.tree = nil
@@ -6102,8 +6102,8 @@ extension AppController {
             return false
         }
         let t = chromes[id]?.tree ?? {
-            let t = FileTreeOverlay(view: v)
-            v.addSubview(t)
+            let t = FileTreeOverlay(view: view)
+            view.addSubview(t)
             chrome(id).tree = t
             return t
         }()
@@ -6228,31 +6228,31 @@ extension AppController {
 
     /// Show, refresh or retract `v`'s git view: the native window, or the
     /// Platinum one in the Mac OS 9 look.
-    func pollGit(_ v: CellView) -> Bool {
-        let id = ObjectIdentifier(v)
-        var data = readCoreData(&scratchBuffer, { tk_desktop_git(v.handle, $0, $1) })
+    func pollGit(_ view: CellView) -> Bool {
+        let id = ObjectIdentifier(view)
+        var data = readCoreData(&scratchBuffer, { tk_desktop_git(view.handle, $0, $1) })
         // The payload's `look`, without decoding it: the view decodes it
         // itself, and only when it changed.
-        var look = tk_desktop_platinum_ui(v.handle) != 0 ? "platinum" : "macos"
+        var look = tk_desktop_platinum_ui(view.handle) != 0 ? "platinum" : "macos"
         if data == nil {
             // The Turbo Vision look's: the core paints it in cells.
-            data = readCoreData(&tvDialogBuf, { tk_desktop_git_window(v.handle, $0, $1) })
+            data = readCoreData(&tvDialogBuf, { tk_desktop_git_window(view.handle, $0, $1) })
             look = "tv"
         }
         // Git ▸ Local changes while it's up: bring its window forward.
-        let raise = tk_desktop_take_window_requests(v.handle, Int64(WindowRequest.gitFront)) != 0
+        let raise = tk_desktop_take_window_requests(view.handle, Int64(WindowRequest.gitFront)) != 0
         if let gc = chromes[id]?.gitSurface {
             guard let data = data else {
                 chromes[id]?.gitSurface = nil
                 let wasKey = gc.gitWindow.isKeyWindow
                 gc.dismiss()
-                tk_desktop_set_git_window_key(v.handle, 0)
-                if wasKey { v.window?.makeKeyAndOrderFront(nil) }
+                tk_desktop_set_git_window_key(view.handle, 0)
+                if wasKey { view.window?.makeKeyAndOrderFront(nil) }
                 return true
             }
             if gc.look == look {
                 if raise { gc.raise() }
-                tk_desktop_set_git_window_key(v.handle, gc.gitWindow.isKeyWindow ? 1 : 0)
+                tk_desktop_set_git_window_key(view.handle, gc.gitWindow.isKeyWindow ? 1 : 0)
                 let changed = gc.update(data)
                 return gc.pollTests() || changed
             }
@@ -6260,12 +6260,12 @@ extension AppController {
             chromes[id]?.gitSurface = nil
             gc.dismiss()
         }
-        guard let data = data, let win = v.window, win.isVisible else { return false }
-        let gc: GitSurface = look == "platinum" ? PlatinumGitView(view: v)
-            : look == "tv" ? TVGitWindow(mainView: v, view: makeSurfaceView(for: v, surface: .git))
-            : GitController(view: v)
-        gc.onAfterAction = { [weak v] in
-            v?.redraw()
+        guard let data = data, let win = view.window, win.isVisible else { return false }
+        let gc: GitSurface = look == "platinum" ? PlatinumGitView(view: view)
+            : look == "tv" ? TVGitWindow(mainView: view, view: makeSurfaceView(for: view, surface: .git))
+            : GitController(view: view)
+        gc.onAfterAction = { [weak view] in
+            view?.redraw()
         }
         chrome(id).gitSurface = gc
         _ = gc.update(data)
@@ -6308,19 +6308,19 @@ extension AppController {
     }
 
     /// A click on one of `v`'s tabs (native or Platinum).
-    func selectTab(_ v: CellView, _ i: Int) {
-        guard v.handle != 0 else { return }
-        let code = tk_desktop_tab_select(v.handle, Int64(i), Int64(v.cols()), Int64(v.rows()))
-        handleHostAction(code, sourceHandle: v.handle, view: v)
-        v.window?.makeFirstResponder(v)
-        v.redraw()
+    func selectTab(_ view: CellView, _ i: Int) {
+        guard view.handle != 0 else { return }
+        let code = tk_desktop_tab_select(view.handle, Int64(i), Int64(view.cols()), Int64(view.rows()))
+        handleHostAction(code, sourceHandle: view.handle, view: view)
+        view.window?.makeFirstResponder(view)
+        view.redraw()
     }
 
     /// A tab's close button.
-    func closeTab(_ v: CellView, _ i: Int) {
-        guard v.handle != 0 else { return }
-        tk_desktop_tab_close(v.handle, Int64(i))
-        v.redraw()
+    func closeTab(_ view: CellView, _ i: Int) {
+        guard view.handle != 0 else { return }
+        tk_desktop_tab_close(view.handle, Int64(i))
+        view.redraw()
     }
 
     /// Put `v`'s window into the Mac OS 9 look's frame or back into the
@@ -6488,18 +6488,18 @@ extension AppController {
     /// Put `v`'s window into the Turbo Vision look's frame (`TVMainFrame`)
     /// or back into the system's as the look changes, and keep the ring
     /// and its proxy icon current. True when anything changed.
-    func pollTVChrome(_ v: CellView) -> Bool {
-        guard let win = v.window as? MainWindow else { return false }
-        let id = ObjectIdentifier(v)
-        let on = tk_desktop_tv_frame(v.handle) != 0
+    func pollTVChrome(_ view: CellView) -> Bool {
+        guard let win = view.window as? MainWindow else { return false }
+        let id = ObjectIdentifier(view)
+        let on = tk_desktop_tv_frame(view.handle) != 0
         if let tf = chromes[id]?.tvFrame {
             if on {
                 tf.retroShadow?.ensureAttached()
-                let info = readCoreData(&frameInfoBuf, { tk_desktop_frame_info(v.handle, Int64(tf.cols), $0, $1) })
+                let info = readCoreData(&frameInfoBuf, { tk_desktop_frame_info(view.handle, Int64(tf.cols), $0, $1) })
                 return tf.poll(info: info)
             }
             chromes[id]?.tvFrame = nil
-            removeLookFrame(win, tf, cell: v, at: win.frame)
+            removeLookFrame(win, tf, cell: view, at: win.frame)
             return true
         }
         // Wait for the Mac OS 9 frame to come off first.
@@ -6511,32 +6511,32 @@ extension AppController {
             let h = (f.height / CELL_H).rounded(.down) * CELL_H
             f = NSRect(x: f.minX, y: f.maxY - h, width: w, height: h)
         }
-        let tf = TVMainFrame(cell: v)
+        let tf = TVMainFrame(cell: view)
         win.collectionBehavior.insert(.fullScreenPrimary)
-        installLookFrame(win, tf, cell: v, at: f, background: .black,
+        installLookFrame(win, tf, cell: view, at: f, background: .black,
                          shadow: { RetroShadow(under: $0) })
         chrome(id).tvFrame = tf
-        _ = pollTVChrome(v)
+        _ = pollTVChrome(view)
         return true
     }
 
     /// Show / hide / refresh the Turbo Vision look's dialog window over `v`
     /// (`tk_desktop_dialog_window`). True when anything changed.
-    func pollTVDialog(_ v: CellView) -> Bool {
-        let id = ObjectIdentifier(v)
+    func pollTVDialog(_ view: CellView) -> Bool {
+        let id = ObjectIdentifier(view)
         let data = readCoreData(&tvDialogBuf, {
-            tk_desktop_dialog_window(v.handle, Int64(v.cols()), Int64(v.rows()), $0, $1)
+            tk_desktop_dialog_window(view.handle, Int64(view.cols()), Int64(view.rows()), $0, $1)
         })
         let spec = jsonObject(data)
         guard let spec = spec else {
             guard let dw = chromes[id]?.take(\.tvDialog) else { return false }
             dw.dismiss()
-            v.window?.makeKeyAndOrderFront(nil)
+            view.window?.makeKeyAndOrderFront(nil)
             return true
         }
         if let dw = chromes[id]?.tvDialog { return dw.update(spec) }
-        guard let win = v.window, win.isVisible else { return false }
-        let dw = TVDialogWindow(mainView: v, view: makeSurfaceView(for: v, surface: .dialog))
+        guard let win = view.window, win.isVisible else { return false }
+        let dw = TVDialogWindow(mainView: view, view: makeSurfaceView(for: view, surface: .dialog))
         chrome(id).tvDialog = dw
         _ = dw.update(spec)
         dw.present(in: win)
@@ -6602,9 +6602,9 @@ extension AppController {
     }
 
     /// Project the open declarative dialog (`tk_desktop_ui`) as a sheet.
-    func pollDeclarative(_ v: CellView) -> Bool {
-        let id = ObjectIdentifier(v)
-        let data = readCoreData(&scratchBuffer, { tk_desktop_ui(v.handle, $0, $1) })
+    func pollDeclarative(_ view: CellView) -> Bool {
+        let id = ObjectIdentifier(view)
+        let data = readCoreData(&scratchBuffer, { tk_desktop_ui(view.handle, $0, $1) })
         // Unchanged payload, every dialog in it up: nothing to reconcile
         // (skips the decode and the per-level tree compares).
         if let c = chromes[id], c.uiSettled, data == c.uiData {
@@ -6618,8 +6618,8 @@ extension AppController {
         let look = o?["look"] as? String ?? "macos"
         let stack = o?["stack"] as? [[String: Any]] ?? []
         let window = o?["window"] as? [[String: Any]] ?? []
-        let a = reconcile(&live, stack, for: v, asWindow: false, look: look)
-        let b = reconcile(&windowed, window, for: v, asWindow: true, look: look)
+        let a = reconcile(&live, stack, for: view, asWindow: false, look: look)
+        let b = reconcile(&windowed, window, for: view, asWindow: true, look: look)
         let c = chrome(id)
         c.declarative = live.isEmpty ? nil : live
         c.declarativeWindows = windowed.isEmpty ? nil : windowed
@@ -6695,14 +6695,14 @@ extension AppController {
 
     /// Where a sheet for `v` goes: on its window, or over the declarative
     /// dialog showing there (a confirm that dialog raised).
-    func sheetHost(_ v: CellView) -> NSWindow? {
-        chromes[ObjectIdentifier(v)]?.declarative?.last?.window ?? v.window
+    func sheetHost(_ view: CellView) -> NSWindow? {
+        chromes[ObjectIdentifier(view)]?.declarative?.last?.window ?? view.window
     }
 
     /// Show, or retract, `v`'s native dialog. True when anything changed.
-    func pollNativeDialog(_ v: CellView) -> Bool {
-        let id = ObjectIdentifier(v)
-        let dialog = nativeDialogJSON(v.handle)
+    func pollNativeDialog(_ view: CellView) -> Bool {
+        let id = ObjectIdentifier(view)
+        let dialog = nativeDialogJSON(view.handle)
         if let alert = chromes[id]?.platinumAlert {
             if dialog == nil {
                 chromes[id]?.platinumAlert = nil
@@ -6720,23 +6720,23 @@ extension AppController {
             return false
         }
         guard let dialog = dialog, let kind = dialog["kind"] as? String,
-              let win = sheetHost(v), win.isVisible, win.attachedSheet == nil
+              let win = sheetHost(view), win.isVisible, win.attachedSheet == nil
         else { return false }
-        if tk_desktop_platinum_ui(v.handle) != 0 {
+        if tk_desktop_platinum_ui(view.handle) != 0 {
             switch kind {
-            case "confirm": showPlatinumConfirm(dialog, for: v, in: win)
-            case "prompt": showPlatinumPrompt(dialog, for: v, in: win)
-            case "choice": showPlatinumChoice(dialog, for: v, in: win)
+            case "confirm": showPlatinumConfirm(dialog, for: view, in: win)
+            case "prompt": showPlatinumPrompt(dialog, for: view, in: win)
+            case "choice": showPlatinumChoice(dialog, for: view, in: win)
             default: return false
             }
             return true
         }
         switch kind {
-        case "confirm": showConfirmSheet(dialog, for: v, in: win)
-        case "prompt": showPromptSheet(dialog, for: v, in: win)
-        case "save_as": showSavePanel(dialog, for: v, in: win)
-        case "choice": showChoiceSheet(dialog, for: v, in: win)
-        case "color": showColorSheet(dialog, for: v, in: win)
+        case "confirm": showConfirmSheet(dialog, for: view, in: win)
+        case "prompt": showPromptSheet(dialog, for: view, in: win)
+        case "save_as": showSavePanel(dialog, for: view, in: win)
+        case "choice": showChoiceSheet(dialog, for: view, in: win)
+        case "color": showColorSheet(dialog, for: view, in: win)
         default: return false
         }
         return true
@@ -6744,12 +6744,12 @@ extension AppController {
 
     /// Common tail for every sheet: forget it, run the answer, and act on
     /// whatever host action the core's submit handler handed back.
-    private func finishNativeSheet(_ v: CellView, _ answer: () -> Int32) {
-        chromes[ObjectIdentifier(v)]?.nativeSheet = nil
-        guard v.handle != 0 else { return }
+    private func finishNativeSheet(_ view: CellView, _ answer: () -> Int32) {
+        chromes[ObjectIdentifier(view)]?.nativeSheet = nil
+        guard view.handle != 0 else { return }
         let code = answer()
-        handleHostAction(code, sourceHandle: v.handle, view: v)
-        v.redraw()
+        handleHostAction(code, sourceHandle: view.handle, view: view)
+        view.redraw()
     }
 
     /// The Mac OS 9 look's confirm: a Platinum alert, the core's buttons
@@ -7903,10 +7903,10 @@ final class PopupMenu: NSObject {
     /// Runs the menu (blocking, nested run loop); the picked code or 0.
     /// A Platinum menu in the Mac OS 9 look, an `NSMenu` otherwise.
     func track() -> Int {
-        guard let v = view else { return 0 }
+        guard let view else { return 0 }
         chosen = 0
-        if v.handle != 0, tk_desktop_platinum_ui(v.handle) != 0, let w = v.window, !items.isEmpty {
-            let p = w.convertPoint(toScreen: v.convert(anchor, to: nil))
+        if view.handle != 0, tk_desktop_platinum_ui(view.handle) != 0, let w = view.window, !items.isEmpty {
+            let p = w.convertPoint(toScreen: view.convert(anchor, to: nil))
             let pm = items.map { PMItem(title: $0.0, enabled: $0.2, separator: $0.3) }
             let first = items.firstIndex { $0.2 } ?? 0
             guard let i = PlatinumMenuSession.popUp(pm, selected: first,
@@ -7914,7 +7914,7 @@ final class PopupMenu: NSObject {
                   i >= 0, i < items.count, items[i].2 else { return 0 }
             return items[i].1
         }
-        menu.popUp(positioning: nil, at: anchor, in: v)
+        menu.popUp(positioning: nil, at: anchor, in: view)
         return chosen
     }
 
@@ -8096,17 +8096,17 @@ class GitViewBase: NSObject {
     // MARK: operations
 
     fileprivate func select(_ pane: Int, _ index: Int) {
-        guard let v = view, v.handle != 0 else { return }
-        tk_desktop_git_select(v.handle, Int64(pane), Int64(index), Int64(v.cols()), Int64(v.rows()))
+        guard let view, view.handle != 0 else { return }
+        tk_desktop_git_select(view.handle, Int64(pane), Int64(index), Int64(view.cols()), Int64(view.rows()))
         lastData = Data()   // force the next poll to re-render
         onAfterAction?()
     }
 
     /// One of the view's own keys; pane -1 is the focused one.
     fileprivate func key(_ pane: Int, _ k: UInt32, mods: UInt8 = 0) {
-        guard let v = view, v.handle != 0 else { return }
-        _ = tk_desktop_git_key(v.handle, Int64(pane), Int64(k), Int64(mods),
-                               Int64(v.cols()), Int64(v.rows()))
+        guard let view, view.handle != 0 else { return }
+        _ = tk_desktop_git_key(view.handle, Int64(pane), Int64(k), Int64(mods),
+                               Int64(view.cols()), Int64(view.rows()))
         lastData = Data()
         onAfterAction?()
     }
@@ -8145,15 +8145,15 @@ class GitViewBase: NSObject {
 
     /// Open what diff / info row `row` of `pane` points at.
     fileprivate func openRow(_ pane: Int, _ row: Int) {
-        guard let v = view, v.handle != 0 else { return }
-        tk_desktop_git_open(v.handle, Int64(pane), Int64(row), Int64(v.cols()), Int64(v.rows()))
+        guard let view, view.handle != 0 else { return }
+        tk_desktop_git_open(view.handle, Int64(pane), Int64(row), Int64(view.cols()), Int64(view.rows()))
         onAfterAction?()
     }
 
     /// Put `pane`'s diff cursor on its row `row` (the user's click).
     fileprivate func moveCursor(_ pane: Int, _ row: Int) {
-        guard let v = view, v.handle != 0 else { return }
-        tk_desktop_git_cursor(v.handle, Int64(pane), Int64(row))
+        guard let view, view.handle != 0 else { return }
+        tk_desktop_git_cursor(view.handle, Int64(pane), Int64(row))
         lastData = Data()
         onAfterAction?()
     }
@@ -8176,7 +8176,7 @@ class GitViewBase: NSObject {
     /// results page), and drop the layer when it doesn't.
     fileprivate func syncTests(_ st: [String: Any], over container: NSView, frame: NSRect, platinum: Bool) {
         let mode = st["tests"] as? Int ?? 0
-        guard mode != 0, let v = view else {
+        guard mode != 0, let view else {
             testsLayer?.removeFromSuperview()
             testsLayer = nil
             return
@@ -8185,7 +8185,7 @@ class GitViewBase: NSObject {
         if let l = testsLayer {
             layer = l
         } else {
-            layer = GitTestsLayer(view: v, platinum: platinum)
+            layer = GitTestsLayer(view: view, platinum: platinum)
             layer.onOutput = { [weak self] in self?.key(-1, KEY_TAB) }
             layer.onClose = { [weak self] in
                 self?.answerOverlay("ok", "")
@@ -8298,7 +8298,7 @@ class GitViewBase: NSObject {
 
     /// Answer the overlay with button `key` and the field's `text`.
     fileprivate func answerOverlay(_ key: String, _ text: String) {
-        guard let v = view, v.handle != 0 else { return }
+        guard let view, view.handle != 0 else { return }
         if key == "tests" {
             // The output alert's Test Results: flip the overlay's page.
             self.key(-1, KEY_TAB)
@@ -8306,7 +8306,7 @@ class GitViewBase: NSObject {
         }
         let choice = ["ok", "merge", "rebase"].contains(key) ? key : "cancel"
         withUTF8Arg(choice) { cp, cl in
-            withUTF8Arg(text) { tp, tl in tk_desktop_git_answer(v.handle, cp, cl, tp, tl) }
+            withUTF8Arg(text) { tp, tl in tk_desktop_git_answer(view.handle, cp, cl, tp, tl) }
         }
         lastData = Data()
     }
@@ -8374,9 +8374,9 @@ class GitViewBase: NSObject {
 
     /// Open the file at core index `index` of the files list.
     fileprivate func openFile(_ index: Int) {
-        guard let v = view, v.handle != 0 else { return }
-        tk_desktop_git_select(v.handle, Int64(GitPane.files), Int64(index), Int64(v.cols()), Int64(v.rows()))
-        tk_desktop_git_open(v.handle, Int64(GitPane.files), Int64(index), Int64(v.cols()), Int64(v.rows()))
+        guard let view, view.handle != 0 else { return }
+        tk_desktop_git_select(view.handle, Int64(GitPane.files), Int64(index), Int64(view.cols()), Int64(view.rows()))
+        tk_desktop_git_open(view.handle, Int64(GitPane.files), Int64(index), Int64(view.cols()), Int64(view.rows()))
         onAfterAction?()
     }
 
@@ -8384,16 +8384,16 @@ class GitViewBase: NSObject {
     /// operation is running. `pollGit` then hides the window, before it
     /// draws the core's closed (empty) view.
     fileprivate func closeCore() -> Bool {
-        guard let v = view, v.handle != 0 else { return true }
-        let ok = tk_desktop_git_close(v.handle) != 0
+        guard let view, view.handle != 0 else { return true }
+        let ok = tk_desktop_git_close(view.handle) != 0
         if !ok { NSSound.beep() }
         return ok
     }
 
     fileprivate func afterClose() {
-        guard let v = view, v.handle != 0 else { return }
+        guard let view, view.handle != 0 else { return }
         onAfterAction?()
-        _ = AppController.shared?.pollGit(v)
+        _ = AppController.shared?.pollGit(view)
     }
 
     /// The right side's panels when they changed since the last call: the
@@ -8401,8 +8401,8 @@ class GitViewBase: NSObject {
     /// unstaged and staged ones, with the panes' colors.
     fileprivate func changedPanels()
         -> (info: [String: Any]?, unstaged: [String: Any], staged: [String: Any], o: [String: Any])? {
-        guard let v = view, v.handle != 0 else { return nil }
-        let (h, cols, rows) = (v.handle, Int64(v.cols()), Int64(v.rows()))
+        guard let view, view.handle != 0 else { return nil }
+        let (h, cols, rows) = (view.handle, Int64(view.cols()), Int64(view.rows()))
         let data = readCoreData(&panelsBuf, { tk_desktop_git_panels(h, cols, rows, $0, $1) }) ?? Data()
         guard data != lastPanels else { return nil }
         lastPanels = data
@@ -8840,7 +8840,7 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
     }
 
     @objc private func tableDoubleClicked(_ sender: Any?) {
-        guard let t = sender as? NSTableView, let v = view, v.handle != 0 else { return }
+        guard let t = sender as? NSTableView, let view, view.handle != 0 else { return }
         activate(t.tag, t.clickedRow >= 0 ? t.clickedRow : t.selectedRow)
     }
 
@@ -8949,7 +8949,7 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
     func textViewDidChangeSelection(_ notification: Notification) {
         // Only the user's clicks move the cursor — not a re-render.
         guard !syncing, let tv = notification.object as? NSTextView, let dp = diffPane(tv),
-              let v = view, v.handle != 0 else { return }
+              let view = view, view.handle != 0 else { return }
         let li = dp.lineIndex(at: tv.selectedRange().location)
         guard li >= 0, li < dp.lineMap.count, let row = dp.lineMap[li] else { return }
         dp.cursorLine = li
@@ -9404,11 +9404,11 @@ final class FileTreeOverlay: NSVisualEffectView, NSTableViewDataSource, NSTableV
     }
 
     private func act(_ op: Int, _ index: Int, _ at: NSPoint = .zero) {
-        guard let v = cellView, v.handle != 0 else { return }
-        tk_desktop_tree_act(v.handle, Int64(op), Int64(index),
+        guard let view = cellView, view.handle != 0 else { return }
+        tk_desktop_tree_act(view.handle, Int64(op), Int64(index),
                             Int64(at.x / CELL_W), Int64(at.y / CELL_H))
         lastData = Data()
-        v.redraw()
+        view.redraw()
     }
 
     func numberOfRows(in tableView: NSTableView) -> Int { entries.count }
@@ -9492,7 +9492,7 @@ final class FileTreeOverlay: NSVisualEffectView, NSTableViewDataSource, NSTableV
         let isDir = entries[row][2] as? Bool ?? false
         act(2, row)
         // A file lands in the editor: hand it the keyboard.
-        if !isDir, let v = cellView { v.window?.makeFirstResponder(v) }
+        if !isDir, let view = cellView { view.window?.makeFirstResponder(view) }
     }
 
     private func key(_ k: String) -> Bool {
@@ -9515,8 +9515,8 @@ extension FileTreeOverlay: NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         let row = table.clickedRow
-        guard row >= 0, let v = cellView, let ev = NSApp.currentEvent else { return }
-        let p = v.convert(ev.locationInWindow, from: nil)
+        guard row >= 0, let view = cellView, let ev = NSApp.currentEvent else { return }
+        let p = view.convert(ev.locationInWindow, from: nil)
         DispatchQueue.main.async { [weak self] in self?.act(3, row, p) }
     }
 }
@@ -10056,8 +10056,8 @@ final class MergeController: NSObject, NSTextViewDelegate {
     }
 
     private func finish(_ apply: Bool) {
-        guard let v = view, v.handle != 0 else { return }
-        if tk_desktop_merge_finish(v.handle, apply ? 1 : 0, Int64(v.cols()), Int64(v.rows())) == 0 && apply {
+        guard let view, view.handle != 0 else { return }
+        if tk_desktop_merge_finish(view.handle, apply ? 1 : 0, Int64(view.cols()), Int64(view.rows())) == 0 && apply {
             note.stringValue = "Choose what to keep for every change first."
             NSSound.beep()
         }
@@ -10302,11 +10302,11 @@ final class ReviewBar: NSVisualEffectView {
     }
 
     private func act(_ op: Int, _ arg: Int = 0) {
-        guard let v = cellView, v.handle != 0 else { return }
-        tk_desktop_review_act(v.handle, Int64(op), Int64(arg))
+        guard let view = cellView, view.handle != 0 else { return }
+        tk_desktop_review_act(view.handle, Int64(op), Int64(arg))
         lastData = Data()
-        v.window?.makeFirstResponder(v)
-        v.redraw()
+        view.window?.makeFirstResponder(view)
+        view.redraw()
     }
 
     @objc private func previousClicked() { act(4) }
@@ -10573,13 +10573,13 @@ final class TestResultsHost {
         cellView = view
         self.tag = tag
         let act: (Int, Int, String) -> Void = { [weak view] op, index, text in
-            guard let v = view, v.handle != 0 else { return }
+            guard let view, view.handle != 0 else { return }
             var t = Array(text.utf8)
             t.withUnsafeMutableBufferPointer { b in
-                tk_desktop_test_results_act(v.handle, Int64(tag), Int64(op), Int64(index),
+                tk_desktop_test_results_act(view.handle, Int64(tag), Int64(op), Int64(index),
                                             Int64(Int(bitPattern: b.baseAddress)), Int64(b.count))
             }
-            v.invalidateFrame()
+            view.invalidateFrame()
         }
         if platinum {
             header = PlatinumTestHeader()
@@ -10665,11 +10665,11 @@ final class PaneUIHost {
         cellView = view
         self.tag = tag
         let send: ([[Any]]) -> Void = { [weak view] events in
-            guard let v = view, v.handle != 0,
+            guard let view, view.handle != 0,
                   let d = try? JSONSerialization.data(withJSONObject: events),
                   let json = String(data: d, encoding: .utf8) else { return }
-            withUTF8Arg(json) { p, l in tk_desktop_pane_ui_event(v.handle, Int64(tag), p, l) }
-            v.invalidateFrame()
+            withUTF8Arg(json) { p, l in tk_desktop_pane_ui_event(view.handle, Int64(tag), p, l) }
+            view.invalidateFrame()
         }
         if platinum {
             self.platinum = PlatinumDialog(name: "pane:\(tag)", view: view, embedIn: container, onEvents: send)
@@ -10682,14 +10682,14 @@ final class PaneUIHost {
     func remove() { container.removeFromSuperview() }
 
     func update(_ rect: NSRect) -> Bool {
-        guard let v = cellView, v.handle != 0 else { return false }
+        guard let view = cellView, view.handle != 0 else { return false }
         var changed = false
         if container.frame != rect {
             container.frame = rect
             platinum?.relayout()
             changed = true
         }
-        guard let data = readCoreData(&buf, { tk_desktop_pane_ui(v.handle, Int64(tag), $0, $1) }),
+        guard let data = readCoreData(&buf, { tk_desktop_pane_ui(view.handle, Int64(tag), $0, $1) }),
               data != last,
               let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               let tree = o["tree"] as? [String: Any]
@@ -11503,11 +11503,11 @@ class PaneHeaderBase: NSView, PaneHeaderView {
     /// Run control ``op`` (``tk_desktop_pane_act``) and hand the keyboard
     /// back to the cells.
     func act(_ op: Int, _ cmd: String = "") {
-        guard let v = cellView, v.handle != 0 else { return }
-        withUTF8Arg(cmd) { p, l in tk_desktop_pane_act(v.handle, Int64(kind), Int64(index), Int64(op), p, l) }
+        guard let view = cellView, view.handle != 0 else { return }
+        withUTF8Arg(cmd) { p, l in tk_desktop_pane_act(view.handle, Int64(kind), Int64(index), Int64(op), p, l) }
         last = nil
-        v.window?.makeFirstResponder(v)
-        v.redraw()
+        view.window?.makeFirstResponder(view)
+        view.redraw()
     }
 }
 
@@ -11901,10 +11901,10 @@ final class DebugInspectOverlay: NSView, NSTableViewDataSource, NSTableViewDeleg
     }
 
     private func act(_ op: Int, _ row: Int, _ text: String = "") {
-        guard let v = cellView, v.handle != 0 else { return }
-        withUTF8Arg(text) { p, l in tk_desktop_debug_inspect_act(v.handle, Int64(op), Int64(row), p, l) }
+        guard let view = cellView, view.handle != 0 else { return }
+        withUTF8Arg(text) { p, l in tk_desktop_debug_inspect_act(view.handle, Int64(op), Int64(row), p, l) }
         lastData = Data()
-        v.redraw()
+        view.redraw()
     }
 
     // MARK: table data
@@ -12160,13 +12160,13 @@ final class EditorScroller: NSView {
     override func mouseExited(with e: NSEvent) { hovering = false; needsDisplay = true }
 
     private func scroll(toKnobTop y: CGFloat) {
-        guard let v = cellView, v.handle != 0 else { return }
+        guard let view = cellView, view.handle != 0 else { return }
         let travel = bounds.height - knob.height - 4
         let frac = travel > 0 ? min(max(y / travel, 0), 1) : 0
-        tk_editor_minimap_to(v.handle, Int64(windowIndex), Int64(frac * 1_000_000))
+        tk_editor_minimap_to(view.handle, Int64(windowIndex), Int64(frac * 1_000_000))
         current = Double(frac) * maxv
         needsDisplay = true
-        v.redraw()
+        view.redraw()
     }
 
     override func mouseDown(with e: NSEvent) {
@@ -13176,7 +13176,7 @@ enum Platinum {
 
     /// Whether `v`'s window is the active one. As on Mac OS 9, an inactive
     /// window's frame goes flat and its controls draw dimmed.
-    static func active(_ v: NSView) -> Bool { v.window?.isKeyWindow ?? false }
+    static func active(_ view: NSView) -> Bool { view.window?.isKeyWindow ?? false }
 
     /// Calls `onChange` when `win` gains or loses key. The caller keeps
     /// the tokens and removes them when the window goes: a block observer
@@ -13189,10 +13189,10 @@ enum Platinum {
 
     /// A window's key state changed: redraw everything in it in the new
     /// state (a `PNode` also restyles its AppKit fields).
-    static func activeChanged(_ v: NSView) {
-        v.needsDisplay = true
-        (v as? PNode)?.activeChanged()
-        for s in v.subviews { activeChanged(s) }
+    static func activeChanged(_ view: NSView) {
+        view.needsDisplay = true
+        (view as? PNode)?.activeChanged()
+        for s in view.subviews { activeChanged(s) }
     }
 
     /// The 1-point Mac OS 9 drop shadow under a Platinum window.
@@ -14801,9 +14801,9 @@ final class PlatinumWindow: NSWindow {
     @discardableResult
     override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
         let ok = super.makeFirstResponder(responder)
-        func mark(_ v: NSView) {
-            if v is PText || v is PList { v.needsDisplay = true }
-            v.subviews.forEach(mark)
+        func mark(_ view: NSView) {
+            if view is PText || view is PList { view.needsDisplay = true }
+            view.subviews.forEach(mark)
         }
         if let c = contentView { mark(c) }
         return ok
@@ -16450,9 +16450,9 @@ final class PlatinumDialog: NSObject, DeclarativeSurface, NSTextFieldDelegate {
 
     private func send(_ events: [[Any]]) {
         if let f = onEvents { f(events); return }
-        guard let v = view, v.handle != 0 else { return }
-        onAction?(sendUIEvents(v.handle, name, events))
-        v.redraw()
+        guard let view, view.handle != 0 else { return }
+        onAction?(sendUIEvents(view.handle, name, events))
+        view.redraw()
     }
 
     func set(_ key: String, _ value: String) { send([[false, key, value]]) }
@@ -17400,7 +17400,7 @@ final class PlatinumGitView: GitViewBase, GitSurface {
             return
         }
         let kind = spec.kind, s = spec.spec
-        guard kind != overlayShown, alert == nil, let v = view else { return }
+        guard kind != overlayShown, alert == nil, let view else { return }
         overlayShown = kind
         var extra: [[String: Any]] = []
         if !s.detail.isEmpty { extra.append(["k": "label", "text": s.detail, "f": UIFlag.SECONDARY]) }
@@ -17428,7 +17428,7 @@ final class PlatinumGitView: GitViewBase, GitSurface {
             return ["k": "button", "key": b.key, "text": b.title, "f": f]
         }
         let icon: String? = s.icon == .none ? nil : s.icon == .caution ? "caution" : "note"
-        let a = PlatinumDialog(name: "git", view: v, titled: false,
+        let a = PlatinumDialog(name: "git", view: view, titled: false,
                                onEvents: Platinum.alertEvents(values) { [weak self] key, values in
             guard let self = self else { return }
             self.alert?.dismiss()
