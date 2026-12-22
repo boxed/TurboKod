@@ -15,6 +15,14 @@ struct ClaudeBadge: View {
     }
 }
 
+/// A ping (Claude finished or has a question, the debugger stopped) that
+/// the user hasn't seen.
+struct PingBell: View {
+    var body: some View {
+        Image(systemName: "bell.fill").foregroundStyle(.yellow).accessibilityLabel("Unseen ping")
+    }
+}
+
 private struct WorkBadges: View {
     let dirty: Bool
     let unpushed: Int
@@ -22,7 +30,7 @@ private struct WorkBadges: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            if unseen > 0 { Image(systemName: "bell.fill").foregroundStyle(.yellow) }
+            if unseen > 0 { PingBell() }
             if dirty { Text("*").bold() }
             if unpushed > 0 { Text("↑\(unpushed)") }
         }
@@ -426,7 +434,20 @@ struct ProjectView: View {
                             }
                             Spacer()
                             ClaudeBadge(claude: t.claude).font(.caption)
+                            if t.unseen ?? 0 > 0 { PingBell().font(.caption) }
                         }
+                    }
+                }
+                if pingsElsewhere > 0 {
+                    HStack {
+                        Image(systemName: "desktopcomputer")
+                        VStack(alignment: .leading) {
+                            Text("On the Mac")
+                            Text("The debugger, or a terminal that can't be opened here. Look at the project on the Mac to clear it.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        PingBell().font(.caption)
                     }
                 }
                 HStack {
@@ -505,6 +526,14 @@ struct ProjectView: View {
         .navigationDestination(item: $startedPane) { terminalScreen($0) }
         .refreshable { await load() }
         .task { await poll(every: 3) { await load() } }
+    }
+
+    /// The project's unseen pings that no terminal listed here raised. None
+    /// when the terminals come from a Mac too old to say.
+    private var pingsElsewhere: Int {
+        guard terminals.allSatisfy({ $0.unseen != nil }) else { return 0 }
+        let all = tasks.first { $0.path == project.root }?.unseen ?? 0
+        return max(0, all - terminals.reduce(0) { $0 + ($1.unseen ?? 0) })
     }
 
     private func terminalScreen(_ t: TerminalInfo) -> some View {

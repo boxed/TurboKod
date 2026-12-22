@@ -139,6 +139,7 @@ for name, args, res in [
     ("tk_desktop_focused_file", [I, I, I], I),
     ("tk_task_registry_new", [], I), ("tk_desktop_set_task_registry", [I, I], None),
     ("tk_task_registry_take", [I, I, I], I), ("tk_desktop_project", [I, I, I], I),
+    ("tk_desktop_take_attention", [I], ctypes.c_int32),
 ]:
     f = getattr(lib, name); f.argtypes = args; f.restype = res
 # The tasks' registry, as the app shares one among its windows.
@@ -201,6 +202,9 @@ while not os.path.exists(stop_file):
             desks.append(new_desktop(ctypes.cast(ctypes.c_char_p(b), ctypes.c_void_p).value, len(b)))
     for d in desks:
         lib.tk_desktop_tick(d, 120, 40)
+        # The app drains pings every tick; nobody looks at this Mac, so
+        # they stay unseen.
+        lib.tk_desktop_take_attention(d)
 print("served", served, "requests", flush=True)
 lib.tk_remote_close()
 cleanup()

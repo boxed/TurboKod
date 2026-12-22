@@ -226,13 +226,16 @@ def _terminals(mut d: Desktop) -> JsonValue:
         o.put(String("tests"), json_bool(s.tests))
         var claude = TaskClaude.none
         var shown = False
+        var unseen = 0
         for ref pane in d.terminal_panes:
             if pane.tmux_session == s.name:
                 shown = pane.visible
                 claude = pane.task_claude()
+                unseen = pane.dock.attention_unseen
                 break
         o.put(String("shown"), json_bool(shown))
         o.put(String("claude"), json_str(claude.name()))
+        o.put(String("unseen"), json_int(unseen))
         out.append_owned(o^)
     return out^
 

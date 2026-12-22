@@ -178,6 +178,33 @@ final class RemoteE2ETests: XCTestCase {
         let symbols = try await conn.remote!.symbols(project: project, query: "greeting_f", fresh: false)
         XCTAssertTrue(symbols.ready)
         XCTAssertEqual(symbols.hits.map(\.name), ["greeting_for"])
+
+        // A ping (a program's status report): the bell is on the terminal it
+        // came from as well as the project, and looking at it clears both.
+        let remote = conn.remote!
+        func bells() async throws -> (terminal: Int?, project: Int?) {
+            (try await remote.terminals(project: project).first { $0.session == "proj-shell" }?.unseen,
+             try await remote.projects().first { $0.root == project }?.unseen)
+        }
+        try await remote.terminalSeen(session: "proj-shell")
+        await ClaudePanes.send(conn, "proj-shell", text: "printf '\\033]7501;state=blocked\\007'", keys: ["Enter"])
+        var count = try await bells()
+        for _ in 0..<30 where count.terminal != 1 {
+            try await Task.sleep(for: .milliseconds(200))
+            count = try await bells()
+        }
+        XCTAssertEqual(count.terminal, 1)
+        XCTAssertEqual(count.project, 1)
+        let shown = try await remote.projects().first { $0.root == project }
+        let info = try XCTUnwrap(shown)
+        try await screen(NavigationStack { ProjectView(conn: conn, project: info) }, "project-bell", seconds: 3)
+        // Opening the terminal is looking at it.
+        let row = try await remote.terminals(project: project).first { $0.session == "proj-shell" }
+        let pinged = try XCTUnwrap(row)
+        try await screen(NavigationStack { TerminalScreen(conn: conn, terminal: pinged) }, "terminal", seconds: 3)
+        count = try await bells()
+        XCTAssertEqual(count.terminal, 0)
+        XCTAssertEqual(count.project, 0)
     }
 
     static let claudePrompt = [

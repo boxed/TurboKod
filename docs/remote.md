@@ -74,7 +74,7 @@ they don't know.
 | `theme` | | `{name, ansi, pane_fg, pane_bg, editor_fg, editor_bg, palette}`: the colors to draw with, `0xRRGGBB`; terminals use `ansi` for 0–15 and the xterm cube above, as `vt.mojo` does; the phone's editor paints in palette indices and resolves them through `palette` (all 256) |
 | `projects` | | `[{root, name, group, claude, unseen, dirty, unpushed, editors}]`, one per open project; `group` is the repository's main checkout (its tasks), `claude` one of `none idle working blocked failed` (`TaskClaude.name`) |
 | `tasks` | `group` | `[{path, name, main, live, claude?, unseen?, dirty?, unpushed?}]`: the repository's worktrees; the state is there when `live` (a window has it open) |
-| `terminals` | `project` | `[{session, kind, command, run_target, tests, shown, claude}]`: the project's tmux sessions (`tmux_project_sessions`), with the pane showing each, if any |
+| `terminals` | `project` | `[{session, kind, command, run_target, tests, shown, claude, unseen}]`: the project's tmux sessions (`tmux_project_sessions`), with the pane showing each, if any; `unseen` counts that pane's pings, so the phone's bell is on the terminal it came from (pings of the project's that no terminal here raised, such as the debugger's, get a row of their own) |
 | `editors` | `project` | `[{path, dirty, row, col, focused}]`: the open files in window order |
 | `ls` | `project`, `dir` (optional, relative or absolute) | `[{name, dir}]`, listed the way the file tree lists (`list_project_dir`): `.git` and `.gitignore`d entries dropped, directories first |
 | `read` | `project`, `path` | `{path, open, dirty, text, row, col, view}` |

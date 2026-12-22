@@ -46,6 +46,8 @@ struct TerminalInfo: Decodable, Identifiable, Hashable {
     var tests: Bool
     var shown: Bool
     var claude: String
+    /// Pings from it the user hasn't seen; nil from an older app.
+    var unseen: Int?
     var id: String { session }
 }
 

@@ -17,6 +17,7 @@ from turbokod.posix import monotonic_ms, realpath_or_self, sleep_ms
 from turbokod.remote_api import REMOTE_PROTOCOL, push_registry_path, remote_respond
 from turbokod.string_utils import starts_with, string_list
 from turbokod.terminal_pane import TerminalPane
+from turbokod.tmux_session import tmux_available, tmux_kill_session
 from support import _ensure_dir, _rm_rf, _run_git, _temp_path, setup_test_env
 
 
@@ -366,6 +367,43 @@ def test_terminal_seen_clears_the_pings_of_that_terminal() raises:
     assert_equal(_projects_unseen(desks), 1)
     var none = _ask(desks, String("{\"id\": 4, \"op\": \"terminal_seen\"}"))
     assert_false(json_get_bool(none, String("ok"), True))
+    _free_desktop(h)
+
+
+def test_terminals_say_which_one_pinged() raises:
+    """A terminal's unseen pings are in its row of ``terminals``: the bell
+    on the project leads to it. Skipped without tmux; the server is the
+    scratch ``$HOME``'s own (``setup_test_env``)."""
+    if not tmux_available():
+        print("SKIP: tmux is not installed")
+        return
+    var root = _project(String("remote_pinged"))
+    var h = _heap_desktop()
+    _desk(h)[].config.terminal_tmux = True
+    _desk(h)[].open_project(root)
+    var desks = List[Int]()
+    desks.append(h)
+    _desk(h)[]._open_terminal_pane(String("cat"))
+    _desk(h)[]._open_terminal_pane(String("true"))
+    var request = String("{\"id\": 1, \"op\": \"terminals\", \"project\": ") + _q(root) + String("}")
+    var terminals = _result(desks, request)
+    var deadline = monotonic_ms() + 10000
+    while terminals.array_len() < 2:
+        assert_true(monotonic_ms() < deadline)
+        _desk(h)[].terminal_tick()
+        sleep_ms(20)
+        terminals = _result(desks, request)
+    _desk(h)[].terminal_panes[0].attention_events = 1
+    _ = _desk(h)[].take_attention_events()
+    var pinged = _desk(h)[].terminal_panes[0].tmux_session
+    var quiet = _desk(h)[].terminal_panes[1].tmux_session
+    terminals = _result(desks, request)
+    for ref terminal in terminals.arr_v:
+        var session = json_get_string(terminal, String("session"))
+        assert_true(session == pinged or session == quiet)
+        assert_equal(json_get_int(terminal, String("unseen"), -1), 1 if session == pinged else 0)
+    _ = tmux_kill_session(pinged)
+    _ = tmux_kill_session(quiet)
     _free_desktop(h)
 
 
