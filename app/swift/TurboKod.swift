@@ -3916,8 +3916,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                 default:               nativeSel = nil
                 }
                 let item: NSMenuItem
-                if let sel = nativeSel {
-                    item = NSMenuItem(title: label, action: sel, keyEquivalent: "")
+                if let selected = nativeSel {
+                    item = NSMenuItem(title: label, action: selected, keyEquivalent: "")
                     // Native selectors go to the application via the
                     // responder chain (target=nil) so AppKit's standard
                     // dispatch picks them up regardless of key-window state.
@@ -4069,8 +4069,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         // panel): the Edit menu's key equivalents belong to it, not to the
         // editor behind it.
         if NSApp.keyWindow?.firstResponder is NSText,
-           let sel = Self.textFieldEditActions[action] {
-            NSApp.sendAction(sel, to: nil, from: sender)
+           let selected = Self.textFieldEditActions[action] {
+            NSApp.sendAction(selected, to: nil, from: sender)
             return
         }
         // ⌘W in the git window closes the git window, not an editor of
@@ -7769,14 +7769,14 @@ final class LookCard: NSView {
         P.fill(NSRect(x: content.minX, y: content.minY + tabH - 1, width: content.width, height: 1), P.dark)
         for (tabIndex, w) in [CGFloat(48), 56, 40].enumerated().reversed() {
             let x = content.minX + 4 + [0, 47, 102][tabIndex]
-            let sel = tabIndex == 0
+            let selected = tabIndex == 0
             NSGraphicsContext.saveGraphicsState()
             NSBezierPath(rect: NSRect(x: x, y: content.minY, width: w, height: tabH)).addClip()
-            P.fill(NSRect(x: x, y: content.minY + (sel ? 0 : 2), width: w, height: tabH), P.dark)
-            P.fill(NSRect(x: x + 1, y: content.minY + (sel ? 1 : 3), width: w - 2, height: tabH),
-                   sel ? P.face : P.mid)
-            P.fill(NSRect(x: x + 8, y: content.minY + (sel ? 5 : 7), width: w - 16, height: 3),
-                   sel ? .black : P.dark)
+            P.fill(NSRect(x: x, y: content.minY + (selected ? 0 : 2), width: w, height: tabH), P.dark)
+            P.fill(NSRect(x: x + 1, y: content.minY + (selected ? 1 : 3), width: w - 2, height: tabH),
+                   selected ? P.face : P.mid)
+            P.fill(NSRect(x: x + 8, y: content.minY + (selected ? 5 : 7), width: w - 16, height: 3),
+                   selected ? .black : P.dark)
             NSGraphicsContext.restoreGraphicsState()
         }
         let editor = NSRect(x: content.minX, y: content.minY + tabH, width: content.width - 10,
@@ -8125,8 +8125,8 @@ class GitViewBase: NSObject {
     fileprivate func selection(_ pane: Int) -> Int {
         switch pane {
         case GitPane.files:
-            let sel = state["sel_file"] as? Int ?? -1
-            return fileRows.firstIndex { $0.file == sel } ?? -1
+            let selected = state["sel_file"] as? Int ?? -1
+            return fileRows.firstIndex { $0.file == selected } ?? -1
         case GitPane.branches: return state["sel_branch"] as? Int ?? -1
         default: return state["sel_commit"] as? Int ?? -1
         }
@@ -8683,10 +8683,10 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
         syncing = true
         for t in [filesTable, branchesTable, commitsTable] {
             t.reloadData()
-            let sel = selection(t.tag)
-            if sel >= 0 && sel < t.numberOfRows {
-                t.selectRowIndexes(IndexSet(integer: sel), byExtendingSelection: false)
-                t.scrollRowToVisible(sel)
+            let selected = selection(t.tag)
+            if selected >= 0 && selected < t.numberOfRows {
+                t.selectRowIndexes(IndexSet(integer: selected), byExtendingSelection: false)
+                t.scrollRowToVisible(selected)
             } else {
                 t.deselectAll(nil)
             }
@@ -9390,11 +9390,11 @@ final class FileTreeOverlay: NSVisualEffectView, NSTableViewDataSource, NSTableV
         entries = newEntries
         syncing = true
         if changed { table.reloadData() }
-        let sel = o["selected"] as? Int ?? -1
-        if sel >= 0 && sel < entries.count {
-            if table.selectedRow != sel {
-                table.selectRowIndexes(IndexSet(integer: sel), byExtendingSelection: false)
-                table.scrollRowToVisible(sel)
+        let selected = o["selected"] as? Int ?? -1
+        if selected >= 0 && selected < entries.count {
+            if table.selectedRow != selected {
+                table.selectRowIndexes(IndexSet(integer: selected), byExtendingSelection: false)
+                table.scrollRowToVisible(selected)
             }
         } else {
             table.deselectAll(nil)
@@ -9773,14 +9773,14 @@ final class HistoryController: NSObject, NSTableViewDataSource, NSTableViewDeleg
         titleLabel.stringValue = o["title"] as? String ?? "History"
         let newEntries = o["entries"] as? [[Any]] ?? []
         if newEntries.count != entries.count { entries = newEntries; table.reloadData() }
-        let sel = o["selected"] as? Int ?? -1
+        let selected = o["selected"] as? Int ?? -1
         syncing = true
-        if sel >= 0 && sel < entries.count && table.selectedRow != sel {
-            table.selectRowIndexes(IndexSet(integer: sel), byExtendingSelection: false)
-            table.scrollRowToVisible(sel)
+        if selected >= 0 && selected < entries.count && table.selectedRow != selected {
+            table.selectRowIndexes(IndexSet(integer: selected), byExtendingSelection: false)
+            table.scrollRowToVisible(selected)
         }
         syncing = false
-        if sel != shown { showPatch(sel) }
+        if selected != shown { showPatch(selected) }
         return true
     }
 
@@ -12629,11 +12629,11 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
             }
         case "tabs":
             if let tv = v as? NSTabView, let current = tv.selectedTabViewItem {
-                let sel = n["n"] as? Int ?? 0
-                if sel < tv.numberOfTabViewItems && tv.indexOfTabViewItem(current) != sel {
-                    tv.selectTabViewItem(at: sel)
+                let selected = n["n"] as? Int ?? 0
+                if selected < tv.numberOfTabViewItems && tv.indexOfTabViewItem(current) != selected {
+                    tv.selectTabViewItem(at: selected)
                 }
-                (views[path + ".seg"] as? NSSegmentedControl)?.selectedSegment = sel
+                (views[path + ".seg"] as? NSSegmentedControl)?.selectedSegment = selected
             }
         case "list":
             if let l = lists[path] {
@@ -12645,9 +12645,9 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
                 tables[ObjectIdentifier(table)] = (n["key"] as? String ?? "", n)
                 table.reloadData()
                 fitColumns(table, n)
-                let sel = n["n"] as? Int ?? 0   // the tree leaves out a 0
-                if sel >= 0 && sel < table.numberOfRows {
-                    table.selectRowIndexes(IndexSet(integer: sel), byExtendingSelection: false)
+                let selected = n["n"] as? Int ?? 0   // the tree leaves out a 0
+                if selected >= 0 && selected < table.numberOfRows {
+                    table.selectRowIndexes(IndexSet(integer: selected), byExtendingSelection: false)
                 }
             }
         case "form", "row":
@@ -12913,8 +12913,8 @@ final class DeclarativeList: NSObject, NSTableViewDataSource, NSTableViewDelegat
 
     var page: Int { max(1, Int(scroll.contentView.bounds.height / table.rowHeight) - 1) }
 
-    private func ends(_ sel: String) -> (anchor: Int, row: Int) {
-        let p = ListSelection.parse(sel)
+    private func ends(_ selected: String) -> (anchor: Int, row: Int) {
+        let p = ListSelection.parse(selected)
         return (p.anchor < 0 ? p.row : p.anchor, p.row)
     }
 
@@ -12947,12 +12947,12 @@ final class DeclarativeList: NSObject, NSTableViewDataSource, NSTableViewDelegat
             }
             return
         }
-        let sel = n["text"] as? String ?? ""
-        let row = ends(sel).row
-        if sel != selection || table.selectedRow != row {
-            selection = sel
+        let selected = n["text"] as? String ?? ""
+        let row = ends(selected).row
+        if selected != selection || table.selectedRow != row {
+            selection = selected
             if row >= 0 && row < count {
-                let rows = multi ? ListSelection.parse(sel).rows.filter { $0 < count }
+                let rows = multi ? ListSelection.parse(selected).rows.filter { $0 < count }
                     : [row]
                 table.selectRowIndexes(IndexSet(rows), byExtendingSelection: false)
                 table.scrollRowToVisible(row)
@@ -14766,14 +14766,14 @@ final class PListView: PNode {
             revealMark()
         } else {
             let p = ListSelection.parse(n["text"] as? String ?? "")
-            let sel = p.row
+            let selected = p.row
             if list.multi {
                 list.marked = Set(p.rows)
-                list.anchorRow = p.anchor < 0 ? sel : p.anchor
+                list.anchorRow = p.anchor < 0 ? selected : p.anchor
             }
-            if list.selected != sel {
-                list.selected = sel
-                list.reveal(sel)
+            if list.selected != selected {
+                list.selected = selected
+                list.reveal(selected)
             }
         }
     }
@@ -16125,11 +16125,11 @@ final class PlatinumTabStrip: NSView {
     }
 
     private func drawTab(_ index: Int, _ active: Bool) {
-        let sel = index == focused
+        let selected = index == focused
         let t = tabRect(index)
-        let label = Platinum.tab(t, selected: sel, tabH: Self.tabH, back: Self.unselectedBack)
+        let label = Platinum.tab(t, selected: selected, tabH: Self.tabH, back: Self.unselectedBack)
         let c = closeBox(index)
-        if sel && active {
+        if selected && active {
             Platinum.fill(c, closePressed ? Platinum.shadow : Platinum.face)
             Platinum.outline(c, Platinum.dark)
             Platinum.bevel(c.insetBy(dx: 1, dy: 1), closePressed ? Platinum.dark : Platinum.light,
