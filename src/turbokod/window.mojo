@@ -31,31 +31,31 @@ from .scrollbar import HScrollbar, VScrollbar
 from .string_utils import display_columns, tail_to_columns
 
 
-comptime MIN_WIN_W: Int = 10
-comptime MIN_WIN_H: Int = 2
-# MIN_WIN_W = 3 (close button [■]) + 5 (single-digit indicator =[▲])
+comptime MIN_WINDOW_W: Int = 10
+comptime MIN_WINDOW_H: Int = 2
+# MIN_WINDOW_W = 3 (close button [■]) + 5 (single-digit indicator =[▲])
 # + 2 borders, so both chrome buttons always fit in a min-width window.
 # Two-digit window numbers drop the maximize indicator down to the bare
 # number — the dynamic checks in ``Window.paint`` already handle that.
-# MIN_WIN_H = 2 is the smallest height that can render top + bottom
+# MIN_WINDOW_H = 2 is the smallest height that can render top + bottom
 # borders simultaneously; the interior is empty at that height.
 
 
 def _grow_to_min(rect: Rect) -> Rect:
     """Extend ``rect`` toward bottom-right so it is at least
-    ``MIN_WIN_W`` wide and ``MIN_WIN_H`` tall. Used at construction
+    ``MIN_WINDOW_W`` wide and ``MIN_WINDOW_H`` tall. Used at construction
     time, before there's a workspace to clamp against."""
     var bx = rect.b.x
     var by = rect.b.y
-    if bx - rect.a.x < MIN_WIN_W:
-        bx = rect.a.x + MIN_WIN_W
-    if by - rect.a.y < MIN_WIN_H:
-        by = rect.a.y + MIN_WIN_H
+    if bx - rect.a.x < MIN_WINDOW_W:
+        bx = rect.a.x + MIN_WINDOW_W
+    if by - rect.a.y < MIN_WINDOW_H:
+        by = rect.a.y + MIN_WINDOW_H
     return Rect(rect.a.x, rect.a.y, bx, by)
 
 
 def _fit_min_in_workspace(rect: Rect, workspace: Rect) -> Rect:
-    """Return ``rect`` grown to at least ``MIN_WIN_W`` x ``MIN_WIN_H``,
+    """Return ``rect`` grown to at least ``MIN_WINDOW_W`` x ``MIN_WINDOW_H``,
     extending toward bottom-right; if that would push past
     ``workspace``, pull the top-left back the rest of the way.
     When ``workspace`` itself is smaller than the minimum along an
@@ -66,18 +66,18 @@ def _fit_min_in_workspace(rect: Rect, workspace: Rect) -> Rect:
     var ay = rect.a.y
     var bx = rect.b.x
     var by = rect.b.y
-    if bx - ax < MIN_WIN_W:
-        bx = ax + MIN_WIN_W
+    if bx - ax < MIN_WINDOW_W:
+        bx = ax + MIN_WINDOW_W
         if bx > workspace.b.x:
             bx = workspace.b.x
-            ax = bx - MIN_WIN_W
+            ax = bx - MIN_WINDOW_W
             if ax < workspace.a.x:
                 ax = workspace.a.x
-    if by - ay < MIN_WIN_H:
-        by = ay + MIN_WIN_H
+    if by - ay < MIN_WINDOW_H:
+        by = ay + MIN_WINDOW_H
         if by > workspace.b.y:
             by = workspace.b.y
-            ay = by - MIN_WIN_H
+            ay = by - MIN_WINDOW_H
             if ay < workspace.a.y:
                 ay = workspace.a.y
     return Rect(ax, ay, bx, by)
@@ -2868,15 +2868,15 @@ struct WindowManager(Movable):
             if self._resize_left:
                 ax = event.pos.x
                 if ax < workspace.a.x: ax = workspace.a.x
-                if bx - ax < MIN_WIN_W: ax = bx - MIN_WIN_W
+                if bx - ax < MIN_WINDOW_W: ax = bx - MIN_WINDOW_W
             if self._resize_right:
                 bx = event.pos.x + 1
                 if bx > workspace.b.x: bx = workspace.b.x
-                if bx - ax < MIN_WIN_W: bx = ax + MIN_WIN_W
+                if bx - ax < MIN_WINDOW_W: bx = ax + MIN_WINDOW_W
             if self._resize_bottom:
                 by = event.pos.y + 1
                 if by > workspace.b.y: by = workspace.b.y
-                if by - ay < MIN_WIN_H: by = ay + MIN_WIN_H
+                if by - ay < MIN_WINDOW_H: by = ay + MIN_WINDOW_H
             self.windows[self._resizing_index].rect = Rect(ax, ay, bx, by)
             self.windows[self._resizing_index].is_maximized = False
             return True

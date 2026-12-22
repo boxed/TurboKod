@@ -65,7 +65,7 @@ struct StoredDraft(ImplicitlyCopyable, Movable):
     consumes)."""
     var seq: Int
     var content: String
-    var win: StoredWindow
+    var window: StoredWindow
     var path: String
     """Empty for an untitled buffer. Otherwise the file whose unsaved
     edits these are, kept at quit because they couldn't be saved (or
@@ -77,7 +77,7 @@ struct StoredDraft(ImplicitlyCopyable, Movable):
     def __init__(out self):
         self.seq = 0
         self.content = String("")
-        self.win = StoredWindow()
+        self.window = StoredWindow()
         self.path = String("")
         self.base = String("")
 
@@ -92,7 +92,7 @@ def _parse_draft(node: JsonValue) -> StoredDraft:
         return d^
     d.seq = json_get_int(node, String("seq"), 0)
     d.content = json_get_string(node, String("content"))
-    d.win = StoredWindow.from_json(node)
+    d.window = StoredWindow.from_json(node)
     d.path = json_get_string(node, String("path"))
     d.base = json_get_string(node, String("base"))
     return d^
@@ -115,7 +115,7 @@ def _encode_draft(d: StoredDraft) -> JsonValue:
     var obj = json_object()
     obj.put(String("seq"), json_int(d.seq))
     obj.put(String("content"), json_str(d.content))
-    d.win.put_json(obj)
+    d.window.put_json(obj)
     if len(d.path.as_bytes()) > 0:
         obj.put(String("path"), json_str(d.path))
         obj.put(String("base"), json_str(d.base))

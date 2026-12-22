@@ -2212,12 +2212,12 @@ def test_drafts_store_round_trip() raises:
     var d0 = StoredDraft()
     d0.seq = 1
     d0.content = String("hello\nworld")
-    d0.win.rect = Rect(4, 2, 50, 18)
-    d0.win.restore_rect = Rect(4, 2, 50, 18)
-    d0.win.cursor_row = 1
-    d0.win.cursor_col = 3
-    d0.win.scroll_y = 7
-    d0.win.last_focus_ms = 123456
+    d0.window.rect = Rect(4, 2, 50, 18)
+    d0.window.restore_rect = Rect(4, 2, 50, 18)
+    d0.window.cursor_row = 1
+    d0.window.cursor_col = 3
+    d0.window.scroll_y = 7
+    d0.window.last_focus_ms = 123456
     drafts.append(d0^)
     var d1 = StoredDraft()
     d1.seq = 5
@@ -2228,12 +2228,12 @@ def test_drafts_store_round_trip() raises:
     assert_equal(len(loaded), 2)
     assert_equal(loaded[0].seq, 1)
     assert_equal(loaded[0].content, String("hello\nworld"))
-    assert_equal(loaded[0].win.rect.a.x, 4)
-    assert_equal(loaded[0].win.rect.b.y, 18)
-    assert_equal(loaded[0].win.cursor_row, 1)
-    assert_equal(loaded[0].win.cursor_col, 3)
-    assert_equal(loaded[0].win.scroll_y, 7)
-    assert_equal(loaded[0].win.last_focus_ms, 123456)
+    assert_equal(loaded[0].window.rect.a.x, 4)
+    assert_equal(loaded[0].window.rect.b.y, 18)
+    assert_equal(loaded[0].window.cursor_row, 1)
+    assert_equal(loaded[0].window.cursor_col, 3)
+    assert_equal(loaded[0].window.scroll_y, 7)
+    assert_equal(loaded[0].window.last_focus_ms, 123456)
     assert_equal(loaded[1].seq, 5)
     assert_equal(loaded[1].content, String("scratch"))
     _ = external_call["system", Int32](cleanup.unsafe_ptr())

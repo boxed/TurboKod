@@ -2405,11 +2405,11 @@ def tk_desktop_editor_scroller(
             or desktop._fullscreen_modal_active() or desktop.history.active \
             or desktop.merge_view.active or desktop.review.active:
         return 0
-    var win = desktop.windows.focused
-    var r = desktop.windows.windows[win].interior()
-    var m = desktop.smooth_begin(win)
+    var window = desktop.windows.focused
+    var r = desktop.windows.windows[window].interior()
+    var m = desktop.smooth_begin(window)
     var object = json_object()
-    object.put(String("win"), json_int(win))
+    object.put(String("win"), json_int(window))
     _put_rect(object, r)
     object.put(String("cur"), json_int(Int(m[0] * 1000.0)))
     object.put(String("max"), json_int(Int(m[1] * 1000.0)))

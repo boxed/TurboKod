@@ -116,11 +116,11 @@ struct SessionWindow(ImplicitlyCopyable, Movable):
     ``project_relative``.
     """
     var path: String
-    var win: StoredWindow
+    var window: StoredWindow
 
     def __init__(out self):
         self.path = String("")
-        self.win = StoredWindow()
+        self.window = StoredWindow()
 
 struct Session(Copyable, Movable):
     """Snapshot of the windows in a project, plus z-order and focus.
@@ -158,7 +158,7 @@ def _parse_session_window(node: JsonValue) -> SessionWindow:
     if not node.is_object():
         return w^
     w.path = json_get_string(node, String("path"))
-    w.win = StoredWindow.from_json(node)
+    w.window = StoredWindow.from_json(node)
     return w^
 
 
@@ -197,7 +197,7 @@ def load_session(project_root: String) -> Session:
 def _encode_session_window(w: SessionWindow) -> JsonValue:
     var obj = json_object()
     obj.put(String("path"), json_str(w.path))
-    w.win.put_json(obj)
+    w.window.put_json(obj)
     return obj^
 
 

@@ -291,7 +291,7 @@ from .test_results import TestResultsView
 from .editor import GutterMenuRequest, Editor, ON_SAVE_DIAGNOSTIC_CODE
 from .on_save_location import locate_on_save_error
 from .window import (
-    PanelDock, DOCK_MIN_HEIGHT, MIN_WIN_H, MIN_WIN_W,
+    PanelDock, DOCK_MIN_HEIGHT, MIN_WINDOW_H, MIN_WINDOW_W,
     coalesce_dock_states, dock_coalesces,
     EDGE_BOTTOM, EDGE_COUNT, EDGE_FLOAT, EDGE_LEFT, EDGE_RIGHT, EDGE_TOP,
     DOCK_AUTO_HIDE_ICON, dock_edge_icon, dock_order_edges, dock_spec,
@@ -5386,9 +5386,9 @@ struct Desktop(Movable):
                 # deep-copies the whole Editor (buffer + every highlight +
                 # undo stack + tokenizer cache) on *every mouse move*, which
                 # profiling showed dominated CPU while moving the pointer.
-                ref win = self.windows.windows[window_index]
-                if win.rect.contains(pos):
-                    if win.is_editor and win.interior().contains(pos):
+                ref window = self.windows.windows[window_index]
+                if window.rect.contains(pos):
+                    if window.is_editor and window.interior().contains(pos):
                         return String("text")
                     return String("default")
                 z_index -= 1
@@ -5630,19 +5630,19 @@ struct Desktop(Movable):
             # against the baseline ReviewMode pinned via ``set_git_head_text``
             # — so the normal lazy HEAD fetch below is a no-op for them
             # (``_git_head_loaded`` is already True).
-            var is_review_win = self.windows.windows[window_index].editor.review_mode
-            if self.windows.windows[window_index].editor.read_only and not is_review_win:
+            var is_review_window = self.windows.windows[window_index].editor.review_mode
+            if self.windows.windows[window_index].editor.read_only and not is_review_window:
                 self.windows.windows[window_index].editor.git_changes_visible = False
                 self.windows.windows[window_index].editor.minimap_visible = False
             else:
                 self.windows.windows[window_index].editor.git_changes_visible = \
-                    True if is_review_win else (self.config.git_changes and have_git)
+                    True if is_review_window else (self.config.git_changes and have_git)
                 self.windows.windows[window_index].editor.minimap_visible = self.config.minimap
                 # Git change data feeds both the +/~ left gutter (Git
                 # Changes toggle) and the right-side projection (Minimap
                 # toggle), so load it whenever either is on.
                 var want_git_data = (
-                    is_review_win or self.config.git_changes or self.config.minimap
+                    is_review_window or self.config.git_changes or self.config.minimap
                 )
                 if want_git_data and have_git:
                     var file_path = self.windows.windows[window_index].editor.file_path
@@ -7333,10 +7333,10 @@ struct Desktop(Movable):
     def _default_window_rect(self, workspace: Rect) -> Rect:
         var w80 = (workspace.width() * 80) // 100
         var h80 = (workspace.height() * 80) // 100
-        if w80 < MIN_WIN_W:
-            w80 = MIN_WIN_W
-        if h80 < MIN_WIN_H:
-            h80 = MIN_WIN_H
+        if w80 < MIN_WINDOW_W:
+            w80 = MIN_WINDOW_W
+        if h80 < MIN_WINDOW_H:
+            h80 = MIN_WINDOW_H
         if w80 > workspace.width():
             w80 = workspace.width()
         if h80 > workspace.height():
@@ -8914,7 +8914,7 @@ struct Desktop(Movable):
         # Map from window-list index to session-list index (or -1 when
         # the window was filtered out). Used to translate ``z_order``
         # and ``focused`` into the session's own indexing.
-        var win_to_session = List[Int]()
+        var window_to_session = List[Int]()
         guard case .some(root) = self.project else:
             return session^
         for window_index in range(len(self.windows.windows)):
@@ -8923,40 +8923,40 @@ struct Desktop(Movable):
             # which is dozens of KB; ``var w = self.windows.windows[window_index]``
             # would make a per-frame copy of all of it.
             if not self.windows.windows[window_index].is_editor:
-                win_to_session.append(-1)
+                window_to_session.append(-1)
                 continue
             # Transient review buffers (staged/commit blobs) aren't real
             # documents — never persist them into the session.
             if self.windows.windows[window_index]._transient:
-                win_to_session.append(-1)
+                window_to_session.append(-1)
                 continue
             var file_path = self.windows.windows[window_index].editor.file_path
             if len(file_path.as_bytes()) == 0:
-                win_to_session.append(-1)
+                window_to_session.append(-1)
                 continue
             var sw = SessionWindow()
             sw.path = project_relative(root, file_path)
-            sw.win = self._stored_window(window_index)
+            sw.window = self._stored_window(window_index)
             # A window the tabbed layout maximized is saved as the framed
             # window it goes back to, so the layout survives a restart
             # with the macOS-style UI switched off.
             if self.windows.windows[window_index]._tab_maximized:
-                sw.win.rect = sw.win.restore_rect
-                sw.win.maximized = False
+                sw.window.rect = sw.window.restore_rect
+                sw.window.maximized = False
             session.windows.append(sw^)
-            win_to_session.append(len(session.windows) - 1)
+            window_to_session.append(len(session.windows) - 1)
         # Translate z-order. Drop windows that filtered out so the
         # session's z_order stays internally consistent.
         for ref src in self.windows.z_order:
-            if 0 <= src and src < len(win_to_session):
-                var mapped = win_to_session[src]
+            if 0 <= src and src < len(window_to_session):
+                var mapped = window_to_session[src]
                 if mapped >= 0:
                     session.z_order.append(mapped)
         # Translate focused. Fall back to the top of the session's
         # z-order when the actual focused window was filtered out.
         var f = self.windows.focused
-        if 0 <= f and f < len(win_to_session) and win_to_session[f] >= 0:
-            session.focused = win_to_session[f]
+        if 0 <= f and f < len(window_to_session) and window_to_session[f] >= 0:
+            session.focused = window_to_session[f]
         elif len(session.z_order) > 0:
             session.focused = session.z_order[len(session.z_order) - 1]
         else:
@@ -9221,7 +9221,7 @@ struct Desktop(Movable):
                     fd.content = editor.text_snapshot()
                     # The geometry: where an untitled stand-in goes if the
                     # file is gone.
-                    fd.win = self._stored_window(window_index)
+                    fd.window = self._stored_window(window_index)
                     out.append(fd^)
                 continue
             var content = self.windows.windows[window_index].editor.text_snapshot()
@@ -9235,7 +9235,7 @@ struct Desktop(Movable):
                 seq = len(out) + 1
             d.seq = seq
             d.content = content^
-            d.win = self._stored_window(window_index)
+            d.window = self._stored_window(window_index)
             out.append(d^)
         return out^
 
@@ -9349,24 +9349,24 @@ struct Desktop(Movable):
             if seq > self._untitled_count:
                 self._untitled_count = seq
             var window = Window.editor_window(
-                title^, _clip_rect_to_workspace(d.win.rect, workspace),
+                title^, _clip_rect_to_workspace(d.window.rect, workspace),
                 d.content,
             )
-            window._last_focus_ms = d.win.last_focus_ms
+            window._last_focus_ms = d.window.last_focus_ms
             # Unsaved by definition: keep the UI showing a dirty buffer
             # even though the bytes live in drafts.json.
             window.editor.dirty = True
-            _apply_session_view(window.editor, d.win)
+            _apply_session_view(window.editor, d.window)
             self.windows.add(window^)
             var index = len(self.windows.windows) - 1
-            self._place_session_window(index, d.win, workspace)
+            self._place_session_window(index, d.window, workspace)
             # This draft wins focus if it was more recently focused than
             # the current leader — or if there was no session focus at
             # all (file-less project), so a draft-only restore still lands
             # on a focused window rather than ``-1``.
-            if winner < 0 or d.win.last_focus_ms > winner_ms:
+            if winner < 0 or d.window.last_focus_ms > winner_ms:
                 winner = index
-                winner_ms = d.win.last_focus_ms
+                winner_ms = d.window.last_focus_ms
         # Focus (and raise to top of z-order) the overall most-recently-
         # focused window. ``focus_by_index`` is a no-op for an out-of-
         # range index, so a ``-1`` winner is harmless.
@@ -9393,7 +9393,7 @@ struct Desktop(Movable):
             self.windows.windows[index].editor.restore_unsaved(d.content, d.base)
         except:
             return False
-        _apply_session_view(self.windows.windows[index].editor, d.win)
+        _apply_session_view(self.windows.windows[index].editor, d.window)
         return True
 
     def _restore_session(mut self, screen: Rect):
@@ -9454,7 +9454,7 @@ struct Desktop(Movable):
                 for ci in range(len(session.windows)):
                     if allowed[ci]:
                         continue
-                    var ms = session.windows[ci].win.last_focus_ms
+                    var ms = session.windows[ci].window.last_focus_ms
                     if best < 0 or ms > best_ms:
                         best = ci
                         best_ms = ms
@@ -9483,29 +9483,29 @@ struct Desktop(Movable):
                 # ``_restore_rect`` with the current rect, which would
                 # erase the per-window un-maximized rect we just loaded
                 # from disk.
-                self._place_session_window(existing, sw.win, workspace)
+                self._place_session_window(existing, sw.window, workspace)
                 _apply_session_view(
-                    self.windows.windows[existing].editor, sw.win,
+                    self.windows.windows[existing].editor, sw.window,
                 )
                 # Keep the more-recent of the two: this window may have
                 # just been opened (stamped "now" by ``open_file``), which
                 # must win over the older persisted value.
-                if sw.win.last_focus_ms \
+                if sw.window.last_focus_ms \
                         > self.windows.windows[existing]._last_focus_ms:
                     self.windows.windows[existing]._last_focus_ms = \
-                        sw.win.last_focus_ms
+                        sw.window.last_focus_ms
                 session_to_window.append(existing)
                 continue
             try:
                 var window = Window.from_file(
                     basename(resolved),
-                    _clip_rect_to_workspace(sw.win.rect, workspace), resolved,
+                    _clip_rect_to_workspace(sw.window.rect, workspace), resolved,
                 )
-                window._last_focus_ms = sw.win.last_focus_ms
-                _apply_session_view(window.editor, sw.win)
+                window._last_focus_ms = sw.window.last_focus_ms
+                _apply_session_view(window.editor, sw.window)
                 self.windows.add(window^)
                 var index = len(self.windows.windows) - 1
-                self._place_session_window(index, sw.win, workspace)
+                self._place_session_window(index, sw.window, workspace)
                 debug_log(String("[_restore_session] adding window index=")
                     + String(index) + String(" path=") + resolved)
                 # LSP is opened lazily when the document is first focused
@@ -9586,7 +9586,7 @@ struct Desktop(Movable):
             var resolved = project_absolute(root, sw.path)
             var existing = self._find_window_for_path(resolved)
             if existing >= 0:
-                self._place_session_window(existing, sw.win, workspace)
+                self._place_session_window(existing, sw.window, workspace)
         # Re-baseline the window manager's workspace snapshot to the
         # workspace we just restored against — otherwise the next paint
         # would see "workspace changed since last fit" (the startup
@@ -10063,13 +10063,13 @@ struct Desktop(Movable):
         # Window tab bar (one row above status bar). Same rationale as
         # the status-bar tabs: route the click to the named window
         # before the workspace gets a shot at it.
-        var win_tab_rect = self.tab_bar_rect(screen)
-        var win_tab = self.tab_bar.handle_mouse(event, win_tab_rect)
-        if win_tab >= 0:
+        var window_tab_rect = self.tab_bar_rect(screen)
+        var window_tab = self.tab_bar.handle_mouse(event, window_tab_rect)
+        if window_tab >= 0:
             return self.dispatch_action(
-                WINDOW_FOCUS_PREFIX + String(win_tab), screen,
+                WINDOW_FOCUS_PREFIX + String(window_tab), screen,
             )
-        if win_tab == TAB_BAR_CONSUMED:
+        if window_tab == TAB_BAR_CONSUMED:
             return Optional[String]()
         if self._project_tab_row():
             var pt = self.project_tab_bar.handle_mouse(
@@ -13383,10 +13383,10 @@ struct Desktop(Movable):
             if self.lsp_managers[li].library_probes_inflight() \
                     >= _LIBPROBE_DIALOG_LIMIT:
                 return
-            var win = self._find_window_for_path(job.at.path)
+            var window = self._find_window_for_path(job.at.path)
             var text: String
-            if win >= 0:
-                text = self.windows.windows[win].editor.lsp_text()
+            if window >= 0:
+                text = self.windows.windows[window].editor.lsp_text()
             else:
                 try:
                     text = read_file(job.at.path)
@@ -13401,7 +13401,7 @@ struct Desktop(Movable):
                 self.spelling_dialog.pop_library_job()
                 self.spelling_dialog.library_skip(job.key)
                 continue
-            if win < 0:
+            if window < 0:
                 self._libprobe_docs[language] = job.at.path
             if not self.lsp_managers[li].request_library_probe(
                 job.at.path, job.at.row, job.at.col, job.word, text^,
@@ -16656,10 +16656,10 @@ struct Desktop(Movable):
             out.append(self._is_window_subdued(window, root))
         return out^
 
-    def _is_window_subdued(self, win: Window, root_with_slash: String) -> Bool:
-        if not win.is_editor:
+    def _is_window_subdued(self, window: Window, root_with_slash: String) -> Bool:
+        if not window.is_editor:
             return False
-        var path = win.editor.file_path
+        var path = window.editor.file_path
         if len(path.as_bytes()) == 0:
             return False
         if len(root_with_slash.as_bytes()) == 0:
@@ -19165,9 +19165,9 @@ struct Desktop(Movable):
             var edits = self.lsp_managers[li].take_rename_edits()
             # The edits' positions are for the text the rename was asked on:
             # typed into since, they'd land in the wrong places.
-            var win = self._find_window_for_path(path)
-            if len(edits) > 0 and win >= 0 \
-                    and self.windows.windows[win].editor.lsp_text() != asked_on:
+            var window = self._find_window_for_path(path)
+            if len(edits) > 0 and window >= 0 \
+                    and self.windows.windows[window].editor.lsp_text() != asked_on:
                 self._rename_path = String("")
                 self._say_error(
                     String("Not renamed: the file changed while waiting for ")
@@ -19558,11 +19558,11 @@ struct Desktop(Movable):
             )
             return
         var content: String
-        var win = self._find_window_for_path(src_path)
-        if win >= 0:
+        var window = self._find_window_for_path(src_path)
+        if window >= 0:
             # What a save would write: ``text_snapshot`` joins with ``\n``,
             # which turned a CRLF file's copy into LF.
-            content = self.windows.windows[win].editor._disk_text()
+            content = self.windows.windows[window].editor._disk_text()
         else:
             try:
                 content = read_existing_file(src_path)
@@ -20085,13 +20085,13 @@ struct Desktop(Movable):
         on a buffer that has changed since (typing, a merged outside
         write) they'd land in the wrong places, so they are dropped — a
         pending save still goes ahead, just without them."""
-        var win = self._find_window_for_path(path)
-        if win < 0:
+        var window = self._find_window_for_path(path)
+        if window < 0:
             return -1
         if len(edits) > 0 \
-                and self.windows.windows[win].editor.lsp_text() == text:
-            _ = self.windows.windows[win].editor.apply_text_edits(edits^)
-        return win
+                and self.windows.windows[window].editor.lsp_text() == text:
+            _ = self.windows.windows[window].editor.apply_text_edits(edits^)
+        return window
 
     def _drain_formatting(mut self):
         """Apply any parked formatting ``TextEdit[]`` to its editor. When
@@ -20103,11 +20103,11 @@ struct Desktop(Movable):
             var fpath = self.lsp_managers[manager_index].pending_formatting_path()
             var ftext = self.lsp_managers[manager_index].pending_formatting_text()
             var fedits = self.lsp_managers[manager_index].take_formatting_edits()
-            var win = self._apply_parked_edits(fpath, ftext, fedits^)
+            var window = self._apply_parked_edits(fpath, ftext, fedits^)
             if self._format_then_save_path == fpath:
                 self._format_then_save_path = String("")
-                if win >= 0:
-                    self._save_editor(win, String("format-on-save"))
+                if window >= 0:
+                    self._save_editor(window, String("format-on-save"))
 
     def _drain_willsave(mut self):
         """Apply any parked textDocument/willSaveWaitUntil ``TextEdit[]`` to
@@ -20119,11 +20119,11 @@ struct Desktop(Movable):
             var wpath = self.lsp_managers[manager_index].pending_willsave_path()
             var wtext = self.lsp_managers[manager_index].pending_willsave_text()
             var wedits = self.lsp_managers[manager_index].take_willsave_edits()
-            var win = self._apply_parked_edits(wpath, wtext, wedits^)
+            var window = self._apply_parked_edits(wpath, wtext, wedits^)
             if self._willsave_then_save_path == wpath:
                 self._willsave_then_save_path = String("")
-                if win >= 0:
-                    self._save_editor(win, String("willSaveWaitUntil"))
+                if window >= 0:
+                    self._save_editor(window, String("willSaveWaitUntil"))
 
     def _on_lsp_status_menu_submit(mut self):
         """Resolve the LSP status-bar right-click menu. The only action
@@ -21019,10 +21019,10 @@ def _clip_rect_to_workspace(rect: Rect, workspace: Rect) -> Rect:
     """
     var w = rect.width()
     var height = rect.height()
-    if w < MIN_WIN_W:
-        w = MIN_WIN_W
-    if height < MIN_WIN_H:
-        height = MIN_WIN_H
+    if w < MIN_WINDOW_W:
+        w = MIN_WINDOW_W
+    if height < MIN_WINDOW_H:
+        height = MIN_WINDOW_H
     if w > workspace.width():
         w = workspace.width()
     if height > workspace.height():

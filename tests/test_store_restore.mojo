@@ -49,14 +49,14 @@ def test_a_draft_comes_back_as_it_was_saved() raises:
     var draft = StoredDraft()
     draft.seq = 3
     draft.content = String("line \"one\"\n\ttwo\r\n😀")
-    draft.win.rect = Rect(1, 2, 3, 4)
-    draft.win.maximized = True
-    draft.win.restore_rect = Rect(5, 6, 7, 8)
-    draft.win.cursor_row = 9
-    draft.win.cursor_col = 10
-    draft.win.scroll_x = 11
-    draft.win.scroll_y = 12
-    draft.win.last_focus_ms = 13
+    draft.window.rect = Rect(1, 2, 3, 4)
+    draft.window.maximized = True
+    draft.window.restore_rect = Rect(5, 6, 7, 8)
+    draft.window.cursor_row = 9
+    draft.window.cursor_col = 10
+    draft.window.scroll_x = 11
+    draft.window.scroll_y = 12
+    draft.window.last_focus_ms = 13
     var drafts = List[StoredDraft]()
     drafts.append(draft)
     assert_equal(save_drafts(root, drafts), True)
@@ -65,14 +65,14 @@ def test_a_draft_comes_back_as_it_was_saved() raises:
     ref b = back[0]
     assert_equal(b.seq, 3)
     assert_equal(b.content, draft.content)
-    assert_equal(b.win.rect == Rect(1, 2, 3, 4), True)
-    assert_equal(b.win.restore_rect == Rect(5, 6, 7, 8), True)
+    assert_equal(b.window.rect == Rect(1, 2, 3, 4), True)
+    assert_equal(b.window.restore_rect == Rect(5, 6, 7, 8), True)
     assert_equal(
-        [b.win.cursor_row, b.win.cursor_col, b.win.scroll_x, b.win.scroll_y,
-         b.win.last_focus_ms],
+        [b.window.cursor_row, b.window.cursor_col, b.window.scroll_x, b.window.scroll_y,
+         b.window.last_focus_ms],
         [9, 10, 11, 12, 13],
     )
-    assert_equal(b.win.maximized, True)
+    assert_equal(b.window.maximized, True)
     _ = external_call["system", Int32](cleanup.unsafe_ptr())
 
 
@@ -253,17 +253,17 @@ def test_cursor_moves_are_written_once_a_second_and_on_close() raises:
     desktop.paint(canvas, screen)
     desktop.open_file(path, screen)
     desktop.paint(canvas, screen)
-    assert_equal(load_session(root).windows[0].win.cursor_row, 0)
+    assert_equal(load_session(root).windows[0].window.cursor_row, 0)
     assert_equal(load_view_states(root)[0].cursor_row, 0)
     _ = desktop.handle_event(Event.key_event(KEY_DOWN), screen)
     desktop.paint(canvas, screen)
     # Moved, and not on disk yet…
     assert_equal(desktop.windows.windows[0].editor.selections[0].row, 1)
-    assert_equal(load_session(root).windows[0].win.cursor_row, 0)
+    assert_equal(load_session(root).windows[0].window.cursor_row, 0)
     assert_equal(load_view_states(root)[0].cursor_row, 0)
     # …until the window closes.
     desktop.shutdown()
-    assert_equal(load_session(root).windows[0].win.cursor_row, 1)
+    assert_equal(load_session(root).windows[0].window.cursor_row, 1)
     assert_equal(load_view_states(root)[0].cursor_row, 1)
     _ = external_call["system", Int32]((String("rm -rf '") + root + String("'\0")).unsafe_ptr())
 

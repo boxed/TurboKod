@@ -892,32 +892,32 @@ def test_paint_editor_region_does_not_mutate_minimap_spell_state() raises:
     desktop.speller.load_words(dict)
     desktop.paint(canvas, screen)
     desktop.paint(canvas, screen)
-    var win = -1
+    var window = -1
     for window_index in range(len(desktop.windows.windows)):
         if desktop.windows.windows[window_index].is_editor:
-            win = window_index
-    assert_true(win >= 0)
-    assert_true(_has_spell_mark(desktop.windows.windows[win].editor))  # mark present
+            window = window_index
+    assert_true(window >= 0)
+    assert_true(_has_spell_mark(desktop.windows.windows[window].editor))  # mark present
 
     # Simulate "Add to dictionary": the word becomes known + spell invalidated.
     dict.append(String("flarbnik"))
     desktop.speller.load_words(dict)
-    desktop.windows.windows[win].editor.invalidate_spell()
+    desktop.windows.windows[window].editor.invalidate_spell()
     # Still marked until a main paint re-derives it — the gutter on screen
     # still shows the mark at this point, which is fine.
-    assert_true(_has_spell_mark(desktop.windows.windows[win].editor))
+    assert_true(_has_spell_mark(desktop.windows.windows[window].editor))
 
     # The body-only composite render must leave ``spell_lines`` untouched, or
     # the gutter (kept from the prior main frame) and the freshly-composited
     # body would disagree.
     var body = Canvas(120, 50)
-    desktop.paint_editor_region(win, body, 120, 50, True)
-    assert_true(_has_spell_mark(desktop.windows.windows[win].editor))
+    desktop.paint_editor_region(window, body, 120, 50, True)
+    assert_true(_has_spell_mark(desktop.windows.windows[window].editor))
 
     # The next main paint (which repaints the gutter) clears it — both clear
     # on the same frame.
     desktop.paint(canvas, screen)
-    assert_false(_has_spell_mark(desktop.windows.windows[win].editor))
+    assert_false(_has_spell_mark(desktop.windows.windows[window].editor))
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 

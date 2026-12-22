@@ -900,21 +900,21 @@ def test_restore_caps_to_most_recently_focused() raises:
     var s = Session()
     var wa = SessionWindow()
     wa.path = String("a.txt")
-    wa.win.rect = Rect(2, 1, 30, 12)
-    wa.win.restore_rect = Rect(2, 1, 30, 12)
-    wa.win.last_focus_ms = 100
+    wa.window.rect = Rect(2, 1, 30, 12)
+    wa.window.restore_rect = Rect(2, 1, 30, 12)
+    wa.window.last_focus_ms = 100
     s.windows.append(wa^)
     var wb = SessionWindow()
     wb.path = String("b.txt")
-    wb.win.rect = Rect(32, 1, 60, 12)
-    wb.win.restore_rect = Rect(32, 1, 60, 12)
-    wb.win.last_focus_ms = 300
+    wb.window.rect = Rect(32, 1, 60, 12)
+    wb.window.restore_rect = Rect(32, 1, 60, 12)
+    wb.window.last_focus_ms = 300
     s.windows.append(wb^)
     var wc = SessionWindow()
     wc.path = String("c.txt")
-    wc.win.rect = Rect(2, 14, 30, 25)
-    wc.win.restore_rect = Rect(2, 14, 30, 25)
-    wc.win.last_focus_ms = 200
+    wc.window.rect = Rect(2, 14, 30, 25)
+    wc.window.restore_rect = Rect(2, 14, 30, 25)
+    wc.window.last_focus_ms = 200
     s.windows.append(wc^)
     s.z_order.append(0); s.z_order.append(2); s.z_order.append(1)
     s.focused = 0
@@ -1302,9 +1302,9 @@ def test_config_change_by_another_process_reaches_an_open_window() raises:
     seed.minimap = True
     assert_true(save_config(seed))
 
-    var win = Desktop()
-    win.load_config_from_disk()
-    var version_before = win.theme_version
+    var window = Desktop()
+    window.load_config_from_disk()
+    var version_before = window.theme_version
 
     # Somebody else writes the file (different length, so the stat-based
     # change check sees it even within the same wall-clock second).
@@ -1313,14 +1313,14 @@ def test_config_change_by_another_process_reaches_an_open_window() raises:
     other.minimap = False
     assert_true(save_config(other))
 
-    win._poll_config_file()
+    window._poll_config_file()
 
-    assert_equal(win.config.theme, String("Dracula"))
-    assert_false(win.config.minimap)
+    assert_equal(window.config.theme, String("Dracula"))
+    assert_false(window.config.minimap)
     # The palette was actually rebuilt, so the frontends refetch it.
-    assert_true(win.theme_version > version_before)
+    assert_true(window.theme_version > version_before)
 
-    win.shutdown()
+    window.shutdown()
     _ = delete_path(path)
 
 
@@ -1335,8 +1335,8 @@ def test_config_rewrite_in_the_same_second_at_the_same_size_is_noticed() raises:
     seed.minimap = True
     seed.sticky_scroll = False
     assert_true(save_config(seed))
-    var win = Desktop()
-    win.load_config_from_disk()
+    var window = Desktop()
+    window.load_config_from_disk()
     var before = stat_file(path)
     var other = seed.copy()
     other.minimap = False
@@ -1344,10 +1344,10 @@ def test_config_rewrite_in_the_same_second_at_the_same_size_is_noticed() raises:
     assert_true(save_config(other))
     var after = stat_file(path)
     assert_equal(after.size, before.size)
-    win._poll_config_file()
-    assert_false(win.config.minimap)
-    assert_true(win.config.sticky_scroll)
-    win.shutdown()
+    window._poll_config_file()
+    assert_false(window.config.minimap)
+    assert_true(window.config.sticky_scroll)
+    window.shutdown()
     _ = delete_path(path)
 
 
