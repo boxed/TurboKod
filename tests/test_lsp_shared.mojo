@@ -189,52 +189,52 @@ struct _Fixture:
 
 
 def test_second_window_joins_the_running_server() raises:
-    var f = _Fixture(String("join"))
-    var argv = _mock_argv(String("shared_multiroot.json"), f.log)
+    var fixture = _Fixture(String("join"))
+    var argv = _mock_argv(String("shared_multiroot.json"), fixture.log)
     var a = LspManager()
     var b = LspManager()
-    a.start_with(String("python"), argv, f.root_a, pool=f.pool)
-    b.start_with(String("python"), argv, f.root_b, pool=f.pool)
+    a.start_with(String("python"), argv, fixture.root_a, pool=fixture.pool)
+    b.start_with(String("python"), argv, fixture.root_b, pool=fixture.pool)
     _until_ready(a, b)
     assert_true(a.is_shared() and b.is_shared())
-    assert_equal(pool_at(f.pool)[].channel_count(), 1)
+    assert_equal(pool_at(fixture.pool)[].channel_count(), 1)
     # One process, initialized once; the second root arrived as a folder.
     _ = _await_count(
-        a, b, f.log, String("workspace/didChangeWorkspaceFolders"), 1,
+        a, b, fixture.log, String("workspace/didChangeWorkspaceFolders"), 1,
     )
-    _ = _await_count(a, b, f.log, String("initialized"), 1)
+    _ = _await_count(a, b, fixture.log, String("initialized"), 1)
     _pump(a, b, 10)
-    var sent = _sent(f.log)
+    var sent = _sent(fixture.log)
     assert_equal(_count(sent, String("initialize")), 1)
     assert_equal(_count(sent, String("initialized")), 1)
     var added = _folder_changes(sent, String("added"))
     assert_equal(len(added), 1)
-    assert_equal(added[0], String("file://") + f.root_b)
+    assert_equal(added[0], String("file://") + fixture.root_b)
     a.shutdown()
     b.shutdown()
-    free_pool(f.pool)
+    free_pool(fixture.pool)
 
 
 def test_each_window_gets_the_diagnostics_and_replies_for_its_own_files() raises:
-    var f = _Fixture(String("route"))
-    var argv = _mock_argv(String("shared_multiroot.json"), f.log)
+    var fixture = _Fixture(String("route"))
+    var argv = _mock_argv(String("shared_multiroot.json"), fixture.log)
     var a = LspManager()
     var b = LspManager()
-    a.start_with(String("python"), argv, f.root_a, pool=f.pool)
-    b.start_with(String("python"), argv, f.root_b, pool=f.pool)
+    a.start_with(String("python"), argv, fixture.root_a, pool=fixture.pool)
+    b.start_with(String("python"), argv, fixture.root_b, pool=fixture.pool)
     _until_ready(a, b)
-    a.notify_opened(f.file_a, String("x = 1\n"))
-    b.notify_opened(f.file_b, String("y = 2\n"))
+    a.notify_opened(fixture.file_a, String("x = 1\n"))
+    b.notify_opened(fixture.file_b, String("y = 2\n"))
     var deadline = monotonic_ms() + 3_000
     while not (
-        a.has_unconsumed_diagnostics_for(f.file_a)
-        and b.has_unconsumed_diagnostics_for(f.file_b)
+        a.has_unconsumed_diagnostics_for(fixture.file_a)
+        and b.has_unconsumed_diagnostics_for(fixture.file_b)
     ):
         _tick_before(a, b, deadline, String("each window's diagnostics"))
-    assert_false(a.has_unconsumed_diagnostics_for(f.file_b))
-    assert_false(b.has_unconsumed_diagnostics_for(f.file_a))
+    assert_false(a.has_unconsumed_diagnostics_for(fixture.file_b))
+    assert_false(b.has_unconsumed_diagnostics_for(fixture.file_a))
     # A reply goes to the window that asked, not whichever ticks first.
-    assert_true(b.request_hover(f.file_b, 0, 0, String("y = 2\n")))
+    assert_true(b.request_hover(fixture.file_b, 0, 0, String("y = 2\n")))
     deadline = monotonic_ms() + 3_000
     while not b.has_pending_hover():
         _tick_before(a, b, deadline, String("b's hover reply"))
@@ -242,92 +242,92 @@ def test_each_window_gets_the_diagnostics_and_replies_for_its_own_files() raises
     assert_equal(b.take_hover_text(), String("shared hover"))
     a.shutdown()
     b.shutdown()
-    free_pool(f.pool)
+    free_pool(fixture.pool)
 
 
 def test_capability_registrations_reach_every_window_and_are_answered_once() raises:
-    var f = _Fixture(String("register"))
-    var argv = _mock_argv(String("shared_multiroot.json"), f.log)
+    var fixture = _Fixture(String("register"))
+    var argv = _mock_argv(String("shared_multiroot.json"), fixture.log)
     var a = LspManager()
     var b = LspManager()
-    a.start_with(String("python"), argv, f.root_a, pool=f.pool)
-    b.start_with(String("python"), argv, f.root_b, pool=f.pool)
+    a.start_with(String("python"), argv, fixture.root_a, pool=fixture.pool)
+    b.start_with(String("python"), argv, fixture.root_b, pool=fixture.pool)
     _until_ready(a, b)
     # The mock registers rangeFormatting (request id 10000) on this open.
-    a.notify_opened(f.file_a, String("x = 1\n"))
+    a.notify_opened(fixture.file_a, String("x = 1\n"))
     var key = String("documentRangeFormattingProvider")
     var deadline = monotonic_ms() + 3_000
     while not (a.server_supports(key) and b.server_supports(key)):
         _tick_before(a, b, deadline, String("the registration in both windows"))
-    while _responses_to(_sent(f.log), 10000) == 0:
+    while _responses_to(_sent(fixture.log), 10000) == 0:
         _tick_before(a, b, deadline, String("the registration's reply"))
     # Settle briefly so a second (wrong) reply would have reached the log.
     _pump(a, b, 20)
-    assert_equal(_responses_to(_sent(f.log), 10000), 1)
+    assert_equal(_responses_to(_sent(fixture.log), 10000), 1)
     # A window that joins afterwards learns it too.
     var c = LspManager()
-    var root_c = f.root_a + String("/nested_c")
+    var root_c = fixture.root_a + String("/nested_c")
     _ = external_call["mkdir", Int32](
         (root_c + String("\0")).unsafe_ptr(), UInt32(0o755),
     )
-    c.start_with(String("python"), argv, root_c, pool=f.pool)
+    c.start_with(String("python"), argv, root_c, pool=fixture.pool)
     _until_ready(a, c)
     assert_true(c.is_shared())
     assert_true(c.server_supports(key))
     a.shutdown()
     b.shutdown()
     c.shutdown()
-    free_pool(f.pool)
+    free_pool(fixture.pool)
 
 
 def test_closing_one_window_leaves_the_server_running_for_the_other() raises:
-    var f = _Fixture(String("close"))
-    var argv = _mock_argv(String("shared_multiroot.json"), f.log)
+    var fixture = _Fixture(String("close"))
+    var argv = _mock_argv(String("shared_multiroot.json"), fixture.log)
     var a = LspManager()
     var b = LspManager()
-    a.start_with(String("python"), argv, f.root_a, pool=f.pool)
-    b.start_with(String("python"), argv, f.root_b, pool=f.pool)
+    a.start_with(String("python"), argv, fixture.root_a, pool=fixture.pool)
+    b.start_with(String("python"), argv, fixture.root_b, pool=fixture.pool)
     _until_ready(a, b)
-    a.notify_opened(f.file_a, String("x = 1\n"))
+    a.notify_opened(fixture.file_a, String("x = 1\n"))
     _pump(a, b)
     # Window A (the one that spawned the server) goes away first.
     a.shutdown()
     _ = _await_count(
-        a, b, f.log, String("workspace/didChangeWorkspaceFolders"), 2,
+        a, b, fixture.log, String("workspace/didChangeWorkspaceFolders"), 2,
     )
     _pump(a, b, 10)
-    var sent = _sent(f.log)
+    var sent = _sent(fixture.log)
     assert_equal(_count(sent, String("shutdown")), 0)
     assert_equal(_count(sent, String("textDocument/didClose")), 1)
     var removed = _folder_changes(sent, String("removed"))
     assert_equal(len(removed), 1)
-    assert_equal(removed[0], String("file://") + f.root_a)
+    assert_equal(removed[0], String("file://") + fixture.root_a)
     assert_true(b.is_ready())
-    assert_true(b.request_hover(f.file_b, 0, 0, String("y = 2\n")))
+    assert_true(b.request_hover(fixture.file_b, 0, 0, String("y = 2\n")))
     var deadline = monotonic_ms() + 3_000
     while not b.has_pending_hover():
         _tick_before(a, b, deadline, String("b's hover reply"))
     # The last one out shuts it down for real, and the pool forgets it.
     b.shutdown()
-    sent = _sent(f.log)
+    sent = _sent(fixture.log)
     assert_equal(_count(sent, String("shutdown")), 1)
     assert_equal(_count(sent, String("exit")), 1)
-    assert_equal(pool_at(f.pool)[].channel_count(), 0)
-    free_pool(f.pool)
+    assert_equal(pool_at(fixture.pool)[].channel_count(), 0)
+    free_pool(fixture.pool)
 
 
 def test_workspace_symbols_leave_out_other_windows_projects() raises:
     """A shared server searches every folder; each window sees its own
     project's symbols plus library ones, never another project's."""
-    var f = _Fixture(String("wssym"))
-    var argv = _mock_argv(String("shared_multiroot.json"), f.log)
+    var fixture = _Fixture(String("wssym"))
+    var argv = _mock_argv(String("shared_multiroot.json"), fixture.log)
     var a = LspManager()
     var b = LspManager()
-    a.start_with(String("python"), argv, f.root_a, pool=f.pool)
-    b.start_with(String("python"), argv, f.root_b, pool=f.pool)
+    a.start_with(String("python"), argv, fixture.root_a, pool=fixture.pool)
+    b.start_with(String("python"), argv, fixture.root_b, pool=fixture.pool)
     _until_ready(a, b)
     _ = _await_count(
-        a, b, f.log, String("workspace/didChangeWorkspaceFolders"), 1,
+        a, b, fixture.log, String("workspace/didChangeWorkspaceFolders"), 1,
     )
     for which_one in range(2):
         if which_one == 0:
@@ -353,25 +353,25 @@ def test_workspace_symbols_leave_out_other_windows_projects() raises:
         assert_equal(names[1], String("InLibrary"))
     a.shutdown()
     b.shutdown()
-    free_pool(f.pool)
+    free_pool(fixture.pool)
 
 
 def test_pop_ups_reach_the_window_they_are_about() raises:
     """``showMessage`` naming a project goes to that project's window; one
     naming none goes to every window. ``showMessageRequest`` (one answer)
     goes to the window it names, else the one the user is working in."""
-    var f = _Fixture(String("popups"))
-    var argv = _mock_argv(String("shared_messages.json"), f.log)
+    var fixture = _Fixture(String("popups"))
+    var argv = _mock_argv(String("shared_messages.json"), fixture.log)
     var a = LspManager()
     var b = LspManager()
-    a.start_with(String("python"), argv, f.root_a, pool=f.pool)
-    b.start_with(String("python"), argv, f.root_b, pool=f.pool)
+    a.start_with(String("python"), argv, fixture.root_a, pool=fixture.pool)
+    b.start_with(String("python"), argv, fixture.root_b, pool=fixture.pool)
     _until_ready(a, b)
     _ = _await_count(
-        a, b, f.log, String("workspace/didChangeWorkspaceFolders"), 1,
+        a, b, fixture.log, String("workspace/didChangeWorkspaceFolders"), 1,
     )
     # Window A is the one the user is working in: it opens a file.
-    a.notify_opened(f.file_a, String("x = 1\n"))
+    a.notify_opened(fixture.file_a, String("x = 1\n"))
     for _ in range(200):
         _ = a.tick()
         _ = b.tick()
@@ -382,7 +382,7 @@ def test_pop_ups_reach_the_window_they_are_about() raises:
     assert_equal(a.take_server_message(), String("python: Indexing finished"))
     assert_equal(
         b.take_server_message(),
-        String("python: Invalid config in ") + f.root_b
+        String("python: Invalid config in ") + fixture.root_b
         + String("/pyproject.toml."),
     )
     assert_true(b.has_message_request())
@@ -391,55 +391,55 @@ def test_pop_ups_reach_the_window_they_are_about() raises:
     assert_equal(a.message_request_text(), String("Restart the server?"))
     a.shutdown()
     b.shutdown()
-    free_pool(f.pool)
+    free_pool(fixture.pool)
 
 
 def test_a_server_without_multi_root_gets_one_process_per_window() raises:
-    var f = _Fixture(String("fallback"))
+    var fixture = _Fixture(String("fallback"))
     # Advertises no workspace-folder support.
-    var argv = _mock_argv(String("shapes_hover_variants.json"), f.log)
+    var argv = _mock_argv(String("shapes_hover_variants.json"), fixture.log)
     var a = LspManager()
     var b = LspManager()
-    a.start_with(String("python"), argv, f.root_a, pool=f.pool)
-    b.start_with(String("python"), argv, f.root_b, pool=f.pool)
+    a.start_with(String("python"), argv, fixture.root_a, pool=fixture.pool)
+    b.start_with(String("python"), argv, fixture.root_b, pool=fixture.pool)
     _until_ready(a, b)
     assert_false(b.is_shared())
-    assert_equal(_await_count(a, b, f.log, String("initialize"), 2), 2)
-    assert_equal(len(_folder_changes(_sent(f.log), String("added"))), 0)
+    assert_equal(_await_count(a, b, fixture.log, String("initialize"), 2), 2)
+    assert_equal(len(_folder_changes(_sent(fixture.log), String("added"))), 0)
     a.shutdown()
     b.shutdown()
-    free_pool(f.pool)
+    free_pool(fixture.pool)
 
 
 def test_restart_spawns_a_fresh_server_instead_of_joining() raises:
-    var f = _Fixture(String("fresh"))
-    var argv = _mock_argv(String("shared_multiroot.json"), f.log)
+    var fixture = _Fixture(String("fresh"))
+    var argv = _mock_argv(String("shared_multiroot.json"), fixture.log)
     var a = LspManager()
     var b = LspManager()
-    a.start_with(String("python"), argv, f.root_a, pool=f.pool)
-    b.start_with(String("python"), argv, f.root_b, pool=f.pool, fresh=True)
+    a.start_with(String("python"), argv, fixture.root_a, pool=fixture.pool)
+    b.start_with(String("python"), argv, fixture.root_b, pool=fixture.pool, fresh=True)
     _until_ready(a, b)
-    assert_equal(_await_count(a, b, f.log, String("initialize"), 2), 2)
+    assert_equal(_await_count(a, b, fixture.log, String("initialize"), 2), 2)
     # The newest is the one offered to the next window.
-    assert_equal(pool_at(f.pool)[].channel_count(), 1)
+    assert_equal(pool_at(fixture.pool)[].channel_count(), 1)
     a.shutdown()
     b.shutdown()
-    free_pool(f.pool)
+    free_pool(fixture.pool)
 
 
 def test_without_a_pool_every_manager_keeps_a_private_server() raises:
-    var f = _Fixture(String("nopool"))
-    var argv = _mock_argv(String("shared_multiroot.json"), f.log)
+    var fixture = _Fixture(String("nopool"))
+    var argv = _mock_argv(String("shared_multiroot.json"), fixture.log)
     var a = LspManager()
     var b = LspManager()
-    a.start_with(String("python"), argv, f.root_a)
-    b.start_with(String("python"), argv, f.root_b)
+    a.start_with(String("python"), argv, fixture.root_a)
+    b.start_with(String("python"), argv, fixture.root_b)
     _until_ready(a, b)
     assert_false(a.is_shared() or b.is_shared())
-    assert_equal(_await_count(a, b, f.log, String("initialize"), 2), 2)
+    assert_equal(_await_count(a, b, fixture.log, String("initialize"), 2), 2)
     a.shutdown()
     b.shutdown()
-    free_pool(f.pool)
+    free_pool(fixture.pool)
 
 
 def _note(n: Int) -> LspIncoming:
