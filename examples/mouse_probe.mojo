@@ -78,22 +78,22 @@ def _decode_sgr_mouse(buffer: List[UInt8], start: Int, end: Int) -> String:
     var x = nums[1]
     var y = nums[2]
     var pressed = (final == 0x4D)
-    var btn_text: String
+    var button_text: String
     if (raw & 64) != 0:
-        if (raw & 1) != 0: btn_text = String("WheelDown")
-        else:              btn_text = String("WheelUp")
+        if (raw & 1) != 0: button_text = String("WheelDown")
+        else:              button_text = String("WheelUp")
     elif (raw & 32) != 0:
-        btn_text = String("Motion(")
+        button_text = String("Motion(")
         var bn = raw & 3
-        if bn == 0:   btn_text = btn_text + String("Left)")
-        elif bn == 1: btn_text = btn_text + String("Middle)")
-        elif bn == 2: btn_text = btn_text + String("Right)")
-        else:         btn_text = btn_text + String("None)")
+        if bn == 0:   button_text = button_text + String("Left)")
+        elif bn == 1: button_text = button_text + String("Middle)")
+        elif bn == 2: button_text = button_text + String("Right)")
+        else:         button_text = button_text + String("None)")
     else:
         var bn = raw & 3
-        if bn == 0:   btn_text = String("Left")
-        elif bn == 1: btn_text = String("Middle")
-        else:         btn_text = String("Right")
+        if bn == 0:   button_text = String("Left")
+        elif bn == 1: button_text = String("Middle")
+        else:         button_text = String("Right")
     var mods = String("")
     if (raw & 4)  != 0: mods = mods + String("+Shift")
     if (raw & 8)  != 0: mods = mods + String("+Alt")
@@ -102,7 +102,7 @@ def _decode_sgr_mouse(buffer: List[UInt8], start: Int, end: Int) -> String:
     if pressed: press_text = String("press")
     else:       press_text = String("release")
     return (
-        String("    -> ") + btn_text + mods + String(" ") + press_text
+        String("    -> ") + button_text + mods + String(" ") + press_text
         + String(" at (") + String(x) + String(",") + String(y) + String(")")
         + String(" raw=") + String(raw) + String("\r\n")
     )

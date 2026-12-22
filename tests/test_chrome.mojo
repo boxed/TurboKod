@@ -980,8 +980,8 @@ def test_shadow_button_paints_face_and_shadow() raises:
     row below — same idiom the dir_browser jump strip uses."""
     var canvas = Canvas(20, 4)
     canvas.fill(Rect(0, 0, 20, 4), String(" "), Attr(BLACK, LIGHT_GRAY))
-    var btn = ShadowButton(String(" OK "), 2, 1)
-    paint_shadow_button(canvas, btn, Attr(BLACK, GREEN), LIGHT_GRAY)
+    var button = ShadowButton(String(" OK "), 2, 1)
+    paint_shadow_button(canvas, button, Attr(BLACK, GREEN), LIGHT_GRAY)
     # Face row carries the label on green.
     assert_equal(canvas.get(2, 1).glyph, String(" "))
     assert_equal(canvas.get(3, 1).glyph, String("O"))
@@ -1002,24 +1002,24 @@ def test_shadow_button_hit_includes_shadow_rows() raises:
     """A click on the bottom-shadow row should still register —
     users miss-click downward routinely. Clicks outside the hit
     rect (or on motion / non-press events) must be rejected."""
-    var btn = ShadowButton(String(" OK "), 2, 1)
+    var button = ShadowButton(String(" OK "), 2, 1)
     # Press inside the face.
     var press_face = Event.mouse_event(Point(3, 1), MOUSE_BUTTON_LEFT)
-    assert_true(shadow_button_hit(btn, press_face))
+    assert_true(shadow_button_hit(button, press_face))
     # Press on the right-shadow column.
     var press_shadow_r = Event.mouse_event(Point(6, 1), MOUSE_BUTTON_LEFT)
-    assert_true(shadow_button_hit(btn, press_shadow_r))
+    assert_true(shadow_button_hit(button, press_shadow_r))
     # Press on the bottom-shadow row.
     var press_shadow_b = Event.mouse_event(Point(4, 2), MOUSE_BUTTON_LEFT)
-    assert_true(shadow_button_hit(btn, press_shadow_b))
+    assert_true(shadow_button_hit(button, press_shadow_b))
     # Press just below the shadow row — outside.
     var miss = Event.mouse_event(Point(4, 3), MOUSE_BUTTON_LEFT)
-    assert_false(shadow_button_hit(btn, miss))
+    assert_false(shadow_button_hit(button, miss))
     # Release events don't activate.
     var release = Event.mouse_event(
         Point(3, 1), MOUSE_BUTTON_LEFT, pressed=False,
     )
-    assert_false(shadow_button_hit(btn, release))
+    assert_false(shadow_button_hit(button, release))
 
 
 def test_paint_drop_shadow_targets_right_and_bottom() raises:

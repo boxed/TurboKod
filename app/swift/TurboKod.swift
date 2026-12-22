@@ -17115,10 +17115,10 @@ final class PlatinumGitView: GitViewBase, GitSurface {
         }
         // The operations, right-aligned along the bottom.
         var x = b.width - m
-        for btn in buttons.reversed() {
-            let w = btn.fit().width
+        for button in buttons.reversed() {
+            let w = button.fit().width
             x -= w
-            btn.place(NSRect(x: x, y: b.height - m - 20, width: w, height: 20))
+            button.place(NSRect(x: x, y: b.height - m - 20, width: w, height: 20))
             x -= 12   // push buttons side by side (HIG 3-19)
         }
         body.needsDisplay = true

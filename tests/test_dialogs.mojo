@@ -2738,79 +2738,79 @@ def test_find_symbol_container_match() raises:
 def test_shadow_button_press_captures_and_release_fires() raises:
     """A press inside the hit rect captures the mouse; a release
     inside the same rect fires. The latch clears on release."""
-    var btn = ShadowButton(String(" OK "), 2, 1)
+    var button = ShadowButton(String(" OK "), 2, 1)
     var press = Event.mouse_event(Point(3, 1), MOUSE_BUTTON_LEFT)
-    assert_equal(btn.handle_mouse(press), BUTTON_CAPTURED)
-    assert_true(btn.pressed)
-    assert_true(btn.pressed_inside)
+    assert_equal(button.handle_mouse(press), BUTTON_CAPTURED)
+    assert_true(button.pressed)
+    assert_true(button.pressed_inside)
     var release = Event.mouse_event(
         Point(3, 1), MOUSE_BUTTON_LEFT, pressed=False,
     )
-    assert_equal(btn.handle_mouse(release), BUTTON_FIRED)
-    assert_false(btn.pressed)
+    assert_equal(button.handle_mouse(release), BUTTON_FIRED)
+    assert_false(button.pressed)
 
 
 def test_shadow_button_release_outside_cancels() raises:
     """Press inside, drag outside, release: button must NOT fire.
     The state machine returns ``BUTTON_CANCELED`` so the host can
     distinguish "ran the action" from "user backed out"."""
-    var btn = ShadowButton(String(" OK "), 2, 1)
+    var button = ShadowButton(String(" OK "), 2, 1)
     var press = Event.mouse_event(Point(3, 1), MOUSE_BUTTON_LEFT)
-    assert_equal(btn.handle_mouse(press), BUTTON_CAPTURED)
+    assert_equal(button.handle_mouse(press), BUTTON_CAPTURED)
     # Drag-motion off the button: still captured, but inside flag clears.
     var drag_off = Event.mouse_event(
         Point(50, 1), MOUSE_BUTTON_LEFT, pressed=True, motion=True,
     )
-    assert_equal(btn.handle_mouse(drag_off), BUTTON_CAPTURED)
-    assert_true(btn.pressed)
-    assert_false(btn.pressed_inside)
+    assert_equal(button.handle_mouse(drag_off), BUTTON_CAPTURED)
+    assert_true(button.pressed)
+    assert_false(button.pressed_inside)
     # Release outside.
     var release_off = Event.mouse_event(
         Point(50, 1), MOUSE_BUTTON_LEFT, pressed=False,
     )
-    assert_equal(btn.handle_mouse(release_off), BUTTON_CANCELED)
-    assert_false(btn.pressed)
+    assert_equal(button.handle_mouse(release_off), BUTTON_CANCELED)
+    assert_false(button.pressed)
 
 
 def test_shadow_button_drag_back_in_re_fires() raises:
     """Press, drag out, drag back in, release: must fire — matches
     native button affordance where re-entering the held button
     re-arms it for the click."""
-    var btn = ShadowButton(String(" OK "), 2, 1)
-    _ = btn.handle_mouse(Event.mouse_event(Point(3, 1), MOUSE_BUTTON_LEFT))
-    _ = btn.handle_mouse(Event.mouse_event(
+    var button = ShadowButton(String(" OK "), 2, 1)
+    _ = button.handle_mouse(Event.mouse_event(Point(3, 1), MOUSE_BUTTON_LEFT))
+    _ = button.handle_mouse(Event.mouse_event(
         Point(50, 1), MOUSE_BUTTON_LEFT, pressed=True, motion=True,
     ))
-    assert_false(btn.pressed_inside)
-    _ = btn.handle_mouse(Event.mouse_event(
+    assert_false(button.pressed_inside)
+    _ = button.handle_mouse(Event.mouse_event(
         Point(3, 1), MOUSE_BUTTON_LEFT, pressed=True, motion=True,
     ))
-    assert_true(btn.pressed_inside)
+    assert_true(button.pressed_inside)
     var release = Event.mouse_event(
         Point(3, 1), MOUSE_BUTTON_LEFT, pressed=False,
     )
-    assert_equal(btn.handle_mouse(release), BUTTON_FIRED)
+    assert_equal(button.handle_mouse(release), BUTTON_FIRED)
 
 
 def test_shadow_button_press_outside_returns_none() raises:
     """A press that doesn't land on the button is unconsumed —
     callers can then route it elsewhere without their own
     hit-test."""
-    var btn = ShadowButton(String(" OK "), 2, 1)
+    var button = ShadowButton(String(" OK "), 2, 1)
     var press = Event.mouse_event(Point(50, 50), MOUSE_BUTTON_LEFT)
-    assert_equal(btn.handle_mouse(press), BUTTON_NONE)
-    assert_false(btn.pressed)
+    assert_equal(button.handle_mouse(press), BUTTON_NONE)
+    assert_false(button.pressed)
 
 
 def test_shadow_button_motion_without_capture_returns_none() raises:
     """Drag motion when no button is captured is not ours to
     consume — must return NONE so the host can route it to e.g.
     a title-bar drag."""
-    var btn = ShadowButton(String(" OK "), 2, 1)
+    var button = ShadowButton(String(" OK "), 2, 1)
     var drag = Event.mouse_event(
         Point(3, 1), MOUSE_BUTTON_LEFT, pressed=True, motion=True,
     )
-    assert_equal(btn.handle_mouse(drag), BUTTON_NONE)
+    assert_equal(button.handle_mouse(drag), BUTTON_NONE)
 
 
 def test_paint_shadow_button_pressed_omits_shadow() raises:
@@ -2819,10 +2819,10 @@ def test_paint_shadow_button_pressed_omits_shadow() raises:
     button reads as sunken-flush."""
     var canvas = Canvas(20, 4)
     canvas.fill(Rect(0, 0, 20, 4), String(" "), Attr(BLACK, LIGHT_GRAY))
-    var btn = ShadowButton(String(" OK "), 2, 1)
-    btn.pressed = True
-    btn.pressed_inside = True
-    paint_shadow_button(canvas, btn, Attr(BLACK, GREEN), LIGHT_GRAY)
+    var button = ShadowButton(String(" OK "), 2, 1)
+    button.pressed = True
+    button.pressed_inside = True
+    paint_shadow_button(canvas, button, Attr(BLACK, GREEN), LIGHT_GRAY)
     # Face row still carries the label on green.
     assert_equal(canvas.get(3, 1).glyph, String("O"))
     assert_equal(canvas.get(3, 1).attr.bg, GREEN)
@@ -2840,10 +2840,10 @@ def test_paint_shadow_button_dragged_off_shows_shadow_again() raises:
     armed to cancel."""
     var canvas = Canvas(20, 4)
     canvas.fill(Rect(0, 0, 20, 4), String(" "), Attr(BLACK, LIGHT_GRAY))
-    var btn = ShadowButton(String(" OK "), 2, 1)
-    btn.pressed = True
-    btn.pressed_inside = False  # dragged off
-    paint_shadow_button(canvas, btn, Attr(BLACK, GREEN), LIGHT_GRAY)
+    var button = ShadowButton(String(" OK "), 2, 1)
+    button.pressed = True
+    button.pressed_inside = False  # dragged off
+    paint_shadow_button(canvas, button, Attr(BLACK, GREEN), LIGHT_GRAY)
     assert_equal(canvas.get(2 + 4, 1).glyph, String("▄"))
     assert_equal(canvas.get(3, 2).glyph, String("▀"))
 

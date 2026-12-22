@@ -103,14 +103,14 @@ struct Prompt(Movable):
     # one carries its own ``ShadowButton.handle_mouse`` press latch
     # so it survives across paint cycles — re-instantiating per
     # frame would drop the latch mid-press.
-    var _btn_find_next: ShadowButton
-    var _btn_replace: ShadowButton
-    var _btn_replace_all: ShadowButton
+    var _button_find_next: ShadowButton
+    var _button_replace: ShadowButton
+    var _button_replace_all: ShadowButton
     # The Find dialog's button row (``show_mark_buttons``), which also
-    # uses ``_btn_find_next``.
+    # uses ``_button_find_next``.
     var show_mark_buttons: Bool
-    var _btn_mark_all: ShadowButton
-    var _btn_unmark_all: ShadowButton
+    var _button_mark_all: ShadowButton
+    var _button_unmark_all: ShadowButton
     # Cached rect for the input strip, captured on the most recent
     # ``paint`` so ``handle_mouse`` can route clicks back to the
     # field without re-running the layout. Negative width means "no
@@ -158,18 +158,18 @@ struct Prompt(Movable):
         self.toggle_regex = OptionToggle(
             String(".*"), String("Regular expression"),
         )
-        self._btn_find_next = ShadowButton(
+        self._button_find_next = ShadowButton(
             String(" Find next "), 0, 0,
         )
-        self._btn_replace = ShadowButton(
+        self._button_replace = ShadowButton(
             String(" Replace "), 0, 0,
         )
-        self._btn_replace_all = ShadowButton(
+        self._button_replace_all = ShadowButton(
             String(" Replace all "), 0, 0,
         )
         self.show_mark_buttons = False
-        self._btn_mark_all = ShadowButton(String(" Mark all "), 0, 0)
-        self._btn_unmark_all = ShadowButton(String(" Unmark all "), 0, 0)
+        self._button_mark_all = ShadowButton(String(" Mark all "), 0, 0)
+        self._button_unmark_all = ShadowButton(String(" Unmark all "), 0, 0)
 
     def open(
         mut self,
@@ -277,11 +277,11 @@ struct Prompt(Movable):
         self.toggle_regex.hovered = False
         # Reset button press latches so a stale "pressed" state from
         # the previous open can't bleed into the next dialog.
-        self._btn_find_next.reset_press()
-        self._btn_replace.reset_press()
-        self._btn_replace_all.reset_press()
-        self._btn_mark_all.reset_press()
-        self._btn_unmark_all.reset_press()
+        self._button_find_next.reset_press()
+        self._button_replace.reset_press()
+        self._button_replace_all.reset_press()
+        self._button_mark_all.reset_press()
+        self._button_unmark_all.reset_press()
 
     def search_options(self) -> SearchOptions:
         """Read back the toggle states as a ``SearchOptions``. Caller
@@ -568,30 +568,30 @@ struct Prompt(Movable):
         The row claims its own y plus the row below for the drop shadow,
         which is why ``_layout`` reserves an extra row above the bottom
         border."""
-        var b1_w = self._btn_find_next.total_width()
-        var b2_w = self._btn_mark_all.total_width() if mark \
-            else self._btn_replace.total_width()
-        var b3_w = self._btn_unmark_all.total_width() if mark \
-            else self._btn_replace_all.total_width()
+        var b1_w = self._button_find_next.total_width()
+        var b2_w = self._button_mark_all.total_width() if mark \
+            else self._button_replace.total_width()
+        var b3_w = self._button_unmark_all.total_width() if mark \
+            else self._button_replace_all.total_width()
         var bgap = 2
         var btotal = b1_w + bgap + b2_w + bgap + b3_w
         var bx = centered_row_start(rect, btotal)
-        self._btn_find_next.move_to(bx, button_y)
+        self._button_find_next.move_to(bx, button_y)
         var face = Attr(BLACK, GREEN)
-        paint_shadow_button(canvas, self._btn_find_next, face, LIGHT_GRAY, clip_x)
+        paint_shadow_button(canvas, self._button_find_next, face, LIGHT_GRAY, clip_x)
         bx += b1_w + bgap
         if mark:
-            self._btn_mark_all.move_to(bx, button_y)
+            self._button_mark_all.move_to(bx, button_y)
             bx += b2_w + bgap
-            self._btn_unmark_all.move_to(bx, button_y)
-            paint_shadow_button(canvas, self._btn_mark_all, face, LIGHT_GRAY, clip_x)
-            paint_shadow_button(canvas, self._btn_unmark_all, face, LIGHT_GRAY, clip_x)
+            self._button_unmark_all.move_to(bx, button_y)
+            paint_shadow_button(canvas, self._button_mark_all, face, LIGHT_GRAY, clip_x)
+            paint_shadow_button(canvas, self._button_unmark_all, face, LIGHT_GRAY, clip_x)
         else:
-            self._btn_replace.move_to(bx, button_y)
+            self._button_replace.move_to(bx, button_y)
             bx += b2_w + bgap
-            self._btn_replace_all.move_to(bx, button_y)
-            paint_shadow_button(canvas, self._btn_replace, face, LIGHT_GRAY, clip_x)
-            paint_shadow_button(canvas, self._btn_replace_all, face, LIGHT_GRAY, clip_x)
+            self._button_replace_all.move_to(bx, button_y)
+            paint_shadow_button(canvas, self._button_replace, face, LIGHT_GRAY, clip_x)
+            paint_shadow_button(canvas, self._button_replace_all, face, LIGHT_GRAY, clip_x)
 
     def handle_key(mut self, event: Event) -> Bool:
         """Returns True if the event was consumed by the prompt."""
@@ -675,26 +675,26 @@ struct Prompt(Movable):
             # must keep getting events through to release — gate on
             # ``pressed`` so a drag off the button still routes here
             # rather than landing in an input.
-            var rfn = self._btn_find_next.handle_mouse(event)
+            var rfn = self._button_find_next.handle_mouse(event)
             if rfn == BUTTON_FIRED:
                 self.submitted = True
                 self.submit_kind = SUBMIT_FIND_NEXT
                 return True
-            if self._btn_find_next.pressed:
+            if self._button_find_next.pressed:
                 return True
-            var rrp = self._btn_replace.handle_mouse(event)
+            var rrp = self._button_replace.handle_mouse(event)
             if rrp == BUTTON_FIRED:
                 self.submitted = True
                 self.submit_kind = SUBMIT_REPLACE
                 return True
-            if self._btn_replace.pressed:
+            if self._button_replace.pressed:
                 return True
-            var rra = self._btn_replace_all.handle_mouse(event)
+            var rra = self._button_replace_all.handle_mouse(event)
             if rra == BUTTON_FIRED:
                 self.submitted = True
                 self.submit_kind = SUBMIT_REPLACE_ALL
                 return True
-            if self._btn_replace_all.pressed:
+            if self._button_replace_all.pressed:
                 return True
             # Focus follows a *click* (press-and-not-motion); hover and
             # drag-motion never shift focus. The framework's FocusGroup
@@ -713,23 +713,23 @@ struct Prompt(Movable):
             return True
         if self.show_mark_buttons:
             # Same press-latch routing as the Replace buttons above.
-            if self._btn_find_next.handle_mouse(event) == BUTTON_FIRED:
+            if self._button_find_next.handle_mouse(event) == BUTTON_FIRED:
                 self.submitted = True
                 self.submit_kind = SUBMIT_FIND_NEXT
                 return True
-            if self._btn_find_next.pressed:
+            if self._button_find_next.pressed:
                 return True
-            if self._btn_mark_all.handle_mouse(event) == BUTTON_FIRED:
+            if self._button_mark_all.handle_mouse(event) == BUTTON_FIRED:
                 self.submitted = True
                 self.submit_kind = SUBMIT_MARK_ALL
                 return True
-            if self._btn_mark_all.pressed:
+            if self._button_mark_all.pressed:
                 return True
-            if self._btn_unmark_all.handle_mouse(event) == BUTTON_FIRED:
+            if self._button_unmark_all.handle_mouse(event) == BUTTON_FIRED:
                 self.submitted = True
                 self.submit_kind = SUBMIT_UNMARK_ALL
                 return True
-            if self._btn_unmark_all.pressed:
+            if self._button_unmark_all.pressed:
                 return True
         if self._input_rect.width() <= 0:
             return True

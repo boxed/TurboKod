@@ -107,11 +107,11 @@ struct _Span(Copyable, Movable):
     var action: Int   # CHOICE_LOCAL / CHOICE_DISK / CHOICE_BOTH / CHOICE_EDIT
 
 
-comptime _BTN_LOCAL = String("[◀ Local]")
-comptime _BTN_DISK  = String("[Disk ▶]")
-comptime _BTN_BOTH  = String("[Both]")
-comptime _BTN_EDIT  = String("[Edit]")
-comptime _BTN_GAP   = 2
+comptime _BUTTON_LOCAL = String("[◀ Local]")
+comptime _BUTTON_DISK  = String("[Disk ▶]")
+comptime _BUTTON_BOTH  = String("[Both]")
+comptime _BUTTON_EDIT  = String("[Edit]")
+comptime _BUTTON_GAP   = 2
 
 
 struct MergeView(Movable):
@@ -338,14 +338,14 @@ struct MergeView(Movable):
     def _action_spans(self, content_x: Int) -> List[_Span]:
         var spans = List[_Span]()
         var x = content_x
-        var width = display_columns(_BTN_LOCAL)
-        spans.append(_Span(x, x + width, CHOICE_LOCAL)); x += width + _BTN_GAP
-        width = display_columns(_BTN_DISK)
-        spans.append(_Span(x, x + width, CHOICE_DISK)); x += width + _BTN_GAP
-        width = display_columns(_BTN_BOTH)
-        spans.append(_Span(x, x + width, CHOICE_BOTH)); x += width + _BTN_GAP
-        width = display_columns(_BTN_EDIT)
-        spans.append(_Span(x, x + width, CHOICE_EDIT)); x += width + _BTN_GAP
+        var width = display_columns(_BUTTON_LOCAL)
+        spans.append(_Span(x, x + width, CHOICE_LOCAL)); x += width + _BUTTON_GAP
+        width = display_columns(_BUTTON_DISK)
+        spans.append(_Span(x, x + width, CHOICE_DISK)); x += width + _BUTTON_GAP
+        width = display_columns(_BUTTON_BOTH)
+        spans.append(_Span(x, x + width, CHOICE_BOTH)); x += width + _BUTTON_GAP
+        width = display_columns(_BUTTON_EDIT)
+        spans.append(_Span(x, x + width, CHOICE_EDIT)); x += width + _BUTTON_GAP
         return spans^
 
     def _header_vrow_of(self, rows: List[RenderRow], ordinal: Int) -> Int:
@@ -469,13 +469,13 @@ struct MergeView(Movable):
             var attr = Attr(BLACK, YELLOW) if sel else Attr(BLACK, CYAN)
             # spans align with the four buttons by index; pick the constant
             # directly instead of building a 4-element List every row.
-            var label = _BTN_LOCAL
+            var label = _BUTTON_LOCAL
             if span_index == 1:
-                label = _BTN_DISK
+                label = _BUTTON_DISK
             elif span_index == 2:
-                label = _BTN_BOTH
+                label = _BUTTON_BOTH
             elif span_index == 3:
-                label = _BTN_EDIT
+                label = _BUTTON_EDIT
             _ = cp.put_text(canvas, Point(spans[span_index].x0, y), label, attr)
 
     def _paint_footer(mut self, mut canvas: Canvas, painter: Painter, rect: Rect):

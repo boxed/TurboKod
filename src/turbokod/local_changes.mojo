@@ -225,7 +225,7 @@ comptime _REMOTE_PICK_MAX_ROWS: Int = 10
 # submits. Both modifiers are listed (and both are accepted) since the
 # same label is painted by the native macOS host and the terminal
 # frontend, where ⌘ doesn't exist.
-comptime _SAVE_BTN_LABEL = " Save  ⌘/Ctrl+↵ "
+comptime _SAVE_BUTTON_LABEL = " Save  ⌘/Ctrl+↵ "
 
 # How long a success flash stays on the sub-title row before the row
 # reverts to the project root. Long enough to read a one-liner, and it
@@ -1743,7 +1743,7 @@ struct LocalChanges(Movable):
     var overlay_editor: Editor
     var _reword_sha: String
     var _reword_is_head: Bool
-    var _reword_save_btn: ShadowButton
+    var _reword_save_button: ShadowButton
     # Where the text area was last painted, recorded by ``_paint_edit_msg``
     # so click-to-position hit-tests the same rect that was drawn instead
     # of recomputing the box geometry and drifting from it.
@@ -1945,7 +1945,7 @@ struct LocalChanges(Movable):
         self.overlay_editor = Editor(String(""))
         self._reword_sha = String("")
         self._reword_is_head = False
-        self._reword_save_btn = ShadowButton(String(_SAVE_BTN_LABEL), 0, 0)
+        self._reword_save_button = ShadowButton(String(_SAVE_BUTTON_LABEL), 0, 0)
         self._reword_area_rect = Rect(0, 0, 0, 0)
         self.flash_message = String("")
         self._flash_until_ms = 0
@@ -3157,7 +3157,7 @@ struct LocalChanges(Movable):
         then click-to-position in the text area. The caller swallows the
         event either way, so a click on the box chrome does nothing rather
         than falling through to the list underneath."""
-        if self._reword_save_btn.handle_mouse(event) == BUTTON_FIRED:
+        if self._reword_save_button.handle_mouse(event) == BUTTON_FIRED:
             self._submit_reword()
             return
         _ = self.overlay_editor.handle_mouse(
@@ -3191,11 +3191,11 @@ struct LocalChanges(Movable):
         self._reword_area_rect = area_rect
         self.overlay_editor.paint(canvas, area_rect, True)
         # Save button, right-aligned on the row above the hint.
-        var btn_y = area_bottom
-        var btn_x = bx + box_w - 2 - self._reword_save_btn.total_width()
-        self._reword_save_btn.move_to(btn_x, btn_y)
+        var button_y = area_bottom
+        var button_x = bx + box_w - 2 - self._reword_save_button.total_width()
+        self._reword_save_button.move_to(button_x, button_y)
         paint_shadow_button(
-            canvas, self._reword_save_btn, Attr(BLACK, LIGHT_GREEN), body.bg,
+            canvas, self._reword_save_button, Attr(BLACK, LIGHT_GREEN), body.bg,
             bx + box_w - 1,
         )
         # What the edit will actually do — an amend of the tip and a
@@ -3210,8 +3210,8 @@ struct LocalChanges(Movable):
         # Shares its row with the button, so it's only drawn when it
         # actually fits beside it — the box clamps to 24 columns on a
         # narrow terminal, where this would otherwise run underneath.
-        if bx + 2 + display_columns(what) < btn_x - 1:
-            _ = body_p.put_text(canvas, Point(bx + 2, btn_y), what, body)
+        if bx + 2 + display_columns(what) < button_x - 1:
+            _ = body_p.put_text(canvas, Point(bx + 2, button_y), what, body)
         # Save's chord lives on the button face, so the hint row only has
         # to cover the way out.
         var hint = String("ESC: cancel")

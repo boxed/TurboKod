@@ -545,9 +545,9 @@ struct PanelChromeHits(ImplicitlyCopyable, Movable):
     hit-tests against ``-1`` always miss. Callers store one of these
     per paint and consult it from ``handle_mouse``."""
     var top_y: Int
-    var min_btn_x: Int
-    var max_btn_x: Int
-    var close_btn_x: Int
+    var min_button_x: Int
+    var max_button_x: Int
+    var close_button_x: Int
     """X of the leading ``[`` cell of a window-style ``[■]`` close
     button painted at the top-LEFT of a docked panel. ``-1``
     when the panel doesn't render one — see ``PanelDock.
@@ -555,27 +555,27 @@ struct PanelChromeHits(ImplicitlyCopyable, Movable):
 
     def __init__(out self):
         self.top_y = -1
-        self.min_btn_x = -1
-        self.max_btn_x = -1
-        self.close_btn_x = -1
+        self.min_button_x = -1
+        self.max_button_x = -1
+        self.close_button_x = -1
 
     def on_min(self, pos: Point) -> Bool:
-        return self.min_btn_x >= 0 \
+        return self.min_button_x >= 0 \
             and pos.y == self.top_y \
-            and pos.x >= self.min_btn_x \
-            and pos.x < self.min_btn_x + 3
+            and pos.x >= self.min_button_x \
+            and pos.x < self.min_button_x + 3
 
     def on_max(self, pos: Point) -> Bool:
-        return self.max_btn_x >= 0 \
+        return self.max_button_x >= 0 \
             and pos.y == self.top_y \
-            and pos.x >= self.max_btn_x \
-            and pos.x < self.max_btn_x + 3
+            and pos.x >= self.max_button_x \
+            and pos.x < self.max_button_x + 3
 
     def on_close(self, pos: Point) -> Bool:
-        return self.close_btn_x >= 0 \
+        return self.close_button_x >= 0 \
             and pos.y == self.top_y \
-            and pos.x >= self.close_btn_x \
-            and pos.x < self.close_btn_x + 3
+            and pos.x >= self.close_button_x \
+            and pos.x < self.close_button_x + 3
 
     def on_any(self, pos: Point) -> Bool:
         return self.on_min(pos) or self.on_max(pos) or self.on_close(pos)
@@ -614,7 +614,7 @@ def paint_panel_window_buttons(
     if pane_w < slots + trailing_reserve:
         return hits^
     var max_x = panel.b.x - 3 - trailing_reserve
-    hits.max_btn_x = max_x
+    hits.max_button_x = max_x
     var max_glyph: String
     if state == PANEL_STATE_MAXIMIZED:
         max_glyph = String("□")
@@ -623,7 +623,7 @@ def paint_panel_window_buttons(
     paint_panel_button(canvas, painter, Point(max_x, top_y), border, max_glyph)
     if show_minimize:
         var min_x = max_x - 3
-        hits.min_btn_x = min_x
+        hits.min_button_x = min_x
         var min_glyph: String
         if state == PANEL_STATE_MINIMIZED:
             min_glyph = String("□")
@@ -1180,7 +1180,7 @@ def paint_dock_chrome(
     # ``paint_panel_window_buttons`` resets ``chrome_hits``, so record
     # the close-button x after it returns.
     if has_close:
-        dock.chrome_hits.close_btn_x = panel.a.x + 1
+        dock.chrome_hits.close_button_x = panel.a.x + 1
         dock.chrome_hits.top_y = top
     var pane_w = panel.b.x - panel.a.x
     if len(hint_bytes) > 0:
