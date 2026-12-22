@@ -342,14 +342,14 @@ struct DirBrowser(Movable):
         return True
 
     def set_selection(mut self, index: Int, list_h: Int):
-        var n = len(self.entries)
-        if n == 0:
+        var length = len(self.entries)
+        if length == 0:
             return
         var s = index
         if s < 0:
             s = 0
-        if s >= n:
-            s = n - 1
+        if s >= length:
+            s = length - 1
         self.selected = s
         self._scroll_to_selection(list_h)
 

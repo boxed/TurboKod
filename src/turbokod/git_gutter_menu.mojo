@@ -113,8 +113,8 @@ struct GitGutterMenu(Movable):
         above — and the drop shadow falls on the code below, never over the
         chunk itself. Flips *above* the block when there isn't room below;
         falls back to the click anchor when the block isn't on screen."""
-        var n = len(self.req.head_lines)
-        var rows_total = n + 1   # old-code lines + header
+        var length = len(self.req.head_lines)
+        var rows_total = length + 1   # old-code lines + header
         # Left edge sits one column left of the text so a ``-`` marker can
         # share the gutter column while the code itself stays at ``text_x``,
         # exactly under the new code.
@@ -135,7 +135,7 @@ struct GitGutterMenu(Movable):
                 # Below: [old…][header], first old line abuts the change.
                 top = top_below
                 old_start = top
-                header_row = top + n
+                header_row = top + length
             else:
                 # Above: [header][old…], last old line abuts the change.
                 top = self.req.block_top_y - rows_total
@@ -146,13 +146,13 @@ struct GitGutterMenu(Movable):
         else:
             top = self.req.anchor_y + 1
             old_start = top
-            header_row = top + n
+            header_row = top + length
             if top + rows_total > container.b.y:
                 top = container.b.y - rows_total
                 if top < container.a.y:
                     top = container.a.y
                 old_start = top
-                header_row = top + n
+                header_row = top + length
         return _GutterLayout(
             Rect(left, top, right, top + rows_total), header_row, old_start,
         )
@@ -167,8 +167,8 @@ struct GitGutterMenu(Movable):
         # Old code reads as "removed": white-on-red, with a ``-`` marker in
         # the gutter column, matching the diff convention used elsewhere.
         var rem_attr = Attr(WHITE, RED)
-        var n = len(self.req.head_lines)
-        for head_line_index in range(n):
+        var length = len(self.req.head_lines)
+        for head_line_index in range(length):
             var ry = lay.old_start + head_line_index
             painter.fill(
                 canvas, Rect(rect.a.x, ry, rect.b.x, ry + 1),

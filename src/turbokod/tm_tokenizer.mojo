@@ -330,7 +330,7 @@ def _tokenize_line_scan(
     mut dyn_keys: List[String], mut dyn_regexes: List[OnigRegex],
 ):
     var line_bytes = line.as_bytes()
-    var n = len(line_bytes)
+    var length = len(line_bytes)
     var pos = 0
     # Where this row's highlights start in ``out``. The bracket post-pass
     # below (after the main tokenization loop) only inspects highlights
@@ -412,7 +412,7 @@ def _tokenize_line_scan(
     # depth we force a one-byte step to guarantee progress.
     var stuck_pos = -1
     var stuck_iters = 0
-    while pos < n:
+    while pos < length:
         if pos == stuck_pos:
             stuck_iters += 1
         else:
@@ -506,8 +506,8 @@ def _tokenize_line_scan(
             # No match in the rest of the line — the body of an open
             # scope (or the unmatched tail outside any scope) just
             # gets the surrounding scope's content_name attr if any.
-            _emit_unmatched(grammar, stack, line, row, pos, n, out)
-            pos = n
+            _emit_unmatched(grammar, stack, line, row, pos, length, out)
+            pos = length
             continue
 
         # Borrowed from the cache: nothing below replaces ``cached_match``
@@ -628,14 +628,14 @@ def _tokenize_line_scan(
     # — or no scope at all if no inner pattern matches).
     #
     # We synthesize a virtual ``line + "\\n" + next_line`` and try the
-    # top frame's end regex at byte ``n`` (the position of the virtual
+    # top frame's end regex at byte ``length`` (the position of the virtual
     # newline). If it matches there, we close the frame; we repeat
     # while the new top still wants to close on the same boundary.
     # ``next_line`` is empty on the last row of the buffer, which makes
     # ``(?!\\s)``-style lookaheads succeed against end-of-string —
     # treating EOF the same as "next line starts with non-whitespace,"
     # which closes any single-line construct. Highlight ranges are
-    # clamped to ``n`` so the ``\\n`` itself doesn't paint past the
+    # clamped to ``length`` so the ``\\n`` itself doesn't paint past the
     # visible line. Built only once a begin/end frame is on top: most
     # rows end outside one, and concatenating two lines for every row of
     # every tokenize pass was pure allocation.
@@ -655,16 +655,16 @@ def _tokenize_line_scan(
         var dyn = _dyn_end_regex(grammar, top, dyn_keys, dyn_regexes)
         var m_opt: Optional[OnigMatch]
         if dyn:
-            m_opt = dyn.value().search_at(line_nl, n)
+            m_opt = dyn.value().search_at(line_nl, length)
         else:
-            m_opt = grammar.regex(top_pat.end_index).search_at(line_nl, n)
+            m_opt = grammar.regex(top_pat.end_index).search_at(line_nl, length)
         guard case .some(ref m) = m_opt else:
             break
-        if m.start != n:
+        if m.start != length:
             break
         var clamp_end = m.end
-        if clamp_end > n:
-            clamp_end = n
+        if clamp_end > length:
+            clamp_end = length
         if clamp_end > m.start:
             var attr = _attr_for_scopes(top.scope_chain, top_pat.name)
             out.append(Highlight(row, m.start, clamp_end, attr))
@@ -692,11 +692,11 @@ def _tokenize_line_scan(
     # ``if (expanded)`` inside an HTML ``<script>``), and brackets are
     # never identifiers. Leaving such brackets uncovered lets them pick
     # up the operator color like brackets everywhere else.
-    if n > 0:
+    if length > 0:
         var op_attr = highlight_operator_attr()
         var comment_fg = highlight_comment_attr().fg
         var string_fg = highlight_string_attr().fg
-        for offset in range(n):
+        for offset in range(length):
             var c = Int(line_bytes[offset])
             if c != 0x28 and c != 0x29 and c != 0x5B and c != 0x5D \
                     and c != 0x7B and c != 0x7D:
@@ -847,9 +847,9 @@ def _emit_capture_subtokens(
     """
     var sub = byte_slice(line, sub_start, sub_end)
     var bytes = sub.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var pos = 0
-    while pos < n:
+    while pos < length:
         var best_index = -1
         var best_match = OnigMatch(-1, -1, List[Int](), List[Int]())
         for ci in range(len(pattern_indexes)):

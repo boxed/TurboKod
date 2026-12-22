@@ -549,11 +549,11 @@ def _escaped(option: String) -> String:
 def _unescape(s: String) -> String:
     """Undo ``_escaped``."""
     var bytes = s.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var out = String()
     var start = 0
     var offset = 0
-    while offset + 1 < n:
+    while offset + 1 < length:
         var c = bytes[offset + 1]
         if bytes[offset] != 0x5C or (c != 0x6E and c != 0x74 and c != 0x5C):
             offset += 1
@@ -569,7 +569,7 @@ def _unescape(s: String) -> String:
         start = offset
     if start == 0:
         return s
-    out += String(s[byte=start:n])
+    out += String(s[byte=start:length])
     return out^
 
 

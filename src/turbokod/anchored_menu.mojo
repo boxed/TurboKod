@@ -264,10 +264,10 @@ struct AnchoredMenu(Movable):
     def _step(mut self, delta: Int):
         """Select the next pickable row ``delta`` away, wrapping past
         either end; stay put when there is none."""
-        var n = len(self.items)
+        var length = len(self.items)
         var candidate = self.selected
-        for _ in range(n):
-            candidate = menu_step_wrap(candidate, delta, n)
+        for _ in range(length):
+            candidate = menu_step_wrap(candidate, delta, length)
             if self._pickable(candidate):
                 self.selected = candidate
                 return

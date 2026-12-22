@@ -85,13 +85,13 @@ def utf8_suffix(s: String, max_bytes: Int) -> String:
     """The longest suffix of ``s`` of at most ``max_bytes`` bytes that
     starts on a codepoint boundary."""
     var bytes = s.as_bytes()
-    var n = len(bytes)
-    if n <= max_bytes:
+    var length = len(bytes)
+    if length <= max_bytes:
         return s
-    var start = n - max(0, max_bytes)
-    while start < n and (bytes[start] & 0xC0) == 0x80:
+    var start = length - max(0, max_bytes)
+    while start < length and (bytes[start] & 0xC0) == 0x80:
         start += 1
-    return byte_slice(s, start, n)
+    return byte_slice(s, start, length)
 
 
 def starts_with(s: String, prefix: String) -> Bool:
@@ -209,45 +209,45 @@ def split_args(text: String) -> List[String]:
     """
     var out = List[String]()
     var bytes = text.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var offset = 0
-    while offset < n:
+    while offset < length:
         # Skip leading whitespace between tokens.
-        while offset < n and (bytes[offset] == 0x20 or bytes[offset] == 0x09):
+        while offset < length and (bytes[offset] == 0x20 or bytes[offset] == 0x09):
             offset += 1
-        if offset >= n:
+        if offset >= length:
             break
         # Accumulate one token, honoring quotes.
         var token = List[UInt8]()
         var has_content = False
-        while offset < n:
+        while offset < length:
             var c = bytes[offset]
             if c == 0x20 or c == 0x09:
                 break
             if c == 0x22:  # double quote
                 offset += 1
                 has_content = True
-                while offset < n and bytes[offset] != 0x22:
+                while offset < length and bytes[offset] != 0x22:
                     # Inside ``"…"`` only ``\"`` and ``\\`` are escapes;
                     # leave other backslashes literal so a Windows path
                     # like ``"C:\\Users\\…"`` isn't mangled.
-                    if bytes[offset] == 0x5C and offset + 1 < n \
+                    if bytes[offset] == 0x5C and offset + 1 < length \
                             and (bytes[offset + 1] == 0x22 or bytes[offset + 1] == 0x5C):
                         token.append(bytes[offset + 1])
                         offset += 2
                         continue
                     token.append(bytes[offset])
                     offset += 1
-                if offset < n:  # consume closing quote
+                if offset < length:  # consume closing quote
                     offset += 1
                 continue
             if c == 0x27:  # single quote
                 offset += 1
                 has_content = True
-                while offset < n and bytes[offset] != 0x27:
+                while offset < length and bytes[offset] != 0x27:
                     token.append(bytes[offset])
                     offset += 1
-                if offset < n:
+                if offset < length:
                     offset += 1
                 continue
             token.append(c)
@@ -466,14 +466,14 @@ def display_columns(s: String) -> Int:
     ASCII text — nearly every label and line — is one cell a byte and
     is recognized 32 bytes at a time (``_one_cell_run``)."""
     var bytes = s.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var offset = 0
     var cols = 0
-    while offset < n:
-        var run = _one_cell_run(bytes, offset, n, False)
+    while offset < length:
+        var run = _one_cell_run(bytes, offset, length, False)
         cols += run - offset
         offset = run
-        if offset >= n:
+        if offset >= length:
             break
         var info = codepoint_at(s, offset)
         cols += char_width(info[0])
@@ -493,17 +493,17 @@ def truncate_to_columns(s: String, max_cols: Int) -> String:
     if max_cols <= 0:
         return String("")
     var bytes = s.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var cols = 0
     var offset = 0
-    while offset < n:
+    while offset < length:
         var info = codepoint_at(s, offset)
         var w = char_width(info[0])
         if cols + w > max_cols:
             break
         cols += w
         offset += info[1]
-    if offset >= n:
+    if offset >= length:
         return s
     return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr(), length=offset)))
 
@@ -520,16 +520,16 @@ def tail_to_columns(s: String, max_cols: Int) -> String:
     if max_cols <= 0:
         return String("")
     var bytes = s.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var total = display_columns(s)
     if total <= max_cols:
         return s
     var offset = 0
-    while offset < n and total > max_cols:
+    while offset < length and total > max_cols:
         var info = codepoint_at(s, offset)
         total -= char_width(info[0])
         offset += info[1]
-    return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(offset), length=n - offset)))
+    return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(offset), length=length - offset)))
 
 
 def same_text(a: String, b: String) -> Bool:
@@ -593,8 +593,8 @@ def codepoint_at(s: String, col: Int) -> Tuple[Int, Int]:
     returns ``(0, 1)`` so callers can advance one byte and try again
     rather than looping forever on malformed input."""
     var bytes = s.as_bytes()
-    var n = len(bytes)
-    if col < 0 or col >= n:
+    var length = len(bytes)
+    if col < 0 or col >= length:
         return (0, 1)
     var c = Int(bytes[col])
     if c < 0x80:
@@ -606,7 +606,7 @@ def codepoint_at(s: String, col: Int) -> Tuple[Int, Int]:
         size = 3
     elif (c & 0xF8) == 0xF0:
         size = 4
-    if size == 1 or col + size > n:
+    if size == 1 or col + size > length:
         return (c, 1)
     # Validate the expected continuation bytes. A malformed sequence decodes
     # as the lead byte alone (advance 1) rather than masking garbage and
@@ -722,9 +722,9 @@ def word_start_before(line: String, col: Int) -> Int:
 def word_end_from(line: String, col: Int) -> Int:
     """Where the run of word codepoints starting at ``col`` ends — ``col``
     itself when the codepoint there isn't one."""
-    var n = len(line.as_bytes())
+    var length = len(line.as_bytes())
     var c = col
-    while c < n:
+    while c < length:
         var info = codepoint_at(line, c)
         if not is_word_codepoint(info[0]):
             break
@@ -743,26 +743,26 @@ def next_token_end(line: String, col: Int) -> Int:
     ``<span class="`` stops after ``<``, after ``span``, after ``class``,
     after ``=``, after ``"``, … Walks by UTF-8 codepoint, so boundaries
     land on character edges in non-ASCII text."""
-    var n = len(line.as_bytes())
-    if col >= n:
-        return n
+    var length = len(line.as_bytes())
+    if col >= length:
+        return length
     var c = max(col, 0)
-    while c < n:
+    while c < length:
         var info = codepoint_at(line, c)
         if not is_space_codepoint(info[0]):
             break
         c += info[1]
-    if c >= n:
+    if c >= length:
         return c
     var first = codepoint_at(line, c)
     if is_word_codepoint(first[0]):
-        while c < n:
+        while c < length:
             var step = word_char_step(line, c)
             if not step[0]:
                 break
             c += step[1]
     else:
-        while c < n:
+        while c < length:
             var info = codepoint_at(line, c)
             if info[0] != first[0]:
                 break
@@ -810,12 +810,12 @@ def prev_codepoint_start(s: String, col: Int) -> Int:
     if col <= 0:
         return 0
     var bytes = s.as_bytes()
-    var n = len(bytes)
-    if n == 0:
+    var length = len(bytes)
+    if length == 0:
         return 0
     var c = col - 1
-    if c > n - 1:
-        c = n - 1
+    if c > length - 1:
+        c = length - 1
     while c > 0 and (Int(bytes[c]) & 0xC0) == 0x80:
         c -= 1
     return c
@@ -943,10 +943,10 @@ def utf8_cell_of_byte(line: String, byte_col: Int) -> Int:
     stay distinguishable in vertical-movement bookkeeping."""
     if byte_col <= 0:
         return 0
-    var n = len(line.as_bytes())
+    var length = len(line.as_bytes())
     var cell = cells_between(line, 0, byte_col)
-    if byte_col > n:
-        cell += byte_col - n
+    if byte_col > length:
+        cell += byte_col - length
     return cell
 
 
@@ -981,8 +981,8 @@ def word_range_at(line: String, col: Int) -> Tuple[Int, Int]:
     groups with its ASCII neighbors instead of breaking the selection in
     the middle of the codepoint."""
     var bytes = line.as_bytes()
-    var n = len(bytes)
-    if col < 0 or col >= n:
+    var length = len(bytes)
+    if col < 0 or col >= length:
         return (col, col)
     var here = codepoint_at(line, col)
     var cls = char_class(here[0])
@@ -994,7 +994,7 @@ def word_range_at(line: String, col: Int) -> Tuple[Int, Int]:
             break
         start = prev
     var end = col + here[1]
-    while end < n:
+    while end < length:
         var info = codepoint_at(line, end)
         if char_class(info[0]) != cls:
             break
@@ -1023,12 +1023,12 @@ def utf8_step_forward(s: String, col: Int) -> Int:
     clamped to ``len(s)``. Single source for the editor and text-field
     forward-by-one-codepoint cursor steps."""
     var bytes = s.as_bytes()
-    var n = len(bytes)
-    if col >= n:
-        return n
+    var length = len(bytes)
+    if col >= length:
+        return length
     var nxt = col + utf8_codepoint_size(Int(bytes[col]))
-    if nxt > n:
-        nxt = n
+    if nxt > length:
+        nxt = length
     return nxt
 
 

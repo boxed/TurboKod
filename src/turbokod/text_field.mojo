@@ -379,8 +379,8 @@ struct TextField(Copyable, Movable):
         if self.has_selection():
             self._push_undo()
             return self.delete_selection()
-        var n = len(self.text.as_bytes())
-        if self.cursor >= n:
+        var length = len(self.text.as_bytes())
+        if self.cursor >= length:
             return False
         self._push_undo()
         var nxt = utf8_step_forward(self.text, self.cursor)
@@ -811,13 +811,13 @@ def _splice(text: String, start: Int, end: Int, replacement: String) -> String:
     ``replacement``. Boundary-clamped so callers don't have to
     pre-validate."""
     var text_bytes = text.as_bytes()
-    var n = len(text_bytes)
+    var length = len(text_bytes)
     var s = start
     var e = end
     if s < 0:
         s = 0
-    if e > n:
-        e = n
+    if e > length:
+        e = length
     if s > e:
         s = e
     var replacement_bytes = replacement.as_bytes()
@@ -826,7 +826,7 @@ def _splice(text: String, start: Int, end: Int, replacement: String) -> String:
         out.append(text_bytes[offset])
     for ref byte in replacement_bytes:
         out.append(byte)
-    for offset in range(e, n):
+    for offset in range(e, length):
         out.append(text_bytes[offset])
     if len(out) == 0:
         return String("")

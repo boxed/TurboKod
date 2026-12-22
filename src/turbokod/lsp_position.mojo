@@ -101,12 +101,12 @@ def _step(b: Span[UInt8, _], i: Int, enc: UInt8) -> Tuple[Int, Int]:
 
 def byte_to_units_span(b: Span[UInt8, _], byte_col: Int, enc: UInt8) -> Int:
     """``byte_to_units`` over a line's bytes — no ``String`` per call."""
-    var n = len(b)
+    var length = len(b)
     if byte_col <= 0:
         return 0
     var limit = byte_col
-    if limit > n:
-        limit = n
+    if limit > length:
+        limit = length
     if enc == POS_UTF8:
         return limit
     var units = 0
@@ -128,14 +128,14 @@ def byte_to_units_span(b: Span[UInt8, _], byte_col: Int, enc: UInt8) -> Int:
 
 def units_to_byte_span(b: Span[UInt8, _], units: Int, enc: UInt8) -> Int:
     """``units_to_byte`` over a line's bytes — no ``String`` per call."""
-    var n = len(b)
+    var length = len(b)
     if units <= 0:
         return 0
     if enc == POS_UTF8:
-        return units if units < n else n
+        return units if units < length else length
     var seen = 0
     var offset = 0
-    while offset < n:
+    while offset < length:
         if seen >= units:
             return offset
         if b[offset] < 0x80:
@@ -148,7 +148,7 @@ def units_to_byte_span(b: Span[UInt8, _], units: Int, enc: UInt8) -> Int:
             return offset
         seen += st[1]
         offset += st[0]
-    return n
+    return length
 
 
 def byte_to_units(line: String, byte_col: Int, enc: UInt8) -> Int:
@@ -190,8 +190,8 @@ struct LineTable(Copyable, Movable):
         var starts = List[Int]()
         starts.append(0)
         var bytes = text.as_bytes()
-        var n = len(bytes)
-        for offset in range(n):
+        var length = len(bytes)
+        for offset in range(length):
             if bytes[offset] == UInt8(0x0A):
                 starts.append(offset + 1)
         self.text = text^

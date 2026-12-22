@@ -368,10 +368,10 @@ struct MenuBar(Movable):
         glyph (not per continuation byte) and a wide emoji occupies two
         cells with an empty continuation cell — matching what ``_layout`` /
         ``_dropdown_rect`` reserve."""
-        var n = len(label.as_bytes())
+        var length = len(label.as_bytes())
         var offset = 0
         var col = 0
-        while offset < n:
+        while offset < length:
             var dec = codepoint_at(label, offset)
             var seq = dec[1]
             # A malformed byte (a lone non-ASCII byte) shows as ``?``,
@@ -487,12 +487,12 @@ struct MenuBar(Movable):
     def _step_item(mut self, delta: Int):
         if self.open_index < 0:
             return
-        var n = len(self.menus[self.open_index].items)
-        if n == 0:
+        var length = len(self.menus[self.open_index].items)
+        if length == 0:
             return
         var item_index = self.selected_item
-        for _ in range(n):
-            item_index = (item_index + delta + n) % n
+        for _ in range(length):
+            item_index = (item_index + delta + length) % length
             if not self.menus[self.open_index].items[item_index].is_separator:
                 self.selected_item = item_index
                 return

@@ -530,25 +530,25 @@ struct RightPanel(Movable):
         since a later span paints over an earlier one) and record where
         each row's run starts. A no-op while nothing was added since the
         last call."""
-        var n = len(self.lines)
+        var length = len(self.lines)
         if self.hl_indexed_count == len(self.highlights) \
-                and len(self.hl_row_start) == n + 1:
+                and len(self.hl_row_start) == length + 1:
             return
-        var starts = List[Int](length=n + 1, fill=0)
+        var starts = List[Int](length=length + 1, fill=0)
         for h in range(len(self.highlights)):
             var r = self.highlights[h].row
-            if 0 <= r and r < n:
+            if 0 <= r and r < length:
                 starts[r + 1] += 1
-        for r in range(n):
+        for r in range(length):
             starts[r + 1] += starts[r]
-        var kept = starts[n]
+        var kept = starts[length]
         var ordered = List[Highlight](
             length=kept, fill=Highlight(0, 0, 0, Attr(SYN_IDENT, EDITOR_BG)),
         )
         var next = starts.copy()
         for h in range(len(self.highlights)):
             var r = self.highlights[h].row
-            if 0 <= r and r < n:
+            if 0 <= r and r < length:
                 ordered[next[r]] = self.highlights[h]
                 next[r] += 1
         self.highlights = ordered^
@@ -598,10 +598,10 @@ def _convert_to_context(line: String) -> String:
     the rest of the line untouched. Used by ``build_minimal_patch`` to
     demote unselected ± lines to context so they stay in the target
     file when the patch is applied."""
-    var n = len(line.as_bytes())
-    if n == 0:
+    var length = len(line.as_bytes())
+    if length == 0:
         return line
-    return String(" ") + byte_slice(line, 1, n)
+    return String(" ") + byte_slice(line, 1, length)
 
 
 def _append_line(mut buf: List[UInt8], line: String):
@@ -848,14 +848,14 @@ def _author_abbrev(author: String) -> String:
     separated word is consulted; middle names / patronymics are
     ignored, mirroring the way GitHub renders short author tags."""
     var bytes = author.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var words = List[String]()
     var offset = 0
-    while offset < n:
-        while offset < n and (bytes[offset] == 0x20 or bytes[offset] == 0x09):
+    while offset < length:
+        while offset < length and (bytes[offset] == 0x20 or bytes[offset] == 0x09):
             offset += 1
         var s = offset
-        while offset < n and not (bytes[offset] == 0x20 or bytes[offset] == 0x09):
+        while offset < length and not (bytes[offset] == 0x20 or bytes[offset] == 0x09):
             offset += 1
         if s < offset:
             words.append(String(StringSpan(unsafe_from_utf8=bytes[s:offset])))
@@ -905,10 +905,10 @@ def _clamp(v: Int, hi: Int) -> Int:
 def _scroll_panel(mut panel: RightPanel, delta: Int, h_in: Int):
     """Free-function scroller: avoids Mojo's mut-self / mut-self.field
     aliasing rejection. Caller passes the focused panel's body height."""
-    var n = len(panel.lines)
+    var length = len(panel.lines)
     var h = h_in
     if h < 1: h = 1
-    var max_scroll = n - h
+    var max_scroll = length - h
     if max_scroll < 0: max_scroll = 0
     var s = panel.scroll + delta
     if s < 0: s = 0
@@ -917,18 +917,18 @@ def _scroll_panel(mut panel: RightPanel, delta: Int, h_in: Int):
     if panel.cursor < panel.scroll:
         panel.cursor = panel.scroll
     var bottom = panel.scroll + h - 1
-    if bottom >= n: bottom = n - 1
+    if bottom >= length: bottom = length - 1
     if panel.cursor > bottom and bottom >= 0:
         panel.cursor = bottom
 
 
 def _move_panel_cursor(mut panel: RightPanel, delta: Int, h_in: Int):
-    var n = len(panel.lines)
-    if n == 0:
+    var length = len(panel.lines)
+    if length == 0:
         return
     var c = panel.cursor + delta
     if c < 0: c = 0
-    if c >= n: c = n - 1
+    if c >= length: c = length - 1
     panel.cursor = c
     panel.scroll = scroll_to_reveal(panel.scroll, panel.cursor, max(h_in, 1))
 
@@ -1124,23 +1124,23 @@ def _parse_hunk_starts(line: String, mut old_start: Int, mut new_start: Int):
     old_start = -1
     new_start = -1
     var bytes = line.as_bytes()
-    var n = len(bytes)
-    if n < 4 or Int(bytes[0]) != 0x40 or Int(bytes[1]) != 0x40:
+    var length = len(bytes)
+    if length < 4 or Int(bytes[0]) != 0x40 or Int(bytes[1]) != 0x40:
         return
     var offset = 2
-    while offset < n and Int(bytes[offset]) == 0x20:
+    while offset < length and Int(bytes[offset]) == 0x20:
         offset += 1
     # ``-a[,b]``
-    if offset < n and Int(bytes[offset]) == 0x2D:
+    if offset < length and Int(bytes[offset]) == 0x2D:
         offset += 1
         old_start = _scan_uint(bytes, offset)
         # Skip the ``,b`` portion if present.
-        while offset < n and Int(bytes[offset]) != 0x20 and Int(bytes[offset]) != 0x09:
+        while offset < length and Int(bytes[offset]) != 0x20 and Int(bytes[offset]) != 0x09:
             offset += 1
-    while offset < n and (Int(bytes[offset]) == 0x20 or Int(bytes[offset]) == 0x09):
+    while offset < length and (Int(bytes[offset]) == 0x20 or Int(bytes[offset]) == 0x09):
         offset += 1
     # ``+c[,d]``
-    if offset < n and Int(bytes[offset]) == 0x2B:
+    if offset < length and Int(bytes[offset]) == 0x2B:
         offset += 1
         new_start = _scan_uint(bytes, offset)
 
@@ -1244,14 +1244,14 @@ def _emit_panel_highlights(
     # than the context margin share one, so a dense diff doesn't
     # re-tokenize the same lines once per hunk.
     var r = 0
-    var n = len(side_lines)
-    while r < n:
+    var length = len(side_lines)
+    while r < length:
         if len(inv[r]) == 0:
             r += 1
             continue
         var hi = r
         var look_row = r + 1
-        while look_row < n and look_row <= hi + _HL_WINDOW_CONTEXT:
+        while look_row < length and look_row <= hi + _HL_WINDOW_CONTEXT:
             if len(inv[look_row]) > 0:
                 hi = look_row
             look_row += 1
@@ -4104,17 +4104,17 @@ struct LocalChanges(Movable):
             _PANE_FILES, _PANE_FILES, _PANE_FILES,
             _PANE_BRANCHES, _PANE_BRANCHES, _PANE_COMMITS, _PANE_COMMITS,
         ]
-        var n = len(panes)
+        var length = len(panes)
         # Info is two stops; the driving pane says which one we're on.
         var at = 6 if direction > 0 else 4
-        for pane_index in range(n):
+        for pane_index in range(length):
             if panes[pane_index] == self.focus and (
                 self.focus != _PANE_RIGHT_INFO
                 or drivers[pane_index] == self.last_sidebar_focus
             ):
                 at = pane_index
                 break
-        var to = (at + (1 if direction > 0 else n - 1)) % n
+        var to = (at + (1 if direction > 0 else length - 1)) % length
         self.focus = panes[to]
         self.last_sidebar_focus = drivers[to]
         # Each pane has its own row labels — drop any stale type-ahead
@@ -5069,17 +5069,17 @@ struct LocalChanges(Movable):
         key jumps to the first remote starting with what's been typed so
         far, Enter pushes to the highlighted one."""
         var key = event.key
-        var n = len(self._remotes)
+        var length = len(self._remotes)
         if key == KEY_ENTER:
             self._push_to_selected_remote()
             return
-        if picker_nav_key(key, n, self._remote_sel):
+        if picker_nav_key(key, length, self._remote_sel):
             return
         if key == KEY_HOME:
             self._remote_sel = 0
             return
         if key == KEY_END:
-            self._remote_sel = n - 1
+            self._remote_sel = length - 1
             return
         if is_type_ahead_key(event):
             var hit = type_ahead_pick(self._type_ahead, self._remotes, chr(Int(key)))

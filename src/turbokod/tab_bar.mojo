@@ -186,14 +186,14 @@ struct TabBar(Movable):
     def _step(mut self, forward: Bool):
         """An arrow click: bring the next tab cut off on that side wholly
         into view."""
-        var n = len(self._offsets)
+        var length = len(self._offsets)
         if forward:
-            for offset_index in range(n):
+            for offset_index in range(length):
                 if self._offsets[offset_index] + self._widths[offset_index] > self.scroll + self._avail:
                     self._reveal(offset_index)
                     return
         else:
-            var offset_index = n - 1
+            var offset_index = length - 1
             while offset_index >= 0:
                 if self._offsets[offset_index] < self.scroll:
                     self._reveal(offset_index)

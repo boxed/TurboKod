@@ -350,10 +350,10 @@ struct InstallRunner(Movable):
         if elapsed < 0:
             elapsed = 0
         var bytes = _SPINNER_FRAMES.as_bytes()
-        var n = len(bytes)
-        if n == 0:
+        var length = len(bytes)
+        if length == 0:
             return String(" ")
-        var index = (elapsed // _SPINNER_PERIOD_MS) % n
+        var index = (elapsed // _SPINNER_PERIOD_MS) % length
         return String(StringSpan(unsafe_from_utf8=bytes[index:index + 1]))
 
 

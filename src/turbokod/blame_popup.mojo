@@ -117,10 +117,10 @@ struct BlamePopup(Movable):
     def _row_count(self) -> Int:
         """Head rows, then a blank spacer, then the message rows. No
         spacer when either half is empty."""
-        var n = len(self.head_rows) + len(self.body_rows)
+        var length = len(self.head_rows) + len(self.body_rows)
         if len(self.head_rows) > 0 and len(self.body_rows) > 0:
-            n += 1
-        return n
+            length += 1
+        return length
 
     def _widest_row_columns(self) -> Int:
         var w = 0

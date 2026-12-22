@@ -360,11 +360,11 @@ struct Speller(Movable):
         lines into a ``List[String]`` first and building a ``String`` per
         normalized word was most of the load's time and garbage."""
         var bytes = content.as_bytes()
-        var n = len(bytes)
+        var length = len(bytes)
         var any = False
         var start = 0
-        for offset in range(n + 1):
-            if offset < n and bytes[offset] != 0x0A:
+        for offset in range(length + 1):
+            if offset < length and bytes[offset] != 0x0A:
                 continue
             var lo = start
             var hi = offset
@@ -568,57 +568,57 @@ struct Speller(Movable):
         if self._has(lw):
             return True
         var bytes = lw.as_bytes()
-        var n = len(bytes)
+        var length = len(bytes)
         # Possessive / contracted "is": foo's -> foo (also covers it's, he's).
-        if n >= 3 and bytes[n - 2] == 0x27 and bytes[n - 1] == 0x73:
-            if self._has(byte_slice(lw, 0, n - 2)):
+        if length >= 3 and bytes[length - 2] == 0x27 and bytes[length - 1] == 0x73:
+            if self._has(byte_slice(lw, 0, length - 2)):
                 return True
         # Negative contraction "n't": hasn't -> has, wouldn't -> would,
         # didn't -> did. Most English negative contractions follow this
         # pattern; the few that don't (won't, shan't, ain't) fall through
         # to the "'t" stripper below or to the user dictionary.
-        if n >= 5 and bytes[n - 3] == 0x6E and bytes[n - 2] == 0x27 and bytes[n - 1] == 0x74:
-            if self._has(byte_slice(lw, 0, n - 3)):
+        if length >= 5 and bytes[length - 3] == 0x6E and bytes[length - 2] == 0x27 and bytes[length - 1] == 0x74:
+            if self._has(byte_slice(lw, 0, length - 3)):
                 return True
         # Bare "'t" contraction: can't -> can, won't -> won. Tighter
         # than n't because two-letter heads (ai't, sh't) are noise.
-        if n >= 5 and bytes[n - 2] == 0x27 and bytes[n - 1] == 0x74:
-            if self._has(byte_slice(lw, 0, n - 2)):
+        if length >= 5 and bytes[length - 2] == 0x27 and bytes[length - 1] == 0x74:
+            if self._has(byte_slice(lw, 0, length - 2)):
                 return True
         # "'re": they're -> they, you're -> you.
-        if n >= 5 and bytes[n - 3] == 0x27 and bytes[n - 2] == 0x72 and bytes[n - 1] == 0x65:
-            if self._has(byte_slice(lw, 0, n - 3)):
+        if length >= 5 and bytes[length - 3] == 0x27 and bytes[length - 2] == 0x72 and bytes[length - 1] == 0x65:
+            if self._has(byte_slice(lw, 0, length - 3)):
                 return True
         # "'ve": they've -> they, would've -> would.
-        if n >= 5 and bytes[n - 3] == 0x27 and bytes[n - 2] == 0x76 and bytes[n - 1] == 0x65:
-            if self._has(byte_slice(lw, 0, n - 3)):
+        if length >= 5 and bytes[length - 3] == 0x27 and bytes[length - 2] == 0x76 and bytes[length - 1] == 0x65:
+            if self._has(byte_slice(lw, 0, length - 3)):
                 return True
         # "'ll": they'll -> they, you'll -> you.
-        if n >= 5 and bytes[n - 3] == 0x27 and bytes[n - 2] == 0x6C and bytes[n - 1] == 0x6C:
-            if self._has(byte_slice(lw, 0, n - 3)):
+        if length >= 5 and bytes[length - 3] == 0x27 and bytes[length - 2] == 0x6C and bytes[length - 1] == 0x6C:
+            if self._has(byte_slice(lw, 0, length - 3)):
                 return True
         # "'d": they'd -> they, would'd... rare but cheap to support.
-        if n >= 5 and bytes[n - 2] == 0x27 and bytes[n - 1] == 0x64:
-            if self._has(byte_slice(lw, 0, n - 2)):
+        if length >= 5 and bytes[length - 2] == 0x27 and bytes[length - 1] == 0x64:
+            if self._has(byte_slice(lw, 0, length - 2)):
                 return True
         # Plural: foos -> foo, dishes -> dish
-        if n >= 4 and bytes[n - 1] == 0x73:
-            if self._has(byte_slice(lw, 0, n - 1)):
+        if length >= 4 and bytes[length - 1] == 0x73:
+            if self._has(byte_slice(lw, 0, length - 1)):
                 return True
-            if n >= 5 and bytes[n - 2] == 0x65:
-                if self._has(byte_slice(lw, 0, n - 2)):
+            if length >= 5 and bytes[length - 2] == 0x65:
+                if self._has(byte_slice(lw, 0, length - 2)):
                     return True
         # Past tense: walked -> walk, loved -> love
-        if n >= 5 and bytes[n - 2] == 0x65 and bytes[n - 1] == 0x64:
-            if self._has(byte_slice(lw, 0, n - 2)):
+        if length >= 5 and bytes[length - 2] == 0x65 and bytes[length - 1] == 0x64:
+            if self._has(byte_slice(lw, 0, length - 2)):
                 return True
-            if self._has(byte_slice(lw, 0, n - 1)):
+            if self._has(byte_slice(lw, 0, length - 1)):
                 return True
         # Gerund: walking -> walk, loving -> love
-        if n >= 6 and bytes[n - 3] == 0x69 and bytes[n - 2] == 0x6E and bytes[n - 1] == 0x67:
-            if self._has(byte_slice(lw, 0, n - 3)):
+        if length >= 6 and bytes[length - 3] == 0x69 and bytes[length - 2] == 0x6E and bytes[length - 1] == 0x67:
+            if self._has(byte_slice(lw, 0, length - 3)):
                 return True
-            if self._has(byte_slice(lw, 0, n - 3) + String("e")):
+            if self._has(byte_slice(lw, 0, length - 3) + String("e")):
                 return True
         return False
 
@@ -647,9 +647,9 @@ def find_misspelled_runs(
     if not speller.is_loaded():
         return out^
     var bytes = text.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var offset = 0
-    while offset < n:
+    while offset < length:
         var info = codepoint_at(text, offset)
         if not _is_letter_cp(info[0]):
             offset += info[1]
@@ -659,7 +659,7 @@ def find_misspelled_runs(
         var prev_upper = False
         var prev2_upper = False
         var prev_start = -1
-        while byte_offset < n:
+        while byte_offset < length:
             var c = codepoint_at(text, byte_offset)
             if _is_letter_cp(c[0]):
                 var up = _is_upper_cp(c[0])
@@ -679,7 +679,7 @@ def find_misspelled_runs(
                 prev_start = byte_offset
                 byte_offset += c[1]
             elif bytes[byte_offset] == 0x27 and byte_offset > seg and _is_letter(bytes[byte_offset - 1]) \
-                    and byte_offset + 1 < n and _is_letter(bytes[byte_offset + 1]):
+                    and byte_offset + 1 < length and _is_letter(bytes[byte_offset + 1]):
                 byte_offset += 1
             else:
                 break
@@ -790,14 +790,14 @@ def has_spell_noinspection_directive(text: String) -> Bool:
     (word-bounded) followed by a comma-separated token list that must
     contain ``SpellCheckingInspection`` or ``All``."""
     var text_bytes = text.as_bytes()
-    var n = len(text_bytes)
+    var length = len(text_bytes)
     var key = String("noinspection")
     var key_bytes = key.as_bytes()
     var kn = len(key_bytes)
-    if kn > n:
+    if kn > length:
         return False
     var offset = 0
-    while offset + kn <= n:
+    while offset + kn <= length:
         var hit = True
         for byte_offset in range(kn):
             if text_bytes[offset + byte_offset] != key_bytes[byte_offset]:
@@ -812,17 +812,17 @@ def has_spell_noinspection_directive(text: String) -> Bool:
         var ok_left = offset == 0 or not is_ascii_ident_byte(text_bytes[offset - 1])
         var after = offset + kn
         var ok_right = (
-            after < n and (text_bytes[after] == 0x20 or text_bytes[after] == 0x09)
+            after < length and (text_bytes[after] == 0x20 or text_bytes[after] == 0x09)
         )
         if not (ok_left and ok_right):
             offset += 1
             continue
         var p = after
-        while p < n and (text_bytes[p] == 0x20 or text_bytes[p] == 0x09):
+        while p < length and (text_bytes[p] == 0x20 or text_bytes[p] == 0x09):
             p += 1
-        while p < n:
+        while p < length:
             var t_start = p
-            while p < n:
+            while p < length:
                 var c = text_bytes[p]
                 if c == 0x20 or c == 0x09 or c == 0x2C:
                     break
@@ -834,11 +834,11 @@ def has_spell_noinspection_directive(text: String) -> Bool:
                     or token == String("All")
                 ):
                     return True
-            while p < n and (text_bytes[p] == 0x20 or text_bytes[p] == 0x09):
+            while p < length and (text_bytes[p] == 0x20 or text_bytes[p] == 0x09):
                 p += 1
-            if p < n and text_bytes[p] == 0x2C:
+            if p < length and text_bytes[p] == 0x2C:
                 p += 1
-                while p < n and (text_bytes[p] == 0x20 or text_bytes[p] == 0x09):
+                while p < length and (text_bytes[p] == 0x20 or text_bytes[p] == 0x09):
                     p += 1
                 continue
             break
@@ -989,16 +989,16 @@ def _parse_idea_dict_words(content: String, mut out: List[String]):
     shape (``<w>foo</w>``, no attributes), so we don't need to handle
     anything fancier."""
     var bytes = content.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var offset = 0
-    while offset + 2 < n:
+    while offset + 2 < length:
         # Open tag: ``<w>``.
         if bytes[offset] == 0x3C and bytes[offset + 1] == 0x77 and bytes[offset + 2] == 0x3E:
             offset += 3
             var start = offset
             var found = False
             # Scan to ``</w>``.
-            while offset + 3 < n:
+            while offset + 3 < length:
                 if (
                     bytes[offset] == 0x3C and bytes[offset + 1] == 0x2F
                     and bytes[offset + 2] == 0x77 and bytes[offset + 3] == 0x3E

@@ -1099,13 +1099,13 @@ def test_settings_language_editor_round_trip() raises:
     s.ui_act(String("lang_edit"))
     assert_true(s.language_editor.active)
     assert_true(s.language_editor.is_built_in)
-    var n = len(s.language_editor.candidates)
+    var length = len(s.language_editor.candidates)
     var first = s.language_editor.candidates[0]
     s.language_editor.ui_act(String("add"))
     s.language_editor.ui_set(String("command"), String("mylsp --stdio"))
-    assert_equal(len(s.language_editor.candidates), n + 1)
+    assert_equal(len(s.language_editor.candidates), length + 1)
     assert_equal(s.language_editor.candidates[0], first)
-    for _ in range(n):
+    for _ in range(length):
         s.language_editor.ui_act(String("up"))
     assert_equal(s.language_editor.selected, 0)
     s.language_editor.ui_act(String("save"))

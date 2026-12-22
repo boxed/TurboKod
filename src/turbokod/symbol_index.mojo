@@ -553,8 +553,8 @@ struct SymbolIndex(Movable):
         # minified file.
         var line_end = -1
         var offset = 0
-        var n = len(b)
-        while offset < n:
+        var length = len(b)
+        while offset < length:
             var c = b[offset]
             if c == 0x0A:
                 line += 1
@@ -566,7 +566,7 @@ struct SymbolIndex(Movable):
                 offset += 1
                 continue
             var start = offset
-            while offset < n and is_ascii_ident_byte(b[offset]):
+            while offset < length and is_ascii_ident_byte(b[offset]):
                 offset += 1
             var span = b[start:offset]
             if len(span) < SYMBOL_MIN_LEN or len(span) > SYMBOL_MAX_LEN:
@@ -586,7 +586,7 @@ struct SymbolIndex(Movable):
                     or b[start - 1] == 0x20 or b[start - 1] == 0x09:
                 if line_end < 0:
                     line_end = offset
-                    while line_end < n and b[line_end] != 0x0A:
+                    while line_end < length and b[line_end] != 0x0A:
                         line_end += 1
                 is_def = is_definition_site(
                     b[line_start:line_end], start - line_start,

@@ -401,10 +401,10 @@ def _split_buffer_lines(text: String) -> List[String]:
 
 def _span_is(s: String, span: Span[UInt8, _]) -> Bool:
     var bytes = s.as_bytes()
-    var n = len(bytes)
-    if n != len(span):
+    var length = len(bytes)
+    if length != len(span):
         return False
-    for offset in range(n):
+    for offset in range(length):
         if bytes[offset] != span[offset]:
             return False
     return True
@@ -422,9 +422,9 @@ def _split_lines_sharing(text: String, like: List[String]) -> List[String]:
     instead of the file's text a second time (1.9 MB to 0.5 on a 19k-line
     file)."""
     var bytes = text.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var count = 1
-    for offset in range(n):
+    for offset in range(length):
         if bytes[offset] == 0x0A:
             count += 1
     # Where a line counted from the bottom sits in ``like``.
@@ -432,8 +432,8 @@ def _split_lines_sharing(text: String, like: List[String]) -> List[String]:
     var out = List[String](capacity=count)
     var start = 0
     var line_index = 0
-    for offset in range(n + 1):
-        if offset < n and bytes[offset] != 0x0A:
+    for offset in range(length + 1):
+        if offset < length and bytes[offset] != 0x0A:
             continue
         var end = offset
         if end > start and bytes[end - 1] == 0x0D:
@@ -476,11 +476,11 @@ def _detect_line_ending(text: String) -> String:
     if it sets ``end_of_line`` explicitly.
     """
     var bytes = text.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var lf_count = 0
     var crlf_count = 0
     var offset = 0
-    while offset < n:
+    while offset < length:
         if bytes[offset] == 0x0A:
             lf_count += 1
             if offset > 0 and bytes[offset - 1] == 0x0D:
@@ -648,15 +648,15 @@ struct TextBuffer(Copyable, Movable):
     def _fit_marks(mut self):
         """Make ``marks`` parallel to ``lines`` (padding with unmarked
         rows) before writing one."""
-        var n = len(self.lines)
-        if len(self.marks) == n:
+        var length = len(self.lines)
+        if len(self.marks) == length:
             return
-        while len(self.marks) > n:
+        while len(self.marks) > length:
             _ = self.marks.pop()
-        while len(self.marks) < n:
+        while len(self.marks) < length:
             self.marks.append(False)
         self.mark_count = 0
-        for mark_index in range(n):
+        for mark_index in range(length):
             if self.marks[mark_index]:
                 self.mark_count += 1
 
@@ -803,10 +803,10 @@ struct TextBuffer(Copyable, Movable):
         """Delete one codepoint at (row, col). If past EOL, joins next line."""
         if row < 0 or row >= len(self.lines):
             return
-        var n = len(self.lines[row].as_bytes())
-        if col >= n:
+        var length = len(self.lines[row].as_bytes())
+        if col >= length:
             if row + 1 < len(self.lines):
-                _ = self.replace_range(row, n, row + 1, 0, String(""))
+                _ = self.replace_range(row, length, row + 1, 0, String(""))
             return
         var nxt = utf8_step_forward(self.lines[row], col)
         _ = self.replace_range(row, col, row, nxt, String(""))
@@ -1206,13 +1206,13 @@ def _glob_match(name: String, pat: String) -> Bool:
     backtracking so ``*__tests.py`` etc. work without recursion."""
     var name_bytes = name.as_bytes()
     var pattern_bytes = pat.as_bytes()
-    var n = len(name_bytes)
+    var length = len(name_bytes)
     var m = len(pattern_bytes)
     var offset = 0
     var byte_offset = 0
     var star_j = -1
     var star_i = 0
-    while offset < n:
+    while offset < length:
         if byte_offset < m and (name_bytes[offset] == pattern_bytes[byte_offset] or Int(pattern_bytes[byte_offset]) == 0x3F):  # exact or '?'
             offset += 1
             byte_offset += 1
@@ -1238,14 +1238,14 @@ def _file_is_test(path: String, globs: List[String]) -> Bool:
     a project's config is known. Files pytest wouldn't collect get no
     run-icons, so a mismatched icon never appears."""
     var bytes = path.as_bytes()
-    var n = len(bytes)
-    if n == 0:
+    var length = len(bytes)
+    if length == 0:
         return False
     var bn = 0
-    for offset in range(n):
+    for offset in range(length):
         if Int(bytes[offset]) == 0x2F:  # '/'
             bn = offset + 1
-    var base = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(bn), length=n - bn)))
+    var base = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(bn), length=length - bn)))
     if len(globs) == 0:
         return _glob_match(base, String("test_*.py")) \
             or _glob_match(base, String("*_test.py"))
@@ -1259,12 +1259,12 @@ def _test_ident_at(s: String, off_in: Int) -> String:
     """Read the Python identifier at/after ``off_in`` (skipping leading
     spaces). Empty string if there's no identifier there."""
     var bytes = s.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var off = off_in
-    while off < n and Int(bytes[off]) == 0x20:
+    while off < length and Int(bytes[off]) == 0x20:
         off += 1
     var start = off
-    while off < n:
+    while off < length:
         if not is_ascii_ident_byte(bytes[off]):
             break
         off += 1
@@ -1335,17 +1335,17 @@ struct EditorSnapshot(Copyable, Movable):
         on top of this one)."""
         if self.is_delta:
             return
-        var n = len(self.lines)
+        var length = len(self.lines)
         var m = len(base)
         var p = 0
-        while p < n and p < m and same_text(self.lines[p], base[p]):
+        while p < length and p < m and same_text(self.lines[p], base[p]):
             p += 1
         var sfx = 0
-        while sfx < n - p and sfx < m - p \
-                and same_text(self.lines[n - 1 - sfx], base[m - 1 - sfx]):
+        while sfx < length - p and sfx < m - p \
+                and same_text(self.lines[length - 1 - sfx], base[m - 1 - sfx]):
             sfx += 1
-        var middle = List[String](capacity=n - p - sfx)
-        for line_index in range(p, n - sfx):
+        var middle = List[String](capacity=length - p - sfx)
+        for line_index in range(p, length - sfx):
             middle.append(self.lines[line_index])
         self.lines = middle^
         self.prefix = p
@@ -2438,10 +2438,10 @@ struct Editor(Copyable, Movable):
         ``highlights`` by row, O(highlights + rows)."""
         var n_rows = self.buffer.line_count()
         var start = List[Int32](length=n_rows + 1, fill=0)
-        var n = len(self.highlights)
+        var length = len(self.highlights)
         var in_order = True
         var prev = 0
-        for highlight_index in range(n):
+        for highlight_index in range(length):
             var r = self.highlights.row(highlight_index)
             if 0 <= r and r < n_rows:
                 start[r + 1] += 1
@@ -2455,20 +2455,20 @@ struct Editor(Copyable, Movable):
         if in_order:
             self._hl_order = List[Int]()
             self._hl_row_start = start^
-            self._hl_indexed_n = n
+            self._hl_indexed_n = length
             return
         var fill = List[Int](capacity=n_rows)
         for r in range(n_rows):
             fill.append(Int(start[r]))
         var order = List[Int](length=Int(start[n_rows]), fill=0)
-        for highlight_index in range(n):
+        for highlight_index in range(length):
             var r = self.highlights.row(highlight_index)
             if 0 <= r and r < n_rows:
                 order[fill[r]] = highlight_index
                 fill[r] += 1
         self._hl_order = order^
         self._hl_row_start = start^
-        self._hl_indexed_n = n
+        self._hl_indexed_n = length
 
     def _hl_indexed(self) -> Bool:
         """Whether ``_hl_order`` describes the current ``highlights``."""
@@ -2617,19 +2617,19 @@ struct Editor(Copyable, Movable):
             self._spell_directive = List[Bool]()
             self._spell_version = speller.word_version()
         ref lines = self.buffer.lines
-        var n = len(lines)
+        var length = len(lines)
         var old_n = len(self._spell_text)
         # An unchanged row still shares its bytes with the cached copy
         # (String copies are copy-on-write), so ``same_text`` settles
         # nearly every row on a pointer compare instead of a memcmp of
         # the whole file per edit.
         var pre = 0
-        while pre < n and pre < old_n \
+        while pre < length and pre < old_n \
                 and same_text(lines[pre], self._spell_text[pre]):
             pre += 1
         var suf = 0
-        while suf < n - pre and suf < old_n - pre \
-                and same_text(lines[n - 1 - suf], self._spell_text[old_n - 1 - suf]):
+        while suf < length - pre and suf < old_n - pre \
+                and same_text(lines[length - 1 - suf], self._spell_text[old_n - 1 - suf]):
             suf += 1
         # The runs: the unchanged rows' copied across, the rows between
         # re-checked. Rebuilt whole each time — a few integers a row.
@@ -2637,14 +2637,14 @@ struct Editor(Copyable, Movable):
         var old_cols = List[Int32]()
         swap(old_start, self._spell_run_start)
         swap(old_cols, self._spell_run_cols)
-        var run_start = List[Int32](capacity=n + 1)
+        var run_start = List[Int32](capacity=length + 1)
         var run_cols = List[Int32](capacity=len(old_cols) + 16)
         run_start.append(0)
         for r in range(pre):
             for col_index in range(Int(old_start[r]), Int(old_start[r + 1])):
                 run_cols.append(old_cols[col_index])
             run_start.append(Int32(len(run_cols)))
-        for r in range(pre, n - suf):
+        for r in range(pre, length - suf):
             var found = find_misspelled_runs(speller, lines[r])
             for ref found_item in found:
                 run_cols.append(Int32(found_item[0]))
@@ -2656,21 +2656,21 @@ struct Editor(Copyable, Movable):
             run_start.append(Int32(len(run_cols)))
         self._spell_run_start = run_start^
         self._spell_run_cols = run_cols^
-        if n == old_n:
+        if length == old_n:
             # Same row count (typing, in-place edits): the changed rows'
             # text and flags are updated where they are.
-            for r in range(pre, n - suf):
+            for r in range(pre, length - suf):
                 self._spell_text[r] = lines[r]
                 self._spell_directive[r] = has_spell_noinspection_directive(lines[r])
         else:
-            var text = List[String](capacity=n)
-            var directive = List[Bool](capacity=n)
+            var text = List[String](capacity=length)
+            var directive = List[Bool](capacity=length)
             for r in range(pre):
                 # Taken from the list being replaced, not copied.
                 text.append(String())
                 swap(text[len(text) - 1], self._spell_text[r])
                 directive.append(self._spell_directive[r])
-            for r in range(pre, n - suf):
+            for r in range(pre, length - suf):
                 text.append(lines[r])
                 directive.append(has_spell_noinspection_directive(lines[r]))
             for r in range(old_n - suf, old_n):
@@ -2679,7 +2679,7 @@ struct Editor(Copyable, Movable):
                 directive.append(self._spell_directive[r])
             self._spell_text = text^
             self._spell_directive = directive^
-        for row in range(n):
+        for row in range(length):
             if self._spell_directive[row] \
                     or (row > 0 and self._spell_directive[row - 1]):
                 continue
@@ -2949,13 +2949,13 @@ struct Editor(Copyable, Movable):
                 continue
             var line = self.buffer.line(row)
             var bytes = line.as_bytes()
-            var n = len(bytes)
+            var length = len(bytes)
             var lo = lk.start_char if row == lk.start_line else 0
-            var hi = lk.end_char if row == lk.end_line else n
+            var hi = lk.end_char if row == lk.end_line else length
             if lo < 0:
                 lo = 0
-            if hi > n:
-                hi = n
+            if hi > length:
+                hi = length
             var offset = lo
             while offset < hi - 1:
                 if bytes[offset] == 0x7B and (bytes[offset + 1] == 0x25 or bytes[offset + 1] == 0x7B):
@@ -4057,14 +4057,14 @@ struct Editor(Copyable, Movable):
             return
         if self.completion_is_message:
             return
-        var n = len(self.completion_items)
-        if n == 0:
+        var length = len(self.completion_items)
+        if length == 0:
             return
         var stepped = self.completion_selected + delta
         if stepped < 0:
             stepped = 0
-        elif stepped >= n:
-            stepped = n - 1
+        elif stepped >= length:
+            stepped = length - 1
         self.completion_selected = stepped
         # Keep the highlight in view. Popup renders _COMPLETION_POPUP_ROWS
         # rows at a time; scroll the window when the highlight steps
@@ -4529,15 +4529,15 @@ struct Editor(Copyable, Movable):
         relative to ``from_row``. A "chunk start" is a changed row whose
         predecessor is unchanged. Returns -1 when there's no such chunk
         (no wrap-around)."""
-        var n = len(self.git_change_lines)
-        if n == 0:
+        var length = len(self.git_change_lines)
+        if length == 0:
             return -1
         if direction > 0:
-            for r in range(max(from_row + 1, 0), n):
+            for r in range(max(from_row + 1, 0), length):
                 if self._is_change_chunk_start(r):
                     return r
             return -1
-        for r in range(min(from_row - 1, n - 1), -1, -1):
+        for r in range(min(from_row - 1, length - 1), -1, -1):
             if self._is_change_chunk_start(r):
                 return r
         return -1
@@ -5178,12 +5178,12 @@ struct Editor(Copyable, Movable):
         for r in range(start_row, end_row + 1):
             var line = self.buffer.line(r)
             var bytes = line.as_bytes()
-            var n = len(bytes)
+            var length = len(bytes)
             var rm = 0
-            if n > 0 and bytes[0] == 0x09:  # leading tab
+            if length > 0 and bytes[0] == 0x09:  # leading tab
                 rm = 1
             else:
-                while rm < width and rm < n and bytes[rm] == 0x20:  # leading space
+                while rm < width and rm < length and bytes[rm] == 0x20:  # leading space
                     rm += 1
             removed.append(rm)
             if rm > 0:
@@ -5468,14 +5468,14 @@ struct Editor(Copyable, Movable):
         length (e.g. ``git_change_lines`` is empty for non-git files
         even when ``spell_lines`` has entries) so we take the max
         rather than locking to ``buffer.line_count()``."""
-        var n = len(self.git_change_lines)
-        if len(self.spell_lines) > n:
-            n = len(self.spell_lines)
-        if len(self.diagnostic_lines) > n:
-            n = len(self.diagnostic_lines)
-        if self.buffer.mark_count > 0 and self.buffer.line_count() > n:
-            n = self.buffer.line_count()
-        return n
+        var length = len(self.git_change_lines)
+        if len(self.spell_lines) > length:
+            length = len(self.spell_lines)
+        if len(self.diagnostic_lines) > length:
+            length = len(self.diagnostic_lines)
+        if self.buffer.mark_count > 0 and self.buffer.line_count() > length:
+            length = self.buffer.line_count()
+        return length
 
     def _minimap_buf_range_for_screen_row(
         self, sy: Int, content_h: Int,
@@ -6721,14 +6721,14 @@ struct Editor(Copyable, Movable):
             return Optional[Tuple[Int, Int, Int, Int]]()
         var line = self.buffer.line(row)
         var bytes = line.as_bytes()
-        var n = len(bytes)
+        var length = len(bytes)
         var src_col = -1
-        if col < n:
+        if col < length:
             var b = Int(bytes[col])
             if (_is_open_bracket(b) or _is_close_bracket(b)) \
                     and not self._bracket_in_skip_scope(row, col):
                 src_col = col
-        if src_col < 0 and col > 0 and col <= n:
+        if src_col < 0 and col > 0 and col <= length:
             var b = Int(bytes[col - 1])
             if (_is_open_bracket(b) or _is_close_bracket(b)) \
                     and not self._bracket_in_skip_scope(row, col - 1):
@@ -6937,9 +6937,9 @@ struct Editor(Copyable, Movable):
         ``_sticky_rows``."""
         var line = self.buffer.line(row)
         var bytes = line.as_bytes()
-        var n = len(bytes)
+        var length = len(bytes)
         var lead = leading_indent_bytes(line)
-        if lead >= n:
+        if lead >= length:
             return -1
         var step = self.editorconfig.effective_indent_size()
         if step < 1:
@@ -6960,12 +6960,12 @@ struct Editor(Copyable, Movable):
         Triple-quoted strings aren't modeled, but logical-line edges are
         only probed on dedented structural rows, never docstring bodies."""
         var bytes = self.buffer.line(row).as_bytes()
-        var n = len(bytes)
+        var length = len(bytes)
         var depth = 0
         var offset = 0
         var in_squote = False
         var in_dquote = False
-        while offset < n:
+        while offset < length:
             var ch = Int(bytes[offset])
             if in_squote:
                 if ch == 92:  # backslash escapes the next byte
@@ -6985,7 +6985,7 @@ struct Editor(Copyable, Movable):
                 continue
             if ch == 35:  # '#' — comment to end of line
                 break
-            if ch == 47 and offset + 1 < n and Int(bytes[offset + 1]) == 47:  # '//'
+            if ch == 47 and offset + 1 < length and Int(bytes[offset + 1]) == 47:  # '//'
                 break
             if ch == 39:
                 in_squote = True
@@ -8370,11 +8370,11 @@ struct Editor(Copyable, Movable):
         if self.read_only:
             return
         var carets = self._all_carets_asc()
-        var n = len(carets)
+        var length = len(carets)
         if len(text.as_bytes()) == 0 and not self._any_caret_has_selection():
             return
         var segs = split_lines_no_trailing(text)
-        var distribute = n > 1 and len(segs) == n
+        var distribute = length > 1 and len(segs) == length
         # Distributed, a trailing-newline clipboard is usually a column of
         # values meant to land inline; it keeps its whole-line meaning only
         # when it came from our own multi-caret line copy.
@@ -8390,7 +8390,7 @@ struct Editor(Copyable, Movable):
         var from_col = 0
         var to_row = 0
         var to_col = 0
-        for index in range(n):
+        for index in range(length):
             var c = carets[index]
             # Canonical (start <= end) selection range, pre-edit coords.
             var span = c.span()
@@ -9751,11 +9751,11 @@ struct Editor(Copyable, Movable):
         line-clipboard handling so host pastes behave identically to the
         in-core ``clipboard_paste`` path."""
         var bytes = text.as_bytes()
-        var n = len(bytes)
+        var length = len(bytes)
         var line_mode = (
             not self._any_caret_has_selection()
-            and n > 0
-            and bytes[n - 1] == 0x0A
+            and length > 0
+            and bytes[length - 1] == 0x0A
         )
         if self.has_extra_carets():
             self._multi_paste(text, line_mode)
@@ -10776,18 +10776,18 @@ struct Editor(Copyable, Movable):
         to one logical line). Matches ``_screen_row_for``'s tie-break: a
         caret parked exactly on a wrap boundary belongs to the *next*
         segment (start of the next visual row)."""
-        var n = len(segs)
-        if n == 0:
+        var length = len(segs)
+        if length == 0:
             return 0
-        for segment_index in range(n):
+        for segment_index in range(length):
             if col < segs[segment_index].byte_start:
                 continue
             if col < segs[segment_index].byte_end:
                 return segment_index
-            if segment_index + 1 >= n:
+            if segment_index + 1 >= length:
                 return segment_index
             # col >= byte_end and not last: belongs to a later segment.
-        return n - 1
+        return length - 1
 
     def _visual_vmove(mut self, down: Bool, extend: Bool, content_w: Int):
         """Move the primary caret one *visual* row (soft-wrap aware).
@@ -10958,8 +10958,8 @@ struct Editor(Copyable, Movable):
             w = 1
         if not self._is_wrapping():
             return 1
-        var n = len(self._wrap(self.buffer.lines, w, i, end_line=i + 1))
-        return 1 if n < 1 else n
+        var length = len(self._wrap(self.buffer.lines, w, i, end_line=i + 1))
+        return 1 if length < 1 else length
 
     def _wrap(
         self, lines: List[String], w: Int, start_line: Int = 0,
@@ -11509,10 +11509,10 @@ def _word_run_at_or_left(line: String, col: Int) -> Tuple[Int, Int]:
     of an identifier still selects it. Empty result when neither side is
     a word character. Walks by UTF-8 codepoint so non-ASCII identifiers
     select cleanly."""
-    var n = len(line.as_bytes())
+    var length = len(line.as_bytes())
     var c = col
-    if c >= n:
-        c = prev_codepoint_start(line, n)
+    if c >= length:
+        c = prev_codepoint_start(line, length)
     if c < 0:
         return (0, 0)
     if is_word_codepoint(codepoint_at(line, c)[0]):
@@ -11530,7 +11530,7 @@ def _smart_dotted_extend(
     ``bar`` inside ``foo.bar.baz`` grows to the whole dotted path. No-op
     when nothing on either side qualifies."""
     var bytes = line.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var s = start_col
     var e = end_col
     while s >= 2 and Int(bytes[s - 1]) == 0x2E:
@@ -11539,7 +11539,7 @@ def _smart_dotted_extend(
         if not is_word_codepoint(info[0]):
             break
         s = word_start_before(line, before_dot)
-    while e + 1 < n and Int(bytes[e]) == 0x2E:
+    while e + 1 < length and Int(bytes[e]) == 0x2E:
         var after_dot = e + 1
         var info = codepoint_at(line, after_dot)
         if not is_word_codepoint(info[0]):
@@ -11570,13 +11570,13 @@ def _smart_string_around(
     Cmd+Up to land on the right scope.
     """
     var bytes = line.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var offset = start_col - 1
     while offset >= 0:
         if _is_string_quote(Int(bytes[offset])):
             var qb = Int(bytes[offset])
             var byte_offset = end_col
-            while byte_offset < n:
+            while byte_offset < length:
                 if Int(bytes[byte_offset]) == qb:
                     return Optional[Tuple[Int, Int]]((offset, byte_offset))
                 byte_offset += 1

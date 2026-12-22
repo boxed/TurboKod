@@ -102,17 +102,17 @@ def detect_claude_state(lines: List[String]) -> ClaudeState:
     ``(esc to interrupt · ctrl+t to show todos)`` across lines and the
     per-row scan would miss it.
     """
-    var n = len(lines)
-    if n == 0:
+    var length = len(lines)
+    if length == 0:
         return CLAUDE_NONE
-    var start = n - _TAIL_LINES
+    var start = length - _TAIL_LINES
     if start < 0:
         start = 0
 
     # Build a lower-cased view of the tail rows once. Both the per-row
     # and the concatenated-rows checks read from this.
     var rows_lc = List[String]()
-    for line_index in range(start, n):
+    for line_index in range(start, length):
         rows_lc.append(fold_ascii(lines[line_index]))
     var joined_bytes = List[UInt8]()
     for ref row in rows_lc:
@@ -365,12 +365,12 @@ def _row_starts_with_glyph_space(row_lc: String, glyph: String) -> Bool:
     pattern the rest of the detector uses."""
     var row_lc_bytes = row_lc.as_bytes()
     var glyph_bytes = glyph.as_bytes()
-    var n = len(row_lc_bytes)
+    var length = len(row_lc_bytes)
     var gl = len(glyph_bytes)
     var offset = 0
-    while offset < n and row_lc_bytes[offset] == UInt8(0x20):
+    while offset < length and row_lc_bytes[offset] == UInt8(0x20):
         offset += 1
-    if offset + gl + 1 > n:
+    if offset + gl + 1 > length:
         return False
     for byte_offset in range(gl):
         if row_lc_bytes[offset + byte_offset] != glyph_bytes[byte_offset]:

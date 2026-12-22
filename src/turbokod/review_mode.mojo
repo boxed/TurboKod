@@ -868,7 +868,7 @@ struct ReviewMode(Movable):
         tab_names.append(String(" Commits "))
         tab_names.append(String(" Branches "))
         var hint = String("←/→")
-        var n = len(self.picker_labels)
+        var length = len(self.picker_labels)
         # Size the box over *both* tabs so flipping tabs doesn't make it jump.
         var maxw = display_columns(title)
         var tabs_w = display_columns(hint) + 2
@@ -937,7 +937,7 @@ struct ReviewMode(Movable):
         self.pk_list_rect = Rect(
             x0 + 1, y0 + 3, x0 + box_w - 1, y0 + 3 + rows_shown,
         )
-        if n == 0 and rows_shown > 0:
+        if length == 0 and rows_shown > 0:
             var empty = String("No commits to review")
             if self.picker_tab == REVIEW_TAB_BRANCHES:
                 empty = String("No branches to compare") \
@@ -1101,7 +1101,7 @@ struct ReviewMode(Movable):
         if event.key == KEY_ESC:
             self.close()
             return
-        var n = len(self.picker_labels)
+        var length = len(self.picker_labels)
         if event.key == KEY_LEFT:
             self._show_tab(self.picker_tab - 1)
         elif event.key == KEY_RIGHT:
@@ -1112,15 +1112,15 @@ struct ReviewMode(Movable):
             self._start_review()
         else:
             _ = self.picker_list.handle_nav_key(
-                event, n, max(self.pk_list_rect.height() - 1, 1),
+                event, length, max(self.pk_list_rect.height() - 1, 1),
             )
 
     def _handle_picker_mouse(mut self, event: Event):
         """A press picks a row, the release over it starts reviewing it."""
-        var n = len(self.picker_labels)
+        var length = len(self.picker_labels)
         var rect = self.pk_list_rect
         var bar_drag = self.picker_list.scrolling()
-        if self.picker_list.handle_mouse_drag(event, rect, n):
+        if self.picker_list.handle_mouse_drag(event, rect, length):
             if not bar_drag and not event.pressed and rect.contains(event.pos):
                 self._start_review()
             return
@@ -1131,7 +1131,7 @@ struct ReviewMode(Movable):
                         and event.pos.x < self.pk_tab_hi[t]:
                     self._show_tab(t)
             return
-        _ = self.picker_list.handle_mouse_press(event, rect, n)
+        _ = self.picker_list.handle_mouse_press(event, rect, length)
 
     def _handle_review_key(mut self, event: Event) -> Bool:
         if event.key == KEY_ESC:

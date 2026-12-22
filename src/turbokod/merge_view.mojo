@@ -657,15 +657,15 @@ struct MergeView(Movable):
 
     def _clamp_edit_col(mut self):
         var bytes = self.states[self.current].edited_lines[self.edit_row].as_bytes()
-        var n = len(bytes)
-        if self.edit_col > n:
-            self.edit_col = n
+        var length = len(bytes)
+        if self.edit_col > length:
+            self.edit_col = length
         if self.edit_col < 0:
             self.edit_col = 0
         # Vertical movement preserves a byte offset that was valid on the old
         # row; on a row with a multi-byte glyph it can land mid-codepoint, so
         # snap back off any continuation byte to the glyph's start.
-        while self.edit_col > 0 and self.edit_col < n \
+        while self.edit_col > 0 and self.edit_col < length \
                 and (Int(bytes[self.edit_col]) & 0xC0) == 0x80:
             self.edit_col -= 1
 

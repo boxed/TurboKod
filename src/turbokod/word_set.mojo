@@ -61,9 +61,9 @@ struct WordSet(Copyable, Movable):
     def _rehash(mut self, n_slots: Int):
         var slots = List[UInt32](length=n_slots, fill=0)
         var mask = n_slots - 1
-        var n = len(self.blob)
+        var length = len(self.blob)
         var off = 1
-        while off < n:
+        while off < length:
             var h = UInt32(2166136261)
             var end = off
             while self.blob[end] != 0:
@@ -77,10 +77,10 @@ struct WordSet(Copyable, Movable):
         self.slots = slots^
 
     def _equals(self, off: Int, w: Span[UInt8, _]) -> Bool:
-        var n = len(w)
-        if off + n >= len(self.blob) or self.blob[off + n] != 0:
+        var length = len(w)
+        if off + length >= len(self.blob) or self.blob[off + length] != 0:
             return False
-        for offset in range(n):
+        for offset in range(length):
             if self.blob[off + offset] != w[offset]:
                 return False
         return True
@@ -104,10 +104,10 @@ struct WordSet(Copyable, Movable):
     def add(mut self, w: Span[UInt8, _]) -> Bool:
         """Add ``w``; False if it was already there, or can't be stored (an
         empty word, or one with a NUL in it)."""
-        var n = len(w)
-        if n == 0:
+        var length = len(w)
+        if length == 0:
             return False
-        for offset in range(n):
+        for offset in range(length):
             if w[offset] == 0:
                 return False
         if (self.count + 1) * 4 > len(self.slots) * 3:

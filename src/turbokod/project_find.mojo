@@ -526,16 +526,16 @@ struct ProjectFind(Movable):
         syntax spans, plus its line count — the window of it a list view
         shows."""
         self._ensure_context_highlights(registry)
-        var n = len(self._context_lines)
+        var length = len(self._context_lines)
         var lines = List[String]()
-        for context_line_index in range(max(first, 0), min(end, n)):
+        for context_line_index in range(max(first, 0), min(end, length)):
             lines.append(self._context_lines[context_line_index])
         var hls = List[Highlight]()
         for context_highlight_index in range(len(self._context_highlights)):
             var r = self._context_highlights.row(context_highlight_index)
             if r >= first and r < end:
                 hls.append(self._context_highlights[context_highlight_index])
-        return (n, lines^, hls^)
+        return (length, lines^, hls^)
 
 # --- internals --------------------------------------------------------------
 
@@ -565,11 +565,11 @@ def find_hit(
     var at = find_exact(hb, needle, 0)
     if not whole_word:
         return at
-    var n = len(needle)
+    var length = len(needle)
     while at >= 0:
         var before_ok = at == 0 or not is_ascii_ident_byte(hb[at - 1])
-        var after_ok = at + n >= len(hb) \
-            or not is_ascii_ident_byte(hb[at + n])
+        var after_ok = at + length >= len(hb) \
+            or not is_ascii_ident_byte(hb[at + length])
         if before_ok and after_ok:
             return at
         at = find_exact(hb, needle, at + 1)
@@ -746,12 +746,12 @@ def _clip_to_cells(text: String, start: Int, max_cells: Int) -> Int:
     exactly, tabs and wide glyphs included: a glyph that would straddle
     the limit is excluded rather than half-painted."""
     var bytes = text.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     if max_cells <= 0:
         return start
     var offset = start
     var cell = 0
-    while offset < n:
+    while offset < length:
         var w: Int
         var step: Int
         if Int(bytes[offset]) == 0x09:

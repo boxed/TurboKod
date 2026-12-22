@@ -116,17 +116,17 @@ def extract_python_traceback_links(line: String) -> List[LinkHit]:
     """
     var out = List[LinkHit]()
     var bytes = line.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     # Walk byte-by-byte, tracking the parallel cell count so we
     # can hand callers cell offsets directly. Continuation bytes
     # (10xx_xxxx) don't bump the cell counter.
     var offset = 0
     var cell = 0
-    while offset < n:
+    while offset < length:
         var b = Int(bytes[offset])
         # Probe for the literal ``File "`` prefix on a codepoint
         # boundary. Always ASCII, so a byte compare is correct here.
-        if b == 0x46 and offset + 6 <= n \
+        if b == 0x46 and offset + 6 <= length \
                 and bytes[offset + 1] == 0x69 \
                 and bytes[offset + 2] == 0x6C \
                 and bytes[offset + 3] == 0x65 \
@@ -140,7 +140,7 @@ def extract_python_traceback_links(line: String) -> List[LinkHit]:
             # even when the path contains multibyte characters.
             var path_cell_count = 0
             var found_quote = False
-            while p < n:
+            while p < length:
                 var pb = Int(bytes[p])
                 if pb == 0x22:
                     found_quote = True
@@ -157,7 +157,7 @@ def extract_python_traceback_links(line: String) -> List[LinkHit]:
             # Past the closing quote.
             p += 1
             # Need exactly ``, line ``.
-            if p + 7 > n \
+            if p + 7 > length \
                     or bytes[p] != 0x2C \
                     or bytes[p + 1] != 0x20 \
                     or bytes[p + 2] != 0x6C \
@@ -237,7 +237,7 @@ def extract_path_line_links(line: String) -> List[LinkHit]:
     """
     var out = List[LinkHit]()
     var bytes = line.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var offset = 0
     var cell = 0
     # Current path-token state, or tok_start_byte < 0 when between
@@ -249,7 +249,7 @@ def extract_path_line_links(line: String) -> List[LinkHit]:
     var tok_last_dot_byte = -1
     var tok_double_slash = False
     var tok_prev_slash = False
-    while offset < n:
+    while offset < length:
         var b = Int(bytes[offset])
         if _is_path_byte(b):
             if tok_start_byte < 0:
@@ -354,10 +354,10 @@ def extract_url_links(line: String) -> List[LinkHit]:
     """
     var out = List[LinkHit]()
     var bytes = line.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var offset = 0
     var cell = 0
-    while offset < n:
+    while offset < length:
         var b = Int(bytes[offset])
         # Probe for ``http://`` / ``https://`` at a codepoint boundary.
         if b == 0x68:  # 'h'
@@ -369,10 +369,10 @@ def extract_url_links(line: String) -> List[LinkHit]:
                     or (pb >= 0x41 and pb <= 0x5A) \
                     or (pb >= 0x61 and pb <= 0x7A)
             var scheme_len = 0
-            if not prev_alnum and offset + 7 <= n \
+            if not prev_alnum and offset + 7 <= length \
                     and bytes[offset + 1] == 0x74 and bytes[offset + 2] == 0x74 \
                     and bytes[offset + 3] == 0x70:
-                if offset + 8 <= n and bytes[offset + 4] == 0x73 \
+                if offset + 8 <= length and bytes[offset + 4] == 0x73 \
                         and bytes[offset + 5] == 0x3A and bytes[offset + 6] == 0x2F \
                         and bytes[offset + 7] == 0x2F:
                     scheme_len = 8   # https://
@@ -385,7 +385,7 @@ def extract_url_links(line: String) -> List[LinkHit]:
                 var p = body_start
                 # Scheme is all ASCII, one cell each.
                 var url_cell_count = scheme_len
-                while p < n and _is_url_byte(Int(bytes[p])):
+                while p < length and _is_url_byte(Int(bytes[p])):
                     if (Int(bytes[p]) & 0xC0) != 0x80:
                         url_cell_count += char_width(codepoint_at(line, p)[0])
                     p += 1

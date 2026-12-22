@@ -258,10 +258,10 @@ def tk_ios_doc_mouse(doc: Int, row: Int, x: Int, phase: Int) abi("C") -> Int:
     if doc == 0:
         return 0
     ref d = _doc(doc)[]
-    var n = len(d.row_line)
-    if n == 0:
+    var length = len(d.row_line)
+    if length == 0:
         return 0
-    var r = max(0, min(row, n - 1))
+    var r = max(0, min(row, length - 1))
     var base = d.row_first[r]
     d.ed.scroll_y = d.row_line[base]
     d.ed.scroll_x = 0

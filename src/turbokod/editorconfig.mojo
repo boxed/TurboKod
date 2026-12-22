@@ -231,16 +231,16 @@ def parse_editorconfig(dir: String, contents: String) -> EditorConfigFile:
     """
     var file = EditorConfigFile(dir)
     var bytes = contents.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var line_start = 0
     var has_section = False
     var current_pat = String("")
     var current_keys = List[String]()
     var current_values = List[String]()
-    while line_start < n:
+    while line_start < length:
         # Find end of line.
         var byte_offset = line_start
-        while byte_offset < n and bytes[byte_offset] != 0x0A:
+        while byte_offset < length and bytes[byte_offset] != 0x0A:
             byte_offset += 1
         var line_end = byte_offset
         # Strip trailing \r.

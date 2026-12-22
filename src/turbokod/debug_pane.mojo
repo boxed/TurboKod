@@ -918,15 +918,15 @@ struct DebugPane(Copyable, Movable):
         closes. False when the popup isn't showing anything."""
         if not self._completion_open:
             return False
-        var n = len(self._visible_completions())
-        if n == 0:
+        var length = len(self._visible_completions())
+        if length == 0:
             self._close_completions()
             return False
         if event.key == KEY_UP:
-            self._completion_selected = n - 1 if self._completion_selected <= 0 else self._completion_selected - 1
+            self._completion_selected = length - 1 if self._completion_selected <= 0 else self._completion_selected - 1
             return True
         if event.key == KEY_DOWN:
-            self._completion_selected = 0 if self._completion_selected >= n - 1 else self._completion_selected + 1
+            self._completion_selected = 0 if self._completion_selected >= length - 1 else self._completion_selected + 1
             return True
         if event.key == KEY_TAB or event.key == KEY_ENTER:
             self._accept_completion()
@@ -1336,19 +1336,19 @@ struct DebugPane(Copyable, Movable):
         """The completion popup, stacked upward from the ``>>>`` line and
         left-aligned on the word being completed."""
         var vis = self._visible_completions()
-        var n = len(vis)
-        var rows = min(n, 8, repl_y - panel.a.y - 1)
+        var length = len(vis)
+        var rows = min(length, 8, repl_y - panel.a.y - 1)
         if rows <= 0:
             return
-        if self._completion_selected >= n:
-            self._completion_selected = n - 1
+        if self._completion_selected >= length:
+            self._completion_selected = length - 1
         if self._completion_selected < self._completion_first_row:
             self._completion_first_row = self._completion_selected
         if self._completion_selected >= self._completion_first_row + rows:
             self._completion_first_row = self._completion_selected - rows + 1
         var label_w = 0
         var type_w = 0
-        for visible_row_index in range(n):
+        for visible_row_index in range(length):
             label_w = max(label_w, display_columns(self._completion_items[vis[visible_row_index]].label))
             type_w = max(type_w, display_columns(self._completion_items[vis[visible_row_index]].type_name))
         var w = label_w + 2 + (type_w + 2 if type_w > 0 else 0)
@@ -1371,7 +1371,7 @@ struct DebugPane(Copyable, Movable):
         var type_x = rect.b.x - type_w - 1
         for r in range(rows):
             var vi = self._completion_first_row + r
-            if vi >= n:
+            if vi >= length:
                 break
             var item = self._completion_items[vis[vi]]
             var y = rect.a.y + r
@@ -1422,9 +1422,9 @@ struct DebugPane(Copyable, Movable):
                 self._accept_completion()
             elif event.pressed and (event.button == MOUSE_WHEEL_UP
                                     or event.button == MOUSE_WHEEL_DOWN):
-                var n = len(self._visible_completions())
+                var length = len(self._visible_completions())
                 var d = -1 if event.button == MOUSE_WHEEL_UP else 1
-                self._completion_selected = max(0, min(n - 1, self._completion_selected + d))
+                self._completion_selected = max(0, min(length - 1, self._completion_selected + d))
             return True
         if self._completion_open and event.button == MOUSE_BUTTON_LEFT \
                 and event.pressed and not event.motion:

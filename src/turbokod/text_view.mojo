@@ -80,15 +80,15 @@ def _string_spans(line: String) -> List[Tuple[Int, Int]]:
     wraps normally.
     """
     var bytes = line.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var spans = List[Tuple[Int, Int]]()
     var offset = 0
-    while offset < n:
+    while offset < length:
         var ch = Int(bytes[offset])
         if ch == 0x27 or ch == 0x22 or ch == 0x60:  # ' " `
             var byte_offset = offset + 1
             var closed = False
-            while byte_offset < n:
+            while byte_offset < length:
                 var cj = Int(bytes[byte_offset])
                 if cj == 0x5C:  # backslash escapes the next byte
                     byte_offset += 2
@@ -494,13 +494,13 @@ def _scan_groups(line: String, line_comment: String) -> _Groups:
     holds a group that breaks."""
     var g = _Groups()
     var bytes = line.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var lc_bytes = line_comment.as_bytes()
     var lc_n = len(lc_bytes)
     var stack = List[Int]()
     var quote = 0
     var offset = 0
-    while offset < n:
+    while offset < length:
         var b = Int(bytes[offset])
         if g.in_str:
             if b == 0x5C:  # backslash escape — skip the next byte
@@ -510,7 +510,7 @@ def _scan_groups(line: String, line_comment: String) -> _Groups:
                 g.in_str = False
             offset += 1
             continue
-        if lc_n > 0 and offset + lc_n <= n:
+        if lc_n > 0 and offset + lc_n <= length:
             var matched = True
             for m in range(lc_n):
                 if Int(bytes[offset + m]) != Int(lc_bytes[m]):
@@ -533,11 +533,11 @@ def _scan_groups(line: String, line_comment: String) -> _Groups:
             g.commas[k] += 1
             # Item boundary = first non-whitespace byte after the comma.
             var byte_offset = offset + 1
-            while byte_offset < n and (Int(bytes[byte_offset]) == 0x20 or Int(bytes[byte_offset]) == 0x09):
+            while byte_offset < length and (Int(bytes[byte_offset]) == 0x20 or Int(bytes[byte_offset]) == 0x09):
                 byte_offset += 1
             # Not at/after the close (a trailing comma ``f(a, b,)``)
             # nor the end of the line: that would open an empty item.
-            if byte_offset < n and Int(bytes[byte_offset]) != 0x29 and Int(bytes[byte_offset]) != 0x5D \
+            if byte_offset < length and Int(bytes[byte_offset]) != 0x29 and Int(bytes[byte_offset]) != 0x5D \
                     and Int(bytes[byte_offset]) != 0x7D:
                 g.items[k].append(byte_offset)
         offset += 1
@@ -552,10 +552,10 @@ def _finish_groups(mut g: _Groups, line: String, comma_threshold: Int):
     of its own, or a triggered group inside (which can't get rows of its
     own unless this one breaks too)."""
     var bytes = line.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     for group_index in range(len(g.open)):
         if g.first[group_index] < 0:
-            var end = g.close[group_index] if g.close[group_index] >= 0 else n
+            var end = g.close[group_index] if g.close[group_index] >= 0 else length
             var f = g.open[group_index] + 1
             while f < end and (Int(bytes[f]) == 0x20 or Int(bytes[f]) == 0x09):
                 f += 1
@@ -595,22 +595,22 @@ def _scan_html_groups(line: String) -> _Groups:
     top-level group. Comments are skipped."""
     var g = _Groups()
     var bytes = line.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var offset = 0
-    while offset < n:
+    while offset < length:
         var b = Int(bytes[offset])
-        if b == 0x3C and offset + 3 < n and Int(bytes[offset + 1]) == 0x21 \
+        if b == 0x3C and offset + 3 < length and Int(bytes[offset + 1]) == 0x21 \
                 and Int(bytes[offset + 2]) == 0x2D and Int(bytes[offset + 3]) == 0x2D:
             # <!-- … -->
             var e = offset + 4
-            while e + 2 < n and not (
+            while e + 2 < length and not (
                 Int(bytes[e]) == 0x2D and Int(bytes[e + 1]) == 0x2D
                 and Int(bytes[e + 2]) == 0x3E
             ):
                 e += 1
             offset = e + 3
             continue
-        if b == 0x3C and offset + 1 < n and _is_alpha(Int(bytes[offset + 1])):
+        if b == 0x3C and offset + 1 < length and _is_alpha(Int(bytes[offset + 1])):
             offset = _scan_html_tag(g, line, offset)
             if g.in_str:
                 return g^
@@ -639,14 +639,14 @@ def _scan_html_tag(mut g: _Groups, line: String, lt: Int) -> Int:
     attributes, closing at its ``>`` (at the ``/`` of ``/>``). Returns
     the byte after it."""
     var bytes = line.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var t = g.add(lt, -1)
     var offset = lt + 1
-    while offset < n and not _is_blank(Int(bytes[offset])) and Int(bytes[offset]) != 0x3E \
+    while offset < length and not _is_blank(Int(bytes[offset])) and Int(bytes[offset]) != 0x3E \
             and Int(bytes[offset]) != 0x2F:
         offset += 1
     var attrs = 0
-    while offset < n:
+    while offset < length:
         var b = Int(bytes[offset])
         if _is_blank(b):
             offset += 1
@@ -654,7 +654,7 @@ def _scan_html_tag(mut g: _Groups, line: String, lt: Int) -> Int:
         if b == 0x3E:
             g.close[t] = offset
             return offset + 1
-        if b == 0x2F and offset + 1 < n and Int(bytes[offset + 1]) == 0x3E:
+        if b == 0x2F and offset + 1 < length and Int(bytes[offset + 1]) == 0x3E:
             g.close[t] = offset
             return offset + 2
         # An attribute: its name, then ``=`` and a value, maybe.
@@ -664,32 +664,32 @@ def _scan_html_tag(mut g: _Groups, line: String, lt: Int) -> Int:
             g.items[t].append(offset)
             g.commas[t] += 1
         attrs += 1
-        while offset < n:
+        while offset < length:
             var c = Int(bytes[offset])
             if _is_blank(c) or c == 0x3D or c == 0x3E or (
-                c == 0x2F and offset + 1 < n and Int(bytes[offset + 1]) == 0x3E
+                c == 0x2F and offset + 1 < length and Int(bytes[offset + 1]) == 0x3E
             ):
                 break
             offset += 1
         var byte_offset = offset
-        while byte_offset < n and _is_blank(Int(bytes[byte_offset])):
+        while byte_offset < length and _is_blank(Int(bytes[byte_offset])):
             byte_offset += 1
-        if byte_offset >= n or Int(bytes[byte_offset]) != 0x3D:
+        if byte_offset >= length or Int(bytes[byte_offset]) != 0x3D:
             continue
         offset = byte_offset + 1
-        while offset < n and _is_blank(Int(bytes[offset])):
+        while offset < length and _is_blank(Int(bytes[offset])):
             offset += 1
-        if offset < n and (Int(bytes[offset]) == 0x22 or Int(bytes[offset]) == 0x27):
+        if offset < length and (Int(bytes[offset]) == 0x22 or Int(bytes[offset]) == 0x27):
             offset = _scan_html_value(g, line, offset, t)
             if g.in_str:
-                return n
+                return length
         else:
-            while offset < n and not _is_blank(Int(bytes[offset])) \
+            while offset < length and not _is_blank(Int(bytes[offset])) \
                     and Int(bytes[offset]) != 0x3E:
                 offset += 1
     if attrs == 0:
-        g.first[t] = n
-    return n
+        g.first[t] = length
+    return length
 
 
 def _scan_html_value(mut g: _Groups, line: String, q: Int, parent: Int) -> Int:
@@ -697,13 +697,13 @@ def _scan_html_value(mut g: _Groups, line: String, q: Int, parent: Int) -> Int:
     ``;``-separated parts. Returns the byte after its closing quote; one
     that never closes sets ``in_str``."""
     var bytes = line.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var quote = Int(bytes[q])
     var v = g.add(q, parent)
     var depth = 0
     var inner = 0
     var offset = q + 1
-    while offset < n:
+    while offset < length:
         var c = Int(bytes[offset])
         if inner != 0:
             if c == 0x5C:  # backslash escapes the next byte
@@ -725,16 +725,16 @@ def _scan_html_value(mut g: _Groups, line: String, q: Int, parent: Int) -> Int:
                 depth -= 1
         elif c == 0x3B and depth == 0:  # ;
             var byte_offset = offset + 1
-            while byte_offset < n and _is_blank(Int(bytes[byte_offset])):
+            while byte_offset < length and _is_blank(Int(bytes[byte_offset])):
                 byte_offset += 1
             # Not a ``;`` that ends the value: its item would be empty.
-            if byte_offset < n and Int(bytes[byte_offset]) != quote:
+            if byte_offset < length and Int(bytes[byte_offset]) != quote:
                 g.items[v].append(byte_offset)
                 g.commas[v] += 1
         offset += 1
     if g.close[v] < 0:
         g.in_str = True
-        return n
+        return length
     return g.close[v] + 1
 
 
@@ -960,13 +960,13 @@ def paint_text_segments(
             attr = line_attrs[vrow.line_index]
         var line = lines[vrow.line_index]
         var bytes = line.as_bytes()
-        var n = len(bytes)
+        var length = len(bytes)
         var lo = vrow.byte_start
         var hi = vrow.byte_end
-        if hi > n:
-            hi = n
+        if hi > length:
+            hi = length
         var seg = String("")
-        if lo < n and hi > lo:
+        if lo < length and hi > lo:
             seg = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(lo), length=hi - lo)))
         _ = painter.put_text(
             canvas,
@@ -1082,11 +1082,11 @@ def paint_selection_overlay(
 
 def _drop_front[T: Copyable & Deinitable](mut items: List[T], k: Int):
     """Remove the first ``k`` items, moving each survivor once."""
-    var n = len(items)
-    var d = min(k, n)
+    var length = len(items)
+    var d = min(k, length)
     if d <= 0:
         return
-    for item_index in range(n - d):
+    for item_index in range(length - d):
         items.swap_elements(item_index, item_index + d)
     for _ in range(d):
         _ = items.pop()
@@ -1573,8 +1573,8 @@ struct TextLog(Copyable, Movable):
     def _select_line_at(mut self, line_index: Int):
         """Select the whole logical line ``line_index`` (triple-click) and
         arm a line-snapped drag."""
-        var n = len(self.lines[line_index].as_bytes())
-        self.selection = Selection(True, True, line_index, 0, line_index, n)
+        var length = len(self.lines[line_index].as_bytes())
+        self.selection = Selection(True, True, line_index, 0, line_index, length)
         self._drag_line = True
         self._drag_word = False
         self._tc_anchor_line = line_index
@@ -1584,8 +1584,8 @@ struct TextLog(Copyable, Movable):
         clicked anchor line to the line under the pointer."""
         var al = self._tc_anchor_line
         if line_index >= al:
-            var n = len(self.lines[line_index].as_bytes())
-            self.selection = Selection(True, True, al, 0, line_index, n)
+            var length = len(self.lines[line_index].as_bytes())
+            self.selection = Selection(True, True, al, 0, line_index, length)
         else:
             var n = len(self.lines[al].as_bytes())
             self.selection = Selection(True, True, al, n, line_index, 0)

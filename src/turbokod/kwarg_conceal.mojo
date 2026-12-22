@@ -81,10 +81,10 @@ def kwarg_conceal_ranges(
     if sep_byte < 0:
         return out^
     var bytes = line.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var depth = 0
     var offset = 0
-    while offset < n:
+    while offset < length:
         if _in_spans(offset, string_comment_spans):
             offset += 1
             continue
@@ -116,42 +116,42 @@ def kwarg_conceal_ranges(
                 if not (prev == 0x28 or prev == 0x2C):
                     # Not an argument start — skip this identifier run.
                     var s = offset + 1
-                    while s < n and _is_ident_byte(Int(bytes[s])):
+                    while s < length and _is_ident_byte(Int(bytes[s])):
                         s += 1
                     offset = s
                     continue
         # Read the label identifier.
         var label_start = offset
         var scan_offset = offset
-        while scan_offset < n and _is_ident_byte(Int(bytes[scan_offset])):
+        while scan_offset < length and _is_ident_byte(Int(bytes[scan_offset])):
             scan_offset += 1
         var label_end = scan_offset
         # Skip whitespace up to the separator.
         var byte_offset = scan_offset
-        while byte_offset < n and _is_space_byte(Int(bytes[byte_offset])):
+        while byte_offset < length and _is_space_byte(Int(bytes[byte_offset])):
             byte_offset += 1
-        if byte_offset >= n or Int(bytes[byte_offset]) != sep_byte:
+        if byte_offset >= length or Int(bytes[byte_offset]) != sep_byte:
             offset = label_end
             continue
         var sep_pos = byte_offset
         # Reject doubled separators ('==', '::').
-        if byte_offset + 1 < n and Int(bytes[byte_offset + 1]) == sep_byte:
+        if byte_offset + 1 < length and Int(bytes[byte_offset + 1]) == sep_byte:
             offset = byte_offset + 1
             continue
         # Skip whitespace after the separator, then read the value.
         var m = byte_offset + 1
-        while m < n and _is_space_byte(Int(bytes[m])):
+        while m < length and _is_space_byte(Int(bytes[m])):
             m += 1
         var value_start = m
         var p = m
-        while p < n and _is_ident_byte(Int(bytes[p])):
+        while p < length and _is_ident_byte(Int(bytes[p])):
             p += 1
         var value_end = p
         if value_end == value_start:
             offset = label_end
             continue
         # Right boundary: end-of-line or ',' / ')' / whitespace.
-        if p < n:
+        if p < length:
             var after = Int(bytes[p])
             if not (after == 0x2C or after == 0x29 or _is_space_byte(after)):
                 offset = label_end
@@ -193,14 +193,14 @@ def build_concealed_segment(
     overlays use when a span reaches end-of-segment.
     """
     var bytes = seg.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var byte_to_cell = List[Int]()
     var disp = List[UInt8]()
     var sep_bytes = sep_glyph.as_bytes()
     var cell = 0
     var offset = 0
     var prev_hidden = False
-    while offset < n:
+    while offset < length:
         if _in_spans(offset, hide_ranges):
             byte_to_cell.append(cell)  # collapsed — no glyph, no advance
             offset += 1
@@ -225,8 +225,8 @@ def build_concealed_segment(
             offset += 1
             continue
         var seq_len = utf8_codepoint_size(b)
-        if offset + seq_len > n:
-            seq_len = n - offset
+        if offset + seq_len > length:
+            seq_len = length - offset
         var glyph_start = offset
         for _ in range(seq_len):
             byte_to_cell.append(cell)

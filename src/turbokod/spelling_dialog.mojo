@@ -322,16 +322,16 @@ struct SpellingDialog(Movable, UIDialog):
         self._selected = Dict[String, Bool]()
         self._caret = String("")
         self._anchor = String("")
-        var n = len(self.order)
+        var length = len(self.order)
         var rows = ui_list_selected(value)
         for ref row in rows:
-            if row < n:
+            if row < length:
                 self._selected[self._key_at(row)] = True
         var row = ui_list_row(value)
         var anchor = ui_list_anchor(value)
-        if 0 <= row and row < n:
+        if 0 <= row and row < length:
             self._caret = self._key_at(row)
-        if 0 <= anchor and anchor < n:
+        if 0 <= anchor and anchor < length:
             self._anchor = self._key_at(anchor)
         self._selection = value
         self._selection_stale = False
@@ -339,7 +339,7 @@ struct SpellingDialog(Movable, UIDialog):
     # --- the dialog -------------------------------------------------------
 
     def ui(mut self) -> UINode:
-        var n = len(self.order)
+        var length = len(self.order)
         var status: String
         if self.library_checking():
             status = String("Checking for library names ") \
@@ -355,7 +355,7 @@ struct SpellingDialog(Movable, UIDialog):
                 + String(" files checked, ") + String(len(self.scan.words)) \
                 + String(" suspect words")
         var selection = self._selection_value()
-        var bounds = self.window.range(n, ui_list_row(selection))
+        var bounds = self.window.range(length, ui_list_row(selection))
         var rows = List[List[String]]()
         for rank in range(bounds[0], bounds[1]):
             ref w = self.scan.words[self.order[rank]]
@@ -370,7 +370,7 @@ struct SpellingDialog(Movable, UIDialog):
             rows.append(r^)
         var n_selected = len(self._selected)
         var note: String
-        if n == 0:
+        if length == 0:
             note = String("Looking for misspellings…") if self.scan.active \
                 else String("No misspellings found.")
         else:
@@ -378,7 +378,7 @@ struct SpellingDialog(Movable, UIDialog):
         var body = List[UINode]()
         body.append(ui_label(status^))
         body.append(ui_list(
-            String("words"), n, bounds[0], rows^, selection, String(""), 16,
+            String("words"), length, bounds[0], rows^, selection, String(""), 16,
             UI_MULTI,
         ))
         body.append(ui_label(note^, UI_SECONDARY))

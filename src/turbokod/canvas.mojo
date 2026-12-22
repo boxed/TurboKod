@@ -415,9 +415,9 @@ struct Canvas(Copyable, Movable):
         if max_x >= 0 and max_x < limit:
             limit = max_x
         var bytes = text.as_bytes()
-        var n = len(bytes)
+        var length = len(bytes)
         var offset = 0
-        while offset < n and x < limit:
+        while offset < length and x < limit:
             var b = Int(bytes[offset])
             if b == 0x09:    # TAB → fill spaces to next tab stop
                 var stop = x + TAB_WIDTH - ((x - tab_base) % TAB_WIDTH)
@@ -445,7 +445,7 @@ struct Canvas(Copyable, Movable):
                     glyph = _control_picture_glyph(b)
                 else:
                     glyph = chr(b)
-            elif seq_len > 1 and offset + seq_len <= n:
+            elif seq_len > 1 and offset + seq_len <= length:
                 glyph = String(StringSpan(unsafe_from_utf8=bytes[offset:offset+seq_len]))
             else:
                 # Stray continuation or truncated tail — show ``?``
@@ -643,10 +643,10 @@ def popup_size_for_text(
     else:
         inner_w = max_w - 4
     var lines = wrap_to_width(text, inner_w)
-    var n = len(lines)
-    if n < 1:
-        n = 1
-    var h = n + 2
+    var length = len(lines)
+    if length < 1:
+        length = 1
+    var h = length + 2
     if h > max_h:
         h = max_h
     return (inner_w + 4, h)
@@ -674,8 +674,8 @@ def wrap_to_width(text: String, width: Int) -> List[String]:
     if width < 1:
         return lines^
     var bytes = text.as_bytes()
-    var n = len(bytes)
-    if n == 0:
+    var length = len(bytes)
+    if length == 0:
         return lines^
     # Decode UTF-8 into per-codepoint glyphs so we can measure line
     # width in cells, not bytes (multi-byte sequences would otherwise
@@ -685,7 +685,7 @@ def wrap_to_width(text: String, width: Int) -> List[String]:
     # the canvas writer both treat it as plain whitespace.
     var cps = List[String]()
     var offset = 0
-    while offset < n:
+    while offset < length:
         var b = Int(bytes[offset])
         if b == 0x0A:
             cps.append(String("\n"))
@@ -696,8 +696,8 @@ def wrap_to_width(text: String, width: Int) -> List[String]:
             offset += 1
             continue
         var seq_len = utf8_codepoint_size(b)
-        if offset + seq_len > n:
-            seq_len = n - offset
+        if offset + seq_len > length:
+            seq_len = length - offset
         cps.append(String(StringSpan(unsafe_from_utf8=bytes[offset:offset+seq_len])))
         offset += seq_len
     var nc = len(cps)
@@ -849,10 +849,10 @@ def utf8_cell_map(text: String, mut out: List[Int]) -> Int:
     count — the pair every overlay wants, which otherwise walks the
     text twice."""
     var bytes = text.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var cell = 0
     var offset = 0
-    while offset < n:
+    while offset < length:
         var b = Int(bytes[offset])
         if b == 0x09:
             out.append(cell)
@@ -865,8 +865,8 @@ def utf8_cell_map(text: String, mut out: List[Int]) -> Int:
             offset += 1
             continue
         var seq_len = utf8_codepoint_size(b)
-        if offset + seq_len > n:
-            seq_len = n - offset
+        if offset + seq_len > length:
+            seq_len = length - offset
         for _ in range(seq_len):
             out.append(cell)
         cell += char_width(codepoint_at(text, offset)[0])

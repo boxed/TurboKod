@@ -58,12 +58,12 @@ def fold_branchless_into(b: Span[UInt8, _], mut out: List[UInt8]) -> UInt8:
     """Scalar branchless: OR every byte into an accumulator, set bit 5
     unconditionally from a wrapping range test. Returns the high-bit
     accumulator (``& 0x80 != 0`` -> the input had non-ASCII)."""
-    var n = len(b)
-    out.resize(n, 0)
+    var length = len(b)
+    out.resize(length, 0)
     var src = b.unsafe_ptr()
     var dst = out.unsafe_ptr()
     var acc = UInt8(0)
-    for offset in range(n):
+    for offset in range(length):
         var c = src[unsafe_offset=offset]
         acc |= c
         var is_upper = UInt8((c - UInt8(0x41)) < UInt8(26))
@@ -73,13 +73,13 @@ def fold_branchless_into(b: Span[UInt8, _], mut out: List[UInt8]) -> UInt8:
 
 def fold_simd_into(b: Span[UInt8, _], mut out: List[UInt8]) -> UInt8:
     """Explicit SIMD, 32 bytes per iteration, same branchless formula."""
-    var n = len(b)
-    out.resize(n, 0)
+    var length = len(b)
+    out.resize(length, 0)
     var src = b.unsafe_ptr()
     var dst = out.unsafe_ptr()
     var acc_v = SIMD[DType.uint8, _W](0)
     var offset = 0
-    while offset + _W <= n:
+    while offset + _W <= length:
         var v = src.unsafe_offset(offset).unsafe_load[width=_W]()
         acc_v |= v
         var is_upper = (v - SIMD[DType.uint8, _W](0x41)).lt(
@@ -88,7 +88,7 @@ def fold_simd_into(b: Span[UInt8, _], mut out: List[UInt8]) -> UInt8:
         dst.unsafe_offset(offset).unsafe_store(v | (is_upper.cast[DType.uint8]() << 5))
         offset += _W
     var acc = acc_v.reduce_or()
-    while offset < n:
+    while offset < length:
         var c = src[unsafe_offset=offset]
         acc |= c
         var is_upper = UInt8((c - UInt8(0x41)) < UInt8(26))
@@ -103,15 +103,15 @@ def fold_simd_into(b: Span[UInt8, _], mut out: List[UInt8]) -> UInt8:
 def find_bytes(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> Int:
     """The nested-loop shape the plain find paths had before
     case_fold.mojo: inner ``break`` on the first mismatching byte."""
-    var n = len(nb)
+    var length = len(nb)
     var h = len(hb)
-    if n == 0:
+    if length == 0:
         return start
-    if n > h:
+    if length > h:
         return -1
-    for offset in range(start, h - n + 1):
+    for offset in range(start, h - length + 1):
         var hit = True
-        for byte_offset in range(n):
+        for byte_offset in range(length):
             if hb[offset + byte_offset] != nb[byte_offset]:
                 hit = False
                 break
@@ -123,15 +123,15 @@ def find_bytes(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> Int:
 def find_ci_branchy(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> Int:
     """The shape case_fold.mojo replaced: fold both sides *inside*
     the innermost loop."""
-    var n = len(nb)
+    var length = len(nb)
     var h = len(hb)
-    if n == 0:
+    if length == 0:
         return start
-    if n > h:
+    if length > h:
         return -1
-    for offset in range(start, h - n + 1):
+    for offset in range(start, h - length + 1):
         var hit = True
-        for byte_offset in range(n):
+        for byte_offset in range(length):
             var a = Int(hb[offset + byte_offset])
             var c = Int(nb[byte_offset])
             if 0x41 <= a and a <= 0x5A: a += 0x20
@@ -147,27 +147,27 @@ def find_ci_branchy(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> Int:
 def find_simd(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> Int:
     """First+last byte SIMD prefilter, then verify. Haystack and needle
     are both already folded, so this is a plain byte search."""
-    var n = len(nb)
+    var length = len(nb)
     var h = len(hb)
-    if n == 0:
+    if length == 0:
         return start
-    if n > h:
+    if length > h:
         return -1
     var p = hb.unsafe_ptr()
     var first = SIMD[DType.uint8, _W](nb[0])
-    var last = SIMD[DType.uint8, _W](nb[n - 1])
-    var last_i = h - n
+    var last = SIMD[DType.uint8, _W](nb[length - 1])
+    var last_i = h - length
     var offset = start
     while offset + _W <= last_i + 1:
         var v0 = p.unsafe_offset(offset).unsafe_load[width=_W]()
-        var v1 = p.unsafe_offset(offset + n - 1).unsafe_load[width=_W]()
+        var v1 = p.unsafe_offset(offset + length - 1).unsafe_load[width=_W]()
         var m = v0.eq(first) & v1.eq(last)
         if m.reduce_or():
             for lane in range(_W):
                 if m[lane]:
                     var at = offset + lane
                     var ok = True
-                    for byte_offset in range(1, n - 1):
+                    for byte_offset in range(1, length - 1):
                         if p[unsafe_offset=at + byte_offset] != nb[byte_offset]:
                             ok = False
                             break
@@ -177,7 +177,7 @@ def find_simd(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> Int:
     while offset <= last_i:
         if p[unsafe_offset=offset] == nb[0]:
             var ok = True
-            for byte_offset in range(1, n):
+            for byte_offset in range(1, length):
                 if p[unsafe_offset=offset + byte_offset] != nb[byte_offset]:
                     ok = False
                     break

@@ -141,30 +141,30 @@ def is_definition_keyword(word: Span[UInt8, _]) -> Bool:
     editor highlights. Deliberately excludes ``import`` / ``from`` /
     ``use`` (those *reference* a name) and ``return`` / ``new`` / ``as``.
     Length-switched so the hot path is one or two byte compares."""
-    var n = len(word)
-    if n == 2:
+    var length = len(word)
+    if length == 2:
         return _eq(word, "fn")
-    if n == 3:
+    if length == 3:
         return _eq(word, "def") or _eq(word, "let") or _eq(word, "var") \
             or _eq(word, "fun") or _eq(word, "val") or _eq(word, "mod")
-    if n == 4:
+    if length == 4:
         return _eq(word, "func") or _eq(word, "type") or _eq(word, "enum") \
             or _eq(word, "impl") or _eq(word, "data") or _eq(word, "proc") \
             or _eq(word, "defp")
-    if n == 5:
+    if length == 5:
         return _eq(word, "class") or _eq(word, "const") \
             or _eq(word, "trait") or _eq(word, "alias") \
             or _eq(word, "macro") or _eq(word, "union")
-    if n == 6:
+    if length == 6:
         return _eq(word, "struct") or _eq(word, "module") \
             or _eq(word, "object") or _eq(word, "record")
-    if n == 7:
+    if length == 7:
         return _eq(word, "typedef") or _eq(word, "newtype")
-    if n == 8:
+    if length == 8:
         return _eq(word, "function") or _eq(word, "protocol") \
             or _eq(word, "comptime") or _eq(word, "delegate") \
             or _eq(word, "defmacro")
-    if n == 9:
+    if length == 9:
         return _eq(word, "interface") or _eq(word, "extension") \
             or _eq(word, "namespace") or _eq(word, "defmodule")
     return False
@@ -220,21 +220,21 @@ def file_kind(path: String) -> Int:
 
 def _is_prose_extension(ext: String) -> Bool:
     var bytes = ext.as_bytes()
-    var n = len(bytes)
-    if n == 2:
+    var length = len(bytes)
+    if length == 2:
         return _eq(bytes, "md") or _eq(bytes, "po")
-    if n == 3:
+    if length == 3:
         return _eq(bytes, "rst") or _eq(bytes, "txt") or _eq(bytes, "mdx") \
             or _eq(bytes, "org") or _eq(bytes, "tex") or _eq(bytes, "htm") \
             or _eq(bytes, "xml") or _eq(bytes, "yml") or _eq(bytes, "ini") \
             or _eq(bytes, "cfg") or _eq(bytes, "csv") or _eq(bytes, "tsv") \
             or _eq(bytes, "log") or _eq(bytes, "pot") or _eq(bytes, "svg") \
             or _eq(bytes, "bib")
-    if n == 4:
+    if length == 4:
         return _eq(bytes, "text") or _eq(bytes, "adoc") or _eq(bytes, "html") \
             or _eq(bytes, "json") or _eq(bytes, "yaml") or _eq(bytes, "toml") \
             or _eq(bytes, "lock") or _eq(bytes, "conf")
-    if n == 8:
+    if length == 8:
         return _eq(bytes, "markdown") or _eq(bytes, "asciidoc")
     return False
 

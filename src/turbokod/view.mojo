@@ -289,20 +289,20 @@ struct FocusGroup(Movable):
     def cycle(mut self, backward: Bool = False):
         """Advance focus to the next/previous visitable slot. Wraps
         around. If no slot is visitable, focus becomes -1."""
-        var n = len(self.slots)
-        if n == 0:
+        var length = len(self.slots)
+        if length == 0:
             self.focused = -1
             return
         var cur = self.focused
         if cur < 0:
             # Bias the seed so the first forward step lands on slot 0
             # and the first backward step lands on slot n-1.
-            cur = -1 if not backward else n
-        for _ in range(n):
+            cur = -1 if not backward else length
+        for _ in range(length):
             if backward:
-                cur = (cur - 1 + n) % n
+                cur = (cur - 1 + length) % length
             else:
-                cur = (cur + 1) % n
+                cur = (cur + 1) % length
             if self.slots[cur].visitable:
                 self.focused = cur
                 return

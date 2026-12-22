@@ -214,16 +214,16 @@ struct TmuxControl(Copyable, Movable):
                 self._line.append(b)
 
     def _on_line(mut self, raw: List[UInt8], mut out: List[UInt8]):
-        var n = len(raw)
-        if n > 0 and raw[n - 1] == 0x0D:
-            n -= 1
+        var length = len(raw)
+        if length > 0 and raw[length - 1] == 0x0D:
+            length -= 1
         var start = 0
         var opener = String(_OPENER).as_bytes()
         if _has_prefix(raw, 0, opener):
             start = len(opener)
             if not self.started:
                 self._on_started()
-        var line = String(StringSpan(unsafe_from_utf8=Span(raw)[start:n]))
+        var line = String(StringSpan(unsafe_from_utf8=Span(raw)[start:length]))
         if self._in_block:
             if (line.startswith("%end ") or line.startswith("%error ")) \
                     and _after_space(line) == self._block_tag:
@@ -236,7 +236,7 @@ struct TmuxControl(Copyable, Movable):
             return
         if line.startswith("%output "):
             if self.live:
-                self._on_output(Span(raw)[start:n], out)
+                self._on_output(Span(raw)[start:length], out)
             return
         if line.startswith("%begin "):
             self._in_block = True

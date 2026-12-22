@@ -198,9 +198,9 @@ struct PtyProcess(Copyable, Movable):
                 self.unsent.extend(bytes)
             self.flush()
             return
-        var n = len(bytes)
-        var sent = self._send(bytes.unsafe_ptr(), n)
-        if sent >= 0 and n - sent <= _MAX_UNSENT:
+        var length = len(bytes)
+        var sent = self._send(bytes.unsafe_ptr(), length)
+        if sent >= 0 and length - sent <= _MAX_UNSENT:
             self.unsent.extend(bytes[sent:])
 
     def flush(mut self):

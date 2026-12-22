@@ -570,13 +570,13 @@ def project_absolute(project_root: String, stored: String) -> String:
 def parent_path(path: String) -> String:
     """Return the parent directory of ``path`` (or ``"/"`` at the root)."""
     var bytes = path.as_bytes()
-    var n = len(bytes)
-    if n == 0:
+    var length = len(bytes)
+    if length == 0:
         return String("/")
     # Strip trailing slashes (but leave at least one byte).
-    while n > 1 and bytes[n - 1] == 0x2F:
-        n -= 1
-    var offset = n - 1
+    while length > 1 and bytes[length - 1] == 0x2F:
+        length -= 1
+    var offset = length - 1
     while offset >= 0 and bytes[offset] != 0x2F:
         offset -= 1
     if offset < 0:
@@ -597,8 +597,8 @@ def ci_less(a: String, b: String) -> Bool:
     """
     var a_bytes = a.as_bytes()
     var b_bytes = b.as_bytes()
-    var n = len(a_bytes) if len(a_bytes) < len(b_bytes) else len(b_bytes)
-    for offset in range(n):
+    var length = len(a_bytes) if len(a_bytes) < len(b_bytes) else len(b_bytes)
+    for offset in range(length):
         var ca = fold_byte(a_bytes[offset])
         var cb = fold_byte(b_bytes[offset])
         if ca != cb:
@@ -642,19 +642,19 @@ def basename(path: String) -> String:
     ``"/foo/bar"`` → ``"bar"``; ``"foo"`` → ``"foo"``; ``"/"`` → ``"/"``.
     """
     var bytes = path.as_bytes()
-    var n = len(bytes)
-    if n == 0:
+    var length = len(bytes)
+    if length == 0:
         return path
-    while n > 1 and bytes[n - 1] == 0x2F:
-        n -= 1
-    var offset = n - 1
+    while length > 1 and bytes[length - 1] == 0x2F:
+        length -= 1
+    var offset = length - 1
     while offset >= 0 and bytes[offset] != 0x2F:
         offset -= 1
     if offset < 0:
-        return String(StringSpan(unsafe_from_utf8=bytes[:n]))
-    if offset == 0 and n == 1:
+        return String(StringSpan(unsafe_from_utf8=bytes[:length]))
+    if offset == 0 and length == 1:
         return String("/")
-    return String(StringSpan(unsafe_from_utf8=bytes[offset + 1:n]))
+    return String(StringSpan(unsafe_from_utf8=bytes[offset + 1:length]))
 
 
 def find_git_project(start_path: String) -> Optional[String]:

@@ -40,14 +40,14 @@ def _assert_layout_contiguous(line: String, layout: List[VisualLine]) raises:
     first segment starts at byte 0, each starts where the previous ended,
     the last ends at the line length. This is the invariant the editor's
     caret / selection / mouse mapping depends on."""
-    var n = len(line.as_bytes())
+    var length = len(line.as_bytes())
     assert_equal(len(layout) >= 1, True)
     assert_equal(layout[0].byte_start, 0)
     for segment_index in range(len(layout)):
         if segment_index > 0:
             assert_equal(layout[segment_index].byte_start, layout[segment_index - 1].byte_end)
         assert_true(layout[segment_index].byte_end >= layout[segment_index].byte_start)
-    assert_equal(layout[len(layout) - 1].byte_end, n)
+    assert_equal(layout[len(layout) - 1].byte_end, length)
 
 
 def _canvas_row(canvas: Canvas, y: Int, x0: Int, x1: Int) -> String:

@@ -298,8 +298,8 @@ def _libonig_spans(pattern: String, line: String) raises -> List[Int]:
     var out = List[Int]()
     var rx = OnigRegex(pattern)
     var pos = 0
-    var n = len(line.as_bytes())
-    while pos <= n:
+    var length = len(line.as_bytes())
+    while pos <= length:
         var m = rx.search_at(line, pos)
         if not m:
             break
@@ -317,8 +317,8 @@ def _searcher_spans(
 ) -> List[Int]:
     var out = List[Int]()
     var pos = 0
-    var n = len(line.as_bytes())
-    while pos <= n:
+    var length = len(line.as_bytes())
+    while pos <= length:
         var m = searcher.search(line, pos)
         if not m:
             break

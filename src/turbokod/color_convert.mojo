@@ -76,12 +76,12 @@ def parse_float(text: String) -> Optional[Float64]:
     Returns empty for anything that isn't a clean number — the picker uses
     this to validate a typed channel value before committing it."""
     var bytes = text.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var offset = 0
     # Leading whitespace.
-    while offset < n and (Int(bytes[offset]) == 0x20 or Int(bytes[offset]) == 0x09):
+    while offset < length and (Int(bytes[offset]) == 0x20 or Int(bytes[offset]) == 0x09):
         offset += 1
-    if offset >= n:
+    if offset >= length:
         return Optional[Float64]()
     var neg = False
     if Int(bytes[offset]) == ord("-") or Int(bytes[offset]) == ord("+"):
@@ -89,23 +89,23 @@ def parse_float(text: String) -> Optional[Float64]:
         offset += 1
     var int_part = 0.0
     var saw_digit = False
-    while offset < n and ord("0") <= Int(bytes[offset]) and Int(bytes[offset]) <= ord("9"):
+    while offset < length and ord("0") <= Int(bytes[offset]) and Int(bytes[offset]) <= ord("9"):
         int_part = int_part * 10.0 + Float64(Int(bytes[offset]) - ord("0"))
         saw_digit = True
         offset += 1
     var frac_part = 0.0
-    if offset < n and Int(bytes[offset]) == ord("."):
+    if offset < length and Int(bytes[offset]) == ord("."):
         offset += 1
         var scale = 1.0
-        while offset < n and ord("0") <= Int(bytes[offset]) and Int(bytes[offset]) <= ord("9"):
+        while offset < length and ord("0") <= Int(bytes[offset]) and Int(bytes[offset]) <= ord("9"):
             scale *= 10.0
             frac_part += Float64(Int(bytes[offset]) - ord("0")) / scale
             saw_digit = True
             offset += 1
     # Trailing whitespace, then must be at end.
-    while offset < n and (Int(bytes[offset]) == 0x20 or Int(bytes[offset]) == 0x09):
+    while offset < length and (Int(bytes[offset]) == 0x20 or Int(bytes[offset]) == 0x09):
         offset += 1
-    if offset != n or not saw_digit:
+    if offset != length or not saw_digit:
         return Optional[Float64]()
     var val = int_part + frac_part
     if neg:

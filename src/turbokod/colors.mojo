@@ -401,8 +401,8 @@ def _apply_sgr(cur: Attr, base: Attr, params: List[Int]) -> Attr:
         return base
     var a = cur
     var param_index = 0
-    var n = len(params)
-    while param_index < n:
+    var length = len(params)
+    while param_index < length:
         var p = params[param_index]
         if p == 0:
             a = base
@@ -431,10 +431,10 @@ def _apply_sgr(cur: Attr, base: Attr, params: List[Int]) -> Attr:
         elif p >= 30 and p <= 37:
             a = a.with_fg(UInt8(p - 30))
         elif p == 38:
-            if param_index + 2 < n and params[param_index + 1] == 5:
+            if param_index + 2 < length and params[param_index + 1] == 5:
                 a = a.with_fg(UInt8(params[param_index + 2] & 0xFF))
                 param_index += 2
-            elif param_index + 4 < n and params[param_index + 1] == 2:
+            elif param_index + 4 < length and params[param_index + 1] == 2:
                 a = a.with_fg_rgb(_pack_rgb(
                     params[param_index + 2], params[param_index + 3], params[param_index + 4]
                 ))
@@ -444,10 +444,10 @@ def _apply_sgr(cur: Attr, base: Attr, params: List[Int]) -> Attr:
         elif p >= 40 and p <= 47:
             a = a.with_bg(UInt8(p - 40))
         elif p == 48:
-            if param_index + 2 < n and params[param_index + 1] == 5:
+            if param_index + 2 < length and params[param_index + 1] == 5:
                 a = a.with_bg(UInt8(params[param_index + 2] & 0xFF))
                 param_index += 2
-            elif param_index + 4 < n and params[param_index + 1] == 2:
+            elif param_index + 4 < length and params[param_index + 1] == 2:
                 a = a.with_bg_rgb(_pack_rgb(
                     params[param_index + 2], params[param_index + 3], params[param_index + 4]
                 ))
@@ -474,22 +474,22 @@ def parse_sgr(text: String, base_attr: Attr) -> Tuple[String, List[ColorRun]]:
     (``38;2;r;g;b``, nearest-mapped). Non-SGR escapes — cursor moves,
     ``\\x1b[K``, OSC, a lone ESC — are stripped from the clean text."""
     var src = text.as_bytes()
-    var n = len(src)
+    var length = len(src)
     var clean = List[UInt8]()
     var runs = List[ColorRun]()
     var cur = base_attr
     var run_start = 0
     var offset = 0
-    while offset < n:
+    while offset < length:
         if Int(src[offset]) == 0x1B:  # ESC
-            if offset + 1 < n and Int(src[offset + 1]) == 0x5B:  # '[' → CSI
+            if offset + 1 < length and Int(src[offset + 1]) == 0x5B:  # '[' → CSI
                 # Scan to the final byte (0x40..0x7E ends a CSI sequence).
                 var scan_offset = offset + 2
-                while scan_offset < n and not (
+                while scan_offset < length and not (
                     Int(src[scan_offset]) >= 0x40 and Int(src[scan_offset]) <= 0x7E
                 ):
                     scan_offset += 1
-                if scan_offset < n and Int(src[scan_offset]) == 0x6D:  # 'm' → SGR
+                if scan_offset < length and Int(src[scan_offset]) == 0x6D:  # 'm' → SGR
                     # Parse the ';'-separated params between '[' and 'm',
                     # taking only the leading int of each ':'-subparam chunk.
                     var params = List[Int]()
@@ -515,7 +515,7 @@ def parse_sgr(text: String, base_attr: Attr) -> Tuple[String, List[ColorRun]]:
                             runs.append(ColorRun(run_start, len(clean), cur))
                         run_start = len(clean)
                         cur = new
-                offset = scan_offset + 1 if scan_offset < n else n
+                offset = scan_offset + 1 if scan_offset < length else length
                 continue
             else:
                 offset += 1  # lone ESC / non-CSI escape: drop just the ESC byte

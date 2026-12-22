@@ -82,14 +82,14 @@ struct DocPick(Movable):
         """Whether the kept ``entries`` are ``display``'s ``entries``: same
         docset, count and ends (a reinstall that changed the list changes
         one of them)."""
-        var n = len(entries)
-        if display != self._cached_display or n != len(self.entries):
+        var length = len(entries)
+        if display != self._cached_display or length != len(self.entries):
             return False
-        if n == 0:
+        if length == 0:
             return True
         return entries[0].path == self.entries[0].path \
-            and entries[n - 1].path == self.entries[n - 1].path \
-            and entries[n - 1].name == self.entries[n - 1].name
+            and entries[length - 1].path == self.entries[length - 1].path \
+            and entries[length - 1].name == self.entries[length - 1].name
 
     def close(mut self):
         self.active = False

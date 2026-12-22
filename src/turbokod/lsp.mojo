@@ -480,14 +480,14 @@ struct LspProcess(Copyable, Movable):
         cap we drop the queue and latch ``_write_overflowed`` so the
         manager can mark the server failed.
         """
-        var n = len(payload)
+        var length = len(payload)
         if self.trace_fd >= 0:
             # Truncate huge payloads in the trace — full breakpoint
             # lists, big stack traces etc. can run to several KB and
             # the log is meant to be human-readable.
             var text = String(StringSpan(unsafe_from_utf8=payload))
             self.trace(
-                String("> ") + String(n) + String("B ") + _trace_preview(text)
+                String("> ") + String(length) + String("B ") + _trace_preview(text)
             )
         if _dead_prefix_too_big(self._write_head, len(self._pending_write)):
             self._pending_write = _drop_prefix(
@@ -495,7 +495,7 @@ struct LspProcess(Copyable, Movable):
             )
             self._write_head = 0
         append_string_bytes(self._pending_write, "Content-Length: ")
-        append_string_bytes(self._pending_write, String(n))
+        append_string_bytes(self._pending_write, String(length))
         append_string_bytes(self._pending_write, "\r\n\r\n")
         self._pending_write.extend(payload)
         var queued = len(self._pending_write) - self._write_head

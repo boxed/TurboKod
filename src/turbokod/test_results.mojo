@@ -303,10 +303,10 @@ struct TestResultsView(Copyable, Movable):
 
     def select(mut self, index: Int):
         """Show test ``index`` (clamped) — the user's pick from now on."""
-        var n = len(self.report.tests)
-        if n == 0:
+        var length = len(self.report.tests)
+        if length == 0:
             return
-        var test_index = max(0, min(index, n - 1))
+        var test_index = max(0, min(index, length - 1))
         if test_index != self.selected:
             self._detail_scroll = 0
             self.clear_selection()
@@ -551,7 +551,7 @@ struct TestResultsView(Copyable, Movable):
         var area = self._list_rect
         var rows = area.height()
         ref tests = self.report.tests
-        var n = len(tests)
+        var length = len(tests)
         if self._reveal and self.selected >= 0:
             if self.selected < self._list_scroll:
                 self._list_scroll = self.selected
@@ -559,12 +559,12 @@ struct TestResultsView(Copyable, Movable):
                 self._list_scroll = self.selected - rows + 1
             self._reveal = False
         elif self.selected < 0 and not self._list_moved:
-            self._list_scroll = n - rows
-        self._list_scroll = max(0, min(self._list_scroll, n - rows))
+            self._list_scroll = length - rows
+        self._list_scroll = max(0, min(self._list_scroll, length - rows))
         var right = area.b.x - canvas.scroll_bar_cells  # the scroll bar's
         for visible_row in range(rows):
             var ti = self._list_scroll + visible_row
-            if ti >= n:
+            if ti >= length:
                 break
             var y = area.a.y + visible_row
             var icon = outcome_icon(tests[ti].outcome)
@@ -582,7 +582,7 @@ struct TestResultsView(Copyable, Movable):
                 Point(area.a.x + 3, y), tests[ti].id, text_attr, max_x=right,
             )
         self._list_bar.paint(
-            canvas, area, n, self._list_scroll, Attr(PANE_FG, PANE_BG),
+            canvas, area, length, self._list_scroll, Attr(PANE_FG, PANE_BG),
         )
 
     def _paint_detail(mut self, mut canvas: Canvas, bg: Attr, font: UInt8):
@@ -907,9 +907,9 @@ struct TestResultsView(Copyable, Movable):
             if r > ends[0].y and not self._rows[r].joined:
                 out += String("\n")
             var span = self._selected_cells(r)
-            var n = len(text.as_bytes())
-            var a = byte_of_cell_in(text, 0, n, span[0])
-            var b = byte_of_cell_in(text, 0, n, span[1])
+            var length = len(text.as_bytes())
+            var a = byte_of_cell_in(text, 0, length, span[0])
+            var b = byte_of_cell_in(text, 0, length, span[1])
             out += String(StringSpan(unsafe_from_utf8=text.as_bytes()[a:b]))
         return out^
 
@@ -1130,10 +1130,10 @@ def _append_wrapped(
     var clean = clean_output(text)
     # Drop trailing blank lines: the list puts its own gap after a failure.
     var lines = clean.split("\n")
-    var n = len(lines)
-    while n > 0 and len(String(lines[n - 1]).strip().as_bytes()) == 0:
-        n -= 1
-    for line_index in range(n):
+    var length = len(lines)
+    while length > 0 and len(String(lines[length - 1]).strip().as_bytes()) == 0:
+        length -= 1
+    for line_index in range(length):
         var pieces = wrap_cells(String(lines[line_index]), avail)
         for p in range(len(pieces)):
             rows.append(ResultRow(

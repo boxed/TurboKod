@@ -605,8 +605,8 @@ def _is_word_glyph(glyph: String) -> Bool:
     separators like spaces, brackets, and quotes split. Same broad
     definition every modern terminal uses."""
     var bytes = glyph.as_bytes()
-    var n = len(bytes)
-    if n == 0:
+    var length = len(bytes)
+    if length == 0:
         return False
     # Look at the first codepoint only — good enough for ASCII content
     # and for CJK / emoji cells (treat any non-ASCII as "word" so a

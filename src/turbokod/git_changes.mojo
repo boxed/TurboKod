@@ -147,13 +147,13 @@ def summarize_file_diff(diff_text: String) -> FileDiffSummary:
     which is what lets a changeset be listed without fetching every file's
     text."""
     var bytes = diff_text.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var s = FileDiffSummary(0, 0, 0, False, False, False, False)
     var in_hunks = False
     var ls = 0
-    while ls < n:
+    while ls < length:
         var le = ls
-        while le < n and bytes[le] != 0x0A:
+        while le < length and bytes[le] != 0x0A:
             le += 1
         s.lines += 1
         var line = StringSpan(unsafe_from_utf8=bytes[ls:le])
@@ -200,11 +200,11 @@ def _diff_header_path(line: String) -> String:
     (``"b/caf\\303\\251.txt"``): both are undone, or the path matched no
     file and its changes showed as none."""
     var bytes = line.as_bytes()
-    var n = len(bytes)
-    if n < 6:
+    var length = len(bytes)
+    if length < 6:
         return line
     var ofs = 4  # past ``+++ `` or ``--- ``
-    var end = n
+    var end = length
     if end > ofs and bytes[end - 1] == 0x09:
         end -= 1
     var path: String
@@ -223,10 +223,10 @@ def _unquote_c(quoted: String) -> String:
     var bytes = quoted.as_bytes()
     var out = List[UInt8]()
     var offset = 0
-    var n = len(bytes)
-    while offset < n:
+    var length = len(bytes)
+    while offset < length:
         var c = Int(bytes[offset])
-        if c != 0x5C or offset + 1 >= n:
+        if c != 0x5C or offset + 1 >= length:
             out.append(UInt8(c))
             offset += 1
             continue
@@ -234,7 +234,7 @@ def _unquote_c(quoted: String) -> String:
         if 0x30 <= e and e <= 0x37:  # \ooo, a byte in octal
             var v = 0
             var byte_offset = offset + 1
-            while byte_offset < n and byte_offset < offset + 4 and 0x30 <= Int(bytes[byte_offset]) and Int(bytes[byte_offset]) <= 0x37:
+            while byte_offset < length and byte_offset < offset + 4 and 0x30 <= Int(bytes[byte_offset]) and Int(bytes[byte_offset]) <= 0x37:
                 v = v * 8 + Int(bytes[byte_offset]) - 0x30
                 byte_offset += 1
             out.append(UInt8(v & 0xFF))
@@ -1469,8 +1469,8 @@ def _strip_uri_scheme(url: String) -> String:
     )
     for ref scheme in schemes:
         if starts_with(url, scheme):
-            var n = len(scheme.as_bytes())
-            return String(StringSpan(unsafe_from_utf8=url.as_bytes()[n:]))
+            var length = len(scheme.as_bytes())
+            return String(StringSpan(unsafe_from_utf8=url.as_bytes()[length:]))
     return url
 
 
@@ -1492,8 +1492,8 @@ def github_repo_web_url(remote_url: String) -> String:
     """
     var s = _strip_uri_scheme(remote_url)
     var bytes = s.as_bytes()
-    var n = len(bytes)
-    if n == 0:
+    var length = len(bytes)
+    if length == 0:
         return String("")
     # Everything below indexes into ``bytes`` rather than reassigning ``s``:
     # rebinding the string invalidates the span borrowed from it, so the
@@ -1505,7 +1505,7 @@ def github_repo_web_url(remote_url: String) -> String:
     # mistake ``x-token:secret@github.com`` for a host named ``x-token``.
     var base = 0
     var offset = 0
-    while offset < n:
+    while offset < length:
         if bytes[offset] == 0x40:            # '@'
             base = offset + 1
             break
@@ -1515,12 +1515,12 @@ def github_repo_web_url(remote_url: String) -> String:
     # Host runs to the first ``/`` (URL form) or ``:`` (scp form, or a port).
     var cut = -1
     offset = base
-    while offset < n:
+    while offset < length:
         if bytes[offset] == 0x2F or bytes[offset] == 0x3A:
             cut = offset
             break
         offset += 1
-    if cut <= base or cut + 1 >= n:
+    if cut <= base or cut + 1 >= length:
         return String("")
     var host = String(StringSpan(unsafe_from_utf8=bytes[base:cut]))
     var pstart = cut + 1
@@ -1529,15 +1529,15 @@ def github_repo_web_url(remote_url: String) -> String:
     # and a GitHub owner can't be all digits.
     if bytes[cut] == 0x3A:
         var byte_offset = pstart
-        while byte_offset < n and Int(bytes[byte_offset]) >= 0x30 and Int(bytes[byte_offset]) <= 0x39:
+        while byte_offset < length and Int(bytes[byte_offset]) >= 0x30 and Int(bytes[byte_offset]) <= 0x39:
             byte_offset += 1
-        if byte_offset > pstart and byte_offset < n and bytes[byte_offset] == 0x2F:
+        if byte_offset > pstart and byte_offset < length and bytes[byte_offset] == 0x2F:
             pstart = byte_offset + 1
     if host != String("github.com") and host != String("www.github.com") \
             and host != String("ssh.github.com"):
         return String("")
     # Trailing slashes, then the ``.git`` suffix.
-    var end = n
+    var end = length
     while end > pstart and bytes[end - 1] == 0x2F:
         end -= 1
     if end - pstart >= 4 and bytes[end - 4] == 0x2E and bytes[end - 3] == 0x67 \

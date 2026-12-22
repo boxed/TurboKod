@@ -1029,10 +1029,10 @@ def _first_output_line(bytes: List[UInt8]) -> String:
     """The first line of ``bytes`` with anything but whitespace on it,
     trimmed; empty when there's none."""
     var line_start = 0
-    var n = len(bytes)
-    while line_start < n:
+    var length = len(bytes)
+    while line_start < length:
         var end = line_start
-        while end < n and bytes[end] != 0x0A:
+        while end < length and bytes[end] != 0x0A:
             end += 1
         var a = line_start
         var b = end
@@ -3742,8 +3742,8 @@ struct Desktop(Movable):
 
         Returns an empty rect when the index is out of range or the
         available space is too small for the panel."""
-        var n = len(self.terminal_panes)
-        if index < 0 or index >= n:
+        var length = len(self.terminal_panes)
+        if index < 0 or index >= length:
             return Rect.empty()
         var chrome = self._bottom_chrome_height(screen)
         var stack_bottom = self._dock_slot_bottom(screen, _SLOT_TERMINALS)
@@ -4144,33 +4144,33 @@ struct Desktop(Movable):
             indexes.append(p.index)
             heights.append(self._dock_height(dock, screen, 0))
             minimized.append(dock.is_minimized())
-        var n = len(kinds)
-        if n > 0:
+        var length = len(kinds)
+        if length > 0:
             # Pick the absorber: the last panel that isn't minimized. If
             # every panel is minimized none absorbs, so each keeps its
             # header and the rest of the area stays empty (a rolled-up
             # top region is only as tall as its headers anyway).
             var absorber = -1
-            var slot_index = n - 1
+            var slot_index = length - 1
             while slot_index >= 0:
                 if not minimized[slot_index]:
                     absorber = slot_index
                     break
                 slot_index -= 1
-            for kind_index in range(n):
+            for kind_index in range(length):
                 if self._panel_dock(kinds[kind_index], indexes[kind_index]).is_maximized():
                     absorber = kind_index
                     break
             if absorber >= 0:
                 var others = 0
-                for height_index in range(n):
+                for height_index in range(length):
                     if height_index != absorber:
                         others += heights[height_index]
                 heights[absorber] = area.height() - others
                 if heights[absorber] < 1:
                     heights[absorber] = 1
         var y = area.a.y
-        for height_index in range(n):
+        for height_index in range(length):
             var top = y
             var bottom = top + heights[height_index]
             if bottom > area.b.y:
@@ -6156,17 +6156,17 @@ struct Desktop(Movable):
             self.review.set_change_counter(0, 0, 0)
             return
         var cursor_row = self.windows.windows[index].editor.selections[0].row
-        var n = len(self.windows.windows[index].editor.git_change_lines)
+        var length = len(self.windows.windows[index].editor.git_change_lines)
         var total_chunks = 0
         var cur_chunk = 0
         var boundary = -1
         var found = False
         var r = 0
-        while r < n:
+        while r < length:
             if self.windows.windows[index].editor.git_change_lines[r] \
                     != GIT_CHANGE_NONE:
                 total_chunks += 1
-                while r < n and self.windows.windows[index].editor \
+                while r < length and self.windows.windows[index].editor \
                         .git_change_lines[r] != GIT_CHANGE_NONE:
                     r += 1
                 if not found and cursor_row < r:

@@ -171,21 +171,21 @@ def disarm_text(s: String) -> String:
     var bytes = s.as_bytes()
     var out = List[UInt8](capacity=len(bytes))
     var offset = 0
-    var n = len(bytes)
+    var length = len(bytes)
     var changed = False
-    while offset < n:
-        if offset + 2 < n and bytes[offset] == 0xE2 and bytes[offset + 1] == 0x80 \
+    while offset < length:
+        if offset + 2 < length and bytes[offset] == 0xE2 and bytes[offset + 1] == 0x80 \
                 and ((bytes[offset + 2] >= 0x8B and bytes[offset + 2] <= 0x8F)
                      or (bytes[offset + 2] >= 0xAA and bytes[offset + 2] <= 0xAE)):
             offset += 3
             changed = True
             continue
-        if offset + 2 < n and bytes[offset] == 0xE2 and bytes[offset + 1] == 0x81 \
+        if offset + 2 < length and bytes[offset] == 0xE2 and bytes[offset + 1] == 0x81 \
                 and bytes[offset + 2] >= 0xA6 and bytes[offset + 2] <= 0xA9:
             offset += 3
             changed = True
             continue
-        if offset + 2 < n and bytes[offset] == 0xEF and bytes[offset + 1] == 0xBB and bytes[offset + 2] == 0xBF:
+        if offset + 2 < length and bytes[offset] == 0xEF and bytes[offset + 1] == 0xBB and bytes[offset + 2] == 0xBF:
             offset += 3
             changed = True
             continue

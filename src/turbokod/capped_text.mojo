@@ -40,8 +40,8 @@ struct CappedText(Copyable, Movable):
         )
 
     def append(mut self, s: String):
-        var n = len(s.as_bytes())
-        if n == 0:
+        var length = len(s.as_bytes())
+        if length == 0:
             return
         # ``append_in_place``, never a bare ``+=``: a reader that copies the
         # capture after each chunk (a window mirroring a shared server's
@@ -56,7 +56,7 @@ struct CappedText(Copyable, Movable):
         if self.full():
             return
         var room = self.cap - len(self.text.as_bytes())
-        if n <= room:
+        if length <= room:
             append_in_place(self.text, s)
         else:
             append_in_place(self.text, utf8_prefix(s, room))

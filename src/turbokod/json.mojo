@@ -451,9 +451,9 @@ def _encode_string(s: StringSpan, mut buf: List[UInt8]):
     rather than byte by byte."""
     buf.append(UInt8(0x22))  # '"'
     var bytes = s.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var run = 0
-    for offset in range(n):
+    for offset in range(length):
         var c = Int(bytes[offset])
         if c >= 0x20 and c != 0x22 and c != 0x5C:
             continue
@@ -480,8 +480,8 @@ def _encode_string(s: StringSpan, mut buf: List[UInt8]):
             buf.append(UInt8(0x30))
             buf.append(UInt8(hex_digit_byte((c >> 4) & 0xF)))
             buf.append(UInt8(hex_digit_byte(c & 0xF)))
-    if n > run:
-        buf.extend(bytes[run:n])
+    if length > run:
+        buf.extend(bytes[run:length])
     buf.append(UInt8(0x22))
 
 
@@ -500,10 +500,10 @@ def _append_bytes(mut buf: List[UInt8], s: StringSpan):
 def parse_json(s: String) raises -> JsonValue:
     """Parse a complete JSON document. Trailing whitespace is allowed; any
     other trailing content raises (matches RFC 8259 strict)."""
-    var n = len(s.as_bytes())
+    var length = len(s.as_bytes())
     var pos = _skip_ws(s, 0)
     var parsed = _parse_value(s, pos)
-    if _skip_ws(s, pos) != n:
+    if _skip_ws(s, pos) != length:
         raise _json_error("trailing data after JSON document", s, pos)
     return parsed^
 
@@ -593,10 +593,10 @@ def _parse_object(text: String, mut pos: Int) raises -> JsonValue:
         # ``_SCAN_KEYS`` members a key → slot index takes over, so a large
         # URI-keyed map (``WorkspaceEdit.changes``, a diagnostics report's
         # ``relatedDocuments``) parses in linear time, not O(k²).
-        var n = len(obj.obj_v)
-        if n < _SCAN_KEYS:
+        var length = len(obj.obj_v)
+        if length < _SCAN_KEYS:
             var at = -1
-            for member_index in range(n):
+            for member_index in range(length):
                 if obj.obj_v[member_index].key == key:
                     at = member_index
                     break
@@ -607,14 +607,14 @@ def _parse_object(text: String, mut pos: Int) raises -> JsonValue:
         else:
             if not slots:
                 var index = Dict[String, Int]()
-                for member_index in range(n):
+                for member_index in range(length):
                     index[obj.obj_v[member_index].key] = member_index
                 slots = Optional(index^)
             var found = slots.value().find(key)
             if found:
                 obj.obj_v[found.value()].value = v^
             else:
-                slots.value()[key] = n
+                slots.value()[key] = length
                 obj.obj_v.append(JsonMember(key^, v^))
         p = _skip_ws(text, p)
         if p >= len(bytes):
@@ -665,17 +665,17 @@ def _parse_string(text: String, pos: Int) raises -> Tuple[String, Int]:
     if pos >= len(bytes) or bytes[pos] != 0x22:
         raise _json_error("expected string", text, pos)
     var p = pos + 1
-    var n = len(bytes)
+    var length = len(bytes)
     # Fast path: a string with no escapes (nearly every key and value) is
     # one span of ``text`` — scan to its end and build the String from
     # it, with no per-byte append and no intermediate buffer.
     var run = p
-    while run < n:
+    while run < length:
         var c = Int(bytes[run])
         if c == 0x22 or c == 0x5C or c < 0x20:
             break
         run += 1
-    if run < n and bytes[run] == 0x22:
+    if run < length and bytes[run] == 0x22:
         return (
             String(StringSpan(unsafe_from_utf8=bytes[p:run])),
             run + 1,
@@ -683,7 +683,7 @@ def _parse_string(text: String, pos: Int) raises -> Tuple[String, Int]:
     var out = List[UInt8](capacity=run - p + 16)
     out.extend(bytes[p:run])
     p = run
-    while p < n:
+    while p < length:
         var c = Int(bytes[p])
         if c == 0x22:
             return (
@@ -737,7 +737,7 @@ def _parse_string(text: String, pos: Int) raises -> Tuple[String, Int]:
             raise _json_error("control byte in string", text, p)
         # Copy the unescaped run up to the next quote / escape at once.
         var end = p + 1
-        while end < n:
+        while end < length:
             var d = Int(bytes[end])
             if d == 0x22 or d == 0x5C or d < 0x20:
                 break

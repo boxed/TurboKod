@@ -30,14 +30,14 @@ from support import _ensure_dir, _rm_rf, _temp_path, _test_home, setup_test_env
 def _tmux_sessions_settle(mut desktop: Desktop, root: String, want: Int) -> Int:
     """Tick ``desktop``'s panes until ``root`` has ``want`` tmux sessions (the
     client creates its session asynchronously), up to ~5 s."""
-    var n = len(tmux_project_sessions(root))
+    var length = len(tmux_project_sessions(root))
     var waited = 0
-    while n != want and waited < 5000:
+    while length != want and waited < 5000:
         desktop.terminal_tick()
         sleep_ms(20)
         waited += 20
-        n = len(tmux_project_sessions(root))
-    return n
+        length = len(tmux_project_sessions(root))
+    return length
 
 def _pane_shows(mut desktop: Desktop, needle: String) -> Bool:
     """Tick until terminal pane 0's grid contains ``needle``, up to ~5 s."""

@@ -123,15 +123,15 @@ def is_ascii(b: Span[UInt8, _]) -> Bool:
     exit and vectorizes. A ``return False`` on the first high byte would
     look like a win and cost ~40x on the (common) all-ASCII input this is
     a gate for."""
-    var n = len(b)
+    var length = len(b)
     var p = b.unsafe_ptr()
     var acc_v = SIMD[DType.uint8, FOLD_W](0)
     var offset = 0
-    while offset + FOLD_W <= n:
+    while offset + FOLD_W <= length:
         acc_v |= p.unsafe_offset(offset).unsafe_load[width=FOLD_W]()
         offset += FOLD_W
     var acc = acc_v.reduce_or()
-    while offset < n:
+    while offset < length:
         acc |= p[unsafe_offset=offset]
         offset += 1
     return (acc & 0x80) == 0
@@ -144,19 +144,19 @@ def fold_ascii_into(b: Span[UInt8, _], mut out: List[UInt8]) -> Bool:
     Used where a folded copy genuinely is the product (sort keys, config
     tokens). The search functions below don't need it — they fold in
     register."""
-    var n = len(b)
-    out.resize(n, 0)
+    var length = len(b)
+    out.resize(length, 0)
     var src = b.unsafe_ptr()
     var dst = out.unsafe_ptr()
     var acc_v = SIMD[DType.uint8, FOLD_W](0)
     var offset = 0
-    while offset + FOLD_W <= n:
+    while offset + FOLD_W <= length:
         var v = src.unsafe_offset(offset).unsafe_load[width=FOLD_W]()
         acc_v |= v
         dst.unsafe_offset(offset).unsafe_store(_fold_vec(v))
         offset += FOLD_W
     var acc = acc_v.reduce_or()
-    while offset < n:
+    while offset < length:
         var c = src[unsafe_offset=offset]
         acc |= c
         dst[unsafe_offset=offset] = fold_byte(c)
@@ -208,22 +208,22 @@ def _find[fold: Bool](
     iteration; only lanes that agree on both ends pay for a full compare.
     Two-ended rather than first-byte-only because source code is full of
     runs sharing a first letter."""
-    var n = len(nb)
+    var length = len(nb)
     var h = len(hb)
-    if n == 0:
+    if length == 0:
         return start if start <= h else -1
     if start < 0:
         return -1
-    if n > h - start:
+    if length > h - start:
         return -1
     var p = hb.unsafe_ptr()
-    var last_i = h - n
+    var last_i = h - length
     var first = SIMD[DType.uint8, FOLD_W](nb[0])
-    var last = SIMD[DType.uint8, FOLD_W](nb[n - 1])
+    var last = SIMD[DType.uint8, FOLD_W](nb[length - 1])
     var offset = start
     while offset + FOLD_W <= last_i + 1:
         var v0 = p.unsafe_offset(offset).unsafe_load[width=FOLD_W]()
-        var v1 = p.unsafe_offset(offset + n - 1).unsafe_load[width=FOLD_W]()
+        var v1 = p.unsafe_offset(offset + length - 1).unsafe_load[width=FOLD_W]()
 
         comptime if fold:
             v0 = _fold_vec(v0)
@@ -290,18 +290,18 @@ def scan_folded(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> FoldScan:
 
     ``ascii_only`` covers ``[start, len(hb))`` rather than the whole
     haystack: bytes before ``start`` can't affect a literal match."""
-    var n = len(nb)
+    var length = len(nb)
     var h = len(hb)
     if start < 0 or start > h:
         return FoldScan(-1, True)
     var p = hb.unsafe_ptr()
-    if n == 0 or n > h - start:
+    if length == 0 or length > h - start:
         return FoldScan(
-            start if n == 0 else -1, is_ascii(hb[start:h]),
+            start if length == 0 else -1, is_ascii(hb[start:h]),
         )
     var first = SIMD[DType.uint8, FOLD_W](nb[0])
-    var last = SIMD[DType.uint8, FOLD_W](nb[n - 1])
-    var last_i = h - n
+    var last = SIMD[DType.uint8, FOLD_W](nb[length - 1])
+    var last_i = h - length
     var acc_v = SIMD[DType.uint8, FOLD_W](0)
     var found = -1
     var offset = start
@@ -309,7 +309,7 @@ def scan_folded(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> FoldScan:
         var v0 = p.unsafe_offset(offset).unsafe_load[width=FOLD_W]()
         acc_v |= v0
         if found < 0:
-            var v1 = _fold_vec(p.unsafe_offset(offset + n - 1).unsafe_load[width=FOLD_W]())
+            var v1 = _fold_vec(p.unsafe_offset(offset + length - 1).unsafe_load[width=FOLD_W]())
             var m = _fold_vec(v0).eq(first) & v1.eq(last)
             if m.reduce_or():
                 for lane in range(FOLD_W):
@@ -378,20 +378,20 @@ def starts_with_ci(name: String, prefix: String) -> Bool:
     """``name`` begins with ``prefix``, ignoring ASCII case."""
     var name_bytes = name.as_bytes()
     var prefix_bytes = prefix.as_bytes()
-    var n = len(prefix_bytes)
-    if n > len(name_bytes):
+    var length = len(prefix_bytes)
+    if length > len(name_bytes):
         return False
     var pa = name_bytes.unsafe_ptr()
     var pp = prefix_bytes.unsafe_ptr()
     var diff = SIMD[DType.uint8, FOLD_W](0)
     var offset = 0
-    while offset + FOLD_W <= n:
+    while offset + FOLD_W <= length:
         diff |= _fold_vec(pa.unsafe_offset(offset).unsafe_load[width=FOLD_W]()) ^ _fold_vec(
             pp.unsafe_offset(offset).unsafe_load[width=FOLD_W]()
         )
         offset += FOLD_W
     var acc = diff.reduce_or()
-    while offset < n:
+    while offset < length:
         acc |= fold_byte(pa[unsafe_offset=offset]) ^ fold_byte(pp[unsafe_offset=offset])
         offset += 1
     return acc == 0

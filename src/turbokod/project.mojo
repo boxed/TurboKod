@@ -313,9 +313,9 @@ def _git_ls_project_files(
             return Optional[List[String]]()
         var out = List[String]()
         var bytes = cap.stdout.as_bytes()
-        var n = len(bytes)
+        var length = len(bytes)
         var start = 0
-        for offset in range(n):
+        for offset in range(length):
             if bytes[offset] == 0:
                 # Skip ``dir/`` entries (``--directory`` output for a
                 # wholly-ignored directory) — only plain file paths pass.
@@ -324,8 +324,8 @@ def _git_ls_project_files(
                     out.append(join_path(root, rel))
                 start = offset + 1
         # No trailing NUL? Treat the tail as a final entry too.
-        if start < n and bytes[n - 1] != 0x2F:
-            var rel_tail = String(StringSpan(unsafe_from_utf8=bytes[start:n]))
+        if start < length and bytes[length - 1] != 0x2F:
+            var rel_tail = String(StringSpan(unsafe_from_utf8=bytes[start:length]))
             out.append(join_path(root, rel_tail))
         return Optional[List[String]](out^)
     except:

@@ -59,10 +59,10 @@ struct Painter(Copyable, Movable):
         if p.x >= self.clip.b.x:
             return 0
         var bytes = text.as_bytes()
-        var n = len(bytes)
+        var length = len(bytes)
         var offset = 0
         var x = p.x
-        while x < self.clip.a.x and offset < n:
+        while x < self.clip.a.x and offset < length:
             var b = Int(bytes[offset])
             if b == 0x09:
                 # Tab expands to spaces aligned to a tab stop measured from
@@ -76,7 +76,7 @@ struct Painter(Copyable, Movable):
                 # Emoji advance two cells, matching ``Canvas.put_text``.
                 x += char_width(codepoint_at(text, offset)[0])
                 offset += utf8_codepoint_size(b)
-        if offset >= n:
+        if offset >= length:
             return 0
         # ``tab_base = p.x`` so tabs align to this string's own left edge —
         # editor content sits right of the gutter, and a leading tab there

@@ -635,15 +635,15 @@ def _split_query_to_parts(q: String) -> List[String]:
     """
     var out = List[String]()
     var bytes = q.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var offset = 0
-    while offset < n:
+    while offset < length:
         if bytes[offset] == 0x20:
             offset += 1
             continue
         # Walk one space-delimited token, emitting parts split on '/'.
         var run_start = offset
-        while offset < n and bytes[offset] != 0x20:
+        while offset < length and bytes[offset] != 0x20:
             if bytes[offset] == 0x2F:
                 if offset > run_start:
                     out.append(String(StringSpan(

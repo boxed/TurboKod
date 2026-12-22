@@ -97,14 +97,14 @@ struct Dropdown(Copyable, Movable):
         self._clip_index()
 
     def _clip_index(mut self):
-        var n = len(self.options)
-        if n == 0:
+        var length = len(self.options)
+        if length == 0:
             self.index = -1
             return
         if self.index < 0:
             self.index = 0
-        elif self.index >= n:
-            self.index = n - 1
+        elif self.index >= length:
+            self.index = length - 1
 
     def value(self) -> String:
         """Currently committed string, or empty when the option list
@@ -321,14 +321,14 @@ struct Dropdown(Copyable, Movable):
         return True
 
     def _step(mut self, delta: Int):
-        var n = len(self.options)
-        if n == 0:
+        var length = len(self.options)
+        if length == 0:
             return
         var stepped = self.highlight + delta
         if stepped < 0:
             stepped = 0
-        elif stepped >= n:
-            stepped = n - 1
+        elif stepped >= length:
+            stepped = length - 1
         self.highlight = stepped
         self._scroll_to_highlight()
 

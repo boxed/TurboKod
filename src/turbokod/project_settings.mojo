@@ -363,9 +363,9 @@ struct ProjectSettings(Movable, UIDialog):
             if s >= 0 and s <= _SECTION_GRAMMARS:
                 self.section = s
         elif key == String("os"):
-            var n = len(self._on_save_union())
+            var length = len(self._on_save_union())
             var s = ui_int(value, self.selected_on_save_action)
-            if s >= 0 and s < n:
+            if s >= 0 and s < length:
                 self.selected_on_save_action = s
         elif key == String("tg"):
             var s = ui_int(value, self.selected_target)
@@ -505,11 +505,11 @@ struct ProjectSettings(Movable, UIDialog):
             pa.append(action.copy())
         self.project_actions = pa^
         self.on_save_dirty = True
-        var n = len(self._on_save_union())
-        if n == 0:
+        var length = len(self._on_save_union())
+        if length == 0:
             self.selected_on_save_action = -1
-        elif self.selected_on_save_action >= n:
-            self.selected_on_save_action = n - 1
+        elif self.selected_on_save_action >= length:
+            self.selected_on_save_action = length - 1
 
     def consume_action_editor(mut self):
         """Store the action editor's result once it was saved."""

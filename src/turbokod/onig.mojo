@@ -87,13 +87,13 @@ def unicode_case_fold(s: String) raises -> String:
     function pointer. Each call folds one codepoint and advances the
     cursor it's handed."""
     var bytes = s.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var enc = _resolve_enc()
     var cursor = List[Int]()
     cursor.append(Int(bytes.unsafe_ptr()))
-    var stop = Int(bytes.unsafe_ptr()) + n
+    var stop = Int(bytes.unsafe_ptr()) + length
     var buf = List[UInt8](length=_ONIGENC_MBC_CASE_FOLD_MAXLEN, fill=0)
-    var out = List[UInt8](capacity=n)
+    var out = List[UInt8](capacity=length)
     while cursor[0] < stop:
         var k = Int(external_call["onigenc_unicode_mbc_case_fold", Int32](
             enc, _ONIGENC_CASE_FOLD_MULTI_CHAR, cursor.unsafe_ptr(), stop,

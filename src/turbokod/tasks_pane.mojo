@@ -260,10 +260,10 @@ struct TasksPane(Movable, UIDialog):
             cells.append(mark + name)
             cells.append(status)
             rows.append(cells^)
-        var n = len(rows)
+        var length = len(rows)
         return ui_dialog(String(""), String(""), ui_list(
-            String(_LIST_KEY), n, 0, rows^, String(self._selected),
-            String(_OPEN), height=max(n, 1), flags=UI_CLICK, spans=spans^,
+            String(_LIST_KEY), length, 0, rows^, String(self._selected),
+            String(_OPEN), height=max(length, 1), flags=UI_CLICK, spans=spans^,
         ))
 
     def ui_set(mut self, key: String, value: String):

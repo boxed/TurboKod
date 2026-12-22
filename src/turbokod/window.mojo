@@ -986,27 +986,27 @@ def coalesce_dock_states(mut docks: List[PanelDock]):
     stays maximized and fills the rest. And a maximized pane dragged
     smaller (``max_dragged``) leaves the panes that yielded to it rolled
     up instead of bringing them back."""
-    var n = len(docks)
+    var length = len(docks)
     var dragged = False
-    for dock_index in range(n):
+    for dock_index in range(length):
         if docks[dock_index].max_dragged:
             dragged = True
             docks[dock_index].max_dragged = False
     var winner = -1
-    for dock_index in range(n):
+    for dock_index in range(length):
         if docks[dock_index].state == PANEL_STATE_MAXIMIZED and not docks[dock_index].max_acked:
             winner = dock_index
     # A pane maximized just now: every other pane yields to it, the ones
     # kept open beside the last maximized pane too.
     var fresh = winner >= 0
     if winner < 0:
-        for dock_index in range(n):
+        for dock_index in range(length):
             if docks[dock_index].state == PANEL_STATE_MAXIMIZED:
                 winner = dock_index
                 break
     var restored = False
     if winner >= 0:
-        for dock_index in range(n):
+        for dock_index in range(length):
             if dock_index != winner and docks[dock_index].yielded != PANEL_STATE_NONE \
                     and docks[dock_index].state == PANEL_STATE_NORMAL:
                 restored = True
@@ -1015,7 +1015,7 @@ def coalesce_dock_states(mut docks: List[PanelDock]):
             docks[winner].set_state(PANEL_STATE_NORMAL)
             winner = -1
     if winner < 0:
-        for dock_index in range(n):
+        for dock_index in range(length):
             if docks[dock_index].yielded != PANEL_STATE_NONE:
                 if not dragged:
                     docks[dock_index].set_state(docks[dock_index].yielded)
@@ -1024,7 +1024,7 @@ def coalesce_dock_states(mut docks: List[PanelDock]):
             docks[dock_index].kept_open = False
         return
     docks[winner].kept_open = False
-    for dock_index in range(n):
+    for dock_index in range(length):
         if dock_index == winner:
             continue
         docks[dock_index].max_acked = False
@@ -1437,31 +1437,31 @@ struct DockedPanelStack(Movable):
         Section heights honor the effective state machine: MIN → 1,
         NORMAL → equal share of leftover, MAXIMIZED → all remaining
         space after MIN siblings consume their headers."""
-        var n = len(self.sections)
+        var length = len(self.sections)
         var out = List[Int]()
-        if n == 0:
+        if length == 0:
             return out^
-        var splitters = n - 1
+        var splitters = length - 1
         if splitters < 0: splitters = 0
         var total = bottom - top
-        if total < n:
-            total = n
+        if total < length:
+            total = length
         var content = total - splitters
-        if content < n:
-            content = n
+        if content < length:
+            content = length
         var states = self.effective_states()
         var any_non_normal = False
-        for state_index in range(n):
+        for state_index in range(length):
             if states[state_index] != PANEL_STATE_NORMAL:
                 any_non_normal = True
                 break
         var heights = List[Int]()
-        for _ in range(n):
+        for _ in range(length):
             heights.append(0)
         if any_non_normal:
             var n_min = 0
             var n_normal = 0
-            for state_index in range(n):
+            for state_index in range(length):
                 if states[state_index] == PANEL_STATE_MINIMIZED:
                     n_min += 1
                 elif states[state_index] == PANEL_STATE_NORMAL:
@@ -1474,7 +1474,7 @@ struct DockedPanelStack(Movable):
                 if normal_share < 1: normal_share = 1
             else:
                 normal_share = 0
-            for state_index in range(n):
+            for state_index in range(length):
                 if states[state_index] == PANEL_STATE_MINIMIZED:
                     heights[state_index] = 1
                 elif states[state_index] == PANEL_STATE_NORMAL:
@@ -1482,25 +1482,25 @@ struct DockedPanelStack(Movable):
                 else:
                     heights[state_index] = -1  # MAXIMIZED — fill leftover
             var used = 0
-            for height_index in range(n):
+            for height_index in range(length):
                 if heights[height_index] > 0:
                     used += heights[height_index]
             var remaining = content - used
             if remaining < 1: remaining = 1
-            for height_index in range(n):
+            for height_index in range(length):
                 if heights[height_index] < 0:
                     heights[height_index] = remaining
                     break
         else:
-            var share = content // n
+            var share = content // length
             if share < 1: share = 1
-            for height_index in range(n - 1):
+            for height_index in range(length - 1):
                 heights[height_index] = share
-            var rest = content - share * (n - 1)
+            var rest = content - share * (length - 1)
             if rest < 1: rest = 1
-            heights[n - 1] = rest
+            heights[length - 1] = rest
         var y = top
-        for height_index in range(n):
+        for height_index in range(length):
             out.append(y)
             out.append(heights[height_index])
             y += heights[height_index] + 1  # +1 for splitter between sections
@@ -1526,9 +1526,9 @@ struct DockedPanelStack(Movable):
         to that range via a Painter, so a too-narrow column collapses
         the buttons gracefully (they just don't paint).
         """
-        var n = len(self.sections)
+        var length = len(self.sections)
         var states = self.effective_states()
-        for section_index in range(n):
+        for section_index in range(length):
             var top = layout[section_index * 2]
             # Header always paints, even when the section's effective
             # height is 1 (header-only): the title strip is the bit the
@@ -2178,10 +2178,10 @@ def compute_display_titles(windows: List[Window]) -> List[String]:
     windows with no resolvable parent component) keep their original
     title."""
     var titles = List[String](capacity=len(windows))
-    var n = len(windows)
-    for window_index in range(n):
+    var length = len(windows)
+    for window_index in range(length):
         titles.append(windows[window_index].title)
-    for window_index in range(n):
+    for window_index in range(length):
         if not windows[window_index].is_editor:
             continue
         ref path_i = windows[window_index].editor.file_path
@@ -2189,7 +2189,7 @@ def compute_display_titles(windows: List[Window]) -> List[String]:
             continue
         ref title_i = windows[window_index].title
         var collides = False
-        for current_window_index in range(n):
+        for current_window_index in range(length):
             # Title first: it almost always differs, and that settles it.
             if window_index == current_window_index or not windows[current_window_index].is_editor \
                     or windows[current_window_index].title != title_i:
@@ -2533,14 +2533,14 @@ struct WindowManager(Movable):
         stable insertion order. No-op when there are 0 or 1 windows.
         Stable order — not z-order — keeps rotation predictable: the
         sequence is always the same as the numbered window labels."""
-        var n = len(self.windows)
-        if n <= 1:
+        var length = len(self.windows)
+        if length <= 1:
             return
         var cur = self.focused
-        if cur < 0 or cur >= n:
+        if cur < 0 or cur >= length:
             cur = 0
-        var step = 1 if forward else n - 1
-        var nxt = (cur + step) % n
+        var step = 1 if forward else length - 1
+        var nxt = (cur + step) % length
         self.focused = nxt
         self._raise_in_z(nxt)
 

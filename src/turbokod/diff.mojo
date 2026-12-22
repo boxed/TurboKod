@@ -266,8 +266,8 @@ def change_runs(
     var a = a_start
     var b = b_start
     var op_index = 0
-    var n = len(ops)
-    while op_index < n:
+    var length = len(ops)
+    while op_index < length:
         if ops[op_index].kind == OP_EQUAL:
             a += 1
             b += 1
@@ -275,7 +275,7 @@ def change_runs(
             continue
         var a0 = a
         var b0 = b
-        while op_index < n and ops[op_index].kind != OP_EQUAL:
+        while op_index < length and ops[op_index].kind != OP_EQUAL:
             if ops[op_index].kind == OP_DELETE:
                 a += 1
             else:
@@ -322,16 +322,16 @@ def _codepoints_with_offsets(s: String) -> Tuple[List[String], List[Int]]:
     var cps = List[String]()
     var offs = List[Int]()
     var bytes = s.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var offset = 0
-    while offset < n:
+    while offset < length:
         offs.append(offset)
         var byte_offset = offset + 1
-        while byte_offset < n and (Int(bytes[byte_offset]) & 0xC0) == 0x80:
+        while byte_offset < length and (Int(bytes[byte_offset]) & 0xC0) == 0x80:
             byte_offset += 1
         cps.append(String(StringSpan(unsafe_from_utf8=bytes[offset:byte_offset])))
         offset = byte_offset
-    offs.append(n)
+    offs.append(length)
     return (cps^, offs^)
 
 
@@ -430,15 +430,15 @@ def diff_row_partner(rows: List[DiffRow]) -> List[Int]:
     for _ in range(len(rows)):
         partner.append(-1)
     var row_index = 0
-    var n = len(rows)
-    while row_index < n:
+    var length = len(rows)
+    while row_index < length:
         if rows[row_index].kind == DIFF_ROW_CONTEXT:
             row_index += 1
             continue
         var removed_indexes = List[Int]()
         var added_indexes = List[Int]()
         var current_row_index = row_index
-        while current_row_index < n and rows[current_row_index].kind != DIFF_ROW_CONTEXT:
+        while current_row_index < length and rows[current_row_index].kind != DIFF_ROW_CONTEXT:
             if rows[current_row_index].kind == DIFF_ROW_REMOVED:
                 removed_indexes.append(current_row_index)
             else:
@@ -659,12 +659,12 @@ def unified_diff(
     out += String("+++ ") + b_label + String("\n")
 
     var op_index = 0
-    var n = len(ops)
-    while op_index < n:
+    var length = len(ops)
+    while op_index < length:
         # Skip leading equals.
-        while op_index < n and ops[op_index].kind == OP_EQUAL:
+        while op_index < length and ops[op_index].kind == OP_EQUAL:
             op_index += 1
-        if op_index >= n:
+        if op_index >= length:
             break
         # Found a change. Back up to include up to ``context`` equal lines.
         var hunk_start = op_index
@@ -675,15 +675,15 @@ def unified_diff(
             leading += 1
         # Extend forward, swallowing runs of equals shorter than 2*context.
         var hunk_end = op_index + 1
-        while hunk_end < n:
+        while hunk_end < length:
             if ops[hunk_end].kind != OP_EQUAL:
                 hunk_end += 1
                 continue
             var run_start = hunk_end
-            while hunk_end < n and ops[hunk_end].kind == OP_EQUAL:
+            while hunk_end < length and ops[hunk_end].kind == OP_EQUAL:
                 hunk_end += 1
             var run_len = hunk_end - run_start
-            if hunk_end >= n or run_len > 2 * context:
+            if hunk_end >= length or run_len > 2 * context:
                 # Trailing equals: keep at most ``context`` of them.
                 var keep = context
                 if run_len < keep:
@@ -839,8 +839,8 @@ def _realign_hunk(body: List[String], mut out: List[String]):
         return
     var marker = String("\\ No newline at end of file")
     var op_index = 0
-    var n = len(ops)
-    while op_index < n:
+    var length = len(ops)
+    while op_index < length:
         var op = ops[op_index]
         if op.kind == OP_EQUAL:
             var a = op.a_index
@@ -860,7 +860,7 @@ def _realign_hunk(body: List[String], mut out: List[String]):
             continue
         # A run of changes: removals before additions, like git.
         var run_end = op_index
-        while run_end < n and ops[run_end].kind != OP_EQUAL:
+        while run_end < length and ops[run_end].kind != OP_EQUAL:
             run_end += 1
         for run_index in range(op_index, run_end):
             if ops[run_index].kind == OP_DELETE:
@@ -1055,12 +1055,12 @@ def _diff3_walk(
     var oi_prev = -1
     var ti_prev = -1
     var our_line_index = 0
-    var n = len(base)
-    while our_line_index <= n:
+    var length = len(base)
+    while our_line_index <= length:
         var is_anchor = False
         var oi = 0
         var ti = 0
-        if our_line_index == n:
+        if our_line_index == length:
             is_anchor = True
             oi = len(ours)
             ti = len(theirs)
@@ -1090,7 +1090,7 @@ def _diff3_walk(
             kind = CHUNK_OURS
         else:
             kind = CHUNK_CONFLICT
-        var anchor_line = our_line_index if our_line_index < n else -1
+        var anchor_line = our_line_index if our_line_index < length else -1
         regions.append(_Diff3Region(
             kind, b_lo, b_hi, o_lo, o_hi, t_lo, t_hi, anchor_line,
         ))

@@ -51,17 +51,17 @@ def sorted_lines_collated(
 def _collated_order(
     rows: List[String], locale: String,
 ) -> Optional[List[Int]]:
-    var n = len(rows)
-    var ptrs = List[Int](capacity=n)
-    var lens = List[Int](capacity=n)
-    for row_index in range(n):
+    var length = len(rows)
+    var ptrs = List[Int](capacity=length)
+    var lens = List[Int](capacity=length)
+    for row_index in range(length):
         var bytes = rows[row_index].as_bytes()
         ptrs.append(Int(bytes.unsafe_ptr()))
         lens.append(len(bytes))
-    var perm = List[Int](length=n, fill=0)
+    var perm = List[Int](length=length, fill=0)
     var bytes = locale.as_bytes()
     var ok = external_call["tk_collate_sort", Int32](
-        ptrs.unsafe_ptr(), lens.unsafe_ptr(), n,
+        ptrs.unsafe_ptr(), lens.unsafe_ptr(), length,
         bytes.unsafe_ptr(), len(bytes), perm.unsafe_ptr(),
     )
     if ok == 0:

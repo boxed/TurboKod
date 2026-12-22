@@ -168,8 +168,8 @@ struct SelectionHistory(Movable):
         )
 
     def _clamp_patch_scroll(mut self, viewport_h: Int):
-        var n = len(self._patch_lines())
-        var maxs = n - viewport_h
+        var length = len(self._patch_lines())
+        var maxs = length - viewport_h
         if maxs < 0:
             maxs = 0
         if self.patch_scroll > maxs:
@@ -261,28 +261,28 @@ struct SelectionHistory(Movable):
         if not self.active:
             return False
         var lay = self._layout(screen, top_y)
-        var n = len(self.entries)
+        var length = len(self.entries)
         if event.kind == EVENT_KEY:
             var key = event.key
             if key == KEY_ESC:
                 self.close()
                 return True
             if key == KEY_UP:
-                if self.list.move_selection(-1, n):
+                if self.list.move_selection(-1, length):
                     self.patch_scroll = 0
                 return True
             if key == KEY_DOWN:
-                if self.list.move_selection(1, n):
+                if self.list.move_selection(1, length):
                     self.patch_scroll = 0
                 return True
             if key == KEY_HOME:
-                if n > 0:
+                if length > 0:
                     self.list.set_selected(0)
                     self.patch_scroll = 0
                 return True
             if key == KEY_END:
-                if n > 0:
-                    self.list.set_selected(n - 1)
+                if length > 0:
+                    self.list.set_selected(length - 1)
                     self.patch_scroll = 0
                 return True
             if key == KEY_PAGEUP:
@@ -307,7 +307,7 @@ struct SelectionHistory(Movable):
                 self.patch_scroll += 3
                 self._clamp_patch_scroll(lay.patch_rect.height())
                 return True
-            if self.list.handle_mouse_press(event, lay.list_rect, n):
+            if self.list.handle_mouse_press(event, lay.list_rect, length):
                 # A left-click changes selection — reset the patch view.
                 # A wheel-scroll over the list only moves the viewport.
                 if event.button == MOUSE_BUTTON_LEFT:

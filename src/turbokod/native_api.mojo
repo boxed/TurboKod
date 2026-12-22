@@ -652,10 +652,10 @@ def tk_editor_scroll_regions(
         return 0
     var regions = _desk(h)[].scroll_regions(Rect(0, 0, cols, rows))
     var op = Pointer[Int32, MutUnsafeUntrackedOrigin](unsafe_from_address=out_ptr)
-    var n = len(regions)
-    if n > cap:
-        n = cap
-    for region_index in range(n):
+    var length = len(regions)
+    if length > cap:
+        length = cap
+    for region_index in range(length):
         var r = regions[region_index]
         op[unsafe_offset=region_index * 9] = Int32(r.window_index)
         op[unsafe_offset=region_index * 9 + 1] = Int32(r.interior.a.x)
@@ -666,7 +666,7 @@ def tk_editor_scroll_regions(
         op[unsafe_offset=region_index * 9 + 6] = Int32(Int(r.frac * 1000.0))
         op[unsafe_offset=region_index * 9 + 7] = Int32(r.n_sticky)
         op[unsafe_offset=region_index * 9 + 8] = Int32(r.right_gutter)
-    return n
+    return length
 
 
 @export
@@ -834,12 +834,12 @@ def tk_theme_palette(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     if h == 0 or out_ptr == 0 or cap <= 0:
         return 0
     var op = Pointer[UInt32, MutUnsafeUntrackedOrigin](unsafe_from_address=out_ptr)
-    var n = len(_desk(h)[].active_theme.palette)
-    if n > cap:
-        n = cap
-    for slot in range(n):
+    var length = len(_desk(h)[].active_theme.palette)
+    if length > cap:
+        length = cap
+    for slot in range(length):
         op[unsafe_offset=slot] = _desk(h)[].active_theme.palette[slot]
-    return n
+    return length
 
 
 @export
@@ -1766,11 +1766,11 @@ def _write_bytes(bytes: Span[UInt8, _], out_ptr: Int, cap: Int) -> Int:
     """Copy ``bytes`` into the host's buffer. Returns their length; a
     length larger than ``cap`` means nothing was written and the host
     should grow the buffer and retry (Swift's ``readCoreData``)."""
-    var n = len(bytes)
-    if n == 0 or n > cap or out_ptr == 0:
-        return n
-    _copy_out(bytes, n, out_ptr)
-    return n
+    var length = len(bytes)
+    if length == 0 or length > cap or out_ptr == 0:
+        return length
+    _copy_out(bytes, length, out_ptr)
+    return length
 
 
 def _write_out(text: String, out_ptr: Int, cap: Int) -> Int:
@@ -2545,10 +2545,10 @@ def _split_at(text: String, sep: String) -> Tuple[String, String]:
     var at = text.find(sep).or_else(-1)
     if at < 0:
         return (text, String(""))
-    var n = len(text.as_bytes())
+    var length = len(text.as_bytes())
     return (
         byte_slice(text, 0, at),
-        byte_slice(text, at + len(sep.as_bytes()), n),
+        byte_slice(text, at + len(sep.as_bytes()), length),
     )
 
 

@@ -266,13 +266,13 @@ struct LineSearcher(ImplicitlyCopyable, Movable):
         the walk so the two can't disagree about what counts as a match
         under a given set of toggles.
         """
-        var n = len(text.as_bytes())
-        if n == 0:
+        var length = len(text.as_bytes())
+        if length == 0:
             return False
         var m = self.search(text, 0)
         guard case .some(mv) = m else:
             return False
-        return mv.start == 0 and mv.end == n
+        return mv.start == 0 and mv.end == length
 
     def rsearch(self, line: String, limit: Int) -> Optional[MatchSpan]:
         """Last match whose start is <= ``limit``, or None. Neither
@@ -282,8 +282,8 @@ struct LineSearcher(ImplicitlyCopyable, Movable):
             return Optional[MatchSpan]()
         var best = Optional[MatchSpan]()
         var pos = 0
-        var n = len(line.as_bytes())
-        while pos <= n:
+        var length = len(line.as_bytes())
+        while pos <= length:
             var m = self.search(line, pos)
             guard case .some(mv) = m else:
                 break

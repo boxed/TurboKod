@@ -267,15 +267,15 @@ def test_menu_layout_pins_file_edit_window_help() raises:
     bar.add(_empty_menu(String("Edit")))
     var rects = bar._layout(80)
     # Walk rects by display x; collect labels in order.
-    var n = len(bar.menus)
+    var length = len(bar.menus)
     var sorted_labels = List[String]()
     var used = List[Bool]()
-    for _ in range(n):
+    for _ in range(length):
         used.append(False)
-    for _ in range(n):
+    for _ in range(length):
         var best = -1
         var best_x = 1_000_000
-        for used_item_index in range(n):
+        for used_item_index in range(length):
             if used[used_item_index]: continue
             if rects[used_item_index].a.x < best_x and rects[used_item_index].b.x > rects[used_item_index].a.x:
                 best_x = rects[used_item_index].a.x

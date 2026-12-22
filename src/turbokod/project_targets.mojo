@@ -190,11 +190,11 @@ def split_env_field(text: String) -> List[String]:
     or ``=`` validation — so a value can contain spaces or ``=``."""
     var out = List[String]()
     var bytes = text.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var start = 0
     var offset = 0
-    while offset <= n:
-        if offset == n or bytes[offset] == 0x3B:    # ';'
+    while offset <= length:
+        if offset == length or bytes[offset] == 0x3B:    # ';'
             var entry = String(StringSpan(unsafe_from_utf8=bytes[start:offset]).strip())
             if len(entry.as_bytes()) > 0:
                 out.append(entry^)
@@ -435,18 +435,18 @@ def detect_project_language(project_root: String) -> String:
 def _split_lines(s: String) -> List[String]:
     """Split on ``\\n`` (trailing ``\\r`` trimmed); no trailing empty."""
     var bytes = s.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var out = List[String]()
     var start = 0
-    for offset in range(n):
+    for offset in range(length):
         if Int(bytes[offset]) == 0x0A:
             var end = offset
             if end > start and Int(bytes[end - 1]) == 0x0D:
                 end -= 1
             out.append(String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(start), length=end - start))))
             start = offset + 1
-    if start < n:
-        out.append(String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(start), length=n - start))))
+    if start < length:
+        out.append(String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(start), length=length - start))))
     return out^
 
 
@@ -517,16 +517,16 @@ def _toml_quoted_tokens(s: String) -> List[String]:
     """Extract the contents of every ``'...'`` / ``"..."`` in ``s`` — the
     glob entries of a TOML ``python_files = ["test_*.py", ...]`` array."""
     var bytes = s.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var out = List[String]()
     var offset = 0
-    while offset < n:
+    while offset < length:
         var c = Int(bytes[offset])
         if c == 0x22 or c == 0x27:  # opening quote
             var byte_offset = offset + 1
-            while byte_offset < n and Int(bytes[byte_offset]) != c:
+            while byte_offset < length and Int(bytes[byte_offset]) != c:
                 byte_offset += 1
-            if byte_offset < n:
+            if byte_offset < length:
                 out.append(String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(offset).unsafe_offset(1), length=byte_offset - offset - 1))))
                 offset = byte_offset + 1
                 continue
@@ -539,13 +539,13 @@ def _toml_array_closed(s: String) -> Bool:
     i.e. the TOML array opened on ``python_files =`` closes here. Quote-aware
     so a glob like ``'test_[ab].py'`` doesn't read as a premature close."""
     var bytes = s.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var offset = 0
-    while offset < n:
+    while offset < length:
         var c = Int(bytes[offset])
         if c == 0x22 or c == 0x27:  # skip over a quoted string
             var byte_offset = offset + 1
-            while byte_offset < n and Int(bytes[byte_offset]) != c:
+            while byte_offset < length and Int(bytes[byte_offset]) != c:
                 byte_offset += 1
             offset = byte_offset + 1
             continue

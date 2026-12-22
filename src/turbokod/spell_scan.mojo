@@ -107,9 +107,9 @@ def _grouping_word(word: String) -> String:
     strips it on lookup, so ``Hubspot's`` and ``Hubspot`` are fixed by
     the same dictionary entry and belong in the same row."""
     var bytes = word.as_bytes()
-    var n = len(bytes)
-    if n >= 4 and bytes[n - 2] == 0x27 and (bytes[n - 1] == 0x73 or bytes[n - 1] == 0x53):
-        return String(StringSpan(unsafe_from_utf8=bytes[0:n - 2]))
+    var length = len(bytes)
+    if length >= 4 and bytes[length - 2] == 0x27 and (bytes[length - 1] == 0x73 or bytes[length - 1] == 0x53):
+        return String(StringSpan(unsafe_from_utf8=bytes[0:length - 2]))
     return word
 
 

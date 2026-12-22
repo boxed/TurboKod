@@ -82,11 +82,11 @@ def _word_in(word: String, words: StringSpan) -> Bool:
     """``word`` is one of the space-separated ``words``."""
     var word_bytes = word.as_bytes()
     var words_bytes = words.as_bytes()
-    var n = len(words_bytes)
+    var length = len(words_bytes)
     var offset = 0
-    while offset < n:
+    while offset < length:
         var scan_offset = offset
-        while scan_offset < n and words_bytes[scan_offset] != 0x20:
+        while scan_offset < length and words_bytes[scan_offset] != 0x20:
             scan_offset += 1
         if scan_offset - offset == len(word_bytes):
             var same = True
@@ -171,42 +171,42 @@ def _code_mask(line: Span[UInt8, _], mut open_block: Int, c_like: Bool) -> List[
     ``open_block`` carries an open triple-quoted string or ``/* */``
     comment across lines — 0 when none, the quote byte for a string, and
     ``-1`` for the comment."""
-    var n = len(line)
-    var mask = List[Bool](length=n, fill=False)
+    var length = len(line)
+    var mask = List[Bool](length=length, fill=False)
     var offset = 0
-    while offset < n:
+    while offset < length:
         var c = line[offset]
         if open_block == -1:
-            if c == 0x2A and offset + 1 < n and line[offset + 1] == 0x2F:
+            if c == 0x2A and offset + 1 < length and line[offset + 1] == 0x2F:
                 open_block = 0
                 offset += 2
             else:
                 offset += 1
             continue
         if open_block > 0:
-            if c == UInt8(open_block) and offset + 2 < n \
+            if c == UInt8(open_block) and offset + 2 < length \
                     and line[offset + 1] == c and line[offset + 2] == c:
                 open_block = 0
                 offset += 3
             else:
                 offset += 1
             continue
-        if c == 0x2F and offset + 1 < n and line[offset + 1] == 0x2F:
+        if c == 0x2F and offset + 1 < length and line[offset + 1] == 0x2F:
             break   # // comment
-        if c == 0x2F and offset + 1 < n and line[offset + 1] == 0x2A:
+        if c == 0x2F and offset + 1 < length and line[offset + 1] == 0x2A:
             open_block = -1
             offset += 2
             continue
         if c == 0x23 and not c_like:
             break   # # comment
         if c == 0x22 or c == 0x27 or c == 0x60:
-            if offset + 2 < n and line[offset + 1] == c and line[offset + 2] == c:
+            if offset + 2 < length and line[offset + 1] == c and line[offset + 2] == c:
                 open_block = Int(c)
                 offset += 3
                 continue
             # A single-line literal: skip to its unescaped close.
             offset += 1
-            while offset < n and line[offset] != c:
+            while offset < length and line[offset] != c:
                 if line[offset] == 0x5C:
                     offset += 1
                 offset += 1
@@ -267,24 +267,24 @@ def _rhs_is_function(line: Span[UInt8, _], at: Int) -> Bool:
 def _assignment_rhs(line: Span[UInt8, _], mask: List[Bool], e: Int) -> Int:
     """If the name ending at ``e`` is assigned (``x = …``, ``x := …``,
     ``x: T = …``), the byte where the right-hand side starts; else -1."""
-    var n = len(line)
+    var length = len(line)
     var j = _skip_space(line, e)
-    if j < n and line[j] == 0x3A and j + 1 < n and line[j + 1] == 0x3D:
+    if j < length and line[j] == 0x3A and j + 1 < length and line[j + 1] == 0x3D:
         return j + 2   # :=
-    if j < n and line[j] == 0x3A:
+    if j < length and line[j] == 0x3A:
         # An annotation: look for a lone ``=`` further on.
         var flag_index = j + 1
-        while flag_index < n:
+        while flag_index < length:
             if mask[flag_index] and line[flag_index] == 0x3D:
-                if (flag_index + 1 < n and (line[flag_index + 1] == 0x3D or line[flag_index + 1] == 0x3E)) \
+                if (flag_index + 1 < length and (line[flag_index + 1] == 0x3D or line[flag_index + 1] == 0x3E)) \
                         or line[flag_index - 1] == 0x3D or line[flag_index - 1] == 0x21 \
                         or line[flag_index - 1] == 0x3C or line[flag_index - 1] == 0x3E:
                     return -1
                 return flag_index + 1
             flag_index += 1
         return -1
-    if j < n and line[j] == 0x3D:
-        if j + 1 < n and (line[j + 1] == 0x3D or line[j + 1] == 0x3E):
+    if j < length and line[j] == 0x3D:
+        if j + 1 < length and (line[j + 1] == 0x3D or line[j + 1] == 0x3E):
             return -1   # == / =>
         return j + 1
     return -1
@@ -329,9 +329,9 @@ def _scan_params(
 ) -> Int:
     """Feed ``line[start:]`` to an open parameter list. Returns the byte
     just past where it closed (``len(line)`` while still open)."""
-    var n = len(line)
+    var length = len(line)
     var offset = start
-    while offset < n and ps.open:
+    while offset < length and ps.open:
         var c = line[offset]
         if not mask[offset]:
             offset += 1
@@ -355,7 +355,7 @@ def _scan_params(
             ps.seg_done = True
         elif _is_ident_start(c) and ps.depth == 1 and not ps.seg_done:
             var e = offset
-            while e < n and is_ascii_ident_byte(line[e]):
+            while e < length and is_ascii_ident_byte(line[e]):
                 e += 1
             ps.seg_words.append(NameDef(
                 _word(line, offset, e), NAME_VARIABLE, String("parameter"), row, offset,
@@ -363,7 +363,7 @@ def _scan_params(
             offset = e
             continue
         offset += 1
-    return n
+    return length
 
 
 def find_definitions(
@@ -380,7 +380,7 @@ def find_definitions(
     var ps = _ParamState()
     for row in range(len(lines)):
         var line = lines[row].as_bytes()
-        var n = len(line)
+        var length = len(line)
         var mask = _code_mask(line, open_block, c_like)
         var wanted = row < len(rows_wanted) and rows_wanted[row]
         var found = List[NameDef]()
@@ -389,14 +389,14 @@ def find_definitions(
             start = _scan_params(line, mask, 0, row, ps, c_like, found)
         var first = _first_code(line)
         var flag_index = start
-        while flag_index < n:
+        while flag_index < length:
             if not mask[flag_index] or not _is_ident_start(line[flag_index]) \
                     or (flag_index > 0 and is_ascii_ident_byte(line[flag_index - 1])):
                 flag_index += 1
                 continue
             var s = flag_index
             var e = flag_index
-            while e < n and is_ascii_ident_byte(line[e]):
+            while e < length and is_ascii_ident_byte(line[e]):
                 e += 1
             flag_index = e
             var name = _word(line, s, e)
@@ -426,12 +426,12 @@ def find_definitions(
                 elif c_like and not _is_c_non_type(prev) \
                         and not _is_c_non_type(name):
                     var j = _skip_space(line, e)
-                    if j < n and line[j] == 0x28:
+                    if j < length and line[j] == 0x28:
                         kind = NAME_FUNCTION
-                    elif j >= n or line[j] == 0x3B or line[j] == 0x2C \
+                    elif j >= length or line[j] == 0x3B or line[j] == 0x2C \
                             or line[j] == 0x5B or line[j] == 0x7B \
                             or (line[j] == 0x3D
-                                and (j + 1 >= n or line[j + 1] != 0x3D)):
+                                and (j + 1 >= length or line[j + 1] != 0x3D)):
                         kind = NAME_VARIABLE
             elif s == first:
                 var rhs = _assignment_rhs(line, mask, e)
@@ -448,9 +448,9 @@ def find_definitions(
             if kind == NAME_FUNCTION:
                 # Its parameters: skip generic brackets to the ``(``.
                 var offset = _skip_space(line, e)
-                if offset < n and (line[offset] == 0x5B or line[offset] == 0x3C):
+                if offset < length and (line[offset] == 0x5B or line[offset] == 0x3C):
                     var depth = 0
-                    while offset < n:
+                    while offset < length:
                         if line[offset] == 0x5B or line[offset] == 0x3C:
                             depth += 1
                         elif line[offset] == 0x5D or line[offset] == 0x3E:
@@ -460,7 +460,7 @@ def find_definitions(
                                 break
                         offset += 1
                     offset = _skip_space(line, offset)
-                if offset < n and line[offset] == 0x28 and mask[offset]:
+                if offset < length and line[offset] == 0x28 and mask[offset]:
                     ps = _ParamState()
                     ps.open = True
                     ps.depth = 1
@@ -474,12 +474,12 @@ def find_definitions(
 def add_identifiers(text: String, mut into: Dict[String, Bool]):
     """Add every ASCII identifier in ``text`` to ``into``."""
     var bytes = text.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var offset = 0
-    while offset < n:
+    while offset < length:
         if _is_ident_start(bytes[offset]) and (offset == 0 or not is_ascii_ident_byte(bytes[offset - 1])):
             var e = offset
-            while e < n and is_ascii_ident_byte(bytes[e]):
+            while e < length and is_ascii_ident_byte(bytes[e]):
                 e += 1
             into[_word(bytes, offset, e)] = True
             offset = e

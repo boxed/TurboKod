@@ -835,12 +835,12 @@ def enclosing_container(text: String, line: Int) -> String:
     skipped so a column-0 comment inside a class body doesn't read as
     the end of the class."""
     var bytes = text.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     # Byte offset of each line start up to and including ``line``.
     var starts = List[Int]()
     starts.append(0)
     var offset = 0
-    while offset < n and len(starts) <= line:
+    while offset < length and len(starts) <= line:
         if bytes[offset] == 0x0A:
             starts.append(offset + 1)
         offset += 1
@@ -854,9 +854,9 @@ def enclosing_container(text: String, line: Int) -> String:
         var ind = _line_indent(bytes, s)
         r -= 1
         var p = s + ind
-        if p >= n or bytes[p] == 0x0A or bytes[p] == 0x0D:
+        if p >= length or bytes[p] == 0x0A or bytes[p] == 0x0D:
             continue   # blank line
-        if bytes[p] == 0x23 or (p + 1 < n and bytes[p] == 0x2F and bytes[p + 1] == 0x2F):
+        if bytes[p] == 0x23 or (p + 1 < length and bytes[p] == 0x2F and bytes[p + 1] == 0x2F):
             continue   # '#' / '//' comment
         if ind >= indent:
             continue
@@ -882,20 +882,20 @@ def _container_opener_name(b: Span[UInt8, _], start: Int) -> String:
     skipped; generic parameters between the keyword and the name
     (``impl<T> Foo``) too."""
     var p = start
-    var n = len(b)
+    var length = len(b)
     while True:
         var w0 = p
-        while p < n and is_ascii_ident_byte(b[p]):
+        while p < length and is_ascii_ident_byte(b[p]):
             p += 1
         if p == w0:
             return String("")
         var word = String(StringSpan(unsafe_from_utf8=b[w0:p]))
-        while p < n and (b[p] == 0x20 or b[p] == 0x09):
+        while p < length and (b[p] == 0x20 or b[p] == 0x09):
             p += 1
         if _is_container_keyword(word):
-            if p < n and b[p] == 0x3C:   # '<' — skip generics
+            if p < length and b[p] == 0x3C:   # '<' — skip generics
                 var depth = 0
-                while p < n and b[p] != 0x0A:
+                while p < length and b[p] != 0x0A:
                     if b[p] == 0x3C:
                         depth += 1
                     elif b[p] == 0x3E:
@@ -904,10 +904,10 @@ def _container_opener_name(b: Span[UInt8, _], start: Int) -> String:
                             p += 1
                             break
                     p += 1
-                while p < n and (b[p] == 0x20 or b[p] == 0x09):
+                while p < length and (b[p] == 0x20 or b[p] == 0x09):
                     p += 1
             var s = p
-            while p < n and is_ascii_ident_byte(b[p]):
+            while p < length and is_ascii_ident_byte(b[p]):
                 p += 1
             return String(StringSpan(unsafe_from_utf8=b[s:p]))
         if not _is_container_modifier(word):
@@ -937,10 +937,10 @@ def opens_container(text: String, line: Int, container: String) -> Bool:
     """Does 0-based ``line`` of ``text`` open the class-like scope
     ``container``?"""
     var bytes = text.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var p = 0
     var ln = 0
-    while ln < line and p < n:
+    while ln < line and p < length:
         if bytes[p] == 0x0A:
             ln += 1
         p += 1
@@ -969,10 +969,10 @@ def container_members_matching(
     """
     var out = List[Tuple[String, Int, Int]]()
     var bytes = text.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var p = 0
     var ln = 0
-    while ln < line and p < n:
+    while ln < line and p < length:
         if bytes[p] == 0x0A:
             ln += 1
         p += 1
@@ -981,14 +981,14 @@ def container_members_matching(
     var opener_indent = _line_indent(bytes, p)
     if _container_opener_name(bytes, p + opener_indent) != container:
         return out^
-    while p < n and bytes[p] != 0x0A:
+    while p < length and bytes[p] != 0x0A:
         p += 1
     p += 1
     ln += 1
     var member_indent = -1
-    while p < n:
+    while p < length:
         var e = p
-        while e < n and bytes[e] != 0x0A:
+        while e < length and bytes[e] != 0x0A:
             e += 1
         var ind = _line_indent(bytes, p)
         var q = p + ind

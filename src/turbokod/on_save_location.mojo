@@ -91,46 +91,46 @@ def _line_col_after(bytes: Span[UInt8, _], start: Int) -> Tuple[Int, Int, Int]:
 
 def _locate_in_line(line: String, saved_path: String) -> OnSaveLocation:
     var bytes = line.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var offset = 0
-    while offset < n:
+    while offset < length:
         if not _is_path_byte(bytes[offset]):
             offset += 1
             continue
         var tok_start = offset
-        while offset < n and _is_path_byte(bytes[offset]):
+        while offset < length and _is_path_byte(bytes[offset]):
             offset += 1
         var token = String(line[byte=tok_start:offset])
         if not _matches_saved(token, saved_path):
             continue
         var p = offset
         # path:LINE[:COL]
-        if p < n and bytes[p] == 0x3A:
+        if p < length and bytes[p] == 0x3A:
             p += 1
             var ln = scan_decimal(bytes, p)
             if ln > 0:
                 var col = 0
-                if p + 1 < n and bytes[p] == 0x3A and is_ascii_digit(bytes[p + 1]):
+                if p + 1 < length and bytes[p] == 0x3A and is_ascii_digit(bytes[p + 1]):
                     p += 1
                     col = scan_decimal(bytes, p)
                 return OnSaveLocation(ln, col, _rest(line, p))
         p = offset
         # path(LINE[,COL])
-        if p < n and bytes[p] == 0x28:
+        if p < length and bytes[p] == 0x28:
             p += 1
             var ln = scan_decimal(bytes, p)
             if ln > 0:
                 var col = 0
-                if p < n and bytes[p] == 0x2C:
+                if p < length and bytes[p] == 0x2C:
                     p += 1
                     col = max(scan_decimal(bytes, p), 0)
-                if p < n and bytes[p] == 0x29:
+                if p < length and bytes[p] == 0x29:
                     p += 1
                 return OnSaveLocation(ln, col, _rest(line, p))
         # File "path", line LINE — a traceback frame; what follows is
         # the function name, so the message is left to the caller.
         p = offset
-        if p < n and (bytes[p] == 0x22 or bytes[p] == 0x27):
+        if p < length and (bytes[p] == 0x22 or bytes[p] == 0x27):
             p += 1
         if line[byte=p:].startswith(", line "):
             p += 7
