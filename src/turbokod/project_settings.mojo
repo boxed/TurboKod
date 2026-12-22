@@ -583,9 +583,9 @@ struct ProjectSettings(Movable, UIDialog):
             n += 1
 
     def _target_add(mut self):
-        var t = RunTarget()
-        t.name = self._target_unique_name(String("new"))
-        self.targets.targets.append(t^)
+        var target = RunTarget()
+        target.name = self._target_unique_name(String("new"))
+        self.targets.targets.append(target^)
         self.selected_target = len(self.targets.targets) - 1
         self.targets_dirty = True
         self._target_load_fields()

@@ -1313,12 +1313,12 @@ def test_an_argument_line_reads_back_as_the_arguments_written() raises:
 def test_editing_a_target_keeps_its_arguments() raises:
     # They went through the text field split on whitespace: renaming the
     # target turned "test one" into two arguments and dropped the empty one
-    var t = RunTarget()
-    t.name = String("tests")
-    t.program = String("pytest")
-    t.args = ["-k", "test one", ""]
+    var target = RunTarget()
+    target.name = String("tests")
+    target.program = String("pytest")
+    target.args = ["-k", "test one", ""]
     var targets = ProjectTargets()
-    targets.targets.append(t^)
+    targets.targets.append(target^)
     var ps = ProjectSettings()
     ps.open(
         String("/tmp"), targets^, List[GrammarOverride](),

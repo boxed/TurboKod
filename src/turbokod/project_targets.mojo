@@ -145,41 +145,41 @@ def _parse_target(node: JsonValue) -> RunTarget:
     they're what the dialog writes, so a config that has *both* set
     is mid-migration and the flat values are the authoritative ones.
     """
-    var t = RunTarget()
+    var target = RunTarget()
     if not node.is_object():
-        return t^
-    t.name = json_get_string(node, String("name"))
-    t.cwd = json_get_string(node, String("cwd"))
+        return target^
+    target.name = json_get_string(node, String("name"))
+    target.cwd = json_get_string(node, String("cwd"))
     # New shape — flat keys.
-    t.program = json_get_string(node, String("program"))
-    t.args = json_get_string_array(node, String("args"))
-    t.env = json_get_string_array(node, String("env"))
-    t.debug_language = json_get_string(node, String("language"))
+    target.program = json_get_string(node, String("program"))
+    target.args = json_get_string_array(node, String("args"))
+    target.env = json_get_string_array(node, String("env"))
+    target.debug_language = json_get_string(node, String("language"))
     # Legacy fallback. ``run`` was a shell command string, split into
     # ``program`` and ``args`` the way a shell would (quotes and all, but
     # nothing expanded): ``"run": "python -m foo --verbose"``.
-    if len(t.program.as_bytes()) == 0:
+    if len(target.program.as_bytes()) == 0:
         var run_v = node.object_get(String("run"))
         if run_v and run_v.value().is_string():
             var parts = split_args(run_v.value().as_str())
             if len(parts) > 0:
-                t.program = parts[0]
-                if len(t.args) == 0:
+                target.program = parts[0]
+                if len(target.args) == 0:
                     var rest = List[String]()
                     for part_index in range(1, len(parts)):
                         rest.append(parts[part_index])
-                    t.args = rest^
+                    target.args = rest^
     var debug_v = node.object_get(String("debug"))
     if debug_v and debug_v.value().is_object():
-        if len(t.debug_language.as_bytes()) == 0:
-            t.debug_language = json_get_string(
+        if len(target.debug_language.as_bytes()) == 0:
+            target.debug_language = json_get_string(
                 debug_v.value(), String("language"),
             )
-        if len(t.program.as_bytes()) == 0:
-            t.program = json_get_string(debug_v.value(), String("program"))
-        if len(t.args) == 0:
-            t.args = json_get_string_array(debug_v.value(), String("args"))
-    return t^
+        if len(target.program.as_bytes()) == 0:
+            target.program = json_get_string(debug_v.value(), String("program"))
+        if len(target.args) == 0:
+            target.args = json_get_string_array(debug_v.value(), String("args"))
+    return target^
 
 
 def split_env_field(text: String) -> List[String]:
@@ -252,7 +252,7 @@ def load_project_targets(project_root: String) -> ProjectTargets:
     return out^
 
 
-def _encode_target(t: RunTarget) -> JsonValue:
+def _encode_target(target: RunTarget) -> JsonValue:
     """Encode one target as a JSON object using the new flat shape.
 
     Only populated fields are emitted; empty ``cwd`` /
@@ -260,16 +260,16 @@ def _encode_target(t: RunTarget) -> JsonValue:
     target stays a small ``{name, program}`` pair on disk.
     """
     var obj = json_object()
-    obj.put(String("name"), json_str(t.name))
-    obj.put(String("program"), json_str(t.program))
-    if len(t.args) > 0:
-        obj.put(String("args"), json_string_array(t.args))
-    if len(t.cwd.as_bytes()) > 0:
-        obj.put(String("cwd"), json_str(t.cwd))
-    if len(t.env) > 0:
-        obj.put(String("env"), json_string_array(t.env))
-    if len(t.debug_language.as_bytes()) > 0:
-        obj.put(String("language"), json_str(t.debug_language))
+    obj.put(String("name"), json_str(target.name))
+    obj.put(String("program"), json_str(target.program))
+    if len(target.args) > 0:
+        obj.put(String("args"), json_string_array(target.args))
+    if len(target.cwd.as_bytes()) > 0:
+        obj.put(String("cwd"), json_str(target.cwd))
+    if len(target.env) > 0:
+        obj.put(String("env"), json_string_array(target.env))
+    if len(target.debug_language.as_bytes()) > 0:
+        obj.put(String("language"), json_str(target.debug_language))
     return obj^
 
 

@@ -1935,9 +1935,9 @@ def test_view_menu_checkmarks_follow_the_config_across_frames() raises:
 def test_status_bar_target_tabs_follow_the_targets() raises:
     var desktop = Desktop()
     var canvas = Canvas(100, 30)
-    var t = RunTarget()
-    t.name = String("app")
-    desktop.targets.targets.append(t^)
+    var target = RunTarget()
+    target.name = String("app")
+    desktop.targets.targets.append(target^)
     desktop.targets.active = 0
     desktop.paint(canvas, _SCREEN)
     assert_equal(len(desktop.status_bar.tabs), 1)
