@@ -9881,8 +9881,8 @@ struct Desktop(Movable):
             return self.ui_apply(surface, evs)
         if self.history.active:
             # Fully modal: it swallows every event, like the review picker.
-            var hist_top_y = self._top_rows()
-            _ = self.history.handle_event(event, screen, hist_top_y)
+            var history_top_y = self._top_rows()
+            _ = self.history.handle_event(event, screen, history_top_y)
             return Optional[String]()
         if self.review.active:
             var review_top_y = self._top_rows()

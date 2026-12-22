@@ -288,16 +288,16 @@ struct TmuxControl(Copyable, Movable):
         if alt:
             # The capture is the history and then the alternate screen;
             # the normal screen is the saved one.
-            var hist = max(len(self._capture) - height, 0)
+            var history = max(len(self._capture) - height, 0)
             var normal = List[String]()
-            for captured_row in range(hist):
+            for captured_row in range(history):
                 normal.append(self._capture[captured_row])
             for ref saved_item in saved:
                 normal.append(saved_item)
             s += _rows(normal)
             s += String("\x1b[?1049h\x1b[H\x1b[2J")
             var screen = List[String]()
-            for captured_row in range(hist, len(self._capture)):
+            for captured_row in range(history, len(self._capture)):
                 screen.append(self._capture[captured_row])
             s += _rows(screen)
         else:
