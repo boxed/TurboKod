@@ -8324,7 +8324,7 @@ struct Editor(Copyable, Movable):
 
 
     def _remap_past_edit(
-        self, row: Int, c: Int,
+        self, row: Int, col: Int,
         from_row: Int, from_col: Int, to_row: Int, to_col: Int,
     ) -> Tuple[Int, Int]:
         """Where ``(r, c)`` — a position in the *pre-edit* buffer at or after
@@ -8337,8 +8337,8 @@ struct Editor(Copyable, Movable):
         cumulative effect of *every* edit before it, which is what lets
         ``_multi_paste`` walk carets top-down carrying a single mapping."""
         if row == from_row:
-            return (to_row, to_col + (c - from_col))
-        return (row + (to_row - from_row), c)
+            return (to_row, to_col + (col - from_col))
+        return (row + (to_row - from_row), col)
 
     def _multi_paste(mut self, text: String, line_mode: Bool):
         """Paste at every caret. Two shapes, matching Sublime Text:

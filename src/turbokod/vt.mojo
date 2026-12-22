@@ -185,14 +185,14 @@ struct VtGrid(ImplicitlyCopyable, Movable):
     var cols: Int
     var rows: Int
 
-    def cell(self, row: Int, c: Int) -> Cell:
+    def cell(self, row: Int, col: Int) -> Cell:
         """The cell at ``(r, c)``. A wide glyph is a ``width=2`` cell
         followed by an empty ``width=0`` continuation, the same shape
         ``Canvas.put_text`` produces. Out of range is a blank cell."""
-        if row < 0 or row >= self.rows or c < 0 or c >= self.cols or self._words == 0:
+        if row < 0 or row >= self.rows or col < 0 or col >= self.cols or self._words == 0:
             return Cell(String(" "), Attr(), 1)
         var w = Pointer[UInt32, MutUnsafeUntrackedOrigin](unsafe_from_address=self._words)
-        var base = (row * self.cols + c) * _CELL_WORDS
+        var base = (row * self.cols + col) * _CELL_WORDS
         var flags = w[unsafe_offset=base + 4]
         var attr = _attr_from(
             w[unsafe_offset=base + 2], w[unsafe_offset=base + 3], flags,
@@ -421,13 +421,13 @@ struct Vt(ImplicitlyCopyable, Movable):
         )
         return VtGrid(words, out[0], out[1], out[2])
 
-    def view_cell_at(self, row: Int, c: Int) -> Cell:
+    def view_cell_at(self, row: Int, col: Int) -> Cell:
         """The cell the user sees at view-row ``row`` (scrolled back or not)."""
-        return self.grid().cell(row, c)
+        return self.grid().cell(row, col)
 
-    def cell_at(self, row: Int, c: Int) -> Cell:
+    def cell_at(self, row: Int, col: Int) -> Cell:
         """The cell at ``(r, c)`` on the live screen, ignoring scrolling."""
-        return self.grid(view=False).cell(row, c)
+        return self.grid(view=False).cell(row, col)
 
     def row_text(
         self, row: Int, c0: Int = 0, c1: Int = -1, view: Bool = True,

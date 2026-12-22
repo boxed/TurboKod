@@ -161,7 +161,7 @@ struct GridSelection(Copyable, Movable):
     def has_selection(self) -> Bool:
         return self.selection_active
 
-    def cell_in_selection(self, row: Int, c: Int) -> Bool:
+    def cell_in_selection(self, row: Int, col: Int) -> Bool:
         if not (self.selection_active or self.selection_dragging):
             return False
         var sr0 = self.selection_anchor_r
@@ -175,11 +175,11 @@ struct GridSelection(Copyable, Movable):
         if row < sr0 or row > sr1:
             return False
         if sr0 == sr1:
-            return c >= sc0 and c < sc1
+            return col >= sc0 and col < sc1
         if row == sr0:
-            return c >= sc0
+            return col >= sc0
         if row == sr1:
-            return c < sc1
+            return col < sc1
         return True
 
     def clear(mut self):
@@ -439,10 +439,10 @@ struct GridSelection(Copyable, Movable):
         self._dc_anchor_lo = bounds[0]
         self._dc_anchor_hi = bounds[1]
 
-    def _extend_word_drag(mut self, vt: Vt, row: Int, c: Int):
+    def _extend_word_drag(mut self, vt: Vt, row: Int, col: Int):
         """Word-snapped extend: the double-clicked word stays anchored;
         the moving end snaps to whichever word the pointer is over."""
-        var bounds = self._word_bounds_at(vt, row, c)
+        var bounds = self._word_bounds_at(vt, row, col)
         var span = word_drag_span(
             self._dc_anchor_r, self._dc_anchor_lo, self._dc_anchor_hi,
             row, bounds[0], bounds[1],
