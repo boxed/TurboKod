@@ -87,15 +87,15 @@ def _drafts_path(project_root: String) -> String:
 
 
 def _parse_draft(node: JsonValue) -> StoredDraft:
-    var d = StoredDraft()
+    var draft = StoredDraft()
     if not node.is_object():
-        return d^
-    d.seq = json_get_int(node, String("seq"), 0)
-    d.content = json_get_string(node, String("content"))
-    d.window = StoredWindow.from_json(node)
-    d.path = json_get_string(node, String("path"))
-    d.base = json_get_string(node, String("base"))
-    return d^
+        return draft^
+    draft.seq = json_get_int(node, String("seq"), 0)
+    draft.content = json_get_string(node, String("content"))
+    draft.window = StoredWindow.from_json(node)
+    draft.path = json_get_string(node, String("path"))
+    draft.base = json_get_string(node, String("base"))
+    return draft^
 
 
 def load_drafts(project_root: String) -> List[StoredDraft]:
@@ -111,14 +111,14 @@ def load_drafts(project_root: String) -> List[StoredDraft]:
     return out^
 
 
-def _encode_draft(d: StoredDraft) -> JsonValue:
+def _encode_draft(draft: StoredDraft) -> JsonValue:
     var obj = json_object()
-    obj.put(String("seq"), json_int(d.seq))
-    obj.put(String("content"), json_str(d.content))
-    d.window.put_json(obj)
-    if len(d.path.as_bytes()) > 0:
-        obj.put(String("path"), json_str(d.path))
-        obj.put(String("base"), json_str(d.base))
+    obj.put(String("seq"), json_int(draft.seq))
+    obj.put(String("content"), json_str(draft.content))
+    draft.window.put_json(obj)
+    if len(draft.path.as_bytes()) > 0:
+        obj.put(String("path"), json_str(draft.path))
+        obj.put(String("base"), json_str(draft.base))
     return obj^
 
 

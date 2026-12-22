@@ -9227,16 +9227,16 @@ struct Desktop(Movable):
             var content = self.windows.windows[window_index].editor.text_snapshot()
             if len(content.as_bytes()) == 0:
                 continue
-            var d = StoredDraft()
+            var draft = StoredDraft()
             var seq = self._draft_seq_from_title(
                 self.windows.windows[window_index].title,
             )
             if seq <= 0:
                 seq = len(out) + 1
-            d.seq = seq
-            d.content = content^
-            d.window = self._stored_window(window_index)
-            out.append(d^)
+            draft.seq = seq
+            draft.content = content^
+            draft.window = self._stored_window(window_index)
+            out.append(draft^)
         return out^
 
     def _stored_window(self, index: Int) -> StoredWindow:
@@ -9376,24 +9376,24 @@ struct Desktop(Movable):
         # bytes (the snapshot reflects exactly these windows now).
         self._last_drafts_json = encode_drafts(self._snapshot_drafts())
 
-    def _restore_file_draft(mut self, d: StoredDraft, screen: Rect) -> Bool:
+    def _restore_file_draft(mut self, draft: StoredDraft, screen: Rect) -> Bool:
         """Put a file's unsaved edits from the last quit back into its
         window, opening it when the session didn't. False when the file
         can't be opened."""
-        if not stat_file(d.path).ok:
+        if not stat_file(draft.path).ok:
             return False
         try:
-            self.open_file(d.path, screen)
+            self.open_file(draft.path, screen)
         except:
             return False
-        var index = self._find_window_for_path(d.path)
+        var index = self._find_window_for_path(draft.path)
         if index < 0:
             return False
         try:
-            self.windows.windows[index].editor.restore_unsaved(d.content, d.base)
+            self.windows.windows[index].editor.restore_unsaved(draft.content, draft.base)
         except:
             return False
-        _apply_session_view(self.windows.windows[index].editor, d.window)
+        _apply_session_view(self.windows.windows[index].editor, draft.window)
         return True
 
     def _restore_session(mut self, screen: Rect):
