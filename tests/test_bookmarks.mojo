@@ -25,23 +25,23 @@ from support import _SCREEN, setup_test_env
 comptime _VIEW = Rect(0, 0, 60, 20)
 
 
-def _marked(b: TextBuffer) -> String:
+def _marked(buffer: TextBuffer) -> String:
     """The bookmarked rows as ``"0,3"``."""
     var out = String("")
-    for r in range(b.line_count()):
-        if b.is_marked(r):
+    for r in range(buffer.line_count()):
+        if buffer.is_marked(r):
             if len(out.as_bytes()) > 0:
                 out += ","
             out += String(r)
     return out^
 
 
-def _text(b: TextBuffer) -> String:
+def _text(buffer: TextBuffer) -> String:
     var out = String("")
-    for row in range(b.line_count()):
+    for row in range(buffer.line_count()):
         if row:
             out += "|"
-        out += b.line(row)
+        out += buffer.line(row)
     return out^
 
 
@@ -60,57 +60,57 @@ def _press(mut editor: Editor, key: UInt32, mods: UInt8 = 0):
 
 
 def test_marks_cost_nothing_until_set_and_drop_when_the_last_goes() raises:
-    var b = TextBuffer("a\nb\nc")
-    assert_equal(len(b.marks), 0)
-    b.set_mark(1, True)
-    assert_equal(len(b.marks), 3)
-    assert_equal(b.mark_count, 1)
-    b.set_mark(1, True)
-    assert_equal(b.mark_count, 1)
-    b.set_mark(1, False)
-    assert_equal(b.mark_count, 0)
-    assert_equal(len(b.marks), 0)
-    b.set_mark(7, True)
-    b.set_mark(-1, True)
-    assert_equal(b.mark_count, 0)
+    var buffer = TextBuffer("a\nb\nc")
+    assert_equal(len(buffer.marks), 0)
+    buffer.set_mark(1, True)
+    assert_equal(len(buffer.marks), 3)
+    assert_equal(buffer.mark_count, 1)
+    buffer.set_mark(1, True)
+    assert_equal(buffer.mark_count, 1)
+    buffer.set_mark(1, False)
+    assert_equal(buffer.mark_count, 0)
+    assert_equal(len(buffer.marks), 0)
+    buffer.set_mark(7, True)
+    buffer.set_mark(-1, True)
+    assert_equal(buffer.mark_count, 0)
 
 
 def test_rows_inserted_or_deleted_above_move_the_mark() raises:
-    var b = TextBuffer("a\nb\nc\nd")
-    b.set_mark(2, True)
+    var buffer = TextBuffer("a\nb\nc\nd")
+    buffer.set_mark(2, True)
     var rows = List[String]()
     rows.append(String("x"))
     rows.append(String("y"))
-    b.insert_rows(1, rows^)
-    assert_equal(_marked(b), "4")
-    b.delete_rows(0, 3)
-    assert_equal(_text(b), "b|c|d")
-    assert_equal(_marked(b), "1")
-    b.delete_rows(1, 1)
-    assert_equal(_marked(b), "")
-    assert_equal(len(b.marks), 0)
+    buffer.insert_rows(1, rows^)
+    assert_equal(_marked(buffer), "4")
+    buffer.delete_rows(0, 3)
+    assert_equal(_text(buffer), "b|c|d")
+    assert_equal(_marked(buffer), "1")
+    buffer.delete_rows(1, 1)
+    assert_equal(_marked(buffer), "")
+    assert_equal(len(buffer.marks), 0)
 
 
 def test_enter_moves_the_mark_only_when_it_pushes_the_text_down() raises:
-    var b = TextBuffer("abc\ndef")
-    b.set_mark(0, True)
-    _ = b.split(0, 3)   # end of line: the new line below is empty
-    assert_equal(_marked(b), "0")
-    _ = b.split(0, 1)   # mid-line: the head keeps it
-    assert_equal(_text(b), "a|bc||def")
-    assert_equal(_marked(b), "0")
-    _ = b.split(0, 0)   # start of line: the text moves down a row
-    assert_equal(_text(b), "|a|bc||def")
-    assert_equal(_marked(b), "1")
+    var buffer = TextBuffer("abc\ndef")
+    buffer.set_mark(0, True)
+    _ = buffer.split(0, 3)   # end of line: the new line below is empty
+    assert_equal(_marked(buffer), "0")
+    _ = buffer.split(0, 1)   # mid-line: the head keeps it
+    assert_equal(_text(buffer), "a|bc||def")
+    assert_equal(_marked(buffer), "0")
+    _ = buffer.split(0, 0)   # start of line: the text moves down a row
+    assert_equal(_text(buffer), "|a|bc||def")
+    assert_equal(_marked(buffer), "1")
 
 
 def test_joining_lines_keeps_the_mark_with_the_surviving_text() raises:
-    var b = TextBuffer("one\ntwo\n\nfour")
-    b.set_mark(1, True)
+    var buffer = TextBuffer("one\ntwo\n\nfour")
+    buffer.set_mark(1, True)
     # Backspace at the start of "two" joins it onto "one".
-    _ = b.delete_before(1, 0)
-    assert_equal(_text(b), "onetwo||four")
-    assert_equal(_marked(b), "0")
+    _ = buffer.delete_before(1, 0)
+    assert_equal(_text(buffer), "onetwo||four")
+    assert_equal(_marked(buffer), "0")
     # A bookmarked empty line deleted from above takes its mark with it.
     var c = TextBuffer("x\n\ny")
     c.set_mark(1, True)

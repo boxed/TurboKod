@@ -327,21 +327,21 @@ def test_centered() raises:
 
 
 def test_text_buffer_split_and_join() raises:
-    var b = TextBuffer(String("ab\ncd"))
-    assert_equal(b.line_count(), 2)
-    assert_equal(b.line(0), String("ab"))
-    assert_equal(b.line(1), String("cd"))
-    var p = b.split(0, 1)                 # "ab" → "a" / "b"
+    var buffer = TextBuffer(String("ab\ncd"))
+    assert_equal(buffer.line_count(), 2)
+    assert_equal(buffer.line(0), String("ab"))
+    assert_equal(buffer.line(1), String("cd"))
+    var p = buffer.split(0, 1)                 # "ab" → "a" / "b"
     assert_equal(p[0], 1); assert_equal(p[1], 0)
-    assert_equal(b.line_count(), 3)
-    assert_equal(b.line(0), String("a"))
-    assert_equal(b.line(1), String("b"))
-    assert_equal(b.line(2), String("cd"))
+    assert_equal(buffer.line_count(), 3)
+    assert_equal(buffer.line(0), String("a"))
+    assert_equal(buffer.line(1), String("b"))
+    assert_equal(buffer.line(2), String("cd"))
     # Backspace at start of line 1 joins it onto line 0.
-    var q = b.delete_before(1, 0)
+    var q = buffer.delete_before(1, 0)
     assert_equal(q[0], 0); assert_equal(q[1], 1)
-    assert_equal(b.line_count(), 2)
-    assert_equal(b.line(0), String("ab"))
+    assert_equal(buffer.line_count(), 2)
+    assert_equal(buffer.line(0), String("ab"))
 
 
 def test_basename() raises:
@@ -407,11 +407,11 @@ def test_text_buffer_strips_crlf_on_split() raises:
     paint (stray ``\\r`` resets the cursor to column 0 mid-row) and
     confuse cursor / selection math.
     """
-    var b = TextBuffer(String("ab\r\ncd\r\n"))
-    assert_equal(b.line_count(), 3)
-    assert_equal(b.line(0), String("ab"))
-    assert_equal(b.line(1), String("cd"))
-    assert_equal(b.line(2), String(""))
+    var buffer = TextBuffer(String("ab\r\ncd\r\n"))
+    assert_equal(buffer.line_count(), 3)
+    assert_equal(buffer.line(0), String("ab"))
+    assert_equal(buffer.line(1), String("cd"))
+    assert_equal(buffer.line(2), String(""))
     # A trailing CR with no following LF also gets stripped.
     var b2 = TextBuffer(String("only\r"))
     assert_equal(b2.line_count(), 1)
