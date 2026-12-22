@@ -287,20 +287,20 @@ def test_rect_helpers() raises:
 
 
 def test_attr() raises:
-    var a = Attr(WHITE, BLUE)
-    var b = a.with_fg(YELLOW)
-    assert_true(a.fg == WHITE)
+    var attr = Attr(WHITE, BLUE)
+    var b = attr.with_fg(YELLOW)
+    assert_true(attr.fg == WHITE)
     assert_true(b.fg == YELLOW)
     assert_true(b.bg == BLUE)
-    assert_false(a == b)
+    assert_false(attr == b)
 
 
 def test_attr_to_sgr_plain_underline() raises:
     """Default underline emits SGR ``;4`` (no colon, no separate
     color) — same as the pre-extension shape so non-curly callers
     don't accidentally trigger 4:3 parsing in older terminals."""
-    var a = Attr(WHITE, BLUE, STYLE_UNDERLINE)
-    var s = attr_to_sgr(a)
+    var attr = Attr(WHITE, BLUE, STYLE_UNDERLINE)
+    var s = attr_to_sgr(attr)
     assert_true(String(";4;") in s)
     assert_false(String(";4:3") in s)
     assert_false(String(";58;") in s)
@@ -309,9 +309,9 @@ def test_attr_to_sgr_plain_underline() raises:
 def test_attr_to_sgr_curly_colored_underline() raises:
     """Curly bit + explicit underline color emits ``;4:3`` and a
     ``;58;5;<color>`` parameter — the VS-Code-squiggle SGR."""
-    var a = Attr(WHITE, BLUE, STYLE_UNDERLINE | STYLE_UNDERLINE_CURLY) \
+    var attr = Attr(WHITE, BLUE, STYLE_UNDERLINE | STYLE_UNDERLINE_CURLY) \
         .with_underline_color(Int16(LIGHT_RED))
-    var s = attr_to_sgr(a)
+    var s = attr_to_sgr(attr)
     assert_true(String(";4:3") in s)
     assert_true(
         ((String(";58;5;") + String(Int(LIGHT_RED))) in s)
@@ -1889,8 +1889,8 @@ def test_attr_to_sgr_rgb_emits_truecolor_channels() raises:
     palette — so truecolor terminals get the exact color, not the 256
     approximation."""
     var d = theme_by_name(String("Turbo C++ 3.0"))
-    var a = Attr().with_fg_rgb(0x123456).with_bg_rgb(0xAB12FF)
-    var sgr = attr_to_sgr_rgb(a, d.palette)
+    var attr = Attr().with_fg_rgb(0x123456).with_bg_rgb(0xAB12FF)
+    var sgr = attr_to_sgr_rgb(attr, d.palette)
     assert_true(String("38;2;18;52;86") in sgr)    # 0x12,0x34,0x56
     assert_true(String("48;2;171;18;255") in sgr)  # 0xAB,0x12,0xFF
 
@@ -1915,8 +1915,8 @@ def test_attr_to_sgr_indexed_folds_truecolor_channels() raises:
     """A cell carrying its own truecolor RGB (a pty cell) folds that RGB to
     nearest-256 in the indexed path rather than reading the palette index."""
     var d = theme_by_name(String("Turbo C++ 3.0"))
-    var a = Attr().with_fg_rgb(0x0021AA)
-    var sgr = attr_to_sgr_indexed(a, d.palette)
+    var attr = Attr().with_fg_rgb(0x0021AA)
+    var sgr = attr_to_sgr_indexed(attr, d.palette)
     assert_true(String(";38;5;19") in sgr)  # 0x0021AA -> cube 19
 
 

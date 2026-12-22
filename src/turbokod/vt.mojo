@@ -127,28 +127,28 @@ def _cube_level(n: Int) -> UInt32:
     return UInt32(0) if n == 0 else UInt32(55 + 40 * n)
 
 
-def _with_fg(a: Attr, color: UInt32) -> Attr:
+def _with_fg(attr: Attr, color: UInt32) -> Attr:
     var tag = color >> 24
     var value = color & 0xFFFFFF
     if tag == 1:
         if value < 16:
-            return a.with_fg(UInt8(value))
-        return a.with_fg_rgb(xterm_256_rgb(Int(value)))
+            return attr.with_fg(UInt8(value))
+        return attr.with_fg_rgb(xterm_256_rgb(Int(value)))
     if tag == 2:
-        return a.with_fg_rgb(value)
-    return a
+        return attr.with_fg_rgb(value)
+    return attr
 
 
-def _with_bg(a: Attr, color: UInt32) -> Attr:
+def _with_bg(attr: Attr, color: UInt32) -> Attr:
     var tag = color >> 24
     var value = color & 0xFFFFFF
     if tag == 1:
         if value < 16:
-            return a.with_bg(UInt8(value))
-        return a.with_bg_rgb(xterm_256_rgb(Int(value)))
+            return attr.with_bg(UInt8(value))
+        return attr.with_bg_rgb(xterm_256_rgb(Int(value)))
     if tag == 2:
-        return a.with_bg_rgb(value)
-    return a
+        return attr.with_bg_rgb(value)
+    return attr
 
 
 def _attr_from(fg: UInt32, bg: UInt32, flags: UInt32, ul: UInt32) -> Attr:

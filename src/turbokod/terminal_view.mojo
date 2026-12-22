@@ -624,21 +624,21 @@ def _is_word_glyph(glyph: String) -> Bool:
     return False
 
 
-def _invert_attr(a: Attr) -> Attr:
+def _invert_attr(attr: Attr) -> Attr:
     """Swap fg/bg for selection / cursor overlay. We don't toggle
     ``STYLE_REVERSE`` because the underlying cell may already have it
     set (vim's status line) — swapping fg/bg lands at the same visual
     either way and saves the parity branch."""
-    var r = Attr(a.bg, a.fg, a.style)
-    r.underline_color = a.underline_color
+    var r = Attr(attr.bg, attr.fg, attr.style)
+    r.underline_color = attr.underline_color
     # Swap truecolor channels too: a selected/cursored truecolor cell
     # must invert its real RGB, not just the folded index.
-    r.fg_rgb = a.bg_rgb
-    r.bg_rgb = a.fg_rgb
+    r.fg_rgb = attr.bg_rgb
+    r.bg_rgb = attr.fg_rgb
     var mode = UInt8(0)
-    if (a.color_mode & BG_TRUECOLOR) != 0:
+    if (attr.color_mode & BG_TRUECOLOR) != 0:
         mode = mode | FG_TRUECOLOR
-    if (a.color_mode & FG_TRUECOLOR) != 0:
+    if (attr.color_mode & FG_TRUECOLOR) != 0:
         mode = mode | BG_TRUECOLOR
     r.color_mode = mode
     return r
