@@ -96,8 +96,8 @@ final class Vt {
         let cols = Int(out[1]), rows = Int(out[2])
         var cells: [Cell] = []
         cells.reserveCapacity(cols * rows)
-        for i in 0..<(cols * rows) {
-            let w = words + i * 6
+        for cellIndex in 0..<(cols * rows) {
+            let w = words + cellIndex * 6
             var s = ""
             if w[1] > 0, let text {
                 s = String(decoding: UnsafeBufferPointer(start: text + Int(w[0]), count: Int(w[1])),

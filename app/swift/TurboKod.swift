@@ -404,8 +404,8 @@ func bitmapStrikePPEM(_ font: NSFont) -> Int {
         let d = [UInt8](cfData as Data)
         guard d.count >= 8 else { continue }
         let numSizes = Int(d[4]) << 24 | Int(d[5]) << 16 | Int(d[6]) << 8 | Int(d[7])
-        for i in 0..<numSizes {
-            let rec = 8 + i * 48
+        for sizeIndex in 0..<numSizes {
+            let rec = 8 + sizeIndex * 48
             guard rec + 48 <= d.count else { break }
             let ppem = Int(d[rec + 45])   // ppemY
             if ppem > 0 { strikes.append(ppem) }
@@ -415,8 +415,8 @@ func bitmapStrikePPEM(_ font: NSFont) -> Int {
         let d = [UInt8](cfData as Data)
         if d.count >= 8 {
             let numStrikes = Int(d[4]) << 24 | Int(d[5]) << 16 | Int(d[6]) << 8 | Int(d[7])
-            for i in 0..<numStrikes {
-                let op = 8 + i * 4
+            for strikeIndex in 0..<numStrikes {
+                let op = 8 + strikeIndex * 4
                 guard op + 4 <= d.count else { break }
                 let off = Int(d[op]) << 24 | Int(d[op + 1]) << 16
                         | Int(d[op + 2]) << 8 | Int(d[op + 3])
@@ -523,12 +523,12 @@ func buildPalette() -> [UInt32] {
     ]
     let cube: [UInt32] = [0, 95, 135, 175, 215, 255]
     var p = [UInt32](repeating: 0, count: 256)
-    for i in 0..<16 { p[i] = base16[i] }
-    var i = 16
+    for slot in 0..<16 { p[slot] = base16[slot] }
+    var slot = 16
     for r in 0..<6 { for g in 0..<6 { for b in 0..<6 {
-        p[i] = (cube[r] << 16) | (cube[g] << 8) | cube[b]; i += 1
+        p[slot] = (cube[r] << 16) | (cube[g] << 8) | cube[b]; slot += 1
     }}}
-    for k in 0..<24 { let v = UInt32(8 + 10 * k); p[232 + k] = (v << 16) | (v << 8) | v }
+    for step in 0..<24 { let v = UInt32(8 + 10 * step); p[232 + step] = (v << 16) | (v << 8) | v }
     return p
 }
 
@@ -904,17 +904,17 @@ final class CellView: NSView {
         while subGrids.count < count { subGrids.append(SubGridFrame()) }
         subGridCount = count
         var h: UInt64 = UInt64(count)
-        for k in 0..<count {
-            let g = subGrids[k]
+        for gridIndex in 0..<count {
+            let g = subGrids[gridIndex]
             g.n = 0
             let ok = g.info.withUnsafeMutableBufferPointer { b in
-                tk_desktop_sub_grid_info(handle, surf, Int64(k), Int64(Int(bitPattern: b.baseAddress)))
+                tk_desktop_sub_grid_info(handle, surf, Int64(gridIndex), Int64(Int(bitPattern: b.baseAddress)))
             }
             guard ok == 1 else { continue }
             let cells = Int(g.info[5]) * Int(g.info[6])
             guard cells > 0 else { continue }
             Self.growCells(&g.buf, &g.cells, cells)
-            g.n = Int(tk_desktop_sub_grid_layout(handle, surf, Int64(k),
+            g.n = Int(tk_desktop_sub_grid_layout(handle, surf, Int64(gridIndex),
                 Int64(Int(bitPattern: g.buf)), Int64(cells)))
             h = (h &* 0x100000001b3) ^ g.info.withUnsafeBytes { fingerprint($0) }
                 ^ fingerprint(UnsafeRawBufferPointer(
@@ -1226,34 +1226,34 @@ final class CellView: NSView {
     private func statusRuns(_ p: UnsafeMutablePointer<UInt32>, _ start: Int, _ c: Int,
                             skip: [Range<Int>]) -> (runs: [StatusRun], barFg: UInt32, barBg: UInt32) {
         var bgCount: [UInt32: Int] = [:], fgCount: [UInt32: Int] = [:]
-        for i in start..<(start + c) {
-            let (fg, bg, _) = cellColors(p, i)
+        for cell in start..<(start + c) {
+            let (fg, bg, _) = cellColors(p, cell)
             bgCount[bg, default: 0] += 1
-            if p[i * CELL_WORDS] & 0x1FFFFF > 0x20 { fgCount[fg, default: 0] += 1 }
+            if p[cell * CELL_WORDS] & 0x1FFFFF > 0x20 { fgCount[fg, default: 0] += 1 }
         }
         let barBg = bgCount.max { $0.value < $1.value }?.key ?? 0
         let barFg = fgCount.max { $0.value < $1.value }?.key ?? 0
-        let skipped = { (i: Int) in skip.contains { $0.contains(i) } }
+        let skipped = { (col: Int) in skip.contains { $0.contains(col) } }
         var runs: [StatusRun] = []
-        var i = 0
-        while i < c {
-            if skipped(i) { i += 1; continue }
-            let (fg, bg, _) = cellColors(p, start + i)
-            var j = i
+        var runStart = 0
+        while runStart < c {
+            if skipped(runStart) { runStart += 1; continue }
+            let (fg, bg, _) = cellColors(p, start + runStart)
+            var runEnd = runStart
             var text = ""
-            while j < c && !skipped(j) {
-                let (f2, b2, _) = cellColors(p, start + j)
+            while runEnd < c && !skipped(runEnd) {
+                let (f2, b2, _) = cellColors(p, start + runEnd)
                 if f2 != fg || b2 != bg { break }
-                let cp = p[(start + j) * CELL_WORDS] & 0x1FFFFF
+                let cp = p[(start + runEnd) * CELL_WORDS] & 0x1FFFFF
                 text.unicodeScalars.append(Unicode.Scalar(cp > 0 ? cp : 0x20) ?? " ")
-                j += 1
+                runEnd += 1
             }
             let trimmed = text.trimmingCharacters(in: .whitespaces)
             if !trimmed.isEmpty {
-                runs.append(StatusRun(cols: i..<j, text: trimmed, lead: text.prefix { $0 == " " }.count,
+                runs.append(StatusRun(cols: runStart..<runEnd, text: trimmed, lead: text.prefix { $0 == " " }.count,
                                       fg: fg, bg: bg))
             }
-            i = j
+            runStart = runEnd
         }
         return (runs, barFg, barBg)
     }
@@ -1261,8 +1261,8 @@ final class CellView: NSView {
     /// The text of the status row's cells in `cols`, trimmed.
     private func statusText(_ p: UnsafeMutablePointer<UInt32>, _ start: Int, _ cols: Range<Int>) -> String {
         var text = ""
-        for j in cols {
-            let cp = p[(start + j) * CELL_WORDS] & 0x1FFFFF
+        for col in cols {
+            let cp = p[(start + col) * CELL_WORDS] & 0x1FFFFF
             text.unicodeScalars.append(Unicode.Scalar(cp > 0 ? cp : 0x20) ?? " ")
         }
         return text.trimmingCharacters(in: .whitespaces)
@@ -1442,21 +1442,21 @@ final class CellView: NSView {
                            only: ((Int) -> Bool)? = nil) {
         // Backgrounds, one fill per run of equal color along a row.
         let base = palette[0]
-        var i = 0
-        while i < n {
-            if let only = only, !only(i) { i += 1; continue }
-            let bg = cellColors(p, i).bg
-            let rowEnd = (i / c + 1) * c
-            var j = i + 1
-            while j < min(n, rowEnd) && cellColors(p, j).bg == bg
-                && (only.map { $0(j) } ?? true) { j += 1 }
+        var runStart = 0
+        while runStart < n {
+            if let only = only, !only(runStart) { runStart += 1; continue }
+            let bg = cellColors(p, runStart).bg
+            let rowEnd = (runStart / c + 1) * c
+            var runEnd = runStart + 1
+            while runEnd < min(n, rowEnd) && cellColors(p, runEnd).bg == bg
+                && (only.map { $0(runEnd) } ?? true) { runEnd += 1 }
             if !overBase || bg != base {
                 ctx.setFillColor(cgcolor(bg))
-                ctx.fill(CGRect(x: originX + CGFloat(i % c) * CELL_W,
-                                y: originY + CGFloat(i / c) * CELL_H,
-                                width: CGFloat(j - i) * CELL_W, height: CELL_H))
+                ctx.fill(CGRect(x: originX + CGFloat(runStart % c) * CELL_W,
+                                y: originY + CGFloat(runStart / c) * CELL_H,
+                                width: CGFloat(runEnd - runStart) * CELL_W, height: CELL_H))
             }
-            i = j
+            runStart = runEnd
         }
         let scale = window?.backingScaleFactor ?? 1
         let aa = face.map { !$0.crisp(backingScale: scale) }
@@ -1474,16 +1474,16 @@ final class CellView: NSView {
         ctx.scaleBy(x: 1, y: -1)
         var crispBlit = false
         ctx.interpolationQuality = .default
-        for i in 0..<n {
-            if let only = only, !only(i) { continue }
+        for cell in 0..<n {
+            if let only = only, !only(cell) { continue }
             // Word 0 is the codepoint, with the core's cell width (0 / 1 / 2)
             // in bits 24..25 — we never recompute it from the codepoint.
-            let w0 = p[i * CELL_WORDS]
+            let w0 = p[cell * CELL_WORDS]
             let cp = w0 & 0x1FFFFF
             let wide = ((w0 >> 24) & 0x3) == 2
-            let (fg, _, style) = cellColors(p, i)
-            let x = originX + CGFloat(i % c) * CELL_W
-            let y = originY + CGFloat(i / c) * CELL_H
+            let (fg, _, style) = cellColors(p, cell)
+            let x = originX + CGFloat(cell % c) * CELL_W
+            let y = originY + CGFloat(cell / c) * CELL_H
             if cp != 0x20 && cp != 0 {
                 let slot = Int((w0 >> 21) & 0x7)
                 let key = UInt64(cp) | UInt64(slot) << 21 | (wide ? 1 << 24 : 0) | UInt64(fg) << 32
@@ -1507,7 +1507,7 @@ final class CellView: NSView {
                 }
             }
             if style & STYLE_UNDERLINE != 0 {
-                let uw = p[i * CELL_WORDS + 2]
+                let uw = p[cell * CELL_WORDS + 2]
                 let uc = uw == 0xFFFFFFFF ? fg : palette[Int(uw & 0xFF)]
                 ctx.setFillColor(cgcolor(uc))
                 ctx.fill(CGRect(x: x, y: -(y + CELL_H - 1), width: CELL_W, height: 1))
@@ -1720,8 +1720,8 @@ final class CellView: NSView {
     /// it (a popup or a menu clears a cell's `sub` tag).
     private func drawSubGrids(_ ctx: CGContext, mainN: Int, mainCols: Int) {
         guard subGridCount > 0, mainCols > 0 else { return }
-        for k in 0..<subGridCount {
-            let sg = subGrids[k]
+        for gridIndex in 0..<subGridCount {
+            let sg = subGrids[gridIndex]
             guard sg.n > 0 else { continue }
             let info = sg.info
             let slot = Int(info[0])
@@ -1738,12 +1738,12 @@ final class CellView: NSView {
                 drawCells(ctx, subBuf, n, cols, originX: rect.minX, originY: rect.minY,
                           face: g.face, cacheKey: g.key)
             }
-            let tag = UInt32(k + 1)
+            let tag = UInt32(gridIndex + 1)
             let p = buf
-            drawCells(ctx, buf, mainN, mainCols, originX: 0, originY: 0, only: { i in
-                let col = i % mainCols, row = i / mainCols
+            drawCells(ctx, buf, mainN, mainCols, originX: 0, originY: 0, only: { cell in
+                let col = cell % mainCols, row = cell / mainCols
                 return col >= rx && col < rx + rw && row >= ry && row < ry + rh
-                    && ((p[i * CELL_WORDS] >> 26) & 0x3F) != tag
+                    && ((p[cell * CELL_WORDS] >> 26) & 0x3F) != tag
             })
             ctx.restoreGState()
         }
@@ -5268,13 +5268,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         let dir = NSHomeDirectory() + "/.turbokod"
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         var lines: [String] = []
-        for i in 0..<views.count {
-            guard let p = views[i].project else { continue }
-            let f = windows[i].frame
+        for (view, window) in zip(views, windows) {
+            guard let p = view.project else { continue }
+            let f = window.frame
             // A sixth column marks a task window stepped out of the way.
             lines.append("\(p)\t\(Int(f.origin.x))\t\(Int(f.origin.y))"
                        + "\t\(Int(f.size.width))\t\(Int(f.size.height))"
-                       + (isHiddenTask(views[i]) ? "\thidden" : ""))
+                       + (isHiddenTask(view) ? "\thidden" : ""))
         }
         let text = lines.isEmpty ? "" : lines.joined(separator: "\n") + "\n"
         try? text.write(toFile: sessionPath(), atomically: true, encoding: .utf8)
@@ -6648,16 +6648,16 @@ extension AppController {
             live.removeSubrange(keep...)
             changed = true
         }
-        for (i, entry) in stack.enumerated() {
+        for (level, entry) in stack.enumerated() {
             guard let name = entry["name"] as? String,
                   let tree = entry["tree"] as? [String: Any] else { break }
-            if i < live.count {
-                if live[i].update(tree) { changed = true }
+            if level < live.count {
+                if live[level].update(tree) { changed = true }
                 continue
             }
             let dc: DeclarativeSurface = look == "platinum"
-                ? PlatinumDialog(name: name, view: v, asWindow: asWindow && i == 0)
-                : DeclarativeController(name: name, view: v, asWindow: asWindow && i == 0)
+                ? PlatinumDialog(name: name, view: v, asWindow: asWindow && level == 0)
+                : DeclarativeController(name: name, view: v, asWindow: asWindow && level == 0)
             dc.onAction = { [weak self, weak v] code in
                 guard let self = self, let v = v, v.handle != 0 else { return }
                 self.handleHostAction(code, sourceHandle: v.handle, view: v)
@@ -6677,12 +6677,12 @@ extension AppController {
                     }
                 }
             }
-            if asWindow && i == 0 {
+            if asWindow && level == 0 {
                 _ = dc.update(tree)
                 dc.show()
             } else {
                 // A dialog opened by another goes on top of that one's sheet.
-                guard let win = i == 0 ? v.window : live[i - 1].window,
+                guard let win = level == 0 ? v.window : live[level - 1].window,
                       win.isVisible, win.attachedSheet == nil else { break }
                 _ = dc.update(tree)
                 dc.present(in: win)
@@ -6759,12 +6759,12 @@ extension AppController {
         guard !labels.isEmpty else { return }
         let def = min(max(d["default"] as? Int ?? 0, 0), labels.count - 1)
         let destructive = d["destructive"] as? Int ?? -1
-        let buttons: [[String: Any]] = labels.enumerated().map { i, l in
+        let buttons: [[String: Any]] = labels.enumerated().map { labelIndex, l in
             var f = UIFlag.HOTKEY
-            if i == def { f |= UIFlag.DEFAULT }
+            if labelIndex == def { f |= UIFlag.DEFAULT }
             if l == "Cancel" { f |= UIFlag.CANCEL }
-            if i == destructive { f |= UIFlag.DESTRUCTIVE }
-            return ["k": "button", "key": "\(i)", "text": l, "f": f]
+            if labelIndex == destructive { f |= UIFlag.DESTRUCTIVE }
+            return ["k": "button", "key": "\(labelIndex)", "text": l, "f": f]
         }
         let tree = Platinum.alertTree(icon: destructive >= 0 ? "caution" : "note",
                                       message: d["message"] as? String ?? "", buttons: buttons,
@@ -6820,9 +6820,9 @@ extension AppController {
         let actions = d["actions"] as? [String] ?? []
         var buttons: [[String: Any]] = [["k": "button", "key": "-1", "text": actions.isEmpty ? "OK" : "Dismiss",
                                          "f": actions.isEmpty ? UIFlag.DEFAULT : UIFlag.CANCEL]]
-        for (i, a) in actions.enumerated() {
-            buttons.append(["k": "button", "key": "\(i)", "text": a,
-                            "f": i == actions.count - 1 ? UIFlag.DEFAULT : 0])
+        for (actionIndex, a) in actions.enumerated() {
+            buttons.append(["k": "button", "key": "\(actionIndex)", "text": a,
+                            "f": actionIndex == actions.count - 1 ? UIFlag.DEFAULT : 0])
         }
         let tree = Platinum.alertTree(icon: "note", message: d["message"] as? String ?? "",
                                       buttons: buttons, cancelKey: "-1")
@@ -6845,15 +6845,15 @@ extension AppController {
         // Return: add the default, then the rest from the right, so the row
         // reads in the core's left-to-right order with the default rightmost.
         var order = [def]
-        for i in stride(from: labels.count - 1, through: 0, by: -1) where i != def {
-            order.append(i)
+        for labelIndex in stride(from: labels.count - 1, through: 0, by: -1) where labelIndex != def {
+            order.append(labelIndex)
         }
-        for (pos, i) in order.enumerated() {
-            let b = alert.addButton(withTitle: labels[i])
-            if i == destructive { b.hasDestructiveAction = true }
-            if labels[i] == "Cancel" {
+        for (pos, labelIndex) in order.enumerated() {
+            let b = alert.addButton(withTitle: labels[labelIndex])
+            if labelIndex == destructive { b.hasDestructiveAction = true }
+            if labels[labelIndex] == "Cancel" {
                 b.keyEquivalent = "\u{1b}"
-            } else if pos > 0, let c = labels[i].lowercased().first {
+            } else if pos > 0, let c = labels[labelIndex].lowercased().first {
                 // The in-grid dialog answers to each label's first letter;
                 // natively that's the ⌘-letter convention (⌘D, Don't Save).
                 b.keyEquivalent = String(c)
@@ -7154,7 +7154,7 @@ final class TabStripView: NSView {
     }
 
     private func index(at p: NSPoint) -> Int {
-        for i in tabs.indices where tabRect(i).contains(p) { return i }
+        for tabIndex in tabs.indices where tabRect(tabIndex).contains(p) { return tabIndex }
         return -1
     }
 
@@ -7170,9 +7170,9 @@ final class TabStripView: NSView {
         NSRect(x: 0, y: bounds.height - 1, width: bounds.width, height: 1).fill()
         layoutTabs()
         NSGraphicsContext.current?.cgContext.translateBy(x: -scroll.x, y: 0)
-        for i in tabs.indices {
-            let r = tabRect(i)
-            let selected = i == focused
+        for tabIndex in tabs.indices {
+            let r = tabRect(tabIndex)
+            let selected = tabIndex == focused
             if selected {
                 let path = NSBezierPath(roundedRect: r, xRadius: 6, yRadius: 6)
                 NSGraphicsContext.saveGraphicsState()
@@ -7188,12 +7188,12 @@ final class TabStripView: NSView {
                 path.lineWidth = 0.5
                 path.stroke()
             } else {
-                if i == hover {
+                if tabIndex == hover {
                     NSColor.labelColor.withAlphaComponent(0.08).setFill()
                     NSBezierPath(roundedRect: r, xRadius: 6, yRadius: 6).fill()
                 }
                 // Hairline divider, skipped next to the selected tab.
-                if i + 1 < tabs.count && i + 1 != focused && i + 1 != hover && i != hover {
+                if tabIndex + 1 < tabs.count && tabIndex + 1 != focused && tabIndex + 1 != hover && tabIndex != hover {
                     NSColor.separatorColor.setFill()
                     NSRect(x: r.maxX - 0.5, y: r.minY + 6, width: 1, height: r.height - 12).fill()
                 }
@@ -7205,9 +7205,9 @@ final class TabStripView: NSView {
             ]
             let left = Self.pad + Self.closeSlot - 4
             let textH = font.ascender - font.descender + font.leading
-            (tabs[i].title as NSString).draw(at: NSPoint(x: r.minX + left, y: r.midY - textH / 2),
+            (tabs[tabIndex].title as NSString).draw(at: NSPoint(x: r.minX + left, y: r.midY - textH / 2),
                                     withAttributes: attrs)
-            drawCloseOrDot(i, selected: selected)
+            drawCloseOrDot(tabIndex, selected: selected)
         }
     }
 
@@ -7699,27 +7699,27 @@ final class LookCard: NSView {
     private func codeLines(_ r: NSRect, colors: [NSColor], step: CGFloat, height: CGFloat) {
         let widths: [CGFloat] = [0.55, 0.7, 0.4, 0.8, 0.3, 0.65, 0.5, 0.75, 0.45, 0.6]
         var y = r.minY + 8
-        var i = 0
+        var lineIndex = 0
         while y + height < r.maxY - 4 {
-            let indent: CGFloat = (i % 4 == 1 || i % 4 == 2) ? 14 : 0
-            fill(colors[i % colors.count],
-                 NSRect(x: r.minX + 10 + indent, y: y, width: (r.width - 30) * widths[i % widths.count], height: height),
+            let indent: CGFloat = (lineIndex % 4 == 1 || lineIndex % 4 == 2) ? 14 : 0
+            fill(colors[lineIndex % colors.count],
+                 NSRect(x: r.minX + 10 + indent, y: y, width: (r.width - 30) * widths[lineIndex % widths.count], height: height),
                  radius: height / 2)
             y += step
-            i += 1
+            lineIndex += 1
         }
     }
 
     private func drawModern(_ r: NSRect) {
         fill(NSColor(white: 0.93, alpha: 1), r)
         // Title bar + traffic lights, tab strip, editor, sheet.
-        for (k, c) in [NSColor.systemRed, .systemYellow, .systemGreen].enumerated() {
-            fill(c, NSRect(x: r.minX + 8 + CGFloat(k) * 11, y: r.minY + 7, width: 7, height: 7), radius: 3.5)
+        for (lightIndex, c) in [NSColor.systemRed, .systemYellow, .systemGreen].enumerated() {
+            fill(c, NSRect(x: r.minX + 8 + CGFloat(lightIndex) * 11, y: r.minY + 7, width: 7, height: 7), radius: 3.5)
         }
         let tabs = NSRect(x: r.minX, y: r.minY + 20, width: r.width, height: 16)
-        for k in 0..<3 {
-            let tr = NSRect(x: tabs.minX + 6 + CGFloat(k) * 54, y: tabs.minY + 2, width: 50, height: 12)
-            fill(k == 0 ? .white : NSColor(white: 0.87, alpha: 1), tr, radius: 3)
+        for tabIndex in 0..<3 {
+            let tr = NSRect(x: tabs.minX + 6 + CGFloat(tabIndex) * 54, y: tabs.minY + 2, width: 50, height: 12)
+            fill(tabIndex == 0 ? .white : NSColor(white: 0.87, alpha: 1), tr, radius: 3)
         }
         let editor = NSRect(x: r.minX, y: tabs.maxY, width: r.width, height: r.maxY - tabs.maxY)
         fill(.white, editor)
@@ -7736,9 +7736,9 @@ final class LookCard: NSView {
         fill(NSColor(white: 0.97, alpha: 1), sheet, radius: 6)
         NSGraphicsContext.restoreGraphicsState()
         fill(.white, NSRect(x: sheet.minX + 8, y: sheet.minY + 10, width: sheet.width - 16, height: 12), radius: 4)
-        for k in 0..<3 {
-            fill(k == 0 ? NSColor.controlAccentColor.withAlphaComponent(0.25) : NSColor(white: 0.9, alpha: 1),
-                 NSRect(x: sheet.minX + 8, y: sheet.minY + 28 + CGFloat(k) * 12, width: sheet.width - 16, height: 10),
+        for rowIndex in 0..<3 {
+            fill(rowIndex == 0 ? NSColor.controlAccentColor.withAlphaComponent(0.25) : NSColor(white: 0.9, alpha: 1),
+                 NSRect(x: sheet.minX + 8, y: sheet.minY + 28 + CGFloat(rowIndex) * 12, width: sheet.width - 16, height: 10),
                  radius: 3)
         }
     }
@@ -7767,9 +7767,9 @@ final class LookCard: NSView {
         let content = NSRect(x: win.minX + 5, y: win.minY + 18, width: win.width - 10, height: win.height - 23)
         let tabH: CGFloat = 13
         P.fill(NSRect(x: content.minX, y: content.minY + tabH - 1, width: content.width, height: 1), P.dark)
-        for (k, w) in [CGFloat(48), 56, 40].enumerated().reversed() {
-            let x = content.minX + 4 + [0, 47, 102][k]
-            let sel = k == 0
+        for (tabIndex, w) in [CGFloat(48), 56, 40].enumerated().reversed() {
+            let x = content.minX + 4 + [0, 47, 102][tabIndex]
+            let sel = tabIndex == 0
             NSGraphicsContext.saveGraphicsState()
             NSBezierPath(rect: NSRect(x: x, y: content.minY, width: w, height: tabH)).addClip()
             P.fill(NSRect(x: x, y: content.minY + (sel ? 0 : 2), width: w, height: tabH), P.dark)
@@ -7816,8 +7816,8 @@ final class LookCard: NSView {
         let yellow = NSColor(srgbRed: 1, green: 1, blue: 0.33, alpha: 1)
         fill(blue, r)
         fill(gray, NSRect(x: r.minX, y: r.minY, width: r.width, height: 12))
-        for k in 0..<5 {
-            fill(.black, NSRect(x: r.minX + 10 + CGFloat(k) * 34, y: r.minY + 4, width: 22, height: 4))
+        for menuIndex in 0..<5 {
+            fill(.black, NSRect(x: r.minX + 10 + CGFloat(menuIndex) * 34, y: r.minY + 4, width: 22, height: 4))
         }
         // Editor window: double-line frame, code in VGA colors.
         let win = NSRect(x: r.minX + 6, y: r.minY + 18, width: r.width - 12, height: r.height - 36)
@@ -8078,7 +8078,7 @@ class GitViewBase: NSObject {
     static func tree(_ files: [[String: Any]]) -> [(depth: Int, name: String, file: Int?)] {
         var out: [(depth: Int, name: String, file: Int?)] = []
         var open: [String] = []
-        for (i, f) in files.enumerated() {
+        for (fileIndex, f) in files.enumerated() {
             let parts = (f["path"] as? String ?? "").split(separator: "/").map(String.init)
             let dirs = Array(parts.dropLast())
             var common = 0
@@ -8088,7 +8088,7 @@ class GitViewBase: NSObject {
                 out.append((open.count, d + "/", nil))
                 open.append(d)
             }
-            out.append((dirs.count, parts.last ?? "", i))
+            out.append((dirs.count, parts.last ?? "", fileIndex))
         }
         return out
     }
@@ -8712,13 +8712,13 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
         }
         lastHints = shown
         for v in actionBar.arrangedSubviews { v.removeFromSuperview() }
-        for (i, h) in shown.enumerated() {
+        for (hintIndex, h) in shown.enumerated() {
             let keys = h[0] as? String ?? ""
             let label = h[1] as? String ?? ""
             let title = label.prefix(1).uppercased() + label.dropFirst()
             let b = NSButton(title: title, target: self, action: #selector(actionClicked(_:)))
             b.toolTip = keys
-            b.tag = keys == "ESC" ? -1 : i
+            b.tag = keys == "ESC" ? -1 : hintIndex
             if keys == "ESC" { b.keyEquivalent = "\u{1b}" }
             b.isEnabled = !busy || keys == "ESC"
             actionBar.addArrangedSubview(b)
@@ -9571,8 +9571,8 @@ final class DockPreview: NSView {
             }
         }
         regions.append(("Editor", r))
-        for (i, reg) in regions.enumerated() {
-            let editor = i == regions.count - 1
+        for (regionIndex, reg) in regions.enumerated() {
+            let editor = regionIndex == regions.count - 1
             let box = reg.1.insetBy(dx: 1, dy: 1)
             if platinum {
                 Platinum.fill(box, editor ? Platinum.light : Platinum.mid)
@@ -9641,12 +9641,12 @@ final class CodePreview: NSTextView {
             [("    return", kw), (" ", fg), ("f\"Hello, {name}!\"", str)],
         ]
         let out = NSMutableAttributedString()
-        for (i, line) in lines.enumerated() {
+        for (lineIndex, line) in lines.enumerated() {
             for (text, slot) in line {
                 out.append(NSAttributedString(string: text, attributes: [
                     .font: font, .foregroundColor: c(slot)]))
             }
-            if i + 1 < lines.count {
+            if lineIndex + 1 < lines.count {
                 out.append(NSAttributedString(string: "\n", attributes: [.font: font]))
             }
         }
@@ -9944,10 +9944,10 @@ final class MergeController: NSObject, NSTextViewDelegate {
         titleLabel.stringValue = "“\(name)” changed on disk"
         let cs = o["conflicts"] as? [[String: Any]] ?? []
         if cs.count != conflicts.count { conflicts = cs; buildCards() } else { conflicts = cs }
-        for (i, c) in conflicts.enumerated() where i < segments.count {
+        for (conflictIndex, c) in conflicts.enumerated() where conflictIndex < segments.count {
             let choice = c["choice"] as? Int ?? 0
-            segments[i].selectedSegment = choice == 0 ? -1 : choice - 1
-            editors[i].isHidden = choice != 4
+            segments[conflictIndex].selectedSegment = choice == 0 ? -1 : choice - 1
+            editors[conflictIndex].isHidden = choice != 4
         }
         return true
     }
@@ -9980,12 +9980,12 @@ final class MergeController: NSObject, NSTextViewDelegate {
     private func buildCards() {
         for v in cards.arrangedSubviews { cards.removeArrangedSubview(v); v.removeFromSuperview() }
         segments = []; editors = []; editViews = []
-        for (i, c) in conflicts.enumerated() {
-            let head = NSTextField(labelWithString: "Change \(i + 1) of \(conflicts.count)")
+        for (conflictIndex, c) in conflicts.enumerated() {
+            let head = NSTextField(labelWithString: "Change \(conflictIndex + 1) of \(conflicts.count)")
             head.font = .systemFont(ofSize: 12, weight: .semibold)
             let seg = NSSegmentedControl(labels: ["Keep Mine", "Use Disk", "Keep Both", "Edit…"],
                                          trackingMode: .selectOne, target: self, action: #selector(choiceChanged(_:)))
-            seg.tag = i
+            seg.tag = conflictIndex
             segments.append(seg)
             let sides = NSStackView(views: [
                 block("YOUR EDITS", c["ours"] as? [String] ?? [], tint: .systemBlue),
@@ -10022,7 +10022,7 @@ final class MergeController: NSObject, NSTextViewDelegate {
             for p in parts { p.widthAnchor.constraint(equalTo: card.widthAnchor).isActive = true }
             cards.addArrangedSubview(card)
             card.widthAnchor.constraint(equalTo: cards.widthAnchor, constant: -16).isActive = true
-            if i + 1 < conflicts.count {
+            if conflictIndex + 1 < conflicts.count {
                 let sep = NSBox()
                 sep.boxType = .separator
                 cards.addArrangedSubview(sep)
@@ -11137,12 +11137,12 @@ final class PlatinumTestDetail: NSView, TestDetailView {
             byLine[ln] = (url ? 3 : 2, l[4] as? Int ?? 0, l[3] as? String ?? "")
         }
         let lines = (d["text"] as? String ?? "").components(separatedBy: "\n")
-        for (k, line) in lines.enumerated() {
+        for (lineIndex, line) in lines.enumerated() {
             let chars = Array(line)
             var at = 0
             repeat {
                 let piece = String(chars[at..<min(chars.count, at + cols)])
-                let link = byLine[k]
+                let link = byLine[lineIndex]
                 rows.append(PlatinumRows.Row(runs: [(piece, link != nil ? Platinum.accent : .black)]))
                 targets.append(link)
                 at += cols
@@ -11323,9 +11323,9 @@ extension Platinum {
             // The arrow: 2, 4, 6 points wide (as wide as fits).
             let steps = min(3, Int(inner.width) / 2)
             let mid = r.midY - CGFloat(steps) / 2
-            for k in 0..<steps {
-                let width = CGFloat(isDown ? 2 * (steps - k) : 2 + 2 * k)
-                fill(NSRect(x: (r.midX - width / 2).rounded(.down), y: (mid + CGFloat(k)).rounded(.down),
+            for arrowRow in 0..<steps {
+                let width = CGFloat(isDown ? 2 * (steps - arrowRow) : 2 + 2 * arrowRow)
+                fill(NSRect(x: (r.midX - width / 2).rounded(.down), y: (mid + CGFloat(arrowRow)).rounded(.down),
                             width: width, height: 1), .black)
             }
         }
@@ -11350,8 +11350,8 @@ extension Platinum {
         bevel(th, sbThumbLight, sbThumbDark)
         if th.height >= 10 && th.width >= 4 {
             let g = (th.midY - 4).rounded(.down)
-            for k in 0..<4 {
-                let y = g + CGFloat(2 * k)
+            for ridge in 0..<4 {
+                let y = g + CGFloat(2 * ridge)
                 fill(NSRect(x: th.minX + 1, y: y, width: th.width - 2, height: 1), sbThumbLight)
                 fill(NSRect(x: th.minX + 1, y: y + 1, width: th.width - 2, height: 1), sbGrip)
             }
@@ -11385,8 +11385,8 @@ final class PlatinumSplitDivider: HostItemBase {
         // The grip: four ridges (shadow over light) across the bar.
         let n = 4, gap: CGFloat = 3
         let span = CGFloat(n - 1) * gap
-        for k in 0..<n {
-            let off = CGFloat(k) * gap - span / 2
+        for ridge in 0..<n {
+            let off = CGFloat(ridge) * gap - span / 2
             if side {
                 let y = (r.midY + off).rounded(.down)
                 Platinum.fill(NSRect(x: r.minX + 2, y: y, width: r.width - 4, height: 1), Platinum.shadow)
@@ -11698,22 +11698,22 @@ final class PlatinumPaneHeader: PaneHeaderBase {
         }
         Platinum.text(title, in: NSRect(x: titleX, y: 1, width: titleW + 1, height: b.height - 2),
                       color: focused ? .black : Platinum.disabled)
-        for (i, r) in buttons.enumerated() where r.maxX < zoomBox.minX - 6 {
-            let down = pressed == 10 + i
+        for (buttonIndex, r) in buttons.enumerated() where r.maxX < zoomBox.minX - 6 {
+            let down = pressed == 10 + buttonIndex
             PlatinumButtonArt.paint(PlatinumButtonArt.standard(w: Int(r.width), pressed: down, disabled: false),
                                     at: r.origin)
-            Platinum.text(commands[i].0, in: r, color: down ? .white : .black, center: true)
+            Platinum.text(commands[buttonIndex].0, in: r, color: down ? .white : .black, center: true)
         }
-        for (i, (k, r, _)) in boxes.enumerated() { Platinum.titleBox(r, k, pressed: pressed == i) }
+        for (boxIndex, (k, r, _)) in boxes.enumerated() { Platinum.titleBox(r, k, pressed: pressed == boxIndex) }
     }
 
     /// The control under `p`: its `pressed` index and rect.
     private func control(at p: NSPoint) -> (Int, NSRect)? {
-        for (i, (_, r, _)) in boxes.enumerated() where r.insetBy(dx: -2, dy: -2).contains(p) {
-            return (i, r.insetBy(dx: -2, dy: -2))
+        for (boxIndex, (_, r, _)) in boxes.enumerated() where r.insetBy(dx: -2, dy: -2).contains(p) {
+            return (boxIndex, r.insetBy(dx: -2, dy: -2))
         }
-        for (i, r) in buttonRects.enumerated() where r.maxX < zoomBox.minX - 6 && r.contains(p) {
-            return (10 + i, r)
+        for (buttonIndex, r) in buttonRects.enumerated() where r.maxX < zoomBox.minX - 6 && r.contains(p) {
+            return (10 + buttonIndex, r)
         }
         return nil
     }
@@ -12390,8 +12390,8 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
             let kinds = kids.map { $0["k"] as? String ?? "" }
             let taker = kinds.contains("spacer") ? nil
                 : kinds.lastIndex { ["table", "tabs", "list"].contains($0) }
-            for (i, v) in st.arrangedSubviews.enumerated()
-            where i != taker && ["table", "tabs", "list"].contains(kinds[i]) {
+            for (kidIndex, v) in st.arrangedSubviews.enumerated()
+            where kidIndex != taker && ["table", "tabs", "list"].contains(kinds[kidIndex]) {
                 let hold = v.heightAnchor.constraint(equalToConstant: v.fittingSize.height)
                 hold.priority = NSLayoutConstraint.Priority(490)
                 hold.isActive = true
@@ -12408,12 +12408,12 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
             out = st
         case "form", "row":
             let rows = (n["k"] as? String) == "row" ? [n] : kids
-            let grid = NSGridView(views: rows.enumerated().map { (i, r) -> [NSView] in
+            let grid = NSGridView(views: rows.enumerated().map { (rowIndex, r) -> [NSView] in
                 let text = r["text"] as? String ?? ""
                 let l = NSTextField(labelWithString: text.isEmpty ? "" : text + ":")
                 l.alignment = .right
-                views["\(path).\(i).label"] = l
-                let c = build((r["kids"] as? [[String: Any]])?.first ?? [:], path: "\(path).\(i).0")
+                views["\(path).\(rowIndex).label"] = l
+                let c = build((r["kids"] as? [[String: Any]])?.first ?? [:], path: "\(path).\(rowIndex).0")
                 return [l, c]
             })
             grid.rowSpacing = 8
@@ -12422,9 +12422,9 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
             grid.column(at: 0).xPlacement = .trailing
             // A stacked control (a field over its hint) takes the column's
             // width like a lone field does.
-            for (i, r) in rows.enumerated()
+            for (rowIndex, r) in rows.enumerated()
             where ((r["kids"] as? [[String: Any]])?.first?["k"] as? String) == "vstack" {
-                grid.cell(atColumnIndex: 1, rowIndex: i).xPlacement = .fill
+                grid.cell(atColumnIndex: 1, rowIndex: rowIndex).xPlacement = .fill
             }
             out = grid
         case "tabs":
@@ -12437,11 +12437,11 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
             tv.tabViewType = .noTabsBezelBorder
             var labels: [String] = []
             var fit = NSSize.zero
-            for (i, page) in kids.enumerated() {
-                let item = NSTabViewItem(identifier: "\(i)")
+            for (pageIndex, page) in kids.enumerated() {
+                let item = NSTabViewItem(identifier: "\(pageIndex)")
                 item.label = page["text"] as? String ?? ""
                 labels.append(item.label)
-                let pv = build(page, path: "\(path).\(i)")
+                let pv = build(page, path: "\(path).\(pageIndex)")
                 pv.translatesAutoresizingMaskIntoConstraints = false
                 let holder = NSView()
                 holder.addSubview(pv)
@@ -12531,10 +12531,10 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
             out = p
         case "table":
             let t = NSTableView()
-            for (i, title) in (n["opts"] as? [String] ?? []).enumerated() {
-                let c = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("\(i)"))
+            for (columnIndex, title) in (n["opts"] as? [String] ?? []).enumerated() {
+                let c = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("\(columnIndex)"))
                 c.title = title
-                if i == 0 && has(n, UIFlag.CHECKABLE) {
+                if columnIndex == 0 && has(n, UIFlag.CHECKABLE) {
                     c.width = 24
                     c.minWidth = 24
                     c.maxWidth = 24
@@ -12652,18 +12652,18 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
             }
         case "form", "row":
             let rows = (n["k"] as? String) == "row" ? [n] : kids
-            for (i, r) in rows.enumerated() {
+            for (rowIndex, r) in rows.enumerated() {
                 let control = (r["kids"] as? [[String: Any]])?.first ?? [:]
-                if let l = views["\(path).\(i).label"] as? NSTextField {
+                if let l = views["\(path).\(rowIndex).label"] as? NSTextField {
                     l.textColor = has(control, UIFlag.DISABLED) ? .tertiaryLabelColor : .labelColor
                 }
-                apply(control, path: "\(path).\(i).0")
+                apply(control, path: "\(path).\(rowIndex).0")
             }
             return
         default:
             break
         }
-        for (i, c) in kids.enumerated() { apply(c, path: "\(path).\(i)") }
+        for (kidIndex, c) in kids.enumerated() { apply(c, path: "\(path).\(kidIndex)") }
     }
 
     // MARK: control actions
@@ -12762,13 +12762,13 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
         let rows = n["rows"] as? [[String]] ?? []
         let font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
         let header = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
-        for i in 0..<(cols.count - 1) where cols[i].maxWidth != cols[i].minWidth {
-            var w = (cols[i].title as NSString).size(withAttributes: [.font: header]).width
-            for r in rows where i < r.count {
-                w = max(w, (r[i] as NSString).size(withAttributes: [.font: font]).width)
+        for columnIndex in 0..<(cols.count - 1) where cols[columnIndex].maxWidth != cols[columnIndex].minWidth {
+            var w = (cols[columnIndex].title as NSString).size(withAttributes: [.font: header]).width
+            for r in rows where columnIndex < r.count {
+                w = max(w, (r[columnIndex] as NSString).size(withAttributes: [.font: font]).width)
             }
             let fit = min(ceil(w) + 16, 360)
-            if abs(cols[i].width - fit) > 0.5 { cols[i].width = fit }
+            if abs(cols[columnIndex].width - fit) > 0.5 { cols[columnIndex].width = fit }
         }
     }
 
@@ -13283,9 +13283,9 @@ enum Platinum {
             var bounds = [CGRect](repeating: .zero, count: n)
             CTFontGetBoundingRectsForGlyphs(rf, .horizontal, glyphs, &bounds, n)
             var xs: [CGFloat] = []
-            for i in 0..<n {
-                let a = max(0, adv[i].width.rounded())
-                guard !fixed, let k = ink(rf, glyphs[i]) else {
+            for glyphIndex in 0..<n {
+                let a = max(0, adv[glyphIndex].width.rounded())
+                guard !fixed, let k = ink(rf, glyphs[glyphIndex]) else {
                     xs.append(x)
                     x += a
                     prev = nil
@@ -13293,10 +13293,10 @@ enum Platinum {
                 }
                 var origin = x
                 if let p = prev {
-                    origin = p.end + 1 + max(1, floor(p.rsb + bounds[i].minX)) - CGFloat(k.lo)
+                    origin = p.end + 1 + max(1, floor(p.rsb + bounds[glyphIndex].minX)) - CGFloat(k.lo)
                 }
                 xs.append(origin)
-                prev = (origin + CGFloat(k.hi), adv[i].width - bounds[i].maxX)
+                prev = (origin + CGFloat(k.hi), adv[glyphIndex].width - bounds[glyphIndex].maxX)
                 x = origin + a
             }
             out.append(Run(font: rf, glyphs: glyphs, xs: xs))
@@ -13326,9 +13326,9 @@ enum Platinum {
             CTFontDrawGlyphs(f, &gg, &p, 1, ctx)
             if let d = ctx.data?.assumingMemoryBound(to: UInt8.self) {
                 var lo = Int.max, hi = Int.min
-                for i in 0..<(size * size) where d[i] < 128 {
-                    lo = min(lo, i % size)
-                    hi = max(hi, i % size)
+                for pixel in 0..<(size * size) where d[pixel] < 128 {
+                    lo = min(lo, pixel % size)
+                    hi = max(hi, pixel % size)
                 }
                 if lo != Int.max { result = (lo - pad, hi - pad) }
             }
@@ -13505,9 +13505,9 @@ enum Platinum {
                 let right = step ? [0xBD, 0x42, 0x31] : [0xDE, 0x8C, 0x00]
                 // The fourth row still rounds the top corner.
                 let lit = r == 3 ? [0x21, 0xBD, 0xCE, 0xFF] : left
-                for (i, v) in lit.enumerated() { px(lx + i, y, v) }
+                for (column, v) in lit.enumerated() { px(lx + column, y, v) }
                 run(lx + lit.count, rx - 3, y, faceV)
-                for (i, v) in right.enumerated() { px(rx - 2 + i, y, v) }
+                for (column, v) in right.enumerated() { px(rx - 2 + column, y, v) }
             }
         }
         if sel {
@@ -13583,9 +13583,9 @@ enum Platinum {
         }
         // The arrows: 1, 3, 5, 7 points wide, two rows apart.
         let cx = sep + 10, a = y0 + (h - 10) / 2
-        for k in 0..<4 {
-            hrun(cx - k, cx + k, a + k, live ? 0x00 : 0x99)
-            hrun(cx - k, cx + k, a + 9 - k, live ? 0x00 : 0x99)
+        for arrowRow in 0..<4 {
+            hrun(cx - arrowRow, cx + arrowRow, a + arrowRow, live ? 0x00 : 0x99)
+            hrun(cx - arrowRow, cx + arrowRow, a + 9 - arrowRow, live ? 0x00 : 0x99)
         }
     }
 
@@ -13695,9 +13695,9 @@ enum Platinum {
             }
             // The arrow: 2, 4, 6, 8 points wide.
             let color = live ? NSColor.black : disabled
-            for k in 0..<4 {
-                let width = isDown ? 8 - 2 * k : 2 + 2 * k
-                let y = top + 5 + CGFloat(k)
+            for arrowRow in 0..<4 {
+                let width = isDown ? 8 - 2 * arrowRow : 2 + 2 * arrowRow
+                let y = top + 5 + CGFloat(arrowRow)
                 row(y, (inner - width) / 2, (inner + width) / 2 - 1, color)
             }
         }
@@ -13738,8 +13738,8 @@ enum Platinum {
         // The grip, centered: four light / dark pairs.
         if h >= 10 {
             let g = y0 + floor((h - 8) / 2)
-            for k in 0..<4 {
-                let y = g + CGFloat(2 * k)
+            for ridge in 0..<4 {
+                let y = g + CGFloat(2 * ridge)
                 row(y, 3, 3, sbThumbCorner)
                 row(y, 4, 9, sbThumbLight)
                 row(y + 1, 4, 10, sbGrip)
@@ -13813,7 +13813,7 @@ class PNode: NSView {
         node = n
         needsDisplay = true
         let ks = n["kids"] as? [[String: Any]] ?? []
-        for (i, k) in kids.enumerated() where i < ks.count { k.apply(ks[i]) }
+        for (kidIndex, k) in kids.enumerated() where kidIndex < ks.count { k.apply(ks[kidIndex]) }
     }
 
     static func build(_ n: [String: Any], _ dlg: PlatinumDialog) -> PNode {
@@ -13930,14 +13930,14 @@ final class PStack: PNode {
             let spacers = kids.indices.filter { kids[$0] is PSpacer }
             let takers = spacers.isEmpty ? (kids.lastIndex { $0.stretchY }.map { [$0] } ?? []) : spacers
             var y: CGFloat = 0
-            for (i, k) in kids.enumerated() {
-                var h = fs[i].height
-                if takers.contains(i) {
+            for (kidIndex, k) in kids.enumerated() {
+                var h = fs[kidIndex].height
+                if takers.contains(kidIndex) {
                     let share = floor(spare / CGFloat(takers.count))
                     h += share
                     spare -= share
                 }
-                let w = k.stretchX ? r.width : min(fs[i].width, r.width)
+                let w = k.stretchX ? r.width : min(fs[kidIndex].width, r.width)
                 k.place(NSRect(x: o, y: o + y, width: w, height: h))
                 y += h + gap
             }
@@ -13949,10 +13949,10 @@ final class PStack: PNode {
                 if align & UIFlag.CENTER != 0 { x = floor(spare / 2) }
                 if align & Platinum.RIGHT != 0 { x = spare }
             }
-            for (i, k) in kids.enumerated() {
-                var w = fs[i].width
-                if stretchy.contains(i) { w += floor(spare / CGFloat(stretchy.count)) }
-                let h = k.stretchY ? r.height : fs[i].height
+            for (kidIndex, k) in kids.enumerated() {
+                var w = fs[kidIndex].width
+                if stretchy.contains(kidIndex) { w += floor(spare / CGFloat(stretchy.count)) }
+                let h = k.stretchY ? r.height : fs[kidIndex].height
                 // An alert's icon sits at the top, by its message (HIG 3-5).
                 let y = k is PIcon ? 0 : floor((r.height - h) / 2)
                 k.place(NSRect(x: o + x, y: o + y, width: w, height: h))
@@ -14014,10 +14014,10 @@ final class PForm: PNode {
         let lw = labelW
         let x0: CGFloat = lw > 0 ? lw + Self.labelGap : 0
         var y: CGFloat = 0
-        for (i, k) in kids.enumerated() {
-            y += gapAbove(i)
+        for (kidIndex, k) in kids.enumerated() {
+            y += gapAbove(kidIndex)
             let f = k.fit()
-            let h = rowHeight(i, f)
+            let h = rowHeight(kidIndex, f)
             let w = k.stretchX ? r.width - x0 : min(f.width, r.width - x0)
             k.place(NSRect(x: o + x0, y: o + y + floor((h - f.height) / 2) * (f.height < Self.row ? 1 : 0),
                            width: w, height: f.height))
@@ -14028,16 +14028,16 @@ final class PForm: PNode {
     override func apply(_ n: [String: Any]) {
         node = n
         needsDisplay = true
-        for (i, k) in kids.enumerated() where i < rows.count {
-            k.apply((rows[i]["kids"] as? [[String: Any]])?.first ?? [:])
+        for (kidIndex, k) in kids.enumerated() where kidIndex < rows.count {
+            k.apply((rows[kidIndex]["kids"] as? [[String: Any]])?.first ?? [:])
         }
     }
 
     override func draw(_ dirtyRect: NSRect) {
         let lw = labelW
         let o = outset
-        for (i, k) in kids.enumerated() {
-            let l = label(i)
+        for (kidIndex, k) in kids.enumerated() {
+            let l = label(kidIndex)
             if l.isEmpty { continue }
             // Centered on the control's first line.
             let kv = k.frame.insetBy(dx: k.outset, dy: k.outset)
@@ -14082,8 +14082,8 @@ final class PLabel: PNode {
             return
         }
         let lh = Platinum.lineHeight(font)
-        for (i, l) in Platinum.wrap(text, bounds.width, font).enumerated() {
-            Platinum.text(l, in: NSRect(x: 0, y: CGFloat(i) * lh, width: bounds.width, height: lh),
+        for (lineIndex, l) in Platinum.wrap(text, bounds.width, font).enumerated() {
+            Platinum.text(l, in: NSRect(x: 0, y: CGFloat(lineIndex) * lh, width: bounds.width, height: lh),
                           font: font, color: color)
         }
     }
@@ -14409,15 +14409,15 @@ final class PTabs: PNode {
         let inner = NSRect(x: Self.pad.left, y: Self.tabH + Self.pad.top,
                            width: r.width - Self.pad.left - Self.pad.right,
                            height: r.height - Self.tabH - Self.pad.top - Self.pad.bottom)
-        for (i, k) in kids.enumerated() {
+        for (kidIndex, k) in kids.enumerated() {
             k.place(inner)
-            k.isHidden = i != selected
+            k.isHidden = kidIndex != selected
         }
     }
 
     override func apply(_ n: [String: Any]) {
         super.apply(n)
-        for (i, k) in kids.enumerated() { k.isHidden = i != selected }
+        for (kidIndex, k) in kids.enumerated() { k.isHidden = kidIndex != selected }
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -14425,8 +14425,8 @@ final class PTabs: PNode {
         let active = Platinum.active(self)
         let ink: NSColor = active ? .black : Platinum.disabled
         Platinum.tabPaneFrame(pane)
-        for (i, t) in tabRects.enumerated() where i != selected {
-            Platinum.text(labels[i], in: Platinum.tab(t, selected: false, tabH: Self.tabH),
+        for (tabIndex, t) in tabRects.enumerated() where tabIndex != selected {
+            Platinum.text(labels[tabIndex], in: Platinum.tab(t, selected: false, tabH: Self.tabH),
                           color: ink, center: true)
         }
         if selected < tabRects.count {
@@ -14499,7 +14499,7 @@ final class PList: PNode {
             let flexible = natural.indices.filter { !($0 == 0 && checkable) }
             let fixed = total - flexible.map { natural[$0] }.reduce(0, +)
             let scale = max(0.1, (avail - fixed) / max(1, total - fixed))
-            for i in flexible { natural[i] = floor(natural[i] * scale) }
+            for columnIndex in flexible { natural[columnIndex] = floor(natural[columnIndex] * scale) }
         }
         return natural
     }
@@ -14543,10 +14543,10 @@ final class PList: PNode {
         NSBezierPath(rect: NSRect(x: inner.minX, y: rowsTop, width: inner.width - Self.sbW,
                                   height: inner.maxY - rowsTop)).addClip()
         let focused = window?.firstResponder === self
-        for i in 0...(visible) {
-            let r = top + i
+        for visibleRow in 0...(visible) {
+            let r = top + visibleRow
             guard r < rows.count else { break }
-            let y = rowsTop + CGFloat(i) * Self.rowH
+            let y = rowsTop + CGFloat(visibleRow) * Self.rowH
             let rowRect = NSRect(x: inner.minX, y: y, width: inner.width - Self.sbW, height: Self.rowH)
             // An inactive window's selection is an outline.
             if r == selected && active { Platinum.fill(rowRect, focused ? Platinum.lavender : Platinum.face) }
@@ -14730,8 +14730,8 @@ final class PListView: PNode {
         var spans: [Int: [[Int]]] = [:]
         for sp in n["spans"] as? [[Int]] ?? [] where sp.count == 6 { spans[sp[0], default: []].append(sp) }
         var out = [PlatinumRows.Row](repeating: PlatinumRows.Row(runs: [], selectable: !code), count: count)
-        for (j, row) in cells.enumerated() where first + j < count {
-            let i = first + j
+        for (rowOffset, row) in cells.enumerated() where first + rowOffset < count {
+            let rowIndex = first + rowOffset
             let text = row.first ?? ""
             let u = Array(text.utf8)
             var runs: [(String, NSColor)] = []
@@ -14740,7 +14740,7 @@ final class PListView: PNode {
                 String(decoding: u[a..<b], as: UTF8.self).replacingOccurrences(of: "\t", with: "    ")
             }
             var pos = 0
-            for sp in (spans[i] ?? []).filter({ $0[1] == 0 }).sorted(by: { $0[2] < $1[2] }) {
+            for sp in (spans[rowIndex] ?? []).filter({ $0[1] == 0 }).sorted(by: { $0[2] < $1[2] }) {
                 let a = min(max(sp[2], pos), u.count), b = min(max(sp[3], a), u.count)
                 if a > pos { runs.append((piece(pos, a), fg)); bgs.append(nil) }
                 if b > a { runs.append((piece(a, b), color(sp[4]) ?? fg)); bgs.append(color(sp[5])) }
@@ -14751,10 +14751,10 @@ final class PListView: PNode {
             r.runBgs = bgs
             if !code && row.count > 1 {
                 // A detail span colors the whole detail (the status of a task).
-                let tint = (spans[i] ?? []).first { $0[1] == 1 }.flatMap { color($0[4]) }
+                let tint = (spans[rowIndex] ?? []).first { $0[1] == 1 }.flatMap { color($0[4]) }
                 r.detail = (row[1], tint ?? Platinum.dark)
             }
-            out[i] = r
+            out[rowIndex] = r
         }
         list.fill = code ? .rgb(Int(pal[16])) : .white
         primaryW = code ? 0 : cells.map { Platinum.width(($0.first ?? "").replacingOccurrences(of: "\t", with: "    "), list.font) }.max() ?? 0
@@ -14917,8 +14917,8 @@ class PlatinumFrameView: NSView {
             for (a, z) in [(left, tx - 6), (tx + tw + 6, right)] {
                 Platinum.pinstripes(from: a, to: z, top: 5, bottom: Self.titleH - 4)
             }
-            for (i, c) in boxes {
-                Platinum.titleBox(c, i, pressed: pressedBox == i, ground: Platinum.frameFace)
+            for (boxKind, c) in boxes {
+                Platinum.titleBox(c, boxKind, pressed: pressedBox == boxKind, ground: Platinum.frameFace)
             }
         }
         Platinum.text(title, in: NSRect(x: tx, y: 1, width: tw + 1, height: Self.titleH - 2),
@@ -16120,7 +16120,7 @@ final class PlatinumTabStrip: NSView {
         Platinum.fill(NSRect(x: 0, y: Self.gap + Self.tabH, width: bounds.width, height: 1), Platinum.tabBack)
         layoutTabs()
         NSGraphicsContext.current?.cgContext.translateBy(x: -scroll.x, y: 0)
-        for i in tabs.indices where i != focused { drawTab(i, active) }
+        for tabIndex in tabs.indices where tabIndex != focused { drawTab(tabIndex, active) }
         if focused >= 0 && focused < tabs.count { drawTab(focused, active) }
     }
 
@@ -16365,7 +16365,7 @@ final class PlatinumDialog: NSObject, DeclarativeSurface, NSTextFieldDelegate {
     private func focusFirst() {
         guard let r = root else { return }
         let fields = Self.focusables(r)
-        for (i, f) in fields.enumerated() { f.nextKeyView = fields[(i + 1) % fields.count] }
+        for (fieldIndex, f) in fields.enumerated() { f.nextKeyView = fields[(fieldIndex + 1) % fields.count] }
         if let f = fields.first { win.makeFirstResponder(f) } else { win.makeFirstResponder(nil) }
     }
 
@@ -16773,11 +16773,11 @@ final class PlatinumRows: NSView {
                                                   height: rowH), font: font, color: Platinum.disabled)
         }
         let focused = self.focused
-        for i in 0...visible {
-            let r = top + i
+        for visibleRow in 0...visible {
+            let r = top + visibleRow
             guard r < rows.count else { break }
             let row = rows[r]
-            let rr = NSRect(x: body.minX, y: body.minY + CGFloat(i) * rowH, width: body.width, height: rowH)
+            let rr = NSRect(x: body.minX, y: body.minY + CGFloat(visibleRow) * rowH, width: body.width, height: rowH)
             if let bg = row.bg { Platinum.fill(rr, bg) }
             if isMarked(r) && !outlineCursor && active {
                 Platinum.fill(rr, focused ? Platinum.lavender : Platinum.face)
@@ -16790,10 +16790,10 @@ final class PlatinumRows: NSView {
                 x += leadW
             }
             let end = row.detail == nil ? rr.maxX - 2 : rr.minX + detailX - 12
-            for (i, (t, c)) in row.runs.enumerated() where !t.isEmpty {
+            for (runIndex, (t, c)) in row.runs.enumerated() where !t.isEmpty {
                 guard x < end else { break }
                 let w = Platinum.width(t, f)
-                if i < row.runBgs.count, let b = row.runBgs[i] {
+                if runIndex < row.runBgs.count, let b = row.runBgs[runIndex] {
                     Platinum.fill(NSRect(x: x, y: rr.minY + 1, width: min(w, end - x), height: rowH - 2), b)
                 }
                 Platinum.text(t, in: NSRect(x: x, y: rr.minY, width: end - x, height: rowH),
@@ -17421,8 +17421,8 @@ final class PlatinumGitView: GitViewBase, GitSurface {
         }
         // Platinum lays the buttons out left to right, the default last;
         // a lone button is the default and the cancel both.
-        let buttons: [[String: Any]] = s.buttons.enumerated().reversed().map { i, b in
-            var f = i == 0 ? UIFlag.DEFAULT : 0
+        let buttons: [[String: Any]] = s.buttons.enumerated().reversed().map { buttonIndex, b in
+            var f = buttonIndex == 0 ? UIFlag.DEFAULT : 0
             if b.key == s.cancelKey { f |= UIFlag.CANCEL }
             if b.destructive { f |= UIFlag.DESTRUCTIVE }
             return ["k": "button", "key": b.key, "text": b.title, "f": f]
@@ -17471,14 +17471,14 @@ final class PlatinumMenuView: NSView {
 
     func rowRect(_ i: Int) -> NSRect {
         var y: CGFloat = 2
-        for j in 0..<i { y += items[j].separator ? Self.sepH : Self.itemH }
+        for above in items[..<i] { y += above.separator ? Self.sepH : Self.itemH }
         return NSRect(x: 1, y: y, width: bounds.width - Self.shadow - 2,
                       height: items[i].separator ? Self.sepH : Self.itemH)
     }
 
     func item(at p: NSPoint) -> Int? {
-        for i in items.indices where rowRect(i).contains(p) {
-            return items[i].separator || !items[i].enabled ? nil : i
+        for itemIndex in items.indices where rowRect(itemIndex).contains(p) {
+            return items[itemIndex].separator || !items[itemIndex].enabled ? nil : itemIndex
         }
         return nil
     }
@@ -17494,14 +17494,14 @@ final class PlatinumMenuView: NSView {
         Platinum.outline(body, Platinum.dark)
         Platinum.bevel(body.insetBy(dx: 1, dy: 1), Platinum.light, Platinum.shadow)
         let sw = items.map { Platinum.width($0.shortcut) }.max() ?? 0
-        for (i, it) in items.enumerated() {
-            let r = rowRect(i)
+        for (itemIndex, it) in items.enumerated() {
+            let r = rowRect(itemIndex)
             if it.separator {
                 Platinum.fill(NSRect(x: r.minX + 1, y: floor(r.midY) - 1, width: r.width - 2, height: 1), Platinum.shadow)
                 Platinum.fill(NSRect(x: r.minX + 1, y: floor(r.midY), width: r.width - 2, height: 1), Platinum.light)
                 continue
             }
-            let sel = i == selected
+            let sel = itemIndex == selected
             if sel { Platinum.fill(r, Platinum.accent) }
             let color: NSColor = !it.enabled ? Platinum.disabled : sel ? .white : .black
             if !it.mark.isEmpty {
@@ -17570,10 +17570,10 @@ enum PlatinumMenuSession {
         func move(_ d: Int) {
             guard let pv = panel?.menuView else { return }
             let n = pv.items.count
-            var i = pv.selected ?? (d > 0 ? -1 : n)
+            var candidate = pv.selected ?? (d > 0 ? -1 : n)
             for _ in 0..<n {
-                i = (i + d + n) % n
-                if !pv.items[i].separator && pv.items[i].enabled { pv.selected = i; return }
+                candidate = (candidate + d + n) % n
+                if !pv.items[candidate].separator && pv.items[candidate].enabled { pv.selected = candidate; return }
             }
         }
         open(start)
@@ -17701,10 +17701,10 @@ enum PlatinumButtonArt {
         let w = max(w, 8), h = height
         var g = Array(repeating: Array(repeating: st.face, count: w), count: h)
         for x in 0..<w {
-            for k in 0..<4 { g[k][x] = st.top[k]; g[h - 4 + k][x] = st.bottom[k] }
+            for depth in 0..<4 { g[depth][x] = st.top[depth]; g[h - 4 + depth][x] = st.bottom[depth] }
         }
         for y in 0..<h {
-            for k in 0..<4 { g[y][k] = st.left[k]; g[y][w - 4 + k] = st.right[k] }
+            for depth in 0..<4 { g[y][depth] = st.left[depth]; g[y][w - 4 + depth] = st.right[depth] }
         }
         for r in 0..<4 {
             for c in 0..<4 {

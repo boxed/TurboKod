@@ -190,12 +190,12 @@ final class Connection: ObservableObject {
     private func retryLoop(_ first: String) async {
         var reason = first
         defer { retry = nil }
-        for (i, delay) in backoff.enumerated() {
+        for (retryIndex, delay) in backoff.enumerated() {
             for left in stride(from: delay, to: 0, by: -1) {
-                link = .retrying(attempt: i + 1, wait: left, reason: reason)
+                link = .retrying(attempt: retryIndex + 1, wait: left, reason: reason)
                 try? await Task.sleep(for: .seconds(1))
             }
-            link = .retrying(attempt: i + 1, wait: 0, reason: reason)
+            link = .retrying(attempt: retryIndex + 1, wait: 0, reason: reason)
             do {
                 try await open()
                 return

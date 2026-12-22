@@ -459,7 +459,7 @@ final class KeyBar: UIInputView {
     private func buildSnippets() {
         for v in snippetRow.arrangedSubviews { v.removeFromSuperview() }
         let list = Snippets.load(snippetKey)
-        for (i, text) in list.enumerated() {
+        for (snippetIndex, text) in list.enumerated() {
             var cfg = UIButton.Configuration.bordered()
             cfg.title = text
             cfg.cornerStyle = .capsule
@@ -478,12 +478,12 @@ final class KeyBar: UIInputView {
                     self?.canvas?.typeText(text, run: false)
                 },
                 UIAction(title: "Edit", image: UIImage(systemName: "pencil")) { [weak self] _ in
-                    self?.edit(at: i)
+                    self?.edit(at: snippetIndex)
                 },
                 UIAction(title: "Delete", image: UIImage(systemName: "trash"), attributes: .destructive) { [weak self] _ in
                     guard let self else { return }
                     var l = Snippets.load(snippetKey)
-                    l.remove(at: i)
+                    l.remove(at: snippetIndex)
                     Snippets.save(snippetKey, l)
                     buildSnippets()
                 },
