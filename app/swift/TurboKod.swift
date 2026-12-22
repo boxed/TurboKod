@@ -8815,9 +8815,9 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
     }
 
     func tableViewSelectionDidChange(_ notification: Notification) {
-        guard !syncing, let t = notification.object as? NSTableView,
-              let index = coreIndex(t.tag, t.selectedRow) else { return }
-        select(t.tag, index)
+        guard !syncing, let table = notification.object as? NSTableView,
+              let index = coreIndex(table.tag, table.selectedRow) else { return }
+        select(table.tag, index)
     }
 
     fileprivate override func select(_ pane: Int, _ index: Int) {
@@ -8828,20 +8828,20 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
 
     // MARK: operations (the view's own keys)
 
-    private func tableKey(_ k: String, _ t: GitTable) -> Bool {
-        let row = t.selectedRow
+    private func tableKey(_ k: String, _ table: GitTable) -> Bool {
+        let row = table.selectedRow
         switch k {
         case "esc": closeClicked(); return true
-        case "space" where row >= 0 && t.tag != GitPane.commits: key(t.tag, 0x20); return true
-        case "enter" where row >= 0: tableDoubleClicked(t); return true
-        case "delete" where row >= 0 && t.tag != GitPane.commits: key(t.tag, ch("d")); return true
+        case "space" where row >= 0 && table.tag != GitPane.commits: key(table.tag, 0x20); return true
+        case "enter" where row >= 0: tableDoubleClicked(table); return true
+        case "delete" where row >= 0 && table.tag != GitPane.commits: key(table.tag, ch("d")); return true
         default: return false
         }
     }
 
     @objc private func tableDoubleClicked(_ sender: Any?) {
-        guard let t = sender as? NSTableView, let view, view.handle != 0 else { return }
-        activate(t.tag, t.clickedRow >= 0 ? t.clickedRow : t.selectedRow)
+        guard let table = sender as? NSTableView, let view, view.handle != 0 else { return }
+        activate(table.tag, table.clickedRow >= 0 ? table.clickedRow : table.selectedRow)
     }
 
     /// The close box closes the view; `pollGit` hides the window.
@@ -12641,13 +12641,13 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
                 l.apply(n, palette: pal)
             }
         case "table":
-            if let t = views[path + ".table"] as? NSTableView {
-                tables[ObjectIdentifier(t)] = (n["key"] as? String ?? "", n)
-                t.reloadData()
-                fitColumns(t, n)
+            if let table = views[path + ".table"] as? NSTableView {
+                tables[ObjectIdentifier(table)] = (n["key"] as? String ?? "", n)
+                table.reloadData()
+                fitColumns(table, n)
                 let sel = n["n"] as? Int ?? 0   // the tree leaves out a 0
-                if sel >= 0 && sel < t.numberOfRows {
-                    t.selectRowIndexes(IndexSet(integer: sel), byExtendingSelection: false)
+                if sel >= 0 && sel < table.numberOfRows {
+                    table.selectRowIndexes(IndexSet(integer: sel), byExtendingSelection: false)
                 }
             }
         case "form", "row":
@@ -12748,16 +12748,16 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
     }
 
     func tableViewSelectionDidChange(_ notification: Notification) {
-        guard let t = notification.object as? NSTableView, let entry = tables[ObjectIdentifier(t)],
-              t.selectedRow >= 0, t.selectedRow != (entry.node["n"] as? Int ?? 0) else { return }
-        set(entry.key, "\(t.selectedRow)")
+        guard let table = notification.object as? NSTableView, let entry = tables[ObjectIdentifier(table)],
+              table.selectedRow >= 0, table.selectedRow != (entry.node["n"] as? Int ?? 0) else { return }
+        set(entry.key, "\(table.selectedRow)")
     }
 
     /// Size every column but the last to its widest cell (title included),
     /// so short columns like a name or a kind aren't elided while a long
     /// last column has room to spare.
-    private func fitColumns(_ t: NSTableView, _ n: [String: Any]) {
-        let cols = t.tableColumns
+    private func fitColumns(_ table: NSTableView, _ n: [String: Any]) {
+        let cols = table.tableColumns
         guard cols.count > 1 else { return }
         let rows = n["rows"] as? [[String]] ?? []
         let font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
@@ -12772,8 +12772,8 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
         }
     }
 
-    @objc private func tableActivated(_ t: NSTableView) {
-        guard let entry = tables[ObjectIdentifier(t)], let action = entry.node["value"] as? String,
+    @objc private func tableActivated(_ table: NSTableView) {
+        guard let entry = tables[ObjectIdentifier(table)], let action = entry.node["value"] as? String,
               !action.isEmpty else { return }
         act(action)
     }
