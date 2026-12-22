@@ -4599,8 +4599,8 @@ struct LspManager(Copyable, Movable):
         var vi = params.object_index(String("value"))
         if vi < 0 or not params.obj_v[vi].value.is_object():
             return
-        ref val = params.obj_v[vi].value
-        var kind = json_get_string(val, String("kind"))
+        ref value = params.obj_v[vi].value
+        var kind = json_get_string(value, String("kind"))
         if kind == String("end"):
             self._progress_note = String("")
             self._has_progress_note = True
@@ -4608,15 +4608,15 @@ struct LspManager(Copyable, Movable):
         if kind != String("begin") and kind != String("report"):
             return
         var note = self._language_id
-        var title = json_get_string(val, String("title"))
+        var title = json_get_string(value, String("title"))
         if len(title.as_bytes()) > 0:
             note = note + String(": ") + title
-        var message = json_get_string(val, String("message"))
+        var message = json_get_string(value, String("message"))
         if len(message.as_bytes()) > 0:
             note = note + String(" — ") + message
-        var pi = val.object_index(String("percentage"))
-        if pi >= 0 and val.obj_v[pi].value.is_int():
-            note = note + String(" (") + String(val.obj_v[pi].value.as_int()) \
+        var pi = value.object_index(String("percentage"))
+        if pi >= 0 and value.obj_v[pi].value.is_int():
+            note = note + String(" (") + String(value.obj_v[pi].value.as_int()) \
                 + String("%)")
         self._progress_note = note^
         self._has_progress_note = True
@@ -6295,9 +6295,9 @@ def _parse_inline_completion(value: JsonValue) -> String:
     if ins.is_string():
         return ins.as_str()
     if ins.is_object():
-        var val = ins.object_get(String("value"))
-        if val and val.value().is_string():
-            return val.value().as_str()
+        var insert_text = ins.object_get(String("value"))
+        if insert_text and insert_text.value().is_string():
+            return insert_text.value().as_str()
     return String("")
 
 
@@ -6482,8 +6482,8 @@ def _color_unit_to_255(value: JsonValue) -> Int:
             frac += Float64(Int(bytes[offset]) - 0x30) * scale
             scale *= 0.1
             offset += 1
-    var val = Float64(intpart) + frac
-    var out = Int(val * 255.0 + 0.5)
+    var unit = Float64(intpart) + frac
+    var out = Int(unit * 255.0 + 0.5)
     if out < 0:
         return 0
     if out > 255:

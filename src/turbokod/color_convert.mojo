@@ -107,10 +107,10 @@ def parse_float(text: String) -> Optional[Float64]:
         offset += 1
     if offset != length or not saw_digit:
         return Optional[Float64]()
-    var val = int_part + frac_part
+    var value = int_part + frac_part
     if neg:
-        val = -val
-    return Optional[Float64](val)
+        value = -value
+    return Optional[Float64](value)
 
 
 # --- sRGB <-> packed 0xRRGGBB ---------------------------------------------

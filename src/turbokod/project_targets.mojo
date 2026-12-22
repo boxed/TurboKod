@@ -505,8 +505,8 @@ def _ini_python_files(text: String, section: String) -> List[String]:
         var kv = _key_before_sep(line)
         if kv[1] >= 0 and kv[0] == String("python_files"):
             var bytes = line.as_bytes()
-            var val = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(kv[1]).unsafe_offset(1), length=len(bytes) - kv[1] - 1)))
-            for t in split_whitespace(val):
+            var value = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(kv[1]).unsafe_offset(1), length=len(bytes) - kv[1] - 1)))
+            for t in split_whitespace(value):
                 out.append(t)
             key_indent = indent
             collecting = True
@@ -574,13 +574,13 @@ def _toml_python_files(text: String) -> List[String]:
         var kv = _key_before_sep(lines[li])
         if kv[1] >= 0 and kv[0] == String("python_files"):
             var bytes = lines[li].as_bytes()
-            var val = String(StringSpan(unsafe_from_utf8=bytes[kv[1] + 1:len(bytes)]).strip())
-            for t in _toml_quoted_tokens(val):
+            var value = String(StringSpan(unsafe_from_utf8=bytes[kv[1] + 1:len(bytes)]).strip())
+            for t in _toml_quoted_tokens(value):
                 out.append(t)
             # Multi-line array: the opening line had no closing ``]``, so
             # keep gathering quoted entries from following lines until it
             # closes (or the file ends).
-            if not _toml_array_closed(val):
+            if not _toml_array_closed(value):
                 var lj = li + 1
                 while lj < len(lines):
                     for t in _toml_quoted_tokens(lines[lj]):

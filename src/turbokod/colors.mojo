@@ -495,17 +495,17 @@ def parse_sgr(text: String, base_attr: Attr) -> Tuple[String, List[ColorRun]]:
                     var params = List[Int]()
                     var byte_offset = offset + 2
                     while byte_offset <= scan_offset:
-                        var val = 0
+                        var value = 0
                         while byte_offset < scan_offset and Int(src[byte_offset]) != 0x3B:  # until ';'
                             var c = Int(src[byte_offset])
                             if c >= 0x30 and c <= 0x39:
-                                val = val * 10 + (c - 0x30)
+                                value = value * 10 + (c - 0x30)
                             elif c == 0x3A:  # ':' subparam — skip the rest
                                 while byte_offset < scan_offset and Int(src[byte_offset]) != 0x3B:
                                     byte_offset += 1
                                 break
                             byte_offset += 1
-                        params.append(val)
+                        params.append(value)
                         if byte_offset >= scan_offset:
                             break
                         byte_offset += 1  # skip the ';'

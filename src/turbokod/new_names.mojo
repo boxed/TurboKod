@@ -17,7 +17,7 @@ language and a review can span many:
 
 - the previous word is a definition keyword: ``def``/``fn``/``func``/
   ``function`` (a function), ``class``/``struct``/``trait``/``enum``/…
-  (a type), ``var``/``let``/``const``/``val``/``comptime``/``alias``/
+  (a type), ``var``/``let``/``const``/``value``/``comptime``/``alias``/
   ``for`` (a variable);
 - the name opens its (indented) line and is assigned: ``x = …``,
   ``x := …``, ``x: int = …``. Assigned a ``lambda`` / ``function`` /
