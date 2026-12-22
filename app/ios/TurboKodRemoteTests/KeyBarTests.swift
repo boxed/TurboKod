@@ -93,7 +93,8 @@ final class KeyBarTests: XCTestCase {
         try save(shot, "paste-menu")
 
         XCTAssertTrue(c.canPerformAction(#selector(UIResponderStandardEditActions.paste(_:)), withSender: nil))
-        XCTAssertFalse(c.canPerformAction(#selector(UIResponderStandardEditActions.copy(_:)), withSender: nil))
+        XCTAssertFalse(c.canPerformAction(#selector(UIResponderStandardEditActions.copy(_:)), withSender: nil),
+                       "nothing is selected")
         c.paste(nil)
         XCTAssertEqual(sent(), Array("echo hi\rls".utf8))
         c.feed(Array("\u{1B}[?2004h".utf8))
@@ -107,6 +108,73 @@ final class KeyBarTests: XCTestCase {
         c.tap(at: away)
         XCTAssertFalse(c.isFirstResponder)
         XCTAssertFalse(c.menuShown)
+    }
+
+    /// Long press and drag to select, drag an end, copy; the keyboard stays
+    /// down throughout, and program output only ends the selection if it
+    /// changes what's selected.
+    func testSelectAndCopy() async throws {
+        let (c, sent) = canvas()
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIViewController()
+        window.rootViewController?.view.addSubview(c)
+        c.frame.origin.y = 80
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        c.feed(Array("\r\n\r\n\r\nerror in src/main.py: bad\r\nsecond line here\r\n$ ".utf8))
+        func at(_ row: Int, _ col: Int) -> CGPoint {
+            CGPoint(x: (CGFloat(col) + 0.5) * c.face.cell.width, y: (CGFloat(row) + 0.5) * c.face.cell.height)
+        }
+        c.press(at: at(3, 14))
+        XCTAssertEqual(c.selectedText, "src/main.py")
+        c.drag(to: at(4, 5))
+        XCTAssertEqual(c.selectedText, "src/main.py: bad\nsecond")
+        c.release(at: at(4, 5))
+        for _ in 0..<40 where !c.menuShown { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertTrue(c.menuShown, "Copy is offered")
+        XCTAssertFalse(c.isFirstResponder, "without the keyboard")
+        try await Task.sleep(for: .milliseconds(500))
+        try save(UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }, "select")
+
+        // The ends: at the selection's corners.
+        XCTAssertFalse(c.grabHandle(at: at(4, 30)))
+        XCTAssertTrue(c.grabHandle(at: CGPoint(x: 6 * c.face.cell.width, y: 5 * c.face.cell.height)))
+        c.dragHandle(to: CGPoint(x: 11 * c.face.cell.width, y: 5 * c.face.cell.height))
+        c.releaseHandle()
+        XCTAssertEqual(c.selectedText, "src/main.py: bad\nsecond line")
+        c.feed(Array("more".utf8))
+        XCTAssertNotNil(c.selection, "output elsewhere leaves it")
+
+        c.copy(nil)
+        XCTAssertEqual(UIPasteboard.general.string, "src/main.py: bad\nsecond line")
+        XCTAssertNil(c.selection)
+        c.press(at: at(4, 0))
+        c.release(at: at(4, 0))
+        c.feed(Array("\u{1B}[5;1Hthird!".utf8))
+        XCTAssertNil(c.selection, "output over it ends it")
+        c.selectAll(nil)
+        XCTAssertEqual(c.selectedText, "\n\n\nerror in src/main.py: bad\nthird! line here\n$ more")
+        c.tap(at: at(10, 10))
+        XCTAssertNil(c.selection)
+        XCTAssertFalse(c.isFirstResponder, "the tap only deselected")
+        XCTAssertEqual(sent(), [])
+    }
+
+    /// A line wrapped at the screen's edge is copied whole; a frame's rows
+    /// and lines that end there aren't joined.
+    func testCopyJoinsWrappedLines() {
+        func copied(_ text: String) -> String? {
+            let vt = Vt(cols: 10, rows: 5)
+            _ = vt.write(Array(text.utf8))
+            return TerminalSelection.all(of: vt.cells())?.text(in: vt.cells())
+        }
+        XCTAssertEqual(copied("https://example.com/a/b\r\nok"), "https://example.com/a/b\nok")
+        XCTAssertEqual(copied("┌────────┐\r\n│ a      │\r\n└────────┘"), "┌────────┐\n│ a      │\n└────────┘")
+        XCTAssertEqual(copied("a  \r\n\r\n漢字 b"), "a\n\n漢字 b")
+        XCTAssertNil(copied(""))
     }
 
     func testRenderTheBar() throws {

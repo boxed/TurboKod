@@ -290,12 +290,12 @@ def tk_ios_doc_selection(doc: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     if doc == 0 or not _doc(doc)[].ed.has_selection():
         return 0
     var text = _doc(doc)[].ed.selection_text()
-    var b = text.as_bytes()
-    if len(b) <= cap:
+    var bytes = text.as_bytes()
+    if len(bytes) <= cap:
         var out = Pointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=out_ptr)
-        for offset in range(len(b)):
-            out[unsafe_offset=offset] = b[offset]
-    return len(b)
+        for offset in range(len(bytes)):
+            out[unsafe_offset=offset] = bytes[offset]
+    return len(bytes)
 
 
 def _rgb(palette: List[UInt32], index: UInt8) -> UInt32:

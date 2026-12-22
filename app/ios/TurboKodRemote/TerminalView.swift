@@ -93,6 +93,7 @@ final class TerminalCanvas: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     /// Program output arrived.
     func feed(_ bytes: [UInt8]) {
         send(vt.write(bytes))
+        checkSelection()
         let t = vt.title
         if t != lastTitle { lastTitle = t; onTitle(t) }
         setNeedsDisplay()
@@ -104,6 +105,7 @@ final class TerminalCanvas: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         let rows = max(Int(bounds.height / cell.height), 4)
         if cols != vt.cols || rows != vt.rows {
             vt.resize(cols: cols, rows: rows)
+            selection = nil
             onResize(cols, rows)
             setNeedsDisplay()
         }
@@ -127,6 +129,7 @@ final class TerminalCanvas: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
             var bg = palette.resolve(c.bg, default: palette.bg)
             if c.flags & (1 << 4) != 0 { swap(&fg, &bg) }  // inverse
             if cursor.visible && x == cursor.x && y == cursor.y { swap(&fg, &bg) }
+            if selection?.contains(row: y, col: x) == true { swap(&fg, &bg) }
             return (fg, bg)
         }
         CellPainter.paint(ctx, face: face, origin: .zero, rows: rows, cols: cols,
@@ -142,6 +145,12 @@ final class TerminalCanvas: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
             return DrawCell(scalar: hidden ? 0 : (c.text.unicodeScalars.first?.value ?? 0), fg: fg, bg: bg,
                             underline: (c.flags >> 8) & 0x7 != 0, strike: c.flags & (1 << 6) != 0,
                             dim: c.flags & (1 << 2) != 0, width: c.wide ? 2 : 1)
+        }
+        if let selection {
+            ctx.setFillColor(UIColor.systemBlue.cgColor)
+            for handle in [handlePoint(.start, of: selection), handlePoint(.end, of: selection)] {
+                ctx.fillEllipse(in: CGRect(x: handle.x - 5, y: handle.y - 5, width: 10, height: 10))
+            }
         }
     }
 
@@ -172,6 +181,7 @@ final class TerminalCanvas: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     func key(_ k: Vt.Key, _ mods: Vt.Mods = []) { type(k.rawValue, mods) }
 
     private func type(_ code: Int64, _ mods: Vt.Mods) {
+        selection = nil
         if vt.viewOffset != 0 { vt.scrollToBottom(); setNeedsDisplay() }
         var mods = mods
         if ctrl != .off { mods.insert(.ctrl) }
@@ -232,6 +242,8 @@ final class TerminalCanvas: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     /// A tap at the cursor is about the text there: it offers Paste, with
     /// the keyboard up. One anywhere else shows or hides the keyboard.
     func tap(at point: CGPoint) {
+        // A tap with text selected only deselects it.
+        if selection != nil { selection = nil; closeMenu(); return }
         // A tap with the menu open only closes it (iOS may have already).
         if menuShown { closeMenu(); return }
         if Date().timeIntervalSince(menuClosed) < 0.5 { return }
@@ -245,10 +257,134 @@ final class TerminalCanvas: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     }
 
     @objc private func longPressed(_ g: UILongPressGestureRecognizer) {
-        if g.state == .began { showMenu(at: g.location(in: self)) }
+        let point = g.location(in: self)
+        switch g.state {
+        case .began: press(at: point)
+        case .changed: drag(to: point)
+        case .ended, .cancelled: release(at: point)
+        default: break
+        }
     }
 
-    // MARK: the Paste menu
+    // MARK: selecting
+
+    /// The selected text's cells. Of the screen as it is: it goes when the
+    /// program writes over it.
+    private(set) var selection: TerminalSelection? {
+        didSet { if selection != oldValue { setNeedsDisplay() } }
+    }
+    private(set) var selectedText = ""
+    /// What the finger selecting started on: its cell, and the word there.
+    private var pressed: (at: TerminalSelection.Position, word: TerminalSelection?)?
+
+    private enum Handle { case start, end }
+    /// The end of the selection being dragged, and how far the finger is
+    /// from it.
+    private var grabbed: (handle: Handle, offset: CGSize)?
+    private static let handleReach: CGFloat = 26
+
+    private func position(at point: CGPoint) -> TerminalSelection.Position {
+        TerminalSelection.Position(row: min(max(Int(point.y / cell.height), 0), vt.rows - 1),
+                                   col: min(max(Int(point.x / cell.width), 0), vt.cols - 1))
+    }
+
+    /// A long press selects the word under it, and goes on to select as it
+    /// moves; on a blank, it offers Paste.
+    func press(at point: CGPoint) {
+        closeMenu()
+        let at = position(at: point)
+        let word = TerminalSelection.word(at: at, in: vt.cells())
+        pressed = (at, word)
+        select(word)
+        if word != nil { UISelectionFeedbackGenerator().selectionChanged() }
+    }
+
+    func drag(to point: CGPoint) {
+        guard let pressed else { return }
+        let to = position(at: point)
+        if pressed.word == nil && to == pressed.at { return }
+        select((pressed.word ?? TerminalSelection(pressed.at, pressed.at)).extended(to: to))
+    }
+
+    func release(at point: CGPoint) {
+        pressed = nil
+        if selectedText.isEmpty { select(nil) }
+        if selection != nil { showSelectionMenu() } else { showMenu(at: point) }
+    }
+
+    private func select(_ new: TerminalSelection?) {
+        selection = new
+        selectedText = new?.text(in: vt.cells()) ?? ""
+    }
+
+    /// The program wrote: the selection stays if what it's on did.
+    private func checkSelection() {
+        guard let selection else { return }
+        let text = selection.text(in: vt.cells())
+        if text == selectedText { return }
+        if pressed != nil || grabbed != nil {
+            selectedText = text
+        } else {
+            select(nil)
+            closeMenu()
+        }
+    }
+
+    /// The knob to drag an end by: the first cell's top left corner, the
+    /// last one's bottom right.
+    private func handlePoint(_ handle: Handle, of selection: TerminalSelection) -> CGPoint {
+        switch handle {
+        case .start:
+            return CGPoint(x: CGFloat(selection.start.col) * cell.width, y: CGFloat(selection.start.row) * cell.height)
+        case .end:
+            return CGPoint(x: CGFloat(selection.end.col + 1) * cell.width, y: CGFloat(selection.end.row + 1) * cell.height)
+        }
+    }
+
+    /// Take hold of the selection's nearest end, if `point` is at one.
+    func grabHandle(at point: CGPoint) -> Bool {
+        guard let selection else { return false }
+        func offset(_ handle: Handle) -> CGSize {
+            let knob = handlePoint(handle, of: selection)
+            return CGSize(width: point.x - knob.x, height: point.y - knob.y)
+        }
+        func distance(_ offset: CGSize) -> CGFloat { hypot(offset.width, offset.height) }
+        let start = offset(.start), end = offset(.end)
+        guard min(distance(start), distance(end)) <= Self.handleReach else { return false }
+        grabbed = distance(start) < distance(end) ? (.start, start) : (.end, end)
+        closeMenu()
+        return true
+    }
+
+    func dragHandle(to point: CGPoint) {
+        guard let grabbed, let selection else { return }
+        // The cell inside the selection at that corner.
+        let inward: CGFloat = grabbed.handle == .start ? 0.5 : -0.5
+        let to = position(at: CGPoint(x: point.x - grabbed.offset.width + inward * cell.width,
+                                      y: point.y - grabbed.offset.height + inward * cell.height))
+        // An end stops at the other one.
+        select(grabbed.handle == .start ? TerminalSelection(min(to, selection.end), selection.end)
+                                        : TerminalSelection(selection.start, max(to, selection.start)))
+    }
+
+    func releaseHandle() {
+        grabbed = nil
+        if selection != nil { showSelectionMenu() }
+    }
+
+    override func copy(_ sender: Any?) {
+        guard selection != nil else { return }
+        UIPasteboard.general.string = selectedText
+        select(nil)
+    }
+
+    override func selectAll(_ sender: Any?) {
+        select(TerminalSelection.all(of: vt.cells()))
+        // The menu again, for Copy, once this one is gone.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.showSelectionMenu() }
+    }
+
+    // MARK: the edit menu
 
     private lazy var editMenu = UIEditMenuInteraction(delegate: self)
     private(set) var menuShown = false
@@ -291,9 +427,38 @@ final class TerminalCanvas: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         return super.resignFirstResponder()
     }
 
+    /// Copy and Select All. Doesn't bring the keyboard up: that would
+    /// resize the terminal under the selection.
+    private func showSelectionMenu() {
+        guard selection != nil else { return }
+        let rect = selectionRect
+        editMenu.presentEditMenu(with: UIEditMenuConfiguration(
+            identifier: nil, sourcePoint: CGPoint(x: rect.midX, y: rect.minY)))
+    }
+
+    private var selectionRect: CGRect {
+        guard let selection else { return cursorRect }
+        let oneRow = selection.start.row == selection.end.row
+        let left = oneRow ? handlePoint(.start, of: selection).x : 0
+        let right = oneRow ? handlePoint(.end, of: selection).x : bounds.width
+        let top = handlePoint(.start, of: selection).y, bottom = handlePoint(.end, of: selection).y
+        return CGRect(x: left, y: top, width: right - left, height: bottom - top)
+    }
+
+    func editMenuInteraction(_ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration,
+                             suggestedActions: [UIMenuElement]) -> UIMenu? {
+        // The system's come from the first responder: with the keyboard up.
+        if isFirstResponder || selection == nil { return UIMenu(children: suggestedActions) }
+        return UIMenu(children: [
+            UIAction(title: "Copy") { [weak self] _ in self?.copy(nil) },
+            UIAction(title: "Select All") { [weak self] _ in self?.selectAll(nil) },
+        ])
+    }
+
     func editMenuInteraction(_ interaction: UIEditMenuInteraction,
                              targetRectFor configuration: UIEditMenuConfiguration) -> CGRect {
-        menuPoint.map { CGRect(origin: $0, size: .zero) } ?? cursorRect
+        if selection != nil { return selectionRect.insetBy(dx: 0, dy: -8) }
+        return menuPoint.map { CGRect(origin: $0, size: .zero) } ?? cursorRect
     }
 
     func editMenuInteraction(_ interaction: UIEditMenuInteraction, willPresentMenuFor configuration: UIEditMenuConfiguration,
@@ -308,17 +473,33 @@ final class TerminalCanvas: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     }
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-        action == #selector(paste(_:)) && UIPasteboard.general.hasStrings
+        switch action {
+        case #selector(copy(_:)): return selection != nil
+        case #selector(selectAll(_:)): return true
+        case #selector(paste(_:)): return UIPasteboard.general.hasStrings
+        default: return false
+        }
     }
 
     /// Paste in the menu, or Cmd+V on a hardware keyboard.
     override func paste(_ sender: Any?) {
+        selection = nil
         if let text = UIPasteboard.general.string { pasteText(text) }
     }
 
     /// A vertical drag scrolls: the program's own wheel when it tracks the
-    /// mouse (tmux does, with `mouse on`), else the emulator's history.
+    /// mouse (tmux does, with `mouse on`), else the emulator's history. One
+    /// from an end of the selection moves that.
     @objc private func panned(_ g: UIPanGestureRecognizer) {
+        if g.state == .began {
+            let moved = g.translation(in: self), now = g.location(in: self)
+            _ = grabHandle(at: CGPoint(x: now.x - moved.x, y: now.y - moved.y))
+        }
+        if grabbed != nil {
+            dragHandle(to: g.location(in: self))
+            if [.ended, .cancelled, .failed].contains(g.state) { releaseHandle() }
+            return
+        }
         if g.state == .began { scrollCarry = 0 }
         scrollCarry += g.translation(in: self).y
         g.setTranslation(.zero, in: self)
@@ -331,6 +512,7 @@ final class TerminalCanvas: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
             if vt.mouseTracking {
                 send(vt.encodeWheel(up: up, col: col, row: row))
             } else {
+                selection = nil
                 vt.scroll(older: up ? 1 : -1)
                 setNeedsDisplay()
             }
