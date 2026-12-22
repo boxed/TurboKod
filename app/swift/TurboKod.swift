@@ -8716,19 +8716,19 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
             let keys = h[0] as? String ?? ""
             let label = h[1] as? String ?? ""
             let title = label.prefix(1).uppercased() + label.dropFirst()
-            let b = NSButton(title: title, target: self, action: #selector(actionClicked(_:)))
-            b.toolTip = keys
-            b.tag = keys == "ESC" ? -1 : hintIndex
-            if keys == "ESC" { b.keyEquivalent = "\u{1b}" }
-            b.isEnabled = !busy || keys == "ESC"
-            actionBar.addArrangedSubview(b)
+            let button = NSButton(title: title, target: self, action: #selector(actionClicked(_:)))
+            button.toolTip = keys
+            button.tag = keys == "ESC" ? -1 : hintIndex
+            if keys == "ESC" { button.keyEquivalent = "\u{1b}" }
+            button.isEnabled = !busy || keys == "ESC"
+            actionBar.addArrangedSubview(button)
         }
     }
 
-    @objc private func actionClicked(_ b: NSButton) {
-        if b.tag == -1 { closeClicked(); return }
-        guard b.tag < lastHints.count else { return }
-        let h = lastHints[b.tag]
+    @objc private func actionClicked(_ button: NSButton) {
+        if button.tag == -1 { closeClicked(); return }
+        guard button.tag < lastHints.count else { return }
+        let h = lastHints[button.tag]
         key(-1, UInt32(h[2] as? Int ?? 0), mods: UInt8(h[3] as? Int ?? 0))
     }
 
@@ -9211,25 +9211,25 @@ final class FindBar: NSView, NSSearchFieldDelegate {
         replace.delegate = self
         replace.usesSingleLineMode = true
         func button(_ title: String, symbol: String? = nil, _ op: String) -> NSButton {
-            let b = NSButton(title: title, target: self, action: #selector(opClicked(_:)))
+            let button = NSButton(title: title, target: self, action: #selector(opClicked(_:)))
             if let s = symbol {
-                b.image = NSImage(systemSymbolName: s, accessibilityDescription: title)
-                b.imagePosition = .imageOnly
+                button.image = NSImage(systemSymbolName: s, accessibilityDescription: title)
+                button.imagePosition = .imageOnly
             }
-            b.bezelStyle = .texturedRounded
-            b.identifier = NSUserInterfaceItemIdentifier(op)
-            b.toolTip = title
-            return b
+            button.bezelStyle = .texturedRounded
+            button.identifier = NSUserInterfaceItemIdentifier(op)
+            button.toolTip = title
+            return button
         }
         var views: [NSView] = [find]
         for (key, label, tip) in [("case", "Aa", "Match case"), ("word", "W", "Whole word"),
                                   ("regex", ".*", "Regular expression")] {
-            let b = NSButton(title: label, target: nil, action: nil)
-            b.setButtonType(.pushOnPushOff)
-            b.bezelStyle = .texturedRounded
-            b.toolTip = tip
-            toggles[key] = b
-            views.append(b)
+            let button = NSButton(title: label, target: nil, action: nil)
+            button.setButtonType(.pushOnPushOff)
+            button.bezelStyle = .texturedRounded
+            button.toolTip = tip
+            toggles[key] = button
+            views.append(button)
         }
         views.append(button("Previous", symbol: "chevron.left", "prev"))
         views.append(button("Next", symbol: "chevron.right", "next"))
@@ -9282,8 +9282,8 @@ final class FindBar: NSView, NSSearchFieldDelegate {
         onOp?(json)
     }
 
-    @objc private func opClicked(_ b: NSButton) {
-        guard let op = b.identifier?.rawValue else { return }
+    @objc private func opClicked(_ button: NSButton) {
+        guard let op = button.identifier?.rawValue else { return }
         send(op)
     }
 
@@ -9480,7 +9480,7 @@ final class FileTreeOverlay: NSVisualEffectView, NSTableViewDataSource, NSTableV
         act(0, table.selectedRow)
     }
 
-    @objc private func chevronClicked(_ b: NSButton) { act(1, b.tag) }
+    @objc private func chevronClicked(_ button: NSButton) { act(1, button.tag) }
 
     @objc private func doubleClicked() {
         let row = table.clickedRow >= 0 ? table.clickedRow : table.selectedRow
@@ -10468,11 +10468,11 @@ final class GitTestsLayer: NSView {
         if platinum {
             for (label, run) in [("Git Output", { [weak self] in self?.onOutput?() }),
                                  ("Close", { [weak self] in self?.onClose?() })] as [(String, () -> Void)] {
-                let b = PButton()
-                b.node = ["k": "button", "text": label, "f": label == "Close" ? UIFlag.DEFAULT : 0]
-                b.onPress = run
-                addSubview(b)
-                buttons.append(b)
+                let button = PButton()
+                button.node = ["k": "button", "text": label, "f": label == "Close" ? UIFlag.DEFAULT : 0]
+                button.onPress = run
+                addSubview(button)
+                buttons.append(button)
             }
         } else {
             let output = NSButton(title: "Git Output", target: self, action: #selector(outputClicked))
@@ -11582,24 +11582,24 @@ final class PaneHeader: PaneHeaderBase {
         close.isHidden = !(p["close"] as? Bool ?? false)
         for v in commands.arrangedSubviews { commands.removeArrangedSubview(v); v.removeFromSuperview() }
         for c in p["commands"] as? [[String]] ?? [] where c.count == 2 {
-            let b = NSButton(title: "", target: self, action: #selector(commandClicked(_:)))
-            b.bezelStyle = .texturedRounded
-            b.identifier = NSUserInterfaceItemIdentifier(c[1])
+            let button = NSButton(title: "", target: self, action: #selector(commandClicked(_:)))
+            button.bezelStyle = .texturedRounded
+            button.identifier = NSUserInterfaceItemIdentifier(c[1])
             if let (sym, name) = PaneHeader.command(c[1], c[0]), let img = PaneHeader.symbol(sym, name, size: 13) {
-                b.image = img
-                b.imagePosition = .imageOnly
-                b.toolTip = name
-                b.widthAnchor.constraint(greaterThanOrEqualToConstant: 32).isActive = true
-                if sym == "stop.fill" { b.contentTintColor = .systemRed }
+                button.image = img
+                button.imagePosition = .imageOnly
+                button.toolTip = name
+                button.widthAnchor.constraint(greaterThanOrEqualToConstant: 32).isActive = true
+                if sym == "stop.fill" { button.contentTintColor = .systemRed }
             } else {
-                b.title = c[0]
+                button.title = c[0]
             }
-            commands.addArrangedSubview(b)
+            commands.addArrangedSubview(button)
         }
     }
 
-    @objc private func controlClicked(_ b: NSButton) { act(b.tag) }
-    @objc private func commandClicked(_ b: NSButton) { act(4, b.identifier?.rawValue ?? "") }
+    @objc private func controlClicked(_ button: NSButton) { act(button.tag) }
+    @objc private func commandClicked(_ button: NSButton) { act(4, button.identifier?.rawValue ?? "") }
 
     static func symbol(_ name: String, _ description: String, size: CGFloat = 11) -> NSImage? {
         NSImage(systemSymbolName: name, accessibilityDescription: description)?
@@ -12015,9 +12015,9 @@ final class DebugInspectOverlay: NSView, NSTableViewDataSource, NSTableViewDeleg
     @objc private func stackClicked() { act(4, -1) }
     @objc private func varsClicked() { act(4, -1) }
 
-    @objc private func chevronClicked(_ b: NSButton) {
-        guard b.tag < vars.count else { return }
-        act(1, vars[b.tag][0] as? Int ?? -1)
+    @objc private func chevronClicked(_ button: NSButton) {
+        guard button.tag < vars.count else { return }
+        act(1, vars[button.tag][0] as? Int ?? -1)
     }
 
     @objc private func varsDoubleClicked() {
@@ -12508,12 +12508,12 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
             }
             out = f
             if has(n, UIFlag.BROWSE) {
-                let b = NSButton(title: "Browse…", target: self, action: #selector(browse(_:)))
-                b.identifier = NSUserInterfaceItemIdentifier(key)
-                let row = NSStackView(views: [f, b])
+                let button = NSButton(title: "Browse…", target: self, action: #selector(browse(_:)))
+                button.identifier = NSUserInterfaceItemIdentifier(key)
+                let row = NSStackView(views: [f, button])
                 row.orientation = .horizontal
                 row.spacing = 8
-                views[path + ".browse"] = b
+                views[path + ".browse"] = button
                 bound = f
                 out = row
             }
@@ -12688,9 +12688,9 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
         return true
     }
 
-    @objc private func checkChanged(_ b: NSButton) {
-        guard let key = b.identifier?.rawValue else { return }
-        set(key, b.state == .on ? "1" : "0")
+    @objc private func checkChanged(_ button: NSButton) {
+        guard let key = button.identifier?.rawValue else { return }
+        set(key, button.state == .on ? "1" : "0")
     }
 
     @objc private func choiceChanged(_ p: NSPopUpButton) {
@@ -12698,14 +12698,14 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
         set(key, "\(p.indexOfSelectedItem)")
     }
 
-    @objc private func buttonPressed(_ b: NSButton) {
-        guard let key = b.identifier?.rawValue else { return }
+    @objc private func buttonPressed(_ button: NSButton) {
+        guard let key = button.identifier?.rawValue else { return }
         panel.makeFirstResponder(nil)   // commit a field mid-edit first
         act(key)
     }
 
-    @objc private func browse(_ b: NSButton) {
-        guard let key = b.identifier?.rawValue else { return }
+    @objc private func browse(_ button: NSButton) {
+        guard let key = button.identifier?.rawValue else { return }
         panel.makeFirstResponder(nil)
         let p = NSOpenPanel()
         p.canChooseFiles = true
@@ -12737,10 +12737,10 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
         let col = Int(tableColumn?.identifier.rawValue ?? "0") ?? 0
         let cell = col < rows[row].count ? rows[row][col] : ""
         if col == 0 && has(entry.node, UIFlag.CHECKABLE) {
-            let b = NSButton(checkboxWithTitle: "", target: self, action: #selector(rowToggled(_:)))
-            b.state = cell == "1" ? .on : .off
-            b.tag = row
-            return b
+            let button = NSButton(checkboxWithTitle: "", target: self, action: #selector(rowToggled(_:)))
+            button.state = cell == "1" ? .on : .off
+            button.tag = row
+            return button
         }
         let l = NSTextField(labelWithString: cell)
         l.lineBreakMode = .byTruncatingMiddle
@@ -12778,7 +12778,7 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
         act(action)
     }
 
-    @objc private func rowToggled(_ b: NSButton) { act("toggle:\(b.tag)") }
+    @objc private func rowToggled(_ button: NSButton) { act("toggle:\(button.tag)") }
 }
 
 
@@ -14225,12 +14225,12 @@ final class PText: PNode {
         field.delegate = dialog
         addSubview(field)
         if has(UIFlag.BROWSE) {
-            let b = PButton()
-            b.node = ["k": "button", "text": "Browse…"]
-            b.dialog = dialog
-            b.onPress = { [weak self] in self?.pickFile() }
-            addSubview(b)
-            browse = b
+            let button = PButton()
+            button.node = ["k": "button", "text": "Browse…"]
+            button.dialog = dialog
+            button.onPress = { [weak self] in self?.pickFile() }
+            addSubview(button)
+            browse = button
         }
     }
 
@@ -17259,15 +17259,15 @@ final class PlatinumGitView: GitViewBase, GitSurface {
             buttons = shown.map { h in
                 let keys = h[0] as? String ?? ""
                 let label = h[1] as? String ?? ""
-                let b = PButton()
-                b.node = ["k": "button", "text": label.prefix(1).uppercased() + label.dropFirst()]
-                b.toolTip = keys
-                b.onPress = { [weak self] in
+                let button = PButton()
+                button.node = ["k": "button", "text": label.prefix(1).uppercased() + label.dropFirst()]
+                button.toolTip = keys
+                button.onPress = { [weak self] in
                     if keys == "ESC" { self?.closeClicked(); return }
                     self?.key(-1, UInt32(h[2] as? Int ?? 0), mods: UInt8(h[3] as? Int ?? 0))
                 }
-                body.addSubview(b)
-                return b
+                body.addSubview(button)
+                return button
             }
         }
         for (b, h) in zip(buttons, lastHints) {

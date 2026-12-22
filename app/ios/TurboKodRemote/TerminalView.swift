@@ -659,9 +659,9 @@ final class KeyBar: UIInputView {
             var config = UIButton.Configuration.gray()
             config.title = title
             config.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 10, bottom: 4, trailing: 10)
-            let b = UIButton(configuration: config, primaryAction: UIAction { _ in action() })
-            keys.addArrangedSubview(b)
-            return b
+            let button = UIButton(configuration: config, primaryAction: UIAction { _ in action() })
+            keys.addArrangedSubview(button)
+            return button
         }
         _ = button("esc") { [weak self] in self?.canvas?.key(.escape) }
         ctrlButton = button("ctrl") { [weak self] in
@@ -745,11 +745,11 @@ final class KeyBar: UIInputView {
                 return a
             }
             config.contentInsets = NSDirectionalEdgeInsets(top: 3, leading: 10, bottom: 3, trailing: 10)
-            let b = UIButton(configuration: config, primaryAction: UIAction { [weak self] _ in
+            let button = UIButton(configuration: config, primaryAction: UIAction { [weak self] _ in
                 self?.canvas?.typeText(text, run: true)
             })
             // A long press: the other things to do with it.
-            b.menu = UIMenu(title: text, children: [
+            button.menu = UIMenu(title: text, children: [
                 UIAction(title: "Type without running", image: UIImage(systemName: "text.cursor")) { [weak self] _ in
                     self?.canvas?.typeText(text, run: false)
                 },
@@ -764,7 +764,7 @@ final class KeyBar: UIInputView {
                     buildSnippets()
                 },
             ])
-            snippetRow.addArrangedSubview(b)
+            snippetRow.addArrangedSubview(button)
         }
         var add = UIButton.Configuration.borderless()
         add.image = UIImage(systemName: "plus")
