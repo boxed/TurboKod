@@ -1219,11 +1219,11 @@ def test_diff_grammar_paints_inserted_deleted_and_hunk_header() raises:
         String("-removed"),
         String("+added"),
     )
-    var hls = highlight_for_extension(String("diff"), lines)
+    var highlights = highlight_for_extension(String("diff"), lines)
     var saw_deleted = False
     var saw_inserted = False
     var saw_range = False
-    for ref highlight in hls:
+    for ref highlight in highlights:
         var a = highlight.attr
         if highlight.row == 4 and a == highlight_string_attr():
             saw_deleted = True

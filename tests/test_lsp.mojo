@@ -139,11 +139,11 @@ def test_intellij_language_injection_html_in_python_string() raises:
         String("# language=html"),
         String("html_str = \"<a>link</a>\""),
     )
-    var hls = highlight_for_extension(String("py"), lines)
+    var highlights = highlight_for_extension(String("py"), lines)
     # The body sits between cols 12 and 22 on row 1 (after the
     # opening ``"`` and before the closing ``"``).
     var saw_op_inside_body = False
-    for ref h in hls:
+    for ref h in highlights:
         if h.row != 1:
             continue
         if h.col_start < 12 or h.col_end > 23:
@@ -164,13 +164,13 @@ def test_intellij_language_injection_inline_marker() raises:
     var lines = string_list(
         String("const styles = /* language=css */ `.cls { color: red; }`;"),
     )
-    var hls = highlight_for_extension(String("js"), lines)
+    var highlights = highlight_for_extension(String("js"), lines)
     # The CSS body inside the backticks is at roughly cols 35..54.
     # CSS's ``color`` property and selector punctuation produce
     # multiple non-string highlights — without injection the body
     # would be a single string-attr run.
     var non_string_in_body = 0
-    for ref h in hls:
+    for ref h in highlights:
         if h.row != 0:
             continue
         if h.col_start < 35 or h.col_end > 55:
@@ -190,13 +190,13 @@ def test_intellij_language_injection_unknown_language_no_op() raises:
         String("# language=brainfuck"),
         String("prog = \"+++[->+<]\""),
     )
-    var hls = highlight_for_extension(String("py"), lines)
+    var highlights = highlight_for_extension(String("py"), lines)
     # The string body should still paint as a regular Python string —
     # i.e. at least one string-attr highlight covers row 1's body
     # cols, and no operator-attr highlight does.
     var saw_string_on_row1 = False
     var saw_op_inside_body = False
-    for ref h in hls:
+    for ref h in highlights:
         if h.row != 1:
             continue
         if h.attr == highlight_string_attr():
@@ -220,12 +220,12 @@ def test_intellij_language_injection_triple_quoted_python() raises:
         String("<div class='x'>hello</div>"),
         String("\"\"\""),
     )
-    var hls = highlight_for_extension(String("py"), lines)
+    var highlights = highlight_for_extension(String("py"), lines)
     # Row 2 (the interior body row) should have several HTML
     # highlights: tag punctuation, attribute name, etc. — and at
     # least one operator-attr from ``<`` / ``>`` / ``=``.
     var saw_op_on_row2 = False
-    for ref h in hls:
+    for ref h in highlights:
         if h.row == 2 and h.attr == highlight_operator_attr():
             saw_op_on_row2 = True
     assert_true(saw_op_on_row2)

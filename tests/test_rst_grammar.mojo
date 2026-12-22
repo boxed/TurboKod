@@ -31,8 +31,8 @@ def test_rst_grammar_paints_each_construct() raises:
         String("- bullet item"),
         String(":field: value"),
     )
-    var hls = highlight_for_extension(String("rst"), lines)
-    if len(hls) == 0:
+    var highlights = highlight_for_extension(String("rst"), lines)
+    if len(highlights) == 0:
         raise Error(
             String("rST grammar produced zero highlights — grammar didn't load?")
         )
@@ -47,7 +47,7 @@ def test_rst_grammar_paints_each_construct() raises:
     var saw_list_op = False
     var saw_field_ident = False
 
-    for ref h in hls:
+    for ref h in highlights:
         var a = h.attr
         if h.row == 1 and a == highlight_keyword_attr():
             saw_heading = True

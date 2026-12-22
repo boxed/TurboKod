@@ -31,11 +31,11 @@ from turbokod.posix import getenv_value
 from turbokod.string_utils import parse_int_all, split_lines
 
 
-def _checksum(hls: HighlightList) -> UInt64:
+def _checksum(highlights: HighlightList) -> UInt64:
     """FNV-1a over every highlight's position and colors."""
     var h: UInt64 = 0xCBF29CE484222325
-    for highlight_index in range(len(hls)):
-        var hl = hls[highlight_index]
+    for highlight_index in range(len(highlights)):
+        var hl = highlights[highlight_index]
         var words = [
             hl.row, hl.col_start, hl.col_end, Int(hl.attr.fg),
             Int(hl.attr.bg), Int(hl.attr.style),
@@ -70,14 +70,14 @@ def main() raises:
         # One extra pass first: it compiles the grammar's regexes.
         for rep in range(reps + 1):
             var cache = HighlightCache()
-            var hls = HighlightList()
+            var highlights = HighlightList()
             var t0 = Int(perf_counter_ns())
-            sync_highlights(ext, lines, 0, registry, cache, hls, -1)
+            sync_highlights(ext, lines, 0, registry, cache, highlights, -1)
             var took = Int(perf_counter_ns()) - t0
             if rep == 1 or (rep > 1 and took < best_ns):
                 best_ns = took
-            count = len(hls)
-            sum = _checksum(hls)
+            count = len(highlights)
+            sum = _checksum(highlights)
             states = len(cache.stacks.stacks)
             deepest = 0
             for stack_index in range(states):
@@ -85,10 +85,10 @@ def main() raises:
                     deepest = len(cache.stacks.stacks[stack_index])
         if dump:
             var cache = HighlightCache()
-            var hls = HighlightList()
-            sync_highlights(ext, lines, 0, registry, cache, hls, -1)
-            for highlight_index in range(len(hls)):
-                var hl = hls[highlight_index]
+            var highlights = HighlightList()
+            sync_highlights(ext, lines, 0, registry, cache, highlights, -1)
+            for highlight_index in range(len(highlights)):
+                var hl = highlights[highlight_index]
                 print(
                     hl.row, hl.col_start, hl.col_end, Int(hl.attr.fg),
                     Int(hl.attr.bg), Int(hl.attr.style),

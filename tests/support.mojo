@@ -100,12 +100,12 @@ def _ensure_dir(path: String) raises:
     _ = capture_command(argv)
 
 
-def _sorted_highlights(hls: List[Highlight]) -> List[Highlight]:
+def _sorted_highlights(highlights: List[Highlight]) -> List[Highlight]:
     """Sort-of-canonicalize a Highlight list: sort by (row, col_start,
     col_end). Two passes that agree should produce equal lists post-sort
     even if they emit highlights in slightly different orders."""
     var sorted = List[Highlight]()
-    for ref highlight in hls:
+    for ref highlight in highlights:
         sorted.append(highlight)
 
     def before(a: Highlight, b: Highlight) -> Bool:

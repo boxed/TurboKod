@@ -1317,9 +1317,9 @@ def _emit_window_highlights(
         else:
             lines.append(side_lines[side_line_index])
     var cache = HighlightCache()
-    var hls = highlight_for_extension_cached(ext, lines, registry, cache)
-    for h in range(len(hls)):
-        var hl = hls[h]
+    var highlights = highlight_for_extension_cached(ext, lines, registry, cache)
+    for h in range(len(highlights)):
+        var hl = highlights[h]
         var row = begin + hl.row
         if hl.row < 0 or row < first or row >= end \
                 or len(side_lines[row].as_bytes()) > _HL_LONG_LINE:

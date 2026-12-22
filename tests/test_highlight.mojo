@@ -462,14 +462,14 @@ def test_highlight_for_extension_recognizes_mojo() raises:
         String("    var s = \"hello\"  # note"),
         String("    var n = 42"),
     )
-    var hls = highlight_for_extension(String("mojo"), lines)
+    var highlights = highlight_for_extension(String("mojo"), lines)
     var saw_keyword_fn = False
     var saw_keyword_var = False
     var saw_keyword_raises = False
     var saw_string = False
     var saw_comment = False
     var saw_number = False
-    for ref h in hls:
+    for ref h in highlights:
         var kind_attr = h.attr
         if h.row == 0 and h.col_start == 0 and h.col_end == 2 \
                 and kind_attr == highlight_keyword_attr():
@@ -505,11 +505,11 @@ def test_highlight_triple_quoted_string_spans_lines() raises:
         String("end of docstring\"\"\""),
         String("def f(): pass"),
     )
-    var hls = highlight_for_extension(String("py"), lines)
+    var highlights = highlight_for_extension(String("py"), lines)
     var have_row_0 = False
     var have_row_1 = False
     var have_row_2 = False
-    for ref highlight in hls:
+    for ref highlight in highlights:
         if highlight.attr == highlight_comment_attr():
             if highlight.row == 0: have_row_0 = True
             if highlight.row == 1: have_row_1 = True
@@ -524,7 +524,7 @@ def test_highlight_triple_quoted_string_spans_lines() raises:
     # has no notion of ``var``, so that line produced no keyword
     # highlights and silently broke the docstring-close check.
     var saw_kw = False
-    for ref highlight in hls:
+    for ref highlight in highlights:
         if highlight.row == 3 and highlight.attr == highlight_keyword_attr():
             saw_kw = True
     assert_true(saw_kw)
@@ -555,10 +555,10 @@ def test_highlight_triple_quoted_string_with_escaped_quotes() raises:
         String("s = \"unterminated"),
         String("def g(): pass"),
     )
-    var hls = highlight_for_extension(String("py"), lines)
+    var highlights = highlight_for_extension(String("py"), lines)
     var saw_def_5 = False
     var saw_def_7 = False
-    for ref highlight in hls:
+    for ref highlight in highlights:
         if highlight.row == 5 or highlight.row == 7:
             assert_true(highlight.attr != highlight_string_attr())
         if highlight.attr == highlight_keyword_attr():
@@ -570,8 +570,8 @@ def test_highlight_triple_quoted_string_with_escaped_quotes() raises:
 
 def test_highlight_unknown_extension_returns_empty() raises:
     var lines = string_list(String("fn main():"), String("  pass"))
-    var hls = highlight_for_extension(String("txt"), lines)
-    assert_equal(len(hls), 0)
+    var highlights = highlight_for_extension(String("txt"), lines)
+    assert_equal(len(highlights), 0)
 
 
 def test_highlight_generic_zig_keywords_strings_comments() raises:
@@ -587,12 +587,12 @@ def test_highlight_generic_zig_keywords_strings_comments() raises:
         String("    var n = 42"),
         String("}"),
     )
-    var hls = highlight_for_extension(String("zig"), lines)
+    var highlights = highlight_for_extension(String("zig"), lines)
     var saw_var_kw = False
     var saw_string = False
     var saw_comment = False
     var saw_number = False
-    for ref h in hls:
+    for ref h in highlights:
         if h.row == 1 and h.col_start == 4 and h.col_end == 7 \
                 and h.attr == highlight_keyword_attr():
             saw_var_kw = True
@@ -619,11 +619,11 @@ def test_highlight_generic_kotlin_block_comment_spans_lines() raises:
         String("middle line"),
         String("end */ var x = 1"),
     )
-    var hls = highlight_for_extension(String("kt"), lines)
+    var highlights = highlight_for_extension(String("kt"), lines)
     var have_0 = False
     var have_1 = False
     var have_2 = False
-    for ref highlight in hls:
+    for ref highlight in highlights:
         if highlight.attr == highlight_comment_attr():
             if highlight.row == 0: have_0 = True
             if highlight.row == 1: have_1 = True
@@ -635,7 +635,7 @@ def test_highlight_generic_kotlin_block_comment_spans_lines() raises:
     # comes back as a keyword and ``1`` as a number.
     var saw_var = False
     var saw_number = False
-    for ref highlight in hls:
+    for ref highlight in highlights:
         if highlight.row == 2 and highlight.attr == highlight_keyword_attr():
             saw_var = True
         if highlight.row == 2 and highlight.attr == highlight_number_attr():
@@ -710,12 +710,12 @@ def test_textmate_rust_grammar_paints_keywords_and_strings() raises:
         String("    let n = 42;"),
         String("}"),
     )
-    var hls = _grammar_highlights(String("rs"), lines)
+    var highlights = _grammar_highlights(String("rs"), lines)
     var saw_keyword = False
     var saw_string = False
     var saw_comment = False
     var saw_number = False
-    for ref highlight in hls:
+    for ref highlight in highlights:
         var a = highlight.attr
         if a == highlight_keyword_attr():
             saw_keyword = True
@@ -744,7 +744,7 @@ def test_textmate_brackets_paint_as_operators() raises:
         String("def f(a, b): return a + [1, 2, 3][0]"),
         String("s = \"(not an operator)\""),
     )
-    var hls = highlight_for_extension(String("py"), lines)
+    var highlights = highlight_for_extension(String("py"), lines)
     var op_attr = highlight_operator_attr()
     var str_attr = highlight_string_attr()
     var line0 = lines[0]
@@ -760,8 +760,8 @@ def test_textmate_brackets_paint_as_operators() raises:
             continue
         var got = Attr(0, 0)
         var found = False
-        for hi in range(len(hls)):
-            var h = hls[hi]
+        for hi in range(len(highlights)):
+            var h = highlights[hi]
             if h.row == 0 and h.col_start <= offset and offset < h.col_end:
                 got = h.attr
                 found = True
@@ -779,8 +779,8 @@ def test_textmate_brackets_paint_as_operators() raises:
             continue
         var got = Attr(0, 0)
         var found = False
-        for hi in range(len(hls)):
-            var h = hls[hi]
+        for hi in range(len(highlights)):
+            var h = highlights[hi]
             if h.row == 1 and h.col_start <= offset and offset < h.col_end:
                 got = h.attr
                 found = True
@@ -822,19 +822,19 @@ def test_highlight_list_stores_a_span_past_64k_as_pieces() raises:
     that (a string in a minified line) goes in as consecutive pieces that
     cover the same bytes in the same color; an empty span stays one."""
     var kw = highlight_keyword_attr()
-    var hls = HighlightList()
-    hls.append(Highlight(2, 1, 70000, kw))
-    hls.append(Highlight(3, 5, 5, kw))
-    assert_equal(len(hls), 3)
-    assert_equal(hls[0].col_start, 1)
-    assert_equal(hls[0].col_end, 65536)
-    assert_equal(hls[1].col_start, 65536)
-    assert_equal(hls[1].col_end, 70000)
-    assert_true(hls[0].row == 2 and hls[1].row == 2)
-    assert_true(hls[0].attr == kw and hls[1].attr == kw)
-    assert_equal(hls[2].col_start, 5)
-    assert_equal(hls[2].col_end, 5)
-    assert_true(hls.copy().same_as(hls))
+    var highlights = HighlightList()
+    highlights.append(Highlight(2, 1, 70000, kw))
+    highlights.append(Highlight(3, 5, 5, kw))
+    assert_equal(len(highlights), 3)
+    assert_equal(highlights[0].col_start, 1)
+    assert_equal(highlights[0].col_end, 65536)
+    assert_equal(highlights[1].col_start, 65536)
+    assert_equal(highlights[1].col_end, 70000)
+    assert_true(highlights[0].row == 2 and highlights[1].row == 2)
+    assert_true(highlights[0].attr == kw and highlights[1].attr == kw)
+    assert_equal(highlights[2].col_start, 5)
+    assert_equal(highlights[2].col_end, 5)
+    assert_true(highlights.copy().same_as(highlights))
 
 
 def test_highlight_list_round_trips_and_splices() raises:
@@ -911,22 +911,22 @@ def test_sync_highlights_keeps_one_copy_of_the_buffers_highlights() raises:
     lines.append(String("}"))
     var registry = GrammarRegistry()
     var cache = HighlightCache()
-    var hls = HighlightList()
-    sync_highlights(String("rs"), lines, 0, registry, cache, hls)
-    assert_true(len(hls) > 0)
+    var highlights = HighlightList()
+    sync_highlights(String("rs"), lines, 0, registry, cache, highlights)
+    assert_true(len(highlights) > 0)
     assert_equal(len(cache.highlights), 0)
-    assert_equal(cache.lent_len, len(hls))
+    assert_equal(cache.lent_len, len(highlights))
     lines[2] = String("    let n = 42; // note")
-    sync_highlights(String("rs"), lines, 2, registry, cache, hls)
+    sync_highlights(String("rs"), lines, 2, registry, cache, highlights)
     assert_equal(len(cache.highlights), 0)
     _assert_same_highlights(
-        hls.to_list(), highlight_for_extension(String("rs"), lines),
+        highlights.to_list(), highlight_for_extension(String("rs"), lines),
     )
-    hls = HighlightList()
+    highlights = HighlightList()
     lines[3] = String("} // end")
-    sync_highlights(String("rs"), lines, 3, registry, cache, hls)
+    sync_highlights(String("rs"), lines, 3, registry, cache, highlights)
     _assert_same_highlights(
-        hls.to_list(), highlight_for_extension(String("rs"), lines),
+        highlights.to_list(), highlight_for_extension(String("rs"), lines),
     )
     registry.release()
 
@@ -941,14 +941,14 @@ def test_sync_highlights_with_an_injection_keeps_the_grammar_output() raises:
     lines.append(String("x = \"<b>hi</b>\""))
     var registry = GrammarRegistry()
     var cache = HighlightCache()
-    var hls = HighlightList()
-    sync_highlights(String("py"), lines, 0, registry, cache, hls)
+    var highlights = HighlightList()
+    sync_highlights(String("py"), lines, 0, registry, cache, highlights)
     assert_equal(cache.lent_len, -1)
     assert_true(len(cache.highlights) > 0)
     lines[0] = String("a = 12  # note")
-    sync_highlights(String("py"), lines, 0, registry, cache, hls)
+    sync_highlights(String("py"), lines, 0, registry, cache, highlights)
     _assert_same_highlights(
-        hls.to_list(), highlight_for_extension(String("py"), lines),
+        highlights.to_list(), highlight_for_extension(String("py"), lines),
     )
     registry.release()
 
@@ -964,16 +964,16 @@ def test_sync_highlights_lends_when_a_marker_injects_nothing() raises:
     lines.append(String("b = 2"))
     var registry = GrammarRegistry()
     var cache = HighlightCache()
-    var hls = HighlightList()
-    sync_highlights(String("py"), lines, 0, registry, cache, hls)
-    assert_true(len(hls) > 0)
+    var highlights = HighlightList()
+    sync_highlights(String("py"), lines, 0, registry, cache, highlights)
+    assert_true(len(highlights) > 0)
     assert_equal(len(cache.highlights), 0)
-    assert_equal(cache.lent_len, len(hls))
+    assert_equal(cache.lent_len, len(highlights))
     lines[2] = String("b = 22  # note")
-    sync_highlights(String("py"), lines, 2, registry, cache, hls)
+    sync_highlights(String("py"), lines, 2, registry, cache, highlights)
     assert_equal(len(cache.highlights), 0)
     _assert_same_highlights(
-        hls.to_list(), highlight_for_extension(String("py"), lines),
+        highlights.to_list(), highlight_for_extension(String("py"), lines),
     )
     registry.release()
 
@@ -1131,15 +1131,15 @@ def test_django_template_overlay_fills_embedded_tags() raises:
     lines.append(String("/* {# note #} */"))         # row 2: django comment
 
     # No pre-existing highlights cover the tags (CSS left them plain).
-    var hls = HighlightList()
-    _apply_django_template_overlay(String("django-html"), lines, hls)
+    var highlights = HighlightList()
+    _apply_django_template_overlay(String("django-html"), lines, highlights)
 
     var saw_var = False
     var saw_tag = False
     var saw_comment = False
     var saw_block_open = False
-    for highlight_index in range(len(hls)):
-        var h = hls[highlight_index]
+    for highlight_index in range(len(highlights)):
+        var h = highlights[highlight_index]
         # ``{{ theme }}`` begins at byte 14 in ``.cls { color: {{...``.
         if h.row == 0 and h.attr == highlight_keyword_attr() \
                 and h.col_start == 14 and h.col_end == 25:
@@ -1193,12 +1193,12 @@ def test_textmate_capture_patterns_run_inside_group() raises:
     var g = load_grammar_from_string(grammar_json)
     var lines = List[String]()
     lines.append(String("\"a\\nb\""))
-    var hls = tokenize_with_grammar(g, lines).to_list()
+    var highlights = tokenize_with_grammar(g, lines).to_list()
     # Expect: outer string scope spans the whole match (col 0..6),
     # plus an escape-character highlight at col 2..4 for the ``\n``.
     var saw_outer_string = False
     var saw_escape = False
-    for ref h in hls:
+    for ref h in highlights:
         if h.col_start == 0 and h.col_end == 6 \
                 and h.attr == highlight_string_attr():
             saw_outer_string = True
@@ -1247,29 +1247,29 @@ def test_textmate_comment_marker_and_covered_brackets() raises:
     var lines = List[String]()
     lines.append(String("if (x)"))
     lines.append(String("// hi"))
-    var hls = tokenize_with_grammar(g, lines).to_list()
+    var highlights = tokenize_with_grammar(g, lines).to_list()
 
     var op_attr = highlight_operator_attr()
     var comment_attr = highlight_comment_attr()
 
     # Row 0: both ``(`` (col 3) and ``)`` (col 5) must end up operator.
     # Last-writer wins, mirroring how the editor paints overlaps.
-    def last_attr(hls: List[Highlight], row: Int, col: Int) -> Attr:
+    def last_attr(highlights: List[Highlight], row: Int, col: Int) -> Attr:
         var got = Attr(0, 0)
-        for hi in range(len(hls)):
-            var h = hls[hi]
+        for hi in range(len(highlights)):
+            var h = highlights[hi]
             if h.row == row and h.col_start <= col and col < h.col_end:
                 got = h.attr
         return got
 
-    assert_true(last_attr(hls, 0, 3) == op_attr)
-    assert_true(last_attr(hls, 0, 5) == op_attr)
+    assert_true(last_attr(highlights, 0, 3) == op_attr)
+    assert_true(last_attr(highlights, 0, 5) == op_attr)
 
     # Row 1: the ``//`` marker (cols 0,1) must be comment-colored, not
     # operator. The comment body must be comment-colored too.
-    assert_true(last_attr(hls, 1, 0) == comment_attr)
-    assert_true(last_attr(hls, 1, 1) == comment_attr)
-    assert_true(last_attr(hls, 1, 3) == comment_attr)
+    assert_true(last_attr(highlights, 1, 0) == comment_attr)
+    assert_true(last_attr(highlights, 1, 1) == comment_attr)
+    assert_true(last_attr(highlights, 1, 3) == comment_attr)
 
 
 def test_textmate_while_rule_keeps_scope_open_per_line() raises:
@@ -1293,14 +1293,14 @@ def test_textmate_while_rule_keeps_scope_open_per_line() raises:
     lines.append(String("> first quoted line"))
     lines.append(String("> second quoted line"))
     lines.append(String("not in quote"))
-    var hls = tokenize_with_grammar(g, lines).to_list()
+    var highlights = tokenize_with_grammar(g, lines).to_list()
     # The quote's own ``markup.quote`` scope isn't checked here; the
     # keyword patterns nested inside it should highlight on every quoted
     # line.
     var saw_kw_in_quote_0 = False
     var saw_kw_in_quote_1 = False
     var saw_kw_outside = False
-    for ref h in hls:
+    for ref h in highlights:
         if h.attr == highlight_keyword_attr():
             if h.row == 0:
                 saw_kw_in_quote_0 = True
@@ -1340,14 +1340,14 @@ def test_textmate_end_backreferences_begin_capture() raises:
     var lines = List[String]()
     lines.append(String("<div>WORD</div>"))
     lines.append(String("WORD"))
-    var hls = tokenize_with_grammar(g, lines).to_list()
+    var highlights = tokenize_with_grammar(g, lines).to_list()
     # Row 1's ``WORD`` is outside any tag, so it must highlight as a
     # keyword — which only happens if ``</div>`` closed the region on
     # row 0. (With the backref unresolved the region would still be
     # open here and ``WORD`` would be swallowed by ``meta.tag.test``,
     # which has no inner patterns.)
     var saw_kw_row1 = False
-    for ref h in hls:
+    for ref h in highlights:
         if h.row == 1 and h.attr == highlight_keyword_attr():
             saw_kw_row1 = True
     assert_true(saw_kw_row1)
@@ -1389,10 +1389,10 @@ def test_textmate_captures_overlay_on_match() raises:
     var g = load_grammar_from_string(grammar_json)
     var lines = List[String]()
     lines.append(String("fn hello"))
-    var hls = tokenize_with_grammar(g, lines).to_list()
+    var highlights = tokenize_with_grammar(g, lines).to_list()
     var keyword_at_0_2 = False
     var ident_at_3_8 = False
-    for ref h in hls:
+    for ref h in highlights:
         if h.row == 0 and h.col_start == 0 and h.col_end == 2 \
                 and h.attr == highlight_keyword_attr():
             keyword_at_0_2 = True
@@ -1437,9 +1437,9 @@ def test_textmate_eol_closes_frame_with_newline_end_pattern() raises:
     var lines = List[String]()
     lines.append(String("import Foo"))
     lines.append(String("let x"))
-    var hls = tokenize_with_grammar(g, lines).to_list()
+    var highlights = tokenize_with_grammar(g, lines).to_list()
     var saw_let_keyword = False
-    for ref h in hls:
+    for ref h in highlights:
         if h.row == 1 and h.col_start == 0 and h.col_end == 3 \
                 and h.attr == highlight_keyword_attr():
             saw_let_keyword = True
@@ -1472,9 +1472,9 @@ def _grammar_highlights(ext: String, lines: List[String]) raises -> List[Highlig
     if len(path.as_bytes()) == 0:
         raise Error("no grammar mapped for extension: " + ext)
     var g = load_grammar_from_file(path)
-    var hls = tokenize_with_grammar(g, lines).to_list()
+    var highlights = tokenize_with_grammar(g, lines).to_list()
     g.release()
-    return hls^
+    return highlights^
 
 
 def test_textmate_all_bundled_grammars_load() raises:
@@ -1518,10 +1518,10 @@ def test_textmate_all_bundled_grammars_load() raises:
             raise Error("no probe for bundled grammar: " + g.lang)
         var lines = List[String]()
         lines.append(sample)
-        var hls = _grammar_highlights(g.exts[0], lines)
-        if len(hls) == 0:
+        var highlights = _grammar_highlights(g.exts[0], lines)
+        if len(highlights) == 0:
             print("no highlights produced by grammar: " + g.lang)
-        assert_true(len(hls) > 0)
+        assert_true(len(highlights) > 0)
         checked += 1
     assert_equal(checked, len(probes))
 
@@ -1538,11 +1538,11 @@ def test_textmate_json_grammar_paints_strings_and_numbers() raises:
         String("  \"flag\": true"),
         String("}"),
     )
-    var hls = _grammar_highlights(String("json"), lines)
+    var highlights = _grammar_highlights(String("json"), lines)
     var saw_string = False
     var saw_number = False
     var saw_keyword = False
-    for ref highlight in hls:
+    for ref highlight in highlights:
         var a = highlight.attr
         if a == highlight_string_attr():
             saw_string = True
@@ -1580,7 +1580,7 @@ def test_textmate_css_declaration_values_are_tokenized() raises:
         String("  content: \"hello\";"),
         String("}"),
     )
-    var hls = highlight_for_extension(String("css"), lines)
+    var highlights = highlight_for_extension(String("css"), lines)
 
     # ``24px`` sits at cols 9-12 on row 2; its leading digits must
     # paint as a number.
@@ -1589,7 +1589,7 @@ def test_textmate_css_declaration_values_are_tokenized() raises:
     var saw_string_body = False
     # The block comment body on row 0.
     var saw_comment = False
-    for ref h in hls:
+    for ref h in highlights:
         if h.row == 2 and h.col_start <= 9 and h.col_end > 9:
             if h.attr == highlight_number_attr():
                 saw_number = True
@@ -1666,12 +1666,12 @@ def test_textmate_rust_block_comment_spans_lines() raises:
         String("middle"),
         String("end */ let x = 1;"),
     )
-    var hls = _grammar_highlights(String("rs"), lines)
+    var highlights = _grammar_highlights(String("rs"), lines)
     var have_0 = False
     var have_1 = False
     var have_2_comment = False
     var have_2_keyword = False
-    for ref highlight in hls:
+    for ref highlight in highlights:
         if highlight.attr == highlight_comment_attr():
             if highlight.row == 0: have_0 = True
             if highlight.row == 1: have_1 = True
@@ -2166,7 +2166,7 @@ def test_markdown_highlights_headings_code_and_emphasis() raises:
         String("- item"),
         String("[link](http://example.com)"),
     )
-    var hls = highlight_for_extension(String("md"), lines)
+    var highlights = highlight_for_extension(String("md"), lines)
     # Heading: whole row 0 painted as keyword.
     var saw_heading = False
     var saw_bold = False
@@ -2174,7 +2174,7 @@ def test_markdown_highlights_headings_code_and_emphasis() raises:
     var saw_fence_body = False
     var saw_list_marker = False
     var saw_link_url = False
-    for ref h in hls:
+    for ref h in highlights:
         if h.row == 0 and h.attr.fg == SYN_KEYWORD \
                 and (h.attr.style & STYLE_BOLD) != 0:
             saw_heading = True
@@ -2211,10 +2211,10 @@ def test_markdown_fenced_code_uses_embedded_grammar() raises:
         String("    return 1"),
         String("```"),
     )
-    var hls = highlight_for_extension(String("md"), lines)
+    var highlights = highlight_for_extension(String("md"), lines)
     var saw_def_keyword = False
     var saw_number = False
-    for ref h in hls:
+    for ref h in highlights:
         # ``def`` on row 2: keyword color from the Python grammar.
         if h.row == 2 and h.col_start == 0 and h.col_end == 3 \
                 and h.attr == highlight_keyword_attr():
@@ -2247,8 +2247,8 @@ def test_grammar_compiles_its_regexes_on_first_use() raises:
     assert_equal(onig_tracked_count(), before)
     var lines = List[String]()
     lines.append(String("kw plain 12"))
-    var hls = tokenize_with_grammar(g, lines)
-    assert_equal(len(hls), 1)
+    var highlights = tokenize_with_grammar(g, lines)
+    assert_equal(len(highlights), 1)
     # The match and the good begin/end pair; not the pattern nested in
     # the scope nothing opened, nor the pair with the uncompilable end.
     assert_equal(onig_tracked_count(), before + 3)
@@ -2305,8 +2305,8 @@ def test_backreference_end_regexes_are_released_per_line() raises:
     # released with it, not per line.
     _ = tokenize_with_grammar(g, lines)
     var live = onig_tracked_count()
-    var hls = tokenize_with_grammar(g, lines).to_list()
-    assert_true(len(hls) > 0)
+    var highlights = tokenize_with_grammar(g, lines).to_list()
+    assert_true(len(highlights) > 0)
     # One distinct substituted end regex per line, all handed back.
     assert_equal(onig_tracked_count(), live)
     g.release()

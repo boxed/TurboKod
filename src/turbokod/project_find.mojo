@@ -530,12 +530,12 @@ struct ProjectFind(Movable):
         var lines = List[String]()
         for context_line_index in range(max(first, 0), min(end, length)):
             lines.append(self._context_lines[context_line_index])
-        var hls = List[Highlight]()
+        var highlights = List[Highlight]()
         for context_highlight_index in range(len(self._context_highlights)):
             var r = self._context_highlights.row(context_highlight_index)
             if r >= first and r < end:
-                hls.append(self._context_highlights[context_highlight_index])
-        return (length, lines^, hls^)
+                highlights.append(self._context_highlights[context_highlight_index])
+        return (length, lines^, highlights^)
 
 # --- internals --------------------------------------------------------------
 
@@ -673,28 +673,28 @@ def paint_match_row(
         #   - over budget → render plain this frame, leave it
         #     uncached so a later frame fills it in.
         var have_hls = False
-        var hls = List[Highlight]()
+        var highlights = List[Highlight]()
         if index >= 0 and index < len(row_hl_cached) \
                 and row_hl_cached[index]:
-            hls = row_hl_cache[index].copy()
+            highlights = row_hl_cache[index].copy()
             have_hls = True
         elif monotonic_ms() < hl_deadline:
             var one_line = List[String]()
             one_line.append(line_stripped)
             var row_cache = HighlightCache()
-            hls = highlight_for_extension_cached(
+            highlights = highlight_for_extension_cached(
                 extension_of(m.path), one_line, registry, row_cache,
             )
             if index >= 0 and index < len(row_hl_cache):
-                row_hl_cache[index] = hls.copy()
+                row_hl_cache[index] = highlights.copy()
                 row_hl_cached[index] = True
             have_hls = True
         if have_hls:
             # Attr-only, as the comment above always claimed: the glyph
             # pass already ran, and re-writing glyphs here is what made
             # every overlay a second place that had to get UTF-8 right.
-            for h in range(len(hls)):
-                var hl = hls[h]
+            for h in range(len(highlights)):
+                var hl = highlights[h]
                 if hl.row != 0:
                     continue
                 for c in range(

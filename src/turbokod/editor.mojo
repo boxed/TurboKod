@@ -2832,11 +2832,11 @@ struct Editor(Copyable, Movable):
         range carriers) used to back smart-select grow."""
         self.lsp_select_ranges = ranges^
 
-    def set_color_swatches(mut self, var hls: List[Highlight]):
+    def set_color_swatches(mut self, var highlights: List[Highlight]):
         """Replace the documentColor swatch highlights (each ``attr`` has a
         truecolor bg = the literal's color). Host gates behind
         ``lsp_document_colors``."""
-        self.color_highlights = hls^
+        self.color_highlights = highlights^
 
     def set_inline_completion(
         mut self, var text: String, row: Int, col: Int,

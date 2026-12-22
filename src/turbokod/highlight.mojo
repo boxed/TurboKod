@@ -168,9 +168,9 @@ struct HighlightList(Copyable, Movable, Sized):
         return out^
 
     @staticmethod
-    def from_list(hls: List[Highlight]) -> Self:
-        var out = Self(capacity=len(hls))
-        for ref highlight in hls:
+    def from_list(highlights: List[Highlight]) -> Self:
+        var out = Self(capacity=len(highlights))
+        for ref highlight in highlights:
             out.append(highlight)
         return out^
 
@@ -236,12 +236,12 @@ def highlight_for_extension(
     var registry = GrammarRegistry()
     var cache = HighlightCache()
     # dirty_row=0 means "full retokenize", which is all a cold cache can do.
-    var hls = highlight_incremental(ext, lines, 0, registry, cache)
-    # Safe here and only here: ``hls`` is plain row/column/attr data with
+    var highlights = highlight_incremental(ext, lines, 0, registry, cache)
+    # Safe here and only here: ``highlights`` is plain row/column/attr data with
     # no reference back into the grammar, and the registry is local, so
     # nothing can tokenize through it after this point.
     registry.release()
-    return hls^
+    return highlights^
 
 
 @fieldwise_init
@@ -665,11 +665,11 @@ def highlight_for_extension_cached(
 def sync_highlights(
     ext: String, lines: List[String], dirty_row: Int,
     mut registry: GrammarRegistry, mut cache: HighlightCache,
-    mut hls: HighlightList, dirty_max_row: Int = -1,
+    mut highlights: HighlightList, dirty_max_row: Int = -1,
     need_row: Int = -1, budget_ms: Int = 0, view_top: Int = -1,
 ):
     """``highlight_incremental`` for a caller that keeps the result in
-    ``hls`` between calls (an ``Editor``), without the buffer's highlights
+    ``highlights`` between calls (an ``Editor``), without the buffer's highlights
     being held twice.
 
     The cache needs the grammar's own output to splice the next edit
@@ -688,8 +688,8 @@ def sync_highlights(
     rather than making the frame wait for everything above them."""
     var first = dirty_row
     if cache.lent_len >= 0:
-        if len(hls) == cache.lent_len:
-            swap(cache.highlights, hls)
+        if len(highlights) == cache.lent_len:
+            swap(cache.highlights, highlights)
             cache.lent_len = -1
         else:
             cache.invalidate()
@@ -699,23 +699,23 @@ def sync_highlights(
         view_top,
     )
     if fb:
-        hls = fb.take()
+        highlights = fb.take()
         cache.marker_lines = -1
         return
     _track_marker_rows(cache, lines, first, dirty_max_row)
     if len(cache.marker_rows) > 0 or _is_markdown_ext(ext) \
             or starts_with(cache.grammar_key, String("django")):
-        hls = cache.highlights.copy()
-        _apply_overlays(ext, cache.grammar_key, lines, hls, registry)
+        highlights = cache.highlights.copy()
+        _apply_overlays(ext, cache.grammar_key, lines, highlights, registry)
         # "May apply" is a guess from the text: a file that only mentions
         # ``language=`` (in a comment, or naming a language with no
         # grammar) comes back unchanged, and is lent like any other rather
         # than held twice for as long as it's open.
-        if not hls.same_as(cache.highlights):
+        if not highlights.same_as(cache.highlights):
             return
-    hls = HighlightList()
-    swap(hls, cache.highlights)
-    cache.lent_len = len(hls)
+    highlights = HighlightList()
+    swap(highlights, cache.highlights)
+    cache.lent_len = len(highlights)
 
 
 def _track_marker_rows(
@@ -758,15 +758,15 @@ def _track_marker_rows(
     cache.marker_lines = length
 
 
-def _hl_buckets(hls: List[Highlight], n: Int) -> List[List[Highlight]]:
+def _hl_buckets(highlights: List[Highlight], n: Int) -> List[List[Highlight]]:
     """Bucket a flat highlight list by source row (one list per row)."""
     var buckets = List[List[Highlight]]()
     for _ in range(n):
         buckets.append(List[Highlight]())
-    for h in range(len(hls)):
-        var r = hls[h].row
+    for h in range(len(highlights)):
+        var r = highlights[h].row
         if 0 <= r and r < n:
-            buckets[r].append(hls[h])
+            buckets[r].append(highlights[h])
     return buckets^
 
 
@@ -855,12 +855,12 @@ def highlight_incremental(
 
 def _apply_overlays(
     ext: String, cache_key: String, lines: List[String],
-    mut hls: HighlightList, mut registry: GrammarRegistry,
+    mut highlights: HighlightList, mut registry: GrammarRegistry,
 ):
     """The passes layered over a tokenizer's output: ``language=`` /
     Markdown-fence injections, then Django template tags."""
-    _apply_intellij_injections(ext, lines, hls, registry)
-    _apply_django_template_overlay(cache_key, lines, hls)
+    _apply_intellij_injections(ext, lines, highlights, registry)
+    _apply_django_template_overlay(cache_key, lines, highlights)
 
 
 def _overlays_may_apply(
@@ -1085,11 +1085,11 @@ def _move_cached_tail(
         posts.append(Int32(-1))
     for r in range(tail_old - 1, n_cached):
         posts.append(cache.post_stack_ids[r])
-    var hls = HighlightList(capacity=len(cache.highlights))
-    hls.extend(cache.highlights, 0, eff_dirty)
-    hls.extend(cache.highlights, tail_old, 1 << 62, delta)
+    var highlights = HighlightList(capacity=len(cache.highlights))
+    highlights.extend(cache.highlights, 0, eff_dirty)
+    highlights.extend(cache.highlights, tail_old, 1 << 62, delta)
     cache.post_stack_ids = posts^
-    cache.highlights = hls^
+    cache.highlights = highlights^
     return True
 
 
@@ -2239,9 +2239,9 @@ struct _DjangoTag(ImplicitlyCopyable, Movable):
 
 
 def _apply_django_template_overlay(
-    lang_key: String, lines: List[String], mut hls: HighlightList,
+    lang_key: String, lines: List[String], mut highlights: HighlightList,
 ):
-    """Overlay Django template-tag colors on ``hls`` for django-language
+    """Overlay Django template-tag colors on ``highlights`` for django-language
     buffers (``lang_key`` like ``"django-html"``). No-op for any other
     language. Only tags the base grammar left uncolored are painted, so
     the django-html grammar's own (finer) tinting in the HTML surface is
@@ -2261,7 +2261,7 @@ def _apply_django_template_overlay(
     var kw = highlight_keyword_attr()
     var cm = highlight_comment_attr()
     var length = len(lines)
-    var buckets = _hl_buckets(hls.to_list(), length)
+    var buckets = _hl_buckets(highlights.to_list(), length)
     for row in range(length):
         var bytes = lines[row].as_bytes()
         var L = len(bytes)
@@ -2312,14 +2312,14 @@ def _apply_django_template_overlay(
                     already = True
                     break
             if not already:
-                # Appended at the end of ``hls`` (after every grammar
+                # Appended at the end of ``highlights`` (after every grammar
                 # span) so the editor's per-cell overlay — which applies
                 # highlights in list order, later winning — paints the
                 # django color over whatever CSS/JS left underneath.
                 # Consumers bucket by row, so the non-monotonic append is
                 # fine; the overlay is re-derived each paint and never
                 # enters the incremental cache.
-                hls.append(Highlight(row, col, span_end, want))
+                highlights.append(Highlight(row, col, span_end, want))
             col = span_end
 
 
@@ -2369,7 +2369,7 @@ struct _StringBody(ImplicitlyCopyable, Movable):
 
 
 def _apply_intellij_injections(
-    ext: String, lines: List[String], mut hls: HighlightList,
+    ext: String, lines: List[String], mut highlights: HighlightList,
     mut registry: GrammarRegistry,
 ):
     """Scan ``lines`` for IntelliJ-style ``language=NAME`` markers and
@@ -2382,7 +2382,7 @@ def _apply_intellij_injections(
     injection pass — same overlay mechanism, keyed off the ```` ``` ````
     fence info string instead of a marker comment."""
     if _is_markdown_ext(ext):
-        _apply_markdown_fence_injections(lines, hls, registry)
+        _apply_markdown_fence_injections(lines, highlights, registry)
     var length = len(lines)
     var line_index = 0
     while line_index < length:
@@ -2399,7 +2399,7 @@ def _apply_intellij_injections(
             if body_opt:
                 var body = body_opt.value()
                 _inject_grammar(
-                    marker.lang, lines, body, hls, registry,
+                    marker.lang, lines, body, highlights, registry,
                 )
                 # Skip past the body so a marker inside the injected
                 # body can't re-trigger.
@@ -2426,7 +2426,7 @@ def _md_fence_info(line: String, start: Int) -> String:
 
 
 def _apply_markdown_fence_injections(
-    lines: List[String], mut hls: HighlightList,
+    lines: List[String], mut highlights: HighlightList,
     mut registry: GrammarRegistry,
 ):
     """For each fenced code block that carries an info string
@@ -2471,7 +2471,7 @@ def _apply_markdown_fence_injections(
         if len(info.as_bytes()) > 0 and body_last >= row + 1:
             var last_len = len(lines[body_last].as_bytes())
             var body = _StringBody(row + 1, 0, body_last, last_len)
-            _inject_grammar(fold_ascii(info), lines, body, hls, registry)
+            _inject_grammar(fold_ascii(info), lines, body, highlights, registry)
 
         row = (close + 1) if close >= 0 else length
 
@@ -2696,10 +2696,10 @@ def embedded_language_extensions(lines: List[String]) -> List[String]:
 
 def _inject_grammar(
     lang: String, lines: List[String], body: _StringBody,
-    mut hls: HighlightList, mut registry: GrammarRegistry,
+    mut highlights: HighlightList, mut registry: GrammarRegistry,
 ):
     """Tokenize ``body`` with the grammar for ``lang`` and overlay the
-    resulting highlights onto ``hls``. Drops any existing highlights
+    resulting highlights onto ``highlights``. Drops any existing highlights
     that overlap the body so the injected
     grammar's colors aren't muddied by the host's string-attr paint
     underneath."""
@@ -2722,7 +2722,7 @@ def _inject_grammar(
         grammar_store_at(registry._store)[].grammars[grammar_index], sub_lines,
     )
 
-    _drop_highlights_in_body(hls, body)
+    _drop_highlights_in_body(highlights, body)
 
     # Map sub-buffer coordinates back to the host buffer. Row 0 of
     # the sub-buffer aligns with ``body.start_row`` and its columns
@@ -2736,7 +2736,7 @@ def _inject_grammar(
         var col_off = 0
         if sh.row == 0:
             col_off = first_row_offset
-        hls.append(Highlight(
+        highlights.append(Highlight(
             orig_row, sh.col_start + col_off, sh.col_end + col_off,
             sh.attr,
         ))
@@ -2783,7 +2783,7 @@ def _slice_body_lines(
 
 
 def _drop_highlights_in_body(
-    mut hls: HighlightList, body: _StringBody,
+    mut highlights: HighlightList, body: _StringBody,
 ):
     """Filter out highlights that overlap the body. One that lies
     wholly outside it — a grammar's separate open/close quote span — is
@@ -2792,9 +2792,9 @@ def _drop_highlights_in_body(
     goes with the body. The body
     itself is wiped so the injected grammar's highlights don't
     composite over a uniform string-red underneath."""
-    var kept = HighlightList(capacity=len(hls))
-    for highlight_index in range(len(hls)):
-        var hl = hls[highlight_index]
+    var kept = HighlightList(capacity=len(highlights))
+    for highlight_index in range(len(highlights)):
+        var hl = highlights[highlight_index]
         if hl.row < body.start_row or hl.row > body.end_row:
             kept.append(hl)
             continue
@@ -2815,4 +2815,4 @@ def _drop_highlights_in_body(
             continue
         # Row strictly between the body's first and last — entire
         # row is inside the body, drop unconditionally.
-    hls = kept^
+    highlights = kept^
