@@ -331,12 +331,12 @@ def test_diff3_merge_clean_when_only_ours_changed() raises:
     var base = split_lines(String("a\nb\nc\n"))
     var ours = split_lines(String("a\nB\nc\n"))
     var theirs = split_lines(String("a\nb\nc\n"))
-    var m = diff3_merge(base, ours, theirs)
-    assert_equal(m.conflicts, 0)
-    assert_equal(m.first_conflict_row, -1)
-    assert_equal(len(m.lines), len(ours))
+    var merge = diff3_merge(base, ours, theirs)
+    assert_equal(merge.conflicts, 0)
+    assert_equal(merge.first_conflict_row, -1)
+    assert_equal(len(merge.lines), len(ours))
     for our_line_index in range(len(ours)):
-        assert_equal(m.lines[our_line_index], ours[our_line_index])
+        assert_equal(merge.lines[our_line_index], ours[our_line_index])
 
 
 def test_diff3_merge_clean_when_only_theirs_changed() raises:
@@ -344,10 +344,10 @@ def test_diff3_merge_clean_when_only_theirs_changed() raises:
     var base = split_lines(String("a\nb\nc\n"))
     var ours = split_lines(String("a\nb\nc\n"))
     var theirs = split_lines(String("a\nB\nc\n"))
-    var m = diff3_merge(base, ours, theirs)
-    assert_equal(m.conflicts, 0)
+    var merge = diff3_merge(base, ours, theirs)
+    assert_equal(merge.conflicts, 0)
     for their_line_index in range(len(theirs)):
-        assert_equal(m.lines[their_line_index], theirs[their_line_index])
+        assert_equal(merge.lines[their_line_index], theirs[their_line_index])
 
 
 def test_diff3_merge_clean_when_changes_disjoint() raises:
@@ -355,12 +355,12 @@ def test_diff3_merge_clean_when_changes_disjoint() raises:
     var base = split_lines(String("a\nb\nc\nd\ne\n"))
     var ours = split_lines(String("A\nb\nc\nd\ne\n"))
     var theirs = split_lines(String("a\nb\nc\nd\nE\n"))
-    var m = diff3_merge(base, ours, theirs)
-    assert_equal(m.conflicts, 0)
+    var merge = diff3_merge(base, ours, theirs)
+    assert_equal(merge.conflicts, 0)
     var want = split_lines(String("A\nb\nc\nd\nE\n"))
-    assert_equal(len(m.lines), len(want))
+    assert_equal(len(merge.lines), len(want))
     for expected_index in range(len(want)):
-        assert_equal(m.lines[expected_index], want[expected_index])
+        assert_equal(merge.lines[expected_index], want[expected_index])
 
 
 def test_diff3_merge_identical_changes_dont_conflict() raises:
@@ -368,11 +368,11 @@ def test_diff3_merge_identical_changes_dont_conflict() raises:
     var base = split_lines(String("a\nb\nc\n"))
     var ours = split_lines(String("a\nB\nc\n"))
     var theirs = split_lines(String("a\nB\nc\n"))
-    var m = diff3_merge(base, ours, theirs)
-    assert_equal(m.conflicts, 0)
+    var merge = diff3_merge(base, ours, theirs)
+    assert_equal(merge.conflicts, 0)
     var want = split_lines(String("a\nB\nc\n"))
     for expected_index in range(len(want)):
-        assert_equal(m.lines[expected_index], want[expected_index])
+        assert_equal(merge.lines[expected_index], want[expected_index])
 
 
 def test_diff3_merge_conflict_when_both_edit_same_line() raises:
@@ -380,10 +380,10 @@ def test_diff3_merge_conflict_when_both_edit_same_line() raises:
     var base = split_lines(String("a\nb\nc\n"))
     var ours = split_lines(String("a\nOURS\nc\n"))
     var theirs = split_lines(String("a\nTHEIRS\nc\n"))
-    var m = diff3_merge(base, ours, theirs,
+    var merge = diff3_merge(base, ours, theirs,
         String("local"), String("disk"))
-    assert_equal(m.conflicts, 1)
-    assert_true(m.first_conflict_row >= 0)
+    assert_equal(merge.conflicts, 1)
+    assert_true(merge.first_conflict_row >= 0)
     # The marker block must be present in order.
     var saw_open = False
     var saw_eq = False
@@ -391,14 +391,14 @@ def test_diff3_merge_conflict_when_both_edit_same_line() raises:
     var open_index = -1
     var eq_index = -1
     var close_index = -1
-    for line_index in range(len(m.lines)):
-        if m.lines[line_index] == String("<<<<<<< local"):
+    for line_index in range(len(merge.lines)):
+        if merge.lines[line_index] == String("<<<<<<< local"):
             saw_open = True
             open_index = line_index
-        elif m.lines[line_index] == String("======="):
+        elif merge.lines[line_index] == String("======="):
             saw_eq = True
             eq_index = line_index
-        elif m.lines[line_index] == String(">>>>>>> disk"):
+        elif merge.lines[line_index] == String(">>>>>>> disk"):
             saw_close = True
             close_index = line_index
     assert_true(saw_open)
@@ -406,7 +406,7 @@ def test_diff3_merge_conflict_when_both_edit_same_line() raises:
     assert_true(saw_close)
     assert_true(open_index < eq_index)
     assert_true(eq_index < close_index)
-    assert_equal(m.first_conflict_row, open_index)
+    assert_equal(merge.first_conflict_row, open_index)
 
 
 def test_diff3_regions_all_stable_when_only_ours_changed() raises:
