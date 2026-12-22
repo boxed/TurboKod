@@ -2958,15 +2958,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
 
     /// Whether `w` is one of `v`'s project's windows: its own, or its
     /// floating tool panels'.
-    private func isProjectWindow(_ w: NSWindow, of v: CellView) -> Bool {
-        w === v.window || w === panels[ObjectIdentifier(v)]?.window
+    private func isProjectWindow(_ window: NSWindow, of v: CellView) -> Bool {
+        window === v.window || window === panels[ObjectIdentifier(v)]?.window
     }
 
     /// A window became key: if it's a project's, the user is now looking at
     /// that project, so its unseen pings are seen — each with an outline
     /// around its pane that fades out over a second.
-    private func attentionWindowBecameKey(_ w: NSWindow) {
-        for v in views where v.handle != 0 && isProjectWindow(w, of: v) {
+    private func attentionWindowBecameKey(_ window: NSWindow) {
+        for v in views where v.handle != 0 && isProjectWindow(window, of: v) {
             guard tk_desktop_attention_unseen(v.handle) > 0 else { continue }
             tk_desktop_attention_seen(v.handle, 1)
             idleTicks = 0   // full rate while the outline fades
@@ -3445,8 +3445,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                 }
             }
             for v in self.views {
-                guard let w = v.window, w.isVisible,
-                      capturing || w.occlusionState.contains(.visible) else {
+                guard let window = v.window, window.isVisible,
+                      capturing || window.occlusionState.contains(.visible) else {
                     // Not paintable (miniaturized / fully covered) — bare-
                     // tick so background work keeps advancing and attention
                     // events still fire while the window is buried.
@@ -4317,8 +4317,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     }
 
     /// The project window's view whose git window `w` is.
-    func gitWindowOwner(_ w: NSWindow) -> CellView? {
-        guard let id = chromes.first(where: { $0.value.gitSurface?.gitWindow === w })?.key else { return nil }
+    func gitWindowOwner(_ window: NSWindow) -> CellView? {
+        guard let id = chromes.first(where: { $0.value.gitSurface?.gitWindow === window })?.key else { return nil }
         return views.first { ObjectIdentifier($0) == id }
     }
 
@@ -4571,9 +4571,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
 
     /// Bring a project window forward (out of the Dock if minimized).
     func focusWindow(_ view: CellView) {
-        guard let w = view.window else { return }
-        if w.isMiniaturized { w.deminiaturize(nil) }
-        w.makeKeyAndOrderFront(nil)
+        guard let window = view.window else { return }
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
 
@@ -4768,11 +4768,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         var changed = false
         for v in views.filter({ $0.handle != 0 && isHiddenTask($0) }).sorted(by: { recency($0) > recency($1) }) {
             let g = groupOf(v)
-            guard !groups.contains(g), let w = v.window else { continue }
+            guard !groups.contains(g), let window = v.window else { continue }
             groups.insert(g)
-            topLeft = w.cascadeTopLeft(from: topLeft)
-            w.orderFront(nil)
-            fitWindowToScreen(w)
+            topLeft = window.cascadeTopLeft(from: topLeft)
+            window.orderFront(nil)
+            fitWindowToScreen(window)
             changed = true
         }
         if changed { saveSession() }
@@ -4840,8 +4840,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     /// Whether a window is a task window stepped out of the way, rather
     /// than closed or minimized.
     func isHiddenTask(_ view: CellView) -> Bool {
-        guard let w = view.window else { return false }
-        return !w.isVisible && !w.isMiniaturized
+        guard let window = view.window else { return false }
+        return !window.isVisible && !window.isMiniaturized
     }
 
     // Pull the path the Mojo Desktop queued when the user picked a
@@ -7905,8 +7905,8 @@ final class PopupMenu: NSObject {
     func track() -> Int {
         guard let view else { return 0 }
         chosen = 0
-        if view.handle != 0, tk_desktop_platinum_ui(view.handle) != 0, let w = view.window, !items.isEmpty {
-            let p = w.convertPoint(toScreen: view.convert(anchor, to: nil))
+        if view.handle != 0, tk_desktop_platinum_ui(view.handle) != 0, let window = view.window, !items.isEmpty {
+            let p = window.convertPoint(toScreen: view.convert(anchor, to: nil))
             let pm = items.map { PMItem(title: $0.0, enabled: $0.2, separator: $0.3) }
             let first = items.firstIndex { $0.2 } ?? 0
             guard let i = PlatinumMenuSession.popUp(pm, selected: first,
@@ -16224,7 +16224,7 @@ final class PlatinumScroller: NSView {
     override func scrollWheel(with event: NSEvent) { cellView?.scrollWheel(with: event) }
 
     override func mouseDown(with event: NSEvent) {
-        guard maxv > 0, let window = window, let t = thumb else { return }
+        guard maxv > 0, let window, let t = thumb else { return }
         let start = convert(event.locationInWindow, from: nil)
         if t.contains(start) {
             let grab = start.y - t.minY
