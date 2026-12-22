@@ -112,11 +112,11 @@ def test_scrollbar_paints_arrows_and_thumb() raises:
     """The bar paints ▲ at the top, ▼ at the bottom, and a █ thumb
     proportional to ``visible / total`` somewhere on the rail."""
     var bar = VScrollbar(10, 0, 9, 100, 10, 0)
-    var m = bar.metrics()
-    assert_true(m.present)
-    assert_equal(m.track_size, 8)
-    assert_equal(m.knob_size, 1)  # 8 * 10 / 100 = 0 → clamped up to 1
-    assert_equal(m.knob_off, 0)
+    var metrics = bar.metrics()
+    assert_true(metrics.present)
+    assert_equal(metrics.track_size, 8)
+    assert_equal(metrics.knob_size, 1)  # 8 * 10 / 100 = 0 → clamped up to 1
+    assert_equal(metrics.knob_off, 0)
     var canvas = Canvas(20, 10)
     var p = Painter(Rect(0, 0, 20, 10))
     bar.paint(canvas, p, Attr(WHITE, BLACK))
@@ -133,10 +133,10 @@ def test_scrollbar_thumb_tracks_scroll_position() raises:
     """As ``scroll`` advances toward ``max_scroll``, the thumb's
     ``knob_off`` must end up at the bottom of the track."""
     var bar = VScrollbar(10, 0, 9, 100, 10, 90)  # max_scroll = 90
-    var m = bar.metrics()
-    assert_true(m.present)
+    var metrics = bar.metrics()
+    assert_true(metrics.present)
     # denom = track_size - knob_size = 7. knob_off = 90*7 / 90 = 7.
-    assert_equal(m.knob_off, 7)
+    assert_equal(metrics.knob_off, 7)
 
 
 def test_scrollbar_hit_arrow_zones() raises:

@@ -2101,9 +2101,9 @@ struct Window(Copyable, Movable):
         jumping a whole thumb cell (~150 lines on a 10k-line file)."""
         if not self.is_editor: return
         var bar = self._v_scrollbar()
-        var m = bar.metrics()
-        if not m.present: return
-        var denom = m.track_size - m.knob_size
+        var metrics = bar.metrics()
+        if not metrics.present: return
+        var denom = metrics.track_size - metrics.knob_size
         if denom <= 0: return
         var target = mouse_y - Float64(bar.top + 1) - Float64(drag_offset)
         var f = target / Float64(denom)

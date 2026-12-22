@@ -106,11 +106,11 @@ def _metrics(
 
 
 def _hit_axis(
-    pos: Int, axis_start: Int, axis_end: Int, m: ScrollbarMetrics,
+    pos: Int, axis_start: Int, axis_end: Int, metrics: ScrollbarMetrics,
 ) -> Tuple[Int, Int]:
     """Map a 1D position along the scrollbar axis to ``(part, rel)``.
     See module docstring for ``part`` codes."""
-    if not m.present:
+    if not metrics.present:
         return (0, 0)
     if pos < axis_start or pos > axis_end:
         return (0, 0)
@@ -119,24 +119,24 @@ def _hit_axis(
     if pos == axis_end:
         return (5, 0)
     var rel = pos - (axis_start + 1)
-    if rel < 0 or rel >= m.track_size:
+    if rel < 0 or rel >= metrics.track_size:
         return (0, 0)
-    if rel < m.knob_off:
+    if rel < metrics.knob_off:
         return (2, rel)
-    if rel >= m.knob_off + m.knob_size:
+    if rel >= metrics.knob_off + metrics.knob_size:
         return (4, rel)
-    return (3, rel - m.knob_off)
+    return (3, rel - metrics.knob_off)
 
 
 def _drag_to_axis(
-    pos: Int, axis_start: Int, drag_offset: Int, m: ScrollbarMetrics,
+    pos: Int, axis_start: Int, drag_offset: Int, metrics: ScrollbarMetrics,
 ) -> Int:
     """New ``scroll`` value when the user drags the thumb so its
     leading cell sits at ``pos - drag_offset``."""
-    if not m.present:
+    if not metrics.present:
         return 0
-    var denom = m.track_size - m.knob_size
-    if m.max_scroll == 0 or denom <= 0:
+    var denom = metrics.track_size - metrics.knob_size
+    if metrics.max_scroll == 0 or denom <= 0:
         return 0
     var track_start = axis_start + 1
     var target = pos - track_start - drag_offset
@@ -144,36 +144,36 @@ def _drag_to_axis(
         target = 0
     if target > denom:
         target = denom
-    var ns = (target * m.max_scroll + denom // 2) // denom
+    var ns = (target * metrics.max_scroll + denom // 2) // denom
     if ns < 0:
         ns = 0
-    if ns > m.max_scroll:
-        ns = m.max_scroll
+    if ns > metrics.max_scroll:
+        ns = metrics.max_scroll
     return ns
 
 
 def _track_jump_axis(
-    track_pos: Int, visible: Int, m: ScrollbarMetrics,
+    track_pos: Int, visible: Int, metrics: ScrollbarMetrics,
 ) -> Int:
     """New ``scroll`` value for a click in the page-up/page-down zone
     that centers the target row inside the visible area."""
-    if not m.present:
+    if not metrics.present:
         return 0
     var v = visible
     if v < 1:
         v = 1
-    var total = m.max_scroll + v
+    var total = metrics.max_scroll + v
     var rel = track_pos
     if rel < 0:
         rel = 0
-    if rel >= m.track_size:
-        rel = m.track_size - 1
-    var target_row = (rel * total) // m.track_size
+    if rel >= metrics.track_size:
+        rel = metrics.track_size - 1
+    var target_row = (rel * total) // metrics.track_size
     var ns = target_row - (v // 2)
     if ns < 0:
         ns = 0
-    if ns > m.max_scroll:
-        ns = m.max_scroll
+    if ns > metrics.max_scroll:
+        ns = metrics.max_scroll
     return ns
 
 
@@ -214,19 +214,19 @@ struct VScrollbar(ImplicitlyCopyable, Movable):
         (``canvas.host_draws_chrome``: the macOS-style and Mac OS 9 looks), a
         ``HOST_VSCROLL`` item over blank cells, which keep the mouse, so
         ``hit`` / ``drag_to`` answer as in every other look."""
-        var m = self.metrics()
-        if not m.present:
+        var metrics = self.metrics()
+        if not metrics.present:
             return
         var bar = Rect(self.x, self.top, self.x + self.cells, self.bottom + 1)
         if canvas.host_draws_chrome and _host_can_draw(canvas, painter, bar):
             _blank(canvas, bar, attr)
-            var y0 = (self.top - canvas.origin.y + 1 + m.knob_off) * SCALE_ONE
+            var y0 = (self.top - canvas.origin.y + 1 + metrics.knob_off) * SCALE_ONE
             canvas.add_host_item(HostItem(
                 HOST_VSCROLL,
                 (self.x - canvas.origin.x) * SCALE_ONE,
                 (self.top - canvas.origin.y) * SCALE_ONE,
                 bar.width() * SCALE_ONE, bar.height() * SCALE_ONE, False, False,
-                y0, y0 + m.knob_size * SCALE_ONE, attr, 0, String(""),
+                y0, y0 + metrics.knob_size * SCALE_ONE, attr, 0, String(""),
             ))
             return
         for c in range(self.cells):
@@ -234,9 +234,9 @@ struct VScrollbar(ImplicitlyCopyable, Movable):
             painter.set(canvas, x, self.top, Cell(String("▲"), attr, 1))
             painter.set(canvas, x, self.bottom, Cell(String("▼"), attr, 1))
             var track_y0 = self.top + 1
-            for track_offset in range(m.track_size):
+            for track_offset in range(metrics.track_size):
                 var ch: String
-                if m.knob_off <= track_offset and track_offset < m.knob_off + m.knob_size:
+                if metrics.knob_off <= track_offset and track_offset < metrics.knob_off + metrics.knob_size:
                     ch = String("█")
                 else:
                     ch = String("░")
@@ -286,19 +286,19 @@ struct HScrollbar(ImplicitlyCopyable, Movable):
     def paint(self, mut canvas: Canvas, painter: Painter, attr: Attr):
         """The bar in cells, or a ``HOST_HSCROLL`` item (see
         ``VScrollbar.paint``)."""
-        var m = self.metrics()
-        if not m.present:
+        var metrics = self.metrics()
+        if not metrics.present:
             return
         var bar = Rect(self.left, self.y, self.right + 1, self.y + self.cells)
         if canvas.host_draws_chrome and _host_can_draw(canvas, painter, bar):
             _blank(canvas, bar, attr)
-            var x0 = (self.left - canvas.origin.x + 1 + m.knob_off) * SCALE_ONE
+            var x0 = (self.left - canvas.origin.x + 1 + metrics.knob_off) * SCALE_ONE
             canvas.add_host_item(HostItem(
                 HOST_HSCROLL,
                 (self.left - canvas.origin.x) * SCALE_ONE,
                 (self.y - canvas.origin.y) * SCALE_ONE,
                 bar.width() * SCALE_ONE, bar.height() * SCALE_ONE, True, False,
-                x0, x0 + m.knob_size * SCALE_ONE, attr, 0, String(""),
+                x0, x0 + metrics.knob_size * SCALE_ONE, attr, 0, String(""),
             ))
             return
         for c in range(self.cells):
@@ -306,9 +306,9 @@ struct HScrollbar(ImplicitlyCopyable, Movable):
             painter.set(canvas, self.left, y, Cell(String("◄"), attr, 1))
             painter.set(canvas, self.right, y, Cell(String("►"), attr, 1))
             var track_x0 = self.left + 1
-            for track_offset in range(m.track_size):
+            for track_offset in range(metrics.track_size):
                 var ch: String
-                if m.knob_off <= track_offset and track_offset < m.knob_off + m.knob_size:
+                if metrics.knob_off <= track_offset and track_offset < metrics.knob_off + metrics.knob_size:
                     ch = String("█")
                 else:
                     ch = String("░")

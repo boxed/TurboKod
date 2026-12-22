@@ -38,13 +38,13 @@ def test_vertical_bar_becomes_a_host_item_where_the_host_draws() raises:
     assert_equal(it.y, 1000)
     assert_equal(it.h, 10000)
     # The thumb span is the core's, which hit-testing still answers from.
-    var m = bar.metrics()
-    assert_equal(it.knob_a, (2 + m.knob_off) * 1000)
-    assert_equal(it.knob_b, it.knob_a + m.knob_size * 1000)
+    var metrics = bar.metrics()
+    assert_equal(it.knob_a, (2 + metrics.knob_off) * 1000)
+    assert_equal(it.knob_b, it.knob_a + metrics.knob_size * 1000)
     assert_equal(canvas.get(19, 1).glyph, String(" "))
-    assert_equal(canvas.get(19, 2 + m.knob_off).glyph, String(" "))
+    assert_equal(canvas.get(19, 2 + metrics.knob_off).glyph, String(" "))
     assert_equal(bar.hit(Point(19, 1))[0], 1)
-    assert_equal(bar.hit(Point(19, 2 + m.knob_off))[0], 3)
+    assert_equal(bar.hit(Point(19, 2 + metrics.knob_off))[0], 3)
 
 
 def test_horizontal_bar_becomes_a_host_item() raises:
