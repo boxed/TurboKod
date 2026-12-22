@@ -933,7 +933,7 @@ def _move_panel_cursor(mut panel: RightPanel, delta: Int, h_in: Int):
     panel.scroll = scroll_to_reveal(panel.scroll, panel.cursor, max(h_in, 1))
 
 
-def _seek_panel_to_stageable(mut panel: RightPanel, file_line: Int, h: Int):
+def _seek_panel_to_stageable(mut panel: RightPanel, file_line: Int, height: Int):
     """Park the cursor on the first stageable row at or after
     ``file_line`` (1-based, in the panel's *after* file), falling back
     to the last stageable row when the anchor is past all of them.
@@ -962,7 +962,7 @@ def _seek_panel_to_stageable(mut panel: RightPanel, file_line: Int, h: Int):
         return
     panel.cursor = 0
     panel.scroll = 0
-    _move_panel_cursor(panel, target, h)
+    _move_panel_cursor(panel, target, height)
 
 
 def _strip_first_byte_to_string(s: String) -> String:
@@ -4035,8 +4035,8 @@ struct LocalChanges(Movable):
             var gap = now - self._sel_moved_ms if self._sel_moved_ms > 0 else 0
             self._sel_move_gap_ms = gap if gap <= _BURST_GAP_MS else 0
             self._sel_moved_ms = now
-        var h = self._focused_panel_height(container_bounds)
-        if h < 1: h = 1
+        var height = self._focused_panel_height(container_bounds)
+        if height < 1: height = 1
         if self.focus == _PANE_FILES:
             self.sel_file = new
             # ``scroll_files`` lives in display-row space (directory
@@ -4045,8 +4045,8 @@ struct LocalChanges(Movable):
             # the pane is too short for both.
             var row = self._file_row_of(self.sel_file)
             if row >= 0:
-                if row >= self.scroll_files + h:
-                    self.scroll_files = row - h + 1
+                if row >= self.scroll_files + height:
+                    self.scroll_files = row - height + 1
                 else:
                     self._nudge_files_scroll_up()
             if self.scroll_files < 0: self.scroll_files = 0
@@ -4054,15 +4054,15 @@ struct LocalChanges(Movable):
             self.sel_branch = new
             if self.sel_branch < self.scroll_branches:
                 self.scroll_branches = self.sel_branch
-            elif self.sel_branch >= self.scroll_branches + h:
-                self.scroll_branches = self.sel_branch - h + 1
+            elif self.sel_branch >= self.scroll_branches + height:
+                self.scroll_branches = self.sel_branch - height + 1
             if self.scroll_branches < 0: self.scroll_branches = 0
         elif self.focus == _PANE_COMMITS:
             self.sel_commit = new
             if self.sel_commit < self.scroll_commits:
                 self.scroll_commits = self.sel_commit
-            elif self.sel_commit >= self.scroll_commits + h:
-                self.scroll_commits = self.sel_commit - h + 1
+            elif self.sel_commit >= self.scroll_commits + height:
+                self.scroll_commits = self.sel_commit - height + 1
             if self.scroll_commits < 0: self.scroll_commits = 0
 
     def _select_branch_by_name(mut self, name: String):
@@ -4148,13 +4148,13 @@ struct LocalChanges(Movable):
     def _scroll_focused_right(mut self, delta: Int, container_bounds: Rect):
         """Scroll the focused right panel and clamp its cursor."""
         if self._is_right_focus():
-            var h = self._focused_right_panel_height(container_bounds)
-            _scroll_panel(self._panel(self.focus), delta, h)
+            var height = self._focused_right_panel_height(container_bounds)
+            _scroll_panel(self._panel(self.focus), delta, height)
 
     def _move_focused_right_cursor(mut self, delta: Int, container_bounds: Rect):
         if self._is_right_focus():
-            var h = self._focused_right_panel_height(container_bounds)
-            _move_panel_cursor(self._panel(self.focus), delta, h)
+            var height = self._focused_right_panel_height(container_bounds)
+            _move_panel_cursor(self._panel(self.focus), delta, height)
 
     def _enter_right_pane(
         mut self, container_bounds: Rect, mut registry: GrammarRegistry,
@@ -4360,14 +4360,14 @@ struct LocalChanges(Movable):
                 self._move_focused_right_cursor(100000, bounds)
                 return True
             if key == KEY_PAGEUP:
-                var h = self._focused_right_panel_height(bounds)
-                self._scroll_focused_right(-h, bounds)
-                self._move_focused_right_cursor(-h, bounds)
+                var height = self._focused_right_panel_height(bounds)
+                self._scroll_focused_right(-height, bounds)
+                self._move_focused_right_cursor(-height, bounds)
                 return True
             if key == KEY_PAGEDOWN:
-                var h = self._focused_right_panel_height(bounds)
-                self._scroll_focused_right(h, bounds)
-                self._move_focused_right_cursor(h, bounds)
+                var height = self._focused_right_panel_height(bounds)
+                self._scroll_focused_right(height, bounds)
+                self._move_focused_right_cursor(height, bounds)
                 return True
             return False
         if key == KEY_UP:
@@ -4550,8 +4550,8 @@ struct LocalChanges(Movable):
         if self.files[self.sel_file].path != path:
             return
         if pane == _PANE_RIGHT_UNSTAGED or pane == _PANE_RIGHT_STAGED:
-            var h = self._right_panel_height(pane, panel_bounds)
-            _seek_panel_to_stageable(self._panel(pane), line, h)
+            var height = self._right_panel_height(pane, panel_bounds)
+            _seek_panel_to_stageable(self._panel(pane), line, height)
 
     def _refresh_after_mutation(mut self, kept_path: String):
         """Re-fetch files after a stage/unstage. Try to keep the user's
@@ -6031,16 +6031,16 @@ struct LocalChanges(Movable):
         """Visible body rows of a sidebar pane — its section height less
         the header row the dock paints."""
         var rows = self._pane_rows(container_bounds)
-        var h: Int
+        var height: Int
         if pane == _PANE_FILES:
-            h = rows[1] - 1
+            height = rows[1] - 1
         elif pane == _PANE_BRANCHES:
-            h = rows[3] - 1
+            height = rows[3] - 1
         elif pane == _PANE_COMMITS:
-            h = rows[5] - 1
+            height = rows[5] - 1
         else:
-            h = 0
-        return 0 if h < 0 else h
+            height = 0
+        return 0 if height < 0 else height
 
     def _pane_body(self, pane: Int, bounds: Rect) -> Rect:
         """A pane's scrolling body (its heading row excluded) in the
@@ -6048,13 +6048,13 @@ struct LocalChanges(Movable):
         collapsed section, the right panes the selection doesn't show).
         Its right column is where the pane's scroll bar goes."""
         var top: Int
-        var h: Int
+        var height: Int
         var left: Int
         var right_excl: Int
         if pane <= _PANE_COMMITS:
             var rows = self._pane_rows(bounds)
             top = rows[2 * pane]
-            h = self._pane_view_height(pane, bounds)
+            height = self._pane_view_height(pane, bounds)
             left = bounds.a.x + 1
             right_excl = bounds.a.x + self._sidebar_width(bounds)
         else:
@@ -6066,12 +6066,12 @@ struct LocalChanges(Movable):
             else:
                 var rp = self._right_panes(bounds)
                 top = rp[0] if pane == _PANE_RIGHT_UNSTAGED else rp[2]
-            h = self._right_panel_height(pane, bounds)
+            height = self._right_panel_height(pane, bounds)
             left = self._diff_left(bounds)
             right_excl = self._diff_right(bounds)
-        if h <= 0 or right_excl <= left:
+        if height <= 0 or right_excl <= left:
             return Rect(0, 0, 0, 0)
-        return Rect(left, top + 1, right_excl, top + 1 + h)
+        return Rect(left, top + 1, right_excl, top + 1 + height)
 
     def _pane_scroll_state(self, pane: Int) -> Tuple[Int, Int]:
         """``(row count, first visible row)`` of a pane."""
@@ -6092,9 +6092,9 @@ struct LocalChanges(Movable):
             var cur = self._pane_scroll_state(pane)[1]
             self._scroll_pane_view(pane, scroll - cur, bounds)
             return
-        var h = self._right_panel_height(pane, bounds)
+        var height = self._right_panel_height(pane, bounds)
         var cur = self._panel(pane).scroll
-        _scroll_panel(self._panel(pane), scroll - cur, h)
+        _scroll_panel(self._panel(pane), scroll - cur, height)
 
     def _scroll_pane_view(
         mut self, pane: Int, delta: Int, container_bounds: Rect,
@@ -6120,13 +6120,13 @@ struct LocalChanges(Movable):
         chosen."""
         self._input_ms = monotonic_ms()
         var count = self._pane_row_count(pane)
-        var h = self._pane_view_height(pane, container_bounds)
-        if h <= 0:
+        var height = self._pane_view_height(pane, container_bounds)
+        if height <= 0:
             # Collapsed to header-only: nothing is on screen to scroll,
             # and letting the offset run would leave the pane scrolled
             # past its end when it's expanded again.
             return
-        var max_scroll = count - h
+        var max_scroll = count - height
         if max_scroll < 0:
             max_scroll = 0
         if pane == _PANE_FILES:

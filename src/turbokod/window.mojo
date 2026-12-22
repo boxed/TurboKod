@@ -435,13 +435,13 @@ def dock_preview_regions(spec: String, area: Rect) -> List[Tuple[UInt8, Rect]]:
             out.append((e, Rect(r.b.x - w, r.a.y, r.b.x, r.b.y)))
             r = Rect(r.a.x, r.a.y, r.b.x - w, r.b.y)
         elif e == EDGE_TOP:
-            var h = min(band, r.height())
-            out.append((e, Rect(r.a.x, r.a.y, r.b.x, r.a.y + h)))
-            r = Rect(r.a.x, r.a.y + h, r.b.x, r.b.y)
+            var height = min(band, r.height())
+            out.append((e, Rect(r.a.x, r.a.y, r.b.x, r.a.y + height)))
+            r = Rect(r.a.x, r.a.y + height, r.b.x, r.b.y)
         else:
-            var h = min(band, r.height())
-            out.append((e, Rect(r.a.x, r.b.y - h, r.b.x, r.b.y)))
-            r = Rect(r.a.x, r.a.y, r.b.x, r.b.y - h)
+            var height = min(band, r.height())
+            out.append((e, Rect(r.a.x, r.b.y - height, r.b.x, r.b.y)))
+            r = Rect(r.a.x, r.a.y, r.b.x, r.b.y - height)
     out.append((DOCK_PREVIEW_EDITOR, r))
     return out^
 
@@ -2438,19 +2438,19 @@ struct WindowManager(Movable):
                 window.rect = workspace
             else:
                 var w = window.rect.width()
-                var h = window.rect.height()
+                var height = window.rect.height()
                 var ws_w = workspace.width()
                 var ws_h = workspace.height()
                 if w > ws_w: w = ws_w
-                if h > ws_h: h = ws_h
+                if height > ws_h: height = ws_h
                 var ax = window.rect.a.x
                 var ay = window.rect.a.y
                 if ax < workspace.a.x: ax = workspace.a.x
                 if ay < workspace.a.y: ay = workspace.a.y
                 if ax + w > workspace.b.x: ax = workspace.b.x - w
-                if ay + h > workspace.b.y: ay = workspace.b.y - h
+                if ay + height > workspace.b.y: ay = workspace.b.y - height
                 window.rect = _fit_min_in_workspace(
-                    Rect(ax, ay, ax + w, ay + h), workspace,
+                    Rect(ax, ay, ax + w, ay + height), workspace,
                 )
 
     def _scale_from_baselines(mut self, prev_ws: Rect, new_ws: Rect):

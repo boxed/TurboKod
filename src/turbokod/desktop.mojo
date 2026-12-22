@@ -3623,9 +3623,9 @@ struct Desktop(Movable):
         for the other visible panes on its edge (minimized beside it) so
         they stay on screen. A maximized pane at the bottom fills up to
         the top region, when there is one."""
-        var h = dock.effective_height(screen, chrome)
+        var height = dock.effective_height(screen, chrome)
         if not dock.is_maximized():
-            return h
+            return height
         var edge = self.effective_edge(dock)
         if edge == EDGE_BOTTOM and chrome > 0:
             return self._bottom_dock_height(
@@ -3637,8 +3637,8 @@ struct Desktop(Movable):
                 continue
             ref other = self._panel_dock(p.kind, p.index)
             if not other.is_maximized():
-                h -= other.effective_height(screen, chrome)
-        return max(h, DOCK_MIN_HEIGHT)
+                height -= other.effective_height(screen, chrome)
+        return max(height, DOCK_MIN_HEIGHT)
 
     def _debug_pane_height(self, screen: Rect) -> Int:
         """Effective rendered height for the debug pane at the bottom,
@@ -3762,9 +3762,9 @@ struct Desktop(Movable):
                 y += self._dock_height(
                     self.terminal_panes[pane_index].dock, screen, chrome,
                 )
-        var h = self._dock_height(self.terminal_panes[index].dock, screen, chrome)
+        var height = self._dock_height(self.terminal_panes[index].dock, screen, chrome)
         var top = y
-        var bottom = y + h
+        var bottom = y + height
         if bottom > stack_bottom:
             bottom = stack_bottom
         if top >= bottom:
@@ -21018,15 +21018,15 @@ def _clip_rect_to_workspace(rect: Rect, workspace: Rect) -> Rect:
     the clipped rect fits.
     """
     var w = rect.width()
-    var h = rect.height()
+    var height = rect.height()
     if w < MIN_WIN_W:
         w = MIN_WIN_W
-    if h < MIN_WIN_H:
-        h = MIN_WIN_H
+    if height < MIN_WIN_H:
+        height = MIN_WIN_H
     if w > workspace.width():
         w = workspace.width()
-    if h > workspace.height():
-        h = workspace.height()
+    if height > workspace.height():
+        height = workspace.height()
     var ax = rect.a.x
     var ay = rect.a.y
     if ax < workspace.a.x:
@@ -21035,9 +21035,9 @@ def _clip_rect_to_workspace(rect: Rect, workspace: Rect) -> Rect:
         ay = workspace.a.y
     if ax + w > workspace.b.x:
         ax = workspace.b.x - w
-    if ay + h > workspace.b.y:
-        ay = workspace.b.y - h
-    return Rect(ax, ay, ax + w, ay + h)
+    if ay + height > workspace.b.y:
+        ay = workspace.b.y - height
+    return Rect(ax, ay, ax + w, ay + height)
 
 
 def _is_falsy_value(value: String) -> Bool:

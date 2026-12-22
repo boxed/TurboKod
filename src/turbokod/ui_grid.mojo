@@ -257,11 +257,11 @@ def grid_dialog_size(root: UINode, screen: Rect) -> Tuple[Int, Int]:
     natural size, or most of the screen for a ``UI_LARGE`` one."""
     var m = _measure(root)
     var w = min(m[0], screen.width() - 2)
-    var h = min(m[1], screen.height() - 2)
+    var height = min(m[1], screen.height() - 2)
     if root.has(UI_LARGE):
         w = max(w, min(screen.width() - 4, screen.width() * 4 // 5))
-        h = max(h, screen.height() - 4)
-    return (max(w, 10), max(h, 5))
+        height = max(height, screen.height() - 4)
+    return (max(w, 10), max(height, 5))
 
 
 def _takes_no_room(n: UINode) -> Bool:
@@ -478,9 +478,9 @@ def _arrange(n: UINode, r: Rect, mut out: List[_Placed]):
     # Leaves keep their natural size unless they stretch.
     var m = _measure(n)
     var w = r.width() if _stretches(n) else min(m[0], r.width())
-    var h = r.height() if n.kind == UI_TABLE or n.kind == UI_LIST \
+    var height = r.height() if n.kind == UI_TABLE or n.kind == UI_LIST \
         else min(m[1], r.height())
-    out.append(_Placed(n.copy(), Rect(r.a.x, r.a.y, r.a.x + w, r.a.y + h)))
+    out.append(_Placed(n.copy(), Rect(r.a.x, r.a.y, r.a.x + w, r.a.y + height)))
 
 
 struct GridForm(Movable):

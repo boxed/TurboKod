@@ -400,8 +400,8 @@ struct StatusBar(Movable):
             self.message_tooltip, max_box_w, container_bounds.b.y,
         )
         var w = size[0]
-        var h = size[1]
-        if w == 0 or h == 0:
+        var height = size[1]
+        if w == 0 or height == 0:
             return
         # Anchor just above the cursor so the popup floats over the
         # hovered message instead of off-screen below the bottom row.
@@ -409,7 +409,7 @@ struct StatusBar(Movable):
         # visually points at the spinner rather than dangling left.
         # Right-aligned with the message, just above the hovered cell.
         var r = anchored_menu_rect(
-            self._message_end_x - w, self._hover_y, w, h, container_bounds, True,
+            self._message_end_x - w, self._hover_y, w, height, container_bounds, True,
         )
         paint_tooltip_popup(canvas, r, self.message_tooltip)
 

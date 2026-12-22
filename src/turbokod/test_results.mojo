@@ -350,22 +350,22 @@ struct TestResultsView(Copyable, Movable):
             self._paint_for_host(canvas, area)
             return
         var w = area.width()
-        var h = area.height()
+        var height = area.height()
         self._paint_progress(canvas, area, running, started)
-        if h >= 2:
+        if height >= 2:
             var status = self._status_line(running, exited, exit_code)
             _ = canvas.put_text(
                 Point(area.a.x + 1, area.a.y + 1), status[0], status[1],
                 max_x=area.b.x,
             )
-        var top = 2 if h > 2 else h
-        if h - top <= 0 or w < 4:
+        var top = 2 if height > 2 else height
+        if height - top <= 0 or w < 4:
             self.hide()
             return
         self._follow_first_failure()
         var body = Rect(area.a.x, area.a.y + top, area.b.x, area.b.y)
         var halves: Tuple[Rect, Rect]
-        if is_landscape(w, h - top):
+        if is_landscape(w, height - top):
             self.split_tall.hide()
             halves = self.split_wide.layout(body, True)
             self.split_wide.paint(canvas)
@@ -387,16 +387,16 @@ struct TestResultsView(Copyable, Movable):
         """The native looks: the same layout, the regions as host items
         over blank cells, the divider the split's own item."""
         var w = area.width()
-        var h = area.height()
+        var height = area.height()
         self._list_bar.hide()
         self._detail_bar.hide()
         self._follow_first_failure()
-        var top = min(2, h)
+        var top = min(2, height)
         self._host_region(
             canvas, HOST_TEST_HEADER,
             Rect(area.a.x, area.a.y, area.b.x, area.a.y + top),
         )
-        if h - top <= 0 or w < 4:
+        if height - top <= 0 or w < 4:
             self.split_wide.hide()
             self.split_tall.hide()
             self._list_rect = Rect.empty()
@@ -404,7 +404,7 @@ struct TestResultsView(Copyable, Movable):
             return
         var body = Rect(area.a.x, area.a.y + top, area.b.x, area.b.y)
         var halves: Tuple[Rect, Rect]
-        if is_landscape(w, h - top):
+        if is_landscape(w, height - top):
             self.split_tall.hide()
             halves = self.split_wide.layout(body, True)
             self.split_wide.paint(canvas)

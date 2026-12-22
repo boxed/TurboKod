@@ -272,10 +272,10 @@ def test_report_a_second_result_replaces_the_first() raises:
     assert_equal(r.tests[0].outcome, OUTCOME_PASSED)
 
 
-def _painted_view(w: Int, h: Int) raises -> Tuple[TestResultsView, Canvas]:
+def _painted_view(w: Int, height: Int) raises -> Tuple[TestResultsView, Canvas]:
     var v = TestResultsView()
     v.report = _sample_report()
-    var grid = Canvas(w, h)
+    var grid = Canvas(w, height)
     grid.clear(Attr(WHITE, PANE_BG))
     v.paint(grid, grid.bounds(), _BG, FONT_TERMINAL, True, True, False, 0)
     return (v^, grid^)

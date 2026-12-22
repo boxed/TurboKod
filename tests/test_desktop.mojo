@@ -204,8 +204,8 @@ def test_open_file_at_golden_when_already_open() raises:
     desktop.open_file_at(path, 1500, 0, screen)
     var index = len(desktop.windows.windows) - 1
     assert_true(desktop.windows.windows[index].is_editor)
-    var h = desktop.windows.windows[index].interior().height()
-    var above = ((h - 1) * 382) // 1000
+    var height = desktop.windows.windows[index].interior().height()
+    var above = ((height - 1) * 382) // 1000
     assert_equal(
         desktop.windows.windows[index].editor.selections[0].row
             - desktop.windows.windows[index].editor.scroll_y,

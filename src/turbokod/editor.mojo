@@ -6307,8 +6307,8 @@ struct Editor(Copyable, Movable):
             max_box_w = view.width()
         var size = popup_size_for_text(label, max_box_w, view.height())
         var w = size[0]
-        var h = size[1]
-        if w == 0 or h == 0:
+        var height = size[1]
+        if w == 0 or height == 0:
             return None
         # Two anchor modes, selected by ``_tooltip_below``:
         #
@@ -6329,8 +6329,8 @@ struct Editor(Copyable, Movable):
             # No room below? Flip above the underline. The underline
             # sits at ``_tooltip_y - 1``, so the tooltip's last row is
             # ``_tooltip_y - 2``, directly above it.
-            if by + h > view.b.y:
-                by = self._tooltip_y - 1 - h
+            if by + height > view.b.y:
+                by = self._tooltip_y - 1 - height
             if by < view.a.y:
                 by = view.a.y
             if bx + w > view.b.x:
@@ -6346,9 +6346,9 @@ struct Editor(Copyable, Movable):
             by = self._tooltip_y - 1
             if by < view.a.y:
                 by = view.a.y
-            if by + h > view.b.y:
-                by = view.b.y - h
-        return (bx, by, w, h, label)
+            if by + height > view.b.y:
+                by = view.b.y - height
+        return (bx, by, w, height, label)
 
     def paint_minimap_tooltip(
         self, mut canvas: Canvas, view: Rect,
@@ -6391,21 +6391,21 @@ struct Editor(Copyable, Movable):
         var label = self._hover_result_text
         var size = popup_size_for_text(label, max_box_w, view.height())
         var w = size[0]
-        var h = size[1]
-        if w == 0 or h == 0:
+        var height = size[1]
+        if w == 0 or height == 0:
             return None
         # Prefer below the hovered word; flip above if there's no room.
         var bx = self._hover_result_anchor_x
         var by = self._hover_result_anchor_y + 1
-        if by + h > view.b.y:
-            by = self._hover_result_anchor_y - h
+        if by + height > view.b.y:
+            by = self._hover_result_anchor_y - height
         if by < view.a.y:
             by = view.a.y
         if bx + w > view.b.x:
             bx = view.b.x - w
         if bx < view.a.x:
             bx = view.a.x
-        return (bx, by, w, h, label)
+        return (bx, by, w, height, label)
 
     def paint_hover_popup(self, mut canvas: Canvas, view: Rect):
         """Render the LSP-hover popup if a result is parked. Suppressed
@@ -6458,20 +6458,20 @@ struct Editor(Copyable, Movable):
         var label = self._save_notice_text
         var size = popup_size_for_text(label, max_box_w, view.height())
         var w = size[0]
-        var h = size[1]
-        if w == 0 or h == 0:
+        var height = size[1]
+        if w == 0 or height == 0:
             return None
         var bx = pt.x
         var by = pt.y + 1
-        if by + h > view.b.y:
-            by = pt.y - h
+        if by + height > view.b.y:
+            by = pt.y - height
         if by < top:
             by = top
         if bx + w > view.b.x:
             bx = view.b.x - w
         if bx < view.a.x:
             bx = view.a.x
-        return (bx, by, w, h, label)
+        return (bx, by, w, height, label)
 
     def paint_save_notice(self, mut canvas: Canvas, view: Rect):
         """Render the on-save notice (``show_save_notice``), if one is up
@@ -10924,7 +10924,7 @@ struct Editor(Copyable, Movable):
         ``reveal_cursor`` with no context rows."""
         self.reveal_cursor(view, margin_below=0, margin_above=0)
 
-    def _fit_cursor_in_row(mut self, h: Int, w: Int):
+    def _fit_cursor_in_row(mut self, height: Int, w: Int):
         """Finish a vertical scroll: keep the cursor on screen along the
         other axis. Wrapping has no horizontal scroll (text reflows), so
         instead make sure the cursor's *visual* row fits — if the row's
@@ -10934,7 +10934,7 @@ struct Editor(Copyable, Movable):
         boundary (``paint``'s slicing would corrupt UTF-8 otherwise)."""
         if self._is_wrapping():
             self.scroll_x = 0
-            var layout = self._layout_lines(h, w)
+            var layout = self._layout_lines(height, w)
             if self._cursor_screen_row(layout) < 0:
                 self.scroll_y = self.selections[0].row
             return
@@ -11263,7 +11263,7 @@ struct Editor(Copyable, Movable):
         counts wrapped *visual* rows so the cursor's visual row lands at the
         golden point even when lines above it wrap to several rows.
         """
-        var h = view.height()
+        var height = view.height()
         var w = self._content_width(view)
         # Any cursor-driven scroll snaps off the smooth-scroll sub-row +
         # fraction: a goto / search / edit / arrow-key that moves the
@@ -11278,7 +11278,7 @@ struct Editor(Copyable, Movable):
             # visual rows. Walk back from the cursor row accumulating each
             # line's wrapped row count until ~38.2% of the viewport sits
             # above the cursor's visual row, then anchor the top there.
-            var above = _golden_rows_above(h)
+            var above = _golden_rows_above(height)
             var acc = 0
             var top = self.selections[0].row
             while top > 0:
@@ -11296,9 +11296,9 @@ struct Editor(Copyable, Movable):
             self.scroll_x = 0
             return
         if golden:
-            var above = _golden_rows_above(h)
+            var above = _golden_rows_above(height)
             self.scroll_y = self.selections[0].row - above
-            var max_scroll = max_row - h + 1
+            var max_scroll = max_row - height + 1
             if max_scroll < 0:
                 max_scroll = 0
             if self.scroll_y > max_scroll:
@@ -11314,17 +11314,17 @@ struct Editor(Copyable, Movable):
                 bottom = max_row
             if top < self.scroll_y:
                 self.scroll_y = top
-            elif bottom >= self.scroll_y + h:
-                self.scroll_y = bottom - h + 1
+            elif bottom >= self.scroll_y + height:
+                self.scroll_y = bottom - height + 1
             if self.scroll_y < 0:
                 self.scroll_y = 0
-        self._fit_cursor_in_row(h, w)
+        self._fit_cursor_in_row(height, w)
 
 
-def _golden_rows_above(h: Int) -> Int:
-    """Rows of a ``h``-row viewport above a golden-ratio landing:
+def _golden_rows_above(height: Int) -> Int:
+    """Rows of a ``height``-row viewport above a golden-ratio landing:
     1 - 1/φ ≈ 0.382 of the usable rows."""
-    return max(((h - 1) * 382) // 1000, 0)
+    return max(((height - 1) * 382) // 1000, 0)
 
 
 def _sort_carets(mut carets: List[Caret], by_range: Bool):
