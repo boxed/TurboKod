@@ -2,11 +2,16 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Merged into the generated Info.plist: Handoff with the Mac app, and
-	     Face ID for the Mac password kept on the phone (MacPasswords). -->
+	<!-- Merged into the generated Info.plist: Handoff with the Mac app,
+	     Face ID for the Mac password kept on the phone (MacPasswords), and
+	     the Mac's silent pushes for the projects widget (WidgetStore). -->
 	<key>NSUserActivityTypes</key>
 	<array>
 		<string>net.kodare.turbokod.file</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
 	</array>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Face ID unlocks the Mac password you saved, to unlock the Mac's keychain.</string>

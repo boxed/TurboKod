@@ -267,6 +267,7 @@ struct ProjectsView: View {
             async let p = remote.projects()
             async let r = remote.recentProjects()
             (projects, recent) = try await (p, r)
+            conn.showInWidget(projects)
             keychain = try? await remote.keychain()
             error = nil
         } catch {

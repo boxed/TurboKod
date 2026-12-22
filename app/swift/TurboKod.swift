@@ -17893,7 +17893,8 @@ enum Handoff {
 /// that registered (`register_push`, kept in
 /// `~/.config/turbokod/remote/push.json`), and the phones' Live Activity
 /// started, kept up to date and ended over APNs. The login keychain locking
-/// is pushed too, as an alert the phone opens on its unlock. Nothing without
+/// is pushed too, as an alert the phone opens on its unlock, and the open
+/// projects with their bells, silently, for its widget. Nothing without
 /// an APNs key: `~/.config/turbokod/apns.json`, `{"team_id": …, "key_id": …,
 /// "key": "<path to the AuthKey_….p8>"}`.
 final class ClaudePush {
@@ -17941,6 +17942,14 @@ final class ClaudePush {
     /// Whether the login keychain was locked at the last look that could
     /// tell (macOS doesn't always say); nil until the first such look.
     private var keychainLocked: Bool?
+    /// The open projects as the phones' widgets last had them, and what
+    /// they've been since, for how many looks (`tellProjects`).
+    private var projectsSent: [NSDictionary]?
+    private var projectsSeen: [NSDictionary] = []
+    private var projectsLooks = 0
+    /// How many looks (one a second) the projects have to stay the same
+    /// before they're pushed.
+    static let projectsSettle = 5
 
     /// Look at the Claude sessions and the keychain (`ask` answers a remote
     /// request, as `tk_remote_ask` does) and push what changed.
@@ -17948,6 +17957,9 @@ final class ClaudePush {
         reload()
         guard key != nil, !phones.isEmpty else { return }
         tellKeychain(ask: ask)
+        lookAtProjects(ask: ask)
+        // After the alerts, which carry the projects too.
+        defer { tellProjects() }
         guard let data = ask(#"{"id": 0, "op": "claude_sessions"}"#),
               let answer = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let sessions = answer["result"] as? [[String: Any]]
@@ -17959,11 +17971,12 @@ final class ClaudePush {
             let name = s["name"] as? String ?? "Claude", project = Self.base(s["root"])
             let body = name == project ? name : "\(name) · \(project)"
             for p in phones where !p.device.isEmpty {
-                send(p, token: p.device, type: "alert", topic: p.topic, payload: ["aps": [
+                send(p, token: p.device, type: "alert", topic: p.topic, payload: projectsPayload(aps: [
                     "alert": ["title": "Claude needs you", "body": body],
                     "sound": "default", "thread-id": "claude",
-                ]])
+                ]))
             }
+            projectsSent = projectsSeen
         }
         waiting = waitingNow
         primed = true
@@ -18025,6 +18038,50 @@ final class ClaudePush {
                 ],
                 "kind": "keychain", "host": Handoff.hostname,
             ])
+        }
+    }
+
+    /// The open projects now: `root`, `group` when that's another folder
+    /// (a task's repository), and `bell` when it has an unseen ping.
+    private func lookAtProjects(ask: (String) -> Data?) {
+        guard let data = ask(#"{"id": 0, "op": "projects"}"#),
+              let answer = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let list = answer["result"] as? [[String: Any]]
+        else { return }
+        let now = list.compactMap { project -> NSDictionary? in
+            guard let root = project["root"] as? String else { return nil }
+            var entry: [String: Any] = ["root": root]
+            if let group = project["group"] as? String, group != root { entry["group"] = group }
+            if project["unseen"] as? Int ?? 0 > 0 { entry["bell"] = true }
+            return entry as NSDictionary
+        }
+        projectsLooks = now == projectsSeen ? projectsLooks + 1 : 1
+        projectsSeen = now
+    }
+
+    /// The projects changed: tell the phones' widgets, with a push that
+    /// shows nothing. iOS lets only a few of those an hour wake the app, so
+    /// not for a bell that's seen at once.
+    private func tellProjects() {
+        guard projectsLooks >= Self.projectsSettle, projectsSent != projectsSeen else { return }
+        projectsSent = projectsSeen
+        for p in phones where !p.device.isEmpty {
+            send(p, token: p.device, type: "background", topic: p.topic, payload: projectsPayload(aps: [:]))
+        }
+    }
+
+    /// `aps` with the projects (`WidgetStore.received` on the phone), waking
+    /// the phone's app to take them. APNs refuses more than 4096 bytes:
+    /// the last projects without a bell go first.
+    private func projectsPayload(aps: [String: Any]) -> [String: Any] {
+        var aps = aps
+        aps["content-available"] = 1
+        var projects = projectsSeen
+        while true {
+            let payload: [String: Any] = ["aps": aps, "kind": "projects", "host": Handoff.hostname, "projects": projects]
+            let size = (try? JSONSerialization.data(withJSONObject: payload))?.count ?? 0
+            if size <= 4096 || projects.isEmpty { return payload }
+            projects.remove(at: projects.lastIndex { $0["bell"] == nil } ?? projects.count - 1)
         }
     }
 
@@ -18097,7 +18154,15 @@ final class ClaudePush {
         r.setValue("bearer \(bearer)", forHTTPHeaderField: "authorization")
         r.setValue(topic, forHTTPHeaderField: "apns-topic")
         r.setValue(type, forHTTPHeaderField: "apns-push-type")
-        r.setValue("10", forHTTPHeaderField: "apns-priority")
+        if type == "background" {
+            // The only priority APNs takes for these. A phone that's off
+            // gets the last one when it's back.
+            r.setValue("5", forHTTPHeaderField: "apns-priority")
+            r.setValue("projects", forHTTPHeaderField: "apns-collapse-id")
+            r.setValue(String(Int(Date().timeIntervalSince1970) + 24 * 60 * 60), forHTTPHeaderField: "apns-expiration")
+        } else {
+            r.setValue("10", forHTTPHeaderField: "apns-priority")
+        }
         session.dataTask(with: r) { data, response, error in
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             if status != 200 {

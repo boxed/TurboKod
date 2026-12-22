@@ -5,5 +5,10 @@
 	<!-- Pushes from the Mac app: Claude's "needs you" and its Live Activity. -->
 	<key>aps-environment</key>
 	<string>development</string>
+	<!-- What the app keeps for the projects widget (WidgetStore). -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.net.kodare.turbokod</string>
+	</array>
 </dict>
 </plist>

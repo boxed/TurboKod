@@ -68,10 +68,11 @@ let config = URLSessionConfiguration.ephemeral
 config.protocolClasses = [Catch.self]
 let push = ClaudePush(configDirectory: home, configuration: config)
 var sessions: [[String: String]] = []
+var projects: [[String: Any]] = []
 var keychain: [String: Bool] = ["locked": false, "known": true]
 func answer(_ request: String) -> Data? {
     let op = (try? JSONSerialization.jsonObject(with: Data(request.utf8)) as? [String: Any])?["op"] as? String
-    let result: Any = op == "keychain" ? keychain : sessions
+    let result: Any = op == "keychain" ? keychain : op == "projects" ? projects : sessions
     return try? JSONSerialization.data(withJSONObject: ["id": 0, "ok": true, "result": result])
 }
 func tick() { push.tick(ask: answer) }
@@ -176,6 +177,55 @@ let fresh = ClaudePush(configDirectory: home, configuration: config)
 fresh.tick(ask: answer)
 r = takeRequests()
 check(r.contains { $0.body["kind"] as? String == "keychain" }, "locked at the first look is told")
+
+// The projects and their bells, for the widget: pushed silently once
+// they've settled, and only then.
+keychain["locked"] = false
+sessions = []
+func project(_ root: String, group: String? = nil, unseen: Int = 0) -> [String: Any] {
+    ["root": root, "name": (root as NSString).lastPathComponent, "group": group ?? root, "unseen": unseen, "dirty": true]
+}
+func settle() { for _ in 0..<ClaudePush.projectsSettle { tick() } }
+settle()
+_ = takeRequests()
+projects = [project("/p/alpha"), project("/p/beta.tasks/fix", group: "/p/beta", unseen: 2)]
+tick()
+check(takeRequests().isEmpty, "not before the projects settle")
+settle()
+r = takeRequests()
+check(r.count == 1, "one push for the projects, got \(r.count)")
+check(r.first?.url.hasSuffix("/dev1") == true && r.first?.headers["apns-push-type"] == "background", "a background push")
+check(r.first?.headers["apns-priority"] == "5", "background pushes have priority 5")
+check(r.first.map { NSDictionary(dictionary: aps($0)) } == ["content-available": 1], "nothing shown: \(r.first?.body ?? [:])")
+check(r.first?.body["host"] as? String == "test-mac", "host")
+check(r.first?.body["projects"] as? NSArray == [
+    ["root": "/p/alpha"], ["root": "/p/beta.tasks/fix", "group": "/p/beta", "bell": true],
+] as NSArray, "projects: \(r.first?.body ?? [:])")
+projects[0]["dirty"] = false
+settle()
+check(takeRequests().isEmpty, "quiet while no bell or project changes")
+// A bell seen at once isn't told.
+projects[0]["unseen"] = 1
+tick()
+projects[0]["unseen"] = 0
+settle()
+check(takeRequests().isEmpty, "a bell that came and went")
+// Claude's alert carries the projects, so no silent push follows.
+projects[0]["unseen"] = 1
+sessions = [session("alpha", "blocked")]
+settle()
+r = takeRequests().filter { $0.headers["apns-push-type"] != "liveactivity" }
+check(r.count == 1 && r[0].headers["apns-push-type"] == "alert", "only the alert: \(r.map(\.headers))")
+check((r.first?.body["projects"] as? [[String: Any]])?.first?["bell"] as? Bool == true, "the alert has the bell")
+check(aps(r.first ?? ("", [:], [:]))["content-available"] as? Int == 1, "the alert wakes the app")
+// Too many for a push: the ones with a bell stay.
+projects = (0..<100).map { project("/Users/someone/Projects/a-long-project-name-\($0)", unseen: $0 == 99 ? 1 : 0) }
+settle()
+r = takeRequests()
+let body = (try? JSONSerialization.data(withJSONObject: r.first?.body ?? [:])) ?? Data()
+let kept = r.first?.body["projects"] as? [[String: Any]] ?? []
+check(body.count <= 4096 && kept.count > 20, "fits a push: \(body.count) bytes, \(kept.count) projects")
+check(kept.last?["bell"] as? Bool == true, "the bell is kept")
 
 print(failures == 0 ? "claude_push_check: OK" : "claude_push_check: \(failures) failed")
 exit(failures == 0 ? 0 : 1)

@@ -82,7 +82,8 @@ targets:
       - framework: ../../.build/ios-core/TurboKodCore.xcframework
         embed: false
       - target: TurboKodWidget
-  # The Live Activity (TurboKodWidget/, and the app's ClaudeActivity.swift).
+  # The Live Activity and the projects widget (TurboKodWidget/, and the
+  # app's ClaudeActivity.swift and ProjectsWidget.swift).
   TurboKodWidget:
     type: app-extension
     platform: iOS
@@ -92,6 +93,7 @@ targets:
     sources:
       - path: TurboKodWidget
       - path: TurboKodRemote/ClaudeActivity.swift
+      - path: TurboKodRemote/ProjectsWidget.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.kodare.turbokod.ios.widget
@@ -100,6 +102,7 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: TurboKodWidget-Info.plist
+        CODE_SIGN_ENTITLEMENTS: TurboKodWidget.entitlements
         INFOPLIST_KEY_CFBundleDisplayName: TurboKod
         TARGETED_DEVICE_FAMILY: "1,2"
   # End-to-end against a scratch Mac (tmp/ios_e2e): skipped unless its

@@ -5,21 +5,70 @@ import UIKit
 struct TurboKodRemoteApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var hosts = HostStore()
+
+    var body: some Scene {
+        WindowGroup { RootView().environmentObject(hosts) }
+    }
+}
+
+/// The project last tapped on the widget, until it's shown.
+@MainActor
+final class TappedProject: ObservableObject {
+    @Published var link: ProjectLink?
+}
+
+struct RootView: View {
+    @EnvironmentObject private var hosts: HostStore
+    @State private var path = NavigationPath()
     /// A file handed off from a Mac, shown over everything.
     @State private var handoff: HandoffRequest?
     /// A tapped notification's destination, likewise.
     @StateObject private var route = NotificationRoute.shared
+    /// A project tapped on the widget: this window's, not every one's.
+    @StateObject private var tapped: TappedProject
 
-    var body: some Scene {
-        WindowGroup {
-            NavigationStack {
-                HostsView()
-            }
-            .environmentObject(hosts)
-            .onContinueUserActivity(Handoff.type) { handoff = HandoffRequest($0) }
-            .sheet(item: $handoff) { HandoffScreen(request: $0).environmentObject(hosts) }
-            .sheet(item: $route.keychain) { KeychainUnlockScreen(request: $0).environmentObject(hosts) }
+    /// `tapped`: one already tapped (tests).
+    @MainActor
+    init(tapped: TappedProject? = nil) {
+        _tapped = StateObject(wrappedValue: tapped ?? TappedProject())
+    }
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            HostsView()
         }
+        .onContinueUserActivity(Handoff.type) { handoff = HandoffRequest($0) }
+        .onOpenURL { tapped.link = ProjectLink($0) }
+        .task(id: tapped.link) { await openProject() }
+        .sheet(item: $handoff) { HandoffScreen(request: $0).environmentObject(hosts) }
+        .sheet(item: $route.keychain) { KeychainUnlockScreen(request: $0).environmentObject(hosts) }
+    }
+
+    /// Go to the project tapped on the widget. Until its Mac is connected,
+    /// the Mac's own screen: that says what's wrong if it can't be.
+    private func openProject() async {
+        guard let link = tapped.link else { return }
+        defer { if tapped.link == link { tapped.link = nil } }
+        guard let host = hosts.hosts.first(where: { $0.id == link.host }) else { return }
+        handoff = nil
+        route.keychain = nil
+        let conn = Connections.shared.connection(for: host)
+        if case .ready = conn.state {
+            conn.reconnect()
+        } else {
+            path = NavigationPath([host])
+            if case .failed = conn.state { await conn.connect() }
+            // Only if the user is still waiting there.
+            guard case .success = await Handoff.connect(to: host), !Task.isCancelled, path.count == 1 else { return }
+        }
+        var destination = NavigationPath([host])
+        if let root = link.root {
+            destination.append(ProjectInfo(root: root, name: (root as NSString).lastPathComponent, group: link.group,
+                                           claude: "none", unseen: 0, dirty: false, unpushed: 0, editors: 0))
+        } else {
+            destination.append(RepoInfo(group: link.group))
+        }
+        path = destination
     }
 }
 
@@ -43,6 +92,7 @@ final class HostStore: ObservableObject {
         if let data = try? JSONEncoder().encode(hosts) {
             UserDefaults.standard.set(data, forKey: key)
         }
+        WidgetStore.keep(Dictionary(hosts.map { ($0.id, $0.displayName) }, uniquingKeysWith: { first, _ in first }))
     }
 }
 
@@ -103,6 +153,25 @@ final class Connection: ObservableObject {
             // find out now rather than at the next heartbeat.
             Task { @MainActor in self?.check() }
         }
+        NotificationCenter.default.addObserver(
+            forName: UIApplication.willResignActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            // A bell just looked at shouldn't stay on the widget.
+            Task { @MainActor in await self?.refreshWidget() }
+        }
+    }
+
+    /// Keep the Mac's open projects and bells for the widget.
+    func refreshWidget() async {
+        guard let remote, let projects = try? await remote.projects() else { return }
+        showInWidget(projects)
+    }
+
+    func showInWidget(_ projects: [ProjectInfo]) {
+        WidgetStore.update(WidgetMac(
+            host: host.id, hostname: hello?.hostname ?? host.hostname, name: host.displayName,
+            projects: projects.map { WidgetProject(root: $0.root, group: $0.group, bell: $0.unseen > 0) },
+            updated: Date()))
     }
 
     private var started = false
@@ -166,6 +235,7 @@ final class Connection: ObservableObject {
         generation += 1
         startHeartbeat()
         PushRegistry.shared.connected(self)
+        Task { await refreshWidget() }
     }
 
     /// The link went down: start retrying, unless that's under way.
@@ -220,6 +290,7 @@ final class Connection: ObservableObject {
                 try? await Task.sleep(for: .seconds(10))
                 guard !Task.isCancelled else { return }
                 self?.check()
+                Task { await self?.refreshWidget() }
             }
         }
     }

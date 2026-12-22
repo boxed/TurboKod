@@ -270,6 +270,27 @@ Keys, with Apple Push Notifications service), given to the Mac app as
 to AuthKey_….p8>"}`; without it nothing is sent. A debug build of the phone
 app registers for the sandbox APNs, a release one for production.
 
+The home-screen widget (`ProjectsWidget.swift`, compiled by the app and the
+widget extension) lists the open projects, one row per repository, the ones
+with an unseen ping first with their bell. A tap goes to the checkout that
+pinged, or the only one open, else to the repository's tasks (`ProjectLink`,
+a URL only the widget opens; `RootView.openProject`). The small size is one
+tap target: the first project with a bell. The widget doesn't connect to
+anything itself. It draws what `WidgetStore` keeps in the app group
+(`group.net.kodare.turbokod`), and says from when that is. It's written by:
+- the app, while it's open: on connecting, with the heartbeat, on the
+  projects screen, and as it's left, so a bell just looked at goes;
+- the Mac, while it isn't: `ClaudePush` asks `projects` every second, and
+  when the projects or their bells have changed and stayed so for five
+  looks, sends a silent (`background`) push with them. "Claude needs you"
+  alerts carry them as well. A push is matched to its Mac by `gethostname`,
+  and one from a Mac the app has never connected to is ignored.
+
+iOS wakes an app for only a few silent pushes an hour, and for none after
+the user has swiped it away, so with the app closed a bell can be late.
+(WidgetKit's own pushes need iOS 26.) Without `apns.json` the widget
+only follows the app.
+
 The home-screen icon is one of ten, picked in the app's Settings (the gear
 on the Macs list; `setAlternateIconName`). They're drawn in the cell font by
 `app/ios/icons/make_icons.py` (Pillow), which writes `AppIcon` (the default),
@@ -310,6 +331,11 @@ then runs in the simulator:
   catches its APNs requests (a `URLProtocol`; none leave the machine):
   the provider token verifies, and start, alert, update and end go to the
   right tokens
+- the widget: the bell reaches `WidgetStore`, and a tap goes to the
+  project both on a Mac not connected yet and on one that is
+  (`testATapOnTheWidget`). `ProjectsWidgetTests` (no Mac needed) checks
+  the store, the rows and the links, and renders every size
+  (`widget-*.png`); `claude_push_check.sh` checks the Mac's pushes
 - Handoff: matching a Mac and a project (`testHandoffFindsTheMacAndTheProject`),
   and a handed-off file opened from the scratch Mac by its `hello`
   hostname; the host script checks `tk_desktop_focused_file`

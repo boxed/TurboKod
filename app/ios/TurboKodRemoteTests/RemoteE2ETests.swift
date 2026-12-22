@@ -198,6 +198,10 @@ final class RemoteE2ETests: XCTestCase {
         let shown = try await remote.projects().first { $0.root == project }
         let info = try XCTUnwrap(shown)
         try await screen(NavigationStack { ProjectView(conn: conn, project: info) }, "project-bell", seconds: 3)
+        // The widget has the bell.
+        await conn.refreshWidget()
+        let kept = WidgetStore.load().first { $0.host == conn.host.id }
+        XCTAssertEqual(kept?.projects.first { $0.root == project }?.bell, true)
         // Opening the terminal is looking at it.
         let row = try await remote.terminals(project: project).first { $0.session == "proj-shell" }
         let pinged = try XCTUnwrap(row)
@@ -205,6 +209,41 @@ final class RemoteE2ETests: XCTestCase {
         count = try await bells()
         XCTAssertEqual(count.terminal, 0)
         XCTAssertEqual(count.project, 0)
+    }
+
+    /// A tap on the widget goes to the project, whether it launches the app
+    /// (its Mac not connected yet) or finds it running; one on a repository
+    /// from there, to its tasks.
+    func testATapOnTheWidget() async throws {
+        func titles(_ window: UIWindow) -> [String?] {
+            func navigation(_ controller: UIViewController?) -> UINavigationController? {
+                guard let controller else { return nil }
+                if let found = controller as? UINavigationController { return found }
+                return controller.children.lazy.compactMap { navigation($0) }.first
+            }
+            return navigation(window.rootViewController)?.viewControllers.map(\.navigationItem.title) ?? []
+        }
+        let mac = try scratch()
+        KnownHosts.set(mac.host.hostPort, mac.hostKey)
+        let conn = Connection(host: mac.host)
+        conn.softwareKeyPEM = mac.pem
+        Connections.shared.adopt(conn)
+        let name = (mac.project as NSString).lastPathComponent
+        let project = ProjectLink(host: mac.host.id, group: mac.project, root: mac.project)
+        for shot in ["widget-tap-launch", "widget-tap"] {
+            let tapped = TappedProject()
+            tapped.link = project
+            let root = RootView(tapped: tapped).environmentObject(HostStore(hosts: [mac.host]))
+            try await screen(root, shot, seconds: 3) { window in
+                XCTAssertEqual(titles(window), ["TurboKod", "e2e", name], shot)
+                XCTAssertNil(tapped.link)
+                tapped.link = ProjectLink(host: mac.host.id, group: "/p/elsewhere", root: nil)
+                try await Task.sleep(for: .seconds(2))
+                XCTAssertEqual(titles(window), ["TurboKod", "e2e", "elsewhere"], shot)
+                tapped.link = project
+                try await Task.sleep(for: .seconds(1))
+            }
+        }
     }
 
     static let claudePrompt = [

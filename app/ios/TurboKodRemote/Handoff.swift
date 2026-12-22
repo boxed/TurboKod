@@ -139,6 +139,11 @@ extension Handoff {
         guard let host = mac(named: name, hosts: hosts, helloHostnames: helloHostnames) else {
             return .failure(MacUnreachable(message: "None of the Macs on this phone is \(name)."))
         }
+        return await connect(to: host)
+    }
+
+    @MainActor
+    static func connect(to host: MacHost) async -> Result<Connection, MacUnreachable> {
         let conn = Connections.shared.connection(for: host)
         await conn.start()
         for _ in 0..<150 {

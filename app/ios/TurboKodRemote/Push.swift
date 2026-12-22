@@ -7,7 +7,8 @@ import UserNotifications
 /// (`register_push`), for the Mac app to tell it when Claude needs it
 /// (`ClaudePush` in app/swift): the device token, for alerts; the token
 /// that starts the Live Activity (`ClaudeAttributes`); and the running
-/// activity's own, for its updates.
+/// activity's own, for its updates. The device token also gets the Mac's
+/// silent pushes for the projects widget (`WidgetStore`).
 @MainActor
 final class PushRegistry {
     static let shared = PushRegistry()
@@ -27,8 +28,8 @@ final class PushRegistry {
 
     /// Ask to notify, get the tokens, and keep watching for new ones.
     func start(app: UIApplication) {
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
-            guard granted else { return }
+        // Whatever the answer: the widget's silent pushes don't need a yes.
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in
             Task { @MainActor in app.registerForRemoteNotifications() }
         }
         if #available(iOS 17.2, *) {
@@ -106,6 +107,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             PushRegistry.shared.deviceToken = token.hex
             PushRegistry.shared.sync()
         }
+    }
+
+    /// A Mac's projects and bells, for the widget: a silent push, or along
+    /// with an alert.
+    func application(_ app: UIApplication, didReceiveRemoteNotification info: [AnyHashable: Any],
+                     fetchCompletionHandler done: @escaping (UIBackgroundFetchResult) -> Void) {
+        done(WidgetStore.received(info) ? .newData : .noData)
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification)
