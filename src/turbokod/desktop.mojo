@@ -16819,21 +16819,21 @@ struct Desktop(Movable):
                 return
         self._push_nav_point(NavPoint(path, row, col))
 
-    def _push_nav_point(mut self, p: NavPoint):
-        """Append ``p`` to the nav stack, truncating any forward branch
-        and capping the total length. No-op if ``p`` matches the
+    def _push_nav_point(mut self, nav_point: NavPoint):
+        """Append ``nav_point`` to the nav stack, truncating any forward branch
+        and capping the total length. No-op if ``nav_point`` matches the
         current entry exactly (defensive against double-recording the
         same spot)."""
         if self._nav_pos >= 0 and self._nav_pos < len(self._nav_stack):
             var current = self._nav_stack[self._nav_pos]
-            if current.file_path == p.file_path \
-                    and current.row == p.row and current.col == p.col:
+            if current.file_path == nav_point.file_path \
+                    and current.row == nav_point.row and current.col == nav_point.col:
                 return
         # Drop any forward history past the current position — taking a
         # new branch wipes redo, same as the editor's undo/redo model.
         while len(self._nav_stack) > self._nav_pos + 1:
             _ = self._nav_stack.pop(len(self._nav_stack) - 1)
-        self._nav_stack.append(p)
+        self._nav_stack.append(nav_point)
         self._nav_pos = len(self._nav_stack) - 1
         # Cap so a very long session doesn't grow the stack without
         # bound. Drop the oldest entries; the cursor stays at the top.
@@ -16858,10 +16858,10 @@ struct Desktop(Movable):
         var p = self._nav_stack[self._nav_pos]
         self._jump_to_nav(p, screen)
 
-    def _jump_to_nav(mut self, p: NavPoint, screen: Rect):
+    def _jump_to_nav(mut self, nav_point: NavPoint, screen: Rect):
         """Nav-history back/forward: a deliberate jump like any other, so
         it goes through ``_jump_to`` (golden-centered, window raised)."""
-        self._jump_to(FileLocation(p.file_path, p.row, p.col), screen)
+        self._jump_to(FileLocation(nav_point.file_path, nav_point.row, nav_point.col), screen)
 
     def _open_recent_picker(mut self):
         """Open the QuickOpen picker over the recents list, skipping the
