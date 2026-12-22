@@ -1888,27 +1888,27 @@ def test_color_convert_formatting() raises:
 def test_color_picker_opens_in_oklab() raises:
     """The picker defaults to the OkLab space and seeds its channels from
     the swatch color (focus starts on the first channel)."""
-    var d = ColorPickerDialog()
-    d.open(0xFF5733)
-    assert_true(d.active)
-    assert_equal(d.mode, MODE_OKLAB)
-    assert_equal(d.focus, 1)
+    var dialog = ColorPickerDialog()
+    dialog.open(0xFF5733)
+    assert_true(dialog.active)
+    assert_equal(dialog.mode, MODE_OKLAB)
+    assert_equal(dialog.focus, 1)
     # The formatted literal is #FF5733 as an oklab() call.
-    assert_equal(d._format_current(), String("oklab(0.680 0.175 0.116)"))
+    assert_equal(dialog._format_current(), String("oklab(0.680 0.175 0.116)"))
 
 
 def test_color_picker_mode_switch_preserves_color() raises:
     """Cycling the color space must keep the on-screen color identical —
     only its representation changes. Switching OkLab→RGB then applying
     yields the original 8-bit color."""
-    var d = ColorPickerDialog()
-    d.open(0xFF5733)
-    d._set_mode(MODE_RGB)
-    assert_equal(d.mode, MODE_RGB)
-    assert_equal(d._format_current(), String("rgb(255, 87, 51)"))
-    d._set_mode(MODE_HSL)
+    var dialog = ColorPickerDialog()
+    dialog.open(0xFF5733)
+    dialog._set_mode(MODE_RGB)
+    assert_equal(dialog.mode, MODE_RGB)
+    assert_equal(dialog._format_current(), String("rgb(255, 87, 51)"))
+    dialog._set_mode(MODE_HSL)
     # Back through HSL and on to apply still round-trips the color.
-    var srgb = d._current_srgb()
+    var srgb = dialog._current_srgb()
     var rgb = srgb_to_rgb255(srgb[0], srgb[1], srgb[2])
     assert_equal(rgb[0], 255)
     assert_equal(rgb[1], 87)
@@ -1918,37 +1918,37 @@ def test_color_picker_mode_switch_preserves_color() raises:
 def test_color_picker_text_entry_commits_value() raises:
     """Typing digits into a focused channel and pressing Enter commits the
     exact value (clamped to range)."""
-    var d = ColorPickerDialog()
-    d.open(0xFF5733)
-    d._set_mode(MODE_RGB)
-    d.focus = 1  # R channel
+    var dialog = ColorPickerDialog()
+    dialog.open(0xFF5733)
+    dialog._set_mode(MODE_RGB)
+    dialog.focus = 1  # R channel
     # Type "100" then Enter.
-    _ = d.handle_key(Event.key_event(UInt32(ord("1"))))
-    _ = d.handle_key(Event.key_event(UInt32(ord("0"))))
-    _ = d.handle_key(Event.key_event(UInt32(ord("0"))))
-    assert_true(d.editing)
-    _ = d.handle_key(Event.key_event(KEY_ENTER))
-    assert_false(d.editing)
-    assert_equal(Int(d.chan[0] + 0.5), 100)
+    _ = dialog.handle_key(Event.key_event(UInt32(ord("1"))))
+    _ = dialog.handle_key(Event.key_event(UInt32(ord("0"))))
+    _ = dialog.handle_key(Event.key_event(UInt32(ord("0"))))
+    assert_true(dialog.editing)
+    _ = dialog.handle_key(Event.key_event(KEY_ENTER))
+    assert_false(dialog.editing)
+    assert_equal(Int(dialog.chan[0] + 0.5), 100)
     # Over-range entry clamps to the channel max (255 for RGB).
-    _ = d.handle_key(Event.key_event(UInt32(ord("9"))))
-    _ = d.handle_key(Event.key_event(UInt32(ord("9"))))
-    _ = d.handle_key(Event.key_event(UInt32(ord("9"))))
-    _ = d.handle_key(Event.key_event(KEY_ENTER))
-    assert_equal(Int(d.chan[0] + 0.5), 255)
+    _ = dialog.handle_key(Event.key_event(UInt32(ord("9"))))
+    _ = dialog.handle_key(Event.key_event(UInt32(ord("9"))))
+    _ = dialog.handle_key(Event.key_event(UInt32(ord("9"))))
+    _ = dialog.handle_key(Event.key_event(KEY_ENTER))
+    assert_equal(Int(dialog.chan[0] + 0.5), 255)
 
 
 def test_color_picker_apply_and_cancel() raises:
     """Enter applies (accepted + result_text set); Esc cancels (not
     accepted)."""
-    var d = ColorPickerDialog()
-    d.open(0xFF5733)
-    d._set_mode(MODE_RGB)
-    d.focus = 1
-    _ = d.handle_key(Event.key_event(KEY_ENTER))
-    assert_true(d.submitted)
-    assert_true(d.accepted)
-    assert_equal(d.result_text, String("rgb(255, 87, 51)"))
+    var dialog = ColorPickerDialog()
+    dialog.open(0xFF5733)
+    dialog._set_mode(MODE_RGB)
+    dialog.focus = 1
+    _ = dialog.handle_key(Event.key_event(KEY_ENTER))
+    assert_true(dialog.submitted)
+    assert_true(dialog.accepted)
+    assert_equal(dialog.result_text, String("rgb(255, 87, 51)"))
     var d2 = ColorPickerDialog()
     d2.open(0xFF5733)
     _ = d2.handle_key(Event.key_event(KEY_ESC))
@@ -2155,39 +2155,39 @@ def _underlined_glyphs(canvas: Canvas) -> String:
 def test_confirm_dialog_action_key_confirms() raises:
     """Buttons answer to the first letter of their label — the action's
     name, never Y/N."""
-    var d = ConfirmDialog()
-    d.open(String("Install rust LSP?"), String("Install"))
-    assert_true(d.active)
-    _ = d.handle_key(Event.key_event(UInt32(ord("y"))))
-    assert_false(d.submitted)
-    _ = d.handle_key(Event.key_event(UInt32(ord("I"))))
-    assert_true(d.submitted)
-    assert_true(d.confirmed)
-    assert_equal(d.choice, 1)
+    var dialog = ConfirmDialog()
+    dialog.open(String("Install rust LSP?"), String("Install"))
+    assert_true(dialog.active)
+    _ = dialog.handle_key(Event.key_event(UInt32(ord("y"))))
+    assert_false(dialog.submitted)
+    _ = dialog.handle_key(Event.key_event(UInt32(ord("I"))))
+    assert_true(dialog.submitted)
+    assert_true(dialog.confirmed)
+    assert_equal(dialog.choice, 1)
 
 
 def test_confirm_dialog_cancel_key_and_esc_cancel() raises:
-    var d = ConfirmDialog()
-    d.open(String("Install rust LSP?"), String("Install"))
-    _ = d.handle_key(Event.key_event(UInt32(ord("c"))))
-    assert_true(d.submitted)
-    assert_false(d.confirmed)
-    assert_equal(d.choice, 0)
-    d.open(String("Install rust LSP?"), String("Install"))
-    _ = d.handle_key(Event.key_event(KEY_ESC))
-    assert_true(d.submitted)
-    assert_false(d.confirmed)
-    assert_equal(d.choice, CONFIRM_DISMISSED)
+    var dialog = ConfirmDialog()
+    dialog.open(String("Install rust LSP?"), String("Install"))
+    _ = dialog.handle_key(Event.key_event(UInt32(ord("c"))))
+    assert_true(dialog.submitted)
+    assert_false(dialog.confirmed)
+    assert_equal(dialog.choice, 0)
+    dialog.open(String("Install rust LSP?"), String("Install"))
+    _ = dialog.handle_key(Event.key_event(KEY_ESC))
+    assert_true(dialog.submitted)
+    assert_false(dialog.confirmed)
+    assert_equal(dialog.choice, CONFIRM_DISMISSED)
 
 
 def test_confirm_dialog_enter_uses_focused_button() raises:
     """Default focus is Cancel (safer for installs); Tab moves to the
     action; Enter resolves whichever is focused."""
-    var d = ConfirmDialog()
-    d.open(String("Download docs?"), String("Download"))
-    _ = d.handle_key(Event.key_event(KEY_ENTER))
-    assert_true(d.submitted)
-    assert_false(d.confirmed)
+    var dialog = ConfirmDialog()
+    dialog.open(String("Download docs?"), String("Download"))
+    _ = dialog.handle_key(Event.key_event(KEY_ENTER))
+    assert_true(dialog.submitted)
+    assert_false(dialog.confirmed)
     var d2 = ConfirmDialog()
     d2.open(String("Download docs?"), String("Download"))
     _ = d2.handle_key(Event.key_event(KEY_TAB))
@@ -2197,20 +2197,20 @@ def test_confirm_dialog_enter_uses_focused_button() raises:
 
 
 def test_confirm_dialog_default_action_focuses_action() raises:
-    var d = ConfirmDialog()
-    d.open(String("Review read-only?"), String("Review"), default_action=True)
-    _ = d.handle_key(Event.key_event(KEY_ENTER))
-    assert_true(d.submitted)
-    assert_true(d.confirmed)
+    var dialog = ConfirmDialog()
+    dialog.open(String("Review read-only?"), String("Review"), default_action=True)
+    _ = dialog.handle_key(Event.key_event(KEY_ENTER))
+    assert_true(dialog.submitted)
+    assert_true(dialog.confirmed)
 
 
 def test_confirm_dialog_marks_keys_and_destructive_button() raises:
     """Each button's key letter is underlined, and a destructive action
     is painted red."""
-    var d = ConfirmDialog()
-    d.open(String("Delete 'a.txt'?"), String("Delete"), destructive=True)
+    var dialog = ConfirmDialog()
+    dialog.open(String("Delete 'a.txt'?"), String("Delete"), destructive=True)
     var canvas = Canvas(80, 24)
-    d.paint(canvas, Rect(0, 0, 80, 24))
+    dialog.paint(canvas, Rect(0, 0, 80, 24))
     assert_equal(_underlined_glyphs(canvas), String("CD"))
     var found_red = False
     for y in range(24):
@@ -2228,21 +2228,21 @@ def test_confirm_dialog_choices() raises:
     labels.append(String("Cancel"))
     labels.append(String("Delete"))
     labels.append(String("Save"))
-    var d = ConfirmDialog()
-    d.open_choices(String("'a.txt' has unsaved changes."), labels, 2, 1)
+    var dialog = ConfirmDialog()
+    dialog.open_choices(String("'a.txt' has unsaved changes."), labels, 2, 1)
     var canvas = Canvas(80, 24)
-    d.paint(canvas, Rect(0, 0, 80, 24))
+    dialog.paint(canvas, Rect(0, 0, 80, 24))
     assert_equal(_underlined_glyphs(canvas), String("CDS"))
-    _ = d.handle_key(Event.key_event(KEY_ENTER))
-    assert_equal(d.choice, 2)
-    assert_false(d.confirmed)
-    d.open_choices(String("'a.txt' has unsaved changes."), labels, 2, 1)
-    _ = d.handle_key(Event.key_event(KEY_LEFT))
-    _ = d.handle_key(Event.key_event(KEY_ENTER))
-    assert_equal(d.choice, 1)
-    d.open_choices(String("'a.txt' has unsaved changes."), labels, 2, 1)
-    _ = d.handle_key(Event.key_event(UInt32(ord("d"))))
-    assert_equal(d.choice, 1)
+    _ = dialog.handle_key(Event.key_event(KEY_ENTER))
+    assert_equal(dialog.choice, 2)
+    assert_false(dialog.confirmed)
+    dialog.open_choices(String("'a.txt' has unsaved changes."), labels, 2, 1)
+    _ = dialog.handle_key(Event.key_event(KEY_LEFT))
+    _ = dialog.handle_key(Event.key_event(KEY_ENTER))
+    assert_equal(dialog.choice, 1)
+    dialog.open_choices(String("'a.txt' has unsaved changes."), labels, 2, 1)
+    _ = dialog.handle_key(Event.key_event(UInt32(ord("d"))))
+    assert_equal(dialog.choice, 1)
 
 
 def test_confirm_dialog_paints_inside_dialog_rect() raises:

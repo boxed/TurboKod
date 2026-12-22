@@ -745,14 +745,14 @@ def test_spell_scan_files_skips_binaries_by_extension() raises:
     _rm_rf(root)
 
 
-def _drive(mut d: SpellingDialog, mut g: GridForm, event: Event, screen: Rect):
+def _drive(mut dialog: SpellingDialog, mut g: GridForm, event: Event, screen: Rect):
     """One event through the grid projector, applied as the host does."""
-    var ui_events = g.handle_event(d.ui(), event, screen)
+    var ui_events = g.handle_event(dialog.ui(), event, screen)
     for ref ui_event in ui_events:
         if ui_event.is_action:
-            d.ui_act(ui_event.key)
+            dialog.ui_act(ui_event.key)
         else:
-            d.ui_set(ui_event.key, ui_event.value)
+            dialog.ui_set(ui_event.key, ui_event.value)
 
 
 def _row_of(canvas: Canvas, word: String) -> Int:
@@ -770,21 +770,21 @@ def test_spelling_dialog_multi_select_and_submit() raises:
     var root = _temp_path(String("_spell_dialog"))
     var files = _scan_fixture(root)
     var speller = _fixture_speller()
-    var d = SpellingDialog()
-    d.open(files^, True, root)
+    var dialog = SpellingDialog()
+    dialog.open(files^, True, root)
     var spins = 0
-    while d.scan.active and spins < 1000:
-        d.tick(speller)
+    while dialog.scan.active and spins < 1000:
+        dialog.tick(speller)
         spins += 1
-    d.tick(speller)
+    dialog.tick(speller)
     var screen = Rect(0, 0, 100, 40)
     var canvas = Canvas(100, 40)
     var g = GridForm()
-    g.paint(d.ui(), canvas, screen)
-    assert_equal(len(d.order), 3)
-    assert_equal(d.scan.words[d.order[0]].key, String("zorbly"))
-    assert_equal(d.scan.words[d.order[1]].key, String("frobnix"))
-    assert_equal(d.scan.words[d.order[2]].key, String("quux"))
+    g.paint(dialog.ui(), canvas, screen)
+    assert_equal(len(dialog.order), 3)
+    assert_equal(dialog.scan.words[dialog.order[0]].key, String("zorbly"))
+    assert_equal(dialog.scan.words[dialog.order[1]].key, String("frobnix"))
+    assert_equal(dialog.scan.words[dialog.order[2]].key, String("quux"))
     var top = _row_of(canvas, String("zorbly"))
     assert_true(top > 0)
     assert_equal(_row_of(canvas, String("quux")), top + 2)
@@ -795,37 +795,37 @@ def test_spelling_dialog_multi_select_and_submit() raises:
             break
     assert_true(x > 0)
     # Click row 0, Shift-click row 2: all three.
-    _drive(d, g, Event.mouse_event(Point(x, top), MOUSE_BUTTON_LEFT), screen)
-    _drive(d, g, Event.mouse_event(
+    _drive(dialog, g, Event.mouse_event(Point(x, top), MOUSE_BUTTON_LEFT), screen)
+    _drive(dialog, g, Event.mouse_event(
         Point(x, top + 2), MOUSE_BUTTON_LEFT, mods=MOD_SHIFT,
     ), screen)
-    assert_equal(len(d.selected_keys()), 3)
+    assert_equal(len(dialog.selected_keys()), 3)
     # Cmd-click row 1 drops it: no longer one range.
-    _drive(d, g, Event.mouse_event(
+    _drive(dialog, g, Event.mouse_event(
         Point(x, top + 1), MOUSE_BUTTON_LEFT, mods=MOD_META,
     ), screen)
-    var keys = d.selected_keys()
+    var keys = dialog.selected_keys()
     assert_equal(len(keys), 2)
     assert_equal(keys[0], String("zorbly"))
     assert_equal(keys[1], String("quux"))
     # The selection follows its words through a repaint (a re-sort).
-    d._resort()
-    g.paint(d.ui(), canvas, screen)
-    assert_equal(len(d.selected_keys()), 2)
+    dialog._resort()
+    g.paint(dialog.ui(), canvas, screen)
+    assert_equal(len(dialog.selected_keys()), 2)
     # Down moves the cursor and selects just that row.
-    _drive(d, g, Event.key_event(KEY_DOWN), screen)
-    keys = d.selected_keys()
+    _drive(dialog, g, Event.key_event(KEY_DOWN), screen)
+    keys = dialog.selected_keys()
     assert_equal(len(keys), 1)
     assert_equal(keys[0], String("quux"))
-    d.ui_act(String("user"))
-    assert_true(d.submitted)
-    assert_equal(d.action, SPELLING_ADD_USER)
-    d.acknowledge(d.selected_keys())
-    assert_false(d.submitted)
-    assert_equal(len(d.order), 2)
-    assert_equal(len(d.selected_keys()), 0)
-    _drive(d, g, Event.key_event(KEY_ESC), screen)
-    assert_false(d.active)
+    dialog.ui_act(String("user"))
+    assert_true(dialog.submitted)
+    assert_equal(dialog.action, SPELLING_ADD_USER)
+    dialog.acknowledge(dialog.selected_keys())
+    assert_false(dialog.submitted)
+    assert_equal(len(dialog.order), 2)
+    assert_equal(len(dialog.selected_keys()), 0)
+    _drive(dialog, g, Event.key_event(KEY_ESC), screen)
+    assert_false(dialog.active)
     _rm_rf(root)
 
 
@@ -1004,29 +1004,29 @@ def test_spelling_dialog_library_check_jobs() raises:
     var negatives = LibraryNegatives()
     negatives.set_project(root)
     negatives.add(String("quux"))
-    var d = SpellingDialog()
-    d.open(files^, True, root)
-    while d.scan.active:
-        d.tick(speller)
-    assert_true(d.library_check_due())
-    d.start_library_check(negatives)
-    assert_false(d.library_check_due())
-    assert_true(d.library_checking())
+    var dialog = SpellingDialog()
+    dialog.open(files^, True, root)
+    while dialog.scan.active:
+        dialog.tick(speller)
+    assert_true(dialog.library_check_due())
+    dialog.start_library_check(negatives)
+    assert_false(dialog.library_check_due())
+    assert_true(dialog.library_checking())
     var seen = List[String]()
     var ruled_out = List[String]()
     while True:
-        var job = d.peek_library_job()
+        var job = dialog.peek_library_job()
         if not job:
             break
         var j = job.value()
-        d.pop_library_job()
+        dialog.pop_library_job()
         seen.append(j.key + String("@") + String(j.at.row))
         assert_true(j.key != String("quux"))
         if j.key == String("zorbly"):
-            _ = d.library_result(j.key, True)
-        elif d.library_result(j.key, False):
+            _ = dialog.library_result(j.key, True)
+        elif dialog.library_result(j.key, False):
             ruled_out.append(j.key)
-    assert_false(d.library_checking())
+    assert_false(dialog.library_checking())
     # zorbly is looked up once: the hit skips its other two occurrences.
     # a.py's lookups come before b.py's.
     assert_equal(len(seen), 3)
@@ -1035,26 +1035,26 @@ def test_spelling_dialog_library_check_jobs() raises:
     assert_equal(seen[2], String("frobnix@0"))
     assert_equal(len(ruled_out), 1)
     assert_equal(ruled_out[0], String("frobnix"))
-    d.tick(speller)
-    assert_equal(len(d.scan.words), 2)
-    for ref source_index in d.order:
-        assert_true(d.scan.words[source_index].key != String("zorbly"))
+    dialog.tick(speller)
+    assert_equal(len(dialog.scan.words), 2)
+    for ref source_index in dialog.order:
+        assert_true(dialog.scan.words[source_index].key != String("zorbly"))
     # A skipped occurrence keeps a word from being ruled out.
-    d.start_library_check(LibraryNegatives())
+    dialog.start_library_check(LibraryNegatives())
     var skipped_once = False
     var frobnix_out = False
     while True:
-        var job = d.peek_library_job()
+        var job = dialog.peek_library_job()
         if not job:
             break
         var j = job.value()
-        d.pop_library_job()
+        dialog.pop_library_job()
         if j.key != String("frobnix"):
-            _ = d.library_result(j.key, False)
+            _ = dialog.library_result(j.key, False)
         elif not skipped_once:
             skipped_once = True
-            d.library_skip(j.key)
-        elif d.library_result(j.key, False):
+            dialog.library_skip(j.key)
+        elif dialog.library_result(j.key, False):
             frobnix_out = True
     assert_true(skipped_once)
     assert_false(frobnix_out)
