@@ -7425,9 +7425,9 @@ struct Desktop(Movable):
         """
         if index < 0 or index >= len(self.lsp_managers):
             return
-        var mgr = self.lsp_managers.pop(index)
-        mgr.begin_shutdown()
-        self._closing_lsp.append(mgr^)
+        var manager = self.lsp_managers.pop(index)
+        manager.begin_shutdown()
+        self._closing_lsp.append(manager^)
 
     def _retire_lsp_in_place(mut self, index: Int):
         """``retire_lsp_manager`` for the manager at ``index``, leaving an

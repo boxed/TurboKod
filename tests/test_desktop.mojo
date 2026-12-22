@@ -1114,15 +1114,15 @@ def test_quitting_saves_edits_with_auto_save() raises:
 
 
 def _park_rename(mut desktop: Desktop, path: String, asked_on: String, col: Int):
-    var mgr = LspManager()
+    var manager = LspManager()
     var edits = List[TextEditEntry]()
     edits.append(TextEditEntry(0, col, 0, col + 3, String("bar")))
     var file_edits = List[CodeActionFileEdit]()
     file_edits.append(CodeActionFileEdit(_path_to_uri(path), edits^))
-    mgr._rename.path = path
-    mgr._rename.text = asked_on
-    mgr._rename.finish(file_edits^)
-    desktop.lsp_managers.append(mgr^)
+    manager._rename.path = path
+    manager._rename.text = asked_on
+    manager._rename.finish(file_edits^)
+    desktop.lsp_managers.append(manager^)
 
 
 def test_a_rename_answered_after_more_typing_is_dropped() raises:
@@ -1146,12 +1146,12 @@ def test_on_type_formatting_answered_after_more_typing_is_dropped() raises:
     assert_true(write_file(path, String("x\n")))
     var desktop = Desktop()
     desktop.open_file(path, _SCREEN)
-    var mgr = LspManager()
-    mgr._ontype.path = path
-    mgr._ontype.text = desktop.windows.windows[0].editor.text_snapshot()
-    mgr._ontype.value.append(TextEditEntry(0, 0, 0, 0, String("  ")))
-    mgr._ontype.ready = True
-    desktop.lsp_managers.append(mgr^)
+    var manager = LspManager()
+    manager._ontype.path = path
+    manager._ontype.text = desktop.windows.windows[0].editor.text_snapshot()
+    manager._ontype.value.append(TextEditEntry(0, 0, 0, 0, String("  ")))
+    manager._ontype.ready = True
+    desktop.lsp_managers.append(manager^)
     _ = desktop.handle_event(Event.key_event(UInt32(ord("y"))), _SCREEN)
     desktop._drain_ontype()
     assert_equal(desktop.windows.windows[0].editor.buffer.line(0), String("yx"))

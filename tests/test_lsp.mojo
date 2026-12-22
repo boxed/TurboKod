@@ -805,27 +805,27 @@ def test_lsp_server_progress_and_show_message() raises:
     """``$/progress`` begin/report build a one-line note and ``end`` clears
     it; ``window/showMessage`` parks the message. Both drain via the
     ``take_*`` accessors."""
-    var mgr = LspManager()
-    mgr._on_progress(parse_json(String(
+    var manager = LspManager()
+    manager._on_progress(parse_json(String(
         "{\"token\":\"t\",\"value\":{\"kind\":\"begin\","
         + "\"title\":\"indexing\",\"percentage\":42}}"
     )))
-    assert_true(mgr.has_pending_progress())
-    var note = mgr.take_progress_note()
+    assert_true(manager.has_pending_progress())
+    var note = manager.take_progress_note()
     assert_true(String("indexing") in note)
     assert_true(String("42%") in note)
-    assert_true(not mgr.has_pending_progress())
+    assert_true(not manager.has_pending_progress())
     # ``end`` clears to empty (still flagged so the host hides the note).
-    mgr._on_progress(parse_json(String(
+    manager._on_progress(parse_json(String(
         "{\"token\":\"t\",\"value\":{\"kind\":\"end\"}}"
     )))
-    assert_true(mgr.has_pending_progress())
-    assert_equal(mgr.take_progress_note(), String(""))
-    mgr._on_show_message(parse_json(String(
+    assert_true(manager.has_pending_progress())
+    assert_equal(manager.take_progress_note(), String(""))
+    manager._on_show_message(parse_json(String(
         "{\"type\":3,\"message\":\"server started\"}"
     )))
-    assert_true(mgr.has_pending_server_message())
-    assert_true(String("server started") in mgr.take_server_message())
+    assert_true(manager.has_pending_server_message())
+    assert_true(String("server started") in manager.take_server_message())
 
 
 def test_lsp_server_supports_reads_capabilities() raises:
@@ -834,10 +834,10 @@ def test_lsp_server_supports_reads_capabilities() raises:
     registration-options object, counts as supported; absent or false does
     not. ``server_supports_prepare_rename`` reads the nested
     ``renameProvider.prepareProvider`` flag."""
-    var mgr = LspManager()
+    var manager = LspManager()
     # No capabilities yet → everything reports unsupported.
-    assert_true(not mgr.server_supports(String("implementationProvider")))
-    assert_true(not mgr.server_supports_prepare_rename())
+    assert_true(not manager.server_supports(String("implementationProvider")))
+    assert_true(not manager.server_supports_prepare_rename())
     var caps = parse_json(String(
         "{"
         + "\"implementationProvider\":true,"
@@ -846,16 +846,16 @@ def test_lsp_server_supports_reads_capabilities() raises:
         + "\"renameProvider\":{\"prepareProvider\":true}"
         + "}"
     ))
-    mgr._capabilities = Optional[JsonValue](caps^)
-    assert_true(mgr.server_supports(String("implementationProvider")))
-    assert_true(mgr.server_supports(String("typeDefinitionProvider")))
-    assert_true(not mgr.server_supports(String("declarationProvider")))
-    assert_true(not mgr.server_supports(String("hoverProvider")))
-    assert_true(mgr.server_supports_prepare_rename())
+    manager._capabilities = Optional[JsonValue](caps^)
+    assert_true(manager.server_supports(String("implementationProvider")))
+    assert_true(manager.server_supports(String("typeDefinitionProvider")))
+    assert_true(not manager.server_supports(String("declarationProvider")))
+    assert_true(not manager.server_supports(String("hoverProvider")))
+    assert_true(manager.server_supports_prepare_rename())
     # Plain renameProvider:true means rename works but prepare does not.
     var caps2 = parse_json(String("{\"renameProvider\":true}"))
-    mgr._capabilities = Optional[JsonValue](caps2^)
-    assert_true(not mgr.server_supports_prepare_rename())
+    manager._capabilities = Optional[JsonValue](caps2^)
+    assert_true(not manager.server_supports_prepare_rename())
 
 
 def test_lsp_dynamic_capability_registration() raises:
@@ -863,28 +863,28 @@ def test_lsp_dynamic_capability_registration() raises:
     ``server_supports`` reports dynamically-registered providers (the way
     rust-analyzer enables most of its features); ``unregisterCapability``
     flips them back off."""
-    var mgr = LspManager()
-    assert_true(not mgr.server_supports(String("foldingRangeProvider")))
+    var manager = LspManager()
+    assert_true(not manager.server_supports(String("foldingRangeProvider")))
     # Register with an options object → stored verbatim, reports supported.
-    mgr._apply_capability_registration(
+    manager._apply_capability_registration(
         String("textDocument/foldingRange"), json_object(),
     )
-    assert_true(mgr.server_supports(String("foldingRangeProvider")))
+    assert_true(manager.server_supports(String("foldingRangeProvider")))
     # Register a notification-only method (no provider field): no
     # capability key, but it flips the watched-files interest flag so the
     # host's on-save hook starts pushing didChangeWatchedFiles.
-    assert_true(not mgr._watches_files)
-    mgr._apply_capability_registration(
+    assert_true(not manager._watches_files)
+    manager._apply_capability_registration(
         String("workspace/didChangeWatchedFiles"), json_object(),
     )
-    assert_true(mgr._watches_files)
-    mgr._remove_capability_registration(
+    assert_true(manager._watches_files)
+    manager._remove_capability_registration(
         String("workspace/didChangeWatchedFiles"),
     )
-    assert_true(not mgr._watches_files)
+    assert_true(not manager._watches_files)
     # Unregister flips the capability back to unsupported.
-    mgr._remove_capability_registration(String("textDocument/foldingRange"))
-    assert_true(not mgr.server_supports(String("foldingRangeProvider")))
+    manager._remove_capability_registration(String("textDocument/foldingRange"))
+    assert_true(not manager.server_supports(String("foldingRangeProvider")))
 
 
 def test_watched_changes_batch_into_one_notification() raises:
@@ -939,29 +939,29 @@ def test_watched_changes_batch_into_one_notification() raises:
         getcwd_path() + String("/tests/fixtures/lsp/utf8_negotiated.json"),
     )
     argv.append(log)
-    var mgr = LspManager()
-    mgr.start_with(String("python"), argv, dir)
-    assert_false(mgr.is_ready())
-    mgr._watches_files = True
-    mgr.notify_watched_changes(paths, types)        # before ready
-    mgr._watches_files = False
+    var manager = LspManager()
+    manager.start_with(String("python"), argv, dir)
+    assert_false(manager.is_ready())
+    manager._watches_files = True
+    manager.notify_watched_changes(paths, types)        # before ready
+    manager._watches_files = False
     var deadline = monotonic_ms() + 5_000
-    while not mgr.is_ready():
-        if mgr.is_failed() or monotonic_ms() > deadline:
-            mgr.shutdown()
-            raise Error(String("mock never ready: ") + mgr.failure_reason)
-        _ = mgr.tick()
+    while not manager.is_ready():
+        if manager.is_failed() or monotonic_ms() > deadline:
+            manager.shutdown()
+            raise Error(String("mock never ready: ") + manager.failure_reason)
+        _ = manager.tick()
         sleep_ms(5)
-    mgr.notify_watched_changes(paths, types)        # no watcher registered
-    mgr.notify_watched_changed(String("/p/a.py"), 2)
-    mgr._watches_files = True
-    mgr.notify_watched_changes(paths, types)
+    manager.notify_watched_changes(paths, types)        # no watcher registered
+    manager.notify_watched_changed(String("/p/a.py"), 2)
+    manager._watches_files = True
+    manager.notify_watched_changes(paths, types)
     var sent = List[JsonValue]()
     while len(sent) == 0:
         if monotonic_ms() > deadline:
-            mgr.shutdown()
+            manager.shutdown()
             raise Error(String("didChangeWatchedFiles never reached the mock"))
-        _ = mgr.tick()
+        _ = manager.tick()
         sleep_ms(5)
         if not stat_file(log).ok:
             continue
@@ -976,7 +976,7 @@ def test_watched_changes_batch_into_one_notification() raises:
                 "workspace/didChangeWatchedFiles"
             ):
                 sent.append(msg^)
-    mgr.shutdown()
+    manager.shutdown()
     assert_equal(len(sent), 1)
     var got = sent[0].object_get(String("params")).value().object_get(
         String("changes"),
@@ -988,14 +988,14 @@ def test_lsp_pull_diagnostics_storage() raises:
     """Pull diagnostics gate on ``diagnosticProvider`` and land in the same
     bucket the push path uses, so the host consumes them identically.
     ``has_pulled`` lets the host fire the initial pull exactly once."""
-    var mgr = LspManager()
-    assert_true(not mgr.supports_pull_diagnostics())
+    var manager = LspManager()
+    assert_true(not manager.supports_pull_diagnostics())
     var caps = parse_json(String(
         "{\"diagnosticProvider\":{\"interFileDependencies\":true}}"
     ))
-    mgr._capabilities = Optional[JsonValue](caps^)
-    assert_true(mgr.supports_pull_diagnostics())
-    assert_true(not mgr.has_pulled(String("/x.py")))
+    manager._capabilities = Optional[JsonValue](caps^)
+    assert_true(manager.supports_pull_diagnostics())
+    assert_true(not manager.has_pulled(String("/x.py")))
     # A pull report's ``items`` parse + store into the shared bucket.
     var items = parse_json(String(
         "[{\"range\":{\"start\":{\"line\":1,\"character\":0},"
@@ -1003,12 +1003,12 @@ def test_lsp_pull_diagnostics_storage() raises:
         + "\"severity\":1,\"message\":\"oops\"}]"
     ))
     var diags = _parse_diagnostics_array(items)
-    mgr._store_diagnostics(String("/x.py"), diags^)
-    assert_true(mgr.has_unconsumed_diagnostics_for(String("/x.py")))
-    var got = mgr.take_diagnostics_for(String("/x.py"))
+    manager._store_diagnostics(String("/x.py"), diags^)
+    assert_true(manager.has_unconsumed_diagnostics_for(String("/x.py")))
+    var got = manager.take_diagnostics_for(String("/x.py"))
     assert_equal(len(got), 1)
     # Consumed flag flips so the host doesn't re-apply every frame.
-    assert_true(not mgr.has_unconsumed_diagnostics_for(String("/x.py")))
+    assert_true(not manager.has_unconsumed_diagnostics_for(String("/x.py")))
 
 
 def test_lsp_pull_diagnostics_multi_inflight() raises:
@@ -1017,129 +1017,129 @@ def test_lsp_pull_diagnostics_multi_inflight() raises:
     Each is tracked by (id, path) so every response matches its own request;
     a single slot would strand all but the last (their "analyzing edits…"
     spinners stuck until the 8 s inflight timeout, diagnostics dropped)."""
-    var mgr = LspManager()
+    var manager = LspManager()
     var caps = parse_json(String("{\"diagnosticProvider\":{}}"))
-    mgr._capabilities = Optional[JsonValue](caps^)
-    mgr.state = _STATE_READY
-    assert_true(mgr.request_pull_diagnostics(String("/a.py")))
-    assert_true(mgr.request_pull_diagnostics(String("/b.py")))
-    assert_true(mgr.request_pull_diagnostics(String("/c.py")))
+    manager._capabilities = Optional[JsonValue](caps^)
+    manager.state = _STATE_READY
+    assert_true(manager.request_pull_diagnostics(String("/a.py")))
+    assert_true(manager.request_pull_diagnostics(String("/b.py")))
+    assert_true(manager.request_pull_diagnostics(String("/c.py")))
     # All three outstanding, with distinct ids (not collapsed to one slot).
-    assert_equal(len(mgr._pull_diags), 3)
-    assert_equal(mgr._pull_diags[0].text, String("/a.py"))
-    assert_equal(mgr._pull_diags[2].text, String("/c.py"))
-    assert_true(mgr._pull_diags[0].key != mgr._pull_diags[2].key)
+    assert_equal(len(manager._pull_diags), 3)
+    assert_equal(manager._pull_diags[0].text, String("/a.py"))
+    assert_equal(manager._pull_diags[2].text, String("/c.py"))
+    assert_true(manager._pull_diags[0].key != manager._pull_diags[2].key)
     # Re-pulling an already-inflight path supersedes the old entry rather
     # than duplicating it (edit-driven pull replaces the initial one).
-    assert_true(mgr.request_pull_diagnostics(String("/a.py")))
-    assert_equal(len(mgr._pull_diags), 3)
+    assert_true(manager.request_pull_diagnostics(String("/a.py")))
+    assert_equal(len(manager._pull_diags), 3)
     # /a.py moved to the tail with a fresh id; /b.py and /c.py stay.
-    assert_equal(mgr._pull_diags[2].text, String("/a.py"))
+    assert_equal(manager._pull_diags[2].text, String("/a.py"))
 
 
 def test_lsp_closing_a_buffer_rearms_its_initial_pull() raises:
     """A reopen sends a fresh didOpen, maybe of text changed on disk while
     closed, so it gets a fresh initial pull rather than showing the old
     report until its first edit."""
-    var mgr = LspManager()
+    var manager = LspManager()
     var caps = parse_json(String("{\"diagnosticProvider\":{}}"))
-    mgr._capabilities = Optional[JsonValue](caps^)
-    mgr.state = _STATE_READY
-    mgr.notify_opened(String("/a.py"), String("x = 1\n"))
-    assert_true(mgr.request_pull_diagnostics(String("/a.py")))
-    assert_true(mgr.request_pull_diagnostics(String("/b.py")))
-    assert_true(mgr.has_pulled(String("/a.py")))
-    mgr.notify_closed(String("/a.py"))
-    assert_true(not mgr.has_pulled(String("/a.py")))
-    assert_true(mgr.has_pulled(String("/b.py")))
+    manager._capabilities = Optional[JsonValue](caps^)
+    manager.state = _STATE_READY
+    manager.notify_opened(String("/a.py"), String("x = 1\n"))
+    assert_true(manager.request_pull_diagnostics(String("/a.py")))
+    assert_true(manager.request_pull_diagnostics(String("/b.py")))
+    assert_true(manager.has_pulled(String("/a.py")))
+    manager.notify_closed(String("/a.py"))
+    assert_true(not manager.has_pulled(String("/a.py")))
+    assert_true(manager.has_pulled(String("/b.py")))
 
 
 def test_lsp_diagnostic_buckets_go_with_their_documents() raises:
     """Buckets don't outlive what they're for: closing a buffer drops its
     consumed bucket and its in-flight pulls; an unconsumed one stays for a
     reopen; an empty publish for a file that isn't open stores nothing."""
-    var mgr = LspManager()
+    var manager = LspManager()
     var caps = parse_json(String("{\"diagnosticProvider\":{}}"))
-    mgr._capabilities = Optional[JsonValue](caps^)
-    mgr.state = _STATE_READY
+    manager._capabilities = Optional[JsonValue](caps^)
+    manager.state = _STATE_READY
     var items = parse_json(String(
         "[{\"range\":{\"start\":{\"line\":0,\"character\":0},"
         + "\"end\":{\"line\":0,\"character\":1}},\"message\":\"m\"}]"
     ))
-    mgr.notify_opened(String("/a.py"), String("x = 1\n"))
-    mgr.notify_opened(String("/b.py"), String("y = 1\n"))
-    mgr._store_diagnostics(String("/a.py"), _parse_diagnostics_array(items))
-    mgr._store_diagnostics(String("/b.py"), _parse_diagnostics_array(items))
-    assert_equal(len(mgr.take_diagnostics_for(String("/a.py"))), 1)
-    assert_true(mgr.request_pull_diagnostics(String("/a.py")))
-    assert_equal(len(mgr._diagnostic_buckets), 2)
-    mgr.notify_closed(String("/a.py"))
-    mgr.notify_closed(String("/b.py"))
+    manager.notify_opened(String("/a.py"), String("x = 1\n"))
+    manager.notify_opened(String("/b.py"), String("y = 1\n"))
+    manager._store_diagnostics(String("/a.py"), _parse_diagnostics_array(items))
+    manager._store_diagnostics(String("/b.py"), _parse_diagnostics_array(items))
+    assert_equal(len(manager.take_diagnostics_for(String("/a.py"))), 1)
+    assert_true(manager.request_pull_diagnostics(String("/a.py")))
+    assert_equal(len(manager._diagnostic_buckets), 2)
+    manager.notify_closed(String("/a.py"))
+    manager.notify_closed(String("/b.py"))
     # /a.py was consumed: gone, with its pull. /b.py wasn't: kept.
-    assert_equal(len(mgr._diagnostic_buckets), 1)
-    assert_equal(mgr._diagnostic_buckets[0].path, String("/b.py"))
-    assert_equal(len(mgr._pull_diags), 0)
+    assert_equal(len(manager._diagnostic_buckets), 1)
+    assert_equal(manager._diagnostic_buckets[0].path, String("/b.py"))
+    assert_equal(len(manager._pull_diags), 0)
     # An all-clear for a closed file deletes its bucket; for one never
     # open it parks nothing.
-    mgr._store_diagnostics(String("/b.py"), List[Diagnostic]())
-    mgr._store_diagnostics(String("/c.py"), List[Diagnostic]())
-    assert_equal(len(mgr._diagnostic_buckets), 0)
+    manager._store_diagnostics(String("/b.py"), List[Diagnostic]())
+    manager._store_diagnostics(String("/c.py"), List[Diagnostic]())
+    assert_equal(len(manager._diagnostic_buckets), 0)
     # An all-clear for an open file is kept: it clears its squiggles.
-    mgr.notify_opened(String("/d.py"), String("z = 1\n"))
-    mgr._store_diagnostics(String("/d.py"), List[Diagnostic]())
-    assert_true(mgr.has_unconsumed_diagnostics_for(String("/d.py")))
+    manager.notify_opened(String("/d.py"), String("z = 1\n"))
+    manager._store_diagnostics(String("/d.py"), List[Diagnostic]())
+    assert_true(manager.has_unconsumed_diagnostics_for(String("/d.py")))
 
 
 def test_lsp_server_supports_will_save() raises:
     """The willSave / willSaveWaitUntil capability readers consult the
     object form of textDocumentSync; the int form (or absent) is off."""
-    var mgr = LspManager()
-    assert_true(not mgr.server_supports_will_save())
-    assert_true(not mgr.server_supports_will_save_wait_until())
+    var manager = LspManager()
+    assert_true(not manager.server_supports_will_save())
+    assert_true(not manager.server_supports_will_save_wait_until())
     var caps = parse_json(String(
         "{\"textDocumentSync\":{\"willSave\":true,"
         + "\"willSaveWaitUntil\":true}}"
     ))
-    mgr._capabilities = Optional[JsonValue](caps^)
-    assert_true(mgr.server_supports_will_save())
-    assert_true(mgr.server_supports_will_save_wait_until())
+    manager._capabilities = Optional[JsonValue](caps^)
+    assert_true(manager.server_supports_will_save())
+    assert_true(manager.server_supports_will_save_wait_until())
     # Plain int sync kind → neither flag.
     var caps2 = parse_json(String("{\"textDocumentSync\":2}"))
-    mgr._capabilities = Optional[JsonValue](caps2^)
-    assert_true(not mgr.server_supports_will_save())
-    assert_true(not mgr.server_supports_will_save_wait_until())
+    manager._capabilities = Optional[JsonValue](caps2^)
+    assert_true(not manager.server_supports_will_save())
+    assert_true(not manager.server_supports_will_save_wait_until())
 
 
 def test_lsp_log_message_capture() raises:
     """The window/logMessage handler lands lines in the rolling log
     capture, prefixed by severity (E/W/I/L), one per message."""
-    var mgr = LspManager()
-    assert_equal(len(mgr.captured_log().as_bytes()), 0)
-    mgr._on_log_message(parse_json(String("{\"type\":1,\"message\":\"boom\"}")))
-    mgr._on_log_message(parse_json(String("{\"type\":3,\"message\":\"fyi\"}")))
-    assert_equal(mgr.captured_log(), String("[E] boom\n[I] fyi\n"))
+    var manager = LspManager()
+    assert_equal(len(manager.captured_log().as_bytes()), 0)
+    manager._on_log_message(parse_json(String("{\"type\":1,\"message\":\"boom\"}")))
+    manager._on_log_message(parse_json(String("{\"type\":3,\"message\":\"fyi\"}")))
+    assert_equal(manager.captured_log(), String("[E] boom\n[I] fyi\n"))
 
 
-def _server_request(mut mgr: LspManager, json: String) raises:
-    """Hand ``mgr`` a server→client request as the transport would."""
-    mgr._reply_muted = True                 # no process to answer to
-    mgr._handle_server_request(classify_message(parse_json(json)))
+def _server_request(mut manager: LspManager, json: String) raises:
+    """Hand ``manager`` a server→client request as the transport would."""
+    manager._reply_muted = True                 # no process to answer to
+    manager._handle_server_request(classify_message(parse_json(json)))
 
 
 def test_lsp_message_request_is_parked_for_the_host() raises:
     """A ``window/showMessageRequest`` with actions is parked (message +
     action titles) for the host's modal; one without actions is just a
     message."""
-    var mgr = LspManager()
-    assert_false(mgr.has_message_request())
-    _server_request(mgr, String(
+    var manager = LspManager()
+    assert_false(manager.has_message_request())
+    _server_request(manager, String(
         "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"window/showMessageRequest\","
         "\"params\":{\"type\":3,\"message\":\"Reload window?\","
         "\"actions\":[{\"title\":\"Reload\"},{\"title\":\"Later\"}]}}"
     ))
-    assert_true(mgr.has_message_request())
-    assert_equal(mgr.message_request_text(), String("Reload window?"))
-    var acts = mgr.message_request_actions()
+    assert_true(manager.has_message_request())
+    assert_equal(manager.message_request_text(), String("Reload window?"))
+    var acts = manager.message_request_actions()
     assert_equal(len(acts), 2)
     assert_equal(acts[0], String("Reload"))
     assert_equal(acts[1], String("Later"))
@@ -1154,34 +1154,34 @@ def test_lsp_message_request_is_parked_for_the_host() raises:
 def test_lsp_show_document_is_parked_for_the_host() raises:
     """A ``window/showDocument`` is parked for the host: a file:// uri
     becomes a path and the selection's start line comes along."""
-    var mgr = LspManager()
-    assert_false(mgr.has_show_document())
-    _server_request(mgr, String(
+    var manager = LspManager()
+    assert_false(manager.has_show_document())
+    _server_request(manager, String(
         "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"window/showDocument\","
         "\"params\":{\"uri\":\"file:///tmp/x.py\",\"selection\":"
         "{\"start\":{\"line\":4,\"character\":0},"
         "\"end\":{\"line\":4,\"character\":0}}}}"
     ))
-    assert_true(mgr.has_show_document())
-    assert_equal(mgr.show_document_path(), String("/tmp/x.py"))
-    assert_equal(mgr.show_document_line(), 4)
-    assert_false(mgr.show_document_external())
-    mgr.clear_show_document()
-    assert_false(mgr.has_show_document())
+    assert_true(manager.has_show_document())
+    assert_equal(manager.show_document_path(), String("/tmp/x.py"))
+    assert_equal(manager.show_document_line(), 4)
+    assert_false(manager.show_document_external())
+    manager.clear_show_document()
+    assert_false(manager.has_show_document())
 
 
 def test_lsp_server_wants_did_create() raises:
     """The didCreateFiles gate reads workspace.fileOperations.didCreate."""
-    var mgr = LspManager()
-    assert_true(not mgr.server_wants_did_create())
+    var manager = LspManager()
+    assert_true(not manager.server_wants_did_create())
     var caps = parse_json(String(
         "{\"workspace\":{\"fileOperations\":{\"didCreate\":{\"filters\":[]}}}}"
     ))
-    mgr._capabilities = Optional[JsonValue](caps^)
-    assert_true(mgr.server_wants_did_create())
+    manager._capabilities = Optional[JsonValue](caps^)
+    assert_true(manager.server_wants_did_create())
     var caps2 = parse_json(String("{\"workspace\":{\"fileOperations\":{}}}"))
-    mgr._capabilities = Optional[JsonValue](caps2^)
-    assert_true(not mgr.server_wants_did_create())
+    manager._capabilities = Optional[JsonValue](caps2^)
+    assert_true(not manager.server_wants_did_create())
 
 
 def test_lsp_codelens_resolve_collects_unresolved() raises:
@@ -1206,15 +1206,15 @@ def test_lsp_codelens_resolve_collects_unresolved() raises:
 def test_lsp_on_type_trigger_chars() raises:
     """The trigger-char reader concatenates firstTriggerCharacter +
     moreTriggerCharacter from documentOnTypeFormattingProvider."""
-    var mgr = LspManager()
-    assert_equal(mgr.on_type_trigger_chars(), String(""))
+    var manager = LspManager()
+    assert_equal(manager.on_type_trigger_chars(), String(""))
     var caps = parse_json(String(
         "{\"documentOnTypeFormattingProvider\":{"
         + "\"firstTriggerCharacter\":\"}\","
         + "\"moreTriggerCharacter\":[\";\",\"\\n\"]}}"
     ))
-    mgr._capabilities = Optional[JsonValue](caps^)
-    assert_equal(mgr.on_type_trigger_chars(), String("};\n"))
+    manager._capabilities = Optional[JsonValue](caps^)
+    assert_equal(manager.on_type_trigger_chars(), String("};\n"))
 
 
 def test_lsp_color_unit_text() raises:

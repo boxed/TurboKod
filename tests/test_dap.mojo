@@ -627,48 +627,48 @@ def test_dap_launch_arguments_for_delve() raises:
 def test_dap_manager_breakpoint_toggle() raises:
     """Local breakpoint state mutates correctly even with no adapter
     spawned. Toggle semantics: add → remove → add."""
-    var mgr = DapManager()
-    assert_false(mgr.has_breakpoint(String("/tmp/x.py"), 5))
-    mgr.toggle_breakpoint(String("/tmp/x.py"), 5)
-    assert_true(mgr.has_breakpoint(String("/tmp/x.py"), 5))
-    mgr.toggle_breakpoint(String("/tmp/x.py"), 12)
-    assert_true(mgr.has_breakpoint(String("/tmp/x.py"), 12))
-    var lines = mgr.breakpoints_for(String("/tmp/x.py"))
+    var manager = DapManager()
+    assert_false(manager.has_breakpoint(String("/tmp/x.py"), 5))
+    manager.toggle_breakpoint(String("/tmp/x.py"), 5)
+    assert_true(manager.has_breakpoint(String("/tmp/x.py"), 5))
+    manager.toggle_breakpoint(String("/tmp/x.py"), 12)
+    assert_true(manager.has_breakpoint(String("/tmp/x.py"), 12))
+    var lines = manager.breakpoints_for(String("/tmp/x.py"))
     assert_equal(len(lines), 2)
-    mgr.toggle_breakpoint(String("/tmp/x.py"), 5)
-    assert_false(mgr.has_breakpoint(String("/tmp/x.py"), 5))
-    assert_true(mgr.has_breakpoint(String("/tmp/x.py"), 12))
+    manager.toggle_breakpoint(String("/tmp/x.py"), 5)
+    assert_false(manager.has_breakpoint(String("/tmp/x.py"), 5))
+    assert_true(manager.has_breakpoint(String("/tmp/x.py"), 12))
 
 
 def test_dap_manager_breakpoint_enabled_default_and_toggle() raises:
     """New breakpoints default to enabled. ``set_breakpoint_enabled``
     flips the flag; the BP stays in the list (so the gutter still
     shows it) but is omitted from ``setBreakpoints`` payloads."""
-    var mgr = DapManager()
-    mgr.toggle_breakpoint(String("/tmp/x.py"), 7)
-    assert_true(mgr.breakpoint_enabled(String("/tmp/x.py"), 7))
-    mgr.set_breakpoint_enabled(String("/tmp/x.py"), 7, False)
-    assert_false(mgr.breakpoint_enabled(String("/tmp/x.py"), 7))
+    var manager = DapManager()
+    manager.toggle_breakpoint(String("/tmp/x.py"), 7)
+    assert_true(manager.breakpoint_enabled(String("/tmp/x.py"), 7))
+    manager.set_breakpoint_enabled(String("/tmp/x.py"), 7, False)
+    assert_false(manager.breakpoint_enabled(String("/tmp/x.py"), 7))
     # Disabled BP stays in the list — the gutter still draws it gray.
-    assert_true(mgr.has_breakpoint(String("/tmp/x.py"), 7))
-    mgr.set_breakpoint_enabled(String("/tmp/x.py"), 7, True)
-    assert_true(mgr.breakpoint_enabled(String("/tmp/x.py"), 7))
+    assert_true(manager.has_breakpoint(String("/tmp/x.py"), 7))
+    manager.set_breakpoint_enabled(String("/tmp/x.py"), 7, True)
+    assert_true(manager.breakpoint_enabled(String("/tmp/x.py"), 7))
 
 
 def test_dap_manager_fill_breakpoints_info() raises:
     """``fill_breakpoints_info`` returns parallel lines / enabled /
     conditional lists for one path. The editor uses these to color
     the gutter dot per-row."""
-    var mgr = DapManager()
-    mgr.toggle_breakpoint(String("/tmp/a.py"), 1)
-    mgr.toggle_breakpoint(String("/tmp/a.py"), 2)
-    mgr.set_breakpoint_condition(String("/tmp/a.py"), 2, String("i > 0"))
-    mgr.toggle_breakpoint(String("/tmp/a.py"), 3)
-    mgr.set_breakpoint_enabled(String("/tmp/a.py"), 3, False)
+    var manager = DapManager()
+    manager.toggle_breakpoint(String("/tmp/a.py"), 1)
+    manager.toggle_breakpoint(String("/tmp/a.py"), 2)
+    manager.set_breakpoint_condition(String("/tmp/a.py"), 2, String("i > 0"))
+    manager.toggle_breakpoint(String("/tmp/a.py"), 3)
+    manager.set_breakpoint_enabled(String("/tmp/a.py"), 3, False)
     var lines = List[Int]()
     var enabled = List[Bool]()
     var conditional = List[Bool]()
-    mgr.fill_breakpoints_info(String("/tmp/a.py"), lines, enabled, conditional)
+    manager.fill_breakpoints_info(String("/tmp/a.py"), lines, enabled, conditional)
     assert_equal(len(lines), 3)
     assert_equal(lines[0], 1)
     assert_true(enabled[0])
@@ -691,40 +691,40 @@ def test_dap_manager_breakpoint_wait_for_arms_on_trigger() raises:
     subprocess both send ``_set_breakpoints_args``, so a waiting BP
     held back here is held back in both (the subprocess used to get it
     live)."""
-    var mgr = DapManager()
+    var manager = DapManager()
     var path = String("/tmp/x.py")
-    mgr.toggle_breakpoint(path, 5)
-    mgr.toggle_breakpoint(path, 12)
+    manager.toggle_breakpoint(path, 5)
+    manager.toggle_breakpoint(path, 12)
     # Default: no dependency, both stored as empty, both on the wire.
-    assert_equal(mgr.breakpoint_wait_for(path, 5), String(""))
-    assert_equal(mgr.breakpoint_at(0).wait_for, String(""))
-    var built = mgr._set_breakpoints_args(path)
+    assert_equal(manager.breakpoint_wait_for(path, 5), String(""))
+    assert_equal(manager.breakpoint_at(0).wait_for, String(""))
+    var built = manager._set_breakpoints_args(path)
     assert_equal(len(built[1]), 2)
     # Make BP at line 12 wait for the BP at line 5 (1-based on the wire).
-    mgr.set_breakpoint_wait_for(path, 12, String("/tmp/x.py:6"))
-    assert_equal(mgr.breakpoint_wait_for(path, 12), String("/tmp/x.py:6"))
-    built = mgr._set_breakpoints_args(path)
+    manager.set_breakpoint_wait_for(path, 12, String("/tmp/x.py:6"))
+    assert_equal(manager.breakpoint_wait_for(path, 12), String("/tmp/x.py:6"))
+    built = manager._set_breakpoints_args(path)
     assert_equal(len(built[1]), 1)
     assert_equal(built[1][0], 5)
     # Hitting an unrelated location doesn't arm it.
-    mgr.arm_dependents(String("/tmp/y.py"), 5)
-    built = mgr._set_breakpoints_args(path)
+    manager.arm_dependents(String("/tmp/y.py"), 5)
+    built = manager._set_breakpoints_args(path)
     assert_equal(len(built[1]), 1)
     assert_equal(built[1][0], 5)
     # Hitting the matching location resolves the dependency.
-    mgr.arm_dependents(path, 5)
-    built = mgr._set_breakpoints_args(path)
+    manager.arm_dependents(path, 5)
+    built = manager._set_breakpoints_args(path)
     assert_equal(len(built[1]), 2)
     assert_equal(built[1][0], 5)
     assert_equal(built[1][1], 12)
     # A new wait-for disarms it again ...
-    mgr.set_breakpoint_wait_for(path, 12, String("/tmp/x.py:7"))
-    built = mgr._set_breakpoints_args(path)
+    manager.set_breakpoint_wait_for(path, 12, String("/tmp/x.py:7"))
+    built = manager._set_breakpoints_args(path)
     assert_equal(len(built[1]), 1)
     # ... and clearing it returns the BP to "always armed".
-    mgr.set_breakpoint_wait_for(path, 12, String(""))
-    assert_equal(mgr.breakpoint_wait_for(path, 12), String(""))
-    built = mgr._set_breakpoints_args(path)
+    manager.set_breakpoint_wait_for(path, 12, String(""))
+    assert_equal(manager.breakpoint_wait_for(path, 12), String(""))
+    built = manager._set_breakpoints_args(path)
     assert_equal(len(built[1]), 2)
 
 
@@ -734,7 +734,7 @@ def test_dap_manager_captures_condition_exception_from_output() raises:
     short error summary (last non-empty traceback line). The full text
     is *not* swallowed — it still flows through ``take_outputs`` so
     the user sees the full traceback in the debug pane."""
-    var mgr = DapManager()
+    var manager = DapManager()
     var text = String(
         "pydevd: Error while evaluating expression in conditional"
         " breakpoint: x.attr\n"
@@ -742,10 +742,10 @@ def test_dap_manager_captures_condition_exception_from_output() raises:
         '  File "<string>", line 1, in <module>\n'
         "NameError: name 'x' is not defined\n"
     )
-    var matched = mgr._maybe_capture_condition_exception(text)
+    var matched = manager._maybe_capture_condition_exception(text)
     assert_true(matched)
-    assert_true(mgr.has_condition_exception())
-    var ce = mgr.take_condition_exception()
+    assert_true(manager.has_condition_exception())
+    var ce = manager.take_condition_exception()
     assert_true(Bool(ce))
     assert_equal(ce.value().condition, String("x.attr"))
     assert_equal(
@@ -753,8 +753,8 @@ def test_dap_manager_captures_condition_exception_from_output() raises:
         String("NameError: name 'x' is not defined"),
     )
     # Drained — second take returns nothing.
-    assert_false(mgr.has_condition_exception())
-    assert_false(Bool(mgr.take_condition_exception()))
+    assert_false(manager.has_condition_exception())
+    assert_false(Bool(manager.take_condition_exception()))
 
 
 def test_dap_subprocess_poll_failure_closes_its_socket() raises:
@@ -780,12 +780,12 @@ def test_dap_subprocess_poll_failure_closes_its_socket() raises:
     append_string_bytes(buffer, frame)
     write_buffer(w, buffer)
     _ = close_fd(w)
-    var mgr = DapManager()
-    mgr._subprocess.client = DapClient(LspProcess.from_socket(r))
-    mgr._subprocess.state = _STATE_INITIALIZING
-    mgr._tick_subprocess()
-    assert_equal(mgr._subprocess.state, _STATE_FAILED)
-    assert_equal(Int(mgr._subprocess.client.process.stdout_fd), -1)
+    var manager = DapManager()
+    manager._subprocess.client = DapClient(LspProcess.from_socket(r))
+    manager._subprocess.state = _STATE_INITIALIZING
+    manager._tick_subprocess()
+    assert_equal(manager._subprocess.state, _STATE_FAILED)
+    assert_equal(Int(manager._subprocess.client.process.stdout_fd), -1)
     # Closing an already-closed fd fails (EBADF) — direct proof the
     # descriptor went back to the kernel rather than just being forgotten.
     assert_true(Int(close_fd(r)) != 0)
@@ -795,21 +795,21 @@ def test_dap_manager_condition_exception_ignores_unrelated_output() raises:
     """Plain stdout / stderr lines must not trip the condition-exception
     parser; otherwise random app output containing the word ``error``
     would pop the dialog."""
-    var mgr = DapManager()
-    assert_false(mgr._maybe_capture_condition_exception(
+    var manager = DapManager()
+    assert_false(manager._maybe_capture_condition_exception(
         String("hello world\n"),
     ))
-    assert_false(mgr._maybe_capture_condition_exception(
+    assert_false(manager._maybe_capture_condition_exception(
         String("Error while evaluating something else\n"),
     ))
     # Note: prefix must be exact, including the leading "pydevd: ".
-    assert_false(mgr._maybe_capture_condition_exception(
+    assert_false(manager._maybe_capture_condition_exception(
         String(
             "Error while evaluating expression in conditional"
             " breakpoint: foo\n",
         ),
     ))
-    assert_false(mgr.has_condition_exception())
+    assert_false(manager.has_condition_exception())
 
 
 def test_pytest_python_files_multiline_toml_array() raises:
@@ -1974,25 +1974,25 @@ def test_dap_reset_for_restart_keeps_the_breakpoints() raises:
     """A restart drops the session, not what the user set up: the
     breakpoints (and their gutter state) are still there for the next
     run, while the manager is otherwise back to not started."""
-    var mgr = DapManager()
-    mgr.toggle_breakpoint(String("/tmp/a.py"), 3)
-    mgr.toggle_breakpoint(String("/tmp/b.py"), 7)
-    mgr.failure_reason = String("stale")
-    mgr.reset_for_restart()
-    assert_equal(mgr.breakpoint_count(), 2)
-    assert_equal(mgr.breakpoint_at(0).path, String("/tmp/a.py"))
-    assert_equal(mgr.breakpoint_at(1).line, 7)
-    assert_true(mgr.breakpoint_at(0).enabled)
+    var manager = DapManager()
+    manager.toggle_breakpoint(String("/tmp/a.py"), 3)
+    manager.toggle_breakpoint(String("/tmp/b.py"), 7)
+    manager.failure_reason = String("stale")
+    manager.reset_for_restart()
+    assert_equal(manager.breakpoint_count(), 2)
+    assert_equal(manager.breakpoint_at(0).path, String("/tmp/a.py"))
+    assert_equal(manager.breakpoint_at(1).line, 7)
+    assert_true(manager.breakpoint_at(0).enabled)
     var lines = List[Int]()
     var enabled = List[Bool]()
     var conditional = List[Bool]()
-    mgr.fill_breakpoints_info(String("/tmp/b.py"), lines, enabled, conditional)
+    manager.fill_breakpoints_info(String("/tmp/b.py"), lines, enabled, conditional)
     assert_equal(len(lines), 1)
-    assert_equal(mgr.failure_reason, String(""))
-    assert_false(mgr.is_active())
+    assert_equal(manager.failure_reason, String(""))
+    assert_false(manager.is_active())
     # A second reset is as good as the first.
-    mgr.reset_for_restart()
-    assert_equal(mgr.breakpoint_count(), 2)
+    manager.reset_for_restart()
+    assert_equal(manager.breakpoint_count(), 2)
 
 
 def test_dap_reset_for_restart_closes_the_previous_sessions_fds() raises:
@@ -2017,10 +2017,10 @@ def test_dap_reset_for_restart_closes_the_previous_sessions_fds() raises:
     var pair = pipe_pair()
     var read_fd = pair[0]
     var write_fd = pair[1]
-    var mgr = DapManager()
-    mgr.client = DapClient(LspProcess.from_socket(read_fd))
-    mgr.state = _STATE_FAILED
-    mgr.reset_for_restart()
+    var manager = DapManager()
+    manager.client = DapClient(LspProcess.from_socket(read_fd))
+    manager.state = _STATE_FAILED
+    manager.reset_for_restart()
     assert_equal(Int(close_fd(read_fd)), -1)
 
     # The subprocess-attach socket is the second half: ``pid == -1``
