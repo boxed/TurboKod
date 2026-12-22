@@ -58,6 +58,57 @@ final class KeyBarTests: XCTestCase {
         XCTAssertEqual(sent(), Array("git ".utf8))
     }
 
+    /// A tap at the cursor offers Paste and leaves the keyboard up; one
+    /// away from it hides and shows the keyboard.
+    func testATapAtTheCursorOffersPaste() async throws {
+        let (c, sent) = canvas()
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIViewController()
+        window.rootViewController?.view.addSubview(c)
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        func wait(_ what: String, _ done: () -> Bool) async throws {
+            for _ in 0..<40 where !done() { try await Task.sleep(for: .milliseconds(100)) }
+            XCTAssertTrue(done(), what)
+        }
+        c.feed(Array("one\r\ntwo\r\n$ ".utf8))
+        _ = sent()
+        UIPasteboard.general.string = "echo hi\nls"
+        let cursor = CGPoint(x: c.cursorRect.midX + 12, y: c.cursorRect.midY + 12)
+        let away = CGPoint(x: 300, y: 250)
+
+        c.tap(at: cursor)
+        XCTAssertTrue(c.isFirstResponder, "the keyboard comes up")
+        try await wait("the menu opens") { c.menuShown }
+        c.tap(at: cursor)
+        XCTAssertTrue(c.isFirstResponder, "and stays up")
+        XCTAssertFalse(c.menuShown, "a tap with the menu open closes it")
+        try await Task.sleep(for: .seconds(1))
+        c.tap(at: cursor)
+        try await wait("the menu opens again") { c.menuShown }
+        let shot = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        try save(shot, "paste-menu")
+
+        XCTAssertTrue(c.canPerformAction(#selector(UIResponderStandardEditActions.paste(_:)), withSender: nil))
+        XCTAssertFalse(c.canPerformAction(#selector(UIResponderStandardEditActions.copy(_:)), withSender: nil))
+        c.paste(nil)
+        XCTAssertEqual(sent(), Array("echo hi\rls".utf8))
+        c.feed(Array("\u{1B}[?2004h".utf8))
+        c.paste(nil)
+        XCTAssertEqual(sent(), Array("\u{1B}[200~echo hi\rls\u{1B}[201~".utf8))
+
+        _ = c.resignFirstResponder()
+        try await Task.sleep(for: .seconds(1))
+        c.tap(at: away)
+        XCTAssertTrue(c.isFirstResponder)
+        c.tap(at: away)
+        XCTAssertFalse(c.isFirstResponder)
+        XCTAssertFalse(c.menuShown)
+    }
+
     func testRenderTheBar() throws {
         let (c, _) = canvas()
         Snippets.save("test", ["git status", "make", "pytest -x"])
@@ -72,9 +123,13 @@ final class KeyBarTests: XCTestCase {
             ctx.fill(bar.bounds)
             bar.drawHierarchy(in: bar.bounds, afterScreenUpdates: true)
         }
+        try save(image, "keybar")
+    }
+
+    private func save(_ image: UIImage, _ name: String) throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tk-e2e")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let url = dir.appendingPathComponent("keybar.png")
+        let url = dir.appendingPathComponent(name + ".png")
         try image.pngData()!.write(to: url)
         print("SNAPSHOT \(url.path)")
     }

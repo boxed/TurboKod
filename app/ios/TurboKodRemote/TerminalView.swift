@@ -43,7 +43,7 @@ extension UIColor {
 }
 
 /// Draws a `Vt` and turns touches and keys into what the program reads.
-final class TerminalCanvas: UIView, UIKeyInput {
+final class TerminalCanvas: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     let vt = Vt(cols: 80, rows: 24)
     var palette = TermPalette.fallback { didSet { setNeedsDisplay() } }
     /// Bytes for the program.
@@ -73,7 +73,9 @@ final class TerminalCanvas: UIView, UIKeyInput {
         contentMode = .redraw
         let saved = UserDefaults.standard.double(forKey: Self.faceKey)
         setFace(CellFace(points: saved > 0 ? saved : CellFace.defaultPoints))
-        addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
+        addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped(_:))))
+        addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(longPressed(_:))))
+        addInteraction(editMenu)
         let pan = UIPanGestureRecognizer(target: self, action: #selector(panned(_:)))
         pan.maximumNumberOfTouches = 1
         addGestureRecognizer(pan)
@@ -186,7 +188,8 @@ final class TerminalCanvas: UIView, UIKeyInput {
         if run { send(vt.encode(key: Vt.Key.enter.rawValue, mods: [])) }
     }
 
-    func paste(_ text: String) {
+    func pasteText(_ text: String) {
+        if vt.viewOffset != 0 { vt.scrollToBottom(); setNeedsDisplay() }
         var bytes = Array(text.replacingOccurrences(of: "\r\n", with: "\r")
             .replacingOccurrences(of: "\n", with: "\r").utf8)
         if vt.bracketedPaste {
@@ -224,8 +227,93 @@ final class TerminalCanvas: UIView, UIKeyInput {
         if !unhandled.isEmpty { super.pressesBegan(unhandled, with: event) }
     }
 
-    @objc private func tapped() {
-        if isFirstResponder { _ = resignFirstResponder() } else { _ = becomeFirstResponder() }
+    @objc private func tapped(_ g: UITapGestureRecognizer) { tap(at: g.location(in: self)) }
+
+    /// A tap at the cursor is about the text there: it offers Paste, with
+    /// the keyboard up. One anywhere else shows or hides the keyboard.
+    func tap(at point: CGPoint) {
+        // A tap with the menu open only closes it (iOS may have already).
+        if menuShown { closeMenu(); return }
+        if Date().timeIntervalSince(menuClosed) < 0.5 { return }
+        if isNearCursor(point) {
+            showMenu(at: nil)
+        } else if isFirstResponder {
+            _ = resignFirstResponder()
+        } else {
+            _ = becomeFirstResponder()
+        }
+    }
+
+    @objc private func longPressed(_ g: UILongPressGestureRecognizer) {
+        if g.state == .began { showMenu(at: g.location(in: self)) }
+    }
+
+    // MARK: the Paste menu
+
+    private lazy var editMenu = UIEditMenuInteraction(delegate: self)
+    private(set) var menuShown = false
+    private var menuClosed = Date.distantPast
+    /// Where the menu points; nil is at the cursor.
+    private var menuPoint: CGPoint?
+    /// How far from the cursor a tap still means it: a fingertip.
+    private static let cursorReach: CGFloat = 32
+
+    /// The cursor's cell. A program that draws its own cursor (Claude) still
+    /// leaves the hidden one there.
+    var cursorRect: CGRect {
+        CGRect(x: CGFloat(vt.cursor.x) * cell.width, y: CGFloat(vt.cursor.y) * cell.height,
+               width: cell.width, height: cell.height)
+    }
+
+    private func isNearCursor(_ point: CGPoint) -> Bool {
+        vt.viewOffset == 0 && cursorRect.insetBy(dx: -Self.cursorReach, dy: -Self.cursorReach).contains(point)
+    }
+
+    private func showMenu(at point: CGPoint?) {
+        let keyboardUp = isFirstResponder
+        guard keyboardUp || becomeFirstResponder() else { return }
+        // A keyboard on its way up moves the cursor: wait for it.
+        DispatchQueue.main.asyncAfter(deadline: .now() + (keyboardUp ? 0 : 0.4)) { [weak self] in
+            guard let self, isFirstResponder else { return }
+            menuPoint = point
+            editMenu.presentEditMenu(with: UIEditMenuConfiguration(
+                identifier: nil, sourcePoint: point ?? CGPoint(x: cursorRect.midX, y: cursorRect.midY)))
+        }
+    }
+
+    private func closeMenu() {
+        menuShown = false
+        editMenu.dismissMenu()
+    }
+
+    override func resignFirstResponder() -> Bool {
+        closeMenu()
+        return super.resignFirstResponder()
+    }
+
+    func editMenuInteraction(_ interaction: UIEditMenuInteraction,
+                             targetRectFor configuration: UIEditMenuConfiguration) -> CGRect {
+        menuPoint.map { CGRect(origin: $0, size: .zero) } ?? cursorRect
+    }
+
+    func editMenuInteraction(_ interaction: UIEditMenuInteraction, willPresentMenuFor configuration: UIEditMenuConfiguration,
+                             animator: any UIEditMenuInteractionAnimating) {
+        menuShown = true
+    }
+
+    func editMenuInteraction(_ interaction: UIEditMenuInteraction, willDismissMenuFor configuration: UIEditMenuConfiguration,
+                             animator: any UIEditMenuInteractionAnimating) {
+        menuShown = false
+        menuClosed = Date()
+    }
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        action == #selector(paste(_:)) && UIPasteboard.general.hasStrings
+    }
+
+    /// Paste in the menu, or Cmd+V on a hardware keyboard.
+    override func paste(_ sender: Any?) {
+        if let text = UIPasteboard.general.string { pasteText(text) }
     }
 
     /// A vertical drag scrolls: the program's own wheel when it tracks the
@@ -350,7 +438,7 @@ enum Snippets {
 }
 
 /// Over the keyboard: the keys it lacks, sticky Ctrl and Alt, a drag strip
-/// for the arrows, and a row of commands sent often.
+/// for the arrows, and a row of Paste and commands sent often.
 final class KeyBar: UIInputView {
     private weak var canvas: TerminalCanvas?
     private var ctrlButton: UIButton!
@@ -408,9 +496,6 @@ final class KeyBar: UIInputView {
         for s in ["|", "~", "/", "-", "`"] {
             _ = button(s) { [weak self] in self?.canvas?.insertText(s) }
         }
-        _ = button("paste") { [weak self] in
-            if let s = UIPasteboard.general.string { self?.canvas?.paste(s) }
-        }
         _ = button("⌄") { [weak self] in _ = self?.canvas?.resignFirstResponder() }
         canvas.onLatch = { [weak self] in self?.showLatches() }
         showLatches()
@@ -458,6 +543,15 @@ final class KeyBar: UIInputView {
 
     private func buildSnippets() {
         for v in snippetRow.arrangedSubviews { v.removeFromSuperview() }
+        // First, so it's on screen however narrow the phone.
+        var paste = UIButton.Configuration.gray()
+        paste.image = UIImage(systemName: "doc.on.clipboard", withConfiguration: UIImage.SymbolConfiguration(scale: .small))
+        paste.title = "paste"
+        paste.imagePadding = 4
+        paste.contentInsets = NSDirectionalEdgeInsets(top: 3, leading: 10, bottom: 3, trailing: 10)
+        snippetRow.addArrangedSubview(UIButton(configuration: paste, primaryAction: UIAction { [weak self] _ in
+            self?.canvas?.paste(nil)
+        }))
         let list = Snippets.load(snippetKey)
         for (snippetIndex, text) in list.enumerated() {
             var cfg = UIButton.Configuration.bordered()
