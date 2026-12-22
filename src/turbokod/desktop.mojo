@@ -14711,11 +14711,11 @@ struct Desktop(Movable):
             return registry_at(self.task_registry)[].find(root)
         return self._own_tasks.find(root)
 
-    def _tasks_publish(mut self, var s: TaskSummary):
+    def _tasks_publish(mut self, var summary: TaskSummary):
         if self.task_registry != 0:
-            registry_at(self.task_registry)[].publish(s^)
+            registry_at(self.task_registry)[].publish(summary^)
         else:
-            self._own_tasks.publish(s^)
+            self._own_tasks.publish(summary^)
 
     def _tasks_forget(mut self):
         if self.task_registry != 0:

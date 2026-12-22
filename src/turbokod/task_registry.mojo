@@ -173,14 +173,14 @@ struct TaskRegistry(Movable):
         self._next_owner += 1
         return id
 
-    def publish(mut self, var s: TaskSummary):
-        """Record ``s``, replacing what its owner published before (the
+    def publish(mut self, var summary: TaskSummary):
+        """Record ``summary``, replacing what its owner published before (the
         owner may have switched projects)."""
         for summary_index in range(len(self.summaries)):
-            if self.summaries[summary_index].owner == s.owner:
-                self.summaries[summary_index] = s^
+            if self.summaries[summary_index].owner == summary.owner:
+                self.summaries[summary_index] = summary^
                 return
-        self.summaries.append(s^)
+        self.summaries.append(summary^)
 
     def forget(mut self, owner: Int):
         """The Desktop ``owner`` has closed, or is leaving this registry

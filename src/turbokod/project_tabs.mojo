@@ -38,24 +38,24 @@ struct ProjectTab(Copyable, Movable):
     var _seq: Int
 
 
-def summary_tab_key(s: TaskSummary) -> String:
+def summary_tab_key(summary: TaskSummary) -> String:
     """The tab a Desktop's summary belongs to."""
-    if len(s.group.as_bytes()) > 0:
-        return s.group
-    if len(s.root.as_bytes()) > 0:
-        return s.root
-    return NO_PROJECT_PREFIX + String(s.owner)
+    if len(summary.group.as_bytes()) > 0:
+        return summary.group
+    if len(summary.root.as_bytes()) > 0:
+        return summary.root
+    return NO_PROJECT_PREFIX + String(summary.owner)
 
 
-def _show_path(s: TaskSummary) -> String:
-    if len(s.root.as_bytes()) > 0:
-        return s.root
-    return NO_PROJECT_PREFIX + String(s.owner)
+def _show_path(summary: TaskSummary) -> String:
+    if len(summary.root.as_bytes()) > 0:
+        return summary.root
+    return NO_PROJECT_PREFIX + String(summary.owner)
 
 
-def _wants_user(s: TaskSummary) -> Bool:
-    return s.unseen > 0 or s.claude == TaskClaude.blocked \
-        or s.claude == TaskClaude.failed
+def _wants_user(summary: TaskSummary) -> Bool:
+    return summary.unseen > 0 or summary.claude == TaskClaude.blocked \
+        or summary.claude == TaskClaude.failed
 
 
 def _parent_name(path: String) -> String:
