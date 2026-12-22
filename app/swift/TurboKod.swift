@@ -16369,13 +16369,13 @@ final class PlatinumDialog: NSObject, DeclarativeSurface, NSTextFieldDelegate {
         if let f = fields.first { win.makeFirstResponder(f) } else { win.makeFirstResponder(nil) }
     }
 
-    private static func focusables(_ n: PNode) -> [NSView] {
-        if n.isHidden { return [] }
-        if let t = n as? PText, t.enabled { return [t.field] }
-        if n is PList { return [n] }
-        if let t = n as? PTextArea, t.enabled { return [t.text] }
-        if let l = n as? PListView, !l.code { return [l.list] }
-        return n.kids.flatMap { focusables($0) }
+    private static func focusables(_ node: PNode) -> [NSView] {
+        if node.isHidden { return [] }
+        if let t = node as? PText, t.enabled { return [t.field] }
+        if node is PList { return [node] }
+        if let t = node as? PTextArea, t.enabled { return [t.text] }
+        if let l = node as? PListView, !l.code { return [l.list] }
+        return node.kids.flatMap { focusables($0) }
     }
 
     // MARK: tree
@@ -16464,9 +16464,9 @@ final class PlatinumDialog: NSObject, DeclarativeSurface, NSTextFieldDelegate {
     }
 
     private func buttons() -> [PButton] {
-        func walk(_ n: PNode) -> [PButton] {
-            if n.isHidden { return [] }
-            return (n as? PButton).map { [$0] } ?? n.kids.flatMap(walk)
+        func walk(_ node: PNode) -> [PButton] {
+            if node.isHidden { return [] }
+            return (node as? PButton).map { [$0] } ?? node.kids.flatMap(walk)
         }
         return root.map(walk) ?? []
     }
@@ -16546,9 +16546,9 @@ final class PlatinumDialog: NSObject, DeclarativeSurface, NSTextFieldDelegate {
     }
 
     /// The list a search field drives: the first that isn't a code view.
-    private static func navList(_ n: PNode) -> PListView? {
-        if let l = n as? PListView, !l.code { return l }
-        for k in n.kids { if let l = navList(k) { return l } }
+    private static func navList(_ node: PNode) -> PListView? {
+        if let l = node as? PListView, !l.code { return l }
+        for k in node.kids { if let l = navList(k) { return l } }
         return nil
     }
 }
