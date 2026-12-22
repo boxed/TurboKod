@@ -5349,8 +5349,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         return NSRect(x: nums[0], y: nums[1], width: nums[2], height: nums[3])
     }
 
-    private func jsonFromRect(_ r: NSRect) -> [Int] {
-        [Int(r.origin.x), Int(r.origin.y), Int(r.size.width), Int(r.size.height)]
+    private func jsonFromRect(_ rect: NSRect) -> [Int] {
+        [Int(rect.origin.x), Int(rect.origin.y), Int(rect.size.width), Int(rect.size.height)]
     }
 
     func loadProjectGeometry(_ project: String) -> ProjectGeometry {
@@ -7148,8 +7148,8 @@ final class TabStripView: NSView {
     }
 
     private func closeRect(_ i: Int) -> NSRect {
-        let r = tabRect(i)
-        return NSRect(x: r.minX + 5, y: r.midY - Self.closeSize / 2,
+        let rect = tabRect(i)
+        return NSRect(x: rect.minX + 5, y: rect.midY - Self.closeSize / 2,
                       width: Self.closeSize, height: Self.closeSize)
     }
 
@@ -7171,10 +7171,10 @@ final class TabStripView: NSView {
         layoutTabs()
         NSGraphicsContext.current?.cgContext.translateBy(x: -scroll.x, y: 0)
         for tabIndex in tabs.indices {
-            let r = tabRect(tabIndex)
+            let rect = tabRect(tabIndex)
             let selected = tabIndex == focused
             if selected {
-                let path = NSBezierPath(roundedRect: r, xRadius: 6, yRadius: 6)
+                let path = NSBezierPath(roundedRect: rect, xRadius: 6, yRadius: 6)
                 NSGraphicsContext.saveGraphicsState()
                 let shadow = NSShadow()
                 shadow.shadowColor = NSColor.black.withAlphaComponent(0.3)
@@ -7190,12 +7190,12 @@ final class TabStripView: NSView {
             } else {
                 if tabIndex == hover {
                     NSColor.labelColor.withAlphaComponent(0.08).setFill()
-                    NSBezierPath(roundedRect: r, xRadius: 6, yRadius: 6).fill()
+                    NSBezierPath(roundedRect: rect, xRadius: 6, yRadius: 6).fill()
                 }
                 // Hairline divider, skipped next to the selected tab.
                 if tabIndex + 1 < tabs.count && tabIndex + 1 != focused && tabIndex + 1 != hover && tabIndex != hover {
                     NSColor.separatorColor.setFill()
-                    NSRect(x: r.maxX - 0.5, y: r.minY + 6, width: 1, height: r.height - 12).fill()
+                    NSRect(x: rect.maxX - 0.5, y: rect.minY + 6, width: 1, height: rect.height - 12).fill()
                 }
             }
             let font = Self.font(selected: selected)
@@ -7205,7 +7205,7 @@ final class TabStripView: NSView {
             ]
             let left = Self.pad + Self.closeSlot - 4
             let textH = font.ascender - font.descender + font.leading
-            (tabs[tabIndex].title as NSString).draw(at: NSPoint(x: r.minX + left, y: r.midY - textH / 2),
+            (tabs[tabIndex].title as NSString).draw(at: NSPoint(x: rect.minX + left, y: rect.midY - textH / 2),
                                     withAttributes: attrs)
             drawCloseOrDot(tabIndex, selected: selected)
         }
@@ -7383,14 +7383,14 @@ func captureWindowPNG(_ win: NSWindow, to path: String) {
           let srep = sv.bitmapImageRepForCachingDisplay(in: sv.bounds) {
         sv.cacheDisplay(in: sv.bounds, to: srep)
         let sz = sv.bounds.size
-        let r = NSRect(x: midX - sz.width / 2, y: top - sz.height,
+        let rect = NSRect(x: midX - sz.width / 2, y: top - sz.height,
                        width: sz.width, height: sz.height)
         NSColor.black.withAlphaComponent(0.25).setFill()
-        NSBezierPath(rect: r.insetBy(dx: -1, dy: -1)).fill()
-        srep.draw(in: r)
+        NSBezierPath(rect: rect.insetBy(dx: -1, dy: -1)).fill()
+        srep.draw(in: rect)
         parent = sheet
-        midX = r.midX
-        top = r.maxY
+        midX = rect.midX
+        top = rect.maxY
     }
     // Child windows (the Mac OS 9 look's dialogs and alerts) where they sit
     // over the window, and theirs over them.
@@ -7691,42 +7691,42 @@ final class LookCard: NSView {
         d.draw(in: NSRect(x: shot.minX, y: shot.maxY + 34, width: shot.width, height: 40))
     }
 
-    private func fill(_ c: NSColor, _ r: NSRect, radius: CGFloat = 0) {
+    private func fill(_ c: NSColor, _ rect: NSRect, radius: CGFloat = 0) {
         c.setFill()
-        radius > 0 ? NSBezierPath(roundedRect: r, xRadius: radius, yRadius: radius).fill() : r.fill()
+        radius > 0 ? NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill() : rect.fill()
     }
 
-    private func codeLines(_ r: NSRect, colors: [NSColor], step: CGFloat, height: CGFloat) {
+    private func codeLines(_ rect: NSRect, colors: [NSColor], step: CGFloat, height: CGFloat) {
         let widths: [CGFloat] = [0.55, 0.7, 0.4, 0.8, 0.3, 0.65, 0.5, 0.75, 0.45, 0.6]
-        var y = r.minY + 8
+        var y = rect.minY + 8
         var lineIndex = 0
-        while y + height < r.maxY - 4 {
+        while y + height < rect.maxY - 4 {
             let indent: CGFloat = (lineIndex % 4 == 1 || lineIndex % 4 == 2) ? 14 : 0
             fill(colors[lineIndex % colors.count],
-                 NSRect(x: r.minX + 10 + indent, y: y, width: (r.width - 30) * widths[lineIndex % widths.count], height: height),
+                 NSRect(x: rect.minX + 10 + indent, y: y, width: (rect.width - 30) * widths[lineIndex % widths.count], height: height),
                  radius: height / 2)
             y += step
             lineIndex += 1
         }
     }
 
-    private func drawModern(_ r: NSRect) {
-        fill(NSColor(white: 0.93, alpha: 1), r)
+    private func drawModern(_ rect: NSRect) {
+        fill(NSColor(white: 0.93, alpha: 1), rect)
         // Title bar + traffic lights, tab strip, editor, sheet.
         for (lightIndex, c) in [NSColor.systemRed, .systemYellow, .systemGreen].enumerated() {
-            fill(c, NSRect(x: r.minX + 8 + CGFloat(lightIndex) * 11, y: r.minY + 7, width: 7, height: 7), radius: 3.5)
+            fill(c, NSRect(x: rect.minX + 8 + CGFloat(lightIndex) * 11, y: rect.minY + 7, width: 7, height: 7), radius: 3.5)
         }
-        let tabs = NSRect(x: r.minX, y: r.minY + 20, width: r.width, height: 16)
+        let tabs = NSRect(x: rect.minX, y: rect.minY + 20, width: rect.width, height: 16)
         for tabIndex in 0..<3 {
             let tr = NSRect(x: tabs.minX + 6 + CGFloat(tabIndex) * 54, y: tabs.minY + 2, width: 50, height: 12)
             fill(tabIndex == 0 ? .white : NSColor(white: 0.87, alpha: 1), tr, radius: 3)
         }
-        let editor = NSRect(x: r.minX, y: tabs.maxY, width: r.width, height: r.maxY - tabs.maxY)
+        let editor = NSRect(x: rect.minX, y: tabs.maxY, width: rect.width, height: rect.maxY - tabs.maxY)
         fill(.white, editor)
         codeLines(editor, colors: [.systemPurple.withAlphaComponent(0.6), .systemBlue.withAlphaComponent(0.5),
                                    .systemGreen.withAlphaComponent(0.55), NSColor(white: 0.75, alpha: 1)],
                   step: 11, height: 5)
-        let sheet = NSRect(x: r.midX - r.width * 0.3, y: tabs.maxY, width: r.width * 0.6, height: r.height * 0.42)
+        let sheet = NSRect(x: rect.midX - rect.width * 0.3, y: tabs.maxY, width: rect.width * 0.6, height: rect.height * 0.42)
         NSShadow().set()
         let sh = NSShadow()
         sh.shadowBlurRadius = 8
@@ -7743,12 +7743,12 @@ final class LookCard: NSView {
         }
     }
 
-    private func drawPlatinum(_ r: NSRect) {
+    private func drawPlatinum(_ rect: NSRect) {
         let P = Platinum.self
-        P.fill(r, NSColor(srgbRed: 0.40, green: 0.40, blue: 0.60, alpha: 1))   // the desktop
+        P.fill(rect, NSColor(srgbRed: 0.40, green: 0.40, blue: 0.60, alpha: 1))   // the desktop
         // The window: frame, pinstriped title bar with its boxes, tabs, a
         // white editor and its scroll bar.
-        let win = NSRect(x: r.minX + 8, y: r.minY + 8, width: r.width - 16, height: r.height - 12)
+        let win = NSRect(x: rect.minX + 8, y: rect.minY + 8, width: rect.width - 16, height: rect.height - 12)
         P.fill(win, P.face)
         P.outline(win, .black)
         P.bevel(win.insetBy(dx: 1, dy: 1), P.light, P.shadow)
@@ -7793,7 +7793,7 @@ final class LookCard: NSView {
         P.fill(NSRect(x: sb.minX, y: sb.minY + 22, width: 10, height: 10), P.lavender)
         P.outline(NSRect(x: sb.minX, y: sb.minY + 22, width: 10, height: 10), .black)
         // A movable modal dialog with its default button.
-        let dialog = NSRect(x: r.midX - r.width * 0.28, y: r.midY - 10, width: r.width * 0.56, height: 50)
+        let dialog = NSRect(x: rect.midX - rect.width * 0.28, y: rect.midY - 10, width: rect.width * 0.56, height: 50)
         P.fill(dialog, P.face)
         P.outline(dialog, .black)
         P.bevel(dialog.insetBy(dx: 1, dy: 1), P.light, P.shadow)
@@ -7809,18 +7809,18 @@ final class LookCard: NSView {
         P.bevel(ok.insetBy(dx: 1, dy: 1), P.light, P.shadow)
     }
 
-    private func drawRetro(_ r: NSRect) {
+    private func drawRetro(_ rect: NSRect) {
         let blue = NSColor(srgbRed: 0, green: 0, blue: 0.67, alpha: 1)
         let gray = NSColor(srgbRed: 0.67, green: 0.67, blue: 0.67, alpha: 1)
         let cyan = NSColor(srgbRed: 0.33, green: 1, blue: 1, alpha: 1)
         let yellow = NSColor(srgbRed: 1, green: 1, blue: 0.33, alpha: 1)
-        fill(blue, r)
-        fill(gray, NSRect(x: r.minX, y: r.minY, width: r.width, height: 12))
+        fill(blue, rect)
+        fill(gray, NSRect(x: rect.minX, y: rect.minY, width: rect.width, height: 12))
         for menuIndex in 0..<5 {
-            fill(.black, NSRect(x: r.minX + 10 + CGFloat(menuIndex) * 34, y: r.minY + 4, width: 22, height: 4))
+            fill(.black, NSRect(x: rect.minX + 10 + CGFloat(menuIndex) * 34, y: rect.minY + 4, width: 22, height: 4))
         }
         // Editor window: double-line frame, code in VGA colors.
-        let win = NSRect(x: r.minX + 6, y: r.minY + 18, width: r.width - 12, height: r.height - 36)
+        let win = NSRect(x: rect.minX + 6, y: rect.minY + 18, width: rect.width - 12, height: rect.height - 36)
         NSColor.white.setStroke()
         for inset in [CGFloat(0), 3] {
             let p = NSBezierPath(rect: win.insetBy(dx: inset + 0.5, dy: inset + 0.5))
@@ -7829,7 +7829,7 @@ final class LookCard: NSView {
         }
         codeLines(win.insetBy(dx: 6, dy: 6), colors: [yellow, cyan, .white, cyan], step: 11, height: 4)
         // A gray dialog with its black drop shadow.
-        let dialog = NSRect(x: r.midX - r.width * 0.28, y: r.midY - 18, width: r.width * 0.56, height: 46)
+        let dialog = NSRect(x: rect.midX - rect.width * 0.28, y: rect.midY - 18, width: rect.width * 0.56, height: 46)
         fill(.black, dialog.offsetBy(dx: 6, dy: 5))
         fill(gray, dialog)
         NSColor.white.setStroke()
@@ -7837,8 +7837,8 @@ final class LookCard: NSView {
         fill(.black, NSRect(x: dialog.minX + 12, y: dialog.minY + 12, width: dialog.width * 0.6, height: 4))
         fill(NSColor(srgbRed: 0, green: 0.67, blue: 0, alpha: 1),
              NSRect(x: dialog.midX - 20, y: dialog.maxY - 17, width: 40, height: 9))
-        fill(.black, NSRect(x: r.minX, y: r.maxY - 10, width: r.width, height: 10))
-        fill(gray, NSRect(x: r.minX, y: r.maxY - 10, width: r.width, height: 10))
+        fill(.black, NSRect(x: rect.minX, y: rect.maxY - 10, width: rect.width, height: 10))
+        fill(gray, NSRect(x: rect.minX, y: rect.maxY - 10, width: rect.width, height: 10))
     }
 }
 
@@ -10509,8 +10509,8 @@ final class GitTestsLayer: NSView {
             let w = (v as? PButton)?.fit().width ?? (v as? NSButton)?.fittingSize.width ?? 80
             let h: CGFloat = platinum ? 20 : 24
             x -= w
-            let r = NSRect(x: x, y: m + (Self.titleH - h) / 2, width: w, height: h)
-            if let pb = v as? PButton { pb.place(r) } else { v.frame = r }
+            let rect = NSRect(x: x, y: m + (Self.titleH - h) / 2, width: w, height: h)
+            if let pb = v as? PButton { pb.place(rect) } else { v.frame = rect }
             x -= 8
         }
         let top = m + Self.titleH + 8
@@ -10527,13 +10527,13 @@ final class GitTestsLayer: NSView {
     override func draw(_ dirtyRect: NSRect) {
         (platinum ? Platinum.face : NSColor.windowBackgroundColor).setFill()
         bounds.fill()
-        let r = NSRect(x: Self.margin, y: Self.margin, width: bounds.width * 0.6, height: Self.titleH)
+        let rect = NSRect(x: Self.margin, y: Self.margin, width: bounds.width * 0.6, height: Self.titleH)
         if platinum {
-            Platinum.text(title, in: r)
+            Platinum.text(title, in: rect)
         } else {
             let a: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 13, weight: .semibold),
                                                     .foregroundColor: NSColor.labelColor]
-            (title as NSString).draw(at: NSPoint(x: r.minX, y: r.minY + 4), withAttributes: a)
+            (title as NSString).draw(at: NSPoint(x: rect.minX, y: rect.minY + 4), withAttributes: a)
         }
     }
 
@@ -11316,16 +11316,16 @@ extension Platinum {
         }
         let b = min(box, sb.height / 2)
         for isDown in [false, true] {
-            let r = NSRect(x: inner.minX, y: isDown ? sb.maxY - b + 1 : sb.minY + 1,
+            let rect = NSRect(x: inner.minX, y: isDown ? sb.maxY - b + 1 : sb.minY + 1,
                            width: inner.width, height: b - 2)
-            fill(r, face)
-            bevel(r, light, sbShadow)
+            fill(rect, face)
+            bevel(rect, light, sbShadow)
             // The arrow: 2, 4, 6 points wide (as wide as fits).
             let steps = min(3, Int(inner.width) / 2)
-            let mid = r.midY - CGFloat(steps) / 2
+            let mid = rect.midY - CGFloat(steps) / 2
             for arrowRow in 0..<steps {
                 let width = CGFloat(isDown ? 2 * (steps - arrowRow) : 2 + 2 * arrowRow)
-                fill(NSRect(x: (r.midX - width / 2).rounded(.down), y: (mid + CGFloat(arrowRow)).rounded(.down),
+                fill(NSRect(x: (rect.midX - width / 2).rounded(.down), y: (mid + CGFloat(arrowRow)).rounded(.down),
                             width: width, height: 1), .black)
             }
         }
@@ -11333,11 +11333,11 @@ extension Platinum {
         guard trackBottom > trackTop else { return }
         func sunken(_ y0: CGFloat, _ y1: CGFloat) {
             guard y1 > y0 else { return }
-            let r = NSRect(x: inner.minX, y: y0, width: inner.width, height: y1 - y0)
-            fill(r, sbTrack)
-            fill(NSRect(x: r.minX, y: y0, width: 1, height: r.height), sbTrackDark)
-            fill(NSRect(x: r.maxX - 1, y: y0, width: 1, height: r.height), sbTrackLight)
-            fill(NSRect(x: r.minX, y: y0, width: r.width, height: 1), sbTrackDark)
+            let rect = NSRect(x: inner.minX, y: y0, width: inner.width, height: y1 - y0)
+            fill(rect, sbTrack)
+            fill(NSRect(x: rect.minX, y: y0, width: 1, height: rect.height), sbTrackDark)
+            fill(NSRect(x: rect.maxX - 1, y: y0, width: 1, height: rect.height), sbTrackLight)
+            fill(NSRect(x: rect.minX, y: y0, width: rect.width, height: 1), sbTrackDark)
         }
         let t0 = max(trackTop, sb.minY + knob.0), t1 = min(trackBottom, sb.minY + knob.1)
         guard t1 - t0 >= 3 else { sunken(trackTop, trackBottom); return }
@@ -13172,7 +13172,7 @@ enum Platinum {
     // A ``UIFlag`` the host adds: the alert's right-aligned button row.
     static let RIGHT = 1 << 30
 
-    static func fill(_ r: NSRect, _ c: NSColor) { c.setFill(); NSBezierPath.fill(r) }
+    static func fill(_ rect: NSRect, _ c: NSColor) { c.setFill(); NSBezierPath.fill(rect) }
 
     /// Whether `v`'s window is the active one. As on Mac OS 9, an inactive
     /// window's frame goes flat and its controls draw dimmed.
@@ -13202,46 +13202,46 @@ enum Platinum {
 
     /// A one-point bevel just inside `r`: `tl` along the top and left, `br`
     /// along the bottom and right (views are flipped: minY is the top).
-    static func bevel(_ r: NSRect, _ tl: NSColor, _ br: NSColor) {
-        fill(NSRect(x: r.minX, y: r.minY, width: r.width - 1, height: 1), tl)
-        fill(NSRect(x: r.minX, y: r.minY, width: 1, height: r.height - 1), tl)
-        fill(NSRect(x: r.minX + 1, y: r.maxY - 1, width: r.width - 1, height: 1), br)
-        fill(NSRect(x: r.maxX - 1, y: r.minY + 1, width: 1, height: r.height - 1), br)
+    static func bevel(_ rect: NSRect, _ tl: NSColor, _ br: NSColor) {
+        fill(NSRect(x: rect.minX, y: rect.minY, width: rect.width - 1, height: 1), tl)
+        fill(NSRect(x: rect.minX, y: rect.minY, width: 1, height: rect.height - 1), tl)
+        fill(NSRect(x: rect.minX + 1, y: rect.maxY - 1, width: rect.width - 1, height: 1), br)
+        fill(NSRect(x: rect.maxX - 1, y: rect.minY + 1, width: 1, height: rect.height - 1), br)
     }
 
     /// A closed one-point frame just inside `r`. Not `bevel(r, c, c)`: a
     /// bevel leaves its top-right and bottom-left corner points to whatever
     /// is beneath (where its light and dark edges meet), which shows as a
     /// bright notch in a dark frame — a list well's corners.
-    static func outline(_ r: NSRect, _ c: NSColor) {
-        fill(NSRect(x: r.minX, y: r.minY, width: r.width, height: 1), c)
-        fill(NSRect(x: r.minX, y: r.maxY - 1, width: r.width, height: 1), c)
-        fill(NSRect(x: r.minX, y: r.minY, width: 1, height: r.height), c)
-        fill(NSRect(x: r.maxX - 1, y: r.minY, width: 1, height: r.height), c)
+    static func outline(_ rect: NSRect, _ c: NSColor) {
+        fill(NSRect(x: rect.minX, y: rect.minY, width: rect.width, height: 1), c)
+        fill(NSRect(x: rect.minX, y: rect.maxY - 1, width: rect.width, height: 1), c)
+        fill(NSRect(x: rect.minX, y: rect.minY, width: 1, height: rect.height), c)
+        fill(NSRect(x: rect.maxX - 1, y: rect.minY, width: 1, height: rect.height), c)
     }
 
     /// A sunken well: the Platinum frame of a text field or a list, a
     /// bevel at `r`'s edge round a black line (HIG 2-25, 2-27).
-    static func well(_ r: NSRect, active: Bool = true) {
-        bevel(r, active ? shadow : face, active ? light : face)
-        outline(r.insetBy(dx: 1, dy: 1), active ? black : disabled)
+    static func well(_ rect: NSRect, active: Bool = true) {
+        bevel(rect, active ? shadow : face, active ? light : face)
+        outline(rect.insetBy(dx: 1, dy: 1), active ? black : disabled)
     }
 
     /// An edit text field's or a list box's frame round its black line
     /// `r`: the sunken bevel outside it, or, while it has the keyboard, the
     /// focus ring — two points of lavender, the outer corners cut (HIG
     /// 3-11). Both reach two points past `r`.
-    static func fieldFrame(_ r: NSRect, focused: Bool, active: Bool) {
+    static func fieldFrame(_ rect: NSRect, focused: Bool, active: Bool) {
         if active && focused {
-            let o = r.insetBy(dx: -2, dy: -2)
+            let o = rect.insetBy(dx: -2, dy: -2)
             fill(NSRect(x: o.minX + 1, y: o.minY, width: o.width - 2, height: 2), focus)
             fill(NSRect(x: o.minX + 1, y: o.maxY - 2, width: o.width - 2, height: 2), focus)
             fill(NSRect(x: o.minX, y: o.minY + 1, width: 2, height: o.height - 2), focus)
             fill(NSRect(x: o.maxX - 2, y: o.minY + 1, width: 2, height: o.height - 2), focus)
         } else if active {
-            bevel(r.insetBy(dx: -1, dy: -1), shadow, light)
+            bevel(rect.insetBy(dx: -1, dy: -1), shadow, light)
         }
-        outline(r, active ? black : disabled)
+        outline(rect, active ? black : disabled)
     }
 
     /// Kerning off: Silom's kerning pairs aren't whole pixels and throw the
@@ -13405,11 +13405,11 @@ enum Platinum {
     }
 
     /// A small raised square (arrow boxes, the close box).
-    static func raisedBox(_ r: NSRect, pressed: Bool = false, active: Bool = true) {
-        fill(r, pressed ? (active ? gray(0x99) : mid) : face)
-        outline(r, active ? black : disabled)
+    static func raisedBox(_ rect: NSRect, pressed: Bool = false, active: Bool = true) {
+        fill(rect, pressed ? (active ? gray(0x99) : mid) : face)
+        outline(rect, active ? black : disabled)
         if !active { return }
-        if pressed { bevel(r.insetBy(dx: 1, dy: 1), dark, mid) } else { bevel(r.insetBy(dx: 1, dy: 1), light, shadow) }
+        if pressed { bevel(rect.insetBy(dx: 1, dy: 1), dark, mid) } else { bevel(rect.insetBy(dx: 1, dy: 1), light, shadow) }
     }
 
     /// An active title bar's pinstripes between `a` and `z`, rows `top`
@@ -13539,8 +13539,8 @@ enum Platinum {
     /// (2-6): a raised face with rounded corners, and at its right a
     /// 22-point box of its own holding the up-and-down arrows. Pressed, the
     /// face darkens and loses its bevels; not `live`, it's a gray outline.
-    static func popUp(_ r: NSRect, pressed: Bool, live: Bool) {
-        let x0 = Int(r.minX), y0 = Int(r.minY), w = Int(r.width), h = Int(r.height)
+    static func popUp(_ rect: NSRect, pressed: Bool, live: Bool) {
+        let x0 = Int(rect.minX), y0 = Int(rect.minY), w = Int(rect.width), h = Int(rect.height)
         guard w > 30, h > 12 else { return }
         let sep = x0 + w - 22
         func px(_ x: Int, _ y: Int, _ v: Int) {
@@ -13553,7 +13553,7 @@ enum Platinum {
             if b >= a { fill(NSRect(x: CGFloat(x), y: CGFloat(a), width: 1, height: CGFloat(b - a + 1)), gray(v)) }
         }
         let xr = x0 + w - 1, yb = y0 + h - 1
-        fill(r.insetBy(dx: 1, dy: 1), gray(pressed ? 0xAA : 0xE3))
+        fill(rect.insetBy(dx: 1, dy: 1), gray(pressed ? 0xAA : 0xE3))
         // The outline, two points cut off each corner.
         let ink = live ? 0x00 : 0x99, soft = live ? 0x22 : 0x99
         hrun(x0 + 3, xr - 3, y0, ink); hrun(x0 + 3, xr - 3, yb, ink)
@@ -13806,7 +13806,7 @@ class PNode: NSView {
     var collapsed: Bool { false }
     var stretchX: Bool { false }
     var stretchY: Bool { false }
-    func place(_ r: NSRect) { frame = r.insetBy(dx: -outset, dy: -outset) }
+    func place(_ rect: NSRect) { frame = rect.insetBy(dx: -outset, dy: -outset) }
 
     /// Adopt the node's current values (the tree's shape is unchanged).
     func apply(_ n: [String: Any]) {
@@ -13917,8 +13917,8 @@ final class PStack: PNode {
         return NSSize(width: fs.map(\.width).reduce(0, +) + g, height: fs.map(\.height).max() ?? 0)
     }
 
-    override func place(_ r: NSRect) {
-        super.place(r)
+    override func place(_ rect: NSRect) {
+        super.place(rect)
         let o = outset
         for k in kids where k.collapsed { k.place(.zero) }
         let kids = shown
@@ -13926,7 +13926,7 @@ final class PStack: PNode {
         let want = fit()
         if vertical {
             // Spare height goes to the spacers, else to the last stretchy kid.
-            var spare = max(0, r.height - want.height)
+            var spare = max(0, rect.height - want.height)
             let spacers = kids.indices.filter { kids[$0] is PSpacer }
             let takers = spacers.isEmpty ? (kids.lastIndex { $0.stretchY }.map { [$0] } ?? []) : spacers
             var y: CGFloat = 0
@@ -13937,13 +13937,13 @@ final class PStack: PNode {
                     h += share
                     spare -= share
                 }
-                let w = k.stretchX ? r.width : min(fs[kidIndex].width, r.width)
+                let w = k.stretchX ? rect.width : min(fs[kidIndex].width, rect.width)
                 k.place(NSRect(x: o, y: o + y, width: w, height: h))
                 y += h + gap
             }
         } else {
             let stretchy = kids.indices.filter { kids[$0].stretchX }
-            let spare = max(0, r.width - want.width)
+            let spare = max(0, rect.width - want.width)
             var x: CGFloat = 0
             if stretchy.isEmpty {
                 if align & UIFlag.CENTER != 0 { x = floor(spare / 2) }
@@ -13952,9 +13952,9 @@ final class PStack: PNode {
             for (kidIndex, k) in kids.enumerated() {
                 var w = fs[kidIndex].width
                 if stretchy.contains(kidIndex) { w += floor(spare / CGFloat(stretchy.count)) }
-                let h = k.stretchY ? r.height : fs[kidIndex].height
+                let h = k.stretchY ? rect.height : fs[kidIndex].height
                 // An alert's icon sits at the top, by its message (HIG 3-5).
-                let y = k is PIcon ? 0 : floor((r.height - h) / 2)
+                let y = k is PIcon ? 0 : floor((rect.height - h) / 2)
                 k.place(NSRect(x: o + x, y: o + y, width: w, height: h))
                 x += w + gap
             }
@@ -14008,8 +14008,8 @@ final class PForm: PNode {
         return NSSize(width: (lw > 0 ? lw + Self.labelGap : 0) + (fs.map(\.width).max() ?? 0), height: h)
     }
 
-    override func place(_ r: NSRect) {
-        super.place(r)
+    override func place(_ rect: NSRect) {
+        super.place(rect)
         let o = outset
         let lw = labelW
         let x0: CGFloat = lw > 0 ? lw + Self.labelGap : 0
@@ -14018,7 +14018,7 @@ final class PForm: PNode {
             y += gapAbove(kidIndex)
             let f = k.fit()
             let h = rowHeight(kidIndex, f)
-            let w = k.stretchX ? r.width - x0 : min(f.width, r.width - x0)
+            let w = k.stretchX ? rect.width - x0 : min(f.width, rect.width - x0)
             k.place(NSRect(x: o + x0, y: o + y + floor((h - f.height) / 2) * (f.height < Self.row ? 1 : 0),
                            width: w, height: f.height))
             y += h
@@ -14245,8 +14245,8 @@ final class PText: PNode {
         return NSSize(width: (chars > 0 ? CGFloat(chars) * 7 + 12 : 240) + browseW, height: 22)
     }
 
-    override func place(_ r: NSRect) {
-        super.place(r)
+    override func place(_ rect: NSRect) {
+        super.place(rect)
         let well = wellRect
         field.frame = NSRect(x: well.minX + 3, y: well.minY + 3, width: well.width - 6, height: well.height - 5)
         if let b = browse {
@@ -14342,8 +14342,8 @@ final class PPreview: PNode {
     }
     override var outset: CGFloat { 1 }
     override func fit() -> NSSize { NSSize(width: 420, height: 150) }
-    override func place(_ r: NSRect) {
-        super.place(r)
+    override func place(_ rect: NSRect) {
+        super.place(rect)
         preview.frame = bounds.insetBy(dx: 2, dy: 2)
     }
     override func apply(_ n: [String: Any]) {
@@ -14364,8 +14364,8 @@ final class PDockPreview: PNode {
     override func built() { addSubview(preview) }
     override var outset: CGFloat { 1 }
     override func fit() -> NSSize { NSSize(width: 200, height: 130) }
-    override func place(_ r: NSRect) {
-        super.place(r)
+    override func place(_ rect: NSRect) {
+        super.place(rect)
         preview.frame = bounds.insetBy(dx: 2, dy: 2)
     }
     override func apply(_ n: [String: Any]) {
@@ -14404,11 +14404,11 @@ final class PTabs: PNode {
         return NSSize(width: w, height: Self.tabH + (fs.map(\.height).max() ?? 0) + Self.pad.top + Self.pad.bottom)
     }
 
-    override func place(_ r: NSRect) {
-        super.place(r)
+    override func place(_ rect: NSRect) {
+        super.place(rect)
         let inner = NSRect(x: Self.pad.left, y: Self.tabH + Self.pad.top,
-                           width: r.width - Self.pad.left - Self.pad.right,
-                           height: r.height - Self.tabH - Self.pad.top - Self.pad.bottom)
+                           width: rect.width - Self.pad.left - Self.pad.right,
+                           height: rect.height - Self.tabH - Self.pad.top - Self.pad.bottom)
         for (kidIndex, k) in kids.enumerated() {
             k.place(inner)
             k.isHidden = kidIndex != selected
@@ -14697,8 +14697,8 @@ final class PListView: PNode {
 
     override var outset: CGFloat { 1 }
 
-    override func place(_ r: NSRect) {
-        super.place(r)
+    override func place(_ rect: NSRect) {
+        super.place(rect)
         list.frame = bounds
         layoutColumns()
         revealMark()
@@ -16107,9 +16107,9 @@ final class PlatinumTabStrip: NSView {
     }
 
     private func closeBox(_ i: Int) -> NSRect {
-        let r = tabRect(i)
+        let rect = tabRect(i)
         // Clear of the tab's slanted side.
-        return NSRect(x: r.minX + 12, y: r.minY + 7, width: 10, height: 10)
+        return NSRect(x: rect.minX + 12, y: rect.minY + 7, width: 10, height: 10)
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -16588,8 +16588,8 @@ final class PTextArea: PNode, NSTextViewDelegate {
 
     override var outset: CGFloat { 1 }
 
-    override func place(_ r: NSRect) {
-        super.place(r)
+    override func place(_ rect: NSRect) {
+        super.place(rect)
         scroll.frame = bounds.insetBy(dx: 5, dy: 4)
         text.frame.size.width = scroll.contentSize.width
         if !enabled { text.scrollToEndOfDocument(nil) }
@@ -17495,22 +17495,22 @@ final class PlatinumMenuView: NSView {
         Platinum.bevel(body.insetBy(dx: 1, dy: 1), Platinum.light, Platinum.shadow)
         let sw = items.map { Platinum.width($0.shortcut) }.max() ?? 0
         for (itemIndex, it) in items.enumerated() {
-            let r = rowRect(itemIndex)
+            let rect = rowRect(itemIndex)
             if it.separator {
-                Platinum.fill(NSRect(x: r.minX + 1, y: floor(r.midY) - 1, width: r.width - 2, height: 1), Platinum.shadow)
-                Platinum.fill(NSRect(x: r.minX + 1, y: floor(r.midY), width: r.width - 2, height: 1), Platinum.light)
+                Platinum.fill(NSRect(x: rect.minX + 1, y: floor(rect.midY) - 1, width: rect.width - 2, height: 1), Platinum.shadow)
+                Platinum.fill(NSRect(x: rect.minX + 1, y: floor(rect.midY), width: rect.width - 2, height: 1), Platinum.light)
                 continue
             }
             let sel = itemIndex == selected
-            if sel { Platinum.fill(r, Platinum.accent) }
+            if sel { Platinum.fill(rect, Platinum.accent) }
             let color: NSColor = !it.enabled ? Platinum.disabled : sel ? .white : .black
             if !it.mark.isEmpty {
-                Platinum.text(it.mark, in: NSRect(x: r.minX + 4, y: r.minY, width: 14, height: r.height), color: color)
+                Platinum.text(it.mark, in: NSRect(x: rect.minX + 4, y: rect.minY, width: 14, height: rect.height), color: color)
             }
-            Platinum.text(it.title, in: NSRect(x: r.minX + 21, y: r.minY, width: r.width - 21, height: r.height),
+            Platinum.text(it.title, in: NSRect(x: rect.minX + 21, y: rect.minY, width: rect.width - 21, height: rect.height),
                           color: color)
             if !it.shortcut.isEmpty {
-                Platinum.text(it.shortcut, in: NSRect(x: r.maxX - 10 - sw, y: r.minY, width: sw + 1, height: r.height),
+                Platinum.text(it.shortcut, in: NSRect(x: rect.maxX - 10 - sw, y: rect.minY, width: sw + 1, height: rect.height),
                               color: color)
             }
         }
