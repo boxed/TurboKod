@@ -227,17 +227,17 @@ def test_server_without_negotiation_gets_utf16_columns_converted() raises:
     # --- inbound: publishDiagnostics ranges arrive in units ---
     manager.notify_opened(path, text)
     _pump(manager)
-    var diags = manager.take_diagnostics_for(path)
-    assert_equal(len(diags), 2)
+    var diagnostics = manager.take_diagnostics_for(path)
+    assert_equal(len(diagnostics), 2)
     # Row 1, after a 3-byte em dash: units [15,21) → bytes [17,23).
-    assert_equal(diags[0].start_row, 1)
-    assert_equal(diags[0].start_col, 17)
-    assert_equal(diags[0].end_col, 23)
+    assert_equal(diagnostics[0].start_row, 1)
+    assert_equal(diagnostics[0].start_col, 17)
+    assert_equal(diagnostics[0].end_col, 23)
     # Row 2, after a 4-byte emoji (a surrogate pair, so 2 units):
     # units [17,21) → bytes [19,23).
-    assert_equal(diags[1].start_row, 2)
-    assert_equal(diags[1].start_col, 19)
-    assert_equal(diags[1].end_col, 23)
+    assert_equal(diagnostics[1].start_row, 2)
+    assert_equal(diagnostics[1].start_col, 19)
+    assert_equal(diagnostics[1].end_col, 23)
 
     # --- outbound: the cursor's byte column must leave as units ---
     assert_true(manager.request_definition(
@@ -271,10 +271,10 @@ def test_server_negotiating_utf8_passes_columns_through() raises:
 
     manager.notify_opened(path, text)
     _pump(manager)
-    var diags = manager.take_diagnostics_for(path)
-    assert_equal(len(diags), 1)
-    assert_equal(diags[0].start_col, 17)
-    assert_equal(diags[0].end_col, 23)
+    var diagnostics = manager.take_diagnostics_for(path)
+    assert_equal(len(diagnostics), 1)
+    assert_equal(diagnostics[0].start_col, 17)
+    assert_equal(diagnostics[0].end_col, 23)
 
     assert_true(manager.request_definition(
         path, 1, 17, String("target"), text,
@@ -590,11 +590,11 @@ def test_adversarial_wrong_types_degrade_without_crashing() raises:
     # because a squiggle in the right place is more useful than silence
     # even when the server forgot to say why (same reasoning as the
     # severity default in ``_parse_diagnostics_array``).
-    var diags = manager.take_diagnostics_for(path)
-    assert_equal(len(diags), 2)
-    assert_equal(diags[0].message, String("the one valid entry"))
-    assert_equal(diags[1].message, String(""))
-    assert_equal(diags[1].end_col, 1)
+    var diagnostics = manager.take_diagnostics_for(path)
+    assert_equal(len(diagnostics), 2)
+    assert_equal(diagnostics[0].message, String("the one valid entry"))
+    assert_equal(diagnostics[1].message, String(""))
+    assert_equal(diagnostics[1].end_col, 1)
 
     # uri as an int, range as a string → no target, and the manager must
     # report "answered, empty" rather than parking a bogus location.
@@ -744,19 +744,19 @@ def test_adversarial_out_of_range_positions_clamp() raises:
     manager.notify_opened(path, text)
     _pump(manager)
 
-    var diags = manager.take_diagnostics_for(path)
-    assert_equal(len(diags), 2)
+    var diagnostics = manager.take_diagnostics_for(path)
+    assert_equal(len(diagnostics), 2)
     # Row 2 is 'emoji = "😀" and tail' — 23 bytes. A past-end offset clamps
     # to the line length, never beyond.
-    assert_equal(diags[0].start_row, 2)
-    assert_equal(diags[0].start_col, 23)
-    assert_equal(diags[0].end_col, 23)
+    assert_equal(diagnostics[0].start_row, 2)
+    assert_equal(diagnostics[0].start_col, 23)
+    assert_equal(diagnostics[0].end_col, 23)
     # A row past EOF keeps its row (the editor clamps rows itself) but its
     # column must not be converted against a line that doesn't exist: it
     # reads as an empty line, so every column clamps to 0.
-    assert_equal(diags[1].start_row, 4242)
-    assert_equal(diags[1].start_col, 0)
-    assert_equal(diags[1].end_col, 0)
+    assert_equal(diagnostics[1].start_row, 4242)
+    assert_equal(diagnostics[1].start_col, 0)
+    assert_equal(diagnostics[1].end_col, 0)
 
     assert_true(manager.request_formatting(path, text))
     _pump(manager)

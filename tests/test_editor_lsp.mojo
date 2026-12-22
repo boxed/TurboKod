@@ -379,17 +379,17 @@ def test_editor_diagnostic_at_cursor_picks_most_severe() raises:
     var editor = Editor(String("def f(x: timedelta) -> None: pass"))
     editor.selections[0].row = 0
     editor.selections[0].col = 10  # inside "timedelta"
-    var diags = List[Diagnostic]()
-    diags.append(Diagnostic(
+    var diagnostics = List[Diagnostic]()
+    diagnostics.append(Diagnostic(
         0, 9, 0, 18, DIAGNOSTIC_SEVERITY_HINT,
         String("unused import"), String("ty"),
     ))
-    diags.append(Diagnostic(
+    diagnostics.append(Diagnostic(
         0, 9, 0, 18, DIAGNOSTIC_SEVERITY_ERROR,
         String("Name `timedelta` used when not defined"),
         String("ty"),
     ))
-    editor.set_diagnostics(diags^)
+    editor.set_diagnostics(diagnostics^)
     var picked = editor.diagnostic_at_cursor()
     assert_true(Bool(picked))
     assert_equal(picked.value().severity, DIAGNOSTIC_SEVERITY_ERROR)
@@ -459,11 +459,11 @@ def test_editor_clear_diagnostics_drops_per_row_index() raises:
     back to git/spell-only kinds — used when an LSP server crashes or
     a buffer is closed."""
     var editor = Editor(String("a\nb"))
-    var diags = List[Diagnostic]()
-    diags.append(Diagnostic(
+    var diagnostics = List[Diagnostic]()
+    diagnostics.append(Diagnostic(
         0, 0, 0, 1, DIAGNOSTIC_SEVERITY_ERROR, String("e"), String("t"),
     ))
-    editor.set_diagnostics(diags^)
+    editor.set_diagnostics(diagnostics^)
     assert_equal(len(editor.diagnostic_lines), 2)
     editor.clear_diagnostics()
     assert_equal(len(editor.diagnostics), 0)
@@ -477,17 +477,17 @@ def test_editor_diagnostics_unchanged_on_inline_edit() raises:
     real invalidation. Avoiding a blink on every keystroke matters
     more than instant column-accuracy here."""
     var editor = Editor(String("aaa\nbbb\nccc\nddd\neee"))
-    var diags = List[Diagnostic]()
-    diags.append(Diagnostic(
+    var diagnostics = List[Diagnostic]()
+    diagnostics.append(Diagnostic(
         0, 0, 0, 3, DIAGNOSTIC_SEVERITY_WARNING, String("w0"), String("t"),
     ))
-    diags.append(Diagnostic(
+    diagnostics.append(Diagnostic(
         2, 0, 2, 3, DIAGNOSTIC_SEVERITY_HINT, String("h2"), String("t"),
     ))
-    diags.append(Diagnostic(
+    diagnostics.append(Diagnostic(
         3, 0, 3, 3, DIAGNOSTIC_SEVERITY_ERROR, String("e3"), String("t"),
     ))
-    editor.set_diagnostics(diags^)
+    editor.set_diagnostics(diagnostics^)
     editor.move_to(2, 1, False)
     _ = editor.handle_key(_key(UInt32(ord("X"))), _VIEW)
     assert_equal(len(editor.diagnostics), 3)
@@ -501,14 +501,14 @@ def test_editor_diagnostics_shifted_on_line_insertion() raises:
     ``start_row >= 2`` shift down by one so they stay attached to
     their original code while the LSP refresh is in flight."""
     var editor = Editor(String("aaa\nbbb\nccc\nddd\neee"))
-    var diags = List[Diagnostic]()
-    diags.append(Diagnostic(
+    var diagnostics = List[Diagnostic]()
+    diagnostics.append(Diagnostic(
         0, 0, 0, 3, DIAGNOSTIC_SEVERITY_WARNING, String("w0"), String("t"),
     ))
-    diags.append(Diagnostic(
+    diagnostics.append(Diagnostic(
         3, 0, 3, 3, DIAGNOSTIC_SEVERITY_ERROR, String("e3"), String("t"),
     ))
-    editor.set_diagnostics(diags^)
+    editor.set_diagnostics(diagnostics^)
     editor.move_to(2, 0, False)
     _ = editor.handle_key(_key(KEY_ENTER), _VIEW)
     assert_equal(len(editor.diagnostics), 2)
@@ -527,17 +527,17 @@ def test_editor_diagnostics_dropped_on_deleted_row_shifted_below() raises:
     join is also dropped (its text changed) — slightly aggressive
     but the LSP refresh repopulates within ~150 ms."""
     var editor = Editor(String("aaa\nbbb\nccc\nddd\neee"))
-    var diags = List[Diagnostic]()
-    diags.append(Diagnostic(
+    var diagnostics = List[Diagnostic]()
+    diagnostics.append(Diagnostic(
         0, 0, 0, 3, DIAGNOSTIC_SEVERITY_WARNING, String("w0"), String("t"),
     ))
-    diags.append(Diagnostic(
+    diagnostics.append(Diagnostic(
         2, 0, 2, 3, DIAGNOSTIC_SEVERITY_ERROR, String("e2"), String("t"),
     ))
-    diags.append(Diagnostic(
+    diagnostics.append(Diagnostic(
         4, 0, 4, 3, DIAGNOSTIC_SEVERITY_HINT, String("h4"), String("t"),
     ))
-    editor.set_diagnostics(diags^)
+    editor.set_diagnostics(diagnostics^)
     # Cursor at start of row 2 → Backspace joins rows 1 and 2.
     # Row 2 (the one being absorbed) and its diagnostic are gone;
     # row 4 hint shifts up to row 3.
@@ -556,11 +556,11 @@ def test_editor_diagnostics_preserved_above_edit() raises:
     haven't changed, and shifting them would put squiggles on
     unrelated code."""
     var editor = Editor(String("aaa\nbbb\nccc"))
-    var diags = List[Diagnostic]()
-    diags.append(Diagnostic(
+    var diagnostics = List[Diagnostic]()
+    diagnostics.append(Diagnostic(
         0, 0, 0, 3, DIAGNOSTIC_SEVERITY_ERROR, String("e0"), String("t"),
     ))
-    editor.set_diagnostics(diags^)
+    editor.set_diagnostics(diagnostics^)
     editor.move_to(2, 0, False)
     _ = editor.handle_key(_key(KEY_ENTER), _VIEW)
     assert_equal(len(editor.diagnostics), 1)
@@ -668,8 +668,8 @@ def test_editor_long_diagnostic_tooltip_through_window() raises:
         String("scratch.py"), Rect(0, 0, 64, 14),
         String("alpha beta gamma\n"),
     )
-    var diags = List[Diagnostic]()
-    diags.append(Diagnostic(
+    var diagnostics = List[Diagnostic]()
+    diagnostics.append(Diagnostic(
         0, 6, 0, 10, DIAGNOSTIC_SEVERITY_ERROR,
         String(
             "Cannot access attribute \"objects\" for class "
@@ -677,7 +677,7 @@ def test_editor_long_diagnostic_tooltip_through_window() raises:
         ),
         String("pyright"),
     ))
-    window.editor.set_diagnostics(diags^)
+    window.editor.set_diagnostics(diagnostics^)
     var hover = Event.mouse_event(
         Point(8, 1), MOUSE_BUTTON_NONE, True, True,
     )
@@ -699,8 +699,8 @@ def test_editor_long_diagnostic_tooltip_fills_popup_interior() raises:
     # Long enough that ``[pyright] <message>`` ends up wider than the
     # 60-cell view, forcing a wrap.
     var editor = Editor(String("alpha beta gamma"))
-    var diags = List[Diagnostic]()
-    diags.append(Diagnostic(
+    var diagnostics = List[Diagnostic]()
+    diagnostics.append(Diagnostic(
         0, 6, 0, 10, DIAGNOSTIC_SEVERITY_ERROR,
         String(
             "Cannot access attribute \"objects\" for class "
@@ -708,7 +708,7 @@ def test_editor_long_diagnostic_tooltip_fills_popup_interior() raises:
         ),
         String("pyright"),
     ))
-    editor.set_diagnostics(diags^)
+    editor.set_diagnostics(diagnostics^)
     # Squeeze the view so the message has to wrap.
     var view = Rect(0, 0, 60, 12)
     _ = editor.handle_mouse(

@@ -1357,22 +1357,22 @@ def test_editor_set_diagnostics_builds_per_row_severity_index() raises:
     A row with both an error and a warning surfaces as Error; the
     minimap uses this index without re-walking the diagnostic list."""
     var editor = Editor(String("first\nsecond\nthird\nfourth"))
-    var diags = List[Diagnostic]()
-    diags.append(Diagnostic(
+    var diagnostics = List[Diagnostic]()
+    diagnostics.append(Diagnostic(
         0, 0, 0, 5, DIAGNOSTIC_SEVERITY_WARNING, String("warn"), String("test"),
     ))
-    diags.append(Diagnostic(
+    diagnostics.append(Diagnostic(
         1, 0, 1, 6, DIAGNOSTIC_SEVERITY_ERROR, String("err"), String("test"),
     ))
-    diags.append(Diagnostic(
+    diagnostics.append(Diagnostic(
         # Same row as the warning above — error must win.
         0, 1, 0, 4, DIAGNOSTIC_SEVERITY_ERROR, String("err2"), String("test"),
     ))
-    diags.append(Diagnostic(
+    diagnostics.append(Diagnostic(
         2, 0, 2, 5, DIAGNOSTIC_SEVERITY_HINT, String("hint"), String("test"),
     ))
     # Row 3 has no diagnostic; must stay clean.
-    editor.set_diagnostics(diags^)
+    editor.set_diagnostics(diagnostics^)
     assert_equal(len(editor.diagnostic_lines), 4)
     assert_equal(editor.diagnostic_lines[0], DIAGNOSTIC_SEVERITY_ERROR)
     assert_equal(editor.diagnostic_lines[1], DIAGNOSTIC_SEVERITY_ERROR)
@@ -1397,11 +1397,11 @@ def test_editor_minimap_kind_prioritizes_error_over_git_and_spell() raises:
     spell.append(False)
     editor.spell_lines = spell^
     # Error on the same row.
-    var diags = List[Diagnostic]()
-    diags.append(Diagnostic(
+    var diagnostics = List[Diagnostic]()
+    diagnostics.append(Diagnostic(
         0, 0, 0, 3, DIAGNOSTIC_SEVERITY_ERROR, String("e"), String("test"),
     ))
-    editor.set_diagnostics(diags^)
+    editor.set_diagnostics(diagnostics^)
     # Error wins (kind=3) over git (1) and spell (2).
     var kind = editor._minimap_kind_in_slice(0, 1)
     assert_equal(kind, 3)
@@ -1416,11 +1416,11 @@ def test_editor_minimap_warning_outranks_git_change() raises:
     git.append(GIT_CHANGE_MODIFIED)
     git.append(GIT_CHANGE_NONE)
     editor.git_change_lines = git^
-    var diags = List[Diagnostic]()
-    diags.append(Diagnostic(
+    var diagnostics = List[Diagnostic]()
+    diagnostics.append(Diagnostic(
         0, 0, 0, 1, DIAGNOSTIC_SEVERITY_WARNING, String("w"), String("t"),
     ))
-    editor.set_diagnostics(diags^)
+    editor.set_diagnostics(diagnostics^)
     assert_equal(editor._minimap_kind_in_slice(0, 1), 4)
 
 
@@ -1432,11 +1432,11 @@ def test_editor_minimap_hint_loses_to_spell() raises:
     spell.append(True)
     spell.append(False)
     editor.spell_lines = spell^
-    var diags = List[Diagnostic]()
-    diags.append(Diagnostic(
+    var diagnostics = List[Diagnostic]()
+    diagnostics.append(Diagnostic(
         0, 0, 0, 1, DIAGNOSTIC_SEVERITY_HINT, String("h"), String("t"),
     ))
-    editor.set_diagnostics(diags^)
+    editor.set_diagnostics(diagnostics^)
     # Spell (kind=2) beats hint (kind=6).
     assert_equal(editor._minimap_kind_in_slice(0, 1), 2)
 
@@ -1760,12 +1760,12 @@ def test_editor_text_hover_over_diagnostic_records_kind_and_message() raises:
     A warning at columns [3, 7) on row 0 → cursor at (3, 0) is on it;
     expect kind=4 and the diagnostic's message in ``_tooltip_label``."""
     var editor = Editor(String("alpha beta gamma"))
-    var diags = List[Diagnostic]()
-    diags.append(Diagnostic(
+    var diagnostics = List[Diagnostic]()
+    diagnostics.append(Diagnostic(
         0, 3, 0, 7, DIAGNOSTIC_SEVERITY_WARNING,
         String("unused identifier"), String("pyright"),
     ))
-    editor.set_diagnostics(diags^)
+    editor.set_diagnostics(diagnostics^)
     var view = Rect(0, 0, 40, 5)
     var hover = Event.mouse_event(
         Point(3, 0), MOUSE_BUTTON_NONE, True, True,
@@ -1783,11 +1783,11 @@ def test_editor_text_hover_off_diagnostic_clears_state() raises:
     spell flag) clears the hover state — no stale tooltip lingers
     from a previous frame."""
     var editor = Editor(String("alpha beta gamma"))
-    var diags = List[Diagnostic]()
-    diags.append(Diagnostic(
+    var diagnostics = List[Diagnostic]()
+    diagnostics.append(Diagnostic(
         0, 3, 0, 7, DIAGNOSTIC_SEVERITY_ERROR, String("oops"), String("t"),
     ))
-    editor.set_diagnostics(diags^)
+    editor.set_diagnostics(diagnostics^)
     var view = Rect(0, 0, 40, 5)
     # First hover on the diagnostic so the state is non-empty.
     _ = editor.handle_mouse(
@@ -1808,20 +1808,20 @@ def test_editor_text_hover_picks_most_severe_diagnostic_on_overlap() raises:
     wins (lowest numeric severity = highest priority — error beats
     warning beats info beats hint)."""
     var editor = Editor(String("alpha beta gamma"))
-    var diags = List[Diagnostic]()
+    var diagnostics = List[Diagnostic]()
     # Hint covering cols [0, 12).
-    diags.append(Diagnostic(
+    diagnostics.append(Diagnostic(
         0, 0, 0, 12, DIAGNOSTIC_SEVERITY_HINT, String("hint"), String("t"),
     ))
     # Warning covering cols [3, 7).
-    diags.append(Diagnostic(
+    diagnostics.append(Diagnostic(
         0, 3, 0, 7, DIAGNOSTIC_SEVERITY_WARNING, String("warn"), String("t"),
     ))
     # Error at exactly col 5.
-    diags.append(Diagnostic(
+    diagnostics.append(Diagnostic(
         0, 5, 0, 6, DIAGNOSTIC_SEVERITY_ERROR, String("err"), String("t"),
     ))
-    editor.set_diagnostics(diags^)
+    editor.set_diagnostics(diagnostics^)
     var view = Rect(0, 0, 40, 5)
     # Cell 5 has all three: error must win.
     _ = editor.handle_mouse(
@@ -1876,11 +1876,11 @@ def test_editor_text_hover_past_eol_clears_state() raises:
     (the row only has the visible glyphs); hover-tooltip should not
     fire there even when the row carries diagnostics earlier on."""
     var editor = Editor(String("ab"))
-    var diags = List[Diagnostic]()
-    diags.append(Diagnostic(
+    var diagnostics = List[Diagnostic]()
+    diagnostics.append(Diagnostic(
         0, 0, 0, 2, DIAGNOSTIC_SEVERITY_ERROR, String("e"), String("t"),
     ))
-    editor.set_diagnostics(diags^)
+    editor.set_diagnostics(diagnostics^)
     var view = Rect(0, 0, 40, 5)
     # Past EOL — no glyph to hover on.
     _ = editor.handle_mouse(
@@ -1896,12 +1896,12 @@ def test_editor_text_hover_diagnostic_renders_tooltip() raises:
     Mirrors the existing minimap-tooltip render test but exercises the
     text-area hover path."""
     var editor = Editor(String("alpha beta gamma"))
-    var diags = List[Diagnostic]()
-    diags.append(Diagnostic(
+    var diagnostics = List[Diagnostic]()
+    diagnostics.append(Diagnostic(
         0, 6, 0, 10, DIAGNOSTIC_SEVERITY_ERROR,
         String("unknown name"), String("pyright"),
     ))
-    editor.set_diagnostics(diags^)
+    editor.set_diagnostics(diagnostics^)
     var view = Rect(0, 0, 60, 5)
     _ = editor.handle_mouse(
         Event.mouse_event(Point(7, 0), MOUSE_BUTTON_NONE, True, True),
@@ -1935,12 +1935,12 @@ def test_editor_text_hover_anchor_aligns_with_underline_left() raises:
     should park the anchor at (x=6, y=1) — the cell directly under the
     'b' of 'beta'."""
     var editor = Editor(String("alpha beta gamma"))
-    var diags = List[Diagnostic]()
-    diags.append(Diagnostic(
+    var diagnostics = List[Diagnostic]()
+    diagnostics.append(Diagnostic(
         0, 6, 0, 10, DIAGNOSTIC_SEVERITY_ERROR,
         String("oops"), String("t"),
     ))
-    editor.set_diagnostics(diags^)
+    editor.set_diagnostics(diagnostics^)
     var view = Rect(0, 0, 60, 10)
     _ = editor.handle_mouse(
         Event.mouse_event(Point(8, 0), MOUSE_BUTTON_NONE, True, True),

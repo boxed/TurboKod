@@ -440,15 +440,15 @@ struct _DiagnosticBucket(Copyable, Movable):
     waiting for a fresh publish.
     """
     var path: String
-    var diags: List[Diagnostic]
+    var diagnostics: List[Diagnostic]
     var consumed: Bool
 
     def __init__(
-        out self, var path: String, var diags: List[Diagnostic],
+        out self, var path: String, var diagnostics: List[Diagnostic],
         consumed: Bool,
     ):
         self.path = path^
-        self.diags = diags^
+        self.diagnostics = diagnostics^
         self.consumed = consumed
 
 
@@ -1183,7 +1183,7 @@ struct LspManager(Copyable, Movable):
     # ``_diagnostic_buckets`` the push path uses. ``_pulled_paths`` records
     # every path we've requested so the host can fire the *initial* pull
     # exactly once per buffer (subsequent pulls are edit-driven).
-    var _pull_diags: List[_IdText]   # (request id, path)
+    var _pull_diagnostics: List[_IdText]   # (request id, path)
     var _pulled_paths: List[String]
     # ``textDocument/willSaveWaitUntil`` — the server returns a
     # ``TextEdit[]`` to apply before the buffer is written (e.g. organize
@@ -1361,7 +1361,7 @@ struct LspManager(Copyable, Movable):
         self._hierarchy_followup = String("")
         self._hierarchy_word = String("")
         self._colors = _Slot[List[Highlight]]()
-        self._pull_diags = List[_IdText]()
+        self._pull_diagnostics = List[_IdText]()
         self._pulled_paths = List[String]()
         self._willsave = _EditSlot()
         self._message_request_pending = False
@@ -1483,7 +1483,7 @@ struct LspManager(Copyable, Movable):
                     return List[Diagnostic]()
                 # Moved, not copied: nothing reads a consumed bucket's list.
                 var out = List[Diagnostic]()
-                swap(out, bucket.diags)
+                swap(out, bucket.diagnostics)
                 bucket.consumed = True
                 return out^
         return List[Diagnostic]()
@@ -1510,7 +1510,7 @@ struct LspManager(Copyable, Movable):
         push path writes, so the host consumes them identically. Every
         outstanding request is tracked by (id, path) so a burst of pulls
         across many buffers (session restore opens N files in one frame)
-        all match their responses — see ``_pull_diags``.
+        all match their responses — see ``_pull_diagnostics``.
         No-op unless ready and the server advertises ``diagnosticProvider``;
         assumes the document is already open (caller pre-flights via the
         normal didOpen/didChange path)."""
@@ -1527,8 +1527,8 @@ struct LspManager(Copyable, Movable):
         # Drop any prior outstanding request for the same path — a newer
         # pull (edit-driven) supersedes it, and its response would just
         # overwrite the same bucket.
-        self._drop_pull_diags(path)
-        self._pull_diags.append(_IdText(req_id, path))
+        self._drop_pull_diagnostics(path)
+        self._pull_diagnostics.append(_IdText(req_id, path))
         if not self.has_pulled(path):
             self._pulled_paths.append(path)
         return True
@@ -2160,7 +2160,7 @@ struct LspManager(Copyable, Movable):
                 if self._diagnostic_buckets[bucket_index].consumed:
                     _ = self._diagnostic_buckets.pop(bucket_index)
                 break
-        self._drop_pull_diags(path)
+        self._drop_pull_diagnostics(path)
         # Drop any "analyzing edits…" spinner state — a closed buffer
         # must not keep one spinning.
         self._clear_diagnostic_inflight(path, 0)
@@ -2606,13 +2606,13 @@ struct LspManager(Copyable, Movable):
                 return probe_index
         return -1
 
-    def _drop_pull_diags(mut self, path: String):
+    def _drop_pull_diagnostics(mut self, path: String):
         """Forget the pull-diagnostic requests outstanding for ``path`` (a
         newer pull supersedes them; a close makes them moot)."""
         var diagnostic_index = 0
-        while diagnostic_index < len(self._pull_diags):
-            if self._pull_diags[diagnostic_index].text == path:
-                _ = self._pull_diags.pop(diagnostic_index)
+        while diagnostic_index < len(self._pull_diagnostics):
+            if self._pull_diagnostics[diagnostic_index].text == path:
+                _ = self._pull_diagnostics.pop(diagnostic_index)
             else:
                 diagnostic_index += 1
 
@@ -3071,9 +3071,9 @@ struct LspManager(Copyable, Movable):
         # Sending the request without it gets ``result: null``.
         if len(diagnostic.code.as_bytes()) > 0:
             diagnostic_obj.put(String("code"), json_str(diagnostic.code))
-        var diags_arr = json_array()
-        diags_arr.append(diagnostic_obj)
-        ctx.put(String("diagnostics"), diags_arr)
+        var diagnostics_arr = json_array()
+        diagnostics_arr.append(diagnostic_obj)
+        ctx.put(String("diagnostics"), diagnostics_arr)
         params.put(String("context"), ctx)
         var sent = self._request_replacing(
             self._code_actions.id.copy(),
@@ -4394,8 +4394,8 @@ struct LspManager(Copyable, Movable):
                 self._colors.settle[_parse_document_colors](msg.result)
                 continue
             var pull_slot = -1
-            for pk in range(len(self._pull_diags)):
-                if self._pull_diags[pk].key == id:
+            for pk in range(len(self._pull_diagnostics)):
+                if self._pull_diagnostics[pk].key == id:
                     pull_slot = pk
                     break
             if pull_slot >= 0:
@@ -4403,7 +4403,7 @@ struct LspManager(Copyable, Movable):
                 # carrying ``items``) replaces the bucket — an empty
                 # ``items`` array is a valid "all clear". An "unchanged"
                 # report means reuse what we have, so leave the bucket be.
-                var ppath = self._pull_diags.pop(pull_slot).text
+                var ppath = self._pull_diagnostics.pop(pull_slot).text
                 if msg.result and msg.result.value().is_object():
                     var rep = msg.result.value().copy()
                     var kind = json_get_string(rep, String("kind"))
@@ -4561,34 +4561,34 @@ struct LspManager(Copyable, Movable):
         # without versions and we have to assume any reply covers the
         # latest send).
         self._clear_diagnostic_inflight(path, pub_version)
-        var diags = _parse_diagnostics_array(params.obj_v[di].value)
+        var diagnostics = _parse_diagnostics_array(params.obj_v[di].value)
         if self._logging():
             _lsp_debug_write(
                 String("← publishDiagnostics lang=") + self._language_id
                 + String(" path=") + path
-                + String(" count=") + String(len(diags)),
+                + String(" count=") + String(len(diagnostics)),
             )
-        self._store_diagnostics(path, diags^)
+        self._store_diagnostics(path, diagnostics^)
 
-    def _store_diagnostics(mut self, path: String, var diags: List[Diagnostic]):
+    def _store_diagnostics(mut self, path: String, var diagnostics: List[Diagnostic]):
         """Replace (not merge) the diagnostic bucket for ``path`` and mark
         it unconsumed so the host re-applies on the next frame. Shared by
         the push (``publishDiagnostics``) and pull (``textDocument/
         diagnostic``) paths. An empty set for a file that isn't open
         deletes the bucket: there is nothing to show on a reopen."""
-        var drop = len(diags) == 0 and self._doc_index(path) < 0
+        var drop = len(diagnostics) == 0 and self._doc_index(path) < 0
         for bucket_index in range(len(self._diagnostic_buckets)):
             if self._diagnostic_buckets[bucket_index].path == path:
                 if drop:
                     _ = self._diagnostic_buckets.pop(bucket_index)
                     return
-                self._diagnostic_buckets[bucket_index].diags = diags^
+                self._diagnostic_buckets[bucket_index].diagnostics = diagnostics^
                 self._diagnostic_buckets[bucket_index].consumed = False
                 return
         if drop:
             return
         self._diagnostic_buckets.append(
-            _DiagnosticBucket(path, diags^, False),
+            _DiagnosticBucket(path, diagnostics^, False),
         )
 
     def _on_progress(mut self, params: JsonValue):

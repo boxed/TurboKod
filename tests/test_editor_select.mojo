@@ -707,13 +707,13 @@ def test_editor_alt_enter_on_diagnostic_stamps_menu_request() raises:
     var editor = Editor(String("x = timedelta()"))
     editor.selections[0].row = 0
     editor.selections[0].col = 5  # inside "timedelta"
-    var diags = List[Diagnostic]()
-    diags.append(Diagnostic(
+    var diagnostics = List[Diagnostic]()
+    diagnostics.append(Diagnostic(
         0, 4, 0, 13, DIAGNOSTIC_SEVERITY_ERROR,
         String("Name `timedelta` used when not defined"),
         String("ty"),
     ))
-    editor.set_diagnostics(diags^)
+    editor.set_diagnostics(diagnostics^)
     var view = Rect(0, 0, 80, 24)
     var event = Event.key_event(KEY_ENTER, MOD_ALT)
     var consumed = editor.handle_key(event, view)
@@ -1234,8 +1234,8 @@ def test_editor_multiline_diagnostic_tooltip_renders_each_line() raises:
     rather than writing the ``\\n`` as a cell glyph and leaving holes
     of editor blue inside the popup."""
     var editor = Editor(String("alpha beta gamma\nlambda omega\n"))
-    var diags = List[Diagnostic]()
-    diags.append(Diagnostic(
+    var diagnostics = List[Diagnostic]()
+    diagnostics.append(Diagnostic(
         0, 6, 0, 10, DIAGNOSTIC_SEVERITY_ERROR,
         # Real-shape pyright diagnostic: header line, indented
         # snippet of the code under review, conclusion line.
@@ -1247,7 +1247,7 @@ def test_editor_multiline_diagnostic_tooltip_renders_each_line() raises:
         ),
         String("pyright"),
     ))
-    editor.set_diagnostics(diags^)
+    editor.set_diagnostics(diagnostics^)
     var view = Rect(0, 0, 80, 20)
     _ = editor.handle_mouse(
         Event.mouse_event(Point(7, 0), MOUSE_BUTTON_NONE, True, True),

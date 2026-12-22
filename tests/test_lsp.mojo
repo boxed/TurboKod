@@ -376,15 +376,15 @@ def test_lsp_parse_diagnostics_array_minimum_fields() raises:
         "[{\"range\":{\"start\":{\"line\":3,\"character\":2},"
         + "\"end\":{\"line\":3,\"character\":7}}}]"
     ))
-    var diags = _parse_diagnostics_array(value)
-    assert_equal(len(diags), 1)
-    assert_equal(diags[0].start_row, 3)
-    assert_equal(diags[0].start_col, 2)
-    assert_equal(diags[0].end_row, 3)
-    assert_equal(diags[0].end_col, 7)
-    assert_equal(diags[0].severity, DIAGNOSTIC_SEVERITY_INFO)
-    assert_equal(diags[0].message, String(""))
-    assert_equal(diags[0].source, String(""))
+    var diagnostics = _parse_diagnostics_array(value)
+    assert_equal(len(diagnostics), 1)
+    assert_equal(diagnostics[0].start_row, 3)
+    assert_equal(diagnostics[0].start_col, 2)
+    assert_equal(diagnostics[0].end_row, 3)
+    assert_equal(diagnostics[0].end_col, 7)
+    assert_equal(diagnostics[0].severity, DIAGNOSTIC_SEVERITY_INFO)
+    assert_equal(diagnostics[0].message, String(""))
+    assert_equal(diagnostics[0].source, String(""))
 
 
 def test_lsp_parse_diagnostics_array_full_fields() raises:
@@ -405,15 +405,15 @@ def test_lsp_parse_diagnostics_array_full_fields() raises:
         + "\"severity\":4,\"message\":\"hint\"}"
         + "]"
     ))
-    var diags = _parse_diagnostics_array(value)
-    assert_equal(len(diags), 4)
-    assert_equal(diags[0].severity, DIAGNOSTIC_SEVERITY_ERROR)
-    assert_equal(diags[0].message, String("undefined name"))
-    assert_equal(diags[0].source, String("pyright"))
-    assert_equal(diags[1].severity, DIAGNOSTIC_SEVERITY_WARNING)
-    assert_equal(diags[1].source, String("ruff"))
-    assert_equal(diags[2].severity, DIAGNOSTIC_SEVERITY_INFO)
-    assert_equal(diags[3].severity, DIAGNOSTIC_SEVERITY_HINT)
+    var diagnostics = _parse_diagnostics_array(value)
+    assert_equal(len(diagnostics), 4)
+    assert_equal(diagnostics[0].severity, DIAGNOSTIC_SEVERITY_ERROR)
+    assert_equal(diagnostics[0].message, String("undefined name"))
+    assert_equal(diagnostics[0].source, String("pyright"))
+    assert_equal(diagnostics[1].severity, DIAGNOSTIC_SEVERITY_WARNING)
+    assert_equal(diagnostics[1].source, String("ruff"))
+    assert_equal(diagnostics[2].severity, DIAGNOSTIC_SEVERITY_INFO)
+    assert_equal(diagnostics[3].severity, DIAGNOSTIC_SEVERITY_HINT)
 
 
 def test_lsp_parse_diagnostics_preserves_code_field() raises:
@@ -434,11 +434,11 @@ def test_lsp_parse_diagnostics_preserves_code_field() raises:
         + "\"severity\":2,\"code\":42,\"message\":\"warn\"}"
         + "]"
     ))
-    var diags = _parse_diagnostics_array(value)
-    assert_equal(len(diags), 2)
-    assert_equal(diags[0].code, String("unresolved-reference"))
+    var diagnostics = _parse_diagnostics_array(value)
+    assert_equal(len(diagnostics), 2)
+    assert_equal(diagnostics[0].code, String("unresolved-reference"))
     # Integer codes are coerced to their decimal string form.
-    assert_equal(diags[1].code, String("42"))
+    assert_equal(diagnostics[1].code, String("42"))
 
 
 def test_lsp_parse_code_action_result_quickfix_with_workspace_edit() raises:
@@ -1002,8 +1002,8 @@ def test_lsp_pull_diagnostics_storage() raises:
         + "\"end\":{\"line\":1,\"character\":4}},"
         + "\"severity\":1,\"message\":\"oops\"}]"
     ))
-    var diags = _parse_diagnostics_array(items)
-    manager._store_diagnostics(String("/x.py"), diags^)
+    var diagnostics = _parse_diagnostics_array(items)
+    manager._store_diagnostics(String("/x.py"), diagnostics^)
     assert_true(manager.has_unconsumed_diagnostics_for(String("/x.py")))
     var got = manager.take_diagnostics_for(String("/x.py"))
     assert_equal(len(got), 1)
@@ -1025,16 +1025,16 @@ def test_lsp_pull_diagnostics_multi_inflight() raises:
     assert_true(manager.request_pull_diagnostics(String("/b.py")))
     assert_true(manager.request_pull_diagnostics(String("/c.py")))
     # All three outstanding, with distinct ids (not collapsed to one slot).
-    assert_equal(len(manager._pull_diags), 3)
-    assert_equal(manager._pull_diags[0].text, String("/a.py"))
-    assert_equal(manager._pull_diags[2].text, String("/c.py"))
-    assert_true(manager._pull_diags[0].key != manager._pull_diags[2].key)
+    assert_equal(len(manager._pull_diagnostics), 3)
+    assert_equal(manager._pull_diagnostics[0].text, String("/a.py"))
+    assert_equal(manager._pull_diagnostics[2].text, String("/c.py"))
+    assert_true(manager._pull_diagnostics[0].key != manager._pull_diagnostics[2].key)
     # Re-pulling an already-inflight path supersedes the old entry rather
     # than duplicating it (edit-driven pull replaces the initial one).
     assert_true(manager.request_pull_diagnostics(String("/a.py")))
-    assert_equal(len(manager._pull_diags), 3)
+    assert_equal(len(manager._pull_diagnostics), 3)
     # /a.py moved to the tail with a fresh id; /b.py and /c.py stay.
-    assert_equal(manager._pull_diags[2].text, String("/a.py"))
+    assert_equal(manager._pull_diagnostics[2].text, String("/a.py"))
 
 
 def test_lsp_closing_a_buffer_rearms_its_initial_pull() raises:
@@ -1078,7 +1078,7 @@ def test_lsp_diagnostic_buckets_go_with_their_documents() raises:
     # /a.py was consumed: gone, with its pull. /b.py wasn't: kept.
     assert_equal(len(manager._diagnostic_buckets), 1)
     assert_equal(manager._diagnostic_buckets[0].path, String("/b.py"))
-    assert_equal(len(manager._pull_diags), 0)
+    assert_equal(len(manager._pull_diagnostics), 0)
     # An all-clear for a closed file deletes its bucket; for one never
     # open it parks nothing.
     manager._store_diagnostics(String("/b.py"), List[Diagnostic]())
@@ -1801,10 +1801,10 @@ def test_lsp_parse_diagnostics_skips_malformed_entries() raises:
         + "\"message\":\"third\"}"
         + "]"
     ))
-    var diags = _parse_diagnostics_array(value)
-    assert_equal(len(diags), 2)
-    assert_equal(diags[0].message, String("first"))
-    assert_equal(diags[1].message, String("third"))
+    var diagnostics = _parse_diagnostics_array(value)
+    assert_equal(len(diagnostics), 2)
+    assert_equal(diagnostics[0].message, String("first"))
+    assert_equal(diagnostics[1].message, String("third"))
 
 
 def test_lsp_diagnostics_inflight_tracking() raises:
@@ -2164,10 +2164,10 @@ def test_ty_offers_quickfix_for_missing_any_import() raises:
         var uri_v = pv.object_get(String("uri"))
         if not uri_v or uri_v.value().as_str() != doc_uri:
             continue
-        var diags_v = pv.object_get(String("diagnostics"))
-        if not diags_v or not diags_v.value().is_array():
+        var diagnostics_v = pv.object_get(String("diagnostics"))
+        if not diagnostics_v or not diagnostics_v.value().is_array():
             continue
-        if diags_v.value().array_len() == 0:
+        if diagnostics_v.value().array_len() == 0:
             continue
         diagnostic_params = Optional[JsonValue](pv^)
         break
@@ -2177,8 +2177,8 @@ def test_ty_offers_quickfix_for_missing_any_import() raises:
         raise Error(String("ty: no diagnostics published; stderr=") + err)
 
     var pv = diagnostic_params.value().copy()
-    var diags = pv.object_get(String("diagnostics")).value().copy()
-    var first_diagnostic = diags.array_at(0)
+    var diagnostics = pv.object_get(String("diagnostics")).value().copy()
+    var first_diagnostic = diagnostics.array_at(0)
     var range_v = first_diagnostic.object_get(String("range")).value().copy()
 
     # textDocument/codeAction with a *minimal* echoed diagnostic — only
@@ -2208,9 +2208,9 @@ def test_ty_offers_quickfix_for_missing_any_import() raises:
     ca_params.put(String("textDocument"), ca_doc)
     ca_params.put(String("range"), range_v.copy())
     var ctx = json_object()
-    var ctx_diags = json_array()
-    ctx_diags.append(min_diagnostic)
-    ctx.put(String("diagnostics"), ctx_diags)
+    var ctx_diagnostics = json_array()
+    ctx_diagnostics.append(min_diagnostic)
+    ctx.put(String("diagnostics"), ctx_diagnostics)
     ca_params.put(String("context"), ctx)
     var ca_id = client.send_request(String("textDocument/codeAction"), ca_params)
 

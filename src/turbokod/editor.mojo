@@ -2976,8 +2976,8 @@ struct Editor(Copyable, Movable):
                 return lk.new_text
         return String("")
 
-    def set_diagnostics(mut self, var diags: List[Diagnostic]):
-        """Replace the LSP diagnostic set with ``diags`` and rebuild the
+    def set_diagnostics(mut self, var diagnostics: List[Diagnostic]):
+        """Replace the LSP diagnostic set with ``diagnostics`` and rebuild the
         per-row severity index used by the minimap. On-save diagnostics
         (``set_on_save_diagnostics``) aren't the server's to replace, so
         they're kept.
@@ -2990,28 +2990,28 @@ struct Editor(Copyable, Movable):
         without re-scanning the whole list."""
         for ref diagnostic in self.diagnostics:
             if diagnostic.code == ON_SAVE_DIAGNOSTIC_CODE:
-                diags.append(diagnostic)
-        var per_row = self._diagnostic_row_index(diags)
-        self.diagnostics = diags^
+                diagnostics.append(diagnostic)
+        var per_row = self._diagnostic_row_index(diagnostics)
+        self.diagnostics = diagnostics^
         self.diagnostic_lines = per_row^
 
     def set_on_save_diagnostics(
-        mut self, source: String, var diags: List[Diagnostic],
+        mut self, source: String, var diagnostics: List[Diagnostic],
     ):
         """Replace the diagnostics on-save action ``source`` reported
-        (a formatter that couldn't parse the file) with ``diags``; an
+        (a formatter that couldn't parse the file) with ``diagnostics``; an
         empty list clears them, which is what a clean run does. They
         sit in ``diagnostics`` beside the LSP's, tagged with
         ``ON_SAVE_DIAGNOSTIC_CODE``, so they paint, hover and shift with
         edits like any other."""
-        if len(diags) == 0:
+        if len(diagnostics) == 0:
             self.clear_save_notice()
         var kept = List[Diagnostic]()
         for ref d in self.diagnostics:
             if d.code == ON_SAVE_DIAGNOSTIC_CODE and d.source == source:
                 continue
             kept.append(d)
-        for ref diagnostic in diags:
+        for ref diagnostic in diagnostics:
             kept.append(diagnostic)
         var per_row = self._diagnostic_row_index(kept)
         self.diagnostics = kept^
@@ -4134,13 +4134,13 @@ struct Editor(Copyable, Movable):
                 best = d
         return best
 
-    def _diagnostic_row_index(self, diags: List[Diagnostic]) -> List[Int]:
+    def _diagnostic_row_index(self, diagnostics: List[Diagnostic]) -> List[Int]:
         """Per buffer row, the most severe diagnostic severity starting on
         it (0 = clean) — what the minimap colors a row by. Empty when no
         row has one."""
         var n_lines = self.buffer.line_count()
         var per_row = List[Int]()
-        for ref diagnostic in diags:
+        for ref diagnostic in diagnostics:
             var row = diagnostic.start_row
             var sev = diagnostic.severity
             if row < 0 or row >= n_lines or sev <= 0:

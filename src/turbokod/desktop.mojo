@@ -17511,7 +17511,7 @@ struct Desktop(Movable):
         Either way the action's previous diagnostic is replaced, so a
         clean run clears it."""
         var index = self._find_editor_window_exact(pa.saved_path)
-        var diags = List[Diagnostic]()
+        var diagnostics = List[Diagnostic]()
         if exit_code == 0:
             self._say(String("on-save: ") + pa.label + String(" ok"))
         else:
@@ -17536,7 +17536,7 @@ struct Desktop(Movable):
                 var msg = loc.message
                 if len(msg.as_bytes()) == 0:
                     msg = String("failed here")
-                diags.append(Diagnostic(
+                diagnostics.append(Diagnostic(
                     row, col, row, end_col, DIAGNOSTIC_SEVERITY_ERROR,
                     msg, pa.label, String(ON_SAVE_DIAGNOSTIC_CODE),
                 ))
@@ -17551,7 +17551,7 @@ struct Desktop(Movable):
                 )
         if index >= 0:
             self.windows.windows[index].editor.set_on_save_diagnostics(
-                pa.label, diags^,
+                pa.label, diagnostics^,
             )
 
     def _terminate_pending_save_actions(mut self):
