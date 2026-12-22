@@ -98,12 +98,12 @@ def list_worktrees(root: String) -> List[Worktree]:
     first; empty when ``root`` isn't in a git repository. Paths are
     resolved, so they compare equal to a Desktop's project root."""
     try:
-        var r = capture_command(git_argv(root, string_list(
+        var result = capture_command(git_argv(root, string_list(
             String("worktree"), String("list"), String("--porcelain"),
         )))
-        if Int(r.status) != 0:
+        if Int(result.status) != 0:
             return List[Worktree]()
-        var trees = parse_worktree_list(r.stdout)
+        var trees = parse_worktree_list(result.stdout)
         for ref tree in trees:
             if not tree.prunable:
                 tree.path = realpath_or_self(tree.path)

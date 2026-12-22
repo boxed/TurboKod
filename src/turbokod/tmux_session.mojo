@@ -502,11 +502,11 @@ def _list_sessions() -> List[_SessionRow]:
     ])
     var res: String
     try:
-        var r = capture_command(argv)
-        if exit_code_from_status(Int(r.status)) != 0:
+        var result = capture_command(argv)
+        if exit_code_from_status(Int(result.status)) != 0:
             # "no server running" on a stale socket.
             return out^
-        res = r.stdout
+        res = result.stdout
     except:
         return out^
     var lines = res.split("\n")

@@ -2384,9 +2384,9 @@ def test_capture_command_survives_a_child_flooding_stderr() raises:
     argv.append(String("/bin/sh"))
     argv.append(String("-c"))
     argv.append(String("head -c 200000 /dev/zero | tr '\\0' x >&2; echo ok"))
-    var r = capture_command(argv)
-    assert_equal(r.stdout, String("ok\n"))
-    assert_equal(len(r.stderr.as_bytes()), 200000)
+    var result = capture_command(argv)
+    assert_equal(result.stdout, String("ok\n"))
+    assert_equal(len(result.stderr.as_bytes()), 200000)
 
 
 def test_position_remapper_leaves_an_unreadable_files_columns_alone() raises:

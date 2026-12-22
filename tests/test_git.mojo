@@ -2389,9 +2389,9 @@ def _touch_m(path: String, stamp: String) raises:
     ``[[CC]YY]MMDDhhmm``)."""
     var argv = string_list(String("touch"), String("-m"), String("-t"), stamp)
     argv.append(path)
-    var r = capture_command(argv)
-    if r.status != 0:
-        raise Error(String("touch failed on ") + path + String(": ") + r.stderr)
+    var result = capture_command(argv)
+    if result.status != 0:
+        raise Error(String("touch failed on ") + path + String(": ") + result.stderr)
 
 
 def test_git_status_poll_leaves_the_index_alone() raises:

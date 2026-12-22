@@ -231,11 +231,11 @@ def test_new_task_script_makes_worktree_and_runs_setup_hook() raises:
         String("echo \"$1\" > from-hook.txt\n"),
     )
     var path = task_worktree_path(main, String("fix/it's"))
-    var r = capture_command(string_list(
+    var result = capture_command(string_list(
         String("sh"), String("-c"),
         new_task_script(main, path, String("fix/it's")),
     ))
-    assert_equal(Int(r.status), 0)
+    assert_equal(Int(result.status), 0)
     assert_true(stat_file(join_path(path, String("a.txt"))).ok)
     var hook_out = capture_command(string_list(
         String("cat"), join_path(path, String("from-hook.txt")),

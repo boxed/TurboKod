@@ -644,10 +644,10 @@ def _git_capture(
     """Run ``git -C <root> <args...>`` (optionally feeding ``stdin_text``);
     stdout on success, empty on a non-zero exit or spawn failure."""
     try:
-        var r = capture_command(git_argv(project_root, args^), stdin_text)
-        if Int(r.status) != 0:
+        var result = capture_command(git_argv(project_root, args^), stdin_text)
+        if Int(result.status) != 0:
             return None
-        return r.stdout
+        return result.stdout
     except:
         return None
 

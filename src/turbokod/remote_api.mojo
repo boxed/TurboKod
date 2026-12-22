@@ -463,9 +463,9 @@ def _new_project(dir_arg: String, name: String, git: Bool) raises -> JsonValue:
     if not stat_file(path).is_dir():
         raise Error("can't make " + path)
     if git:
-        var r = capture_command(git_argv(path, string_list(String("init"), String("-q"))))
-        if r.status != 0:
-            raise Error("git init failed: " + String(r.stderr.strip()))
+        var result = capture_command(git_argv(path, string_list(String("init"), String("-q"))))
+        if result.status != 0:
+            raise Error("git init failed: " + String(result.stderr.strip()))
     return _open_project(path)
 
 
