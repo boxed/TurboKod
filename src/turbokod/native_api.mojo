@@ -90,8 +90,8 @@ from turbokod.app_menus import (
 # ``desktop._HOST_CLOSE_WINDOW_ACTION``.
 comptime CLOSE_WINDOW = String("app.close_window")
 
-def _desk(h: Int) -> Pointer[Desktop, MutUnsafeUntrackedOrigin]:
-    return Pointer[Desktop, MutUnsafeUntrackedOrigin](unsafe_from_address=h)
+def _desk(handle: Int) -> Pointer[Desktop, MutUnsafeUntrackedOrigin]:
+    return Pointer[Desktop, MutUnsafeUntrackedOrigin](unsafe_from_address=handle)
 
 
 def _mouse_event(
@@ -104,30 +104,30 @@ def _mouse_event(
     )
 
 
-def _frame_canvas(h: Int, surface: Int, cols: Int, rows: Int) -> Canvas:
+def _frame_canvas(handle: Int, surface: Int, cols: Int, rows: Int) -> Canvas:
     """The blank canvas for one frame of ``surface``, a surface that can
     hold panes with a cell size of their own: the surface's canvas from
     the last frame, cleared (``Desktop.take_frame_canvas``). Hand it back
     with ``_pack_surface``."""
-    return _desk(h)[].take_frame_canvas(surface, cols, rows, True)
+    return _desk(handle)[].take_frame_canvas(surface, cols, rows, True)
 
 
-def _unscaled_frame_canvas(h: Int, surface: Int, cols: Int, rows: Int) -> Canvas:
+def _unscaled_frame_canvas(handle: Int, surface: Int, cols: Int, rows: Int) -> Canvas:
     """``_frame_canvas`` for a surface of its own (Settings, dialog and git
     windows): one without per-area font sizes. The host may still draw
     its framework chrome in its look."""
-    return _desk(h)[].take_frame_canvas(surface, cols, rows, False)
+    return _desk(handle)[].take_frame_canvas(surface, cols, rows, False)
 
 
 def _pack_surface(
-    h: Int, surface: Int, var canvas: Canvas, cols: Int, rows: Int,
+    handle: Int, surface: Int, var canvas: Canvas, cols: Int, rows: Int,
     out_ptr: Int, cap: Int,
 ) -> Int:
     """Pack ``canvas``, keep its host items for ``tk_desktop_host_items``
     and the canvas itself for the surface's next frame."""
     var n = pack_canvas(canvas, cols, rows, out_ptr, cap)
-    swap(_desk(h)[].host_items[surface], canvas.host_items)
-    _desk(h)[].return_frame_canvas(surface, canvas^)
+    swap(_desk(handle)[].host_items[surface], canvas.host_items)
+    _desk(handle)[].return_frame_canvas(surface, canvas^)
     return n
 
 
@@ -219,12 +219,12 @@ def tk_lsp_pool_new() abi("C") -> Int:
 
 
 @export
-def tk_desktop_set_lsp_pool(h: Int, pool: Int) abi("C"):
+def tk_desktop_set_lsp_pool(handle: Int, pool: Int) abi("C"):
     """Give a window the shared pool. Call before its first file opens:
     servers already running stay private."""
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].lsp_pool = pool
+    _desk(handle)[].lsp_pool = pool
 
 
 @export
@@ -238,12 +238,12 @@ def tk_task_registry_new() abi("C") -> Int:
 
 
 @export
-def tk_desktop_set_task_registry(h: Int, reg: Int) abi("C"):
+def tk_desktop_set_task_registry(handle: Int, reg: Int) abi("C"):
     """Give a window the shared task registry. Call right after
     ``tk_desktop_new``."""
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].set_task_registry(reg)
+    _desk(handle)[].set_task_registry(reg)
 
 
 @export
@@ -267,47 +267,47 @@ def tk_task_registry_take(reg: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
 
 
 @export
-def tk_desktop_project(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+def tk_desktop_project(handle: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     """The window's project root; 0 bytes with none."""
-    if h == 0 or not _desk(h)[].project:
+    if handle == 0 or not _desk(handle)[].project:
         return 0
-    return _write_out(_desk(h)[].project.value(), out_ptr, cap)
+    return _write_out(_desk(handle)[].project.value(), out_ptr, cap)
 
 
 @export
-def tk_desktop_task_group(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+def tk_desktop_task_group(handle: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     """The main checkout of the window's repository — its windows of one
     repository are its tasks, shown one at a time. 0 bytes with no
     project."""
-    if h == 0:
+    if handle == 0:
         return 0
-    var g = _desk(h)[].task_group()
+    var g = _desk(handle)[].task_group()
     if len(g.as_bytes()) == 0:
         return 0
     return _write_out(g, out_ptr, cap)
 
 
 @export
-def tk_desktop_project_tabs_on(h: Int) abi("C") -> Int32:
+def tk_desktop_project_tabs_on(handle: Int) abi("C") -> Int32:
     """1 while View ▸ Projects as Tabs is on: the host keeps one project
     window on screen, every other one ordered out in its frame
     (docs/project-tabs.md)."""
-    if h == 0:
+    if handle == 0:
         return 0
-    return 1 if _desk(h)[].project_tabs_on() else 0
+    return 1 if _desk(handle)[].project_tabs_on() else 0
 
 
 @export
-def tk_desktop_project_tabs(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+def tk_desktop_project_tabs(handle: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     """The project tabs for the host's own tab strip, shaped like
     ``tk_desktop_tabs``: ``{"focused": i, "tabs": [{"title", "path",
     "dirty", "key"}, …]}`` — ``path`` is the ``show`` request's path a
     click makes, ``dirty`` that a member wants the user, ``key`` what
     ``tk_desktop_project_tab_key`` gives its windows. 0 while the mode is
     off, and in the Turbo Vision look, whose row is cells on the grid."""
-    if h == 0:
+    if handle == 0:
         return 0
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     if not desktop.project_tabs_on() or desktop.tv_frame():
         return 0
     var list = desktop.project_tab_list()
@@ -329,22 +329,22 @@ def tk_desktop_project_tabs(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
 
 
 @export
-def tk_desktop_project_tab_select(h: Int, index: Int) abi("C"):
+def tk_desktop_project_tab_select(handle: Int, index: Int) abi("C"):
     """A click on project tab ``index``: queues the registry's ``show``
     request for the Desktop it stands for."""
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].select_project_tab(index)
+    _desk(handle)[].select_project_tab(index)
 
 
 @export
-def tk_desktop_project_tab_key(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+def tk_desktop_project_tab_key(handle: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     """The project tab the window is on (``ProjectTab.key``): its
     repository's main checkout, its project, or ``#<owner>`` with no
     project — which is also the ``show`` path naming it."""
-    if h == 0:
+    if handle == 0:
         return 0
-    return _write_out(_desk(h)[].project_tab_key(), out_ptr, cap)
+    return _write_out(_desk(handle)[].project_tab_key(), out_ptr, cap)
 
 
 @export
@@ -357,12 +357,12 @@ def tk_spell_base_new() abi("C") -> Int:
 
 
 @export
-def tk_desktop_set_spell_base(h: Int, base: Int) abi("C"):
+def tk_desktop_set_spell_base(handle: Int, base: Int) abi("C"):
     """Give a window the shared word set. Call before its first file
     opens: the speller loads its dictionary on first use."""
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].speller.shared = base
+    _desk(handle)[].speller.shared = base
 
 
 @export
@@ -375,16 +375,16 @@ def tk_grammar_store_new() abi("C") -> Int:
 
 
 @export
-def tk_desktop_set_grammar_store(h: Int, store: Int) abi("C"):
+def tk_desktop_set_grammar_store(handle: Int, store: Int) abi("C"):
     """Give a window the shared grammar store. Call before its first
     file opens."""
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].grammar_registry.share(store)
+    _desk(handle)[].grammar_registry.share(store)
 
 
 @export
-def tk_desktop_begin_close(h: Int) abi("C"):
+def tk_desktop_begin_close(handle: Int) abi("C"):
     """Start releasing the window's resources without waiting.
 
     Everything except the LSP close handshake happens now: child processes
@@ -401,26 +401,26 @@ def tk_desktop_begin_close(h: Int) abi("C"):
     Same precondition as ``tk_desktop_free``: the host must have zeroed its
     view handle first, because no tick or layout may follow.
     """
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].begin_shutdown()
+    _desk(handle)[].begin_shutdown()
 
 
 @export
-def tk_desktop_close_poll(h: Int) abi("C") -> Int:
+def tk_desktop_close_poll(handle: Int) abi("C") -> Int:
     """Advance a close started by ``tk_desktop_begin_close``. Returns 1 once
     every language server has finished its handshake (or run out its grace
     budget), at which point the host calls ``tk_desktop_free``.
 
     Non-blocking, and safe to call at any rate: the grace budgets are
     wall-clock deadlines, so polling more often doesn't shorten them."""
-    if h == 0:
+    if handle == 0:
         return 1
-    return 1 if _desk(h)[].shutdown_poll() else 0
+    return 1 if _desk(handle)[].shutdown_poll() else 0
 
 
 @export
-def tk_desktop_free(h: Int) abi("C"):
+def tk_desktop_free(handle: Int) abi("C"):
     """Release the window's resources and free the handle.
 
     Safe to call without ``tk_desktop_begin_close`` — it runs the blocking
@@ -429,9 +429,9 @@ def tk_desktop_free(h: Int) abi("C"):
     ``begin_close`` + polls it is the cheap finisher, since the handshakes
     are already done.
     """
-    if h == 0:
+    if handle == 0:
         return
-    var p = _desk(h)
+    var p = _desk(handle)
     # Hand back everything this window owns that Mojo's destructor can't:
     # the child processes it spawned (language servers, debug adapter, pty
     # shells, run/install children) with their pipes, and the libonig
@@ -445,47 +445,47 @@ def tk_desktop_free(h: Int) abi("C"):
     # anyway and exactly what ``shutdown``'s grammar release requires.
     p[].shutdown()
     p.unsafe_deinit_pointee()
-    _ = external_call["free", Int](h)
+    _ = external_call["free", Int](handle)
 
 
 @export
-def tk_desktop_open_project(h: Int, path_ptr: Int, path_len: Int) abi("C"):
-    if h == 0:
+def tk_desktop_open_project(handle: Int, path_ptr: Int, path_len: Int) abi("C"):
+    if handle == 0:
         return
     var path = string_from_address(path_ptr, path_len)
     if len(path.as_bytes()) == 0:
         return
-    _desk(h)[].open_project(path)
+    _desk(handle)[].open_project(path)
 
 
 @export
-def tk_desktop_open_file(h: Int, path_ptr: Int, path_len: Int, cols: Int, rows: Int) abi("C"):
-    if h == 0:
+def tk_desktop_open_file(handle: Int, path_ptr: Int, path_len: Int, cols: Int, rows: Int) abi("C"):
+    if handle == 0:
         return
     var path = string_from_address(path_ptr, path_len)
     if len(path.as_bytes()) == 0:
         return
     try:
-        _desk(h)[].open_file(path, Rect(0, 0, cols, rows))
+        _desk(handle)[].open_file(path, Rect(0, 0, cols, rows))
     except e:
         print("turbokod: tk_desktop_open_file:", String(e))
 
 
 @export
 def tk_desktop_open_file_at(
-    h: Int, path_ptr: Int, path_len: Int, line: Int, character: Int,
+    handle: Int, path_ptr: Int, path_len: Int, line: Int, character: Int,
     cols: Int, rows: Int,
 ) abi("C"):
     """Open ``path`` and place the cursor at ``(line, character)`` — both
     0-based. Backs the ``turbokod://open?file=X&line=N`` URL scheme; the
     Swift host converts the URL's 1-based line to 0-based before calling."""
-    if h == 0:
+    if handle == 0:
         return
     var path = string_from_address(path_ptr, path_len)
     if len(path.as_bytes()) == 0:
         return
     try:
-        _desk(h)[].open_file_at(path, line, character, Rect(0, 0, cols, rows))
+        _desk(handle)[].open_file_at(path, line, character, Rect(0, 0, cols, rows))
     except e:
         print("turbokod: tk_desktop_open_file_at:", String(e))
 
@@ -526,9 +526,9 @@ def tk_remote_poll(handles_ptr: Int, n: Int) abi("C") -> Int:
     var desks = List[Int]()
     var hp = Pointer[Int, MutUnsafeUntrackedOrigin](unsafe_from_address=handles_ptr)
     for handle_index in range(n):
-        var h = hp[unsafe_offset=handle_index]
-        if h != 0:
-            desks.append(h)
+        var handle = hp[unsafe_offset=handle_index]
+        if handle != 0:
+            desks.append(handle)
     return remote_poll(desks)
 
 
@@ -543,9 +543,9 @@ def tk_remote_ask(
     var desks = List[Int]()
     var hp = Pointer[Int, MutUnsafeUntrackedOrigin](unsafe_from_address=handles_ptr)
     for handle_index in range(n):
-        var h = hp[unsafe_offset=handle_index]
-        if h != 0:
-            desks.append(h)
+        var handle = hp[unsafe_offset=handle_index]
+        if handle != 0:
+            desks.append(handle)
     var answer = remote_respond(desks, string_from_address(req_ptr, req_len))
     return _write_out(answer, out_ptr, cap)
 
@@ -566,34 +566,34 @@ def tk_remote_take_open(buf: Int, cap: Int) abi("C") -> Int:
 
 
 @export
-def tk_desktop_pty_pending(h: Int) abi("C") -> Int32:
+def tk_desktop_pty_pending(handle: Int) abi("C") -> Int32:
     """1 while one of the Desktop's pty panes has output its next tick
     would read (``Desktop.pty_output_pending``) — which window a pty wake
     is for, and after a tick whether the child is outpacing it."""
-    if h == 0:
+    if handle == 0:
         return 0
-    return 1 if _desk(h)[].pty_output_pending() else 0
+    return 1 if _desk(handle)[].pty_output_pending() else 0
 
 
 @export
-def tk_desktop_busy(h: Int) abi("C") -> Int32:
+def tk_desktop_busy(handle: Int) abi("C") -> Int32:
     """1 while the Desktop has frame-sliced work the user is waiting on
     (``Desktop.has_background_work``): a terminal host should then poll
     for input without blocking so the work runs every frame."""
-    if h == 0:
+    if handle == 0:
         return 0
-    return 1 if _desk(h)[].has_background_work() else 0
+    return 1 if _desk(handle)[].has_background_work() else 0
 
 
 @export
-def tk_desktop_tick(h: Int, cols: Int, rows: Int) abi("C"):
+def tk_desktop_tick(handle: Int, cols: Int, rows: Int) abi("C"):
     """Per-frame housekeeping Swift runs before laying out: external-change
     reload, menu visibility, file-tree opens, and the LSP/DAP/autosave
     ticks."""
-    if h == 0:
+    if handle == 0:
         return
     var screen = Rect(0, 0, cols, rows)
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     try:
         desktop.process_external_changes(screen)
     except e:
@@ -618,22 +618,22 @@ def tk_desktop_tick(h: Int, cols: Int, rows: Int) abi("C"):
 
 
 @export
-def tk_desktop_layout(h: Int, cols: Int, rows: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+def tk_desktop_layout(handle: Int, cols: Int, rows: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     """Paint the Desktop into a ``cols``x``rows`` grid and pack it into the
     caller's buffer (5 u32 per cell). Returns the number of cells written."""
-    if h == 0 or out_ptr == 0 or cols <= 0 or rows <= 0:
+    if handle == 0 or out_ptr == 0 or cols <= 0 or rows <= 0:
         return 0
-    var canvas = _frame_canvas(h, HOST_SURFACE_MAIN, cols, rows)
-    _desk(h)[].paint(canvas, Rect(0, 0, cols, rows))
-    swap(_desk(h)[].sub_grids, canvas.sub_grids)
+    var canvas = _frame_canvas(handle, HOST_SURFACE_MAIN, cols, rows)
+    _desk(handle)[].paint(canvas, Rect(0, 0, cols, rows))
+    swap(_desk(handle)[].sub_grids, canvas.sub_grids)
     return _pack_surface(
-        h, HOST_SURFACE_MAIN, canvas^, cols, rows, out_ptr, cap,
+        handle, HOST_SURFACE_MAIN, canvas^, cols, rows, out_ptr, cap,
     )
 
 
 @export
 def tk_editor_scroll_regions(
-    h: Int, cols: Int, rows: Int, out_ptr: Int, cap: Int
+    handle: Int, cols: Int, rows: Int, out_ptr: Int, cap: Int
 ) abi("C") -> Int:
     """Report the editor windows the host may smooth-scroll this frame.
     Writes N records of 9 Int32 words each into the caller's buffer
@@ -648,9 +648,9 @@ def tk_editor_scroll_regions(
     the overdraw render up by ``(sub + frac)`` rows, clipped between those
     fixed regions. Returns N (0 when nothing is eligible — focused window
     isn't an editor, an overlay is up, or the completion popup is open)."""
-    if h == 0 or out_ptr == 0 or cols <= 0 or rows <= 0 or cap <= 0:
+    if handle == 0 or out_ptr == 0 or cols <= 0 or rows <= 0 or cap <= 0:
         return 0
-    var regions = _desk(h)[].scroll_regions(Rect(0, 0, cols, rows))
+    var regions = _desk(handle)[].scroll_regions(Rect(0, 0, cols, rows))
     var op = Pointer[Int32, MutUnsafeUntrackedOrigin](unsafe_from_address=out_ptr)
     var length = len(regions)
     if length > cap:
@@ -671,7 +671,7 @@ def tk_editor_scroll_regions(
 
 @export
 def tk_editor_region_layout(
-    h: Int, window_index: Int, region_cols: Int, region_rows: Int,
+    handle: Int, window_index: Int, region_cols: Int, region_rows: Int,
     out_ptr: Int, cap: Int,
 ) abi("C") -> Int:
     """Render editor ``window_index``'s body at its current ``scroll_y`` into a
@@ -681,10 +681,10 @@ def tk_editor_region_layout(
     partially-visible bottom line, and a rubber-band edge all have content.
     The host composites this clipped to the editor interior, translated up
     by ``(sub + frac) × CELL_H``. Returns the number of cells written."""
-    if h == 0 or out_ptr == 0 or region_cols <= 0 or region_rows <= 0:
+    if handle == 0 or out_ptr == 0 or region_cols <= 0 or region_rows <= 0:
         return 0
     var canvas = Canvas(region_cols, region_rows)
-    _desk(h)[].paint_editor_region(
+    _desk(handle)[].paint_editor_region(
         window_index, canvas, region_cols, region_rows, True,
     )
     return pack_canvas(canvas, region_cols, region_rows, out_ptr, cap)
@@ -692,7 +692,7 @@ def tk_editor_region_layout(
 
 @export
 def tk_editor_overlay_bounds(
-    h: Int, cols: Int, rows: Int, out_ptr: Int
+    handle: Int, cols: Int, rows: Int, out_ptr: Int
 ) abi("C") -> Int:
     """Screen-cell bounds of the focused editor's active screen-anchored
     overlay — the minimap/diagnostic/spell tooltip or the LSP hover popup.
@@ -703,9 +703,9 @@ def tk_editor_overlay_bounds(
     — the host paints the drop shadow as a translucent layer over the body (see
     ``tk_desktop_set_host_owns_shadows``); otherwise it includes the baked cell
     shadow (box + 2 cols right / 1 row below)."""
-    if h == 0 or out_ptr == 0 or cols <= 0 or rows <= 0:
+    if handle == 0 or out_ptr == 0 or cols <= 0 or rows <= 0:
         return 0
-    var b = _desk(h)[].focused_overlay_bounds(Rect(0, 0, cols, rows))
+    var b = _desk(handle)[].focused_overlay_bounds(Rect(0, 0, cols, rows))
     guard case .some(r) = b else:
         return 0
     var op = Pointer[Int32, MutUnsafeUntrackedOrigin](unsafe_from_address=out_ptr)
@@ -718,16 +718,16 @@ def tk_editor_overlay_bounds(
 
 @export
 def tk_editor_smooth_begin(
-    h: Int, window_index: Int, cols: Int, rows: Int, out_ptr: Int
+    handle: Int, window_index: Int, cols: Int, rows: Int, out_ptr: Int
 ) abi("C") -> Int:
     """Seed a smooth-scroll gesture on editor ``window_index``. Writes two Int32
     words to ``out_ptr``: ``[cur_vis_milli, max_vis_milli]`` — the current
     vertical position and the maximum, as continuous *visual-row*
     coordinates × 1000. The host seeds its gesture from ``cur`` and clamps
     its rubber-band against ``max``. Returns 1 on success, 0 on bad args."""
-    if h == 0 or out_ptr == 0:
+    if handle == 0 or out_ptr == 0:
         return 0
-    var m = _desk(h)[].smooth_begin(window_index)
+    var m = _desk(handle)[].smooth_begin(window_index)
     var op = Pointer[Int32, MutUnsafeUntrackedOrigin](unsafe_from_address=out_ptr)
     op[unsafe_offset=0] = Int32(Int(m[0] * 1000.0))
     op[unsafe_offset=1] = Int32(Int(m[1] * 1000.0))
@@ -736,20 +736,20 @@ def tk_editor_smooth_begin(
 
 @export
 def tk_editor_smooth_set(
-    h: Int, window_index: Int, cols: Int, rows: Int, vis_milli: Int
+    handle: Int, window_index: Int, cols: Int, rows: Int, vis_milli: Int
 ) abi("C"):
     """Apply a host-driven smooth-scroll position to editor ``window_index``: a
     global visual-row coordinate × 1000 (``vis_milli``). The core clamps the
     integer part to ``[0, max]`` and maps it to a (buffer line, sub-row)
     anchor; the fractional remainder (possibly slightly out of range during
     rubber-band) becomes the sub-row pixel fraction."""
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].smooth_set(window_index, Float64(vis_milli) / 1000.0)
+    _desk(handle)[].smooth_set(window_index, Float64(vis_milli) / 1000.0)
 
 
 @export
-def tk_editor_minimap_to(h: Int, window_index: Int, frac_micro: Int) abi("C"):
+def tk_editor_minimap_to(handle: Int, window_index: Int, frac_micro: Int) abi("C"):
     """Scroll editor ``window_index`` proportionally from a minimap / scrollbar
     drag: ``frac_micro`` is the pointer's fractional position down the
     minimap × 1,000,000 (0 = top, 1e6 = bottom of the scrollable range). The
@@ -757,19 +757,19 @@ def tk_editor_minimap_to(h: Int, window_index: Int, frac_micro: Int) abi("C"):
     milli, so the fraction itself isn't the bottleneck: on a 10k-row file a
     milli fraction (1000 steps) would quantize to ~10-row stops, which read
     as uneven 2-row jumps when the pixel count doesn't divide evenly."""
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].minimap_to(window_index, Float64(frac_micro) / 1000000.0)
+    _desk(handle)[].minimap_to(window_index, Float64(frac_micro) / 1000000.0)
 
 
 @export
-def tk_desktop_hscroll_by(h: Int, cols: Int, screen_cols: Int, screen_rows: Int) abi("C") -> Int:
+def tk_desktop_hscroll_by(handle: Int, cols: Int, screen_cols: Int, screen_rows: Int) abi("C") -> Int:
     """Scroll the focused editor horizontally by ``cols`` columns (negative =
     left). Used by the host for a trackpad horizontal swipe / Shift+wheel.
     Returns 1 if an editor actually scrolled (so the host repaints), else 0."""
-    if h == 0:
+    if handle == 0:
         return 0
-    var moved = _desk(h)[].hscroll_focused(
+    var moved = _desk(handle)[].hscroll_focused(
         cols, Rect(0, 0, screen_cols, screen_rows),
     )
     return 1 if moved else 0
@@ -777,79 +777,79 @@ def tk_desktop_hscroll_by(h: Int, cols: Int, screen_cols: Int, screen_rows: Int)
 
 @export
 def tk_desktop_tab_bar_hscroll(
-    h: Int, cols: Int, x: Int, y: Int, screen_cols: Int, screen_rows: Int,
+    handle: Int, cols: Int, x: Int, y: Int, screen_cols: Int, screen_rows: Int,
 ) abi("C") -> Int:
     """A horizontal scroll (trackpad swipe / Shift+wheel) with the pointer at
     cell ``(x, y)``: 1 when that's over the in-grid tab bar, which then
     scrolled by ``cols`` columns — the host repaints and doesn't scroll the
     focused editor. 0 when the pointer is elsewhere."""
-    if h == 0:
+    if handle == 0:
         return 0
-    var moved = _desk(h)[].tab_bar_hscroll(
+    var moved = _desk(handle)[].tab_bar_hscroll(
         cols, Point(x, y), Rect(0, 0, screen_cols, screen_rows),
     )
     return 1 if moved else 0
 
 
 @export
-def tk_desktop_vscroll_active(h: Int) abi("C") -> Int:
+def tk_desktop_vscroll_active(handle: Int) abi("C") -> Int:
     """1 while a window-border vertical-scrollbar thumb drag is in progress
     (the press landed on the thumb). The host polls this right after a
     mouse-down to decide whether to route subsequent motion through the
     sub-cell ``tk_desktop_vscroll_drag`` path instead of normal mouse
     events."""
-    if h == 0:
+    if handle == 0:
         return 0
-    return 1 if _desk(h)[].vscroll_dragging() else 0
+    return 1 if _desk(handle)[].vscroll_dragging() else 0
 
 
 @export
-def tk_desktop_vscroll_drag(h: Int, mouse_y_milli: Int) abi("C") -> Int:
+def tk_desktop_vscroll_drag(handle: Int, mouse_y_milli: Int) abi("C") -> Int:
     """Continue the in-progress v-scrollbar thumb drag at a sub-cell pointer
     Y: ``mouse_y_milli`` is the pointer's fractional *cell row* × 1000 (raw
     pointer Y / cell height). Maps every line on a long file instead of the
     integer path's one-thumb-cell (~150-line) minimum. Returns 1 if a drag
     was active and consumed it, 0 otherwise."""
-    if h == 0:
+    if handle == 0:
         return 0
-    return 1 if _desk(h)[].vscroll_drag(Float64(mouse_y_milli) / 1000.0) else 0
+    return 1 if _desk(handle)[].vscroll_drag(Float64(mouse_y_milli) / 1000.0) else 0
 
 
 @export
-def tk_theme_version(h: Int) abi("C") -> Int:
+def tk_theme_version(handle: Int) abi("C") -> Int:
     """Monotonic counter that bumps whenever the active color theme changes.
     The Swift host polls this each frame and refetches the palette only when
     it moves — copying 256 ints every frame would be pointless churn."""
-    if h == 0:
+    if handle == 0:
         return 0
-    return _desk(h)[].theme_version
+    return _desk(handle)[].theme_version
 
 
 @export
-def tk_theme_palette(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+def tk_theme_palette(handle: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     """Write the active theme's 256-entry RGB palette (packed ``0xRRGGBB``)
     into the caller's UInt32 buffer. Returns the number of entries written
     (256, clamped to ``cap``). Swift resolves cell color indices through this
     table, so this is how a theme retints the whole native UI."""
-    if h == 0 or out_ptr == 0 or cap <= 0:
+    if handle == 0 or out_ptr == 0 or cap <= 0:
         return 0
     var op = Pointer[UInt32, MutUnsafeUntrackedOrigin](unsafe_from_address=out_ptr)
-    var length = len(_desk(h)[].active_theme.palette)
+    var length = len(_desk(handle)[].active_theme.palette)
     if length > cap:
         length = cap
     for slot in range(length):
-        op[unsafe_offset=slot] = _desk(h)[].active_theme.palette[slot]
+        op[unsafe_offset=slot] = _desk(handle)[].active_theme.palette[slot]
     return length
 
 
 @export
-def tk_desktop_set_font_options(h: Int, ptr: Int, n: Int) abi("C"):
+def tk_desktop_set_font_options(handle: Int, ptr: Int, n: Int) abi("C"):
     """Register the monospace font families the host can render cells
     with — newline-separated UTF-8 family names. Their presence is what
     makes the Settings Font section appear; the terminal frontend never
     calls this. The built-in bitmap-font default row is added by the
     Mojo side, so the host passes only real system families."""
-    if h == 0:
+    if handle == 0:
         return
     var text = string_from_address(ptr, n)
     var names = List[String]()
@@ -857,11 +857,11 @@ def tk_desktop_set_font_options(h: Int, ptr: Int, n: Int) abi("C"):
     for ref line in lines:
         if len(line.as_bytes()) > 0:
             names.append(line)
-    _desk(h)[].host_font_names = names^
+    _desk(handle)[].host_font_names = names^
 
 
 @export
-def tk_desktop_set_open_projects(h: Int, ptr: Int, n: Int) abi("C"):
+def tk_desktop_set_open_projects(handle: Int, ptr: Int, n: Int) abi("C"):
     """Tell this Desktop which project roots are open across the whole
     app — newline-separated, canonical (realpath'd) UTF-8 paths, one per
     host window, including this window's own.
@@ -872,7 +872,7 @@ def tk_desktop_set_open_projects(h: Int, ptr: Int, n: Int) abi("C"):
     early-outs on an unchanged list. The terminal frontend never calls
     it (one project per process), which leaves the marker off there.
     """
-    if h == 0:
+    if handle == 0:
         return
     var text = string_from_address(ptr, n)
     var paths = List[String]()
@@ -880,93 +880,93 @@ def tk_desktop_set_open_projects(h: Int, ptr: Int, n: Int) abi("C"):
     for ref line in lines:
         if len(line.as_bytes()) > 0:
             paths.append(line)
-    _desk(h)[].set_open_projects(paths^)
+    _desk(handle)[].set_open_projects(paths^)
 
 
 @export
-def tk_font_version(h: Int) abi("C") -> Int:
+def tk_font_version(handle: Int) abi("C") -> Int:
     """Monotonic counter that bumps whenever ``config.font`` changes.
     The Swift host polls this each frame (like ``tk_theme_version``) and
     refetches the font name + rebuilds its cell font only when it moves."""
-    if h == 0:
+    if handle == 0:
         return 0
-    return _desk(h)[].font_version
+    return _desk(handle)[].font_version
 
 
 @export
-def tk_font_name(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+def tk_font_name(handle: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     """Write the cell font's family name (UTF-8; ``Desktop.cell_font``)
     into the caller's buffer and return the byte count. 0 means "use the
     built-in bitmap font" — the config's empty-string default, and always
     the Turbo Vision look's."""
-    if h == 0 or out_ptr == 0 or cap <= 0:
+    if handle == 0 or out_ptr == 0 or cap <= 0:
         return 0
-    return _write_clamped(_desk(h)[].cell_font(), out_ptr, cap)
+    return _write_clamped(_desk(handle)[].cell_font(), out_ptr, cap)
 
 
 @export
-def tk_font_area_name(h: Int, slot: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+def tk_font_area_name(handle: Int, slot: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     """``tk_font_name`` for the font of area ``slot`` (``FONT_*`` in
     ``cell``, the slot ``pack_canvas`` puts in each cell), resolved by
     ``Desktop.area_font``. Polled with ``tk_font_name``."""
-    if h == 0 or out_ptr == 0 or cap <= 0:
+    if handle == 0 or out_ptr == 0 or cap <= 0:
         return 0
-    return _write_clamped(_desk(h)[].area_font(slot), out_ptr, cap)
+    return _write_clamped(_desk(handle)[].area_font(slot), out_ptr, cap)
 
 
 @export
-def tk_font_area_size(h: Int, slot: Int) abi("C") -> Int:
+def tk_font_area_size(handle: Int, slot: Int) abi("C") -> Int:
     """Area ``slot``'s own font size in points (``Desktop.area_font_size``),
     0 when it uses the cell's. Polled with ``tk_font_name``."""
-    if h == 0:
+    if handle == 0:
         return 0
-    return _desk(h)[].area_font_size(slot)
+    return _desk(handle)[].area_font_size(slot)
 
 
 @export
-def tk_desktop_set_area_scale(h: Int, slot: Int, w_milli: Int, h_milli: Int) abi("C"):
+def tk_desktop_set_area_scale(handle: Int, slot: Int, w_milli: Int, h_milli: Int) abi("C"):
     """Area ``slot``'s cell in thousandths of the screen's cell, measured by
     the host from the area's font at ``tk_font_area_size`` (1000 x 1000
     when it has no size of its own). Panes in that area lay out a grid of
     those cells (``Canvas.place_sub_grid``)."""
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].set_area_scale(slot, w_milli, h_milli)
+    _desk(handle)[].set_area_scale(slot, w_milli, h_milli)
 
 
 @export
-def tk_desktop_set_mouse_fine(h: Int, x_milli: Int, y_milli: Int) abi("C"):
+def tk_desktop_set_mouse_fine(handle: Int, x_milli: Int, y_milli: Int) abi("C"):
     """The pointer for the next mouse call, in thousandths of a cell, so a
     pane on a grid of another cell size can tell which of its cells it's
     over (``Event.fine``)."""
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].set_mouse_fine(x_milli, y_milli)
+    _desk(handle)[].set_mouse_fine(x_milli, y_milli)
 
 
 @export
-def tk_desktop_sub_grid_count(h: Int, surface: Int) abi("C") -> Int:
+def tk_desktop_sub_grid_count(handle: Int, surface: Int) abi("C") -> Int:
     """How many sub-grids the last frame of ``surface`` (0 the main
     window, 1 the floating panels) placed. Cells of that frame whose word
     0 carries ``sub`` (bits 26..31) = k + 1 show sub-grid k."""
-    if h == 0:
+    if handle == 0:
         return 0
     if surface == HOST_SURFACE_PANELS:
-        return len(_desk(h)[].panel_sub_grids)
-    return len(_desk(h)[].sub_grids)
+        return len(_desk(handle)[].panel_sub_grids)
+    return len(_desk(handle)[].sub_grids)
 
 
 @export
-def tk_desktop_sub_grid_info(h: Int, surface: Int, i: Int, out_ptr: Int) abi("C") -> Int:
+def tk_desktop_sub_grid_info(handle: Int, surface: Int, i: Int, out_ptr: Int) abi("C") -> Int:
     """Sub-grid ``i``'s ``[slot, x, y, w, h, cols, rows]`` (Int32 words):
     its font slot, the rect it shows through in screen cells, and its own
     size in the area's cells, drawn from the rect's top-left. 1 on
     success."""
-    if h == 0 or out_ptr == 0:
+    if handle == 0 or out_ptr == 0:
         return 0
     if surface == HOST_SURFACE_PANELS:
-        return _sub_grid_info(_desk(h)[].panel_sub_grids, i, out_ptr)
-    return _sub_grid_info(_desk(h)[].sub_grids, i, out_ptr)
+        return _sub_grid_info(_desk(handle)[].panel_sub_grids, i, out_ptr)
+    return _sub_grid_info(_desk(handle)[].sub_grids, i, out_ptr)
 
 
 def _sub_grid_info(imm grids: List[SubGrid], i: Int, out_ptr: Int) -> Int:
@@ -986,15 +986,15 @@ def _sub_grid_info(imm grids: List[SubGrid], i: Int, out_ptr: Int) -> Int:
 
 @export
 def tk_desktop_sub_grid_layout(
-    h: Int, surface: Int, i: Int, out_ptr: Int, cap: Int,
+    handle: Int, surface: Int, i: Int, out_ptr: Int, cap: Int,
 ) abi("C") -> Int:
     """Pack sub-grid ``i``'s cells like ``tk_desktop_layout`` does a
     frame's. Returns the number of cells written."""
-    if h == 0 or out_ptr == 0:
+    if handle == 0 or out_ptr == 0:
         return 0
     if surface == HOST_SURFACE_PANELS:
-        return _pack_sub_grid(_desk(h)[].panel_sub_grids, i, out_ptr, cap)
-    return _pack_sub_grid(_desk(h)[].sub_grids, i, out_ptr, cap)
+        return _pack_sub_grid(_desk(handle)[].panel_sub_grids, i, out_ptr, cap)
+    return _pack_sub_grid(_desk(handle)[].sub_grids, i, out_ptr, cap)
 
 
 def _pack_sub_grid(imm grids: List[SubGrid], i: Int, out_ptr: Int, cap: Int) -> Int:
@@ -1005,18 +1005,18 @@ def _pack_sub_grid(imm grids: List[SubGrid], i: Int, out_ptr: Int, cap: Int) -> 
 
 
 @export
-def tk_font_size(h: Int) abi("C") -> Int:
+def tk_font_size(handle: Int) abi("C") -> Int:
     """The cell font's point size (``Desktop.cell_font_size``). 0 means
     "the font's default size" — the host picks 16 for the bundled bitmap
     font, 13 for other families. Polled together with ``tk_font_name``
     whenever ``tk_font_version`` moves."""
-    if h == 0:
+    if handle == 0:
         return 0
-    return _desk(h)[].cell_font_size()
+    return _desk(handle)[].cell_font_size()
 
 
 @export
-def tk_desktop_set_font_size_info(h: Int, effective: Int, ideal: Int) abi("C"):
+def tk_desktop_set_font_size_info(handle: Int, effective: Int, ideal: Int) abi("C"):
     """Host reports the active font's live size info after every font
     apply: ``effective`` is the point size actually rendering (resolves
     the 0-means-default config value), ``ideal`` is the font's design
@@ -1024,14 +1024,14 @@ def tk_desktop_set_font_size_info(h: Int, effective: Int, ideal: Int) abi("C"):
     ppem for true bitmap fonts, 0 when unknown. Settings displays the
     effective size in its stepper and gates the "Restore ideal" button
     on the ideal."""
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].host_font_effective_size = effective
-    _desk(h)[].host_font_ideal_size = ideal
+    _desk(handle)[].host_font_effective_size = effective
+    _desk(handle)[].host_font_ideal_size = ideal
 
 
 @export
-def tk_desktop_set_float_allowed(h: Int, on: Int) abi("C"):
+def tk_desktop_set_float_allowed(handle: Int, on: Int) abi("C"):
     """Tell the Desktop whether the host has a floating panels' window for
     it (the native app, in a display configuration that has one).
 
@@ -1039,34 +1039,34 @@ def tk_desktop_set_float_allowed(h: Int, on: Int) abi("C"):
     window, which the host drives via ``tk_desktop_surface_*``
     (``HOST_SURFACE_PANELS``); while it's zero they dock to their home
     edges. See docs/dock-edges.md and docs/floating-panels.md."""
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].float_allowed = on != 0
+    _desk(handle)[].float_allowed = on != 0
 
 
 @export
-def tk_desktop_close_floating_panels(h: Int) abi("C"):
+def tk_desktop_close_floating_panels(handle: Int) abi("C"):
     """The floating panels' window was closed: every panel in it closes.
     Their kinds keep floating."""
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].close_floating_panels()
+    _desk(handle)[].close_floating_panels()
 
 
 @export
-def tk_desktop_panels_visible_count(h: Int) abi("C") -> Int:
+def tk_desktop_panels_visible_count(handle: Int) abi("C") -> Int:
     """Number of tool panels currently open in the floating panels' window.
 
     The host polls this to auto-hide the floating panel window when the last
     panel closes and re-show it when one reopens. See docs/floating-panels.md."""
-    if h == 0:
+    if handle == 0:
         return 0
-    return _desk(h)[].panels_visible_count()
+    return _desk(handle)[].panels_visible_count()
 
 
 @export
 def tk_desktop_surface_layout(
-    h: Int, surface: Int, cols: Int, rows: Int, out_ptr: Int, cap: Int,
+    handle: Int, surface: Int, cols: Int, rows: Int, out_ptr: Int, cap: Int,
 ) abi("C") -> Int:
     """Paint one of the host's other windows — ``surface`` a
     ``HOST_SURFACE_*``: the floating panels, Settings, the dialog window or
@@ -1074,30 +1074,30 @@ def tk_desktop_surface_layout(
     ``tk_desktop_layout``. Returns the number of cells written. None of
     them ticks: the main window's ``tk_desktop_tick`` drives the whole
     Desktop's per-frame work."""
-    if h == 0 or out_ptr == 0 or cols <= 0 or rows <= 0:
+    if handle == 0 or out_ptr == 0 or cols <= 0 or rows <= 0:
         return 0
     var screen = Rect(0, 0, cols, rows)
     if surface == HOST_SURFACE_PANELS:
-        var canvas = _frame_canvas(h, HOST_SURFACE_PANELS, cols, rows)
-        _desk(h)[].paint_panels(canvas, screen)
-        swap(_desk(h)[].panel_sub_grids, canvas.sub_grids)
+        var canvas = _frame_canvas(handle, HOST_SURFACE_PANELS, cols, rows)
+        _desk(handle)[].paint_panels(canvas, screen)
+        swap(_desk(handle)[].panel_sub_grids, canvas.sub_grids)
         return _pack_surface(
-            h, HOST_SURFACE_PANELS, canvas^, cols, rows, out_ptr, cap,
+            handle, HOST_SURFACE_PANELS, canvas^, cols, rows, out_ptr, cap,
         )
     if surface != HOST_SURFACE_SETTINGS and surface != HOST_SURFACE_DIALOG \
             and surface != HOST_SURFACE_GIT:
         return 0
-    var canvas = _unscaled_frame_canvas(h, surface, cols, rows)
+    var canvas = _unscaled_frame_canvas(handle, surface, cols, rows)
     if surface == HOST_SURFACE_SETTINGS:
-        _desk(h)[].paint_settings(canvas, screen)
+        _desk(handle)[].paint_settings(canvas, screen)
     elif surface == HOST_SURFACE_DIALOG:
-        _desk(h)[].paint_dialog_window(canvas, screen)
+        _desk(handle)[].paint_dialog_window(canvas, screen)
     else:
-        _desk(h)[].paint_git_window(canvas, screen)
-    return _pack_surface(h, surface, canvas^, cols, rows, out_ptr, cap)
+        _desk(handle)[].paint_git_window(canvas, screen)
+    return _pack_surface(handle, surface, canvas^, cols, rows, out_ptr, cap)
 
 
-def _surface_event(h: Int, surface: Int, var event: Event, cols: Int, rows: Int) -> Int32:
+def _surface_event(handle: Int, surface: Int, var event: Event, cols: Int, rows: Int) -> Int32:
     """Route ``event`` to the window ``surface``; the host action it makes
     (only the main, panels and dialog windows make one)."""
     var screen = Rect(0, 0, cols, rows)
@@ -1105,17 +1105,17 @@ def _surface_event(h: Int, surface: Int, var event: Event, cols: Int, rows: Int)
     try:
         if surface == HOST_SURFACE_MAIN:
             if event.kind == EVENT_MOUSE:
-                _desk(h)[].take_mouse_fine(event)
-            action = _desk(h)[].handle_event(event, screen)
+                _desk(handle)[].take_mouse_fine(event)
+            action = _desk(handle)[].handle_event(event, screen)
         elif surface == HOST_SURFACE_PANELS:
-            _desk(h)[].take_mouse_fine(event)
-            action = _desk(h)[].handle_panels_event(event, screen)
+            _desk(handle)[].take_mouse_fine(event)
+            action = _desk(handle)[].handle_panels_event(event, screen)
         elif surface == HOST_SURFACE_SETTINGS:
-            _desk(h)[].handle_settings_event(event, screen)
+            _desk(handle)[].handle_settings_event(event, screen)
         elif surface == HOST_SURFACE_DIALOG:
-            action = _desk(h)[].handle_dialog_window_event(event, screen)
+            action = _desk(handle)[].handle_dialog_window_event(event, screen)
         elif surface == HOST_SURFACE_GIT:
-            _desk(h)[].handle_git_window_event(event, screen)
+            _desk(handle)[].handle_git_window_event(event, screen)
     except e:
         print("turbokod: surface", surface, "event:", String(e))
     return _action_code(action)
@@ -1123,29 +1123,29 @@ def _surface_event(h: Int, surface: Int, var event: Event, cols: Int, rows: Int)
 
 @export
 def tk_desktop_surface_key(
-    h: Int, surface: Int, key: UInt32, mods: UInt8, cols: Int, rows: Int,
+    handle: Int, surface: Int, key: UInt32, mods: UInt8, cols: Int, rows: Int,
 ) abi("C") -> Int32:
     """A keystroke in the window ``surface`` (see
     ``tk_desktop_surface_layout``), with ``tk_desktop_key``'s Ctrl/Cmd
     canonicalization."""
-    if h == 0:
+    if handle == 0:
         return ACT_NONE
     return _surface_event(
-        h, surface, Event.key_event(_canon_ctrl_key(key, mods), mods),
+        handle, surface, Event.key_event(_canon_ctrl_key(key, mods), mods),
         cols, rows,
     )
 
 
 @export
 def tk_desktop_surface_mouse(
-    h: Int, surface: Int, x: Int, y: Int, button: UInt8, pressed: UInt8,
+    handle: Int, surface: Int, x: Int, y: Int, button: UInt8, pressed: UInt8,
     motion: UInt8, mods: UInt8, cols: Int, rows: Int, click_count: UInt8,
 ) abi("C") -> Int32:
     """A mouse event in the window ``surface``."""
-    if h == 0:
+    if handle == 0:
         return ACT_NONE
     return _surface_event(
-        h, surface, _mouse_event(x, y, button, pressed, motion, mods, click_count),
+        handle, surface, _mouse_event(x, y, button, pressed, motion, mods, click_count),
         cols, rows,
     )
 
@@ -1166,31 +1166,31 @@ def tk_desktop_surface_mouse(
 
 
 @export
-def tk_desktop_set_settings_detached(h: Int, on: Int) abi("C"):
+def tk_desktop_set_settings_detached(handle: Int, on: Int) abi("C"):
     """Tell the Desktop the Settings view is rendered on a separate host
     window. The terminal frontend never sets this — there Settings is a
     movable/resizable in-grid dialog."""
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].set_settings_detached(on != 0)
+    _desk(handle)[].set_settings_detached(on != 0)
 
 
 @export
-def tk_desktop_settings_active(h: Int) abi("C") -> Int32:
+def tk_desktop_settings_active(handle: Int) abi("C") -> Int32:
     """1 while the Settings view is open. The host polls this per tick and
     shows/hides its settings window on transitions (the Mojo side opens via
     the menu action and closes via Esc / the Close button, so the host can't
     know without asking)."""
-    if h == 0:
+    if handle == 0:
         return Int32(0)
     # The native Settings window (macOS-style UI) stands in for this one.
-    if _desk(h)[].settings.active and not _desk(h)[].settings_native():
+    if _desk(handle)[].settings.active and not _desk(handle)[].settings_native():
         return Int32(1)
     return Int32(0)
 
 
 @export
-def tk_desktop_take_attention(h: Int) abi("C") -> Int32:
+def tk_desktop_take_attention(handle: Int) abi("C") -> Int32:
     """Drain and return the count of attention events (a Claude session
     in a terminal pane finishing its turn, the debugger hitting a stop)
     since the last call. The host polls this every tick and, when the
@@ -1198,35 +1198,35 @@ def tk_desktop_take_attention(h: Int) abi("C") -> Int32:
     bell). Each event also stays unseen on the pane it came from, and so
     on the Dock badge (``tk_desktop_attention_unseen``), until the host
     calls ``tk_desktop_attention_seen``."""
-    if h == 0:
+    if handle == 0:
         return Int32(0)
-    return Int32(_desk(h)[].take_attention_events())
+    return Int32(_desk(handle)[].take_attention_events())
 
 
 @export
-def tk_desktop_attention_unseen(h: Int) abi("C") -> Int32:
+def tk_desktop_attention_unseen(handle: Int) abi("C") -> Int32:
     """Pings this Desktop raised that the user hasn't seen yet — summed
     over the project windows, the Dock badge. A ping stays unseen until
     the host calls ``tk_desktop_attention_seen``."""
-    if h == 0:
+    if handle == 0:
         return Int32(0)
-    return Int32(_desk(h)[].attention_unseen())
+    return Int32(_desk(handle)[].attention_unseen())
 
 
 @export
-def tk_desktop_attention_seen(h: Int, flash: Int) abi("C"):
+def tk_desktop_attention_seen(handle: Int, flash: Int) abi("C"):
     """The user is looking at this Desktop's window (its main or floating-
     panels window is key in the active app). ``flash=1`` when they just
     switched to it: each pane a ping came from gets an outline that fades
     out over a second (``tk_desktop_attention_flashes``)."""
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].mark_attention_seen(flash != 0)
+    _desk(handle)[].mark_attention_seen(flash != 0)
 
 
 @export
 def tk_desktop_attention_flashes(
-    h: Int, panels: Int, cols: Int, rows: Int, out_ptr: Int, cap: Int,
+    handle: Int, panels: Int, cols: Int, rows: Int, out_ptr: Int, cap: Int,
 ) abi("C") -> Int:
     """The attention outlines the host draws (macOS and Mac OS 9 looks; the
     core paints them in cells otherwise) on the main window (``panels=0``)
@@ -1234,9 +1234,9 @@ def tk_desktop_attention_flashes(
     age}`` in cells, ``age`` ms into the ``ATTENTION_FLASH_MS`` fade (an
     age lower than last time is a fresh flash of the same pane). 0 when
     none is showing."""
-    if h == 0:
+    if handle == 0:
         return 0
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     if not desktop.host_pane_headers():
         return 0
     var flashes = desktop.attention_flashes(Rect(0, 0, cols, rows), panels != 0)
@@ -1254,15 +1254,15 @@ def tk_desktop_attention_flashes(
 
 
 @export
-def tk_desktop_focus(h: Int, on: Int, cols: Int, rows: Int) abi("C"):
+def tk_desktop_focus(handle: Int, on: Int, cols: Int, rows: Int) abi("C"):
     """The terminal's focus-in / focus-out report (``CSI I`` / ``CSI O``),
     from ``tk-tui``: the same ``EVENT_FOCUS_*`` the standalone terminal
     build feeds ``handle_event`` (autosave on focus-out, forwarding to
     the terminal panes, seeing pings on focus-in)."""
-    if h == 0:
+    if handle == 0:
         return
     try:
-        _ = _desk(h)[].handle_event(
+        _ = _desk(handle)[].handle_event(
             Event.focus_event(on != 0), Rect(0, 0, cols, rows),
         )
     except e:
@@ -1277,7 +1277,7 @@ comptime _REQ_PANELS_FLOAT = 16
 
 
 @export
-def tk_desktop_take_window_requests(h: Int, mask: Int) abi("C") -> Int32:
+def tk_desktop_take_window_requests(handle: Int, mask: Int) abi("C") -> Int32:
     """Drain the one-shot window requests in ``mask``.
 
     Returns the bits that were set. Each fires once and clears whether
@@ -1296,9 +1296,9 @@ def tk_desktop_take_window_requests(h: Int, mask: Int) abi("C") -> Int32:
     - 16: open a floating panels' window — a panel was just floated while
       there's none — and allow floating (``tk_desktop_set_float_allowed``).
     """
-    if h == 0:
+    if handle == 0:
         return Int32(0)
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     var out = 0
     if (mask & _REQ_PANEL_FOCUS) != 0 and desktop.consume_panel_focus_request():
         out |= _REQ_PANEL_FOCUS
@@ -1314,36 +1314,36 @@ def tk_desktop_take_window_requests(h: Int, mask: Int) abi("C") -> Int32:
 
 
 @export
-def tk_desktop_debug_stopped(h: Int) abi("C") -> Int32:
+def tk_desktop_debug_stopped(handle: Int) abi("C") -> Int32:
     """1 while a DAP session is active and paused (stopped event received,
     not yet resumed). Backs ``TK_CAPTURE_WHEN=debug-stopped`` — the host's
     scripted-screenshot path polls this to know the debugger has actually
     hit its breakpoint before grabbing the frame (see scripts/screenshots.sh)."""
-    if h == 0:
+    if handle == 0:
         return Int32(0)
-    if _desk(h)[].dap.is_stopped():
+    if _desk(handle)[].dap.is_stopped():
         return Int32(1)
     return Int32(0)
 
 
 @export
-def tk_desktop_settings_close(h: Int) abi("C"):
+def tk_desktop_settings_close(handle: Int) abi("C"):
     """Close the Settings view — the host calls this when the user closes
     the settings window via its native close button (the reverse direction
     of ``tk_desktop_settings_active``)."""
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].close_settings()
+    _desk(handle)[].close_settings()
 
 
 @export
-def tk_desktop_key(h: Int, key: UInt32, mods: UInt8, cols: Int, rows: Int) abi("C") -> Int32:
+def tk_desktop_key(handle: Int, key: UInt32, mods: UInt8, cols: Int, rows: Int) abi("C") -> Int32:
     """``tk_desktop_surface_key`` on the main surface (tk-tui's entry)."""
-    return tk_desktop_surface_key(h, HOST_SURFACE_MAIN, key, mods, cols, rows)
+    return tk_desktop_surface_key(handle, HOST_SURFACE_MAIN, key, mods, cols, rows)
 
 
 @export
-def tk_desktop_mod_key(h: Int, mod_id: UInt32, pressed: UInt8) abi("C") -> Int32:
+def tk_desktop_mod_key(handle: Int, mod_id: UInt32, pressed: UInt8) abi("C") -> Int32:
     """Bare modifier-key transition (press/release of a lone modifier,
     e.g. Option/Alt) from the AppKit host's ``flagsChanged``. The
     terminal frontend synthesizes these from ``CSI ... z`` sequences;
@@ -1352,55 +1352,55 @@ def tk_desktop_mod_key(h: Int, mod_id: UInt32, pressed: UInt8) abi("C") -> Int32
     gestures. ``mod_id`` is one of the ``MOD_KEY_*`` constants. The
     Desktop routes this straight to the focused editor and ignores the
     screen rect, so we pass an empty one."""
-    if h == 0:
+    if handle == 0:
         return ACT_NONE
     return _surface_event(
-        h, HOST_SURFACE_MAIN, Event.mod_key_event(mod_id, pressed != 0), 0, 0,
+        handle, HOST_SURFACE_MAIN, Event.mod_key_event(mod_id, pressed != 0), 0, 0,
     )
 
 
 @export
 def tk_desktop_mouse(
-    h: Int, x: Int, y: Int, button: UInt8, pressed: UInt8, motion: UInt8,
+    handle: Int, x: Int, y: Int, button: UInt8, pressed: UInt8, motion: UInt8,
     mods: UInt8, cols: Int, rows: Int, click_count: UInt8,
 ) abi("C") -> Int32:
     """``tk_desktop_surface_mouse`` on the main surface."""
     return tk_desktop_surface_mouse(
-        h, HOST_SURFACE_MAIN, x, y, button, pressed, motion, mods, cols, rows,
+        handle, HOST_SURFACE_MAIN, x, y, button, pressed, motion, mods, cols, rows,
         click_count,
     )
 
 
 @export
-def tk_desktop_pointer_shape(h: Int, x: Int, y: Int, cols: Int, rows: Int) abi("C") -> Int32:
+def tk_desktop_pointer_shape(handle: Int, x: Int, y: Int, cols: Int, rows: Int) abi("C") -> Int32:
     """``tk_desktop_surface_pointer_shape`` on the main surface (tk-tui's
     entry)."""
-    return tk_desktop_surface_pointer_shape(h, HOST_SURFACE_MAIN, x, y, cols, rows)
+    return tk_desktop_surface_pointer_shape(handle, HOST_SURFACE_MAIN, x, y, cols, rows)
 
 
 @export
 def tk_desktop_surface_pointer_shape(
-    h: Int, surface: Int, x: Int, y: Int, cols: Int, rows: Int,
+    handle: Int, surface: Int, x: Int, y: Int, cols: Int, rows: Int,
 ) abi("C") -> Int32:
     """A ``host_abi.SHAPE_*`` code for the pointer at ``(x, y)`` on the main
     surface, the floating panels or the git window; the default arrow
     elsewhere."""
-    if h == 0:
+    if handle == 0:
         return Int32(0)
     var pos = Point(x, y)
     var screen = Rect(0, 0, cols, rows)
     if surface == HOST_SURFACE_MAIN:
-        return shape_code(_desk(h)[].pointer_shape_at(pos, screen))
+        return shape_code(_desk(handle)[].pointer_shape_at(pos, screen))
     if surface == HOST_SURFACE_PANELS:
-        return shape_code(_desk(h)[].pointer_shape_panels(pos, screen))
-    if surface == HOST_SURFACE_GIT and _desk(h)[].local_changes.active:
-        return shape_code(_desk(h)[].local_changes.pointer_shape(pos))
+        return shape_code(_desk(handle)[].pointer_shape_panels(pos, screen))
+    if surface == HOST_SURFACE_GIT and _desk(handle)[].local_changes.active:
+        return shape_code(_desk(handle)[].local_changes.pointer_shape(pos))
     return Int32(0)
 
 
 @export
 def tk_desktop_surface_drop_paths(
-    h: Int, surface: Int, x: Int, y: Int, paths_ptr: Int, paths_len: Int,
+    handle: Int, surface: Int, x: Int, y: Int, paths_ptr: Int, paths_len: Int,
     cols: Int, rows: Int,
 ) abi("C") -> Int32:
     """Host drag-and-drop of files onto the main surface or the floating
@@ -1410,35 +1410,35 @@ def tk_desktop_surface_drop_paths(
     so a shell or Claude session there receives them exactly as a terminal
     emulator's drag-to-insert would. 1 when a pane consumed the drop, else 0
     (the host then leaves the OS drag unhandled)."""
-    if h == 0 or (surface != HOST_SURFACE_MAIN and surface != HOST_SURFACE_PANELS):
+    if handle == 0 or (surface != HOST_SURFACE_MAIN and surface != HOST_SURFACE_PANELS):
         return Int32(0)
     var text = escape_drop_paths(string_from_address(paths_ptr, paths_len))
     if len(text.as_bytes()) == 0:
         return Int32(0)
     var pos = Point(x, y)
     var screen = Rect(0, 0, cols, rows)
-    var done = _desk(h)[].drop_text_on_pane(text, pos, screen) \
+    var done = _desk(handle)[].drop_text_on_pane(text, pos, screen) \
         if surface == HOST_SURFACE_MAIN \
-        else _desk(h)[].drop_text_on_floating_pane(text, pos, screen)
+        else _desk(handle)[].drop_text_on_floating_pane(text, pos, screen)
     return Int32(1) if done else Int32(0)
 
 
 @export
 def tk_desktop_surface_drop_target(
-    h: Int, surface: Int, x: Int, y: Int, cols: Int, rows: Int,
+    handle: Int, surface: Int, x: Int, y: Int, cols: Int, rows: Int,
 ) abi("C") -> Int32:
     """Classify a drag-and-drop landing at cell ``(x, y)``: 1 = terminal
     pane, 2 = editor body (main surface only), 0 = nothing droppable. The
     host polls it during the drag (the copy / no-drop cursor) and on drop
     (terminal paste vs the editor's format-choice menu)."""
-    if h == 0:
+    if handle == 0:
         return Int32(0)
     var pos = Point(x, y)
     var screen = Rect(0, 0, cols, rows)
     if surface == HOST_SURFACE_MAIN:
-        return Int32(_desk(h)[].drop_target_at(pos, screen))
+        return Int32(_desk(handle)[].drop_target_at(pos, screen))
     if surface == HOST_SURFACE_PANELS:
-        return Int32(_desk(h)[].drop_target_panel_at(pos, screen))
+        return Int32(_desk(handle)[].drop_target_panel_at(pos, screen))
     return Int32(0)
 
 
@@ -1448,20 +1448,20 @@ def tk_desktop_surface_drop_target(
 
 @export
 def tk_desktop_insert_text(
-    h: Int, x: Int, y: Int, text_ptr: Int, text_len: Int, cols: Int, rows: Int,
+    handle: Int, x: Int, y: Int, text_ptr: Int, text_len: Int, cols: Int, rows: Int,
 ) abi("C") -> Int32:
     """Insert ``text`` verbatim into the editor window under cell ``(x, y)``,
     placing the caret at the drop point first. Backs the editor branch of
     drag-and-drop: the host has already formatted the dropped path (full path /
     filename / project-relative) per the menu choice, so no escaping happens
     here. Returns 1 when an editor consumed it, else 0."""
-    if h == 0:
+    if handle == 0:
         return Int32(0)
     var text = string_from_address(text_ptr, text_len)
     if len(text.as_bytes()) == 0:
         return Int32(0)
     try:
-        if _desk(h)[].drop_text_on_editor(text, Point(x, y), Rect(0, 0, cols, rows)):
+        if _desk(handle)[].drop_text_on_editor(text, Point(x, y), Rect(0, 0, cols, rows)):
             return Int32(1)
     except e:
         print("turbokod: tk_desktop_insert_text:", String(e))
@@ -1469,28 +1469,28 @@ def tk_desktop_insert_text(
 
 
 @export
-def tk_desktop_paste_target_is_editor(h: Int) abi("C") -> Int32:
+def tk_desktop_paste_target_is_editor(handle: Int) abi("C") -> Int32:
     """1 when a paste should go to an editor (an editor window is focused and
     no terminal pane / file tree has keyboard focus). The host checks this
     before offering the file-path paste menu — see ``tk_desktop_paste_text``."""
-    if h == 0:
+    if handle == 0:
         return Int32(0)
-    return Int32(1) if _desk(h)[].paste_target_is_editor() else Int32(0)
+    return Int32(1) if _desk(handle)[].paste_target_is_editor() else Int32(0)
 
 
 @export
-def tk_desktop_paste_text(h: Int, text_ptr: Int, text_len: Int) abi("C") -> Int32:
+def tk_desktop_paste_text(handle: Int, text_ptr: Int, text_len: Int) abi("C") -> Int32:
     """Insert ``text`` verbatim at the focused editor's caret. Backs the
     file-path paste menu (Cmd+V of a file copied in Finder): the host has
     formatted the path per the menu choice, like the editor drop branch but at
     the current cursor rather than a drop point. Returns 1 when handled."""
-    if h == 0:
+    if handle == 0:
         return Int32(0)
     var text = string_from_address(text_ptr, text_len)
     if len(text.as_bytes()) == 0:
         return Int32(0)
     try:
-        if _desk(h)[].insert_text_focused_editor(text):
+        if _desk(handle)[].insert_text_focused_editor(text):
             return Int32(1)
     except e:
         print("turbokod: tk_desktop_paste_text:", String(e))
@@ -1498,7 +1498,7 @@ def tk_desktop_paste_text(h: Int, text_ptr: Int, text_len: Int) abi("C") -> Int3
 
 
 @export
-def tk_desktop_paste_clipboard_text(h: Int, text_ptr: Int, text_len: Int) abi("C") -> Int32:
+def tk_desktop_paste_clipboard_text(handle: Int, text_ptr: Int, text_len: Int) abi("C") -> Int32:
     """Paste ``text`` into whatever owns keyboard focus — the host-driven
     counterpart to the in-core ``Cmd+V`` (``EDITOR_PASTE``) path. The Swift host
     reads the system pasteboard and Unicode-normalizes it to NFC before calling
@@ -1507,14 +1507,14 @@ def tk_desktop_paste_clipboard_text(h: Int, text_ptr: Int, text_len: Int) abi("C
     mark, so an unnormalized paste renders as ``?``. Routes through the same
     focus logic as ``EDITOR_PASTE`` (terminal pane first, then editor, with
     line-clipboard handling). Returns 1 when something consumed the paste."""
-    if h == 0:
+    if handle == 0:
         return Int32(0)
     var text = string_from_address(text_ptr, text_len)
-    return Int32(1) if _desk(h)[].paste_text_into_focus(text) else Int32(0)
+    return Int32(1) if _desk(handle)[].paste_text_into_focus(text) else Int32(0)
 
 
 @export
-def tk_desktop_set_host_owns_menu(h: Int, on: Int) abi("C"):
+def tk_desktop_set_host_owns_menu(handle: Int, on: Int) abi("C"):
     """Tell the Desktop a host frontend owns the menu surface.
 
     When ``on`` is non-zero, Desktop stops painting the in-grid menu bar
@@ -1524,13 +1524,13 @@ def tk_desktop_set_host_owns_menu(h: Int, on: Int) abi("C"):
     via ``tk_desktop_menu_invoke``. Idempotent; call once after
     ``tk_desktop_new``.
     """
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].host_owns_menu = on != 0
+    _desk(handle)[].host_owns_menu = on != 0
 
 
 @export
-def tk_desktop_set_host_owns_shadows(h: Int, on: Int) abi("C"):
+def tk_desktop_set_host_owns_shadows(handle: Int, on: Int) abi("C"):
     """Tell the Desktop a host frontend draws the editor body popups' drop
     shadows itself, as a real translucent layer over the live (smooth-scrolled)
     text. When ``on`` is non-zero the core stops baking the cell-darkening
@@ -1540,25 +1540,25 @@ def tk_desktop_set_host_owns_shadows(h: Int, on: Int) abi("C"):
     it. Without it the baked shadow tears away from the body during a sub-cell
     smooth-scroll gesture. Idempotent; call once after ``tk_desktop_new``.
     """
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].host_owns_shadows = on != 0
+    _desk(handle)[].host_owns_shadows = on != 0
 
 
 @export
-def tk_desktop_set_panels_focused(h: Int, on: Int) abi("C"):
+def tk_desktop_set_panels_focused(handle: Int, on: Int) abi("C"):
     """Tell the Desktop whether its floating panels' window is the key
     window, per frame like ``tk_desktop_set_host_focused``: the window's
     Turbo Vision frame is drawn with double lines while it is, and the
     keyboard is its panes' from when it becomes key
     (``Desktop.set_panels_focused``)."""
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].set_panels_focused(on != 0)
+    _desk(handle)[].set_panels_focused(on != 0)
 
 
 @export
-def tk_desktop_set_host_focused(h: Int, on: Int) abi("C"):
+def tk_desktop_set_host_focused(handle: Int, on: Int) abi("C"):
     """Tell the Desktop whether its host window currently owns the OS
     keyboard focus (is the key window).
 
@@ -1569,22 +1569,22 @@ def tk_desktop_set_host_focused(h: Int, on: Int) abi("C"):
     caret. Defaults to focused, so the terminal frontend (single window)
     need not call it.
     """
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].set_host_focused(on != 0)
+    _desk(handle)[].set_host_focused(on != 0)
 
 
 @export
-def tk_desktop_refresh_git(h: Int) abi("C"):
+def tk_desktop_refresh_git(handle: Int) abi("C"):
     """Force a git-state refresh: invalidate every editor's cached HEAD
     baseline so the change gutter re-diffs on the next paint, regardless of
     the cheap 1 Hz mtime poll. The host calls this on focus-gain (Cmd+Tab
     back) — the user may have run git operations or edited files in another
     app while we were backgrounded, and a worktree-only change doesn't move
     the ``.git/HEAD``/``.git/index`` mtimes the poll watches."""
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].force_git_refresh()
+    _desk(handle)[].force_git_refresh()
 
 
 def _snap_field(mut buf: List[UInt8], text: String):
@@ -1600,7 +1600,7 @@ def _snap_flag(mut buf: List[UInt8], v: Bool):
 
 
 @export
-def tk_desktop_menu_snapshot(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+def tk_desktop_menu_snapshot(handle: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     """Serialize the current ``menu_bar`` into a flat TSV-shaped buffer.
 
     The host re-reads this every tick and rebuilds its native menu when
@@ -1618,9 +1618,9 @@ def tk_desktop_menu_snapshot(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     the length; one larger than ``cap`` means nothing was written and
     the host should grow its buffer and retry (``_write_bytes``).
     """
-    if h == 0:
+    if handle == 0:
         return 0
-    ref bar = _desk(h)[].menu_bar
+    ref bar = _desk(handle)[].menu_bar
     # Bytes, appended once: the host polls this every tick, and
     # ``text = text + …`` recopied the whole snapshot per field, on top of
     # a deep copy of each menu.
@@ -1656,7 +1656,7 @@ def tk_desktop_menu_snapshot(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
 
 @export
 def tk_desktop_menu_invoke(
-    h: Int, action_ptr: Int, action_len: Int, cols: Int, rows: Int,
+    handle: Int, action_ptr: Int, action_len: Int, cols: Int, rows: Int,
 ) abi("C") -> Int32:
     """Run the menu action identified by its action string.
 
@@ -1667,12 +1667,12 @@ def tk_desktop_menu_invoke(
     ``_action_code``). 0 means the action ran entirely inside the
     Desktop (no host follow-up needed).
     """
-    if h == 0:
+    if handle == 0:
         return ACT_NONE
     var action = string_from_address(action_ptr, action_len)
     if len(action.as_bytes()) == 0:
         return ACT_NONE
-    var result = _desk(h)[].dispatch_action(action, Rect(0, 0, cols, rows))
+    var result = _desk(handle)[].dispatch_action(action, Rect(0, 0, cols, rows))
     # ``dispatch_action`` returns the *unhandled* action string back to
     # the host (so it can route framework-level actions like Quit / Open
     # via its own UI). Map that the same way handle_event does.
@@ -1720,25 +1720,25 @@ def _native_dialog_json(ref desktop: Desktop) -> String:
 
 
 @export
-def tk_desktop_native_dialog(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+def tk_desktop_native_dialog(handle: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     """Describe the dialog the host should show as a native sheet (the
     macOS-style UI), as UTF-8 JSON with a ``kind`` of ``confirm`` /
     ``color`` / ``choice`` / ``prompt`` / ``save_as``. Returns the byte
     length: 0 when no such
     dialog is up, and a length larger than ``cap`` (nothing written) when
     the buffer is too small, so the host can grow it and retry."""
-    if h == 0:
+    if handle == 0:
         return 0
-    return _write_out(_native_dialog_json(_desk(h)[]), out_ptr, cap)
+    return _write_out(_native_dialog_json(_desk(handle)[]), out_ptr, cap)
 
 
 @export
-def tk_desktop_native_dialog_up(h: Int) abi("C") -> Int32:
+def tk_desktop_native_dialog_up(handle: Int) abi("C") -> Int32:
     """1 when ``tk_desktop_native_dialog`` has a dialog to describe — the
     question without building its JSON."""
-    if h == 0:
+    if handle == 0:
         return 0
-    return 1 if _desk(h)[].native_dialog_active() else 0
+    return 1 if _desk(handle)[].native_dialog_active() else 0
 
 
 def _copy_out(bytes: Span[UInt8, _], n: Int, out_ptr: Int):
@@ -1788,22 +1788,22 @@ def _json_span(a: Int, b: Int) -> JsonValue:
 
 
 @export
-def tk_desktop_native_ui(h: Int) abi("C") -> Int32:
+def tk_desktop_native_ui(handle: Int) abi("C") -> Int32:
     """1 while the macOS-style UI is on for this window's Desktop — the
     host shows its native tab strip only then."""
-    if h == 0:
+    if handle == 0:
         return 0
-    return 1 if _desk(h)[].native_ui() else 0
+    return 1 if _desk(handle)[].native_ui() else 0
 
 
 @export
-def tk_desktop_focused_file(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+def tk_desktop_focused_file(handle: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     """The focused editor's file and cursor line (0-based), for the host's
     Handoff activity: ``{"path": …, "row": n}``; 0 while no editor with a
     file has the focus."""
-    if h == 0:
+    if handle == 0:
         return 0
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     var f = desktop.windows.focused
     if f < 0 or f >= len(desktop.windows.windows) or not desktop.windows.windows[f].is_editor:
         return 0
@@ -1817,37 +1817,37 @@ def tk_desktop_focused_file(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
 
 
 @export
-def tk_desktop_platinum_ui(h: Int) abi("C") -> Int32:
+def tk_desktop_platinum_ui(handle: Int) abi("C") -> Int32:
     """1 while the Mac OS 9 look is on for this window's Desktop — the host
     then draws the declarative dialogs, the confirms, the window chrome,
     the tab strip and the editor's scroll bar Platinum-style."""
-    if h == 0:
+    if handle == 0:
         return 0
-    return 1 if _desk(h)[].platinum_ui() else 0
+    return 1 if _desk(handle)[].platinum_ui() else 0
 
 
 @export
-def tk_desktop_tv_frame(h: Int) abi("C") -> Int32:
+def tk_desktop_tv_frame(handle: Int) abi("C") -> Int32:
     """1 while this window's Desktop wants the Turbo Vision project frame
     (``Desktop.tv_frame``): the host makes the window borderless and lays
     the grid inside a ``tk_desktop_layout_frame`` ring."""
-    if h == 0:
+    if handle == 0:
         return 0
-    return 1 if _desk(h)[].tv_frame() else 0
+    return 1 if _desk(handle)[].tv_frame() else 0
 
 
 @export
 def tk_desktop_dialog_window(
-    h: Int, cols: Int, rows: Int, out_ptr: Int, cap: Int,
+    handle: Int, cols: Int, rows: Int, out_ptr: Int, cap: Int,
 ) abi("C") -> Int:
     """The Turbo Vision look's dialog window (``Desktop.dialog_window``):
     the git view or a declarative dialog in a borderless window of its own,
     as JSON ``{"kind", "title", "cols", "rows", "resizable"}`` — its size
     in cells for a ``cols`` × ``rows`` project window. Nothing (0) while
     there's none. Same buffer contract as ``tk_desktop_native_dialog``."""
-    if h == 0:
+    if handle == 0:
         return 0
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     var kind = desktop.dialog_window()
     if len(kind.as_bytes()) == 0:
         return 0
@@ -1869,13 +1869,13 @@ def tk_desktop_dialog_window(
 
 
 @export
-def tk_desktop_git_window(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+def tk_desktop_git_window(handle: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     """The Turbo Vision look's git window (``Desktop.git_window_open``) as JSON
     ``{"title"}``; nothing (0) while it isn't up. Same buffer contract as
     ``tk_desktop_native_dialog``."""
-    if h == 0:
+    if handle == 0:
         return 0
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     if not desktop.git_window_open():
         return 0
     var object = json_object()
@@ -1884,7 +1884,7 @@ def tk_desktop_git_window(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
 
 
 @export
-def tk_desktop_set_key_surface(h: Int, surface: Int) abi("C"):
+def tk_desktop_set_key_surface(handle: Int, surface: Int) abi("C"):
     """Which of the project's surfaces has the key window:
     ``HOST_SURFACE_MAIN``, ``HOST_SURFACE_PANELS``, or -1 for anything
     else (one of its dialog windows). The host reports it before
@@ -1892,53 +1892,53 @@ def tk_desktop_set_key_surface(h: Int, surface: Int) abi("C"):
     own (Find / Replace, Settings) only takes Paste / Undo / … typed
     there, and a menu-bar chord replayed into the core reaches the
     focused tool pane in the floating panels."""
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].project_window_key = surface == HOST_SURFACE_MAIN \
+    _desk(handle)[].project_window_key = surface == HOST_SURFACE_MAIN \
         or surface == HOST_SURFACE_PANELS
-    _desk(h)[].panels_window_key = surface == HOST_SURFACE_PANELS
+    _desk(handle)[].panels_window_key = surface == HOST_SURFACE_PANELS
 
 
 @export
-def tk_desktop_set_git_window_key(h: Int, on: Int) abi("C"):
+def tk_desktop_set_git_window_key(handle: Int, on: Int) abi("C"):
     """Whether the git window (any look) is the key window."""
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].set_git_window_key(on != 0)
+    _desk(handle)[].set_git_window_key(on != 0)
 
 
 @export
-def tk_desktop_set_git_docked(h: Int, on: Int) abi("C"):
+def tk_desktop_set_git_docked(handle: Int, on: Int) abi("C"):
     """Whether the git window is docked over the project window rather
     than floating: the Turbo Vision look's dock box shows it."""
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].git_window_docked = on != 0
+    _desk(handle)[].git_window_docked = on != 0
 
 
 @export
 def tk_desktop_layout_frame(
-    h: Int, cols: Int, rows: Int, zoomed: Int, out_ptr: Int, cap: Int,
+    handle: Int, cols: Int, rows: Int, zoomed: Int, out_ptr: Int, cap: Int,
 ) abi("C") -> Int:
     """Paint the project frame on the window's whole ``cols``x``rows`` grid
     (``Desktop.paint_frame``) and pack it like ``tk_desktop_layout``. Only
     the ring is meant to show; the Desktop's grid covers the rest."""
-    if h == 0 or out_ptr == 0 or cols <= 0 or rows <= 0:
+    if handle == 0 or out_ptr == 0 or cols <= 0 or rows <= 0:
         return 0
     var canvas = Canvas(cols, rows)
-    _desk(h)[].paint_frame(canvas, Rect(0, 0, cols, rows), zoomed != 0)
+    _desk(handle)[].paint_frame(canvas, Rect(0, 0, cols, rows), zoomed != 0)
     return pack_canvas(canvas, cols, rows, out_ptr, cap)
 
 
 @export
-def tk_desktop_frame_info(h: Int, cols: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+def tk_desktop_frame_info(handle: Int, cols: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     """The project frame's title row for a ``cols``-wide window, as JSON:
     ``{"path", "icon", "title": [a, b]}`` — the proxy icon's file (empty:
     none), the first of its two cells (-1: not painted) and the title's
     cell span. Same buffer contract as ``tk_desktop_native_dialog``."""
-    if h == 0:
+    if handle == 0:
         return 0
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     var span = desktop.frame_title_span(cols)
     var object = json_object()
     object.put(String("path"), json_str(desktop.frame_path()))
@@ -1948,15 +1948,15 @@ def tk_desktop_frame_info(h: Int, cols: Int, out_ptr: Int, cap: Int) abi("C") ->
 
 
 @export
-def tk_desktop_tabs(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+def tk_desktop_tabs(handle: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     """The windows as tabs for the host's native tab strip, as JSON:
     ``{"focused": i, "tabs": [{"title", "path", "dirty"}, …]}`` in window
     index order (the index ``tk_desktop_tab_select`` / ``_close`` take).
     ``dirty`` means unsaved. Same buffer contract as
     ``tk_desktop_native_dialog``."""
-    if h == 0:
+    if handle == 0:
         return 0
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     # Review hosts its changeset in a transient window that mustn't be a
     # tab (focusing another tab would suspend the review): no strip.
     if desktop.review.active:
@@ -1980,15 +1980,15 @@ def tk_desktop_tabs(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
 
 
 @export
-def tk_desktop_status_layout(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+def tk_desktop_status_layout(handle: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     """Where the last paint put the status bar's parts, in cell columns
     on the bottom row, so the host can redraw them as controls without
     moving a click target: ``{"git": [a, b], "message": [a, b],
     "targets": [[a, b, active], …]}``, each span ``[a, b)``, empty when
     nothing was painted. 0 while a full-screen modal covers the bar."""
-    if h == 0:
+    if handle == 0:
         return 0
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     if desktop._fullscreen_modal_active():
         return 0
     ref sb = desktop.status_bar
@@ -2010,37 +2010,37 @@ def tk_desktop_status_layout(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
 
 @export
 def tk_desktop_tab_select(
-    h: Int, index: Int, cols: Int, rows: Int,
+    handle: Int, index: Int, cols: Int, rows: Int,
 ) abi("C") -> Int32:
     """Focus window ``index`` (a click on its tab)."""
-    if h == 0:
+    if handle == 0:
         return ACT_NONE
-    return _action_code(_desk(h)[].dispatch_action(
+    return _action_code(_desk(handle)[].dispatch_action(
         WINDOW_FOCUS_PREFIX + String(index), Rect(0, 0, cols, rows),
     ))
 
 
 @export
-def tk_desktop_tab_close(h: Int, index: Int) abi("C"):
+def tk_desktop_tab_close(handle: Int, index: Int) abi("C"):
     """Close window ``index`` (its tab's close button); unsaved work raises
     the usual Cancel / Delete / Save question first."""
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].close_tab(index)
+    _desk(handle)[].close_tab(index)
 
 
 # --- macOS-style UI: merge (file changed on disk under unsaved edits) --------
 
 
 @export
-def tk_desktop_merge(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+def tk_desktop_merge(handle: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     """The merge view for the native sheet: ``{file, current, conflicts:
     [{ours, theirs, before, after, choice, edited}]}`` — line lists, with
     up to three agreed lines of context either side. 0 when it isn't up
     natively."""
-    if h == 0:
+    if handle == 0:
         return 0
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     if not desktop.native_merge_active():
         return 0
     ref m = desktop.merge_view
@@ -2075,11 +2075,11 @@ def tk_desktop_merge(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
 
 @export
 def tk_desktop_merge_choose(
-    h: Int, conflict_index: Int, choice: Int, ptr: Int, n: Int,
+    handle: Int, conflict_index: Int, choice: Int, ptr: Int, n: Int,
 ) abi("C"):
     """Resolve conflict ``conflict_index``: 1 yours, 2 on disk, 3 both, 4 edited (the
     JSON string array carries the edited lines)."""
-    if h == 0:
+    if handle == 0:
         return
     var edited = List[String]()
     if choice == 4:
@@ -2089,19 +2089,19 @@ def tk_desktop_merge_choose(
                 edited.append(element.as_str())
         except:
             return
-    _desk(h)[].merge_view.native_choose(conflict_index, choice, edited^)
+    _desk(handle)[].merge_view.native_choose(conflict_index, choice, edited^)
 
 
 @export
 def tk_desktop_merge_finish(
-    h: Int, apply: Int, cols: Int, rows: Int,
+    handle: Int, apply: Int, cols: Int, rows: Int,
 ) abi("C") -> Int32:
     """Apply (1) or postpone (0). Returns 0 when Apply was refused because
     a conflict has no choice yet."""
-    if h == 0:
+    if handle == 0:
         return 0
     try:
-        return 1 if _desk(h)[].native_merge_finish(
+        return 1 if _desk(handle)[].native_merge_finish(
             apply != 0, Rect(0, 0, cols, rows),
         ) else 0
     except:
@@ -2112,14 +2112,14 @@ def tk_desktop_merge_finish(
 
 
 @export
-def tk_desktop_history(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+def tk_desktop_history(handle: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     """Git ▸ History (of a file or a selection) for the native sheet:
     ``{title, selected, entries: [[sha, author, date, subject, pushed]]}``
     — patches come one at a time from ``tk_desktop_history_patch``. 0 when
     it isn't up natively."""
-    if h == 0:
+    if handle == 0:
         return 0
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     if not desktop.native_history_active():
         return 0
     ref hs = desktop.history
@@ -2141,12 +2141,12 @@ def tk_desktop_history(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
 
 @export
 def tk_desktop_history_patch(
-    h: Int, index: Int, out_ptr: Int, cap: Int,
+    handle: Int, index: Int, out_ptr: Int, cap: Int,
 ) abi("C") -> Int:
     """Entry ``index``'s patch text (raw ``git log -p`` output)."""
-    if h == 0:
+    if handle == 0:
         return 0
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     if not desktop.native_history_active() or index < 0 \
             or index >= len(desktop.history.entries):
         return 0
@@ -2154,11 +2154,11 @@ def tk_desktop_history_patch(
 
 
 @export
-def tk_desktop_history_act(h: Int, op: Int, index: Int) abi("C"):
+def tk_desktop_history_act(handle: Int, op: Int, index: Int) abi("C"):
     """``op`` 0 selects entry ``index``, 1 closes the history."""
-    if h == 0:
+    if handle == 0:
         return
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     if op == 0:
         desktop.native_history_select(index)
     elif op == 1:
@@ -2210,13 +2210,13 @@ def _tree_stamp(ref t: FileTree, screen: Rect, which: Int) -> Int:
 
 
 @export
-def tk_desktop_tree_stamp(h: Int, cols: Int, rows: Int) abi("C") -> Int:
+def tk_desktop_tree_stamp(handle: Int, cols: Int, rows: Int) abi("C") -> Int:
     """A stamp of the tree ``tk_desktop_tree`` would return: equal stamps
     mean an equal payload, so the host skips the fetch. 0 when no tree is
     shown natively."""
-    if h == 0:
+    if handle == 0:
         return 0
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     var screen = Rect(0, 0, cols, rows)
     if _review_tree_shown(desktop):
         return _tree_stamp(desktop.review_tree, screen, 2)
@@ -2227,7 +2227,7 @@ def tk_desktop_tree_stamp(h: Int, cols: Int, rows: Int) abi("C") -> Int:
 
 @export
 def tk_desktop_tree(
-    h: Int, cols: Int, rows: Int, out_ptr: Int, cap: Int,
+    handle: Int, cols: Int, rows: Int, out_ptr: Int, cap: Int,
 ) abi("C") -> Int:
     """The file tree for the native source list laid over its cells —
     the project tree, or while reviewing the changeset's file list:
@@ -2235,9 +2235,9 @@ def tk_desktop_tree(
     ``root``, ``selected``, ``focused`` and ``entries: [[name, depth,
     is_dir, expanded, modified, path]]``. 0 when no tree is shown
     natively. Same buffer contract as ``tk_desktop_native_dialog``."""
-    if h == 0:
+    if handle == 0:
         return 0
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     var screen = Rect(0, 0, cols, rows)
     if _review_tree_shown(desktop):
         return _write_out(_tree_json(desktop.review_tree, screen), out_ptr, cap)
@@ -2247,14 +2247,14 @@ def tk_desktop_tree(
 
 
 @export
-def tk_desktop_tree_act(h: Int, op: Int, index: Int, x: Int, y: Int) abi("C"):
+def tk_desktop_tree_act(handle: Int, op: Int, index: Int, x: Int, y: Int) abi("C"):
     """A native tree row was acted on: ``op`` 0 select, 1 expand / collapse,
     2 open (file) or toggle (directory), 3 context menu anchored at cell
     ``x``, ``y``. While reviewing it acts on the changeset's file list
     (opening a file reviews it; there is no context menu)."""
-    if h == 0:
+    if handle == 0:
         return
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     if _review_tree_shown(desktop):
         if op == 0:
             desktop.review_tree.native_select(index)
@@ -2280,7 +2280,7 @@ def tk_desktop_tree_act(h: Int, op: Int, index: Int, x: Int, y: Int) abi("C"):
 
 @export
 def tk_desktop_host_items(
-    h: Int, surface: Int, out_ptr: Int, cap: Int,
+    handle: Int, surface: Int, out_ptr: Int, cap: Int,
 ) abi("C") -> Int:
     """The last frame's framework chrome on ``surface`` (``HOST_SURFACE_*``:
     0 project window, 1 floating panels, 2 Settings, 3 dialog, 4 git) for
@@ -2296,9 +2296,9 @@ def tk_desktop_host_items(
     whether it's dragged; a scroll bar's thumb span along it (``ka`` ..
     ``kb``, same units); the colors the core would have used (0xRRGGBB).
     Draw-only: the cells under an item take the mouse. 0 when none."""
-    if h == 0 or surface < 0 or surface >= HOST_SURFACES:
+    if handle == 0 or surface < 0 or surface >= HOST_SURFACES:
         return 0
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     var array = json_array()
     for ref it in desktop.host_items[surface]:
         var object = json_object()
@@ -2346,28 +2346,28 @@ def _attr_rgb(ref desktop: Desktop, attr: Attr, fg: Bool) -> Int:
 
 @export
 def tk_desktop_test_results(
-    h: Int, tag: Int, generation: Int, version: Int, out_ptr: Int, cap: Int,
+    handle: Int, tag: Int, generation: Int, version: Int, out_ptr: Int, cap: Int,
 ) abi("C") -> Int:
     """The test results view ``tag`` (from its host items) for the native
     header and list: ``TestResultsView.native_state`` — the tests changed
     since ``version`` of run ``generation`` the host already has (pass -1
     for everything), with the progress and selection. 0 when there's no
     such view."""
-    if h == 0:
+    if handle == 0:
         return 0
-    var o = _desk(h)[].native_test_state(tag, generation, version)
+    var o = _desk(handle)[].native_test_state(tag, generation, version)
     if o.is_null():
         return 0
     return _write_out(encode_json(o), out_ptr, cap)
 
 
 @export
-def tk_desktop_test_detail(h: Int, tag: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+def tk_desktop_test_detail(handle: Int, tag: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     """The selected test of results view ``tag`` for the native detail
     (``TestResultsView.native_detail``). 0 when there's no such view."""
-    if h == 0:
+    if handle == 0:
         return 0
-    var o = _desk(h)[].native_test_detail(tag)
+    var o = _desk(handle)[].native_test_detail(tag)
     if o.is_null():
         return 0
     return _write_out(encode_json(o), out_ptr, cap)
@@ -2375,14 +2375,14 @@ def tk_desktop_test_detail(h: Int, tag: Int, out_ptr: Int, cap: Int) abi("C") ->
 
 @export
 def tk_desktop_test_results_act(
-    h: Int, tag: Int, op: Int, index: Int, ptr: Int, n: Int,
+    handle: Int, tag: Int, op: Int, index: Int, ptr: Int, n: Int,
 ) abi("C"):
     """A native results view's action: ``op`` 0 select test ``index``, 1
     open test ``index``, 2 open the file (string) at line ``index``, 3 open
     the URL (string). The pane takes the keyboard either way."""
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].native_test_act(tag, op, index, string_from_address(ptr, n))
+    _desk(handle)[].native_test_act(tag, op, index, string_from_address(ptr, n))
 
 
 # --- macOS-style UI: editor scroller --------------------------------------------
@@ -2390,16 +2390,16 @@ def tk_desktop_test_results_act(
 
 @export
 def tk_desktop_editor_scroller(
-    h: Int, cols: Int, rows: Int, out_ptr: Int, cap: Int,
+    handle: Int, cols: Int, rows: Int, out_ptr: Int, cap: Int,
 ) abi("C") -> Int:
     """The focused editor's vertical scroll for a native overlay scroller
     (frameless tabbed editors have no grid scroll bar): ``{win, x, y, w, h,
     cur, max}`` — the editor's interior cells and its position / maximum
     in visual rows × 1000 (wrap-aware). Drive it with
     ``tk_editor_minimap_to``. 0 when there's nothing to show."""
-    if h == 0:
+    if handle == 0:
         return 0
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     if not desktop.host_tabs() or not desktop.windows.tabbed \
             or not desktop.windows.focused_is_editor() \
             or desktop._fullscreen_modal_active() or desktop.history.active \
@@ -2495,15 +2495,15 @@ def _write_panes(
 
 @export
 def tk_desktop_panes(
-    h: Int, cols: Int, rows: Int, out_ptr: Int, cap: Int,
+    handle: Int, cols: Int, rows: Int, out_ptr: Int, cap: Int,
 ) abi("C") -> Int:
     """The docked tool panes' headers for the native overlay: an array of
     ``{kind, index, x, y, w, h, title, focused, state, hint, close, commands:
-    [[label, id]]}`` (the header is the ``h`` rows from ``y``). 0 when panes
+    [[label, id]]}`` (the header is the ``handle`` rows from ``y``). 0 when panes
     don't get native headers."""
-    if h == 0:
+    if handle == 0:
         return 0
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     if not desktop.host_docked_pane_headers():
         return 0
     return _write_panes(desktop, desktop._dock_slots(Rect(0, 0, cols, rows)), out_ptr, cap)
@@ -2511,13 +2511,13 @@ def tk_desktop_panes(
 
 @export
 def tk_desktop_panels_panes(
-    h: Int, cols: Int, rows: Int, out_ptr: Int, cap: Int,
+    handle: Int, cols: Int, rows: Int, out_ptr: Int, cap: Int,
 ) abi("C") -> Int:
     """``tk_desktop_panes`` for the floating-panels window: the same
     headers, at the panes' rows in that window's ``cols`` × ``rows``."""
-    if h == 0:
+    if handle == 0:
         return 0
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     if not desktop.host_floating_pane_headers():
         return 0
     return _write_panes(
@@ -2527,14 +2527,14 @@ def tk_desktop_panels_panes(
 
 @export
 def tk_desktop_pane_act(
-    h: Int, kind: Int, index: Int, op: Int, ptr: Int, n: Int,
+    handle: Int, kind: Int, index: Int, op: Int, ptr: Int, n: Int,
 ) abi("C"):
     """A native pane header control: ``op`` 0 focus, 1 close, 2 minimize /
     restore, 3 maximize / restore, 4 run the command whose id is the
     string."""
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].native_pane_act(UInt8(kind), index, op, string_from_address(ptr, n))
+    _desk(handle)[].native_pane_act(UInt8(kind), index, op, string_from_address(ptr, n))
 
 
 # --- macOS-style UI: debug pane inspect tables ---------------------------------
@@ -2554,7 +2554,7 @@ def _split_at(text: String, sep: String) -> Tuple[String, String]:
 
 @export
 def tk_desktop_debug_inspect(
-    h: Int, panels: Int, cols: Int, rows: Int, out_ptr: Int, cap: Int,
+    handle: Int, panels: Int, cols: Int, rows: Int, out_ptr: Int, cap: Int,
 ) abi("C") -> Int:
     """The debug pane's Stack / Locals / Watches for native tables laid
     over their cells: ``{x, y, w, h, output, focused, status, frames: [[row, name,
@@ -2566,9 +2566,9 @@ def tk_desktop_debug_inspect(
     isn't empty. ``panels`` 1 asks for the floating-panels window, 0 for
     the main one; ``cols`` × ``rows`` is that surface. 0 when the grid
     draws them, or the pane is on the other surface."""
-    if h == 0:
+    if handle == 0:
         return 0
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     ref p = desktop.debug_pane
     var r = p.native_rect
     if not p.visible or not p.host_inspect or r.is_empty() \
@@ -2637,15 +2637,15 @@ def tk_desktop_debug_inspect(
 
 @export
 def tk_desktop_debug_inspect_act(
-    h: Int, op: Int, row: Int, ptr: Int, n: Int,
+    handle: Int, op: Int, row: Int, ptr: Int, n: Int,
 ) abi("C"):
     """A native inspect table's action: ``op`` 0 select the frame at
     ``row``, 1 expand / collapse the variable at ``row``, 2 remove the
     watch at ``row``, 3 add the string as a watch, 4 just focus the
     pane."""
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].native_debug_act(op, row, string_from_address(ptr, n))
+    _desk(handle)[].native_debug_act(op, row, string_from_address(ptr, n))
 
 
 # --- macOS-style UI: review mode ----------------------------------------------
@@ -2653,7 +2653,7 @@ def tk_desktop_debug_inspect_act(
 
 @export
 def tk_desktop_review(
-    h: Int, cols: Int, rows: Int, out_ptr: Int, cap: Int,
+    handle: Int, cols: Int, rows: Int, out_ptr: Int, cap: Int,
 ) abi("C") -> Int:
     """Review mode for the native host. Picking: ``{mode: "picker", tab,
     labels, pushed, cursor}`` (``pushed[i]`` false for a commit that isn't
@@ -2661,9 +2661,9 @@ def tk_desktop_review(
     [[path, added, deleted]], cur_file, change_index, change_total, num,
     den, editable, bar: {x, y, w, h}}`` with ``bar`` the toolbar row's
     cells to overlay. 0 when review isn't up natively."""
-    if h == 0:
+    if handle == 0:
         return 0
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     ref rv = desktop.review
     var object = json_object()
     if desktop.native_review_picker():
@@ -2707,13 +2707,13 @@ def tk_desktop_review(
 
 
 @export
-def tk_desktop_review_act(h: Int, op: Int, arg: Int) abi("C"):
+def tk_desktop_review_act(handle: Int, op: Int, arg: Int) abi("C"):
     """Review actions: ``op`` 0 show picker tab ``arg``, 1 review picker
     row ``arg``, 2 cancel / end the review, 3 next change, 4 previous
     change, 5 review changeset file ``arg``."""
-    if h == 0:
+    if handle == 0:
         return
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     if op == 0:
         desktop.native_review_tab(arg)
     elif op == 1:
@@ -2732,13 +2732,13 @@ def tk_desktop_review_act(h: Int, op: Int, arg: Int) abi("C"):
 
 
 @export
-def tk_desktop_take_find_request(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+def tk_desktop_take_find_request(handle: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     """One-shot: Find / Replace was asked for, so show the find bar —
     ``{mode: find|replace, seed, case, word, regex}``. 0 when nothing is
     pending; the request is kept until it fits the buffer."""
-    if h == 0:
+    if handle == 0:
         return 0
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     if len(desktop.native_find_request.as_bytes()) == 0:
         return 0
     var object = json_object()
@@ -2754,9 +2754,9 @@ def tk_desktop_take_find_request(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int
 
 
 @export
-def tk_desktop_find(h: Int, ptr: Int, n: Int) abi("C"):
+def tk_desktop_find(handle: Int, ptr: Int, n: Int) abi("C"):
     """Run a find bar button: ``{op, find, replace, case, word, regex}``."""
-    if h == 0:
+    if handle == 0:
         return
     try:
         var o = parse_json(string_from_address(ptr, n))
@@ -2765,7 +2765,7 @@ def tk_desktop_find(h: Int, ptr: Int, n: Int) abi("C"):
             json_get_bool(o, String("word"), False),
             json_get_bool(o, String("regex"), False),
         )
-        _desk(h)[].native_find(
+        _desk(handle)[].native_find(
             json_get_string(o, String("op")),
             json_get_string(o, String("find")),
             json_get_string(o, String("replace")),
@@ -2779,7 +2779,7 @@ def tk_desktop_find(h: Int, ptr: Int, n: Int) abi("C"):
 
 
 @export
-def tk_desktop_popup(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+def tk_desktop_popup(handle: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     """The anchored popup (editor / tab context menu, spelling, test
     gutter, diagnostic, LSP status) the host shows as an ``NSMenu``:
     ``{kind, x, y, surface?, items: [{label, code, enabled, separator?}]}``
@@ -2787,9 +2787,9 @@ def tk_desktop_popup(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     when ``surface`` is ``"panels"``, else the main window. 0 when none is
     up. Same buffer contract as
     ``tk_desktop_native_dialog``."""
-    if h == 0:
+    if handle == 0:
         return 0
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     var kind = desktop.native_popup_kind()
     if len(kind.as_bytes()) == 0:
         return 0
@@ -2818,13 +2818,13 @@ def tk_desktop_popup(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
 
 
 @export
-def tk_desktop_popup_choose(h: Int, code: Int) abi("C") -> Int32:
+def tk_desktop_popup_choose(handle: Int, code: Int) abi("C") -> Int32:
     """The native popup closed with item ``code`` picked (0 = dismissed).
     Returns a host action code."""
-    if h == 0:
+    if handle == 0:
         return ACT_NONE
     try:
-        return _action_code(_desk(h)[].native_popup_choose(code))
+        return _action_code(_desk(handle)[].native_popup_choose(code))
     except:
         return ACT_NONE
 
@@ -2939,27 +2939,27 @@ def _panel_json(ref desktop: Desktop, ref p: RightPanel, pane: Int) -> JsonValue
 
 
 @export
-def tk_desktop_git(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+def tk_desktop_git(handle: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     """The git view as JSON for the host (``look``: the macOS window or the
     Platinum one): files (``x`` / ``y`` porcelain columns), branches, commits, selections, focus, busy /
     flash / status lines and the open overlay. 0 when the view isn't up
     natively. Same buffer contract as ``tk_desktop_native_dialog``."""
-    if h == 0:
+    if handle == 0:
         return 0
-    return _write_out(_git_state_json(_desk(h)[]), out_ptr, cap)
+    return _write_out(_git_state_json(_desk(handle)[]), out_ptr, cap)
 
 
 @export
 def tk_desktop_git_panels(
-    h: Int, cols: Int, rows: Int, out_ptr: Int, cap: Int,
+    handle: Int, cols: Int, rows: Int, out_ptr: Int, cap: Int,
 ) abi("C") -> Int:
     """The right side for the current selection: ``{panels: [{pane,
     cursor, rows: [[kind, text]], spans: [[row, byte_start, byte_end,
     rgb]]}], bg, fg}`` — Unstaged + Staged for a file, one info panel for
     a branch or commit. Row kinds are ``LocalChanges``' ``_LINE_*``."""
-    if h == 0:
+    if handle == 0:
         return 0
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     if not desktop.native_git_active():
         return 0
     desktop.local_changes.native_panels(desktop.grammar_registry, Rect(0, 0, cols, rows))
@@ -2978,36 +2978,36 @@ def tk_desktop_git_panels(
 
 @export
 def tk_desktop_git_select(
-    h: Int, pane: Int, index: Int, cols: Int, rows: Int,
+    handle: Int, pane: Int, index: Int, cols: Int, rows: Int,
 ) abi("C"):
     """Select row ``index`` of a sidebar list (0 files, 1 branches, 2
     commits)."""
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].native_git_select(pane, index, Rect(0, 0, cols, rows))
+    _desk(handle)[].native_git_select(pane, index, Rect(0, 0, cols, rows))
 
 
 @export
-def tk_desktop_git_cursor(h: Int, pane: Int, row: Int) abi("C"):
+def tk_desktop_git_cursor(handle: Int, pane: Int, row: Int) abi("C"):
     """Put a right-panel cursor (3 unstaged, 4 staged, 5 info) on ``row``."""
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].native_git_cursor(pane, row)
+    _desk(handle)[].native_git_cursor(pane, row)
 
 
 @export
 def tk_desktop_git_key(
-    h: Int, pane: Int, key: Int, mods: Int, cols: Int, rows: Int,
+    handle: Int, pane: Int, key: Int, mods: Int, cols: Int, rows: Int,
 ) abi("C") -> Int32:
     """Run the git view's operation for ``key`` with ``pane`` focused (-1
     keeps it): Space stage / unstage / checkout, ``d`` discard / delete,
     ``M`` merge, ``r`` rebase, ``o`` compare, ``e`` reword, ``A`` amend,
     ``p`` pull, ``P`` push, Ctrl+P push to a remote. Returns a host action
     code."""
-    if h == 0:
+    if handle == 0:
         return ACT_NONE
     try:
-        _desk(h)[].native_git_key(
+        _desk(handle)[].native_git_key(
             pane, UInt32(key), UInt8(mods), Rect(0, 0, cols, rows),
         )
     except e:
@@ -3017,59 +3017,59 @@ def tk_desktop_git_key(
 
 @export
 def tk_desktop_git_open(
-    h: Int, pane: Int, row: Int, cols: Int, rows: Int,
+    handle: Int, pane: Int, row: Int, cols: Int, rows: Int,
 ) abi("C"):
     """Open a file row (pane 0) or a diff / info row's jump target."""
-    if h == 0:
+    if handle == 0:
         return
     try:
-        _desk(h)[].native_git_open(pane, row, Rect(0, 0, cols, rows))
+        _desk(handle)[].native_git_open(pane, row, Rect(0, 0, cols, rows))
     except e:
         print("turbokod: tk_desktop_git_open:", String(e))
 
 
 @export
 def tk_desktop_git_answer(
-    h: Int, cptr: Int, clen: Int, tptr: Int, tlen: Int,
+    handle: Int, cptr: Int, clen: Int, tptr: Int, tlen: Int,
 ) abi("C"):
     """Answer the git view's overlay: ``ok`` / ``cancel`` / ``merge`` /
     ``rebase``, with the message, remote index or typed prefix as text."""
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].native_git_answer(
+    _desk(handle)[].native_git_answer(
         string_from_address(cptr, clen), string_from_address(tptr, tlen),
     )
 
 
 @export
-def tk_desktop_git_close(h: Int) abi("C") -> Int32:
+def tk_desktop_git_close(handle: Int) abi("C") -> Int32:
     """Close the git view; 0 when refused because a git op is running."""
-    if h == 0:
+    if handle == 0:
         return 0
-    return 1 if _desk(h)[].native_git_close() else 0
+    return 1 if _desk(handle)[].native_git_close() else 0
 
 
 # --- first-launch welcome window ---------------------------------------------
 
 
 @export
-def tk_desktop_welcome_needed(h: Int) abi("C") -> Int32:
+def tk_desktop_welcome_needed(handle: Int) abi("C") -> Int32:
     """1 until the welcome window (look / theme / font) has been answered
     once; the host shows it after the first frame."""
-    if h == 0:
+    if handle == 0:
         return 0
-    return 0 if _desk(h)[].config.welcome_done else 1
+    return 0 if _desk(handle)[].config.welcome_done else 1
 
 
 @export
-def tk_desktop_welcome_options(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+def tk_desktop_welcome_options(handle: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     """What the welcome window offers, and what's set now:
     ``{themes, builtin_fonts: [bitmap, chicago], native_ui, platinum_ui,
     theme, font, font_size}``. The host adds the system's monospace families to the
     built-in fonts. Same buffer contract as ``tk_desktop_native_dialog``."""
-    if h == 0:
+    if handle == 0:
         return 0
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     var object = json_object()
     object.put(String("themes"), json_string_array(theme_names()))
     var fonts = json_array()
@@ -3085,15 +3085,15 @@ def tk_desktop_welcome_options(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
 
 
 @export
-def tk_desktop_welcome_apply(h: Int, ptr: Int, n: Int, done: Int) abi("C"):
+def tk_desktop_welcome_apply(handle: Int, ptr: Int, n: Int, done: Int) abi("C"):
     """Apply the welcome window's ``{native_ui, platinum_ui, theme, font,
     font_size}`` (live while it's open; ``done`` = 1 when it's closed for
     good)."""
-    if h == 0:
+    if handle == 0:
         return
     try:
         var o = parse_json(string_from_address(ptr, n))
-        _desk(h)[].apply_welcome(
+        _desk(handle)[].apply_welcome(
             json_get_bool(o, String("native_ui"), False),
             json_get_bool(o, String("platinum_ui"), False),
             json_get_string(o, String("theme")),
@@ -3109,27 +3109,27 @@ def tk_desktop_welcome_apply(h: Int, ptr: Int, n: Int, done: Int) abi("C"):
 
 
 @export
-def tk_desktop_native_confirm_answer(h: Int, choice: Int) abi("C") -> Int32:
+def tk_desktop_native_confirm_answer(handle: Int, choice: Int) abi("C") -> Int32:
     """Answer the native confirm sheet: the pressed button's index, or -1
     when it was dismissed. Returns a host action code, like a menu invoke."""
-    if h == 0:
+    if handle == 0:
         return ACT_NONE
-    return _action_code(_desk(h)[].native_confirm_answer(choice))
+    return _action_code(_desk(handle)[].native_confirm_answer(choice))
 
 
 @export
 def tk_desktop_native_color_answer(
-    h: Int, rgb: Int, mode: Int, ok: Int,
+    handle: Int, rgb: Int, mode: Int, ok: Int,
 ) abi("C"):
     """Answer the ``color`` sheet: ``0xRRGGBB``, the notation (0 OkLab, 1
     RGB, 2 HSL), and ``ok`` = 0 when cancelled."""
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].native_color_answer(rgb, mode, ok != 0)
+    _desk(handle)[].native_color_answer(rgb, mode, ok != 0)
 
 
 @export
-def tk_desktop_ui(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+def tk_desktop_ui(handle: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     """The open declarative dialogs for the native projector, bottom first:
     ``{stack: [{name, tree}], window: [{name, tree}], look}`` with ``tree`` the
     ``ui_to_json`` of each one's ``ui()``. ``stack`` holds the modal
@@ -3138,9 +3138,9 @@ def tk_desktop_ui(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     ``"macos"`` (AppKit views) or ``"platinum"`` (the Mac OS 9 projector).
     0 when neither is up natively. Same buffer contract as
     ``tk_desktop_native_dialog``."""
-    if h == 0:
+    if handle == 0:
         return 0
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     var modal = desktop.ui_surfaces() if desktop.native_ui_surface_active() else List[String]()
     var window = desktop.settings_surfaces() if desktop.settings_native() else List[String]()
     if len(modal) == 0 and len(window) == 0:
@@ -3165,15 +3165,15 @@ def _ui_stack_json(mut desktop: Desktop, names: List[String]) -> JsonValue:
 
 
 @export
-def tk_desktop_ui_event(h: Int, ptr: Int, n: Int) abi("C") -> Int32:
+def tk_desktop_ui_event(handle: Int, ptr: Int, n: Int) abi("C") -> Int32:
     """What the user did in the native projection of dialog ``name`` (or,
     for scripted screenshots, what to do in either projection):
     ``{name, events: [[is_action, key, value]]}`` — applied exactly as the
     grid projector's events are (``Desktop.ui_apply``). Returns a host
     action code (a picker opening a project in a new window)."""
-    if h == 0:
+    if handle == 0:
         return ACT_NONE
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     try:
         var o = parse_json(string_from_address(ptr, n))
         var name = json_get_string(o, String("name"))
@@ -3197,14 +3197,14 @@ def tk_desktop_ui_event(h: Int, ptr: Int, n: Int) abi("C") -> Int32:
 
 
 @export
-def tk_desktop_pane_ui(h: Int, tag: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
+def tk_desktop_pane_ui(handle: Int, tag: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     """The declarative body of the tool pane ``tag`` (from its ``"ui"``
     host item) for the host to build natively: ``{look, tree}``, ``tree``
     the ``ui_to_json`` of a ``ui_dialog`` whose one child is the body. 0
     when there's no such pane."""
-    if h == 0:
+    if handle == 0:
         return 0
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     var tree = desktop.pane_ui_tree(tag)
     if not tree:
         return 0
@@ -3217,11 +3217,11 @@ def tk_desktop_pane_ui(h: Int, tag: Int, out_ptr: Int, cap: Int) abi("C") -> Int
 
 
 @export
-def tk_desktop_pane_ui_event(h: Int, tag: Int, ptr: Int, n: Int) abi("C"):
+def tk_desktop_pane_ui_event(handle: Int, tag: Int, ptr: Int, n: Int) abi("C"):
     """What the user did in the native body of pane ``tag``:
     ``[[is_action, key, value]]``, applied as the grid's events are
     (``Desktop.pane_ui_apply``)."""
-    if h == 0:
+    if handle == 0:
         return
     try:
         var a = parse_json(string_from_address(ptr, n))
@@ -3231,45 +3231,45 @@ def tk_desktop_pane_ui_event(h: Int, tag: Int, ptr: Int, n: Int) abi("C"):
                 e.array_at(0).as_bool(), e.array_at(1).as_str(),
                 e.array_at(2).as_str(),
             ))
-        _desk(h)[].pane_ui_apply(tag, evs)
+        _desk(handle)[].pane_ui_apply(tag, evs)
     except:
         pass
 
 
 @export
-def tk_desktop_native_choice_answer(h: Int, index: Int) abi("C"):
+def tk_desktop_native_choice_answer(handle: Int, index: Int) abi("C"):
     """Answer a ``choice`` dialog (an LSP message request, or a color
     presentation): the picked action's index, -1 when dismissed."""
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].native_choice_answer(index)
+    _desk(handle)[].native_choice_answer(index)
 
 
 @export
 def tk_desktop_native_prompt_answer(
-    h: Int, ptr: Int, n: Int, ok: Int,
+    handle: Int, ptr: Int, n: Int, ok: Int,
 ) abi("C") -> Int32:
     """Answer the native prompt sheet with the entered text (``ok`` = 0
     when cancelled). Returns a host action code."""
-    if h == 0:
+    if handle == 0:
         return ACT_NONE
     return _action_code(
-        _desk(h)[].native_prompt_answer(string_from_address(ptr, n), ok != 0)
+        _desk(handle)[].native_prompt_answer(string_from_address(ptr, n), ok != 0)
     )
 
 
 @export
-def tk_desktop_native_save_as_answer(h: Int, ptr: Int, n: Int) abi("C"):
+def tk_desktop_native_save_as_answer(handle: Int, ptr: Int, n: Int) abi("C"):
     """Answer the native save panel with the chosen absolute path, or an
     empty one (``n`` = 0) when cancelled."""
-    if h == 0:
+    if handle == 0:
         return
-    _desk(h)[].native_save_as_answer(string_from_address(ptr, n))
+    _desk(handle)[].native_save_as_answer(string_from_address(ptr, n))
 
 
 @export
 def tk_desktop_take_pending_new_window_project(
-    h: Int, out_ptr: Int, cap: Int,
+    handle: Int, out_ptr: Int, cap: Int,
 ) abi("C") -> Int:
     """Drain the "open this project in a new window" path queued by the
     Project menu's inline recent-project picks. The ``_write_out``
@@ -3281,9 +3281,9 @@ def tk_desktop_take_pending_new_window_project(
     request was a plain "File ▸ New window" pick (returns 0) or a
     recent-project pick that should land in a project-loaded window
     (returns the path)."""
-    if h == 0:
+    if handle == 0:
         return 0
-    ref desktop = _desk(h)[]
+    ref desktop = _desk(handle)[]
     if not desktop._pending_new_window_project:
         return 0
     var n = _write_out(desktop._pending_new_window_project.value(), out_ptr, cap)

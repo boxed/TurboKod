@@ -31,14 +31,14 @@ def _heap_desktop() -> Int:
     return addr
 
 
-def _desk(h: Int) -> Pointer[Desktop, MutUnsafeUntrackedOrigin]:
-    return Pointer[Desktop, MutUnsafeUntrackedOrigin](unsafe_from_address=h)
+def _desk(handle: Int) -> Pointer[Desktop, MutUnsafeUntrackedOrigin]:
+    return Pointer[Desktop, MutUnsafeUntrackedOrigin](unsafe_from_address=handle)
 
 
-def _free_desktop(h: Int):
-    _desk(h)[].shutdown()
-    _desk(h).unsafe_deinit_pointee()
-    _ = external_call["free", Int](h)
+def _free_desktop(handle: Int):
+    _desk(handle)[].shutdown()
+    _desk(handle).unsafe_deinit_pointee()
+    _ = external_call["free", Int](handle)
 
 
 def _make_repo(dir: String) raises:
@@ -114,11 +114,11 @@ def test_bad_requests_are_answered_with_an_error() raises:
 def test_projects_lists_the_open_ones_and_skips_desktops_without() raises:
     var root = _project(String("_remote_projects"))
     var empty = _heap_desktop()
-    var h = _heap_desktop()
-    _desk(h)[].open_project(root)
+    var handle = _heap_desktop()
+    _desk(handle)[].open_project(root)
     var desks = List[Int]()
     desks.append(empty)
-    desks.append(h)
+    desks.append(handle)
     var r = _result(desks, String("{\"id\": 1, \"op\": \"projects\"}"))
     assert_equal(r.array_len(), 1)
     var p = r.array_at(0)
@@ -133,32 +133,32 @@ def test_projects_lists_the_open_ones_and_skips_desktops_without() raises:
     assert_true(json_get_bool(t.array_at(0), String("live"), False))
     assert_equal(json_get_string(t.array_at(0), String("name")), String("main"))
     _free_desktop(empty)
-    _free_desktop(h)
+    _free_desktop(handle)
 
 
 def test_theme_sends_the_ansi_colors_and_pane_defaults() raises:
-    var h = _heap_desktop()
+    var handle = _heap_desktop()
     var desks = List[Int]()
-    desks.append(h)
+    desks.append(handle)
     var r = _result(desks, String("{\"id\": 1, \"op\": \"theme\"}"))
     var ansi = r.object_get(String("ansi")).value().copy()
     assert_equal(ansi.array_len(), 16)
-    ref p = _desk(h)[].active_theme.palette
+    ref p = _desk(handle)[].active_theme.palette
     assert_equal(ansi.array_at(1).as_int(), Int(p[1]))
     assert_equal(json_get_int(r, String("pane_bg"), -1), Int(p[Int(PANE_BG)]))
-    assert_equal(json_get_string(r, String("name")), _desk(h)[].active_theme.name)
+    assert_equal(json_get_string(r, String("name")), _desk(handle)[].active_theme.name)
     var palette = r.object_get(String("palette")).value().copy()
     assert_equal(palette.array_len(), 256)
     assert_equal(palette.array_at(16).as_int(), Int(p[16]))
-    _free_desktop(h)
+    _free_desktop(handle)
 
 
 def test_ls_lists_like_the_file_tree() raises:
     var root = _project(String("_remote_ls"))
-    var h = _heap_desktop()
-    _desk(h)[].open_project(root)
+    var handle = _heap_desktop()
+    _desk(handle)[].open_project(root)
     var desks = List[Int]()
-    desks.append(h)
+    desks.append(handle)
     var r = _result(desks, String("{\"id\": 1, \"op\": \"ls\", \"project\": ") + _q(root) + String("}"))
     # Directories first, .git and the ignored build/ left out.
     var names = List[String]()
@@ -172,16 +172,16 @@ def test_ls_lists_like_the_file_tree() raises:
     var sub = _result(desks, String("{\"id\": 2, \"op\": \"ls\", \"project\": ") + _q(root) + String(", \"dir\": \"src\"}"))
     assert_equal(sub.array_len(), 1)
     assert_equal(json_get_string(sub.array_at(0), String("name")), String("x.txt"))
-    _free_desktop(h)
+    _free_desktop(handle)
 
 
 def test_read_a_file_on_disk_sends_its_text_and_the_view() raises:
     var root = _project(String("_remote_read"))
-    var h = _heap_desktop()
-    _desk(h)[].open_project(root)
-    _desk(h)[].config.wrap_mode = 2
+    var handle = _heap_desktop()
+    _desk(handle)[].open_project(root)
+    _desk(handle)[].config.wrap_mode = 2
     var desks = List[Int]()
-    desks.append(h)
+    desks.append(handle)
     var r = _result(desks, String("{\"id\": 1, \"op\": \"read\", \"project\": ") + _q(root) + String(", \"path\": \"app.py\"}"))
     assert_equal(json_get_string(r, String("path")), join_path(root, String("app.py")))
     assert_false(json_get_bool(r, String("open"), True))
@@ -191,18 +191,18 @@ def test_read_a_file_on_disk_sends_its_text_and_the_view() raises:
     var view = r.object_get(String("view")).value().copy()
     assert_equal(json_get_int(view, String("wrap_mode"), -1), 2)
     assert_equal(json_get_int(view, String("indent_size"), -1), 4)
-    _free_desktop(h)
+    _free_desktop(handle)
 
 
 def test_read_an_open_file_sends_the_unsaved_buffer() raises:
     var root = _project(String("_remote_read_open"))
-    var h = _heap_desktop()
-    _desk(h)[].open_project(root)
+    var handle = _heap_desktop()
+    _desk(handle)[].open_project(root)
     var path = join_path(root, String("app.py"))
-    _desk(h)[].open_file(path, Rect(0, 0, 120, 40))
-    _desk(h)[].windows.windows[_desk(h)[].windows.focused].editor.paste_text(String("# new\n"))
+    _desk(handle)[].open_file(path, Rect(0, 0, 120, 40))
+    _desk(handle)[].windows.windows[_desk(handle)[].windows.focused].editor.paste_text(String("# new\n"))
     var desks = List[Int]()
-    desks.append(h)
+    desks.append(handle)
     var r = _result(desks, String("{\"id\": 1, \"op\": \"read\", \"project\": ") + _q(root) + String(", \"path\": ") + _q(path) + String("}"))
     assert_true(json_get_bool(r, String("open"), False))
     assert_true(json_get_bool(r, String("dirty"), False))
@@ -213,23 +213,23 @@ def test_read_an_open_file_sends_the_unsaved_buffer() raises:
     assert_equal(json_get_string(e.array_at(0), String("path")), path)
     assert_true(json_get_bool(e.array_at(0), String("focused"), False))
     assert_equal(json_get_int(e.array_at(0), String("row"), -1), 1)
-    _free_desktop(h)
+    _free_desktop(handle)
 
 
 def test_terminals_of_a_project_without_tmux_are_none() raises:
     var root = _project(String("_remote_terms"))
-    var h = _heap_desktop()
-    _desk(h)[].open_project(root)
+    var handle = _heap_desktop()
+    _desk(handle)[].open_project(root)
     var desks = List[Int]()
-    desks.append(h)
+    desks.append(handle)
     var r = _result(desks, String("{\"id\": 1, \"op\": \"terminals\", \"project\": ") + _q(root) + String("}"))
     assert_equal(r.array_len(), 0)
     # A pane the phone couldn't reach isn't opened for it.
     var n = _ask(desks, String("{\"id\": 2, \"op\": \"new_terminal\", \"claude\": true, \"project\": ") + _q(root) + String("}"))
     assert_false(json_get_bool(n, String("ok"), True))
     assert_true("tmux" in json_get_string(n, String("error")))
-    assert_equal(len(_desk(h)[].terminal_panes), 0)
-    _free_desktop(h)
+    assert_equal(len(_desk(handle)[].terminal_panes), 0)
+    _free_desktop(handle)
 
 
 def main() raises:
@@ -239,10 +239,10 @@ def main() raises:
 
 def test_recent_projects_are_the_project_menus() raises:
     var root = _project(String("_remote_recent"))
-    var h = _heap_desktop()
-    _desk(h)[].open_project(root)
+    var handle = _heap_desktop()
+    _desk(handle)[].open_project(root)
     var desks = List[Int]()
-    desks.append(h)
+    desks.append(handle)
     var r = _result(desks, String("{\"id\": 1, \"op\": \"recent_projects\"}"))
     var found = False
     for ref element in r.arr_v:
@@ -251,7 +251,7 @@ def test_recent_projects_are_the_project_menus() raises:
             assert_equal(json_get_string(element, String("name")), String("app"))
             found = True
     assert_true(found)
-    _free_desktop(h)
+    _free_desktop(handle)
 
 
 def test_browse_lists_folders_anywhere() raises:
@@ -315,10 +315,10 @@ def test_new_project_makes_a_repository_and_queues_it() raises:
 
 def test_symbols_build_the_index_across_requests() raises:
     var root = _project(String("remote_symbols"))
-    var h = _heap_desktop()
-    _desk(h)[].open_project(root)
+    var handle = _heap_desktop()
+    _desk(handle)[].open_project(root)
     var desks = List[Int]()
-    desks.append(h)
+    desks.append(handle)
     var request = (
         String("{\"id\": 1, \"op\": \"symbols\", \"fresh\": true, \"query\": \"gree\", \"project\": ")
         + _q(root) + String("}")
@@ -335,7 +335,7 @@ def test_symbols_build_the_index_across_requests() raises:
     assert_equal(json_get_string(hit, String("name")), String("greet"))
     assert_equal(json_get_string(hit, String("path")), join_path(root, String("app.py")))
     assert_equal(json_get_int(hit, String("line"), 0), 1)
-    _free_desktop(h)
+    _free_desktop(handle)
 
 
 def _projects_unseen(desks: List[Int]) raises -> Int:
@@ -347,27 +347,27 @@ def test_terminal_seen_clears_the_pings_of_that_terminal() raises:
     """Looking at a terminal on the phone takes its pings off the project's
     bell; another terminal's stay."""
     var root = _project(String("remote_seen"))
-    var h = _heap_desktop()
-    _desk(h)[].open_project(root)
+    var handle = _heap_desktop()
+    _desk(handle)[].open_project(root)
     var desks = List[Int]()
-    desks.append(h)
+    desks.append(handle)
     for name in ["app-claude", "app-shell"]:
         var pane = TerminalPane()
         pane.tmux_session = String(name)
         pane.attention_events = 1
-        _desk(h)[].terminal_panes.append(pane^)
-    assert_equal(_desk(h)[].take_attention_events(), 2)
+        _desk(handle)[].terminal_panes.append(pane^)
+    assert_equal(_desk(handle)[].take_attention_events(), 2)
     assert_equal(_projects_unseen(desks), 2)
     _ = _result(desks, String("{\"id\": 2, \"op\": \"terminal_seen\", \"session\": \"app-claude\"}"))
     assert_equal(_projects_unseen(desks), 1)
-    assert_equal(_desk(h)[].terminal_panes[0].dock.attention_unseen, 0)
-    assert_equal(_desk(h)[].terminal_panes[1].dock.attention_unseen, 1)
+    assert_equal(_desk(handle)[].terminal_panes[0].dock.attention_unseen, 0)
+    assert_equal(_desk(handle)[].terminal_panes[1].dock.attention_unseen, 1)
     # A session no pane shows changes nothing, and none at all is an error.
     _ = _result(desks, String("{\"id\": 3, \"op\": \"terminal_seen\", \"session\": \"gone\"}"))
     assert_equal(_projects_unseen(desks), 1)
     var none = _ask(desks, String("{\"id\": 4, \"op\": \"terminal_seen\"}"))
     assert_false(json_get_bool(none, String("ok"), True))
-    _free_desktop(h)
+    _free_desktop(handle)
 
 
 def test_terminals_say_which_one_pinged() raises:
@@ -378,25 +378,25 @@ def test_terminals_say_which_one_pinged() raises:
         print("SKIP: tmux is not installed")
         return
     var root = _project(String("remote_pinged"))
-    var h = _heap_desktop()
-    _desk(h)[].config.terminal_tmux = True
-    _desk(h)[].open_project(root)
+    var handle = _heap_desktop()
+    _desk(handle)[].config.terminal_tmux = True
+    _desk(handle)[].open_project(root)
     var desks = List[Int]()
-    desks.append(h)
-    _desk(h)[]._open_terminal_pane(String("cat"))
-    _desk(h)[]._open_terminal_pane(String("true"))
+    desks.append(handle)
+    _desk(handle)[]._open_terminal_pane(String("cat"))
+    _desk(handle)[]._open_terminal_pane(String("true"))
     var request = String("{\"id\": 1, \"op\": \"terminals\", \"project\": ") + _q(root) + String("}")
     var terminals = _result(desks, request)
     var deadline = monotonic_ms() + 10000
     while terminals.array_len() < 2:
         assert_true(monotonic_ms() < deadline)
-        _desk(h)[].terminal_tick()
+        _desk(handle)[].terminal_tick()
         sleep_ms(20)
         terminals = _result(desks, request)
-    _desk(h)[].terminal_panes[0].attention_events = 1
-    _ = _desk(h)[].take_attention_events()
-    var pinged = _desk(h)[].terminal_panes[0].tmux_session
-    var quiet = _desk(h)[].terminal_panes[1].tmux_session
+    _desk(handle)[].terminal_panes[0].attention_events = 1
+    _ = _desk(handle)[].take_attention_events()
+    var pinged = _desk(handle)[].terminal_panes[0].tmux_session
+    var quiet = _desk(handle)[].terminal_panes[1].tmux_session
     terminals = _result(desks, request)
     for ref terminal in terminals.arr_v:
         var session = json_get_string(terminal, String("session"))
@@ -404,32 +404,32 @@ def test_terminals_say_which_one_pinged() raises:
         assert_equal(json_get_int(terminal, String("unseen"), -1), 1 if session == pinged else 0)
     _ = tmux_kill_session(pinged)
     _ = tmux_kill_session(quiet)
-    _free_desktop(h)
+    _free_desktop(handle)
 
 
 def test_claude_sessions_lists_none_without_claude_panes() raises:
     var root = _project(String("remote_claude"))
-    var h = _heap_desktop()
-    _desk(h)[].open_project(root)
+    var handle = _heap_desktop()
+    _desk(handle)[].open_project(root)
     var desks = List[Int]()
-    desks.append(h)
+    desks.append(handle)
     var r = _result(desks, String("{\"id\": 1, \"op\": \"claude_sessions\"}"))
     assert_true(r.is_array())
     assert_equal(r.array_len(), 0)
-    _free_desktop(h)
+    _free_desktop(handle)
 
 
 def test_follow_sends_the_focused_editor_and_its_text_when_changed() raises:
     var root = _project(String("remote_follow"))
-    var h = _heap_desktop()
-    _desk(h)[].open_project(root)
+    var handle = _heap_desktop()
+    _desk(handle)[].open_project(root)
     var desks = List[Int]()
-    desks.append(h)
+    desks.append(handle)
     var request = String("{\"id\": 1, \"op\": \"follow\", \"project\": ") + _q(root) + String("}")
     var none = _result(desks, request)
     assert_equal(json_get_string(none, String("path")), String(""))
     var app = join_path(root, String("app.py"))
-    _desk(h)[].open_file(app, Rect(0, 0, 120, 40))
+    _desk(handle)[].open_file(app, Rect(0, 0, 120, 40))
     var first = _result(desks, request)
     assert_equal(json_get_string(first, String("path")), app)
     var change = json_get_int(first, String("change"), -1)
@@ -440,13 +440,13 @@ def test_follow_sends_the_focused_editor_and_its_text_when_changed() raises:
         + String(", \"path\": ") + _q(app) + String(", \"change\": ") + String(change) + String("}"))
     assert_true(same.object_index(String("file")) < 0)
     # An edit: the text comes again.
-    _desk(h)[].windows.windows[_desk(h)[].windows.focused].editor.paste_text(String("# edited\n"))
+    _desk(handle)[].windows.windows[_desk(handle)[].windows.focused].editor.paste_text(String("# edited\n"))
     var after = _result(desks, String("{\"id\": 3, \"op\": \"follow\", \"project\": ") + _q(root)
         + String(", \"path\": ") + _q(app) + String(", \"change\": ") + String(change) + String("}"))
     assert_true(json_get_int(after, String("change"), -1) != change)
     var edited = after.object_get(String("file")).value().copy()
     assert_true(starts_with(json_get_string(edited, String("text")), String("# edited")))
-    _free_desktop(h)
+    _free_desktop(handle)
 
 
 def test_register_push_keeps_one_entry_per_phone() raises:
@@ -476,11 +476,11 @@ def test_new_task_makes_the_worktree_in_the_repositorys_desktop() raises:
     on the prompt. A name that gives no branch, an existing one and a
     repository with no window are refused."""
     var root = _project(String("_remote_new_task"))
-    var h = _heap_desktop()
-    _desk(h)[].config.task_command = String("true")
-    _desk(h)[].open_project(root)
+    var handle = _heap_desktop()
+    _desk(handle)[].config.task_command = String("true")
+    _desk(handle)[].open_project(root)
     var desks = List[Int]()
-    desks.append(h)
+    desks.append(handle)
     var request = String("{\"id\": 1, \"op\": \"new_task\", \"group\": ") + _q(root) \
         + String(", \"name\": \"Fix it\", \"prompt\": \"go\"}")
     var r = _result(desks, request)
@@ -492,14 +492,14 @@ def test_new_task_makes_the_worktree_in_the_repositorys_desktop() raises:
     assert_false(json_get_bool(busy, String("ok"), True))
     var screen = Rect(0, 0, 120, 40)
     var deadline = monotonic_ms() + 20000
-    _desk(h)[].tasks_tick(screen)
-    while _desk(h)[].task_runner.is_active():
+    _desk(handle)[].tasks_tick(screen)
+    while _desk(handle)[].task_runner.is_active():
         assert_true(monotonic_ms() < deadline)
         sleep_ms(10)
-        _desk(h)[].tasks_tick(screen)
+        _desk(handle)[].tasks_tick(screen)
     # No host registry here, so the Desktop switched to it in place.
-    assert_equal(_desk(h)[].project.value(), path)
-    assert_equal(_desk(h)[].terminal_panes[0].startup_command, String("true 'go'"))
+    assert_equal(_desk(handle)[].project.value(), path)
+    assert_equal(_desk(handle)[].terminal_panes[0].startup_command, String("true 'go'"))
     var t = _result(desks, String("{\"id\": 2, \"op\": \"tasks\", \"group\": ") + _q(root) + String("}"))
     assert_equal(t.array_len(), 2)
     assert_equal(json_get_string(t.array_at(1), String("name")), String("fix-it"))
@@ -511,7 +511,7 @@ def test_new_task_makes_the_worktree_in_the_repositorys_desktop() raises:
     assert_true("name" in json_get_string(blank, String("error")))
     var nowhere = _ask(desks, String("{\"id\": 4, \"op\": \"new_task\", \"group\": \"/nope\", \"name\": \"x\"}"))
     assert_true("no window" in json_get_string(nowhere, String("error")))
-    _free_desktop(h)
+    _free_desktop(handle)
 
 
 def test_keychain_says_whether_it_is_locked_and_wants_a_password() raises:

@@ -74,103 +74,103 @@ def _tk_new() -> Int:
     return external_call["tk_desktop_new", Int]()
 
 
-def _tk_free(h: Int):
-    external_call["tk_desktop_free", NoneType](h)
+def _tk_free(handle: Int):
+    external_call["tk_desktop_free", NoneType](handle)
 
 
-def _tk_begin_close(h: Int):
-    external_call["tk_desktop_begin_close", NoneType](h)
+def _tk_begin_close(handle: Int):
+    external_call["tk_desktop_begin_close", NoneType](handle)
 
 
-def _tk_close_poll(h: Int) -> Int:
-    return external_call["tk_desktop_close_poll", Int](h)
+def _tk_close_poll(handle: Int) -> Int:
+    return external_call["tk_desktop_close_poll", Int](handle)
 
 
 def _tk_recover_user_shell_path():
     external_call["tk_recover_user_shell_path", NoneType]()
 
 
-def _tk_busy(h: Int) -> Bool:
-    return external_call["tk_desktop_busy", Int32](h) != 0
+def _tk_busy(handle: Int) -> Bool:
+    return external_call["tk_desktop_busy", Int32](handle) != 0
 
 
-def _tk_tick(h: Int, cols: Int, rows: Int):
-    external_call["tk_desktop_tick", NoneType](h, cols, rows)
+def _tk_tick(handle: Int, cols: Int, rows: Int):
+    external_call["tk_desktop_tick", NoneType](handle, cols, rows)
 
 
-def _tk_layout(h: Int, cols: Int, rows: Int, out_ptr: Int, cap: Int) -> Int:
-    return external_call["tk_desktop_layout", Int](h, cols, rows, out_ptr, cap)
+def _tk_layout(handle: Int, cols: Int, rows: Int, out_ptr: Int, cap: Int) -> Int:
+    return external_call["tk_desktop_layout", Int](handle, cols, rows, out_ptr, cap)
 
 
-def _tk_theme_version(h: Int) -> Int:
-    return external_call["tk_theme_version", Int](h)
+def _tk_theme_version(handle: Int) -> Int:
+    return external_call["tk_theme_version", Int](handle)
 
 
-def _tk_theme_palette(h: Int, out_ptr: Int, cap: Int) -> Int:
-    return external_call["tk_theme_palette", Int](h, out_ptr, cap)
+def _tk_theme_palette(handle: Int, out_ptr: Int, cap: Int) -> Int:
+    return external_call["tk_theme_palette", Int](handle, out_ptr, cap)
 
 
-def _tk_key(h: Int, key: UInt32, mods: UInt8, cols: Int, rows: Int) -> Int32:
-    return external_call["tk_desktop_key", Int32](h, key, mods, cols, rows)
+def _tk_key(handle: Int, key: UInt32, mods: UInt8, cols: Int, rows: Int) -> Int32:
+    return external_call["tk_desktop_key", Int32](handle, key, mods, cols, rows)
 
 
-def _tk_mod_key(h: Int, mod_id: UInt32, pressed: UInt8) -> Int32:
-    return external_call["tk_desktop_mod_key", Int32](h, mod_id, pressed)
+def _tk_mod_key(handle: Int, mod_id: UInt32, pressed: UInt8) -> Int32:
+    return external_call["tk_desktop_mod_key", Int32](handle, mod_id, pressed)
 
 
 def _tk_mouse(
-    h: Int, x: Int, y: Int, button: UInt8, pressed: UInt8, motion: UInt8,
+    handle: Int, x: Int, y: Int, button: UInt8, pressed: UInt8, motion: UInt8,
     mods: UInt8, cols: Int, rows: Int, click_count: UInt8,
 ) -> Int32:
     return external_call["tk_desktop_mouse", Int32](
-        h, x, y, button, pressed, motion, mods, cols, rows, click_count,
+        handle, x, y, button, pressed, motion, mods, cols, rows, click_count,
     )
 
 
-def _tk_focus(h: Int, on: Bool, cols: Int, rows: Int):
+def _tk_focus(handle: Int, on: Bool, cols: Int, rows: Int):
     external_call["tk_desktop_focus", NoneType](
-        h, 1 if on else 0, cols, rows,
+        handle, 1 if on else 0, cols, rows,
     )
 
 
-def _tk_take_attention(h: Int) -> Int:
-    return Int(external_call["tk_desktop_take_attention", Int32](h))
+def _tk_take_attention(handle: Int) -> Int:
+    return Int(external_call["tk_desktop_take_attention", Int32](handle))
 
 
-def _tk_attention_seen(h: Int, flash: Bool):
-    external_call["tk_desktop_attention_seen", NoneType](h, 1 if flash else 0)
+def _tk_attention_seen(handle: Int, flash: Bool):
+    external_call["tk_desktop_attention_seen", NoneType](handle, 1 if flash else 0)
 
 
-def _tk_paste(h: Int, ptr: Int, n: Int) -> Int32:
-    return external_call["tk_desktop_paste_clipboard_text", Int32](h, ptr, n)
+def _tk_paste(handle: Int, ptr: Int, n: Int) -> Int32:
+    return external_call["tk_desktop_paste_clipboard_text", Int32](handle, ptr, n)
 
 
-def _tk_open_file(h: Int, ptr: Int, n: Int, cols: Int, rows: Int):
-    external_call["tk_desktop_open_file", NoneType](h, ptr, n, cols, rows)
+def _tk_open_file(handle: Int, ptr: Int, n: Int, cols: Int, rows: Int):
+    external_call["tk_desktop_open_file", NoneType](handle, ptr, n, cols, rows)
 
 
-def _tk_open_project(h: Int, ptr: Int, n: Int):
-    external_call["tk_desktop_open_project", NoneType](h, ptr, n)
+def _tk_open_project(handle: Int, ptr: Int, n: Int):
+    external_call["tk_desktop_open_project", NoneType](handle, ptr, n)
 
 
 def _tk_open_file_at(
-    h: Int, ptr: Int, n: Int, line: Int, character: Int, cols: Int, rows: Int,
+    handle: Int, ptr: Int, n: Int, line: Int, character: Int, cols: Int, rows: Int,
 ):
     external_call["tk_desktop_open_file_at", NoneType](
-        h, ptr, n, line, character, cols, rows,
+        handle, ptr, n, line, character, cols, rows,
     )
 
 
-def _tk_pointer_shape(h: Int, x: Int, y: Int, cols: Int, rows: Int) -> Int32:
-    return external_call["tk_desktop_pointer_shape", Int32](h, x, y, cols, rows)
+def _tk_pointer_shape(handle: Int, x: Int, y: Int, cols: Int, rows: Int) -> Int32:
+    return external_call["tk_desktop_pointer_shape", Int32](handle, x, y, cols, rows)
 
 
 def _tk_task_registry_new() -> Int:
     return external_call["tk_task_registry_new", Int]()
 
 
-def _tk_set_task_registry(h: Int, reg: Int):
-    external_call["tk_desktop_set_task_registry", NoneType](h, reg)
+def _tk_set_task_registry(handle: Int, reg: Int):
+    external_call["tk_desktop_set_task_registry", NoneType](handle, reg)
 
 
 def _read_text(fn_name: StaticString, a: Int) -> String:
@@ -309,14 +309,14 @@ def _chdir_to_resources_if_bundled():
     _ = chdir_path(resources)
 
 
-def _push_palette(h: Int, mut app: Application):
+def _push_palette(handle: Int, mut app: Application):
     """Fetch the active theme's 256-entry RGB palette and hand it to the
     terminal so its truecolor renderer paints the theme (not the user's
     terminal scheme), matching the native app pixel-for-pixel."""
     var pal = List[UInt32]()
     for _ in range(256):
         pal.append(UInt32(0))
-    _ = _tk_theme_palette(h, Int(pal.unsafe_ptr()), 256)
+    _ = _tk_theme_palette(handle, Int(pal.unsafe_ptr()), 256)
     app.set_palette(pal)
 
 
@@ -525,7 +525,7 @@ def _paint_shutdown_notice(mut app: Application) raises:
     app.present()
 
 
-def _shutdown_with_notice(h: Int, mut app: Application) raises:
+def _shutdown_with_notice(handle: Int, mut app: Application) raises:
     """Close the core, showing a notice only if the servers are slow.
 
     The terminal frontend has no "later" to drain the LSP handshake in — the
@@ -538,10 +538,10 @@ def _shutdown_with_notice(h: Int, mut app: Application) raises:
     is a server answering in single-digit milliseconds, and flashing a box
     on every quit would be worse than the silence it replaces.
     """
-    _tk_begin_close(h)
+    _tk_begin_close(handle)
     var started = monotonic_ms()
     var shown = False
-    while _tk_close_poll(h) == 0:
+    while _tk_close_poll(handle) == 0:
         var elapsed = monotonic_ms() - started
         if elapsed >= _CLOSE_GIVE_UP_MS:
             break
@@ -551,7 +551,7 @@ def _shutdown_with_notice(h: Int, mut app: Application) raises:
         sleep_ms(10)
     # Frees the handle whether or not the handshake finished; a server that
     # never answered gets its SIGTERM in here.
-    _tk_free(h)
+    _tk_free(handle)
 
 
 def _dialog_start(project: Optional[String]) -> String:
@@ -561,19 +561,19 @@ def _dialog_start(project: Optional[String]) -> String:
 
 
 def _open_path(
-    h: Int, path: String, line: Int, cols: Int, rows: Int,
+    handle: Int, path: String, line: Int, cols: Int, rows: Int,
     mut last_project: Optional[String],
 ):
     """Open ``path``: a directory as the project, a file at 1-based
     ``line`` (0: wherever it opens)."""
     var info = stat_file(path)
     if info.ok and info.is_dir():
-        _tk_open_project(h, Int(path.unsafe_ptr()), len(path.as_bytes()))
+        _tk_open_project(handle, Int(path.unsafe_ptr()), len(path.as_bytes()))
         last_project = Optional[String](path)
         return
     var pp = Int(path.unsafe_ptr())
     var pl = len(path.as_bytes())
     if line > 0:
-        _tk_open_file_at(h, pp, pl, line - 1, 0, cols, rows)
+        _tk_open_file_at(handle, pp, pl, line - 1, 0, cols, rows)
     else:
-        _tk_open_file(h, pp, pl, cols, rows)
+        _tk_open_file(handle, pp, pl, cols, rows)

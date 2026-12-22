@@ -65,12 +65,12 @@ struct Doc(Movable):
         pass
 
 
-def _core(h: Int) -> Pointer[Core, MutUnsafeUntrackedOrigin]:
-    return Pointer[Core, MutUnsafeUntrackedOrigin](unsafe_from_address=h)
+def _core(handle: Int) -> Pointer[Core, MutUnsafeUntrackedOrigin]:
+    return Pointer[Core, MutUnsafeUntrackedOrigin](unsafe_from_address=handle)
 
 
-def _doc(h: Int) -> Pointer[Doc, MutUnsafeUntrackedOrigin]:
-    return Pointer[Doc, MutUnsafeUntrackedOrigin](unsafe_from_address=h)
+def _doc(handle: Int) -> Pointer[Doc, MutUnsafeUntrackedOrigin]:
+    return Pointer[Doc, MutUnsafeUntrackedOrigin](unsafe_from_address=handle)
 
 
 @export

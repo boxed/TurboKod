@@ -138,8 +138,8 @@ def _register_push(req: JsonValue) raises -> JsonValue:
     return r^
 
 
-def _desk(h: Int) -> Pointer[Desktop, MutUnsafeUntrackedOrigin]:
-    return Pointer[Desktop, MutUnsafeUntrackedOrigin](unsafe_from_address=h)
+def _desk(handle: Int) -> Pointer[Desktop, MutUnsafeUntrackedOrigin]:
+    return Pointer[Desktop, MutUnsafeUntrackedOrigin](unsafe_from_address=handle)
 
 
 def _rgb(palette: List[UInt32], index: UInt8) -> Int:
