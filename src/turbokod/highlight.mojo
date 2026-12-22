@@ -402,10 +402,10 @@ struct GrammarStore(Movable):
         var index = self.lookup_index(key, path)
         if index >= 0:
             return index
-        var g = load_grammar_from_file(path)
+        var grammar = load_grammar_from_file(path)
         self.keys.append(key)
         self.paths.append(path)
-        self.grammars.append(g^)
+        self.grammars.append(grammar^)
         return len(self.keys) - 1
 
     def release(mut self):

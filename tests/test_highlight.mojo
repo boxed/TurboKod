@@ -1190,10 +1190,10 @@ def test_textmate_capture_patterns_run_inside_group() raises:
         "}"
         "}}], \"repository\": {}}"
     )
-    var g = load_grammar_from_string(grammar_json)
+    var grammar = load_grammar_from_string(grammar_json)
     var lines = List[String]()
     lines.append(String("\"a\\nb\""))
-    var highlights = tokenize_with_grammar(g, lines).to_list()
+    var highlights = tokenize_with_grammar(grammar, lines).to_list()
     # Expect: outer string scope spans the whole match (col 0..6),
     # plus an escape-character highlight at col 2..4 for the ``\n``.
     var saw_outer_string = False
@@ -1243,11 +1243,11 @@ def test_textmate_comment_marker_and_covered_brackets() raises:
         "\"end\": \"\\\\)\"}"
         "], \"repository\": {}}"
     )
-    var g = load_grammar_from_string(grammar_json)
+    var grammar = load_grammar_from_string(grammar_json)
     var lines = List[String]()
     lines.append(String("if (x)"))
     lines.append(String("// hi"))
-    var highlights = tokenize_with_grammar(g, lines).to_list()
+    var highlights = tokenize_with_grammar(grammar, lines).to_list()
 
     var op_attr = highlight_operator_attr()
     var comment_attr = highlight_comment_attr()
@@ -1288,12 +1288,12 @@ def test_textmate_while_rule_keeps_scope_open_per_line() raises:
         "{\"match\": \"\\\\w+\", \"name\": \"keyword.control.test\"}"
         "]}], \"repository\": {}}"
     )
-    var g = load_grammar_from_string(grammar_json)
+    var grammar = load_grammar_from_string(grammar_json)
     var lines = List[String]()
     lines.append(String("> first quoted line"))
     lines.append(String("> second quoted line"))
     lines.append(String("not in quote"))
-    var highlights = tokenize_with_grammar(g, lines).to_list()
+    var highlights = tokenize_with_grammar(grammar, lines).to_list()
     # The quote's own ``markup.quote`` scope isn't checked here; the
     # keyword patterns nested inside it should highlight on every quoted
     # line.
@@ -1336,11 +1336,11 @@ def test_textmate_end_backreferences_begin_capture() raises:
         "{\"match\": \"\\\\bWORD\\\\b\", \"name\": \"keyword.test\"}"
         "], \"repository\": {}}"
     )
-    var g = load_grammar_from_string(grammar_json)
+    var grammar = load_grammar_from_string(grammar_json)
     var lines = List[String]()
     lines.append(String("<div>WORD</div>"))
     lines.append(String("WORD"))
-    var highlights = tokenize_with_grammar(g, lines).to_list()
+    var highlights = tokenize_with_grammar(grammar, lines).to_list()
     # Row 1's ``WORD`` is outside any tag, so it must highlight as a
     # keyword — which only happens if ``</div>`` closed the region on
     # row 0. (With the backref unresolved the region would still be
@@ -1359,7 +1359,7 @@ def test_textmate_end_backreferences_begin_capture() raises:
     var lines2 = List[String]()
     lines2.append(String("<div>WORD</span>"))
     lines2.append(String("WORD"))
-    var hls2 = tokenize_with_grammar(g, lines2).to_list()
+    var hls2 = tokenize_with_grammar(grammar, lines2).to_list()
     var saw_kw2_row1 = False
     for ref h in hls2:
         if h.row == 1 and h.attr == highlight_keyword_attr():
@@ -1386,10 +1386,10 @@ def test_textmate_captures_overlay_on_match() raises:
         "\"2\": {\"name\": \"entity.name.function.test\"}"
         "}}], \"repository\": {}}"
     )
-    var g = load_grammar_from_string(grammar_json)
+    var grammar = load_grammar_from_string(grammar_json)
     var lines = List[String]()
     lines.append(String("fn hello"))
-    var highlights = tokenize_with_grammar(g, lines).to_list()
+    var highlights = tokenize_with_grammar(grammar, lines).to_list()
     var keyword_at_0_2 = False
     var ident_at_3_8 = False
     for ref h in highlights:
@@ -1428,7 +1428,7 @@ def test_textmate_eol_closes_frame_with_newline_end_pattern() raises:
         "\"name\":\"keyword.control.test\"}"
         "],\"repository\":{}}"
     )
-    var g = load_grammar_from_string(grammar_json)
+    var grammar = load_grammar_from_string(grammar_json)
 
     # Branch 1 — non-indented next line: import frame must close at
     # end of row 0. ``let`` on row 1 is a root-level keyword pattern
@@ -1437,7 +1437,7 @@ def test_textmate_eol_closes_frame_with_newline_end_pattern() raises:
     var lines = List[String]()
     lines.append(String("import Foo"))
     lines.append(String("let x"))
-    var highlights = tokenize_with_grammar(g, lines).to_list()
+    var highlights = tokenize_with_grammar(grammar, lines).to_list()
     var saw_let_keyword = False
     for ref h in highlights:
         if h.row == 1 and h.col_start == 0 and h.col_end == 3 \
@@ -1453,7 +1453,7 @@ def test_textmate_eol_closes_frame_with_newline_end_pattern() raises:
     lines2.append(String("import Foo"))
     lines2.append(String("    Bar"))
     lines2.append(String("let x"))
-    var hls2 = tokenize_with_grammar(g, lines2).to_list()
+    var hls2 = tokenize_with_grammar(grammar, lines2).to_list()
     var saw_let_kw_row2 = False
     for ref h in hls2:
         if h.row == 2 and h.col_start == 0 and h.col_end == 3 \
@@ -1471,9 +1471,9 @@ def _grammar_highlights(ext: String, lines: List[String]) raises -> List[Highlig
     var path = _grammar_path_for_ext(ext)
     if len(path.as_bytes()) == 0:
         raise Error("no grammar mapped for extension: " + ext)
-    var g = load_grammar_from_file(path)
-    var highlights = tokenize_with_grammar(g, lines).to_list()
-    g.release()
+    var grammar = load_grammar_from_file(path)
+    var highlights = tokenize_with_grammar(grammar, lines).to_list()
+    grammar.release()
     return highlights^
 
 
@@ -2243,26 +2243,26 @@ def test_grammar_compiles_its_regexes_on_first_use() raises:
         "], \"repository\": {}}"
     )
     var before = onig_tracked_count()
-    var g = load_grammar_from_string(grammar_json)
+    var grammar = load_grammar_from_string(grammar_json)
     assert_equal(onig_tracked_count(), before)
     var lines = List[String]()
     lines.append(String("kw plain 12"))
-    var highlights = tokenize_with_grammar(g, lines)
+    var highlights = tokenize_with_grammar(grammar, lines)
     assert_equal(len(highlights), 1)
     # The match and the good begin/end pair; not the pattern nested in
     # the scope nothing opened, nor the pair with the uncompilable end.
     assert_equal(onig_tracked_count(), before + 3)
-    _ = tokenize_with_grammar(g, lines)
+    _ = tokenize_with_grammar(grammar, lines)
     assert_equal(onig_tracked_count(), before + 3)
     # Opening the scope compiles its nested pattern.
     lines.append(String("<< 34 >>"))
-    var hls2 = tokenize_with_grammar(g, lines)
+    var hls2 = tokenize_with_grammar(grammar, lines)
     assert_true(len(hls2) > 1)
     assert_equal(onig_tracked_count(), before + 4)
     # ``@@`` would match, but its ``end`` is rejected: the pair is dead,
     # so the rest of the line still tokenizes as usual.
     lines.append(String("@@ kw"))
-    var hls3 = tokenize_with_grammar(g, lines).to_list()
+    var hls3 = tokenize_with_grammar(grammar, lines).to_list()
     assert_equal(onig_tracked_count(), before + 4)
     var saw_kw = False
     for ref highlight in hls3:
@@ -2271,10 +2271,10 @@ def test_grammar_compiles_its_regexes_on_first_use() raises:
             assert_equal(highlight.col_start, 3)
             saw_kw = True
     assert_true(saw_kw)
-    g.release()
+    grammar.release()
     assert_equal(onig_tracked_count(), before)
     # Released: matches nothing, and compiles nothing afresh.
-    assert_equal(len(tokenize_with_grammar(g, lines)), 0)
+    assert_equal(len(tokenize_with_grammar(grammar, lines)), 0)
     assert_equal(onig_tracked_count(), before)
 
 
@@ -2296,20 +2296,20 @@ def test_backreference_end_regexes_are_released_per_line() raises:
         "\"name\": \"meta.tag.test\"}"
         "], \"repository\": {}}"
     )
-    var g = load_grammar_from_string(grammar_json)
+    var grammar = load_grammar_from_string(grammar_json)
     var lines = List[String]()
     for number in range(40):
         lines.append(String("<div>row") + String(number) + String("</div>"))
     # Baseline *after* the grammar's own pattern regexes are compiled
     # (which the first use does): those are owned by the Grammar and
     # released with it, not per line.
-    _ = tokenize_with_grammar(g, lines)
+    _ = tokenize_with_grammar(grammar, lines)
     var live = onig_tracked_count()
-    var highlights = tokenize_with_grammar(g, lines).to_list()
+    var highlights = tokenize_with_grammar(grammar, lines).to_list()
     assert_true(len(highlights) > 0)
     # One distinct substituted end regex per line, all handed back.
     assert_equal(onig_tracked_count(), live)
-    g.release()
+    grammar.release()
 
 
 def test_html_to_text_decodes_non_ascii_numeric_entities() raises:
