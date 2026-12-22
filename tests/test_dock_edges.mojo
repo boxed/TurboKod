@@ -308,7 +308,7 @@ def test_auto_hide_rolls_up_the_floating_stack_too() raises:
     slots = d._panel_window_slots(panels)
     for ref sl in slots:
         assert_equal(
-            sl.rect.height(), d._panel_dock(sl.kind, sl.idx).header_rows(),
+            sl.rect.height(), d._panel_dock(sl.kind, sl.index).header_rows(),
         )
     # The panels' window getting the keyboard back brings its focused
     # pane out.

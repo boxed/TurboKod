@@ -341,11 +341,11 @@ struct DirBrowser(Movable):
             return False
         return True
 
-    def set_selection(mut self, idx: Int, list_h: Int):
+    def set_selection(mut self, index: Int, list_h: Int):
         var n = len(self.entries)
         if n == 0:
             return
-        var s = idx
+        var s = index
         if s < 0:
             s = 0
         if s >= n:
@@ -375,10 +375,10 @@ struct DirBrowser(Movable):
                 String("") if entry == String("..")
                 else entry
             )
-        var idx = type_ahead_pick(self._type_ahead, labels, ch)
-        if idx < 0:
+        var index = type_ahead_pick(self._type_ahead, labels, ch)
+        if index < 0:
             return False
-        self.set_selection(idx, list_h)
+        self.set_selection(index, list_h)
         return True
 
     def _scroll_to_selection(mut self, list_h: Int):
@@ -421,13 +421,13 @@ struct DirBrowser(Movable):
         var list_h = list_rect.height()
         var painter = Painter(list_rect)
         for visible_row in range(list_h):
-            var idx = self.scroll + visible_row
-            if idx >= len(self.entries):
+            var index = self.scroll + visible_row
+            if index >= len(self.entries):
                 break
-            var name = self.entries[idx]
-            var is_dir = self.entry_is_dir[idx]
+            var name = self.entries[index]
+            var is_dir = self.entry_is_dir[index]
             var attr: Attr
-            if idx == self.selected:
+            if index == self.selected:
                 attr = sel_attr
             else:
                 attr = dir_entry_attr if is_dir else bg
@@ -482,9 +482,9 @@ struct DirBrowser(Movable):
         var row = event.pos.y - list_rect.a.y
         if row < 0 or row >= list_rect.height():
             return -1
-        var idx = self.scroll + row
-        if idx < 0 or idx >= len(self.entries):
+        var index = self.scroll + row
+        if index < 0 or index >= len(self.entries):
             return -1
-        return idx
+        return index
 
 

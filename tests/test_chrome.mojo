@@ -429,13 +429,13 @@ def test_menu_items_get_shortcut_text_after_refresh() raises:
     items.append(MenuItem(String("New"),   String("noop")))
     d.menu_bar.add(Menu(String("File"), items^))
     d._refresh_shortcuts()
-    var file_idx = -1
+    var file_index = -1
     for menu_index in range(len(d.menu_bar.menus)):
         if d.menu_bar.menus[menu_index].label == String("File"):
-            file_idx = menu_index
+            file_index = menu_index
             break
-    assert_true(file_idx >= 0)
-    var fm = d.menu_bar.menus[file_idx].copy()
+    assert_true(file_index >= 0)
+    var fm = d.menu_bar.menus[file_index].copy()
     assert_equal(fm.items[0].shortcut, String("Cmd+S"))
     assert_equal(fm.items[1].shortcut, String("Cmd+Q"))
     assert_equal(fm.items[2].shortcut, String("Cmd+W"))
@@ -516,14 +516,14 @@ def test_menu_keyboard_nav_arrows_and_enter() raises:
     d.menu_bar.add(Menu(String("Edit"), edit_items^))
     # Open File via mnemonic; selection lands on the first non-separator.
     _ = d.handle_event(Event.key_event(UInt32(ord("f")), MOD_ALT), _SCREEN)
-    var file_idx = -1
-    var edit_idx = -1
+    var file_index = -1
+    var edit_index = -1
     for menu_index in range(len(d.menu_bar.menus)):
         if d.menu_bar.menus[menu_index].label == String("File"):
-            file_idx = menu_index
+            file_index = menu_index
         elif d.menu_bar.menus[menu_index].label == String("Edit"):
-            edit_idx = menu_index
-    assert_equal(d.menu_bar.open_idx, file_idx)
+            edit_index = menu_index
+    assert_equal(d.menu_bar.open_index, file_index)
     assert_equal(d.menu_bar.selected_item, 0)   # New
     # Down skips the separator at index 1 → lands on Quit (index 2).
     _ = d.handle_event(Event.key_event(KEY_DOWN), _SCREEN)
@@ -533,11 +533,11 @@ def test_menu_keyboard_nav_arrows_and_enter() raises:
     assert_equal(d.menu_bar.selected_item, 0)
     # Right rotates to the Edit menu; selection resets.
     _ = d.handle_event(Event.key_event(KEY_RIGHT), _SCREEN)
-    assert_equal(d.menu_bar.open_idx, edit_idx)
+    assert_equal(d.menu_bar.open_index, edit_index)
     assert_equal(d.menu_bar.selected_item, 0)
     # Left rotates back.
     _ = d.handle_event(Event.key_event(KEY_LEFT), _SCREEN)
-    assert_equal(d.menu_bar.open_idx, file_idx)
+    assert_equal(d.menu_bar.open_index, file_index)
     # Down to Quit, then Enter — the framework dispatches APP_QUIT_ACTION
     # back to the caller.
     _ = d.handle_event(Event.key_event(KEY_DOWN), _SCREEN)
@@ -567,11 +567,11 @@ def test_esc_prefix_opens_menu_by_mnemonic() raises:
     )
     assert_false(Bool(maybe2))
     assert_true(d.menu_bar.is_open())
-    var file_idx = -1
+    var file_index = -1
     for menu_index in range(len(d.menu_bar.menus)):
         if d.menu_bar.menus[menu_index].label == String("File"):
-            file_idx = menu_index
-    assert_equal(d.menu_bar.open_idx, file_idx)
+            file_index = menu_index
+    assert_equal(d.menu_bar.open_index, file_index)
 
 
 def test_esc_prefix_disarms_after_one_keystroke() raises:
@@ -755,7 +755,7 @@ def test_menu_hover_switches_open_menu() raises:
     )
     var r = bar.handle_mouse(hover, 80)
     assert_true(r.consumed)
-    assert_equal(bar.open_idx, 1)
+    assert_equal(bar.open_index, 1)
 
 
 def test_menu_drag_release_on_item_triggers() raises:
@@ -771,7 +771,7 @@ def test_menu_drag_release_on_item_triggers() raises:
     # Press on File — opens the menu, starts tracking.
     var press = Event.mouse_event(Point(fx, 0), MOUSE_BUTTON_LEFT, True, False)
     _ = bar.handle_mouse(press, 80)
-    assert_equal(bar.open_idx, 0)
+    assert_equal(bar.open_index, 0)
     assert_true(bar.tracking)
     # Drag onto the second item in the dropdown.
     var dr = bar._dropdown_rect(80)
@@ -840,7 +840,7 @@ def test_menu_click_then_click_flow() raises:
     _ = bar.handle_mouse(
         Event.mouse_event(Point(fx, 0), MOUSE_BUTTON_LEFT, False, False), 80,
     )
-    assert_equal(bar.open_idx, 0)
+    assert_equal(bar.open_index, 0)
     assert_false(bar.tracking)
     # Second click: press on the dropdown item highlights + re-arms tracking
     # but does NOT fire; the release is what runs the action.

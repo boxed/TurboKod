@@ -43,7 +43,7 @@ def _terminal_pane_with_text(text: String) -> TerminalPane:
 
 
 def _assert_visual_eq(a: VisualLine, b: VisualLine) raises:
-    assert_equal(a.line_idx, b.line_idx)
+    assert_equal(a.line_index, b.line_index)
     assert_equal(a.byte_start, b.byte_start)
     assert_equal(a.byte_end, b.byte_end)
     assert_equal(a.cell_start, b.cell_start)

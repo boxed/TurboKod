@@ -134,7 +134,7 @@ def _menu_rank(label: String) -> Int:
 
 struct MenuBar(Movable):
     var menus: List[Menu]
-    var open_idx: Int
+    var open_index: Int
     var selected_item: Int   # row index inside the open dropdown (kbd nav / hover)
     var tracking: Bool       # True between mouse press and release — drag-select gesture
     var _type_ahead: TypeAhead
@@ -144,7 +144,7 @@ struct MenuBar(Movable):
 
     def __init__(out self):
         self.menus = List[Menu]()
-        self.open_idx = -1
+        self.open_index = -1
         self.selected_item = 0
         self.tracking = False
         self._type_ahead = TypeAhead()
@@ -156,7 +156,7 @@ struct MenuBar(Movable):
         for menu_index in range(len(self.menus)):
             if self.menus[menu_index].label == label:
                 self.menus[menu_index].visible = visible
-                if not visible and self.open_idx == menu_index:
+                if not visible and self.open_index == menu_index:
                     self.open_menu(-1)
                 return
 
@@ -186,27 +186,27 @@ struct MenuBar(Movable):
                     return
 
     def is_open(self) -> Bool:
-        return self.open_idx >= 0
+        return self.open_index >= 0
 
     def close(mut self):
         self.open_menu(-1)
 
-    def open_menu(mut self, idx: Int):
-        """Open menu ``idx`` (or close, if -1) and seat the keyboard
+    def open_menu(mut self, index: Int):
+        """Open menu ``index`` (or close, if -1) and seat the keyboard
         selection on the first non-separator item. Use this rather than
-        writing to ``open_idx`` directly so the highlight stays in sync."""
-        self.open_idx = idx
+        writing to ``open_index`` directly so the highlight stays in sync."""
+        self.open_index = index
         self._type_ahead.reset()
-        if idx >= 0:
-            self.selected_item = self._first_non_separator(idx)
+        if index >= 0:
+            self.selected_item = self._first_non_separator(index)
         else:
             self.selected_item = 0
             self.tracking = False
 
-    def _first_non_separator(self, menu_idx: Int) -> Int:
-        if menu_idx < 0 or menu_idx >= len(self.menus):
+    def _first_non_separator(self, menu_index: Int) -> Int:
+        if menu_index < 0 or menu_index >= len(self.menus):
             return 0
-        var menu = self.menus[menu_idx].copy()
+        var menu = self.menus[menu_index].copy()
         for item_index in range(len(menu.items)):
             if not menu.items[item_index].is_separator:
                 return item_index
@@ -267,14 +267,14 @@ struct MenuBar(Movable):
             rx -= w + 1
         return rects^
 
-    def _menu_has_marks(self, menu_idx: Int) -> Bool:
+    def _menu_has_marks(self, menu_index: Int) -> Bool:
         """True when *any* item in this dropdown reserves the mark column
         — checkable, or carrying a ``MENU_MARK_*``. Used to decide whether
         every row gets a 2-cell label-indent so labels stay aligned in a
         dropdown that mixes marked and unmarked items."""
-        if menu_idx < 0 or menu_idx >= len(self.menus):
+        if menu_index < 0 or menu_index >= len(self.menus):
             return False
-        var menu = self.menus[menu_idx].copy()
+        var menu = self.menus[menu_index].copy()
         for ref item in menu.items:
             if item.checkable \
                     or item.mark != MENU_MARK_NONE:
@@ -282,11 +282,11 @@ struct MenuBar(Movable):
         return False
 
     def _dropdown_rect(self, screen_width: Int) -> Rect:
-        if self.open_idx < 0:
+        if self.open_index < 0:
             return Rect(0, 0, 0, 0)
-        var anchor = self._layout(screen_width)[self.open_idx]
-        var menu = self.menus[self.open_idx].copy()
-        var indent = 2 if self._menu_has_marks(self.open_idx) else 0
+        var anchor = self._layout(screen_width)[self.open_index]
+        var menu = self.menus[self.open_index].copy()
+        var indent = 2 if self._menu_has_marks(self.open_index) else 0
         # Width = max(2 + indent + label + 2, 2 + indent + label + gap + shortcut + 2).
         # The +4 constant covers left padding + right padding; the +6 form adds
         # the 2-cell gap that separates the label from the shortcut.
@@ -336,7 +336,7 @@ struct MenuBar(Movable):
                 continue
             var bg: Attr
             var key: Attr
-            if menu_index == self.open_idx:
+            if menu_index == self.open_index:
                 bg = open_bg; key = open_key
             else:
                 bg = bar; key = bar_key
@@ -354,7 +354,7 @@ struct MenuBar(Movable):
                 canvas, bar_p, r.a.x + 1, 0, self.menus[menu_index].label, key, bg,
             )
             bar_p.set(canvas, r.b.x - 1, 0, Cell(String(" "), bg, 1))
-        if self.open_idx >= 0:
+        if self.open_index >= 0:
             self._paint_dropdown(canvas, container_bounds.b.x)
 
     def _paint_label_hotkey(
@@ -399,12 +399,12 @@ struct MenuBar(Movable):
         var painter = Painter(rect)
         painter.fill(canvas, rect, String(" "), attr)
         painter.draw_box(canvas, rect, attr, False)
-        var menu = self.menus[self.open_idx].copy()
+        var menu = self.menus[self.open_index].copy()
         # When the dropdown contains any checkable item, every row reserves
         # a 2-cell prefix between the left padding and the label so the
         # ``✓`` glyph slot lines up across the menu — non-checkable items
         # in the same dropdown just leave that prefix blank.
-        var indent = 2 if self._menu_has_marks(self.open_idx) else 0
+        var indent = 2 if self._menu_has_marks(self.open_index) else 0
         for item_index in range(len(menu.items)):
             var y = rect.a.y + 1 + item_index
             if menu.items[item_index].is_separator:
@@ -485,15 +485,15 @@ struct MenuBar(Movable):
         return order^
 
     def _step_item(mut self, delta: Int):
-        if self.open_idx < 0:
+        if self.open_index < 0:
             return
-        var n = len(self.menus[self.open_idx].items)
+        var n = len(self.menus[self.open_index].items)
         if n == 0:
             return
         var item_index = self.selected_item
         for _ in range(n):
             item_index = (item_index + delta + n) % n
-            if not self.menus[self.open_idx].items[item_index].is_separator:
+            if not self.menus[self.open_index].items[item_index].is_separator:
                 self.selected_item = item_index
                 return
 
@@ -503,7 +503,7 @@ struct MenuBar(Movable):
             return
         var pos = -1
         for rank in range(len(order)):
-            if order[rank] == self.open_idx:
+            if order[rank] == self.open_index:
                 pos = rank
                 break
         if pos < 0:
@@ -517,9 +517,9 @@ struct MenuBar(Movable):
         self.open_menu(order[new_pos])
 
     def _activate_selected(mut self) -> MenuResult:
-        if self.open_idx < 0:
+        if self.open_index < 0:
             return MenuResult(Optional[String](), False)
-        var menu = self.menus[self.open_idx].copy()
+        var menu = self.menus[self.open_index].copy()
         if self.selected_item < 0 or self.selected_item >= len(menu.items):
             return MenuResult(Optional[String](), True)
         var item = menu.items[self.selected_item]
@@ -560,8 +560,8 @@ struct MenuBar(Movable):
         # *allows* Shift, which is how the native host spells a capital
         # letter — the old ``mods == 0`` test made an uppercase prefix a
         # dead key here.
-        if is_type_ahead_key(event) and self.open_idx >= 0:
-            var menu = self.menus[self.open_idx].copy()
+        if is_type_ahead_key(event) and self.open_index >= 0:
+            var menu = self.menus[self.open_index].copy()
             var labels = List[String]()
             for ref item in menu.items:
                 # Separators get an empty label so the helper
@@ -595,17 +595,17 @@ struct MenuBar(Movable):
     def _item_at(self, pos: Point, screen_width: Int) -> Int:
         """Index of the dropdown item under ``pos``, or -1 (also -1 for
         separators and hits on the dropdown border)."""
-        if self.open_idx < 0:
+        if self.open_index < 0:
             return -1
         var dr = self._dropdown_rect(screen_width)
         if not dr.contains(pos):
             return -1
-        var item_idx = pos.y - dr.a.y - 1
-        if item_idx < 0 or item_idx >= len(self.menus[self.open_idx].items):
+        var item_index = pos.y - dr.a.y - 1
+        if item_index < 0 or item_index >= len(self.menus[self.open_index].items):
             return -1
-        if self.menus[self.open_idx].items[item_idx].is_separator:
+        if self.menus[self.open_index].items[item_index].is_separator:
             return -1
-        return item_idx
+        return item_index
 
     def handle_mouse(mut self, event: Event, screen_width: Int) -> MenuResult:
         if event.kind != EVENT_MOUSE:
@@ -617,11 +617,11 @@ struct MenuBar(Movable):
         # over a different menu in the bar switches to it, hover over a
         # dropdown row repaints the highlight there.
         if event.motion:
-            if self.open_idx < 0:
+            if self.open_index < 0:
                 return MenuResult(Optional[String](), False)
             var bar_hit = self._menu_at(event.pos, screen_width)
             if bar_hit >= 0:
-                if bar_hit != self.open_idx:
+                if bar_hit != self.open_index:
                     self.open_menu(bar_hit)
                 return MenuResult(Optional[String](), True)
             var item_hit = self._item_at(event.pos, screen_width)
@@ -640,13 +640,13 @@ struct MenuBar(Movable):
             # PRESS: starts a possible drag-select gesture.
             var bar_hit = self._menu_at(event.pos, screen_width)
             if bar_hit >= 0:
-                if bar_hit == self.open_idx:
+                if bar_hit == self.open_index:
                     self.open_menu(-1)
                 else:
                     self.open_menu(bar_hit)
                     self.tracking = True
                 return MenuResult(Optional[String](), True)
-            if self.open_idx >= 0:
+            if self.open_index >= 0:
                 # Press on a dropdown item: highlight + start tracking,
                 # but DON'T fire — like a button, actions only run on
                 # release. A press-release that starts and ends on the
@@ -670,7 +670,7 @@ struct MenuBar(Movable):
             return MenuResult(Optional[String](), False)
         var item_hit = self._item_at(event.pos, screen_width)
         if item_hit >= 0:
-            var action = self.menus[self.open_idx].items[item_hit].action
+            var action = self.menus[self.open_index].items[item_hit].action
             self.open_menu(-1)
             return MenuResult(Optional[String](action), True)
         # Release on the open menu's bar label or anywhere inside its dropdown
@@ -678,7 +678,7 @@ struct MenuBar(Movable):
         # Release outside both: close — drag-select that ends off-menu is a
         # cancellation gesture.
         var dr = self._dropdown_rect(screen_width)
-        var bar_rect = self._layout(screen_width)[self.open_idx]
+        var bar_rect = self._layout(screen_width)[self.open_index]
         if dr.contains(event.pos) or bar_rect.contains(event.pos):
             self.tracking = False
             return MenuResult(Optional[String](), True)

@@ -497,10 +497,10 @@ struct ProjectFind(Movable):
         if was != on:
             self._mark_toggle_changed()
 
-    def select(mut self, idx: Int):
-        if idx < 0 or idx >= len(self.matches):
+    def select(mut self, index: Int):
+        if index < 0 or index >= len(self.matches):
             return
-        self.selected = idx
+        self.selected = index
         self._refresh_context_for_selection()
 
     def searching(self) -> Bool:
@@ -509,10 +509,10 @@ struct ProjectFind(Movable):
     def truncated(self) -> Bool:
         return self._truncated
 
-    def row_hit(self, idx: Int) -> Tuple[String, Int]:
-        """Row ``idx``'s displayed text (leading whitespace stripped) and
+    def row_hit(self, index: Int) -> Tuple[String, Int]:
+        """Row ``index``'s displayed text (leading whitespace stripped) and
         the byte offset of the highlighted hit in it, or -1."""
-        var text = _strip_indent(self.matches[idx].line_text)
+        var text = _strip_indent(self.matches[index].line_text)
         var q = self.query.text
         var hit = find_hit(
             text.as_bytes(), q.as_bytes(), self.opts.whole_word,
@@ -583,7 +583,7 @@ def paint_match_row(
     hit_attr: Attr, sel_hit_attr: Attr,
     path_attr: Attr, sel_path: Attr,
     mut registry: GrammarRegistry,
-    idx: Int, hl_deadline: Int,
+    index: Int, hl_deadline: Int,
     mut row_hl_cache: List[List[Highlight]],
     mut row_hl_cached: List[Bool],
     mark: String = String(""),
@@ -674,9 +674,9 @@ def paint_match_row(
         #     uncached so a later frame fills it in.
         var have_hls = False
         var hls = List[Highlight]()
-        if idx >= 0 and idx < len(row_hl_cached) \
-                and row_hl_cached[idx]:
-            hls = row_hl_cache[idx].copy()
+        if index >= 0 and index < len(row_hl_cached) \
+                and row_hl_cached[index]:
+            hls = row_hl_cache[index].copy()
             have_hls = True
         elif monotonic_ms() < hl_deadline:
             var one_line = List[String]()
@@ -685,9 +685,9 @@ def paint_match_row(
             hls = highlight_for_extension_cached(
                 extension_of(m.path), one_line, registry, row_cache,
             )
-            if idx >= 0 and idx < len(row_hl_cache):
-                row_hl_cache[idx] = hls.copy()
-                row_hl_cached[idx] = True
+            if index >= 0 and index < len(row_hl_cache):
+                row_hl_cache[index] = hls.copy()
+                row_hl_cached[index] = True
             have_hls = True
         if have_hls:
             # Attr-only, as the comment above always claimed: the glyph

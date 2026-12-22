@@ -199,10 +199,10 @@ def test_debug_pane_console_key_completions() raises:
     for cp in String("xs[").codepoints():
         _ = pane.handle_key(Event.key_event(UInt32(Int(cp)), MOD_NONE))
     assert_equal(pane.consume_keys_request(), String("xs"))
-    var idx = List[String]()
-    idx.append(String("0"))
-    idx.append(String("1"))
-    pane.set_container_keys(String("xs"), idx^)
+    var index = List[String]()
+    index.append(String("0"))
+    index.append(String("1"))
+    pane.set_container_keys(String("xs"), index^)
     assert_equal(len(pane.completion_labels()), 2)
     # An index by variable name, and a list literal, aren't key positions.
     pane.repl_input.clear()
@@ -316,8 +316,8 @@ def test_pytest_link_opens_project_relative_file() raises:
     d.test_pane.link_click.path = rel
     d.test_pane.link_click.line = 1289
     d.dap_tick(screen)
-    var idx = d._find_window_for_path(fpath)
-    assert_true(idx >= 0)             # opened the real project file
+    var index = d._find_window_for_path(fpath)
+    assert_true(index >= 0)             # opened the real project file
     d.paint(c, screen)
     assert_true(d._find_window_for_path(fpath) >= 0)   # and it survived
     _ = external_call["unlink", Int32]((fpath + String("\0")).unsafe_ptr())
@@ -461,12 +461,12 @@ def test_dap_registry_lookup() raises:
 
 def test_dap_launch_arguments_for_debugpy() raises:
     var debs = built_in_debuggers()
-    var idx = catalog_by_language(debs, String("python"))
-    assert_true(idx >= 0)
+    var index = catalog_by_language(debs, String("python"))
+    assert_true(index >= 0)
     var args = List[String]()
     args.append(String("--verbose"))
     var body = launch_arguments_for(
-        debs[idx], String("/tmp/main.py"), String("/tmp"), args^, False,
+        debs[index], String("/tmp/main.py"), String("/tmp"), args^, False,
     )
     assert_true(body.is_object())
     assert_equal(
@@ -487,14 +487,14 @@ def test_dap_launch_arguments_for_debugpy_module_mode() raises:
     """``python -m pytest tests/x.py`` should be rewritten to debugpy's
     ``module`` field — debugpy can't ``runpy`` the python binary."""
     var debs = built_in_debuggers()
-    var idx = catalog_by_language(debs, String("python"))
-    assert_true(idx >= 0)
+    var index = catalog_by_language(debs, String("python"))
+    assert_true(index >= 0)
     var args = List[String]()
     args.append(String("-m"))
     args.append(String("pytest"))
     args.append(String("tests/x.py"))
     var body = launch_arguments_for(
-        debs[idx],
+        debs[index],
         String("/Users/me/p/venv/bin/python"),
         String("/Users/me/p"),
         args^,
@@ -518,13 +518,13 @@ def test_dap_launch_arguments_for_debugpy_versioned_python() raises:
     """``python3.11 -m unittest`` should also trigger module-mode
     rewriting — versioned interpreter basenames are still Python."""
     var debs = built_in_debuggers()
-    var idx = catalog_by_language(debs, String("python"))
-    assert_true(idx >= 0)
+    var index = catalog_by_language(debs, String("python"))
+    assert_true(index >= 0)
     var args = List[String]()
     args.append(String("-m"))
     args.append(String("unittest"))
     var body = launch_arguments_for(
-        debs[idx],
+        debs[index],
         String("/usr/local/bin/python3.11"),
         String("/tmp"),
         args^,
@@ -541,13 +541,13 @@ def test_dap_launch_arguments_for_debugpy_non_python_program() raises:
     mode even when ``-m`` happens to be in args, because that's a
     plain CLI flag at that point."""
     var debs = built_in_debuggers()
-    var idx = catalog_by_language(debs, String("python"))
-    assert_true(idx >= 0)
+    var index = catalog_by_language(debs, String("python"))
+    assert_true(index >= 0)
     var args = List[String]()
     args.append(String("-m"))
     args.append(String("foo"))
     var body = launch_arguments_for(
-        debs[idx], String("/tmp/main.py"), String("/tmp"), args^, False,
+        debs[index], String("/tmp/main.py"), String("/tmp"), args^, False,
     )
     assert_equal(
         body.object_get(String("program")).value().as_str(),
@@ -562,13 +562,13 @@ def test_dap_launch_arguments_for_debugpy_script_mode() raises:
     script. Without this, debugpy tries to ``runpy`` the python
     interpreter and stalls in ``_run_code``."""
     var debs = built_in_debuggers()
-    var idx = catalog_by_language(debs, String("python"))
-    assert_true(idx >= 0)
+    var index = catalog_by_language(debs, String("python"))
+    assert_true(index >= 0)
     var args = List[String]()
     args.append(String("manage.py"))
     args.append(String("runserver"))
     var body = launch_arguments_for(
-        debs[idx],
+        debs[index],
         String("/Users/me/p/.venv/bin/python"),
         String("/Users/me/p"),
         args^,
@@ -592,13 +592,13 @@ def test_dap_launch_arguments_for_debugpy_skips_flag_args() raises:
     don't do yet, so forwarding the unrewritten args lets debugpy
     error explicitly instead of silently dropping a flag."""
     var debs = built_in_debuggers()
-    var idx = catalog_by_language(debs, String("python"))
-    assert_true(idx >= 0)
+    var index = catalog_by_language(debs, String("python"))
+    assert_true(index >= 0)
     var args = List[String]()
     args.append(String("-c"))
     args.append(String("print('hi')"))
     var body = launch_arguments_for(
-        debs[idx],
+        debs[index],
         String("/usr/bin/python3"),
         String("/tmp"),
         args^,
@@ -613,10 +613,10 @@ def test_dap_launch_arguments_for_debugpy_skips_flag_args() raises:
 
 def test_dap_launch_arguments_for_delve() raises:
     var debs = built_in_debuggers()
-    var idx = catalog_by_language(debs, String("go"))
-    assert_true(idx >= 0)
+    var index = catalog_by_language(debs, String("go"))
+    assert_true(index >= 0)
     var body = launch_arguments_for(
-        debs[idx], String("/tmp/cmd"), String("/tmp"), List[String](), False,
+        debs[index], String("/tmp/cmd"), String("/tmp"), List[String](), False,
     )
     assert_equal(
         body.object_get(String("mode")).value().as_str(),
@@ -1764,13 +1764,13 @@ def test_dap_launch_arguments_env_object() raises:
     """A target's ``env`` list rides on the launch body as an object;
     an empty list adds no ``env`` key at all."""
     var debs = built_in_debuggers()
-    var idx = catalog_by_language(debs, String("python"))
-    assert_true(idx >= 0)
+    var index = catalog_by_language(debs, String("python"))
+    assert_true(index >= 0)
     var env = List[String]()
     env.append(String("DEBUG=1"))
     env.append(String("MSG=a=b"))
     var body = launch_arguments_for(
-        debs[idx], String("/tmp/main.py"), String("/tmp"), List[String](),
+        debs[index], String("/tmp/main.py"), String("/tmp"), List[String](),
         False, env,
     )
     var env_v = body.object_get(String("env"))
@@ -1782,7 +1782,7 @@ def test_dap_launch_arguments_env_object() raises:
         env_v.value().object_get(String("MSG")).value().as_str(), String("a=b"),
     )
     var bare = launch_arguments_for(
-        debs[idx], String("/tmp/main.py"), String("/tmp"), List[String](),
+        debs[index], String("/tmp/main.py"), String("/tmp"), List[String](),
     )
     assert_false(bare.object_has(String("env")))
 

@@ -63,13 +63,13 @@ def _standard_palette() -> List[UInt32]:
     var cube = List[Int]()
     cube.append(0); cube.append(95); cube.append(135)
     cube.append(175); cube.append(215); cube.append(255)
-    var idx = 16
+    var index = 16
     for r in range(6):
         for g in range(6):
             for b in range(6):
-                p[idx] = (UInt32(cube[r]) << 16) \
+                p[index] = (UInt32(cube[r]) << 16) \
                        | (UInt32(cube[g]) << 8) | UInt32(cube[b])
-                idx += 1
+                index += 1
     for step in range(24):
         var v = UInt32(8 + 10 * step)
         p[232 + step] = (v << 16) | (v << 8) | v

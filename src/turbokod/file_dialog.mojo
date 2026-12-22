@@ -318,26 +318,26 @@ struct FileDialog(Movable):
         # out-of-list and be silently swallowed.
         if self.browser.handle_jump_click(event, layout.buttons_rect):
             return True
-        var idx = self.browser.handle_list_mouse(event, layout.list_rect)
-        if idx == -2:
+        var index = self.browser.handle_list_mouse(event, layout.list_rect)
+        if index == -2:
             return True   # wheel handled
-        if idx < 0:
+        if index < 0:
             # Outside the list (or wrong button) — swallow regardless,
             # since the dialog is modal and shouldn't leak clicks.
             return True
         # ``..`` activates on a single click — matches the "parent
         # shortcut" expectation.
-        if self.browser.entries[idx] == String(".."):
+        if self.browser.entries[index] == String(".."):
             self.browser.ascend()
             return True
-        if idx == self.browser.selected:
+        if index == self.browser.selected:
             # Second click on the same entry: act like Enter.
-            var name = self.browser.entries[idx]
-            if self.browser.entry_is_dir[idx]:
+            var name = self.browser.entries[index]
+            if self.browser.entry_is_dir[index]:
                 self.browser.descend(name)
             else:
                 self.selected_path = join_path(self.browser.dir, name)
                 self.submitted = True
             return True
-        self.browser.set_selection(idx, layout.list_rect.height())
+        self.browser.set_selection(index, layout.list_rect.height())
         return True

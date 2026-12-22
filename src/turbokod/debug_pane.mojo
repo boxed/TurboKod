@@ -272,7 +272,7 @@ struct DebugPane(Copyable, Movable):
     UTF-8 handling come for free."""
     var repl_history: List[String]
     """Submitted expressions, oldest first. Up/Down walk it."""
-    var repl_hist_idx: Int
+    var repl_history_index: Int
     """Cursor into ``repl_history`` during Up/Down recall.
     ``len(repl_history)`` is the sentinel for "on the live (un-recalled)
     input line"."""
@@ -398,7 +398,7 @@ struct DebugPane(Copyable, Movable):
         self.repl_enabled = False
         self.repl_input = TextField()
         self.repl_history = List[String]()
-        self.repl_hist_idx = 0
+        self.repl_history_index = 0
         self.pending_repl_expr = String("")
         self.pending_completion = False
         self._completion_items = List[DapCompletion]()
@@ -605,10 +605,10 @@ struct DebugPane(Copyable, Movable):
         """Returns ``(frame_id, frame_index)`` if a frame was just
         clicked, ``(-1, -1)`` otherwise."""
         var fid = self.pending_frame_id
-        var idx = self.pending_frame_index
+        var index = self.pending_frame_index
         self.pending_frame_id = -1
         self.pending_frame_index = -1
-        return (fid, idx)
+        return (fid, index)
 
     def consume_expand(mut self) -> Tuple[Int, Int, Int]:
         """Returns ``(variables_reference, parent_row, child_depth)``
@@ -629,9 +629,9 @@ struct DebugPane(Copyable, Movable):
     def consume_remove_watch(mut self) -> Int:
         """Returns the ordinal of a freshly clicked watch row to remove,
         or ``-1`` when nothing is pending."""
-        var idx = self.pending_remove_watch
+        var index = self.pending_remove_watch
         self.pending_remove_watch = -1
-        return idx
+        return index
 
     def consume_command_id(mut self) -> String:
         """Returns the id of a freshly clicked title-command (if any)
@@ -949,29 +949,29 @@ struct DebugPane(Copyable, Movable):
         if len(self.repl_history) == 0 \
                 or self.repl_history[len(self.repl_history) - 1] != expr:
             self.repl_history.append(expr)
-        self.repl_hist_idx = len(self.repl_history)
+        self.repl_history_index = len(self.repl_history)
         self.repl_input.clear()
 
     def _repl_history_prev(mut self):
         """Up: recall an older entry."""
         if len(self.repl_history) == 0:
             return
-        if self.repl_hist_idx > 0:
-            self.repl_hist_idx -= 1
-        self.repl_input.set_text(self.repl_history[self.repl_hist_idx].copy())
+        if self.repl_history_index > 0:
+            self.repl_history_index -= 1
+        self.repl_input.set_text(self.repl_history[self.repl_history_index].copy())
 
     def _repl_history_next(mut self):
         """Down: step toward newer entries; past the newest lands back on
         an empty live line."""
         if len(self.repl_history) == 0:
             return
-        if self.repl_hist_idx < len(self.repl_history) - 1:
-            self.repl_hist_idx += 1
+        if self.repl_history_index < len(self.repl_history) - 1:
+            self.repl_history_index += 1
             self.repl_input.set_text(
-                self.repl_history[self.repl_hist_idx].copy()
+                self.repl_history[self.repl_history_index].copy()
             )
         else:
-            self.repl_hist_idx = len(self.repl_history)
+            self.repl_history_index = len(self.repl_history)
             self.repl_input.clear()
 
     # --- paint -----------------------------------------------------------
@@ -1180,12 +1180,12 @@ struct DebugPane(Copyable, Movable):
         # overlay lives here. We iterate the layout the log just
         # stamped instead of re-running the wrap math.
         for visible_row in range(self.output.last_visible_count):
-            var vidx = self.output.last_first_visual + visible_row
-            if vidx < 0 or vidx >= len(self.output.last_visual):
+            var visual_index = self.output.last_first_visual + visible_row
+            if visual_index < 0 or visual_index >= len(self.output.last_visual):
                 continue
-            ref vrow = self.output.last_visual[vidx]
+            ref vrow = self.output.last_visual[visual_index]
             paint_row_links(
-                og, self.output.lines[vrow.line_idx],
+                og, self.output.lines[vrow.line_index],
                 self.output.last_y0 + visible_row, self.output.last_x0,
                 self.output.last_x_max, Point(0, 0), self._last_links,
                 seg_lo=vrow.cell_start,
@@ -1237,8 +1237,8 @@ struct DebugPane(Copyable, Movable):
         if left_visible < 0:
             left_visible = 0
         for visible_row in range(left_visible):
-            var ridx = self._left_indices[self.stack_scroll + visible_row]
-            var r = self.rows[ridx]
+            var row_index = self._left_indices[self.stack_scroll + visible_row]
+            var r = self.rows[row_index]
             var y = content_top + visible_row
             if r.kind == PANE_ROW_HEADER:
                 _ = left_p.put_text(
@@ -1275,8 +1275,8 @@ struct DebugPane(Copyable, Movable):
         if right_visible < 0:
             right_visible = 0
         for visible_row in range(right_visible):
-            var ridx = self._right_indices[self.right_column_scroll + visible_row]
-            var r = self.rows[ridx]
+            var row_index = self._right_indices[self.right_column_scroll + visible_row]
+            var r = self.rows[row_index]
             var y = content_top + visible_row
             if r.kind == PANE_ROW_HEADER:
                 _ = right_p.put_text(
@@ -1582,30 +1582,30 @@ struct DebugPane(Copyable, Movable):
             return True
         return False
 
-    def native_act(mut self, op: Int, row_idx: Int):
-        """A native inspect table's action on ``rows[row_idx]``: ``op`` 0
+    def native_act(mut self, op: Int, row_index: Int):
+        """A native inspect table's action on ``rows[row_index]``: ``op`` 0
         selects a frame, 1 expands / collapses a variable, 2 removes a
         watch. Stages the same ``pending_*`` a grid click does."""
-        if row_idx < 0 or row_idx >= len(self.rows):
+        if row_index < 0 or row_index >= len(self.rows):
             return
-        var kind = self.rows[row_idx].kind
+        var kind = self.rows[row_index].kind
         if (op == 0 and kind == PANE_ROW_FRAME) \
                 or (op == 1 and kind == PANE_ROW_VARIABLE) \
                 or (op == 2 and kind == PANE_ROW_WATCH):
-            self._on_row_click(row_idx)
+            self._on_row_click(row_index)
 
-    def _on_row_click(mut self, row_idx: Int):
-        var r = self.rows[row_idx]
+    def _on_row_click(mut self, row_index: Int):
+        var r = self.rows[row_index]
         if r.kind == PANE_ROW_FRAME:
             self.pending_frame_id = r.ref_id
             self.pending_frame_index = r.depth
             self.current_frame_index = r.depth
         elif r.kind == PANE_ROW_VARIABLE and r.ref_id != 0:
             if r.expanded:
-                self.pending_collapse_row = row_idx
+                self.pending_collapse_row = row_index
             else:
                 self.pending_expand_ref = r.ref_id
-                self.pending_expand_row = row_idx
+                self.pending_expand_row = row_index
                 self.pending_expand_depth = r.depth + 1
         elif r.kind == PANE_ROW_WATCH:
             # Clicking a watch row removes it. Report the ordinal among
@@ -1613,8 +1613,8 @@ struct DebugPane(Copyable, Movable):
             # rather than the row text, since the value half can contain
             # ``=``. The leading ``✕`` painted on the row signals this.
             var ordinal = 0
-            for row_index in range(row_idx):
-                if self.rows[row_index].kind == PANE_ROW_WATCH:
+            for earlier_row in range(row_index):
+                if self.rows[earlier_row].kind == PANE_ROW_WATCH:
                     ordinal += 1
             self.pending_remove_watch = ordinal
 

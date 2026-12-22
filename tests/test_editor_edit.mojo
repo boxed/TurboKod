@@ -85,9 +85,9 @@ def test_editor_fold_collapse() raises:
     var saw2 = False
     var saw3 = False
     for ref segment in layout:
-        if segment.line_idx == 2:
+        if segment.line_index == 2:
             saw2 = True
-        if segment.line_idx == 3:
+        if segment.line_index == 3:
             saw3 = True
     assert_true(not saw2)
     assert_true(not saw3)
@@ -2267,15 +2267,15 @@ def test_editor_smooth_scroll_region_and_overdraw() raises:
     d.windows.add(
         Window.editor_window(String("buf"), Rect(2, 3, 60, 20), text^)
     )
-    var idx = d.windows.focused
-    d.windows.windows[idx].editor.wrap_mode = WRAP_NONE
+    var index = d.windows.focused
+    d.windows.windows[index].editor.wrap_mode = WRAP_NONE
     var screen = Rect(0, 0, 80, 40)
 
     var regions = d.scroll_regions(screen)
     assert_equal(len(regions), 1)
-    assert_equal(regions[0].win_idx, idx)
+    assert_equal(regions[0].window_index, index)
     # The region rect is exactly the (post-fit) window interior.
-    var interior = d.windows.windows[idx].interior()
+    var interior = d.windows.windows[index].interior()
     assert_equal(regions[0].interior.a.x, interior.a.x)
     assert_equal(regions[0].interior.b.y, interior.b.y)
     assert_equal(regions[0].sub, 0)
@@ -2284,29 +2284,29 @@ def test_editor_smooth_scroll_region_and_overdraw() raises:
     # smooth_begin: at the top, current position is 0; max is the 201
     # buffer lines (200 + the empty one after the last newline) less the
     # 15 rows the interior shows.
-    assert_equal(d.windows.windows[idx].editor_view().height(), 15)
-    var m = d.smooth_begin(idx)
+    assert_equal(d.windows.windows[index].editor_view().height(), 15)
+    var m = d.smooth_begin(index)
     assert_true(abs(m[0]) < 0.001)
     assert_true(abs(m[1] - 186.0) < 0.001)
 
     # smooth_set at visual row 10.4 -> scroll_y 10, sub 0 (no wrap), frac 0.4.
-    d.smooth_set(idx, 10.4)
-    assert_equal(d.windows.windows[idx].editor.scroll_y, 10)
-    assert_equal(d.windows.windows[idx].editor.scroll_sub, 0)
-    assert_true(abs(d.windows.windows[idx].editor.scroll_frac - 0.4) < 0.001)
+    d.smooth_set(index, 10.4)
+    assert_equal(d.windows.windows[index].editor.scroll_y, 10)
+    assert_equal(d.windows.windows[index].editor.scroll_sub, 0)
+    assert_true(abs(d.windows.windows[index].editor.scroll_frac - 0.4) < 0.001)
     # Out-of-range clamps the anchor to max; the overshoot stays in frac.
-    d.smooth_set(idx, 1.0e9)
-    assert_equal(d.windows.windows[idx].editor.scroll_y, 186)
-    assert_equal(d.windows.windows[idx].editor.scroll_sub, 0)
+    d.smooth_set(index, 1.0e9)
+    assert_equal(d.windows.windows[index].editor.scroll_y, 186)
+    assert_equal(d.windows.windows[index].editor.scroll_sub, 0)
 
     # Overdraw render at the current scroll_y. With scroll_y back at 10,
     # region row 0 carries buffer line 10 ("line 10").
-    d.smooth_set(idx, 10.0)
+    d.smooth_set(index, 10.0)
     var rcols = interior.width()
     var rrows = interior.height() + 2
     var canvas = Canvas(rcols, rrows)
     canvas.clear(default_attr())
-    d.paint_editor_region(idx, canvas, rcols, rrows, True)
+    d.paint_editor_region(index, canvas, rcols, rrows, True)
     var row0 = String("")
     for x in range(rcols):
         row0 = row0 + canvas.get(x, 0).glyph
@@ -2328,18 +2328,18 @@ def test_editor_smooth_scroll_wrap_sub_row_anchor() raises:
     d.windows.add(
         Window.editor_window(String("wrap"), Rect(2, 3, 40, 20), text^)
     )
-    var idx = d.windows.focused
-    d.windows.windows[idx].editor.wrap_mode = WRAP_SOFT
+    var index = d.windows.focused
+    d.windows.windows[index].editor.wrap_mode = WRAP_SOFT
     var screen = Rect(0, 0, 60, 40)
     # Realize the layout (fit windows) so the interior width is set.
     _ = d.scroll_regions(screen)
 
     # The first buffer line occupies several visual rows at this width.
-    var interior = d.windows.windows[idx].interior()
+    var interior = d.windows.windows[index].interior()
     var content_w = interior.width() \
-        - d.windows.windows[idx].editor._total_gutter() \
-        - d.windows.windows[idx].editor._right_gutter()
-    var first_rows = d.windows.windows[idx].editor._line_visual_rows(
+        - d.windows.windows[index].editor._total_gutter() \
+        - d.windows.windows[index].editor._right_gutter()
+    var first_rows = d.windows.windows[index].editor._line_visual_rows(
         0, content_w
     )
     assert_true(first_rows >= 3)
@@ -2347,15 +2347,15 @@ def test_editor_smooth_scroll_wrap_sub_row_anchor() raises:
     # Scrolling to visual row 2 must land *inside* the first buffer line
     # (scroll_y still 0, sub == 2) — the per-visual-row anchoring that makes
     # wrapped smooth scroll possible.
-    d.smooth_set(idx, 2.0)
-    assert_equal(d.windows.windows[idx].editor.scroll_y, 0)
-    assert_equal(d.windows.windows[idx].editor.scroll_sub, 2)
+    d.smooth_set(index, 2.0)
+    assert_equal(d.windows.windows[index].editor.scroll_y, 0)
+    assert_equal(d.windows.windows[index].editor.scroll_sub, 2)
 
     # Scrolling one visual row past the first line lands on buffer line 1,
     # sub 0.
-    d.smooth_set(idx, Float64(first_rows))
-    assert_equal(d.windows.windows[idx].editor.scroll_y, 1)
-    assert_equal(d.windows.windows[idx].editor.scroll_sub, 0)
+    d.smooth_set(index, Float64(first_rows))
+    assert_equal(d.windows.windows[index].editor.scroll_y, 1)
+    assert_equal(d.windows.windows[index].editor.scroll_sub, 0)
 
 
 def test_kwarg_conceal_basic_python() raises:

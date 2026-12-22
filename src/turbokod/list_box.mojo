@@ -268,17 +268,17 @@ struct ListBox(Copyable, Movable):
         """Fixed end of the current Shift range, or ``-1``."""
         return self._anchor
 
-    def set_selected(mut self, idx: Int):
-        """Select only ``idx`` (caret and anchor too). ``-1`` clears."""
-        self.selected = idx
-        self._anchor = idx
+    def set_selected(mut self, index: Int):
+        """Select only ``index`` (caret and anchor too). ``-1`` clears."""
+        self.selected = index
+        self._anchor = index
         self._anchor_on = True
         for flag_index in range(len(self._mask)):
             self._mask[flag_index] = False
             self._base[flag_index] = False
-        if self.multi and 0 <= idx:
-            self._fit(max(len(self._mask), idx + 1))
-            self._mask[idx] = True
+        if self.multi and 0 <= index:
+            self._fit(max(len(self._mask), index + 1))
+            self._mask[index] = True
 
     def set_selection(
         mut self, rows: List[Int], caret: Int, anchor: Int, item_count: Int,
@@ -542,11 +542,11 @@ struct ListBox(Copyable, Movable):
             return False
         if not bounds.contains(event.pos):
             return False
-        var idx = self._scroll + (event.pos.y - bounds.a.y)
-        if idx < 0 or idx >= item_count:
+        var index = self._scroll + (event.pos.y - bounds.a.y)
+        if index < 0 or index >= item_count:
             return True
         if not self.multi:
-            self.selected = idx
+            self.selected = index
             self._dragging = True
             return True
         var shift = (event.mods & MOD_SHIFT) != 0
@@ -554,11 +554,11 @@ struct ListBox(Copyable, Movable):
         self._dragging = shift or not ctrl
         self._drag_keeps_base = shift and ctrl
         if shift:
-            self._extend_to(idx, item_count, ctrl)
+            self._extend_to(index, item_count, ctrl)
         elif ctrl:
-            self._toggle(idx, item_count)
+            self._toggle(index, item_count)
         else:
-            self._collapse_to(idx, item_count)
+            self._collapse_to(index, item_count)
         return True
 
     def handle_mouse_drag(
@@ -587,20 +587,20 @@ struct ListBox(Copyable, Movable):
             return True
         var visible = bounds.height()
         var max_scroll = max(item_count - visible, 0)
-        var idx: Int
+        var index: Int
         if event.pos.y < bounds.a.y:
             self._scroll = max(self._scroll - 1, 0)
-            idx = self._scroll
+            index = self._scroll
         elif event.pos.y >= bounds.b.y:
             self._scroll = min(self._scroll + 1, max_scroll)
-            idx = self._scroll + visible - 1
+            index = self._scroll + visible - 1
         else:
-            idx = self._scroll + (event.pos.y - bounds.a.y)
-        idx = max(0, min(idx, item_count - 1))
+            index = self._scroll + (event.pos.y - bounds.a.y)
+        index = max(0, min(index, item_count - 1))
         if self.multi:
-            self._extend_to(idx, item_count, self._drag_keeps_base)
+            self._extend_to(index, item_count, self._drag_keeps_base)
         else:
-            self.selected = idx
+            self.selected = index
         return True
 
     # --- keyboard ---------------------------------------------------------

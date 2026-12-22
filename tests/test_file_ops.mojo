@@ -59,7 +59,7 @@ def test_renaming_an_open_file_moves_its_editor_along() raises:
     d.open_file(path, Rect(0, 0, 80, 30))
     d._file_op_path = path
     d._do_rename_file(String("b.txt"))
-    var ed_path = d.windows.windows[d._focused_editor_idx()].editor.file_path
+    var ed_path = d.windows.windows[d._focused_editor_index()].editor.file_path
     assert_true(ed_path.endswith(String("/b.txt")))
     assert_false(stat_file(path).ok)
 

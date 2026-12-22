@@ -42,7 +42,7 @@ from support import _ensure_dir, _rm_rf, _temp_path, setup_test_env
 
 
 def _root() -> String:
-    return _temp_path(String("_symidx"))
+    return _temp_path(String("_symbol_index"))
 
 
 def _scratch_project(var files: List[Tuple[String, String]]) raises -> String:
@@ -75,12 +75,12 @@ def _paths(root: String, var rels: List[String]) -> List[String]:
 
 
 def _built(root: String, var rels: List[String]) -> SymbolIndex:
-    var idx = SymbolIndex()
-    idx.reset(root)
-    idx.set_file_list(_paths(root, rels^))
-    while idx.build_step(1 << 30):
+    var index = SymbolIndex()
+    index.reset(root)
+    index.set_file_list(_paths(root, rels^))
+    while index.build_step(1 << 30):
         pass
-    return idx^
+    return index^
 
 
 def _names(hits: List[SymbolHit]) -> List[String]:
@@ -169,9 +169,9 @@ def test_indexes_identifiers_with_first_occurrence() raises:
     var root = _scratch_project(files.copy())
     var rels = List[String]()
     rels.append(String("a.py"))
-    var idx = _built(root, rels^)
+    var index = _built(root, rels^)
 
-    var hits = idx.search(String("handle"), 50)
+    var hits = index.search(String("handle"), 50)
     assert_equal(len(hits), 1)
     assert_equal(hits[0].name, String("handle_key"))
     # First occurrence, not the later one on line 3.
@@ -191,16 +191,16 @@ def test_short_and_numeric_tokens_are_not_indexed() raises:
     var root = _scratch_project(files.copy())
     var rels = List[String]()
     rels.append(String("a.c"))
-    var idx = _built(root, rels^)
+    var index = _built(root, rels^)
 
     # ``x`` is one byte: unreachable by a 2-char minimum query anyway.
-    assert_equal(len(idx.search(String("x"), 50)), 0)
+    assert_equal(len(index.search(String("x"), 50)), 0)
     # Digit-initial tokens are numbers, not symbols.
-    assert_false(_has(idx.search(String("02"), 50), String("1024")))
-    assert_false(_has(idx.search(String("2ab"), 50), String("12ab34")))
+    assert_false(_has(index.search(String("02"), 50), String("1024")))
+    assert_false(_has(index.search(String("2ab"), 50), String("12ab34")))
     # ...but identifiers that merely *contain* digits are kept.
-    assert_true(_has(idx.search(String("c1"), 50), String("c1")))
-    assert_true(_has(idx.search(String("ab"), 50), String("ab")))
+    assert_true(_has(index.search(String("c1"), 50), String("c1")))
+    assert_true(_has(index.search(String("ab"), 50), String("ab")))
     _rm_rf(root)
 
 
@@ -214,9 +214,9 @@ def test_a_name_is_reported_once_per_query() raises:
     var rels = List[String]()
     rels.append(String("a.py"))
     rels.append(String("b.py"))
-    var idx = _built(root, rels^)
+    var index = _built(root, rels^)
 
-    var hits = idx.search(String("alph"), 50)
+    var hits = index.search(String("alph"), 50)
     assert_equal(len(hits), 1)
     assert_equal(hits[0].name, String("alpha"))
     _rm_rf(root)
@@ -231,10 +231,10 @@ def test_search_respects_the_cap() raises:
     var root = _scratch_project(files.copy())
     var rels = List[String]()
     rels.append(String("a.py"))
-    var idx = _built(root, rels^)
+    var index = _built(root, rels^)
 
-    assert_equal(len(idx.search(String("sym_"), 10)), 10)
-    assert_equal(len(idx.search(String("sym_"), 1000)), 200)
+    assert_equal(len(index.search(String("sym_"), 10)), 10)
+    assert_equal(len(index.search(String("sym_"), 1000)), 200)
     _rm_rf(root)
 
 
@@ -246,11 +246,11 @@ def test_binary_files_are_skipped() raises:
     var rels = List[String]()
     rels.append(String("bin.dat"))
     rels.append(String("ok.py"))
-    var idx = _built(root, rels^)
+    var index = _built(root, rels^)
 
-    assert_false(_has(idx.search(String("zzunique"), 50),
+    assert_false(_has(index.search(String("zzunique"), 50),
                       String("zzunique_bin")))
-    assert_true(_has(idx.search(String("zzunique"), 50),
+    assert_true(_has(index.search(String("zzunique"), 50),
                      String("zzunique_txt")))
     _rm_rf(root)
 
@@ -282,7 +282,7 @@ def test_search_matches_a_reference_scan() raises:
     var rels = List[String]()
     for f in range(4):
         rels.append(String("f") + String(f) + String(".py"))
-    var idx = _built(root, rels^)
+    var index = _built(root, rels^)
 
     var needles = List[String]()
     needles.append(String("pad"))
@@ -293,7 +293,7 @@ def test_search_matches_a_reference_scan() raises:
     needles.append(String("zzz_absent"))
     for n in range(len(needles)):
         var want = _reference_search(files, needles[n])
-        var got = _names(idx.search(needles[n], 100000))
+        var got = _names(index.search(needles[n], 100000))
         assert_equal(len(got), len(want))
         for ref expected in want:
             var present = False
@@ -316,15 +316,15 @@ def test_reindex_retires_the_old_segment() raises:
     var root = _scratch_project(files.copy())
     var rels = List[String]()
     rels.append(String("a.py"))
-    var idx = _built(root, rels^)
-    assert_true(_has(idx.search(String("old_name"), 50), String("old_name")))
+    var index = _built(root, rels^)
+    assert_true(_has(index.search(String("old_name"), 50), String("old_name")))
 
     _ = write_file(root + String("/a.py"),
                    String("def new_name():\n    pass\n"))
-    assert_true(idx.reindex_file(root + String("/a.py")))
+    assert_true(index.reindex_file(root + String("/a.py")))
 
-    assert_equal(len(idx.search(String("old_name"), 50)), 0)
-    assert_true(_has(idx.search(String("new_name"), 50), String("new_name")))
+    assert_equal(len(index.search(String("old_name"), 50)), 0)
+    assert_true(_has(index.search(String("new_name"), 50), String("new_name")))
     _rm_rf(root)
 
 
@@ -339,12 +339,12 @@ def test_a_name_surviving_in_another_file_still_matches() raises:
     var rels = List[String]()
     rels.append(String("a.py"))
     rels.append(String("b.py"))
-    var idx = _built(root, rels^)
+    var index = _built(root, rels^)
 
     _ = write_file(root + String("/a.py"), String("gone = 1\n"))
-    assert_true(idx.reindex_file(root + String("/a.py")))
+    assert_true(index.reindex_file(root + String("/a.py")))
 
-    var hits = idx.search(String("shared_sym"), 50)
+    var hits = index.search(String("shared_sym"), 50)
     assert_equal(len(hits), 1)
     assert_equal(hits[0].path, root + String("/b.py"))
     _rm_rf(root)
@@ -358,20 +358,20 @@ def test_deleted_file_stops_matching() raises:
     var rels = List[String]()
     rels.append(String("a.py"))
     rels.append(String("b.py"))
-    var idx = _built(root, rels^)
-    assert_true(_has(idx.search(String("only_here"), 50),
+    var index = _built(root, rels^)
+    assert_true(_has(index.search(String("only_here"), 50),
                      String("only_here")))
 
     # The roster refresh (what a ``git ls-files`` re-listing produces)
     # drops the file; its segment must go with it.
     var remaining = List[String]()
     remaining.append(String("b.py"))
-    idx.set_file_list(_paths(root, remaining^))
-    while idx.build_step(1 << 30):
+    index.set_file_list(_paths(root, remaining^))
+    while index.build_step(1 << 30):
         pass
 
-    assert_equal(len(idx.search(String("only_here"), 50)), 0)
-    assert_true(_has(idx.search(String("other"), 50), String("other")))
+    assert_equal(len(index.search(String("only_here"), 50)), 0)
+    assert_true(_has(index.search(String("other"), 50), String("other")))
     _rm_rf(root)
 
 
@@ -381,24 +381,24 @@ def test_new_file_is_picked_up_without_losing_existing_segments() raises:
     var root = _scratch_project(files.copy())
     var rels = List[String]()
     rels.append(String("a.py"))
-    var idx = _built(root, rels^)
+    var index = _built(root, rels^)
 
     _ = write_file(root + String("/b.py"), String("second_sym = 1\n"))
     var both = List[String]()
     both.append(String("a.py"))
     both.append(String("b.py"))
-    idx.set_file_list(_paths(root, both^))
-    while idx.build_step(1 << 30):
+    index.set_file_list(_paths(root, both^))
+    while index.build_step(1 << 30):
         pass
 
-    assert_true(_has(idx.search(String("first_sym"), 50),
+    assert_true(_has(index.search(String("first_sym"), 50),
                      String("first_sym")))
-    assert_true(_has(idx.search(String("second_sym"), 50),
+    assert_true(_has(index.search(String("second_sym"), 50),
                      String("second_sym")))
     _rm_rf(root)
 
 
-def _index_then_rewrite_in_one_second(mut idx: SymbolIndex) raises -> Bool:
+def _index_then_rewrite_in_one_second(mut index: SymbolIndex) raises -> Bool:
     """Index a fresh ``a.py``, then rewrite it to the same length. False
     when the rewrite landed in a later second than the original."""
     var files = List[Tuple[String, String]]()
@@ -406,7 +406,7 @@ def _index_then_rewrite_in_one_second(mut idx: SymbolIndex) raises -> Bool:
     var root = _scratch_project(files^)
     var rels = List[String]()
     rels.append(String("a.py"))
-    idx = _built(root, rels^)
+    index = _built(root, rels^)
     var before = stat_file(root + String("/a.py"))
 
     # Same length, different content, immediately after.
@@ -429,20 +429,20 @@ def test_revalidation_catches_a_same_second_rewrite() raises:
     ``git checkout`` of a same-size file produces."""
     # The rewrite can straddle a second boundary, which isn't the case
     # under test: start over until both writes share a second.
-    var idx = SymbolIndex()
+    var index = SymbolIndex()
     var attempts = 0
-    while not _index_then_rewrite_in_one_second(idx):
+    while not _index_then_rewrite_in_one_second(index):
         attempts += 1
         if attempts == 5:
             raise Error("five rewrites in a row straddled a second boundary")
     var root = _root()
 
-    idx.begin_revalidation()
-    while idx.revalidate_step(1000):
+    index.begin_revalidation()
+    while index.revalidate_step(1000):
         pass
 
-    assert_equal(len(idx.search(String("aaa_sym"), 50)), 0)
-    assert_true(_has(idx.search(String("bbb_sym"), 50), String("bbb_sym")))
+    assert_equal(len(index.search(String("aaa_sym"), 50)), 0)
+    assert_true(_has(index.search(String("bbb_sym"), 50), String("bbb_sym")))
     _rm_rf(root)
 
 
@@ -452,15 +452,15 @@ def test_revalidation_leaves_untouched_files_alone() raises:
     var root = _scratch_project(files.copy())
     var rels = List[String]()
     rels.append(String("a.py"))
-    var idx = _built(root, rels^)
-    var entries_before = idx.entry_count()
+    var index = _built(root, rels^)
+    var entries_before = index.entry_count()
 
-    idx.begin_revalidation()
-    while idx.revalidate_step(1000):
+    index.begin_revalidation()
+    while index.revalidate_step(1000):
         pass
 
-    assert_equal(idx.entry_count(), entries_before)
-    assert_true(_has(idx.search(String("steady_sym"), 50),
+    assert_equal(index.entry_count(), entries_before)
+    assert_true(_has(index.search(String("steady_sym"), 50),
                      String("steady_sym")))
     _rm_rf(root)
 
@@ -473,23 +473,23 @@ def test_unsaved_buffer_text_is_searchable() raises:
     var root = _scratch_project(files.copy())
     var rels = List[String]()
     rels.append(String("a.py"))
-    var idx = _built(root, rels^)
+    var index = _built(root, rels^)
 
-    assert_true(idx.reindex_from_text(
+    assert_true(index.reindex_from_text(
         root + String("/a.py"),
         String("on_disk_sym = 1\ndef just_typed_sym():\n    pass\n"),
     ))
-    assert_true(_has(idx.search(String("just_typed"), 50),
+    assert_true(_has(index.search(String("just_typed"), 50),
                      String("just_typed_sym")))
 
     # A buffer-derived segment is never mistaken for a verified on-disk
     # one: the next sweep must re-read from disk and drop the unsaved
     # symbol again.
-    idx.begin_revalidation()
-    while idx.revalidate_step(1000):
+    index.begin_revalidation()
+    while index.revalidate_step(1000):
         pass
-    assert_equal(len(idx.search(String("just_typed"), 50)), 0)
-    assert_true(_has(idx.search(String("on_disk_sym"), 50),
+    assert_equal(len(index.search(String("just_typed"), 50)), 0)
+    assert_true(_has(index.search(String("on_disk_sym"), 50),
                      String("on_disk_sym")))
     _rm_rf(root)
 
@@ -510,9 +510,9 @@ def test_definition_sites_lists_every_file_defining_a_name() raises:
     rels.append(String("table.py"))
     rels.append(String("query.py"))
     rels.append(String("use.py"))
-    var idx = _built(root, rels^)
+    var index = _built(root, rels^)
 
-    var sites = idx.definition_sites(String("related"))
+    var sites = index.definition_sites(String("related"))
     assert_equal(len(sites), 2)   # the bare mention in use.py is not one
     var paths = String("")
     for ref site in sites:
@@ -522,7 +522,7 @@ def test_definition_sites_lists_every_file_defining_a_name() raises:
     assert_true(root + String("/table.py;") in paths)
     assert_true(root + String("/query.py;") in paths)
     # Exact names only — ``search``'s substring match is not wanted here.
-    assert_equal(len(idx.definition_sites(String("relate"))), 0)
+    assert_equal(len(index.definition_sites(String("relate"))), 0)
     _rm_rf(root)
 
 
@@ -540,23 +540,23 @@ def test_is_ready_gates_the_fast_path() raises:
     for f in range(6):
         rels.append(String("f") + String(f) + String(".py"))
 
-    var idx = SymbolIndex()
-    idx.reset(root)
-    assert_false(idx.is_ready())
-    idx.set_file_list(_paths(root, rels^))
-    assert_false(idx.is_ready())
+    var index = SymbolIndex()
+    index.reset(root)
+    assert_false(index.is_ready())
+    index.set_file_list(_paths(root, rels^))
+    assert_false(index.is_ready())
     # A tiny budget must not finish the build in one step.
-    assert_true(idx.build_step(16))
-    assert_false(idx.is_ready())
-    while idx.build_step(1 << 20):
+    assert_true(index.build_step(16))
+    assert_false(index.is_ready())
+    while index.build_step(1 << 20):
         pass
-    assert_true(idx.is_ready())
+    assert_true(index.is_ready())
 
-    idx.begin_revalidation()
-    assert_false(idx.is_ready())
-    while idx.revalidate_step(1):
+    index.begin_revalidation()
+    assert_false(index.is_ready())
+    while index.revalidate_step(1):
         pass
-    assert_true(idx.is_ready())
+    assert_true(index.is_ready())
     _rm_rf(root)
 
 
@@ -573,30 +573,30 @@ def test_compaction_preserves_every_live_entry() raises:
     var rels = List[String]()
     for f in range(4):
         rels.append(String("f") + String(f) + String(".py"))
-    var idx = _built(root, rels^)
+    var index = _built(root, rels^)
 
     # Churn one file enough times that dead bytes dominate the blob.
     for gen in range(12):
         _ = write_file(root + String("/f0.py"),
                        String("churn_") + String(gen) + String(" = 1\n"))
-        _ = idx.reindex_file(root + String("/f0.py"))
-    idx.begin_revalidation()
-    while idx.revalidate_step(1000):
+        _ = index.reindex_file(root + String("/f0.py"))
+    index.begin_revalidation()
+    while index.revalidate_step(1000):
         pass
 
     for f in range(1, 4):
         var want = String("keep_") + String(f)
-        var hits = idx.search(want, 50)
+        var hits = index.search(want, 50)
         assert_equal(len(hits), 1)
         assert_equal(hits[0].name, want)
         assert_equal(hits[0].path,
                      root + String("/f") + String(f) + String(".py"))
     # Only the live generation is left: the eleven retired ones went
     # with the compaction.
-    var churn = idx.search(String("churn_"), 50)
+    var churn = index.search(String("churn_"), 50)
     assert_equal(len(churn), 1)
     assert_equal(churn[0].name, String("churn_11"))
-    assert_equal(idx.dead_bytes, 0)
+    assert_equal(index.dead_bytes, 0)
     _rm_rf(root)
 
 
@@ -613,10 +613,10 @@ def test_verify_occurrence_confirms_a_fresh_seed() raises:
     var root = _scratch_project(files.copy())
     var rels = List[String]()
     rels.append(String("a.py"))
-    var idx = _built(root, rels^)
+    var index = _built(root, rels^)
 
-    var hit = _hit(idx.search(String("target_sym"), 50), String("target_sym"))
-    var v = idx.verify_occurrence(
+    var hit = _hit(index.search(String("target_sym"), 50), String("target_sym"))
+    var v = index.verify_occurrence(
         hit.name, hit.path, hit.line, hit.column,
     )
     assert_true(Bool(v))
@@ -634,15 +634,15 @@ def test_verify_occurrence_relocates_a_moved_symbol() raises:
     var root = _scratch_project(files.copy())
     var rels = List[String]()
     rels.append(String("a.py"))
-    var idx = _built(root, rels^)
-    var hit = _hit(idx.search(String("moved_sym"), 50), String("moved_sym"))
+    var index = _built(root, rels^)
+    var hit = _hit(index.search(String("moved_sym"), 50), String("moved_sym"))
     assert_equal(hit.line, 1)
 
     # Two lines inserted above, index not told.
     _ = write_file(root + String("/a.py"), String(
         "# header\n# header\ndef moved_sym():\n    pass\n"
     ))
-    var v = idx.verify_occurrence(
+    var v = index.verify_occurrence(
         hit.name, hit.path, hit.line, hit.column,
     )
     assert_true(Bool(v))
@@ -657,16 +657,16 @@ def test_verify_occurrence_rejects_a_vanished_symbol() raises:
     var root = _scratch_project(files.copy())
     var rels = List[String]()
     rels.append(String("a.py"))
-    var idx = _built(root, rels^)
-    var hit = _hit(idx.search(String("gone_sym"), 50), String("gone_sym"))
+    var index = _built(root, rels^)
+    var hit = _hit(index.search(String("gone_sym"), 50), String("gone_sym"))
 
     _ = write_file(root + String("/a.py"), String("def other():\n    pass\n"))
-    assert_false(Bool(idx.verify_occurrence(
+    assert_false(Bool(index.verify_occurrence(
         hit.name, hit.path, hit.line, hit.column,
     )))
     # A missing file is the same answer, not a crash.
     _rm_rf(root)
-    assert_false(Bool(idx.verify_occurrence(
+    assert_false(Bool(index.verify_occurrence(
         hit.name, hit.path, hit.line, hit.column,
     )))
 
@@ -683,9 +683,9 @@ def test_verify_occurrence_ignores_substring_matches() raises:
     var root = _scratch_project(files.copy())
     var rels = List[String]()
     rels.append(String("a.py"))
-    var idx = _built(root, rels^)
+    var index = _built(root, rels^)
 
-    var v = idx.verify_occurrence(String("sym"), root + String("/a.py"), 3, 1)
+    var v = index.verify_occurrence(String("sym"), root + String("/a.py"), 3, 1)
     assert_true(Bool(v))
     assert_equal(v.value()[0], 3)
     assert_equal(v.value()[1], 1)
@@ -827,8 +827,8 @@ def test_search_seeds_from_the_definition_not_the_changelog() raises:
     orders.append(forward^)
     orders.append(backward^)
     for o in range(len(orders)):
-        var idx = _built(root, orders[o].copy())
-        var hit = _hit(idx.search(String("Column"), 50), String("Column"))
+        var index = _built(root, orders[o].copy())
+        var hit = _hit(index.search(String("Column"), 50), String("Column"))
         assert_equal(hit.path, root + String("/iommi/table.py"))
         assert_equal(hit.line, 4)
         assert_equal(hit.column, 7)
@@ -852,14 +852,14 @@ def test_a_definition_later_in_the_file_upgrades_the_seed() raises:
     var root = _scratch_project(files.copy())
     var rels = List[String]()
     rels.append(String("a.py"))
-    var idx = _built(root, rels^)
-    var hit = _hit(idx.search(String("Column"), 50), String("Column"))
+    var index = _built(root, rels^)
+    var hit = _hit(index.search(String("Column"), 50), String("Column"))
     assert_equal(hit.line, 4)
     assert_equal(hit.column, 7)
     # A name that is only ever mentioned keeps its first occurrence.
-    var x = _hit(idx.search(String("x"), 50), String("x"))
+    var x = _hit(index.search(String("x"), 50), String("x"))
     assert_equal(len(x.name.as_bytes()), 0)   # too short to index
-    var re = _hit(idx.search(String("export"), 50), String("export"))
+    var re = _hit(index.search(String("export"), 50), String("export"))
     assert_equal(re.line, 1)
     _rm_rf(root)
 
@@ -873,17 +873,17 @@ def test_seed_ranking_survives_reindex_and_compaction() raises:
     var rels = List[String]()
     for ref file in files:
         rels.append(file[0])
-    var idx = _built(root, rels^)
+    var index = _built(root, rels^)
     # Retire and rebuild every segment from the buffer, twice, so the
     # dead fraction crosses the compaction threshold; then compact.
     for _ in range(2):
         for ref file in files:
-            _ = idx.reindex_from_text(
+            _ = index.reindex_from_text(
                 root + String("/") + file[0], file[1],
             )
-    idx.compact()
-    assert_equal(idx.dead_bytes, 0)
-    var hit = _hit(idx.search(String("Column"), 50), String("Column"))
+    index.compact()
+    assert_equal(index.dead_bytes, 0)
+    var hit = _hit(index.search(String("Column"), 50), String("Column"))
     assert_equal(hit.path, root + String("/iommi/table.py"))
     assert_equal(hit.line, 4)
     _rm_rf(root)

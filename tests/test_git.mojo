@@ -388,25 +388,25 @@ def test_diff3_merge_conflict_when_both_edit_same_line() raises:
     var saw_open = False
     var saw_eq = False
     var saw_close = False
-    var open_idx = -1
-    var eq_idx = -1
-    var close_idx = -1
+    var open_index = -1
+    var eq_index = -1
+    var close_index = -1
     for line_index in range(len(m.lines)):
         if m.lines[line_index] == String("<<<<<<< local"):
             saw_open = True
-            open_idx = line_index
+            open_index = line_index
         elif m.lines[line_index] == String("======="):
             saw_eq = True
-            eq_idx = line_index
+            eq_index = line_index
         elif m.lines[line_index] == String(">>>>>>> disk"):
             saw_close = True
-            close_idx = line_index
+            close_index = line_index
     assert_true(saw_open)
     assert_true(saw_eq)
     assert_true(saw_close)
-    assert_true(open_idx < eq_idx)
-    assert_true(eq_idx < close_idx)
-    assert_equal(m.first_conflict_row, open_idx)
+    assert_true(open_index < eq_index)
+    assert_true(eq_index < close_index)
+    assert_equal(m.first_conflict_row, open_index)
 
 
 def test_diff3_regions_all_stable_when_only_ours_changed() raises:
@@ -578,26 +578,26 @@ def test_review_teardown_saves_and_closes_editable_window() raises:
     d.windows.windows[0].editor.scroll_y = 7
     # Review hosts the worktree file in an editable transient window.
     d.windows.add(Window.from_file(String("edit"), Rect(0, 1, 40, 12), path))
-    var ridx = len(d.windows.windows) - 1
-    d.windows.windows[ridx]._transient = True
-    d.windows.windows[ridx].editor.review_mode = True
-    d.windows.windows[ridx].editor.read_only = False
-    d._review_win_idx = ridx
+    var review_index = len(d.windows.windows) - 1
+    d.windows.windows[review_index]._transient = True
+    d.windows.windows[review_index].editor.review_mode = True
+    d.windows.windows[review_index].editor.read_only = False
+    d._review_window_index = review_index
     d._review_host_path = path
     # Edit in the review window.
-    d.windows.focus_by_index(ridx)
-    _ = d.windows.windows[ridx].editor.handle_key(_key(KEY_END), _VIEW)
-    _ = d.windows.windows[ridx].editor.handle_key(
+    d.windows.focus_by_index(review_index)
+    _ = d.windows.windows[review_index].editor.handle_key(_key(KEY_END), _VIEW)
+    _ = d.windows.windows[review_index].editor.handle_key(
         _key(UInt32(ord("!"))), _VIEW,
     )
-    assert_true(d.windows.windows[ridx].editor.dirty)
+    assert_true(d.windows.windows[review_index].editor.dirty)
 
     var before_count = len(d.windows.windows)
     d._review_teardown()
 
     # No window left behind; review bookkeeping reset.
     assert_equal(len(d.windows.windows), before_count - 1)
-    assert_equal(d._review_win_idx, -1)
+    assert_equal(d._review_window_index, -1)
     # The edit was flushed to disk.
     assert_equal(read_file(path), String("original!\n"))
     # The user's pre-existing window is untouched (scroll preserved).
@@ -607,16 +607,16 @@ def test_review_teardown_saves_and_closes_editable_window() raises:
 
 def _review_with_edit(mut d: Desktop, path: String) raises -> Int:
     d.windows.add(Window.from_file(String("edit"), Rect(0, 1, 40, 12), path))
-    var ridx = len(d.windows.windows) - 1
-    d.windows.windows[ridx]._transient = True
-    d.windows.windows[ridx].editor.review_mode = True
-    d.windows.windows[ridx].editor.read_only = False
-    d._review_win_idx = ridx
+    var review_index = len(d.windows.windows) - 1
+    d.windows.windows[review_index]._transient = True
+    d.windows.windows[review_index].editor.review_mode = True
+    d.windows.windows[review_index].editor.read_only = False
+    d._review_window_index = review_index
     d._review_host_path = path
-    d.windows.focus_by_index(ridx)
-    _ = d.windows.windows[ridx].editor.handle_key(_key(KEY_END), _VIEW)
-    _ = d.windows.windows[ridx].editor.handle_key(_key(UInt32(ord("!"))), _VIEW)
-    return ridx
+    d.windows.focus_by_index(review_index)
+    _ = d.windows.windows[review_index].editor.handle_key(_key(KEY_END), _VIEW)
+    _ = d.windows.windows[review_index].editor.handle_key(_key(UInt32(ord("!"))), _VIEW)
+    return review_index
 
 
 def test_review_edits_merge_with_a_change_written_meanwhile() raises:
@@ -634,16 +634,16 @@ def test_review_edits_that_conflict_stay_open() raises:
     var path = _temp_path(String("_review_conflict.txt"))
     assert_true(write_file(path, String("a\n")))
     var d = Desktop()
-    var ridx = _review_with_edit(d, path)
+    var review_index = _review_with_edit(d, path)
     assert_true(write_file(path, String("b\n")))
     d._review_teardown()
     assert_equal(read_file(path), String("b\n"))
     # still there, as an ordinary window, with the edit and the merge to do
-    assert_equal(len(d.windows.windows), ridx + 1)
-    assert_false(d.windows.windows[ridx]._transient)
-    assert_false(d.windows.windows[ridx].editor.review_mode)
-    assert_true(d.windows.windows[ridx].editor.dirty)
-    assert_equal(d.windows.windows[ridx].editor.buffer.line(0), String("a!"))
+    assert_equal(len(d.windows.windows), review_index + 1)
+    assert_false(d.windows.windows[review_index]._transient)
+    assert_false(d.windows.windows[review_index].editor.review_mode)
+    assert_true(d.windows.windows[review_index].editor.dirty)
+    assert_equal(d.windows.windows[review_index].editor.buffer.line(0), String("a!"))
 
 
 def test_review_goto_change_saves_edits() raises:
@@ -654,21 +654,21 @@ def test_review_goto_change_saves_edits() raises:
     assert_true(write_file(path, String("original\n")))
     var d = Desktop()
     d.windows.add(Window.from_file(String("edit"), Rect(0, 1, 40, 12), path))
-    var ridx = len(d.windows.windows) - 1
-    d.windows.windows[ridx]._transient = True
-    d.windows.windows[ridx].editor.review_mode = True
-    d.windows.windows[ridx].editor.read_only = False
-    d._review_win_idx = ridx
+    var review_index = len(d.windows.windows) - 1
+    d.windows.windows[review_index]._transient = True
+    d.windows.windows[review_index].editor.review_mode = True
+    d.windows.windows[review_index].editor.read_only = False
+    d._review_window_index = review_index
     d._review_host_path = path
-    d.windows.focus_by_index(ridx)
-    _ = d.windows.windows[ridx].editor.handle_key(_key(KEY_END), _VIEW)
-    _ = d.windows.windows[ridx].editor.handle_key(_key(UInt32(ord("!"))), _VIEW)
-    assert_true(d.windows.windows[ridx].editor.dirty)
+    d.windows.focus_by_index(review_index)
+    _ = d.windows.windows[review_index].editor.handle_key(_key(KEY_END), _VIEW)
+    _ = d.windows.windows[review_index].editor.handle_key(_key(UInt32(ord("!"))), _VIEW)
+    assert_true(d.windows.windows[review_index].editor.dirty)
 
     # Navigate to the next change — edits must be written before moving on.
     d._review_goto_change(1)
 
-    assert_false(d.windows.windows[ridx].editor.dirty)
+    assert_false(d.windows.windows[review_index].editor.dirty)
     assert_equal(read_file(path), String("original!\n"))
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
@@ -823,7 +823,7 @@ def test_review_includes_added_and_deleted_files() raises:
     d.paint(canvas, screen)
     d.paint(canvas, screen)
     assert_equal(d.review.current_path(), String("gone.txt"))
-    assert_true(d.windows.windows[d._review_win_idx].editor.read_only)
+    assert_true(d.windows.windows[d._review_window_index].editor.read_only)
     assert_equal(d.review.change_index, 1)
     assert_equal(d.review.change_total, 1)
     d.review.close()
@@ -909,21 +909,21 @@ def test_review_keeps_the_keyboard_from_a_pane_focused_before_it() raises:
     d.review._start_review()
     d.paint(canvas, screen)
     d.paint(canvas, screen)
-    var ridx = d._review_win_idx
-    assert_true(ridx >= 0)
+    var review_index = d._review_window_index
+    assert_true(review_index >= 0)
     assert_true(d.key_target().is_editor())
     # Copy with no selection takes the caret's line (and flashes it).
     _ = d.dispatch_action(EDITOR_COPY, screen)
-    assert_true(d.windows.windows[ridx].editor._copy_flash_line >= 0)
+    assert_true(d.windows.windows[review_index].editor._copy_flash_line >= 0)
     # Cut removes the selection from the (editable, unstaged) buffer.
-    d.windows.windows[ridx].editor.move_to(0, 0, False)
-    d.windows.windows[ridx].editor.move_to(0, 3, True)
+    d.windows.windows[review_index].editor.move_to(0, 0, False)
+    d.windows.windows[review_index].editor.move_to(0, 3, True)
     _ = d.dispatch_action(EDITOR_CUT, screen)
-    assert_equal(d.windows.windows[ridx].editor.buffer.line(0), String(""))
+    assert_equal(d.windows.windows[review_index].editor.buffer.line(0), String(""))
     # A typed key goes to the editor too, not to the tree under the review.
     _ = d.handle_event(Event.key_event(UInt32(ord("x"))), screen)
-    assert_equal(d.windows.windows[ridx].editor.buffer.line(0), String("x"))
-    d.windows.windows[ridx].editor.dirty = False
+    assert_equal(d.windows.windows[review_index].editor.buffer.line(0), String("x"))
+    d.windows.windows[review_index].editor.dirty = False
     d.review.close()
     d._review_teardown()
     assert_false(d.key_target().is_editor())
@@ -1001,14 +1001,14 @@ def test_review_branches_tab_and_review_file_tree() raises:
 
     var canvas = Canvas(100, 30)
     d.paint(canvas, screen)
-    var full_w = d.windows.windows[d._review_win_idx].rect.width()
+    var full_w = d.windows.windows[d._review_window_index].rect.width()
     # The main tree's setting is untouched by the review tree's.
     d._cycle_review_tree()
     d.paint(canvas, screen)
     assert_true(d.review_tree.visible)
     assert_false(d.file_tree.visible)
     assert_equal(
-        d.windows.windows[d._review_win_idx].rect.width(),
+        d.windows.windows[d._review_window_index].rect.width(),
         full_w - d.review_tree.width,
     )
     # gone.txt, keep.txt, lib/, lib/new.txt — lib sorts first (dirs first).
@@ -1035,20 +1035,20 @@ def test_review_branches_tab_and_review_file_tree() raises:
     d.paint(canvas, screen)
     d.paint(canvas, screen)
     assert_equal(
-        d.windows.windows[d._review_win_idx].editor.file_path,
+        d.windows.windows[d._review_window_index].editor.file_path,
         join_path(dir, String("keep.txt")),
     )
     # keep.txt's only change is row 1 ("B").
-    assert_equal(d.windows.windows[d._review_win_idx].editor.selections[0].row, 1)
+    assert_equal(d.windows.windows[d._review_window_index].editor.selections[0].row, 1)
     # Clicking the file already under review jumps back to its first change.
-    d.windows.windows[d._review_win_idx].editor.move_to(0, 0, False, True)
+    d.windows.windows[d._review_window_index].editor.move_to(0, 0, False, True)
     _ = d.handle_event(click, screen)
-    assert_equal(d.windows.windows[d._review_win_idx].editor.selections[0].row, 1)
+    assert_equal(d.windows.windows[d._review_window_index].editor.selections[0].row, 1)
     # Right → left → hidden.
     d._cycle_review_tree()
     d.paint(canvas, screen)
     assert_true(d.review_tree.dock_left)
-    assert_equal(d.windows.windows[d._review_win_idx].rect.a.x, d.review_tree.width)
+    assert_equal(d.windows.windows[d._review_window_index].rect.a.x, d.review_tree.width)
     d._cycle_review_tree()
     d.paint(canvas, screen)
     assert_false(d.review_tree.visible)
@@ -1085,7 +1085,7 @@ def test_review_branches_tab_and_review_file_tree() raises:
     _ = d.review.goto_file(ki)
     d.paint(canvas, screen)
     d.paint(canvas, screen)
-    var rwi = d._review_win_idx
+    var rwi = d._review_window_index
     assert_false(d.windows.windows[rwi].editor.read_only)
     d.windows.windows[rwi].editor.move_to(0, 0, False, True)
     _ = d.handle_event(Event.key_event(UInt32(ord("Z"))), screen)
@@ -1240,8 +1240,8 @@ def test_diff_identical_inputs_have_no_hunks() raises:
     """Two identical inputs produce only the file headers — no ``@@``."""
     var same = String("alpha\nbeta\ngamma\n")
     var out = unified_diff(same, same, String("a"), String("b"))
-    var idx = out.find(String("@@")).or_else(-1)
-    assert_equal(idx, -1)
+    var index = out.find(String("@@")).or_else(-1)
+    assert_equal(index, -1)
 
 
 def test_diff_lines_pure_insert() raises:
@@ -2564,7 +2564,7 @@ def test_local_changes_files_panel_is_a_tree() raises:
     (dirs first at every level, then case-insensitive, so flat file
     indices walk the painted tree top-to-bottom), the derived
     ``file_rows`` (labels / indents / file back-references), and that
-    directory rows carry ``file_idx == -1``."""
+    directory rows carry ``file_index == -1``."""
     var dir = _temp_path(String("_files_tree"))
     _rm_rf(dir)
     _ensure_dir(dir)
@@ -2595,25 +2595,25 @@ def test_local_changes_files_panel_is_a_tree() raises:
     assert_equal(lc.files[4].path, String("zz.txt"))
     # Display rows: two directory headers, then basenames at their depth.
     assert_equal(len(lc.file_rows), 7)
-    assert_equal(lc.file_rows[0].file_idx, -1)
+    assert_equal(lc.file_rows[0].file_index, -1)
     assert_equal(lc.file_rows[0].indent, 0)
     assert_equal(lc.file_rows[0].label, String("newdir/"))
-    assert_equal(lc.file_rows[1].file_idx, -1)
+    assert_equal(lc.file_rows[1].file_index, -1)
     assert_equal(lc.file_rows[1].indent, 1)
     assert_equal(lc.file_rows[1].label, String("nested/"))
-    assert_equal(lc.file_rows[2].file_idx, 0)
+    assert_equal(lc.file_rows[2].file_index, 0)
     assert_equal(lc.file_rows[2].indent, 2)
     assert_equal(lc.file_rows[2].label, String("three.txt"))
-    assert_equal(lc.file_rows[3].file_idx, 1)
+    assert_equal(lc.file_rows[3].file_index, 1)
     assert_equal(lc.file_rows[3].indent, 1)
     assert_equal(lc.file_rows[3].label, String("one.txt"))
-    assert_equal(lc.file_rows[4].file_idx, 2)
+    assert_equal(lc.file_rows[4].file_index, 2)
     assert_equal(lc.file_rows[4].indent, 1)
     assert_equal(lc.file_rows[4].label, String("two.txt"))
-    assert_equal(lc.file_rows[5].file_idx, 3)
+    assert_equal(lc.file_rows[5].file_index, 3)
     assert_equal(lc.file_rows[5].indent, 0)
     assert_equal(lc.file_rows[5].label, String("a.txt"))
-    assert_equal(lc.file_rows[6].file_idx, 4)
+    assert_equal(lc.file_rows[6].file_index, 4)
     assert_equal(lc.file_rows[6].indent, 0)
     assert_equal(lc.file_rows[6].label, String("zz.txt"))
     lc.release()

@@ -389,10 +389,10 @@ def test_text_view_wrap_lines_breaks_at_width() raises:
     assert_equal(wrapped[1].cell_start, 7)
     assert_equal(wrapped[2].cell_start, 14)
     # Empty line still occupies one zero-width visual row.
-    assert_equal(wrapped[3].line_idx, 1)
+    assert_equal(wrapped[3].line_index, 1)
     assert_equal(wrapped[3].cell_count, 0)
     # Short line fits in one segment.
-    assert_equal(wrapped[4].line_idx, 2)
+    assert_equal(wrapped[4].line_index, 2)
     assert_equal(wrapped[4].cell_count, 2)
 
 

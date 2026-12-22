@@ -394,14 +394,14 @@ struct FileEntry(ImplicitlyCopyable, Movable):
 @fieldwise_init
 struct FileRow(ImplicitlyCopyable, Movable):
     """One *display* row of the Files panel — the tree-shaped view over
-    the flat ``files`` list. A directory row (``file_idx == -1``) is
+    the flat ``files`` list. A directory row (``file_index == -1``) is
     pure structure: it paints its component name at ``indent`` depth and
     can't be selected. A file row carries the index of its ``FileEntry``
     and shows just the basename, indented one level deeper than its
     parent directory. ``files`` stays the model everywhere (selection,
     staging, diffs are all file-index based); this list exists only for
     painting, scrolling, and mouse hit-testing."""
-    var file_idx: Int
+    var file_index: Int
     var indent: Int
     var label: String
 
@@ -610,17 +610,17 @@ def _append_line(mut buf: List[UInt8], line: String):
 
 
 def build_minimal_patch(
-    file_diff: String, target_line_idx: Int, reverse: Bool,
-    partner_line_idx: Int = -1,
+    file_diff: String, target_line_index: Int, reverse: Bool,
+    partner_line_index: Int = -1,
 ) -> String:
     """Construct a single-line stage/unstage patch.
 
-    ``partner_line_idx`` (when not -1) is kept as a change too: the other
+    ``partner_line_index`` (when not -1) is kept as a change too: the other
     half of a re-indented line's adjacent ``-`` / ``+`` pair
     (``_LINE_REINDENT``), which only makes sense staged together.
 
     Walks the per-file diff to find the hunk containing
-    ``target_line_idx`` (which must be a ``+`` or ``-`` body line), then
+    ``target_line_index`` (which must be a ``+`` or ``-`` body line), then
     emits a patch that:
 
     * keeps the file header (``diff --git`` / ``index`` / ``---`` /
@@ -643,9 +643,9 @@ def build_minimal_patch(
     "do nothing").
     """
     var lines = split_lines_no_trailing(file_diff)
-    if target_line_idx < 0 or target_line_idx >= len(lines):
+    if target_line_index < 0 or target_line_index >= len(lines):
         return String("")
-    var target_line = lines[target_line_idx]
+    var target_line = lines[target_line_index]
     var tb = target_line.as_bytes()
     if len(tb) == 0:
         return String("")
@@ -678,7 +678,7 @@ def build_minimal_patch(
                 if fc != 0x20 and fc != 0x2B and fc != 0x2D and fc != 0x5C:
                     break
                 next_hunk += 1
-            if hunk_line <= target_line_idx and target_line_idx < next_hunk:
+            if hunk_line <= target_line_index and target_line_index < next_hunk:
                 hunk_start = hunk_line
                 hunk_end = next_hunk
                 break
@@ -702,7 +702,7 @@ def build_minimal_patch(
             continue
         dropped = False
         var fc = Int(lb[0]) if len(lb) > 0 else 0x20
-        if current_line_index != target_line_idx and current_line_index != partner_line_idx \
+        if current_line_index != target_line_index and current_line_index != partner_line_index \
                 and (fc == 0x2B or fc == 0x2D):
             if (fc == 0x2B) == reverse:
                 lk = _convert_to_context(lk)
@@ -1074,12 +1074,12 @@ def _emit_info(mut panel: RightPanel, var text: String):
 
 def _emit_row(
     mut panel: RightPanel,
-    var text: String, kind: Int, diff_idx: Int,
+    var text: String, kind: Int, diff_index: Int,
     path: String, line: Int,
 ):
     panel.lines.append(text^)
     panel.kind.append(kind)
-    panel.diff_line.append(diff_idx)
+    panel.diff_line.append(diff_index)
     panel.pair_line.append(-1)
     panel.file_path.append(path)
     panel.file_line.append(line)
@@ -1390,14 +1390,14 @@ def _populate_diff_panel(
     # maps then index these instead of the full files.
     var syn_after = List[String]()
     var syn_before = List[String]()
-    var banner_idx = len(panel.lines)
+    var banner_index = len(panel.lines)
     _emit_filename_banner(panel, file_path, banner_width)
     # Make the file-name banner double-clickable: point it at the first
     # change so the editor lands there rather than the top of the file.
     var first_chg = _first_change_line(diff_text)
     if first_chg > 0:
-        panel.file_path[banner_idx] = file_path
-        panel.file_line[banner_idx] = first_chg
+        panel.file_path[banner_index] = file_path
+        panel.file_line[banner_index] = first_chg
     _emit_blank(panel)
     # Per-display-row mapping into each side's full file. -1 means "no
     # corresponding line on this side" — banners, blanks, and the
@@ -1555,19 +1555,19 @@ def _populate_diff_panel(
     if sides_from_diff:
         _emit_panel_highlights(
             panel, String("\n").join(syn_after), file_path,
-            display_to_after_row, banner_idx, registry,
+            display_to_after_row, banner_index, registry,
         )
         _emit_panel_highlights(
             panel, String("\n").join(syn_before), file_path,
-            display_to_before_row, banner_idx, registry,
+            display_to_before_row, banner_index, registry,
         )
         return
     _emit_panel_highlights(
-        panel, after_text, file_path, display_to_after_row, banner_idx,
+        panel, after_text, file_path, display_to_after_row, banner_index,
         registry,
     )
     _emit_panel_highlights(
-        panel, before_text, file_path, display_to_before_row, banner_idx,
+        panel, before_text, file_path, display_to_before_row, banner_index,
         registry,
     )
 
@@ -1862,8 +1862,8 @@ struct LocalChanges(Movable):
     var _rebase_noisy: Bool
     # Diff-line index queued for line-level discard, captured when the
     # confirmation overlay opens and consumed when the user confirms.
-    var _discard_diff_idx: Int
-    var _discard_pair_idx: Int
+    var _discard_diff_index: Int
+    var _discard_pair_index: Int
     # Last submitted commit message that hasn't yet succeeded. Saved in
     # ``_submit_commit`` before the overlay closes; cleared in ``tick``
     # when the commit op reaps ok. Used to pre-fill the commit prompt
@@ -1983,8 +1983,8 @@ struct LocalChanges(Movable):
         self._rebase_noisy = False
         self._merge_branch_is_main = False
         self._rebase_rewrote_current = False
-        self._discard_diff_idx = -1
-        self._discard_pair_idx = -1
+        self._discard_diff_index = -1
+        self._discard_pair_index = -1
         self._pending_commit_message = String("")
         self._polled_status_fingerprint = String("")
         self._poll_state = GitStateMtimes.zero()
@@ -2080,11 +2080,11 @@ struct LocalChanges(Movable):
         if self.scroll_files < 0:
             self.scroll_files = 0
 
-    def _file_row_of(self, file_idx: Int) -> Int:
-        """Display-row index of the file row carrying ``file_idx``, or
+    def _file_row_of(self, file_index: Int) -> Int:
+        """Display-row index of the file row carrying ``file_index``, or
         ``-1`` when it isn't in ``file_rows`` (stale index)."""
         for r in range(len(self.file_rows)):
-            if self.file_rows[r].file_idx == file_idx:
+            if self.file_rows[r].file_index == file_index:
                 return r
         return -1
 
@@ -2098,7 +2098,7 @@ struct LocalChanges(Movable):
             self.scroll_files = 0
             return
         var reveal = row
-        while reveal > 0 and self.file_rows[reveal - 1].file_idx < 0:
+        while reveal > 0 and self.file_rows[reveal - 1].file_index < 0:
             reveal -= 1
         if self.scroll_files > reveal:
             self.scroll_files = reveal
@@ -2516,10 +2516,10 @@ struct LocalChanges(Movable):
         """A diff left out of the layout: its banner, so the summary row
         still has somewhere to scroll to, and one row saying how to get
         it. The banner opens the file like a laid-out diff's does."""
-        var banner_idx = len(self.info.lines)
+        var banner_index = len(self.info.lines)
         _emit_filename_banner(self.info, path, banner_width)
-        self.info.file_path[banner_idx] = path
-        self.info.file_line[banner_idx] = 1
+        self.info.file_path[banner_index] = path
+        self.info.file_line[banner_index] = 1
         _emit_blank(self.info)
         self._collapsed_rows.append(len(self.info.lines))
         self._collapsed_paths.append(path)
@@ -3347,12 +3347,12 @@ struct LocalChanges(Movable):
         var x_max = rect.b.x
         var link_attr = Attr(LIGHT_BLUE, LIGHT_GRAY, STYLE_UNDERLINE)
         for visible_row in range(view_h):
-            var idx = self.overlay_output_scroll + visible_row
-            if idx >= len(lines):
+            var index = self.overlay_output_scroll + visible_row
+            if index >= len(lines):
                 break
             var y = rect.a.y + 1 + visible_row
-            _ = painter.put_text(canvas, Point(body_x, y), lines[idx], text_attr)
-            var hits = extract_url_links(lines[idx])
+            _ = painter.put_text(canvas, Point(body_x, y), lines[index], text_attr)
+            var hits = extract_url_links(lines[index])
             for h in range(len(hits)):
                 var x0 = body_x + hits[h].cell_start
                 var x1 = body_x + hits[h].cell_end
@@ -3497,14 +3497,14 @@ struct LocalChanges(Movable):
         var staged_attr   = Attr(LIGHT_GREEN, EDITOR_BG)
         var unstaged_attr = Attr(LIGHT_RED, EDITOR_BG)
         for visible_row in range(height):
-            var ridx = self.scroll_files + visible_row
-            if ridx >= len(self.file_rows):
+            var row_index = self.scroll_files + visible_row
+            if row_index >= len(self.file_rows):
                 break
             var y = top + visible_row
-            var row = self.file_rows[ridx]
+            var row = self.file_rows[row_index]
             var stop = right + 1
             var name_x = left + 4 + 2 * row.indent
-            if row.file_idx < 0:
+            if row.file_index < 0:
                 canvas.fill(
                     Rect(left, y, right + 1, y + 1), String(" "),
                     list_attr,
@@ -3513,14 +3513,14 @@ struct LocalChanges(Movable):
                     canvas, name_x, y, stop, row.label, dim_attr,
                 )
                 continue
-            var is_sel = (row.file_idx == self.sel_file)
+            var is_sel = (row.file_index == self.sel_file)
             var row_attr = self._row_attr(
                 is_sel, is_focused, list_attr, sel_active, sel_inactive,
             )
             canvas.fill(
                 Rect(left, y, right + 1, y + 1), String(" "), row_attr,
             )
-            var file = self.files[row.file_idx]
+            var file = self.files[row.file_index]
             var x = left + 1
             # Two status chars: X (staged column, green) then Y
             # (worktree column, red). Spaces stay invisible against the
@@ -3578,18 +3578,18 @@ struct LocalChanges(Movable):
         # is still identifiable.
         var narrow = name_x + 4 > right
         for visible_row in range(height):
-            var idx = self.scroll_branches + visible_row
-            if idx >= len(self.branches):
+            var index = self.scroll_branches + visible_row
+            if index >= len(self.branches):
                 break
             var y = top + visible_row
-            var is_sel = (idx == self.sel_branch)
+            var is_sel = (index == self.sel_branch)
             var attr = self._row_attr(
                 is_sel, is_focused, list_attr, sel_active, sel_inactive,
             )
             canvas.fill(
                 Rect(left, y, right + 1, y + 1), String(" "), attr,
             )
-            var br = self.branches[idx]
+            var br = self.branches[index]
             # Remote-tracking rows are faded: dark gray text, kept on the
             # selection bar too (over the bar's background) so the row
             # still reads as remote while it's the one being acted on.
@@ -3657,18 +3657,18 @@ struct LocalChanges(Movable):
         # author — yellow, matching git's default tag decoration.
         var tag_attr     = Attr(LIGHT_YELLOW, EDITOR_BG)
         for visible_row in range(height):
-            var idx = self.scroll_commits + visible_row
-            if idx >= len(self.commits):
+            var index = self.scroll_commits + visible_row
+            if index >= len(self.commits):
                 break
             var y = top + visible_row
-            var is_sel = (idx == self.sel_commit)
+            var is_sel = (index == self.sel_commit)
             var row_attr = self._row_attr(
                 is_sel, is_focused, list_attr, sel_active, sel_inactive,
             )
             canvas.fill(
                 Rect(left, y, right + 1, y + 1), String(" "), row_attr,
             )
-            var co = self.commits[idx]
+            var co = self.commits[index]
             var seg_sha    = sha_pushed if co.is_pushed else sha_local
             # Per-committer color so the same author's rows stand out down
             # the log.
@@ -3855,13 +3855,13 @@ struct LocalChanges(Movable):
         # diff body rows; banners / blanks / info rows render with no
         # gutter and start at the panel edge.
         for visible_row in range(height):
-            var idx = panel.scroll + visible_row
-            if idx >= len(panel.lines):
+            var index = panel.scroll + visible_row
+            if index >= len(panel.lines):
                 break
             var y = area.a.y + visible_row
-            var line = panel.lines[idx]
-            var k = panel.kind[idx] if idx < len(panel.kind) else _LINE_INFO
-            var is_cursor = (idx == panel.cursor and pane_focused)
+            var line = panel.lines[index]
+            var k = panel.kind[index] if index < len(panel.kind) else _LINE_INFO
+            var is_cursor = (index == panel.cursor and pane_focused)
             # Per-kind render recipe. Resolved before the cursor row is
             # special-cased so both paths agree on where the text starts —
             # a row must not slide sideways just because it got selected,
@@ -3938,7 +3938,7 @@ struct LocalChanges(Movable):
                 # blue link attr — recoloring would swallow the cursor.
                 if len(panel.links) > 0:
                     _underline_row_links(
-                        canvas, painter, panel, idx, y, body_x,
+                        canvas, painter, panel, index, y, body_x,
                         area.b.x, cursor_active.add_style(STYLE_UNDERLINE),
                     )
                 continue
@@ -3967,8 +3967,8 @@ struct LocalChanges(Movable):
             # tokenization, ``+`` and context rows pull from the
             # after-file — the populate step already routed them to
             # the right side via ``display_to_*_row``.
-            var hl_lo = panel.hl_row_start[idx] if hl_ready else 0
-            var hl_hi = panel.hl_row_start[idx + 1] if hl_ready else 0
+            var hl_lo = panel.hl_row_start[index] if hl_ready else 0
+            var hl_hi = panel.hl_row_start[index + 1] if hl_ready else 0
             if has_gutter and hl_hi > hl_lo:
                 var byte_to_cell = utf8_byte_cell_map(line)
                 var byte_count = len(line.as_bytes())
@@ -3995,7 +3995,7 @@ struct LocalChanges(Movable):
             # color. Only info rows ever carry links — see ``_emit_info``.
             if len(panel.links) > 0:
                 _underline_row_links(
-                    canvas, painter, panel, idx, y, body_x, area.b.x,
+                    canvas, painter, panel, index, y, body_x, area.b.x,
                     Attr(LIGHT_BLUE, EDITOR_BG, STYLE_UNDERLINE),
                 )
 
@@ -4016,11 +4016,11 @@ struct LocalChanges(Movable):
     def _focused_panel_height(self, container_bounds: Rect) -> Int:
         return self._pane_view_height(self.focus, container_bounds)
 
-    def _set_focused_selection(mut self, new_idx: Int, container_bounds: Rect):
+    def _set_focused_selection(mut self, new_index: Int, container_bounds: Rect):
         var n = self._focused_count()
         if n == 0:
             return
-        var new = new_idx
+        var new = new_index
         if new < 0: new = 0
         if new >= n: new = n - 1
         # Stamp the move for the paint path's build debounce. Clamped
@@ -4458,19 +4458,19 @@ struct LocalChanges(Movable):
                 or self.focus == _PANE_RIGHT_STAGED:
             ref p = self._panel(self.focus)
             if 0 <= p.cursor and p.cursor < len(p.lines):
-                var diff_idx = p.diff_line[p.cursor]
-                var pair_idx = p.pair_line[p.cursor]
+                var diff_index = p.diff_line[p.cursor]
+                var pair_index = p.pair_line[p.cursor]
                 self._toggle_diff_line(
-                    diff_idx, self.focus == _PANE_RIGHT_STAGED, pair_idx,
+                    diff_index, self.focus == _PANE_RIGHT_STAGED, pair_index,
                 )
             return
 
-    def _toggle_file_at(mut self, idx: Int):
+    def _toggle_file_at(mut self, index: Int):
         """Stage everything if the worktree column has any unstaged
         change (including untracked ``??``); otherwise unstage what's in
         the index. ``add`` covers the first case across modified and
         untracked uniformly, so we don't branch on the file kind."""
-        var file = self.files[idx]
+        var file = self.files[index]
         var path = file.path
         var ok: Bool
         if Int(file.worktree) != 0x20:    # has unstaged change → stage
@@ -4484,15 +4484,15 @@ struct LocalChanges(Movable):
         self._refresh_after_mutation(path)
 
     def _toggle_diff_line(
-        mut self, diff_line_idx: Int, reverse: Bool, pair_line_idx: Int = -1,
+        mut self, diff_line_index: Int, reverse: Bool, pair_line_index: Int = -1,
     ):
-        """Build a minimal patch for ``diff_line_idx`` in the focused
+        """Build a minimal patch for ``diff_line_index`` in the focused
         file's diff (staged when ``reverse``, unstaged otherwise) and
         pipe it to ``git apply --cached``. No-op when the index points
         at a placeholder / context line where there's nothing to
         toggle. Caller resolves the cursor → diff_line mapping; this
         keeps borrow-checker scope minimal."""
-        if diff_line_idx < 0:
+        if diff_line_index < 0:
             return
         if self.sel_file < 0 or self.sel_file >= len(self.files):
             return
@@ -4504,7 +4504,7 @@ struct LocalChanges(Movable):
         else:
             source_diff = file.unstaged_diff
         var patch = build_minimal_patch(
-            source_diff, diff_line_idx, reverse, pair_line_idx,
+            source_diff, diff_line_index, reverse, pair_line_index,
         )
         if len(patch.as_bytes()) == 0:
             return
@@ -4559,20 +4559,20 @@ struct LocalChanges(Movable):
         no longer in the list (e.g. a fully-staged file with a clean
         worktree drops out the moment we run ``git add`` on its last
         unstaged change), fall back to the same numeric index clamped."""
-        var prev_idx = self.sel_file
+        var previous_index = self.sel_file
         self._reload_files()
-        var new_idx = -1
+        var new_index = -1
         for file_index in range(len(self.files)):
             if self.files[file_index].path == kept_path:
-                new_idx = file_index
+                new_index = file_index
                 break
-        if new_idx < 0:
-            new_idx = prev_idx
-        if new_idx >= len(self.files):
-            new_idx = len(self.files) - 1
-        if new_idx < 0:
-            new_idx = 0
-        self.sel_file = new_idx
+        if new_index < 0:
+            new_index = previous_index
+        if new_index >= len(self.files):
+            new_index = len(self.files) - 1
+        if new_index < 0:
+            new_index = 0
+        self.sel_file = new_index
         self._nudge_files_scroll_up()
         self._invalidate_right_panels()
 
@@ -4811,11 +4811,11 @@ struct LocalChanges(Movable):
                 False,
             )
             return
-        var diff_idx = self.unstaged.diff_line[cursor]
-        if diff_idx < 0:
+        var diff_index = self.unstaged.diff_line[cursor]
+        if diff_index < 0:
             return
-        self._discard_diff_idx = diff_idx
-        self._discard_pair_idx = self.unstaged.pair_line[cursor]
+        self._discard_diff_index = diff_index
+        self._discard_pair_index = self.unstaged.pair_line[cursor]
         self.overlay = _OVERLAY_DISCARD_LINE_CONFIRM
         self.overlay_input = TextField()
         self.overlay_action = String("discard")
@@ -4828,16 +4828,16 @@ struct LocalChanges(Movable):
         ``reverse=True`` so its post-image matches the worktree (other ±
         lines demoted to context / dropped), which is what
         ``git apply --reverse`` needs."""
-        var diff_idx = self._discard_diff_idx
-        self._discard_diff_idx = -1
+        var diff_index = self._discard_diff_index
+        self._discard_diff_index = -1
         if self.sel_file < 0 or self.sel_file >= len(self.files):
             self._close_overlay()
             return
         self._ensure_file_diffs()
         var path = self.files[self.sel_file].path
         var patch = build_minimal_patch(
-            self.files[self.sel_file].unstaged_diff, diff_idx, True,
-            self._discard_pair_idx,
+            self.files[self.sel_file].unstaged_diff, diff_index, True,
+            self._discard_pair_index,
         )
         self._close_overlay()
         if len(patch.as_bytes()) == 0:
@@ -5094,13 +5094,13 @@ struct LocalChanges(Movable):
         var r = self._remote_list_rect
         if not r.contains(event.pos):
             return
-        var idx = self._remote_scroll + (event.pos.y - r.a.y)
-        if idx >= len(self._remotes):
+        var index = self._remote_scroll + (event.pos.y - r.a.y)
+        if index >= len(self._remotes):
             return
-        if idx == self._remote_sel:
+        if index == self._remote_sel:
             self._push_to_selected_remote()
         else:
-            self._remote_sel = idx
+            self._remote_sel = index
 
     def _push_to_selected_remote(mut self):
         """``git push <remote> HEAD``: the current branch to the same-named
@@ -6180,14 +6180,14 @@ struct LocalChanges(Movable):
     # same key the grid would (``native_key``), or answers an overlay
     # (``native_answer``) through the method its Enter calls.
 
-    def native_select(mut self, pane: Int, idx: Int, bounds: Rect):
-        """Select row ``idx`` of a sidebar list (``_PANE_FILES`` /
+    def native_select(mut self, pane: Int, index: Int, bounds: Rect):
+        """Select row ``index`` of a sidebar list (``_PANE_FILES`` /
         ``_BRANCHES`` / ``_COMMITS``); the right side follows."""
         if pane < _PANE_FILES or pane > _PANE_COMMITS:
             return
         self.focus = pane
         self.last_sidebar_focus = pane
-        self._set_focused_selection(idx, bounds)
+        self._set_focused_selection(index, bounds)
 
     def native_cursor(mut self, pane: Int, row: Int):
         """Put a right-panel cursor on ``row`` and focus that panel."""
@@ -6493,9 +6493,9 @@ struct LocalChanges(Movable):
             var dock_hit = self.sidebar_dock.hit_chrome(pos)
             if dock_hit.hit():
                 if dock_hit.is_max:
-                    self.sidebar_dock.toggle_max(dock_hit.section_idx)
+                    self.sidebar_dock.toggle_max(dock_hit.section_index)
                 else:
-                    self.sidebar_dock.toggle_min(dock_hit.section_idx)
+                    self.sidebar_dock.toggle_min(dock_hit.section_index)
                 return True
         # The dividers: a press on one starts a drag that takes every
         # event up to the release, so a drag never also selects a row.
@@ -6614,13 +6614,13 @@ struct LocalChanges(Movable):
                 # index; map it through ``file_rows``. Directory rows
                 # are structure, not files — a click on one just moves
                 # focus to the pane.
-                var ridx = self.scroll_files + body_offset
-                if ridx < 0 or ridx >= len(self.file_rows):
+                var row_index = self.scroll_files + body_offset
+                if row_index < 0 or row_index >= len(self.file_rows):
                     return True
-                var fidx = self.file_rows[ridx].file_idx
-                if fidx < 0:
+                var file_index = self.file_rows[row_index].file_index
+                if file_index < 0:
                     return True
-                self._set_focused_selection(fidx, bounds)
+                self._set_focused_selection(file_index, bounds)
                 if Int(event.click_count) >= 2 \
                         and 0 <= self.sel_file \
                         and self.sel_file < len(self.files):

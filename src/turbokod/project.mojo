@@ -389,8 +389,8 @@ struct FileIndexer(Movable):
         var argv = _git_ls_files_argv(root, ignored_only)
         try:
             var proc = LspProcess.spawn(argv, String(""))
-            var idx = Self(proc^)
-            return Optional[Self](idx^)
+            var index = Self(proc^)
+            return Optional[Self](index^)
         except:
             return Optional[Self]()
 

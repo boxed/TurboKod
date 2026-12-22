@@ -225,14 +225,14 @@ struct Settings(Movable, UIDialog):
         self._rebuild_languages_view()
         # Open Languages on the focused editor's language: the row the
         # user most likely came to change.
-        var lang_idx = -1
+        var language_index = -1
         if len(current_language_ext.as_bytes()) > 0:
-            lang_idx = catalog_by_extension(
+            language_index = catalog_by_extension(
                 self.languages_view, current_language_ext,
             )
-        if lang_idx < 0 and len(self.languages_view) > 0:
-            lang_idx = 0
-        self.selected_language = lang_idx
+        if language_index < 0 and len(self.languages_view) > 0:
+            language_index = 0
+        self.selected_language = language_index
         self.dict_specs = built_in_downloadable_dictionaries()
         self.selected_dict = 0 if len(self.dict_specs) > 0 else -1
         self.selected_project_dir = 0 if len(self.cfg.project_dirs) > 0 else -1

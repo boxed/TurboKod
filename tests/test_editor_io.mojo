@@ -807,8 +807,8 @@ def test_desktop_duplicate_writes_buffer_and_opens_copy() raises:
     assert_true(stat_file(dst).ok)
     assert_equal(read_file(dst), String("Xon disk\n"))
     assert_equal(read_file(src), String("on disk\n"))
-    var idx = d._focused_editor_idx()
-    assert_equal(d.windows.windows[idx].editor.file_path, dst)
+    var index = d._focused_editor_index()
+    assert_equal(d.windows.windows[index].editor.file_path, dst)
     # Duplicating onto an existing name leaves it untouched.
     _ = d.dispatch_action(EDITOR_DUPLICATE, _SCREEN)
     d.prompt.input.set_text(basename(src))

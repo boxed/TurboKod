@@ -640,9 +640,9 @@ static void put_cell(uint32_t *w, GhosttyCell raw, const GhosttyStyle *st) {
   GhosttyCellContentTag tag = GHOSTTY_CELL_CONTENT_CODEPOINT;
   ghostty_cell_get(raw, GHOSTTY_CELL_DATA_CONTENT_TAG, &tag);
   if (tag == GHOSTTY_CELL_CONTENT_BG_COLOR_PALETTE) {
-    GhosttyColorPaletteIndex idx = 0;
-    ghostty_cell_get(raw, GHOSTTY_CELL_DATA_COLOR_PALETTE, &idx);
-    w[3] = (1u << 24) | idx;
+    GhosttyColorPaletteIndex index = 0;
+    ghostty_cell_get(raw, GHOSTTY_CELL_DATA_COLOR_PALETTE, &index);
+    w[3] = (1u << 24) | index;
   } else if (tag == GHOSTTY_CELL_CONTENT_BG_COLOR_RGB) {
     GhosttyColorRgb rgb = {0};
     ghostty_cell_get(raw, GHOSTTY_CELL_DATA_COLOR_RGB, &rgb);

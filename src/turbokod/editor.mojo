@@ -1834,7 +1834,7 @@ struct Editor(Copyable, Movable):
     # editor is a NORMAL editor of the *after* file — sticky scroll, syntax,
     # folding, line numbers, the git gutter all work as usual — but
     # ``_layout_lines`` also weaves in *removed* lines as phantom visual rows
-    # that belong to no buffer line (``line_idx = -1``): no line number, a red
+    # that belong to no buffer line (``line_index = -1``): no line number, a red
     # background, their own (before-file) syntax, and the cursor can't land on
     # them. ``diff_phantom_buckets[a]`` lists the indices (into
     # ``diff_phantom_text`` / ``diff_phantom_hl``) of the removed lines shown
@@ -2812,13 +2812,13 @@ struct Editor(Copyable, Movable):
                 end = fold_end
         if start < 0:
             return
-        var idx = -1
+        var index = -1
         for fold_start_index in range(len(self.folded_starts)):
             if self.folded_starts[fold_start_index] == start:
-                idx = fold_start_index
+                index = fold_start_index
                 break
-        if idx >= 0:
-            _ = self.folded_starts.pop(idx)  # expand
+        if index >= 0:
+            _ = self.folded_starts.pop(index)  # expand
         else:
             self.folded_starts.append(start)  # collapse
             if self.selections[0].row > start \
@@ -4165,12 +4165,12 @@ struct Editor(Copyable, Movable):
         same cell. ``severity`` is the LSP integer (1=Error, …, 4=Hint)
         — lowest wins so an error squiggle isn't masked by an info hint
         that happens to overlap it."""
-        var best_idx = self._best_diagnostic_at(
+        var best_index = self._best_diagnostic_at(
             self.selections[0].row, self.selections[0].col,
         )
-        if best_idx < 0:
+        if best_index < 0:
             return Optional[Diagnostic]()
-        return Optional[Diagnostic](self.diagnostics[best_idx])
+        return Optional[Diagnostic](self.diagnostics[best_index])
 
     def apply_code_action_edits(
         mut self, var file_edits: List[CodeActionFileEdit],
@@ -5722,9 +5722,9 @@ struct Editor(Copyable, Movable):
         # Diagnostic hit test. Pick the lowest-severity-numbered (most
         # severe) match on this cell so an error squiggle isn't masked
         # by an info hint that happens to overlap it.
-        var best_diag_idx = self._best_diagnostic_at(row, byte_col)
-        if best_diag_idx >= 0:
-            var diag = self.diagnostics[best_diag_idx]
+        var best_diagnostic_index = self._best_diagnostic_at(row, byte_col)
+        if best_diagnostic_index >= 0:
+            var diag = self.diagnostics[best_diagnostic_index]
             var kind = _diag_severity_to_minimap_kind(diag.severity)
             var span_start = _diag_byte_start_for_row(diag, row)
             self._set_text_hover_anchor(
@@ -5847,10 +5847,10 @@ struct Editor(Copyable, Movable):
             return False
         var row = rc[0]
         var byte_col = rc[1]
-        var best_idx = self._best_diagnostic_at(row, byte_col)
-        if best_idx < 0:
+        var best_index = self._best_diagnostic_at(row, byte_col)
+        if best_index < 0:
             return False
-        var diag = self.diagnostics[best_idx]
+        var diag = self.diagnostics[best_index]
         var label = _diag_label(diag)
         self.pending_diagnostic_menu = Optional[DiagnosticMenuRequest](
             DiagnosticMenuRequest(label^, pos.x, pos.y, diag),
@@ -5997,7 +5997,7 @@ struct Editor(Copyable, Movable):
         var screen_row = pos.y - view.a.y
         if screen_row < 0 or screen_row >= len(layout):
             return miss
-        var row = layout[screen_row].line_idx
+        var row = layout[screen_row].line_index
         var seg_start = layout[screen_row].byte_start
         var seg_end = layout[screen_row].byte_end
         var seg_indent = layout[screen_row].indent_cells
@@ -6213,12 +6213,12 @@ struct Editor(Copyable, Movable):
             label_right = label_left
         var label_w = label_right - label_left
         for r in range(visible_rows):
-            var idx = self.completion_scroll + r
-            if idx >= n_items:
+            var index = self.completion_scroll + r
+            if index >= n_items:
                 break
             var ty = rect.a.y + r
-            var item = self.completion_items[idx].copy()
-            var is_hl = (idx == self.completion_selected)
+            var item = self.completion_items[index].copy()
+            var is_hl = (index == self.completion_selected)
             var row_attr = sel_attr if is_hl else attr
             if is_hl:
                 # Selection spans the left pad, label area, and the
@@ -6585,7 +6585,7 @@ struct Editor(Copyable, Movable):
             while br < n_lines and len(out) < max_rows:
                 # Inline-diff: weave in the removed (phantom) rows that belong
                 # just before this after-file row. Phantom VisualLines carry
-                # ``line_idx = -1`` (no buffer line → no line number) and stash
+                # ``line_index = -1`` (no buffer line → no line number) and stash
                 # their phantom-store index in ``byte_start``.
                 if self.diff_active and br < len(self.diff_phantom_buckets):
                     for pk in range(len(self.diff_phantom_buckets[br])):
@@ -6624,7 +6624,7 @@ struct Editor(Copyable, Movable):
         # Drop visual rows whose buffer line is hidden by a collapsed fold.
         var vis = List[VisualLine]()
         for ref wrapped_line in wrapped:
-            if not self._is_row_hidden(wrapped_line.line_idx):
+            if not self._is_row_hidden(wrapped_line.line_index):
                 vis.append(wrapped_line)
         return vis^
 
@@ -6803,13 +6803,13 @@ struct Editor(Copyable, Movable):
         up at the start of the next visual line, matching most
         editors)."""
         for sr in range(len(layout)):
-            var br = layout[sr].line_idx
+            var br = layout[sr].line_index
             if br != row:
                 continue
             var sb = layout[sr].byte_start
             var eb = layout[sr].byte_end
             var is_last = (sr + 1 >= len(layout)) or (
-                layout[sr + 1].line_idx != row
+                layout[sr + 1].line_index != row
             )
             if col < sb:
                 continue
@@ -6858,9 +6858,9 @@ struct Editor(Copyable, Movable):
         # review mode — so leave call args expanded while reviewing.
         if self.compress_kwargs and not self.review_mode:
             sep = kwarg_separator_for_extension(extension_of(self.file_path))
-        for vidx in range(len(layout)):
-            var vrow = layout[vidx]
-            var buf_row = vrow.line_idx
+        for visual_index in range(len(layout)):
+            var vrow = layout[visual_index]
+            var buf_row = vrow.line_index
             # Phantom inline-diff (removed) rows have no buffer line; the
             # normal text pass paints nothing for them and ``_paint_phantom_rows``
             # fills them in. Emit empty placeholders so the arrays stay aligned.
@@ -6892,9 +6892,9 @@ struct Editor(Copyable, Movable):
                 # String/comment byte spans (line coordinates) from this
                 # row's highlight bucket.
                 var sc_spans = List[Tuple[Int, Int]]()
-                var bidx = buf_row - vis_lo
-                if bidx >= 0 and bidx < len(hl_buckets):
-                    ref bucket = hl_buckets[bidx]
+                var visible_index = buf_row - vis_lo
+                if visible_index >= 0 and visible_index < len(hl_buckets):
+                    ref bucket = hl_buckets[visible_index]
                     for bi in range(len(bucket)):
                         var hl = self.highlights[bucket[bi]]
                         if hl.attr.fg == SYN_STRING \
@@ -7121,7 +7121,7 @@ struct Editor(Copyable, Movable):
         sel_attr: Attr,
     ):
         """Fill the inline-diff *removed* (phantom) rows. Real rows are
-        painted by the normal pass (which skips ``line_idx < 0``); these have
+        painted by the normal pass (which skips ``line_index < 0``); these have
         no buffer line, so we paint them here: a red wash, a red change bar,
         no line number, and the removed line's own (before-file) syntax.
         ``byte_start`` on a phantom ``VisualLine`` carries its index into
@@ -7132,7 +7132,7 @@ struct Editor(Copyable, Movable):
         the same rows ``_diff_selection_text`` splices into the copy. A
         phantom block ``diff_phantom_buckets[a]`` renders just before row
         ``a``; the anchoring row is the first real row at or below it in the
-        layout (its ``line_idx``), or the buffer's end for an EOF block."""
+        layout (its ``line_index``), or the buffer's end for an EOF block."""
         var painter = Painter(view)
         var total_gutter = self._total_gutter()
         var right_gutter = self._right_gutter()
@@ -7144,10 +7144,10 @@ struct Editor(Copyable, Movable):
         var gc = g.git
         var bar_x = view.a.x + g.git_x()
         for screen_row in range(len(layout)):
-            if layout[screen_row].line_idx >= 0:
+            if layout[screen_row].line_index >= 0:
                 continue
-            var p_idx = layout[screen_row].byte_start
-            if p_idx < 0 or p_idx >= len(self.diff_phantom_text):
+            var p_index = layout[screen_row].byte_start
+            if p_index < 0 or p_index >= len(self.diff_phantom_text):
                 continue
             var y = view.a.y + screen_row
             var rem_attr = Attr(SYN_IDENT, DIFF_REM_BG)
@@ -7162,7 +7162,7 @@ struct Editor(Copyable, Movable):
             # Horizontal scroll: real rows are sliced at byte ``scroll_x``, so
             # slice the removed line the same way (snapped to a codepoint
             # boundary of *its* text) and shift its byte-keyed spans to match.
-            var full = self.diff_phantom_text[p_idx]
+            var full = self.diff_phantom_text[p_index]
             var skip = 0
             if self.scroll_x > 0:
                 var full_n = len(full.as_bytes())
@@ -7175,12 +7175,12 @@ struct Editor(Copyable, Movable):
             var text = byte_slice(full, skip, len(full.as_bytes()))
             _ = painter.put_text(canvas, Point(text_x0, y), text, rem_attr)
             # Before-file syntax overlay (fg only, keep the red wash bg).
-            if p_idx < len(self.diff_phantom_hl) \
-                    and len(self.diff_phantom_hl[p_idx]) > 0:
+            if p_index < len(self.diff_phantom_hl) \
+                    and len(self.diff_phantom_hl[p_index]) > 0:
                 var b2c = List[Int]()
                 var cells = utf8_cell_map(text, b2c)
-                for hi in range(len(self.diff_phantom_hl[p_idx])):
-                    var hl = self.diff_phantom_hl[p_idx][hi]
+                for hi in range(len(self.diff_phantom_hl[p_index])):
+                    var hl = self.diff_phantom_hl[p_index][hi]
                     var span = _span_cells(
                         b2c, cells, hl.col_start - skip, hl.col_end - skip,
                     )
@@ -7197,12 +7197,12 @@ struct Editor(Copyable, Movable):
                         canvas.set_attr(sx, y, na.with_style(hl.attr.style))
             # Intra-line emphasis: a stronger red on the characters that
             # actually changed within this (modified) line.
-            if p_idx < len(self.diff_phantom_emph) \
-                    and len(self.diff_phantom_emph[p_idx]) > 0:
+            if p_index < len(self.diff_phantom_emph) \
+                    and len(self.diff_phantom_emph[p_index]) > 0:
                 var eb2c = List[Int]()
                 var ecells = utf8_cell_map(text, eb2c)
-                for er in range(len(self.diff_phantom_emph[p_idx])):
-                    var rng = self.diff_phantom_emph[p_idx][er]
+                for er in range(len(self.diff_phantom_emph[p_index])):
+                    var rng = self.diff_phantom_emph[p_index][er]
                     var span = _span_cells(
                         eb2c, ecells, rng[0] - skip, rng[1] - skip,
                     )
@@ -7219,8 +7219,8 @@ struct Editor(Copyable, Movable):
             if sel_active:
                 var anchor = self.buffer.line_count()
                 for sr2 in range(screen_row + 1, len(layout)):
-                    if layout[sr2].line_idx >= 0:
-                        anchor = layout[sr2].line_idx
+                    if layout[sr2].line_index >= 0:
+                        anchor = layout[sr2].line_index
                         break
                 var in_sel: Bool
                 if anchor < self.buffer.line_count():
@@ -7305,7 +7305,7 @@ struct Editor(Copyable, Movable):
             var exec_attr = Attr(LIGHT_YELLOW, EDITOR_BG)
             var ln_attr = Attr(DARK_GRAY, EDITOR_BG)
             for screen_row in range(len(layout)):
-                var buf_row = layout[screen_row].line_idx
+                var buf_row = layout[screen_row].line_index
                 var seg_start = layout[screen_row].byte_start
                 var sy_g = view.a.y + screen_row
                 for gx in range(total_gutter):
@@ -7446,17 +7446,17 @@ struct Editor(Copyable, Movable):
         var color_buckets = List[List[Int]]()
         var vis_lo = 0
         # First real (non-phantom) buffer row in the layout — phantom diff
-        # rows carry ``line_idx = -1`` and must not skew the bucket range.
+        # rows carry ``line_index = -1`` and must not skew the bucket range.
         var first_real = -1
         for li in range(len(layout)):
-            if layout[li].line_idx >= 0:
-                first_real = layout[li].line_idx
+            if layout[li].line_index >= 0:
+                first_real = layout[li].line_index
                 break
         if first_real >= 0:
             vis_lo = first_real
             var vis_hi = first_real
             for li in range(len(layout)):
-                var r = layout[li].line_idx
+                var r = layout[li].line_index
                 if r < 0:
                     continue
                 if r < vis_lo:
@@ -7586,7 +7586,7 @@ struct Editor(Copyable, Movable):
         # Loop-invariant (a chain of getenv lookups); evaluate once.
         var diag_extended = terminal_supports_extended_underline()
         for screen_row in range(len(layout)):
-            var buf_row = layout[screen_row].line_idx
+            var buf_row = layout[screen_row].line_index
             # Phantom inline-diff (removed) rows have no buffer line — they're
             # painted entirely by ``_paint_phantom_rows``; skip every per-row
             # overlay here (and avoid the out-of-range ``buffer.line(-1)``).
@@ -7944,7 +7944,7 @@ struct Editor(Copyable, Movable):
         # completion / hover / minimap tooltips still float over it.
         if self.sticky_scroll and not self._suppress_overlays \
                 and len(layout) > 0 and content_h >= 4:
-            var top_row = layout[0].line_idx
+            var top_row = layout[0].line_index
             # Leave at least 2 content rows below the band; cap at 8 rows
             # (a little headroom over the ~5 nesting levels we'd show, so
             # a multi-line header's continuation lines still fit).
@@ -8029,7 +8029,7 @@ struct Editor(Copyable, Movable):
             var have_pal = len(self.review_palette) > 0
             var wash_r = view.b.x - right_gutter
             for srow in range(len(layout)):
-                var brow = layout[srow].line_idx
+                var brow = layout[srow].line_index
                 if brow < 0 or brow >= len(self.git_change_lines):
                     continue
                 var st2 = self.git_change_lines[brow]
@@ -8390,8 +8390,8 @@ struct Editor(Copyable, Movable):
         var from_col = 0
         var to_row = 0
         var to_col = 0
-        for idx in range(n):
-            var c = carets[idx]
+        for index in range(n):
+            var c = carets[index]
             # Canonical (start <= end) selection range, pre-edit coords.
             var span = c.span()
             var original_start_row = span[0]
@@ -8415,7 +8415,7 @@ struct Editor(Copyable, Movable):
                 end_col = me[1]
             if start_row != end_row or start_col != end_col:
                 self._delete_range(start_row, start_col, end_row, end_col)
-            var piece = segs[idx] if distribute else text
+            var piece = segs[index] if distribute else text
             if distribute and line_above:
                 piece += String("\n")
             var row: Int
@@ -9526,9 +9526,9 @@ struct Editor(Copyable, Movable):
         var out = byte_slice(first_line, s_col, len(first_line.as_bytes()))
         for a in range(s_line + 1, e_line + 1):
             if a < len(self.diff_phantom_buckets):
-                for ref pidx in self.diff_phantom_buckets[a]:
-                    if 0 <= pidx and pidx < len(self.diff_phantom_text):
-                        out = out + String("\n") + self.diff_phantom_text[pidx]
+                for ref phantom_index in self.diff_phantom_buckets[a]:
+                    if 0 <= phantom_index and phantom_index < len(self.diff_phantom_text):
+                        out = out + String("\n") + self.diff_phantom_text[phantom_index]
             if a < e_line:
                 out = out + String("\n") + self.buffer.line(a)
             else:
@@ -9541,9 +9541,9 @@ struct Editor(Copyable, Movable):
         var last_n = len(self.buffer.line(e_line).as_bytes())
         if e_line == n_lines - 1 and e_col >= last_n \
                 and n_lines < len(self.diff_phantom_buckets):
-            for ref pidx in self.diff_phantom_buckets[n_lines]:
-                if 0 <= pidx and pidx < len(self.diff_phantom_text):
-                    out = out + String("\n") + self.diff_phantom_text[pidx]
+            for ref phantom_index in self.diff_phantom_buckets[n_lines]:
+                if 0 <= phantom_index and phantom_index < len(self.diff_phantom_text):
+                    out = out + String("\n") + self.diff_phantom_text[phantom_index]
         return out^
 
     def _selection_view(self) -> Selection:
@@ -9957,12 +9957,12 @@ struct Editor(Copyable, Movable):
         # Search the rest of the current line, then subsequent lines, then wrap.
         var start_row = self.selections[0].row
         var start_col = self.selections[0].col + 1   # skip past current match
-        for pass_idx in range(2):
-            var r0 = start_row if pass_idx == 0 else 0
-            var r1 = self.buffer.line_count() if pass_idx == 0 else start_row + 1
+        for pass_index in range(2):
+            var r0 = start_row if pass_index == 0 else 0
+            var r1 = self.buffer.line_count() if pass_index == 0 else start_row + 1
             for r in range(r0, r1):
                 var line = self.buffer.line(r)
-                var first_col = start_col if (pass_idx == 0 and r == start_row) else 0
+                var first_col = start_col if (pass_index == 0 and r == start_row) else 0
                 var m = searcher.search(line, first_col)
                 if m:
                     var mv = m.value()
@@ -10000,10 +10000,10 @@ struct Editor(Copyable, Movable):
         # second pass wraps and walks from the last row back up to
         # start_row + 1 (so the start row's earlier columns get a
         # chance on the first pass, never twice).
-        for pass_idx in range(2):
+        for pass_index in range(2):
             var r_top: Int
             var r_bot: Int
-            if pass_idx == 0:
+            if pass_index == 0:
                 r_top = 0
                 r_bot = start_row
             else:
@@ -10013,7 +10013,7 @@ struct Editor(Copyable, Movable):
             while r >= r_top:
                 var line = self.buffer.line(r)
                 var limit: Int
-                if pass_idx == 0 and r == start_row:
+                if pass_index == 0 and r == start_row:
                     limit = start_col
                 else:
                     limit = len(line.as_bytes())
@@ -10332,11 +10332,11 @@ struct Editor(Copyable, Movable):
                     var layout = self._layout_lines(content_h, content_w)
                     var screen_row = event.pos.y - view.a.y
                     if screen_row >= 0 and screen_row < len(layout) \
-                            and layout[screen_row].line_idx >= 0:
+                            and layout[screen_row].line_index >= 0:
                         self.pending_gutter_menu = \
                             Optional[GutterMenuRequest](
                                 GutterMenuRequest(
-                                    layout[screen_row].line_idx,
+                                    layout[screen_row].line_index,
                                     event.pos.x, event.pos.y,
                                 ),
                             )
@@ -10388,12 +10388,12 @@ struct Editor(Copyable, Movable):
             seg_indent = 0
         elif screen_row >= len(layout):
             var last = layout[len(layout) - 1]
-            row = last.line_idx
+            row = last.line_index
             seg_start = last.byte_start
             seg_end = last.byte_end
             seg_indent = last.indent_cells
         else:
-            row = layout[screen_row].line_idx
+            row = layout[screen_row].line_index
             seg_start = layout[screen_row].byte_start
             seg_end = layout[screen_row].byte_end
             seg_indent = layout[screen_row].indent_cells
@@ -10407,14 +10407,14 @@ struct Editor(Copyable, Movable):
             if start_sr >= len(layout):
                 start_sr = len(layout) - 1
             for sr in range(start_sr, len(layout)):
-                if layout[sr].line_idx >= 0:
-                    snapped = layout[sr].line_idx
+                if layout[sr].line_index >= 0:
+                    snapped = layout[sr].line_index
                     break
             if snapped < 0:
                 var sr2 = start_sr - 1
                 while sr2 >= 0:
-                    if layout[sr2].line_idx >= 0:
-                        snapped = layout[sr2].line_idx
+                    if layout[sr2].line_index >= 0:
+                        snapped = layout[sr2].line_index
                         break
                     sr2 -= 1
             if snapped < 0:
@@ -10450,11 +10450,11 @@ struct Editor(Copyable, Movable):
                 # fall through to the breakpoint toggle like the rest.
                 var on_test = g.test > 0 and rel_x >= g.test_x() \
                     and rel_x < g.test_x() + g.test
-                var test_idx = -1
+                var test_index = -1
                 if on_test:
                     for test_row_index in range(len(self.test_rows)):
                         if self.test_rows[test_row_index] == row:
-                            test_idx = test_row_index
+                            test_index = test_row_index
                             break
                 # Blame columns ("<sha> <author>", between the line numbers /
                 # debugger column and the change bar): a click opens the read-only
@@ -10467,10 +10467,10 @@ struct Editor(Copyable, Movable):
                     and row >= 0 and row < len(self.blame_lines)
                     and len(self.blame_lines[row].short_sha.as_bytes()) > 0
                 )
-                if test_idx >= 0:
+                if test_index >= 0:
                     self.pending_test_run = Optional[TestRunRequest](
                         TestRunRequest(
-                            row, self.test_nodes[test_idx],
+                            row, self.test_nodes[test_index],
                             event.pos.x, event.pos.y,
                         )
                     )

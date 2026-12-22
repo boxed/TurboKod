@@ -374,8 +374,8 @@ struct GitOutputMatchers(Movable):
     def is_routine(mut self, kind: GitOut, output: String) -> Bool:
         """``GitOutputMatcher.is_routine`` for ``kind``, compiling that
         kind's patterns if this is their first use."""
-        var idx = self._ensure(kind)
-        return self.matchers[idx].is_routine(output)
+        var index = self._ensure(kind)
+        return self.matchers[index].is_routine(output)
 
     def _ensure(mut self, kind: GitOut) -> Int:
         for kind_index in range(len(self.kinds)):

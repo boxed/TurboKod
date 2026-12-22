@@ -566,7 +566,7 @@ def test_dropdown_reserves_indent_for_checkable_items() raises:
         String("Soft Wrap"), String("view:sw"), checkable=True,
     ))
     bar.add(Menu(String("View"), items^))
-    bar.open_idx = 0
+    bar.open_index = 0
     assert_true(bar._menu_has_marks(0))
     var dr = bar._dropdown_rect(80)
     var widest_label = len(String("Line Numbers").as_bytes())
@@ -592,7 +592,7 @@ def test_dropdown_widens_to_fit_shortcut() raises:
     pf.shortcut = String("Cmd+Shift+F")
     items.append(pf)
     bar.add(Menu(String("Edit"), items^))
-    bar.open_idx = 0
+    bar.open_index = 0
     var dr = bar._dropdown_rect(80)
     var widest_label = len(String("Find in project...").as_bytes())
     var widest_sc = len(String("Cmd+Shift+F").as_bytes())
@@ -1632,7 +1632,7 @@ def test_quick_open_resets_saved_state_when_project_root_changes() raises:
 
 
 def test_quick_open_range_selection_submits_every_row() raises:
-    """``select(idx, anchor)`` selects rows ``anchor..idx``; submitting
+    """``select(index, anchor)`` selects rows ``anchor..index``; submitting
     opens all of them in row order with the cursor row exposed as
     ``selected_path``. A single-row select collapses the range."""
     var root = find_git_project(String("examples/hello.mojo"))
@@ -1974,9 +1974,9 @@ def test_find_doc_entry_exact_match_wins() raises:
         String("find"), String("library/find"),
         String(""), String("Built-in Functions"),
     ))
-    var idx = _find_doc_entry_for_word(entries, String("find"))
+    var index = _find_doc_entry_for_word(entries, String("find"))
     # Exact "find" should win over the suffix match on "str.find".
-    assert_equal(idx, 1)
+    assert_equal(index, 1)
 
 
 def test_find_doc_entry_falls_back_to_suffix_match() raises:
@@ -1991,8 +1991,8 @@ def test_find_doc_entry_falls_back_to_suffix_match() raises:
         String("str.find"), String("library/stdtypes"),
         String("str.find"), String("Methods"),
     ))
-    var idx = _find_doc_entry_for_word(entries, String("find"))
-    assert_equal(idx, 1)
+    var index = _find_doc_entry_for_word(entries, String("find"))
+    assert_equal(index, 1)
 
 
 def test_find_doc_entry_returns_minus_one_when_no_match() raises:
@@ -2020,8 +2020,8 @@ def test_find_doc_entry_case_insensitive_when_no_exact() raises:
         String("Display"), String("css/display"),
         String(""), String("Properties"),
     ))
-    var idx = _find_doc_entry_for_word(entries, String("display"))
-    assert_equal(idx, 0)
+    var index = _find_doc_entry_for_word(entries, String("display"))
+    assert_equal(index, 0)
 
 
 def _doc_entries(*names: String) -> List[DocEntry]:
@@ -2856,8 +2856,8 @@ def test_dir_browser_jump_button_release_inside_jumps() raises:
     var start_dir = browser.dir
     var row = Rect(2, 10, 60, 12)
     var layout = jump_shortcuts(row.a.x)
-    var idx = len(layout) - 1
-    var b = layout[idx]
+    var index = len(layout) - 1
+    var b = layout[index]
     var inside = Point(b.x + 1, row.a.y)
     var press = Event.mouse_event(inside, MOUSE_BUTTON_LEFT)
     assert_true(browser.handle_jump_click(press, row))
@@ -2876,8 +2876,8 @@ def test_dir_browser_jump_button_release_outside_cancels() raises:
     var start_dir = browser.dir
     var row = Rect(2, 10, 60, 12)
     var layout = jump_shortcuts(row.a.x)
-    var idx = len(layout) - 1
-    var b = layout[idx]
+    var index = len(layout) - 1
+    var b = layout[index]
     var inside = Point(b.x + 1, row.a.y)
     _ = browser.handle_jump_click(
         Event.mouse_event(inside, MOUSE_BUTTON_LEFT), row,

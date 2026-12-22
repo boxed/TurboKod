@@ -261,30 +261,30 @@ struct FocusGroup(Movable):
             self.slots.append(FocusableSlot(Rect(0, 0, 0, 0), True))
         self.focused = -1
 
-    def update(mut self, idx: Int, rect: Rect, visitable: Bool = True):
-        """Refresh slot ``idx``'s rect + visitability. Called from the
+    def update(mut self, index: Int, rect: Rect, visitable: Bool = True):
+        """Refresh slot ``index``'s rect + visitability. Called from the
         dialog's paint (and from handle_mouse just before hit-testing)
         so geometry never lags the screen."""
-        if 0 <= idx and idx < len(self.slots):
-            self.slots[idx] = FocusableSlot(rect, visitable)
+        if 0 <= index and index < len(self.slots):
+            self.slots[index] = FocusableSlot(rect, visitable)
 
-    def is_focused(self, idx: Int) -> Bool:
-        return idx == self.focused
+    def is_focused(self, index: Int) -> Bool:
+        return index == self.focused
 
-    def focus(mut self, idx: Int):
-        """Seed focus on slot ``idx``. Does nothing if the slot isn't
+    def focus(mut self, index: Int):
+        """Seed focus on slot ``index``. Does nothing if the slot isn't
         visitable yet — open() callers that focus a slot whose
         visitability depends on first paint should call ``cycle``
         afterward, or just pass a slot that's always visitable."""
-        if 0 <= idx and idx < len(self.slots) and self.slots[idx].visitable:
-            self.focused = idx
+        if 0 <= index and index < len(self.slots) and self.slots[index].visitable:
+            self.focused = index
 
-    def focus_force(mut self, idx: Int):
+    def focus_force(mut self, index: Int):
         """Set focus without consulting visitability. For seeding focus
         before the first paint (before ``update`` has said which slots
         are visitable) or for hosts that know what they're doing."""
-        if 0 <= idx and idx < len(self.slots):
-            self.focused = idx
+        if 0 <= index and index < len(self.slots):
+            self.focused = index
 
     def cycle(mut self, backward: Bool = False):
         """Advance focus to the next/previous visitable slot. Wraps

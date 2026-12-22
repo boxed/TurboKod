@@ -1154,8 +1154,8 @@ struct DapManager(Copyable, Movable):
     def breakpoint_count(self) -> Int:
         return len(self._breakpoints)
 
-    def breakpoint_at(self, idx: Int) -> DapBreakpoint:
-        return self._breakpoints[idx]
+    def breakpoint_at(self, index: Int) -> DapBreakpoint:
+        return self._breakpoints[index]
 
     def stored_breakpoints(self) -> List[StoredBreakpoint]:
         """The breakpoint set as ``breakpoint_store`` persists it."""
@@ -2006,13 +2006,13 @@ struct DapManager(Copyable, Movable):
         # entry with a message is how debugpy reports a syntactically
         # invalid ``condition``, and that's the trigger for the
         # condition-fix dialog.
-        var sidx = -1
+        var found_index = -1
         for inflight_index in range(len(self._inflight_set_breakpoints)):
             if self._inflight_set_breakpoints[inflight_index].seq == rseq:
-                sidx = inflight_index
+                found_index = inflight_index
                 break
-        if sidx >= 0:
-            self._on_set_breakpoints_response(sidx, msg)
+        if found_index >= 0:
+            self._on_set_breakpoints_response(found_index, msg)
             return
 
     def _handle_reverse_request(mut self, msg: DapIncoming):
@@ -2092,7 +2092,7 @@ struct DapManager(Copyable, Movable):
         if self.state == _STATE_LAUNCHING:
             self._do_configure()
 
-    def _on_set_breakpoints_response(mut self, idx: Int, msg: DapIncoming):
+    def _on_set_breakpoints_response(mut self, index: Int, msg: DapIncoming):
         """Demux a ``setBreakpoints`` response: pop the inflight slot,
         then walk the response's ``breakpoints`` array against the lines
         captured when the request was sent
@@ -2102,7 +2102,7 @@ struct DapManager(Copyable, Movable):
         # The exact lines sent with THIS request (adapter array order),
         # captured at send time. A ``-1`` entry is the oneshot "run to
         # cursor" row (no user-visible BP).
-        var sent = self._inflight_set_breakpoints.pop(idx)
+        var sent = self._inflight_set_breakpoints.pop(index)
         var path = sent.path
         var sent_lines = sent.lines.copy()
         if not msg.body or not msg.body.value().is_object():

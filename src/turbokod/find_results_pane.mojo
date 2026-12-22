@@ -423,12 +423,12 @@ struct FindResultsPane(Movable, UIDialog):
         # Re-stamp the selectable-row geometry for this frame.
         self.textsel.begin_frame()
         for visible_row in range(self._list_height):
-            var idx = self.scroll + visible_row
-            if idx >= len(self.matches):
+            var index = self.scroll + visible_row
+            if index >= len(self.matches):
                 break
-            var m = self.matches[idx]
-            var is_sel = idx == self.selected
-            var is_marked = idx < len(self.marked) and self.marked[idx]
+            var m = self.matches[index]
+            var is_sel = index == self.selected
+            var is_marked = index < len(self.marked) and self.marked[index]
             # Cursor row → yellow (no overlay). Marked-but-not-cursor →
             # cyan tint + ✓, overlay forced off so the tint stays clean.
             # Plain row → normal text + syntax overlay.
@@ -443,12 +443,12 @@ struct FindResultsPane(Movable, UIDialog):
             var geom = paint_match_row(
                 canvas, panel, painter, body.a.y + visible_row, m, is_sel, self.query,
                 row_line, sel_line, hit_attr, hit_attr, row_path, sel_path,
-                registry, idx, hl_deadline,
+                registry, index, hl_deadline,
                 self._row_hl_cache, self._row_hl_cached,
                 mark, force_plain, self.whole_word,
             )
             self.textsel.add_row(
-                idx, geom.text, body.a.y + visible_row, geom.text_x,
+                index, geom.text, body.a.y + visible_row, geom.text_x,
                 geom.byte_start, geom.byte_end, geom.clip_x,
             )
         self._bar.paint(
@@ -531,23 +531,23 @@ struct FindResultsPane(Movable, UIDialog):
                 or event.pos.y < self._list_top \
                 or event.pos.y >= self._list_top + self._list_height:
             return True
-        var idx = self.scroll + (event.pos.y - self._list_top)
-        if idx < 0 or idx >= len(self.matches):
+        var index = self.scroll + (event.pos.y - self._list_top)
+        if index < 0 or index >= len(self.matches):
             return True
         if (event.mods & MOD_META) != 0:
             self.textsel.clear()
-            self._toggle_mark(idx)
+            self._toggle_mark(index)
             return True
         if (event.mods & MOD_SHIFT) != 0:
             self.textsel.clear()
-            self._range_to(idx)
+            self._range_to(index)
             return True
         # Plain press: arm a potential text drag (a bare click still selects
         # this row below; a press-and-drag becomes a text selection, driven
         # by the in-flight branch at the top on the following motion events).
         _ = self.textsel.handle_mouse(event)
         # Plain click selects only this row; a double-click opens.
-        self._select_only(idx)
+        self._select_only(index)
         if event.click_count >= 2:
             self._queue_opens()
         return True

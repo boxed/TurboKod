@@ -24,7 +24,7 @@ int64_t tk_desktop_project(int64_t h, int64_t out_ptr, int64_t cap);
 int64_t tk_desktop_task_group(int64_t h, int64_t out_ptr, int64_t cap);
 int32_t tk_desktop_project_tabs_on(int64_t h);
 int64_t tk_desktop_project_tabs(int64_t h, int64_t out_ptr, int64_t cap);
-void    tk_desktop_project_tab_select(int64_t h, int64_t idx);
+void    tk_desktop_project_tab_select(int64_t h, int64_t index);
 int64_t tk_desktop_project_tab_key(int64_t h, int64_t out_ptr, int64_t cap);
 int64_t tk_spell_base_new(void);
 void    tk_desktop_set_spell_base(int64_t h, int64_t base);
@@ -71,7 +71,7 @@ int64_t tk_desktop_layout(int64_t h, int64_t cols, int64_t rows,
 // Native smooth-scroll (macOS host), working in *visual-row* coordinates so
 // it's uniform for wrapped and non-wrapped editors.
 //   tk_editor_scroll_regions: N records of 9 int32 words
-//     [win_idx, x, y, w, h, sub, frac_milli, n_sticky, right_gutter] —
+//     [window_index, x, y, w, h, sub, frac_milli, n_sticky, right_gutter] —
 //     interior rect in cells, the count of the top buffer line's wrapped
 //     segments scrolled off the top (sub; 0 when not wrapping), the sub-row
 //     pixel fraction x1000, the count of pinned sticky-scroll header rows the
@@ -87,7 +87,7 @@ int64_t tk_desktop_layout(int64_t h, int64_t cols, int64_t rows,
 //   tk_editor_smooth_set: set position from a global visual-row coord x1000.
 int64_t tk_editor_scroll_regions(int64_t h, int64_t cols, int64_t rows,
                                  int64_t out_ptr, int64_t cap);
-int64_t tk_editor_region_layout(int64_t h, int64_t win_idx,
+int64_t tk_editor_region_layout(int64_t h, int64_t window_index,
                                 int64_t region_cols, int64_t region_rows,
                                 int64_t out_ptr, int64_t cap);
 //   tk_editor_overlay_bounds: screen-cell bounds [x, y, w, h] of the focused
@@ -99,16 +99,16 @@ int64_t tk_editor_region_layout(int64_t h, int64_t win_idx,
 //     drawPopupShadow); otherwise it includes the baked cell shadow.
 int64_t tk_editor_overlay_bounds(int64_t h, int64_t cols, int64_t rows,
                                  int64_t out_ptr);
-int64_t tk_editor_smooth_begin(int64_t h, int64_t win_idx,
+int64_t tk_editor_smooth_begin(int64_t h, int64_t window_index,
                                int64_t cols, int64_t rows, int64_t out_ptr);
-void    tk_editor_smooth_set(int64_t h, int64_t win_idx,
+void    tk_editor_smooth_set(int64_t h, int64_t window_index,
                              int64_t cols, int64_t rows, int64_t vis_milli);
 //   tk_editor_minimap_to: scroll proportionally from a minimap/scrollbar
 //     drag — frac_micro is the pointer's fractional position down the
 //     minimap x1,000,000 (0 = top, 1e6 = bottom). Computed host-side from
 //     the raw sub-cell pointer Y. Micro (not milli) so the fraction isn't
 //     the bottleneck on large files (1000 steps would read as ~10-row jumps).
-void    tk_editor_minimap_to(int64_t h, int64_t win_idx, int64_t frac_micro);
+void    tk_editor_minimap_to(int64_t h, int64_t window_index, int64_t frac_micro);
 // Window-border vertical scrollbar thumb drag, sub-cell precise. After a
 // mouse-down, poll tk_desktop_vscroll_active; if 1, route motion through
 // tk_desktop_vscroll_drag (mouse_y_milli = raw pointer Y / cell height x1000)
@@ -201,8 +201,8 @@ int64_t tk_desktop_dialog_window(int64_t h, int64_t cols, int64_t rows,
 // "path", "dirty"}]} (same buffer contract as _native_dialog); _tab_select /
 // _tab_close act on a window index.
 int64_t tk_desktop_tabs(int64_t h, int64_t out_ptr, int64_t cap);
-int32_t tk_desktop_tab_select(int64_t h, int64_t idx, int64_t cols, int64_t rows);
-void tk_desktop_tab_close(int64_t h, int64_t idx);
+int32_t tk_desktop_tab_select(int64_t h, int64_t index, int64_t cols, int64_t rows);
+void tk_desktop_tab_close(int64_t h, int64_t index);
 // The status bar's parts in bottom-row cell columns, for the host's redraw:
 // {"git": [a, b], "message": [a, b], "targets": [[a, b, active]]}.
 int64_t tk_desktop_status_layout(int64_t h, int64_t out_ptr, int64_t cap);
@@ -216,10 +216,10 @@ void tk_desktop_merge_choose(int64_t h, int64_t conflict_index, int64_t choice, 
 int32_t tk_desktop_merge_finish(int64_t h, int64_t apply, int64_t cols, int64_t rows);
 // macOS-style UI Git history sheet: _history {title, selected, entries: [[sha,
 // author, date, subject, pushed]]} (0 = not up), _history_patch one entry's
-// patch, _history_act op 0 = select idx, 1 = close.
+// patch, _history_act op 0 = select index, 1 = close.
 int64_t tk_desktop_history(int64_t h, int64_t out_ptr, int64_t cap);
-int64_t tk_desktop_history_patch(int64_t h, int64_t idx, int64_t out_ptr, int64_t cap);
-void tk_desktop_history_act(int64_t h, int64_t op, int64_t idx);
+int64_t tk_desktop_history_patch(int64_t h, int64_t index, int64_t out_ptr, int64_t cap);
+void tk_desktop_history_act(int64_t h, int64_t op, int64_t index);
 // macOS-style UI file tree: _tree writes {x, y, w, h (cells), root, selected,
 // focused, entries: [[name, depth, is_dir, expanded, modified, path]]} (0 = not
 // shown natively); _tree_act: op 0 select, 1 toggle, 2 open, 3 menu at (x, y).
@@ -230,7 +230,7 @@ int64_t tk_desktop_tree_stamp(int64_t h, int64_t cols, int64_t rows);
 // editable, bar}} (0 = not up natively); _review_act op 0 tab, 1 pick row,
 // 2 cancel / end, 3 next change, 4 previous change, 5 review file arg.
 int64_t tk_desktop_review(int64_t h, int64_t cols, int64_t rows, int64_t out_ptr, int64_t cap);
-// macOS-style UI tool-pane headers: _panes [{kind, idx, x, y, w, title, focused,
+// macOS-style UI tool-pane headers: _panes [{kind, index, x, y, w, title, focused,
 // state, hint, close, commands: [[label, id]]}] (0 = none native); _pane_act
 // op 0 focus, 1 close, 2 minimize, 3 maximize, 4 run command id (string).
 int64_t tk_desktop_panes(int64_t h, int64_t cols, int64_t rows, int64_t out_ptr, int64_t cap);
@@ -260,7 +260,7 @@ void tk_desktop_test_results_act(int64_t h, int64_t tag, int64_t op, int64_t ind
 // pane); _event hands back [[is_action, key, value]] as the grid's events.
 int64_t tk_desktop_pane_ui(int64_t h, int64_t tag, int64_t out_ptr, int64_t cap);
 void tk_desktop_pane_ui_event(int64_t h, int64_t tag, int64_t ptr, int64_t len);
-void tk_desktop_pane_act(int64_t h, int64_t kind, int64_t idx, int64_t op, int64_t ptr, int64_t len);
+void tk_desktop_pane_act(int64_t h, int64_t kind, int64_t index, int64_t op, int64_t ptr, int64_t len);
 // macOS-style UI debug pane Stack / Locals / Watches tables: {x, y, w, h,
 // output, focused, frames: [[row, name, location, subtle, current]], vars:
 // [[row, kind, name, value, type, depth, expandable, expanded]]} (0 = grid or
@@ -270,7 +270,7 @@ void tk_desktop_pane_act(int64_t h, int64_t kind, int64_t idx, int64_t op, int64
 int64_t tk_desktop_debug_inspect(int64_t h, int64_t panels, int64_t cols, int64_t rows, int64_t out_ptr, int64_t cap);
 void tk_desktop_debug_inspect_act(int64_t h, int64_t op, int64_t row, int64_t ptr, int64_t len);
 void tk_desktop_review_act(int64_t h, int64_t op, int64_t arg);
-void tk_desktop_tree_act(int64_t h, int64_t op, int64_t idx, int64_t x, int64_t y);
+void tk_desktop_tree_act(int64_t h, int64_t op, int64_t index, int64_t x, int64_t y);
 // macOS-style UI find bar: _take_find_request is a one-shot {mode, seed, case,
 // word, regex} when Find / Replace was asked for; tk_desktop_find runs a bar
 // button {op: next|prev|replace|replace_all|mark|unmark, find, replace, …}.
@@ -288,7 +288,7 @@ int32_t tk_desktop_popup_choose(int64_t h, int64_t code);
 int64_t tk_desktop_git(int64_t h, int64_t out_ptr, int64_t cap);
 int64_t tk_desktop_git_panels(int64_t h, int64_t cols, int64_t rows,
                               int64_t out_ptr, int64_t cap);
-void tk_desktop_git_select(int64_t h, int64_t pane, int64_t idx, int64_t cols, int64_t rows);
+void tk_desktop_git_select(int64_t h, int64_t pane, int64_t index, int64_t cols, int64_t rows);
 void tk_desktop_git_cursor(int64_t h, int64_t pane, int64_t row);
 int32_t tk_desktop_git_key(int64_t h, int64_t pane, int64_t key, int64_t mods,
                            int64_t cols, int64_t rows);
@@ -323,7 +323,7 @@ int32_t tk_desktop_attention_unseen(int64_t h);
 // switched to it, which outlines the panes the pings came from.
 void tk_desktop_attention_seen(int64_t h, int64_t flash);
 // The outlines the host draws (macOS / Mac OS 9 looks) on the main window
-// (panels=0) or the floating-panels window: [{kind, idx, x, y, w, h, age}].
+// (panels=0) or the floating-panels window: [{kind, index, x, y, w, h, age}].
 int64_t tk_desktop_attention_flashes(int64_t h, int64_t panels, int64_t cols, int64_t rows,
                                      int64_t out_ptr, int64_t cap);
 

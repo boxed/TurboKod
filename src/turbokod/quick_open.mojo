@@ -214,9 +214,9 @@ struct QuickOpen(Movable):
         # entries fill in as git produces them. Hits ``QUICK_OPEN_FILE_CAP``
         # → child gets SIGTERM, ``truncated`` flips on, list freezes at
         # the cap so the user can still pick from what loaded.
-        var idx = FileIndexer.start(self.root)
-        if idx:
-            self._indexer = idx^
+        var index = FileIndexer.start(self.root)
+        if index:
+            self._indexer = index^
             # Parallel ignored-only pass: individually-gitignored files
             # (``.env``, ``settings_local.py``) are openable too. Ignored
             # *directories* arrive as single ``dir/`` entries the indexer
@@ -495,15 +495,15 @@ struct QuickOpen(Movable):
         self._pending_restore = False
         self._refilter()
 
-    def select(mut self, idx: Int, anchor: Int):
-        """Select row ``idx``; rows ``anchor``..``idx`` are the multi-
-        selection that opens together (``anchor == idx`` for one row)."""
-        if idx < 0 or idx >= len(self.matched):
+    def select(mut self, index: Int, anchor: Int):
+        """Select row ``index``; rows ``anchor``..``index`` are the multi-
+        selection that opens together (``anchor == index`` for one row)."""
+        if index < 0 or index >= len(self.matched):
             return
         self._pending_restore = False
-        self.selected = idx
+        self.selected = index
         self.anchor = anchor if anchor >= 0 and anchor < len(self.matched) \
-            else idx
+            else index
 
     def _collect_selected_paths(mut self):
         """Populate ``selected_paths`` from the multi-select range

@@ -271,8 +271,8 @@ def icon7():
             frac = v - band
             ramp = [BLACK, BLUE, LBLUE, CYAN, LCYAN, WHITE, WHITE, WHITE, WHITE]
             a, b = ramp[min(band, 8)], ramp[min(band + 1, 8)]
-            idx = min(4, int(frac * 5))
-            g.cells[r][c] = (shades[idx], b, a)
+            index = min(4, int(frac * 5))
+            g.cells[r][c] = (shades[index], b, a)
     letters = [glyph_bitmap("T"), glyph_bitmap("K")]
     rows = [y for y in range(16) if any(any(b[y]) for b in letters)]
     y0, y1 = rows[0], rows[-1]

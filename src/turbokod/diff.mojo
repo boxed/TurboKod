@@ -435,28 +435,28 @@ def diff_row_partner(rows: List[DiffRow]) -> List[Int]:
         if rows[row_index].kind == DIFF_ROW_CONTEXT:
             row_index += 1
             continue
-        var rem_idx = List[Int]()
-        var add_idx = List[Int]()
+        var removed_indexes = List[Int]()
+        var added_indexes = List[Int]()
         var current_row_index = row_index
         while current_row_index < n and rows[current_row_index].kind != DIFF_ROW_CONTEXT:
             if rows[current_row_index].kind == DIFF_ROW_REMOVED:
-                rem_idx.append(current_row_index)
+                removed_indexes.append(current_row_index)
             else:
-                add_idx.append(current_row_index)
+                added_indexes.append(current_row_index)
             current_row_index += 1
         # Default to similarity-based matching so an inserted comment above a
         # modified line doesn't pair the code with the comment. A run too big
         # for the O(n²) search is aligned on its indent-stripped lines first.
-        if len(rem_idx) * len(add_idx) > _EMPHASIS_MATCH_BUDGET:
-            _pair_by_alignment(rows, rem_idx, add_idx, partner)
+        if len(removed_indexes) * len(added_indexes) > _EMPHASIS_MATCH_BUDGET:
+            _pair_by_alignment(rows, removed_indexes, added_indexes, partner)
         else:
-            _pair_by_similarity(rows, rem_idx, add_idx, partner)
+            _pair_by_similarity(rows, removed_indexes, added_indexes, partner)
         row_index = current_row_index
     return partner^
 
 
 def _pair_by_alignment(
-    rows: List[DiffRow], rem_idx: List[Int], add_idx: List[Int],
+    rows: List[DiffRow], removed_indexes: List[Int], added_indexes: List[Int],
     mut partner: List[Int],
 ):
     """Pair a change run too big for ``_pair_by_similarity``: a line diff of
@@ -465,11 +465,11 @@ def _pair_by_alignment(
     between those anchors small enough is paired by similarity. The rest stays
     unmatched — never paired by position, which put every removed line above
     an unrelated added one and zigzagged the whole block."""
-    var rem_text = List[String](capacity=len(rem_idx))
-    for ref found_index in rem_idx:
+    var rem_text = List[String](capacity=len(removed_indexes))
+    for ref found_index in removed_indexes:
         rem_text.append(_lstrip_ws(rows[found_index].text))
-    var add_text = List[String](capacity=len(add_idx))
-    for ref found_index in add_idx:
+    var add_text = List[String](capacity=len(added_indexes))
+    for ref found_index in added_indexes:
         add_text.append(_lstrip_ws(rows[found_index].text))
     var ops = diff_lines(rem_text, add_text)
     var r0 = 0
@@ -488,12 +488,12 @@ def _pair_by_alignment(
         if (r - r0) > 0 and (a - a0) > 0 \
                 and (r - r0) * (a - a0) <= _EMPHASIS_MATCH_BUDGET:
             _pair_by_similarity(
-                rows, rem_idx[r0:r], add_idx[a0:a], partner,
+                rows, removed_indexes[r0:r], added_indexes[a0:a], partner,
             )
         if at_end:
             break
-        partner[rem_idx[r]] = add_idx[a]
-        partner[add_idx[a]] = rem_idx[r]
+        partner[removed_indexes[r]] = added_indexes[a]
+        partner[added_indexes[a]] = removed_indexes[r]
         r += 1
         a += 1
         r0 = r
@@ -501,33 +501,33 @@ def _pair_by_alignment(
 
 
 def _pair_by_similarity(
-    rows: List[DiffRow], rem_idx: Span[Int, _], add_idx: Span[Int, _],
+    rows: List[DiffRow], removed_indexes: Span[Int, _], added_indexes: Span[Int, _],
     mut partner: List[Int],
 ):
-    """Greedily pair each removed row in ``rem_idx`` with the most similar
-    added row in ``add_idx``, best pair first, down to
+    """Greedily pair each removed row in ``removed_indexes`` with the most similar
+    added row in ``added_indexes``, best pair first, down to
     ``_PARTNER_MIN_SIMILARITY``."""
-    var n_pairs = len(rem_idx) if len(rem_idx) < len(add_idx) else len(add_idx)
+    var n_pairs = len(removed_indexes) if len(removed_indexes) < len(added_indexes) else len(added_indexes)
     var used_add = List[Bool]()
-    for _ in range(len(add_idx)):
+    for _ in range(len(added_indexes)):
         used_add.append(False)
     var used_rem = List[Bool]()
-    for _ in range(len(rem_idx)):
+    for _ in range(len(removed_indexes)):
         used_rem.append(False)
     # Score every pair once; the greedy picks below only read the
     # table (each score is a character-level diff of two lines).
-    var n_add = len(add_idx)
-    var sims = List[Float64](capacity=len(rem_idx) * n_add)
-    for ri in range(len(rem_idx)):
+    var n_add = len(added_indexes)
+    var sims = List[Float64](capacity=len(removed_indexes) * n_add)
+    for ri in range(len(removed_indexes)):
         for ai in range(n_add):
             sims.append(_line_similarity(
-                rows[rem_idx[ri]].text, rows[add_idx[ai]].text
+                rows[removed_indexes[ri]].text, rows[added_indexes[ai]].text
             ))
     for _ in range(n_pairs):
         var best = -1.0
         var best_r = -1
         var best_a = -1
-        for ri in range(len(rem_idx)):
+        for ri in range(len(removed_indexes)):
             if used_rem[ri]:
                 continue
             for ai in range(n_add):
@@ -547,8 +547,8 @@ def _pair_by_similarity(
             break
         used_rem[best_r] = True
         used_add[best_a] = True
-        partner[rem_idx[best_r]] = add_idx[best_a]
-        partner[add_idx[best_a]] = rem_idx[best_r]
+        partner[removed_indexes[best_r]] = added_indexes[best_a]
+        partner[added_indexes[best_a]] = removed_indexes[best_r]
 
 
 def diff_row_emphasis(rows: List[DiffRow]) -> List[List[Tuple[Int, Int]]]:

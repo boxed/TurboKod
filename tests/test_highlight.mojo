@@ -60,9 +60,9 @@ def test_grammar_install_command_targets_user_config() raises:
     the runner is a shell pipeline; the alternative is end-to-end with
     a fake server, which adds infrastructure with no payoff."""
     var specs = built_in_downloadable_grammars()
-    var idx = catalog_by_language(specs, String("elm"))
-    assert_true(idx >= 0)
-    var url = specs[idx].url
+    var index = catalog_by_language(specs, String("elm"))
+    assert_true(index >= 0)
+    var url = specs[index].url
     var cmd = grammar_install_command(String("elm"), url)
     var dir = _test_home() + String("/.config/turbokod/languages/elm")
     var dest = dir + String("/elm.tmLanguage.json")
@@ -82,12 +82,12 @@ def test_django_grammar_is_in_downloadable_catalog() raises:
     Django-less project's ``.html`` files don't get hijacked. Users opt
     in per-project via ``.turbokod/grammars.json``."""
     var specs = built_in_downloadable_grammars()
-    var idx = catalog_by_language(
+    var index = catalog_by_language(
         specs, String("django-html"),
     )
-    assert_true(idx >= 0)
-    assert_equal(specs[idx].language_id, String("django-html"))
-    assert_equal(len(specs[idx].file_types), 0)
+    assert_true(index >= 0)
+    assert_equal(specs[index].language_id, String("django-html"))
+    assert_equal(len(specs[index].file_types), 0)
     # No ext should resolve to this grammar via the auto-binding lookup.
     assert_equal(
         catalog_by_extension(specs, String("html")),
@@ -339,17 +339,17 @@ def test_language_catalog_carries_comment_tokens() raises:
     populates ``LanguageSpec.comment_token``. This is what drives the
     Cmd+/ binding so the right marker is used per file type."""
     var specs = built_in_servers()
-    var py_idx = catalog_by_language(specs, String("python"))
-    assert_true(py_idx >= 0)
-    assert_equal(specs[py_idx].comment_token, String("#"))
-    var rs_idx = catalog_by_language(specs, String("rust"))
-    assert_true(rs_idx >= 0)
-    assert_equal(specs[rs_idx].comment_token, String("//"))
+    var py_index = catalog_by_language(specs, String("python"))
+    assert_true(py_index >= 0)
+    assert_equal(specs[py_index].comment_token, String("#"))
+    var rs_index = catalog_by_language(specs, String("rust"))
+    assert_true(rs_index >= 0)
+    assert_equal(specs[rs_index].comment_token, String("//"))
     # SQL has no language server in Helix, so it isn't in the catalog;
     # Lua is the ``--`` example.
-    var lua_idx = catalog_by_language(specs, String("lua"))
-    assert_true(lua_idx >= 0)
-    assert_equal(specs[lua_idx].comment_token, String("--"))
+    var lua_index = catalog_by_language(specs, String("lua"))
+    assert_true(lua_index >= 0)
+    assert_equal(specs[lua_index].comment_token, String("--"))
 
 
 def test_language_editor_save_emits_override() raises:
@@ -1706,19 +1706,19 @@ def test_language_registry_loads_from_bundled_json() raises:
     assert_true(len(specs) > 50)
 
     # Elm regression: pre-import the registry didn't contain Elm at all.
-    var elm_idx = catalog_by_language(specs, String("elm"))
-    assert_true(elm_idx >= 0)
-    assert_true(len(specs[elm_idx].candidates) > 0)
+    var elm_index = catalog_by_language(specs, String("elm"))
+    assert_true(elm_index >= 0)
+    assert_true(len(specs[elm_index].candidates) > 0)
     assert_equal(
-        specs[elm_idx].candidates[0].argv[0],
+        specs[elm_index].candidates[0].argv[0],
         String("elm-language-server"),
     )
 
     # Extension routing for one of the curated entries with an install hint.
-    var py_idx = catalog_by_extension(specs, String("py"))
-    assert_true(py_idx >= 0)
-    assert_equal(specs[py_idx].language_id, String("python"))
-    assert_true(len(specs[py_idx].install_hint.as_bytes()) > 0)
+    var py_index = catalog_by_extension(specs, String("py"))
+    assert_true(py_index >= 0)
+    assert_equal(specs[py_index].language_id, String("python"))
+    assert_true(len(specs[py_index].install_hint.as_bytes()) > 0)
 
 
 def test_python_venv_dir_finds_dotvenv() raises:
@@ -1769,20 +1769,20 @@ def test_python_debugger_spec_for_venv_prepends_venv_python() raises:
     PATH-resolved candidates as a fallback. Non-Python specs and
     empty venv dirs pass through untouched."""
     var specs = built_in_debuggers()
-    var py_idx = catalog_by_language(specs, String("python"))
-    assert_true(py_idx >= 0)
-    var py_spec = specs[py_idx].copy()
+    var py_index = catalog_by_language(specs, String("python"))
+    assert_true(py_index >= 0)
+    var py_spec = specs[py_index].copy()
     var orig_count = len(py_spec.candidates)
     # Empty venv → identity.
     var same = python_debugger_spec_for_venv(py_spec, String(""))
     assert_equal(len(same.candidates), orig_count)
     # Non-Python → identity even with a real-looking venv path.
-    var go_idx = catalog_by_language(specs, String("go"))
-    assert_true(go_idx >= 0)
+    var go_index = catalog_by_language(specs, String("go"))
+    assert_true(go_index >= 0)
     var go_same = python_debugger_spec_for_venv(
-        specs[go_idx], String("/tmp/whatever"),
+        specs[go_index], String("/tmp/whatever"),
     )
-    assert_equal(len(go_same.candidates), len(specs[go_idx].candidates))
+    assert_equal(len(go_same.candidates), len(specs[go_index].candidates))
     # Build a real venv layout and confirm a venv-resolved candidate
     # gets prepended.
     var root = _temp_path(String("_pyvenv_spec"))

@@ -79,15 +79,15 @@ def test_help_hotkeys_opens_readonly_reference() raises:
     var before = len(d.windows.windows)
     _ = d.dispatch_action(HELP_HOTKEYS, screen)
     assert_equal(len(d.windows.windows), before + 1)
-    var idx = len(d.windows.windows) - 1
-    assert_equal(d.windows.windows[idx].title, String("Keyboard Shortcuts"))
-    assert_true(d.windows.windows[idx].editor.read_only)
-    assert_true(not d.windows.windows[idx].editor.line_numbers)
+    var index = len(d.windows.windows) - 1
+    assert_equal(d.windows.windows[index].title, String("Keyboard Shortcuts"))
+    assert_true(d.windows.windows[index].editor.read_only)
+    assert_true(not d.windows.windows[index].editor.line_numbers)
     # Body joins to one string; check both a registry-backed binding and
     # an editor-only chord that no menu surfaces.
     var body = String("")
-    for r in range(d.windows.windows[idx].editor.buffer.line_count()):
-        body = body + d.windows.windows[idx].editor.buffer.line(r) + String("\n")
+    for r in range(d.windows.windows[index].editor.buffer.line_count()):
+        body = body + d.windows.windows[index].editor.buffer.line(r) + String("\n")
     assert_true(String("Grow selection") in body)
     assert_true(String("Cmd+Up") in body)
     assert_true(String("Save") in body)
@@ -538,21 +538,21 @@ def test_alt_letter_opens_menu_by_mnemonic() raises:
     d.menu_bar.add(Menu(String("Edit"), edit_items^))
     # Alt+F opens File.
     _ = d.handle_event(Event.key_event(UInt32(ord("f")), MOD_ALT), _SCREEN)
-    var file_idx = -1
-    var edit_idx = -1
+    var file_index = -1
+    var edit_index = -1
     for menu_index in range(len(d.menu_bar.menus)):
         if d.menu_bar.menus[menu_index].label == String("File"):
-            file_idx = menu_index
+            file_index = menu_index
         elif d.menu_bar.menus[menu_index].label == String("Edit"):
-            edit_idx = menu_index
-    assert_equal(d.menu_bar.open_idx, file_idx)
+            edit_index = menu_index
+    assert_equal(d.menu_bar.open_index, file_index)
     # Alt+E switches to Edit.
     _ = d.handle_event(Event.key_event(UInt32(ord("e")), MOD_ALT), _SCREEN)
-    assert_equal(d.menu_bar.open_idx, edit_idx)
+    assert_equal(d.menu_bar.open_index, edit_index)
     # Uppercase works too.
     d.menu_bar.close()
     _ = d.handle_event(Event.key_event(UInt32(ord("F")), MOD_ALT), _SCREEN)
-    assert_equal(d.menu_bar.open_idx, file_idx)
+    assert_equal(d.menu_bar.open_index, file_index)
     # No matching letter → no-op (menu stays closed).
     d.menu_bar.close()
     _ = d.handle_event(Event.key_event(UInt32(ord("z")), MOD_ALT), _SCREEN)
@@ -979,16 +979,16 @@ def test_discard_line_round_trip_against_real_git() raises:
             s = offset + 1
     if s < len(b):
         lines.append(String(StringSpan(unsafe_from_utf8=b[s:len(b)])))
-    var target_idx = -1
+    var target_index = -1
     for line_index in range(len(lines)):
         if lines[line_index] == String("+NEW2"):
-            target_idx = line_index
+            target_index = line_index
             break
-    assert_true(target_idx > 0)
+    assert_true(target_index > 0)
     # reverse=True builds a patch whose post-image matches the worktree
     # (other ``+`` demoted to context); reverse-applying it to the
     # working tree drops only ``NEW2``.
-    var patch = build_minimal_patch(per_file[0].diff, target_idx, True)
+    var patch = build_minimal_patch(per_file[0].diff, target_index, True)
     assert_true(len(patch.as_bytes()) > 0)
     assert_true(String("+NEW2") in patch)
     assert_true(apply_patch_to_worktree(dir, patch, True))
@@ -1358,18 +1358,18 @@ def _tab_items(n: Int) -> List[TabBarItem]:
     return items^
 
 
-def _tab_hit(bar: TabBar, rect: Rect, idx: Int) -> Bool:
-    """Whether some cell of the strip hits window ``idx``."""
+def _tab_hit(bar: TabBar, rect: Rect, index: Int) -> Bool:
+    """Whether some cell of the strip hits window ``index``."""
     for x in range(rect.a.x, rect.b.x):
-        if bar.hit_test(Point(x, rect.a.y), rect) == idx:
+        if bar.hit_test(Point(x, rect.a.y), rect) == index:
             return True
     return False
 
 
-def _tab_cells(bar: TabBar, rect: Rect, idx: Int) -> Int:
+def _tab_cells(bar: TabBar, rect: Rect, index: Int) -> Int:
     var n = 0
     for x in range(rect.a.x, rect.b.x):
-        if bar.hit_test(Point(x, rect.a.y), rect) == idx:
+        if bar.hit_test(Point(x, rect.a.y), rect) == index:
             n += 1
     return n
 

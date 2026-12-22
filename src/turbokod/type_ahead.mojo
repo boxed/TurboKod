@@ -167,9 +167,9 @@ def type_ahead_pick(
     visible row labels gets type-to-jump in one call.
     """
     var prefix = type_ahead.append(ch)
-    var idx = _find_prefix_in(options, prefix)
-    if idx >= 0:
-        return idx
+    var index = _find_prefix_in(options, prefix)
+    if index >= 0:
+        return index
     if len(type_ahead.buf.as_bytes()) > 1:
         var solo = type_ahead.solo_fallback(ch)
         return _find_prefix_in(options, solo)

@@ -363,7 +363,7 @@ def test_reopening_starts_over() raises:
     assert_equal(len(mv.states), 2)
     assert_equal(mv.current, 0)
     assert_equal(mv.scroll, 0)
-    assert_equal(mv.target_idx, 3)
+    assert_equal(mv.target_index, 3)
     assert_equal(mv.file_path, "g.txt")
     _type(mv, "e")
     _type(mv, "!")

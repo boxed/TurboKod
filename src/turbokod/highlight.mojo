@@ -376,7 +376,7 @@ struct GrammarStore(Movable):
         self.paths = List[String]()
         self.grammars = List[Grammar]()
 
-    def lookup_idx(self, key: String, path: String) -> Int:
+    def lookup_index(self, key: String, path: String) -> Int:
         """Index of the cached grammar for ``key``, or -1.
 
         ``key`` is whatever the caller wants to key on — typically the
@@ -399,9 +399,9 @@ struct GrammarStore(Movable):
         case, so the caller can fall back to the generic tokenizer and a
         later call can retry.
         """
-        var idx = self.lookup_idx(key, path)
-        if idx >= 0:
-            return idx
+        var index = self.lookup_index(key, path)
+        if index >= 0:
+            return index
         var g = load_grammar_from_file(path)
         self.keys.append(key)
         self.paths.append(path)
@@ -503,9 +503,9 @@ struct GrammarRegistry(Movable):
         """How many grammars are loaded."""
         return len(grammar_store_at(self._store)[].keys)
 
-    def lookup_idx(self, key: String, path: String) -> Int:
+    def lookup_index(self, key: String, path: String) -> Int:
         """Index of the cached grammar for ``(key, path)``, or -1."""
-        return grammar_store_at(self._store)[].lookup_idx(key, path)
+        return grammar_store_at(self._store)[].lookup_index(key, path)
 
     def ensure(mut self, key: String, path: String) raises -> Int:
         """Index of the compiled grammar for ``(key, path)``, loading it
@@ -911,9 +911,9 @@ def _grammar_pass(
     # when an override fires, the bare extension otherwise — keeping
     # them distinct prevents an override-bound editor from sharing a
     # grammar with one that wasn't.
-    var grammar_idx: Int
+    var grammar_index: Int
     try:
-        grammar_idx = registry.ensure(cache_key, path)
+        grammar_index = registry.ensure(cache_key, path)
     except:
         return _fallback_with_overlays(ext, cache_key, lines, registry)
 
@@ -986,7 +986,7 @@ def _grammar_pass(
         if not (cache.spec_lo >= 0 and cache.spec_lo <= view_top
                 and view_bottom <= cache.spec_hi):
             _speculate(
-                grammar_store_at(registry._store)[].grammars[grammar_idx],
+                grammar_store_at(registry._store)[].grammars[grammar_index],
                 cache, lines, view_top, min(need_row, n_lines - 1),
             )
         need = 0
@@ -1013,7 +1013,7 @@ def _grammar_pass(
         if start == 0 and len(cache.highlights) == 0:
             hint = _size_hint(lines) + 64
         var new_hls = tokenize_lines_from(
-            grammar_store_at(registry._store)[].grammars[grammar_idx], lines,
+            grammar_store_at(registry._store)[].grammars[grammar_index], lines,
             start, start_stack, cache.post_stack_ids, cache.stacks, new_post,
             stable_row, rejoined, need, deadline_ms, hint,
         )
@@ -2658,9 +2658,9 @@ def _ext_for_language(lang: String) -> String:
     # ``# language=elm`` resolve to ``"elm"`` once the registered Elm
     # grammar is installed under ``~/.config/turbokod/languages/``.
     var specs = built_in_downloadable_grammars()
-    var idx = catalog_by_language(specs, lang)
-    if idx >= 0 and len(specs[idx].file_types) > 0:
-        return specs[idx].file_types[0]
+    var index = catalog_by_language(specs, lang)
+    if index >= 0 and len(specs[index].file_types) > 0:
+        return specs[index].file_types[0]
     return String("")
 
 
@@ -2711,15 +2711,15 @@ def _inject_grammar(
     var cache_key = resolved.cache_key
     if len(path.as_bytes()) == 0:
         return
-    var grammar_idx: Int
+    var grammar_index: Int
     try:
-        grammar_idx = registry.ensure(cache_key, path)
+        grammar_index = registry.ensure(cache_key, path)
     except:
         return
 
     var sub_lines = _slice_body_lines(lines, body)
     var sub_hls = tokenize_with_grammar(
-        grammar_store_at(registry._store)[].grammars[grammar_idx], sub_lines,
+        grammar_store_at(registry._store)[].grammars[grammar_index], sub_lines,
     )
 
     _drop_highlights_in_body(hls, body)

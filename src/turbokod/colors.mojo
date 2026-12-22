@@ -388,8 +388,8 @@ def _rgb_to_256(r: Int, g: Int, b: Int) -> UInt8:
         if r > 248:
             return UInt8(231)
         return UInt8(232 + ((r - 8) * 24) // 247)
-    var idx = 16 + 36 * _sgr_channel(r) + 6 * _sgr_channel(g) + _sgr_channel(b)
-    return UInt8(idx)
+    var index = 16 + 36 * _sgr_channel(r) + 6 * _sgr_channel(g) + _sgr_channel(b)
+    return UInt8(index)
 
 
 def _apply_sgr(cur: Attr, base: Attr, params: List[Int]) -> Attr:

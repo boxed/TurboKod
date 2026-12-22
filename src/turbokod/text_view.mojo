@@ -50,7 +50,7 @@ struct VisualLine(ImplicitlyCopyable, Movable):
     """One painted row of a soft-wrapped text view.
 
     ``byte_start`` / ``byte_end`` are the half-open range inside
-    ``lines[line_idx]`` to slice for this row. ``cell_start`` /
+    ``lines[line_index]`` to slice for this row. ``cell_start`` /
     ``cell_count`` are the cell offsets the segment occupies on
     screen (after the optional ``indent_cells`` lead-in for
     continuation rows).
@@ -61,7 +61,7 @@ struct VisualLine(ImplicitlyCopyable, Movable):
     the line's leading whitespace plus one indent step (so wrapped
     code stays visually aligned under its parent's indent).
     """
-    var line_idx: Int      # index into the source ``List[String]``
+    var line_index: Int      # index into the source ``List[String]``
     var byte_start: Int    # inclusive byte offset within the line
     var byte_end: Int      # exclusive
     var cell_start: Int    # cell offset of this segment
@@ -138,7 +138,7 @@ def _slice_runs(runs: List[ColorRun], lo: Int, hi: Int) -> List[ColorRun]:
 
 def _wrap_one_line_into(
     mut out: List[VisualLine],
-    line_idx: Int,
+    line_index: Int,
     line: String,
     seg_lo: Int,
     seg_hi: Int,
@@ -170,7 +170,7 @@ def _wrap_one_line_into(
         hi = len(bytes)
     var cell_offset = cell_offset_base
     if hi <= lo:
-        out.append(VisualLine(line_idx, lo, lo, cell_offset, 0, first_indent))
+        out.append(VisualLine(line_index, lo, lo, cell_offset, 0, first_indent))
         return cell_offset
     # Quoted-string spans so the word-aware break never splits a literal
     # (``'foo'`` stays whole instead of breaking into ``'`` + ``foo'``).
@@ -238,7 +238,7 @@ def _wrap_one_line_into(
         else:
             seg_cells = cells_between(line, c, e)
         out.append(VisualLine(
-            line_idx, c, e, cell_offset, seg_cells, indent_cells,
+            line_index, c, e, cell_offset, seg_cells, indent_cells,
         ))
         cell_offset += seg_cells
         c = e
@@ -282,29 +282,29 @@ def wrap_lines(
     var out = List[VisualLine]()
     if content_w < 1:
         return out^
-    var line_idx = start_line
-    if line_idx < 0:
-        line_idx = 0
+    var line_index = start_line
+    if line_index < 0:
+        line_index = 0
     var n_lines = len(lines)
     if end_line >= 0 and end_line < n_lines:
         n_lines = end_line
-    while line_idx < n_lines:
+    while line_index < n_lines:
         if max_rows >= 0 and len(out) >= max_rows:
             break
-        var line = lines[line_idx]
+        var line = lines[line_index]
         var line_n = len(line.as_bytes())
         if line_n == 0:
-            out.append(VisualLine(line_idx, 0, 0, 0, 0, 0))
-            line_idx += 1
+            out.append(VisualLine(line_index, 0, 0, 0, 0, 0))
+            line_index += 1
             continue
         var cont_indent = 0
         if indent_size > 0:
             cont_indent = _hanging_indent(line, indent_size, content_w)
         _ = _wrap_one_line_into(
-            out, line_idx, line, 0, line_n, content_w,
+            out, line_index, line, 0, line_n, content_w,
             0, cont_indent, 0, word_aware, max_rows,
         )
-        line_idx += 1
+        line_index += 1
     return out^
 
 
@@ -392,21 +392,21 @@ def smart_wrap_lines(
     var out = List[VisualLine]()
     if content_w < 1:
         return out^
-    var line_idx = start_line
-    if line_idx < 0:
-        line_idx = 0
+    var line_index = start_line
+    if line_index < 0:
+        line_index = 0
     var n_lines = len(lines)
     if end_line >= 0 and end_line < n_lines:
         n_lines = end_line
-    while line_idx < n_lines:
+    while line_index < n_lines:
         if max_rows >= 0 and len(out) >= max_rows:
             break
-        var line = lines[line_idx]
+        var line = lines[line_index]
         var bytes = line.as_bytes()
         var line_n = len(bytes)
         if line_n == 0:
-            out.append(VisualLine(line_idx, 0, 0, 0, 0, 0))
-            line_idx += 1
+            out.append(VisualLine(line_index, 0, 0, 0, 0, 0))
+            line_index += 1
             continue
         # Display width in cells: emoji and East-Asian wide text count
         # two, everything else one (``char_width``).
@@ -416,27 +416,27 @@ def smart_wrap_lines(
         # without scanning. When the trigger is on (>= 0) we must scan even a
         # fitting line to count its commas.
         if not overflow and comma_threshold < 0:
-            out.append(VisualLine(line_idx, 0, line_n, 0, cols, 0))
-            line_idx += 1
+            out.append(VisualLine(line_index, 0, line_n, 0, cols, 0))
+            line_index += 1
             continue
         var groups = _scan_html_groups(line) if html_attr \
             else _scan_groups(line, line_comment)
         if groups.in_str:
             # Still inside a string at end-of-line: no structure to trust.
             _emit_whole_line(
-                out, line_idx, line, cols, overflow,
+                out, line_index, line, cols, overflow,
                 _hanging_indent(line, indent_size, content_w), content_w,
                 max_rows,
             )
-            line_idx += 1
+            line_index += 1
             continue
         var shape = _SmartShape(
             content_w, indent_size, leading_indent_bytes(line),
             comma_threshold, max_rows,
         )
         _finish_groups(groups, line, comma_threshold)
-        _ = _smart_span(out, line_idx, line, groups, shape, 0, line_n, -1, 0, 0)
-        line_idx += 1
+        _ = _smart_span(out, line_index, line, groups, shape, 0, line_n, -1, 0, 0)
+        line_index += 1
     return out^
 
 
@@ -754,7 +754,7 @@ struct _SmartShape(ImplicitlyCopyable, Movable):
 
 
 def _smart_span(
-    mut out: List[VisualLine], line_idx: Int, line: String, g: _Groups,
+    mut out: List[VisualLine], line_index: Int, line: String, g: _Groups,
     shape: _SmartShape, lo: Int, hi: Int, parent: Int, level: Int,
     cell_offset: Int,
 ) -> Int:
@@ -780,13 +780,13 @@ def _smart_span(
             pick = group_index
             break
     if pick < 0:
-        return _smart_leaf(out, line_idx, line, shape, lo, hi, ind, level, fits,
+        return _smart_leaf(out, line_index, line, shape, lo, hi, ind, level, fits,
                            cell_offset)
     var close = g.close[pick]
     var end = close if close >= 0 else hi
     var first = g.first[pick]
     var head_fits = ind + cells_between(line, lo, first) <= shape.content_w
-    var off = _smart_leaf(out, line_idx, line, shape, lo, first, ind, level,
+    var off = _smart_leaf(out, line_index, line, shape, lo, first, ind, level,
                           head_fits, cell_offset)
     var starts = List[Int]()
     starts.append(first)
@@ -795,16 +795,16 @@ def _smart_span(
             starts.append(s)
     for z in range(len(starts)):
         var item_end = starts[z + 1] if z + 1 < len(starts) else end
-        off = _smart_span(out, line_idx, line, g, shape, starts[z], item_end,
+        off = _smart_span(out, line_index, line, g, shape, starts[z], item_end,
                           pick, level + 1, off)
     if close >= 0:
-        off = _smart_span(out, line_idx, line, g, shape, close, hi, parent, level,
+        off = _smart_span(out, line_index, line, g, shape, close, hi, parent, level,
                           off)
     return off
 
 
 def _smart_leaf(
-    mut out: List[VisualLine], line_idx: Int, line: String, shape: _SmartShape,
+    mut out: List[VisualLine], line_index: Int, line: String, shape: _SmartShape,
     lo: Int, hi: Int, ind: Int, level: Int, fits: Bool, cell_offset: Int,
 ) -> Int:
     """``[lo, hi)`` as one row at ``ind`` when it ``fits`` (trailing
@@ -814,10 +814,10 @@ def _smart_leaf(
         return cell_offset
     if fits:
         var cells = cells_between(line, lo, hi)
-        out.append(VisualLine(line_idx, lo, hi, cell_offset, cells, ind))
+        out.append(VisualLine(line_index, lo, hi, cell_offset, cells, ind))
         return cell_offset + cells
     return _wrap_one_line_into(
-        out, line_idx, line, lo, hi, shape.content_w, ind,
+        out, line_index, line, lo, hi, shape.content_w, ind,
         shape.indent(level + 1), cell_offset, True, shape.max_rows,
     )
 
@@ -832,7 +832,7 @@ def _trim_end(line: String, lo: Int, hi: Int) -> Int:
 
 
 def _emit_whole_line(
-    mut out: List[VisualLine], line_idx: Int, line: String, cols: Int,
+    mut out: List[VisualLine], line_index: Int, line: String, cols: Int,
     overflow: Bool, indent: Int, content_w: Int, max_rows: Int,
 ):
     """A line with nothing to break at: word-wrapped (continuations at
@@ -840,11 +840,11 @@ def _emit_whole_line(
     var line_n = len(line.as_bytes())
     if overflow:
         _ = _wrap_one_line_into(
-            out, line_idx, line, 0, line_n, content_w, 0, indent, 0, True,
+            out, line_index, line, 0, line_n, content_w, 0, indent, 0, True,
             max_rows,
         )
     else:
-        out.append(VisualLine(line_idx, 0, line_n, 0, cols, 0))
+        out.append(VisualLine(line_index, 0, line_n, 0, cols, 0))
 
 
 @fieldwise_init
@@ -933,10 +933,10 @@ def paint_text_segments(
 ):
     """Paint the text content of every visible visual row.
 
-    For row ``visible_row``, slices ``lines[layout[first+visible_row].line_idx]`` from
+    For row ``visible_row``, slices ``lines[layout[first+visible_row].line_index]`` from
     ``byte_start`` to ``byte_end`` and ``put_text``s it at
     ``view.a.x + layout[visible_row].indent_cells`` on row ``view.a.y + visible_row``.
-    The row's base ``Attr`` comes from ``line_attrs[line_idx]`` if that
+    The row's base ``Attr`` comes from ``line_attrs[line_index]`` if that
     index is in range, else ``default_attr``. ``view.b.x`` clips
     text that extends past the right margin.
 
@@ -949,16 +949,16 @@ def paint_text_segments(
         return
     var painter = Painter(view)
     for visible_row in range(visible):
-        var vidx = first + visible_row
-        if vidx < 0 or vidx >= len(layout):
+        var visual_index = first + visible_row
+        if visual_index < 0 or visual_index >= len(layout):
             continue
-        var vrow = layout[vidx]
-        if vrow.line_idx < 0 or vrow.line_idx >= len(lines):
+        var vrow = layout[visual_index]
+        if vrow.line_index < 0 or vrow.line_index >= len(lines):
             continue
         var attr = default_attr
-        if vrow.line_idx < len(line_attrs):
-            attr = line_attrs[vrow.line_idx]
-        var line = lines[vrow.line_idx]
+        if vrow.line_index < len(line_attrs):
+            attr = line_attrs[vrow.line_index]
+        var line = lines[vrow.line_index]
         var bytes = line.as_bytes()
         var n = len(bytes)
         var lo = vrow.byte_start
@@ -974,8 +974,8 @@ def paint_text_segments(
             seg, attr,
         )
         # Overlay SGR color runs falling on this row, on top of the base.
-        if vrow.line_idx < len(line_runs) and lo < hi:
-            ref lr = line_runs[vrow.line_idx]
+        if vrow.line_index < len(line_runs) and lo < hi:
+            ref lr = line_runs[vrow.line_index]
             for ri in range(len(lr)):
                 var rs = lr[ri].start
                 var rce = lr[ri].end
@@ -1031,26 +1031,26 @@ def paint_selection_overlay(
     var s_line = r[0]; var s_byte = r[1]
     var e_line = r[2]; var e_byte = r[3]
     for visible_row in range(visible):
-        var vidx = first + visible_row
-        if vidx < 0 or vidx >= len(layout):
+        var visual_index = first + visible_row
+        if visual_index < 0 or visual_index >= len(layout):
             continue
-        var vrow = layout[vidx]
-        if vrow.line_idx < s_line or vrow.line_idx > e_line:
+        var vrow = layout[visual_index]
+        if vrow.line_index < s_line or vrow.line_index > e_line:
             continue
-        if vrow.line_idx < 0 or vrow.line_idx >= len(lines):
+        if vrow.line_index < 0 or vrow.line_index >= len(lines):
             continue
-        var line = lines[vrow.line_idx]
+        var line = lines[vrow.line_index]
         var line_n = len(line.as_bytes())
         var lo_byte = vrow.byte_start
         var hi_byte = vrow.byte_end
-        if vrow.line_idx == s_line and s_byte > lo_byte:
+        if vrow.line_index == s_line and s_byte > lo_byte:
             lo_byte = s_byte
-        if vrow.line_idx == e_line and e_byte < hi_byte:
+        if vrow.line_index == e_line and e_byte < hi_byte:
             hi_byte = e_byte
         # Last visual segment of this buffer row in the painted
         # layout? Only the trailing segment gets the past-EOL marker.
-        var is_last_seg = (vidx + 1 >= len(layout)) or (
-            layout[vidx + 1].line_idx != vrow.line_idx
+        var is_last_seg = (visual_index + 1 >= len(layout)) or (
+            layout[visual_index + 1].line_index != vrow.line_index
         )
         var line_y = view.a.y + visible_row
         if hi_byte > lo_byte:
@@ -1063,7 +1063,7 @@ def paint_selection_overlay(
             for x in range(x0, x1):
                 painter.set_attr(canvas, x, line_y, sel_attr)
         if extend_past_eol and is_last_seg \
-                and vrow.line_idx < e_line:
+                and vrow.line_index < e_line:
             # The selection continues onto a later line — show the
             # trailing newline as a one-cell marker. ``set`` rather
             # than ``set_attr`` because the byte was past EOL and
@@ -1282,15 +1282,15 @@ struct TextLog(Copyable, Movable):
         logical line — never the full backlog. ``runs`` are segment-relative
         color spans; they're rebased onto the existing clean length so they
         line up with the glued-on text."""
-        var idx = len(self.lines) - 1
-        var base_len = len(self.lines[idx].as_bytes())
+        var index = len(self.lines) - 1
+        var base_len = len(self.lines[index].as_bytes())
         for r in runs:
-            self.line_runs[idx].append(
+            self.line_runs[index].append(
                 ColorRun(r.start + base_len, r.end + base_len, r.attr)
             )
-        # Appended in place: ``lines[idx] + seg`` copied the whole line
+        # Appended in place: ``lines[index] + seg`` copied the whole line
         # per chunk, quadratic in a long streamed line (pytest's dots).
-        append_in_place(self.lines[idx], seg)
+        append_in_place(self.lines[index], seg)
         if self._layout_w >= 0:
             # Re-wrap from the line's last visual row on: the log wraps
             # hard with no indent, so a row's break depends only on where
@@ -1299,13 +1299,13 @@ struct TextLog(Copyable, Movable):
             var nv = len(self.last_visual)
             var lo = 0
             var cell0 = 0
-            if nv > 0 and self.last_visual[nv - 1].line_idx == idx:
+            if nv > 0 and self.last_visual[nv - 1].line_index == index:
                 lo = self.last_visual[nv - 1].byte_start
                 cell0 = self.last_visual[nv - 1].cell_start
                 _ = self.last_visual.pop()
             _ = _wrap_one_line_into(
-                self.last_visual, idx, self.lines[idx], lo,
-                len(self.lines[idx].as_bytes()), self._layout_w,
+                self.last_visual, index, self.lines[index], lo,
+                len(self.lines[index].as_bytes()), self._layout_w,
                 0, 0, cell0, False, -1,
             )
 
@@ -1361,11 +1361,11 @@ struct TextLog(Copyable, Movable):
             if self._layout_w >= 0:
                 var dropped_rows = 0
                 while dropped_rows < len(self.last_visual) \
-                        and self.last_visual[dropped_rows].line_idx < drop:
+                        and self.last_visual[dropped_rows].line_index < drop:
                     dropped_rows += 1
                 _drop_front(self.last_visual, dropped_rows)
                 for visual_index in range(len(self.last_visual)):
-                    self.last_visual[visual_index].line_idx -= drop
+                    self.last_visual[visual_index].line_index -= drop
                 if not self.autoscroll:
                     self.scroll -= dropped_rows
                     if self.scroll < 0:
@@ -1450,7 +1450,7 @@ struct TextLog(Copyable, Movable):
     # --- input ----------------------------------------------------------
 
     def position_at(self, pos: Point) -> Tuple[Int, Int]:
-        """Map a screen point to ``(line_idx, byte_col)`` using the
+        """Map a screen point to ``(line_index, byte_col)`` using the
         layout the last ``paint`` stamped. Out-of-range clicks clamp
         to the nearest visible row."""
         if len(self.last_visual) == 0 or len(self.lines) == 0:
@@ -1458,12 +1458,12 @@ struct TextLog(Copyable, Movable):
         var screen_offset = pos.y - self.last_y0
         if screen_offset < 0:
             screen_offset = 0
-        var vidx = self.last_first_visual + screen_offset
-        if vidx >= len(self.last_visual):
-            vidx = len(self.last_visual) - 1
-        if vidx < 0:
-            vidx = 0
-        var vrow = self.last_visual[vidx]
+        var visual_index = self.last_first_visual + screen_offset
+        if visual_index >= len(self.last_visual):
+            visual_index = len(self.last_visual) - 1
+        if visual_index < 0:
+            visual_index = 0
+        var vrow = self.last_visual[visual_index]
         var cell_in_seg = pos.x - self.last_x0 - vrow.indent_cells
         if cell_in_seg < 0:
             cell_in_seg = 0
@@ -1472,10 +1472,10 @@ struct TextLog(Copyable, Movable):
         # A click on the right half of a wide glyph (or inside a tab's
         # expansion) snaps to its start.
         var b = byte_of_cell_in(
-            self.lines[vrow.line_idx], vrow.byte_start, vrow.byte_end,
+            self.lines[vrow.line_index], vrow.byte_start, vrow.byte_end,
             cell_in_seg,
         )
-        return (vrow.line_idx, b)
+        return (vrow.line_index, b)
 
     def handle_mouse(mut self, event: Event) -> Bool:
         """Consume mouse events that belong to this view: wheel for
@@ -1544,51 +1544,51 @@ struct TextLog(Copyable, Movable):
         )
         return True
 
-    def _select_word_at(mut self, line_idx: Int, col: Int):
-        """Select the word at ``(line_idx, col)`` and arm a word-snapped
+    def _select_word_at(mut self, line_index: Int, col: Int):
+        """Select the word at ``(line_index, col)`` and arm a word-snapped
         drag so a following double-click-drag extends whole word at a
         time. Uses the editor's word definition (``word_range_at``)."""
-        var rng = word_range_at(self.lines[line_idx], col)
+        var rng = word_range_at(self.lines[line_index], col)
         self.selection = Selection(
-            True, True, line_idx, rng[0], line_idx, rng[1],
+            True, True, line_index, rng[0], line_index, rng[1],
         )
         self._drag_word = True
         self._drag_line = False
-        self._dc_anchor_line = line_idx
+        self._dc_anchor_line = line_index
         self._dc_anchor_lo = rng[0]
         self._dc_anchor_hi = rng[1]
 
-    def _extend_word_drag(mut self, line_idx: Int, col: Int):
+    def _extend_word_drag(mut self, line_index: Int, col: Int):
         """Word-snapped extend: the double-clicked word stays anchored;
         the moving end snaps to whichever word the pointer is over.
         ``Selection.normalized`` sorts endpoints, so we just place the
         two outer edges on the correct sides."""
-        var rng = word_range_at(self.lines[line_idx], col)
+        var rng = word_range_at(self.lines[line_index], col)
         var span = word_drag_span(
             self._dc_anchor_line, self._dc_anchor_lo, self._dc_anchor_hi,
-            line_idx, rng[0], rng[1],
+            line_index, rng[0], rng[1],
         )
         self.selection = Selection(True, True, span[0], span[1], span[2], span[3])
 
-    def _select_line_at(mut self, line_idx: Int):
-        """Select the whole logical line ``line_idx`` (triple-click) and
+    def _select_line_at(mut self, line_index: Int):
+        """Select the whole logical line ``line_index`` (triple-click) and
         arm a line-snapped drag."""
-        var n = len(self.lines[line_idx].as_bytes())
-        self.selection = Selection(True, True, line_idx, 0, line_idx, n)
+        var n = len(self.lines[line_index].as_bytes())
+        self.selection = Selection(True, True, line_index, 0, line_index, n)
         self._drag_line = True
         self._drag_word = False
-        self._tc_anchor_line = line_idx
+        self._tc_anchor_line = line_index
 
-    def _extend_line_drag(mut self, line_idx: Int):
+    def _extend_line_drag(mut self, line_index: Int):
         """Line-snapped extend: whole logical lines from the triple-
         clicked anchor line to the line under the pointer."""
         var al = self._tc_anchor_line
-        if line_idx >= al:
-            var n = len(self.lines[line_idx].as_bytes())
-            self.selection = Selection(True, True, al, 0, line_idx, n)
+        if line_index >= al:
+            var n = len(self.lines[line_index].as_bytes())
+            self.selection = Selection(True, True, al, 0, line_index, n)
         else:
             var n = len(self.lines[al].as_bytes())
-            self.selection = Selection(True, True, al, n, line_idx, 0)
+            self.selection = Selection(True, True, al, n, line_index, 0)
 
     def handle_key(mut self, event: Event) -> Bool:
         """Scroll keys: PageUp/PageDown move by 8 visual rows,

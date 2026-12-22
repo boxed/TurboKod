@@ -2147,10 +2147,10 @@ struct LspManager(Copyable, Movable):
                 else:
                     pending_index += 1
             return
-        var idx = self._doc_index(path)
-        if idx < 0:
+        var index = self._doc_index(path)
+        if index < 0:
             return
-        var closed = self._docs.pop(idx)
+        var closed = self._docs.pop(index)
         self._remap.invalidate(path)
         # A consumed bucket is only a marker (its list went to the editor),
         # and a pull answered after the close would just park a report
@@ -5130,9 +5130,9 @@ struct LspManager(Copyable, Movable):
     def _doc_uri(self, path: String) -> String:
         """``_path_to_uri(path)``, from the open document's cache when
         there is one."""
-        var idx = self._doc_index(path)
-        if idx >= 0:
-            return self._docs[idx].uri
+        var index = self._doc_index(path)
+        if index >= 0:
+            return self._docs[index].uri
         return _path_to_uri(path)
 
     def _text_doc(self, path: String) -> JsonValue:
@@ -5170,8 +5170,8 @@ struct LspManager(Copyable, Movable):
         return params^
 
     def _send_open_or_change(mut self, path: String, var text: String):
-        var idx = self._doc_index(path)
-        if idx < 0:
+        var index = self._doc_index(path)
+        if index < 0:
             self._docs.append(
                 _OpenDoc(path, _path_to_uri(path), 1, text.copy()),
             )
@@ -5181,7 +5181,7 @@ struct LspManager(Copyable, Movable):
             # Unchanged text → the server already has this exact content.
             # Skip the didChange so cursor-driven requests don't trigger a
             # spurious re-analysis (the "analyzing edits…" flicker).
-            ref d = self._docs[idx]
+            ref d = self._docs[index]
             # Usually the very buffer it was handed last time: settled by
             # the pointer, not by comparing the whole file per request.
             if same_text(d.text, text):

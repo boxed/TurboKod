@@ -242,14 +242,14 @@ struct Dropdown(Copyable, Movable):
         painter.draw_box(canvas, rect, attr, False)
         var visible = rect.height() - 2
         for r in range(visible):
-            var idx = self._scroll + r
-            if idx >= len(self.options):
+            var index = self._scroll + r
+            if index >= len(self.options):
                 break
             var y = rect.a.y + 1 + r
-            var label = self.options[idx]
+            var label = self.options[index]
             if len(label.as_bytes()) == 0:
                 label = String("(none)")
-            var is_hl = (idx == self.highlight)
+            var is_hl = (index == self.highlight)
             var row_attr = sel_attr if is_hl else attr
             if is_hl:
                 # Fill the row so the green band reaches the inner
@@ -261,7 +261,7 @@ struct Dropdown(Copyable, Movable):
             # Mark the committed value with a leading ``•`` so the
             # user can tell "what I'm browsing" from "what's actually
             # picked" while moving the highlight around.
-            var marker = String("• ") if idx == self.index \
+            var marker = String("• ") if index == self.index \
                 else String("  ")
             _ = painter.put_text(
                 canvas, Point(rect.a.x + 1, y), marker + label, row_attr,
@@ -386,13 +386,13 @@ struct Dropdown(Copyable, Movable):
                     var nrows = len(self.options)
                     if nrows > _MAX_POPUP_ROWS:
                         nrows = _MAX_POPUP_ROWS
-                    var idx = self._scroll + row
+                    var index = self._scroll + row
                     # ``row < 0`` is the top border; ``row >= nrows`` the
                     # bottom border — neither maps to a painted option, but
-                    # with ``_scroll > 0`` the idx-only guard let them through.
+                    # with ``_scroll > 0`` the index-only guard let them through.
                     if 0 <= row and row < nrows \
-                            and 0 <= idx and idx < len(self.options):
-                        self.highlight = idx
+                            and 0 <= index and index < len(self.options):
+                        self.highlight = index
                         self._tracking = True
                     return DROPDOWN_HIT_POPUP
                 # Press elsewhere with the popup open: close and
@@ -416,10 +416,10 @@ struct Dropdown(Copyable, Movable):
         var nrows = len(self.options)
         if nrows > _MAX_POPUP_ROWS:
             nrows = _MAX_POPUP_ROWS
-        var idx = self._scroll + row
+        var index = self._scroll + row
         if 0 <= row and row < nrows \
-                and 0 <= idx and idx < len(self.options):
-            self.highlight = idx
-            self.index = idx
+                and 0 <= index and index < len(self.options):
+            self.highlight = index
+            self.index = index
             self.close()
         return DROPDOWN_HIT_POPUP

@@ -88,14 +88,14 @@ int tk_listdir(const char *path) {
     return ld_count;
 }
 
-int tk_listdir_get_name(int idx, char *out, int cap) {
-    if (!out || cap <= 1 || idx < 0 || idx >= ld_count) return -1;
-    size_t n = strlen(ld_names[idx]);
+int tk_listdir_get_name(int index, char *out, int cap) {
+    if (!out || cap <= 1 || index < 0 || index >= ld_count) return -1;
+    size_t n = strlen(ld_names[index]);
     if ((int)n + 1 > cap) return -1;
-    memcpy(out, ld_names[idx], n + 1);
+    memcpy(out, ld_names[index], n + 1);
     return (int)n;
 }
 
-int tk_listdir_get_type(int idx) {
-    return idx >= 0 && idx < ld_count ? ld_types[idx] : -1;
+int tk_listdir_get_type(int index) {
+    return index >= 0 && index < ld_count ? ld_types[index] : -1;
 }

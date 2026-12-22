@@ -202,8 +202,8 @@ def tk_ios_doc_layout(doc: Int, cols: Int) abi("C") -> Int:
     d.row_first = List[Int](capacity=len(layout))
     var first = 0
     for segment_index in range(len(layout)):
-        var line = layout[segment_index].line_idx
-        if segment_index == 0 or line != layout[segment_index - 1].line_idx:
+        var line = layout[segment_index].line_index
+        if segment_index == 0 or line != layout[segment_index - 1].line_index:
             first = segment_index
         d.row_line.append(line)
         d.row_first.append(first)

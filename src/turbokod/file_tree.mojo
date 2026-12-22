@@ -328,33 +328,33 @@ struct FileTree(Movable):
             ))
         return out^
 
-    def _toggle_expand(mut self, idx: Int):
-        if idx < 0 or idx >= len(self.entries):
+    def _toggle_expand(mut self, index: Int):
+        if index < 0 or index >= len(self.entries):
             return
-        if not self.entries[idx].is_dir:
+        if not self.entries[index].is_dir:
             return
         self.entries_version += 1
-        if self.entries[idx].is_expanded:
-            self.entries[idx].is_expanded = False
-            var d = self.entries[idx].depth
-            var next_idx = idx + 1
-            while next_idx < len(self.entries) and self.entries[next_idx].depth > d:
-                next_idx += 1
-            for _ in range(next_idx - idx - 1):
-                _ = self.entries.pop(idx + 1)
+        if self.entries[index].is_expanded:
+            self.entries[index].is_expanded = False
+            var d = self.entries[index].depth
+            var next_index = index + 1
+            while next_index < len(self.entries) and self.entries[next_index].depth > d:
+                next_index += 1
+            for _ in range(next_index - index - 1):
+                _ = self.entries.pop(index + 1)
             return
-        self.entries[idx].is_expanded = True
+        self.entries[index].is_expanded = True
         var children = self._list_dir(
-            self.entries[idx].path, self.entries[idx].depth + 1,
+            self.entries[index].path, self.entries[index].depth + 1,
         )
-        # Splice ``children`` in at idx+1 by rebuilding the list — simplest
+        # Splice ``children`` in at index+1 by rebuilding the list — simplest
         # approach with ``List``'s current API.
         var rebuilt = List[FileTreeEntry]()
-        for entry_index in range(idx + 1):
+        for entry_index in range(index + 1):
             rebuilt.append(self.entries[entry_index])
         for ref child in children:
             rebuilt.append(child)
-        for entry_index in range(idx + 1, len(self.entries)):
+        for entry_index in range(index + 1, len(self.entries)):
             rebuilt.append(self.entries[entry_index])
         self.entries = rebuilt^
 
@@ -388,24 +388,24 @@ struct FileTree(Movable):
         # first entry shallower than ``d`` (end of the parent's subtree).
         var search_from = 0
         for d in range(len(parts)):
-            var idx = -1
+            var index = -1
             var entry_index = search_from
             while entry_index < len(self.entries):
                 if self.entries[entry_index].depth < d:
                     break
                 if self.entries[entry_index].depth == d \
                         and self.entries[entry_index].name == parts[d]:
-                    idx = entry_index
+                    index = entry_index
                     break
                 entry_index += 1
-            if idx < 0:
+            if index < 0:
                 return
             if d + 1 < len(parts):
-                if not self.entries[idx].is_expanded:
-                    self._toggle_expand(idx)
-                search_from = idx + 1
+                if not self.entries[index].is_expanded:
+                    self._toggle_expand(index)
+                search_from = index + 1
             else:
-                self.selected = idx
+                self.selected = index
                 self._scroll_to_selection()
 
     def set_modified_paths(mut self, var paths: List[String]):
@@ -483,11 +483,11 @@ struct FileTree(Movable):
         var list_h = area.b.y - list_top
         self._list_h = max(1, list_h)
         for visible_row in range(list_h):
-            var idx = self.scroll + visible_row
-            if idx >= len(self.entries):
+            var index = self.scroll + visible_row
+            if index >= len(self.entries):
                 break
-            var e = self.entries[idx]
-            var is_sel = (idx == self.selected)
+            var e = self.entries[index]
+            var is_sel = (index == self.selected)
             var attr: Attr
             if is_sel:
                 attr = sel_dir_attr if e.is_dir else sel_attr
@@ -673,12 +673,12 @@ struct FileTree(Movable):
         if event.button == MOUSE_BUTTON_RIGHT \
                 and event.pressed and not event.motion:
             self.focused = True
-            var ridx = self.scroll + (event.pos.y - area.a.y)
-            if 0 <= ridx and ridx < len(self.entries):
-                self.selected = ridx
+            var row_index = self.scroll + (event.pos.y - area.a.y)
+            if 0 <= row_index and row_index < len(self.entries):
+                self.selected = row_index
                 self._menu_req = True
-                self._menu_path = self.entries[ridx].path
-                self._menu_is_dir = self.entries[ridx].is_dir
+                self._menu_path = self.entries[row_index].path
+                self._menu_is_dir = self.entries[row_index].is_dir
                 self._menu_x = event.pos.x
                 self._menu_y = event.pos.y
             return True
@@ -689,30 +689,30 @@ struct FileTree(Movable):
         # Any click inside the panel takes keyboard focus, mirroring
         # the debug pane's click-to-focus behavior.
         self.focused = True
-        var idx = self.scroll + (event.pos.y - area.a.y)
-        if idx < 0 or idx >= len(self.entries):
+        var index = self.scroll + (event.pos.y - area.a.y)
+        if index < 0 or index >= len(self.entries):
             return True
         # A click on a directory's expand/collapse chevron toggles it
         # immediately — no select-first round trip.
-        if self.entries[idx].is_dir and event.pos.x \
-                == self._content_x(area) + 2 * self.entries[idx].depth:
-            self.selected = idx
-            self._toggle_expand(idx)
+        if self.entries[index].is_dir and event.pos.x \
+                == self._content_x(area) + 2 * self.entries[index].depth:
+            self.selected = index
+            self._toggle_expand(index)
             return True
-        if self.click_opens and not self.entries[idx].is_dir:
-            self.selected = idx
-            self.opened_path = self.entries[idx].path
+        if self.click_opens and not self.entries[index].is_dir:
+            self.selected = index
+            self.opened_path = self.entries[index].path
             self.submitted = True
             return True
-        if idx == self.selected:
+        if index == self.selected:
             # Second click on the same entry: directories toggle, files open.
-            if self.entries[idx].is_dir:
-                self._toggle_expand(idx)
+            if self.entries[index].is_dir:
+                self._toggle_expand(index)
                 return True
-            self.opened_path = self.entries[idx].path
+            self.opened_path = self.entries[index].path
             self.submitted = True
             return True
-        self.selected = idx
+        self.selected = index
         return True
 
     # --- native host (macOS-style UI) ------------------------------------
@@ -727,36 +727,36 @@ struct FileTree(Movable):
             return Rect(area.a.x, area.a.y, area.b.x - 1, area.b.y)
         return Rect(area.a.x + 1, area.a.y, area.b.x, area.b.y)
 
-    def native_select(mut self, idx: Int):
-        if idx < 0 or idx >= len(self.entries):
+    def native_select(mut self, index: Int):
+        if index < 0 or index >= len(self.entries):
             return
-        self.selected = idx
+        self.selected = index
         self.focused = True
 
-    def native_toggle(mut self, idx: Int):
-        self.native_select(idx)
-        self._toggle_expand(idx)
+    def native_toggle(mut self, index: Int):
+        self.native_select(index)
+        self._toggle_expand(index)
 
-    def native_open(mut self, idx: Int):
+    def native_open(mut self, index: Int):
         """Open a file row (the tick drains it like a click's), or toggle a
         directory."""
-        self.native_select(idx)
-        if idx < 0 or idx >= len(self.entries):
+        self.native_select(index)
+        if index < 0 or index >= len(self.entries):
             return
-        if self.entries[idx].is_dir:
-            self._toggle_expand(idx)
+        if self.entries[index].is_dir:
+            self._toggle_expand(index)
             return
-        self.opened_path = self.entries[idx].path
+        self.opened_path = self.entries[index].path
         self.submitted = True
 
-    def native_menu(mut self, idx: Int, anchor: Point):
+    def native_menu(mut self, index: Int, anchor: Point):
         """Arm the row's context menu, as a right-click on it does."""
-        self.native_select(idx)
-        if idx < 0 or idx >= len(self.entries):
+        self.native_select(index)
+        if index < 0 or index >= len(self.entries):
             return
         self._menu_req = True
-        self._menu_path = self.entries[idx].path
-        self._menu_is_dir = self.entries[idx].is_dir
+        self._menu_path = self.entries[index].path
+        self._menu_is_dir = self.entries[index].is_dir
         self._menu_x = anchor.x
         self._menu_y = anchor.y
 

@@ -132,10 +132,10 @@ def user_grammar_path_for_ext(ext: String) -> String:
     extension lookup misses, so a downloaded Elm grammar transparently
     plugs into the same load path bundled grammars take."""
     var specs = built_in_downloadable_grammars()
-    var idx = catalog_by_extension(specs, ext)
-    if idx < 0:
+    var index = catalog_by_extension(specs, ext)
+    if index < 0:
         return String("")
-    var path = user_grammar_path(specs[idx].language_id)
+    var path = user_grammar_path(specs[index].language_id)
     if len(path.as_bytes()) == 0:
         return String("")
     if not stat_file(path).ok:

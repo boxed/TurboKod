@@ -348,11 +348,11 @@ struct ProjectSpellScan(Movable):
         var key = spell_key(shown)
         var b = _bucket(key)
         for ref bucket in self._buckets[b]:
-            var idx = bucket
-            if self.words[idx].key == key:
-                self.words[idx].count += 1
+            var index = bucket
+            if self.words[index].key == key:
+                self.words[index].count += 1
                 self.version += 1
-                ref occ = self.occurrences[idx]
+                ref occ = self.occurrences[index]
                 if len(occ) < SPELL_SCAN_KEPT_OCCURRENCES:
                     var last = occ[len(occ) - 1]
                     if last.path != path or last.row != row:
@@ -372,11 +372,11 @@ def _larger(a: Int, b: Int) -> Bool:
 
 def _sort_by_size_desc(mut files: List[String], mut sizes: List[Int]):
     """Reorder ``files`` / ``sizes`` (parallel lists) largest first."""
-    var idx = stable_order(sizes, _larger)
-    var f2 = List[String](capacity=len(idx))
-    var s2 = List[Int](capacity=len(idx))
-    for t in range(len(idx)):
-        f2.append(files[idx[t]])
-        s2.append(sizes[idx[t]])
+    var index = stable_order(sizes, _larger)
+    var f2 = List[String](capacity=len(index))
+    var s2 = List[Int](capacity=len(index))
+    for t in range(len(index)):
+        f2.append(files[index[t]])
+        s2.append(sizes[index[t]])
     files = f2^
     sizes = s2^

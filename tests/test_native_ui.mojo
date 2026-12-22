@@ -601,16 +601,16 @@ def test_native_tree_rows_open_and_arm_the_menu() raises:
     assert_true(d.native_tree_shown())
     var r = d.file_tree.content_rect(_SCREEN)
     assert_true(r.width() == d.file_tree.width - 1)   # separator stays core's
-    var idx = -1
+    var index = -1
     for entry_index in range(len(d.file_tree.entries)):
         if d.file_tree.entries[entry_index].name == String("b.txt"):
-            idx = entry_index
-    assert_true(idx >= 0)
-    d.file_tree.native_open(idx)
+            index = entry_index
+    assert_true(index >= 0)
+    d.file_tree.native_open(index)
     var opened = d.file_tree.consume_open()
     assert_true(Bool(opened))
     assert_true(opened.value().endswith(String("/b.txt")))
-    d.native_tree_menu(idx, Point(2, 3))
+    d.native_tree_menu(index, Point(2, 3))
     assert_equal(d.native_popup_kind(), String("tab_context"))
 
 

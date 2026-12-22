@@ -1338,7 +1338,7 @@ def handle_dock_esc(mut dock: PanelDock) -> Bool:
 #   3. call ``paint_headers(...)`` once to overlay all title bars +
 #      chrome buttons on top of the bodies (so headers always win),
 #   4. on a left-click, call ``hit_chrome(pos)`` and route the result
-#      back into ``toggle_max(idx)`` / ``toggle_min(idx)``.
+#      back into ``toggle_max(index)`` / ``toggle_min(index)``.
 
 
 @fieldwise_init
@@ -1358,18 +1358,18 @@ struct DockedSection(ImplicitlyCopyable, Movable):
 
 @fieldwise_init
 struct DockChromeHit(ImplicitlyCopyable, Movable):
-    """Result of ``DockedPanelStack.hit_chrome``. ``section_idx`` is -1
+    """Result of ``DockedPanelStack.hit_chrome``. ``section_index`` is -1
     on a miss; ``is_max`` distinguishes the maximize vs minimize
     button so the dispatch can call the right toggle."""
-    var section_idx: Int
+    var section_index: Int
     var is_max: Bool
 
     def __init__(out self):
-        self.section_idx = -1
+        self.section_index = -1
         self.is_max = False
 
     def hit(self) -> Bool:
-        return self.section_idx >= 0
+        return self.section_index >= 0
 
 
 struct DockedPanelStack(Movable):
@@ -1394,25 +1394,25 @@ struct DockedPanelStack(Movable):
         self.sections.append(DockedSection(title^))
         return len(self.sections) - 1
 
-    def state(self, idx: Int) -> UInt8:
-        if idx < 0 or idx >= len(self.sections):
+    def state(self, index: Int) -> UInt8:
+        if index < 0 or index >= len(self.sections):
             return PANEL_STATE_NORMAL
-        return self.sections[idx].state
+        return self.sections[index].state
 
     def effective_states(self) -> List[UInt8]:
         """Resolve visual state per section. If any section is
         MAXIMIZED, the others paint as MINIMIZED regardless of their
         stored state. Otherwise returns each section's stored state
         verbatim."""
-        var max_idx = -1
+        var max_index = -1
         for section_index in range(len(self.sections)):
             if self.sections[section_index].state == PANEL_STATE_MAXIMIZED:
-                max_idx = section_index
+                max_index = section_index
                 break
         var out = List[UInt8]()
         for section_index in range(len(self.sections)):
-            if max_idx >= 0:
-                if section_index == max_idx:
+            if max_index >= 0:
+                if section_index == max_index:
                     out.append(PANEL_STATE_MAXIMIZED)
                 else:
                     out.append(PANEL_STATE_MINIMIZED)
@@ -1511,14 +1511,14 @@ struct DockedPanelStack(Movable):
         left: Int, right_excl: Int,
         layout: List[Int],
         section_attr: Attr,
-        focused_idx: Int = -1,
+        focused_index: Int = -1,
     ):
         """Paint each section's title bar with a one-row bright fill,
         the centered (via marker) title, and the min/max chrome buttons
         at the right edge. Refreshes ``chrome_hits`` on each section so
         the next click can dispatch.
 
-        ``focused_idx`` (default -1) lights the matching section's title
+        ``focused_index`` (default -1) lights the matching section's title
         with a ``> `` marker — pass the host's currently-focused section
         index, or ``-1`` to skip the focus marker entirely.
 
@@ -1539,7 +1539,7 @@ struct DockedPanelStack(Movable):
             var p = Painter(header_rect)
             p.fill(canvas, header_rect, String(" "), section_attr)
             var marker: String
-            if focused_idx == section_index:
+            if focused_index == section_index:
                 marker = String("> ")
             else:
                 marker = String("  ")
@@ -1552,26 +1552,26 @@ struct DockedPanelStack(Movable):
                 states[section_index], section_attr,
             )
 
-    def toggle_max(mut self, idx: Int):
-        """Click on section ``idx``'s maximize/restore button.
+    def toggle_max(mut self, index: Int):
+        """Click on section ``index``'s maximize/restore button.
 
-        Toggles between MAXIMIZED and NORMAL on ``idx``. Setting one to
+        Toggles between MAXIMIZED and NORMAL on ``index``. Setting one to
         MAXIMIZED forces all others to NORMAL (the effective-states
         resolver paints them as MINIMIZED for the duration of the max).
         Restoring from MAXIMIZED resets every section to NORMAL so the
         original splitter-driven layout returns."""
-        if idx < 0 or idx >= len(self.sections):
+        if index < 0 or index >= len(self.sections):
             return
-        if self.sections[idx].state == PANEL_STATE_MAXIMIZED:
+        if self.sections[index].state == PANEL_STATE_MAXIMIZED:
             for ref section in self.sections:
                 section.state = PANEL_STATE_NORMAL
             return
         for ref section in self.sections:
             section.state = PANEL_STATE_NORMAL
-        self.sections[idx].state = PANEL_STATE_MAXIMIZED
+        self.sections[index].state = PANEL_STATE_MAXIMIZED
 
-    def toggle_min(mut self, idx: Int):
-        """Click on section ``idx``'s minimize/restore button.
+    def toggle_min(mut self, index: Int):
+        """Click on section ``index``'s minimize/restore button.
 
         Toggles between MINIMIZED and NORMAL on the targeted section.
         If a sibling was MAXIMIZED, that maximize is cleared (the user
@@ -1580,17 +1580,17 @@ struct DockedPanelStack(Movable):
         their click acts as "restore everything to NORMAL" since
         clicking restore on a min button on top of a max-collapsed
         sibling is the user's signal to back out of max mode."""
-        if idx < 0 or idx >= len(self.sections):
+        if index < 0 or index >= len(self.sections):
             return
         var states = self.effective_states()
-        var effective = states[idx]
+        var effective = states[index]
         for section_index in range(len(self.sections)):
-            if section_index != idx and self.sections[section_index].state == PANEL_STATE_MAXIMIZED:
+            if section_index != index and self.sections[section_index].state == PANEL_STATE_MAXIMIZED:
                 self.sections[section_index].state = PANEL_STATE_NORMAL
         if effective == PANEL_STATE_MINIMIZED:
-            self.sections[idx].state = PANEL_STATE_NORMAL
+            self.sections[index].state = PANEL_STATE_NORMAL
             return
-        self.sections[idx].state = PANEL_STATE_MINIMIZED
+        self.sections[index].state = PANEL_STATE_MINIMIZED
 
     def reset(mut self):
         """Restore every section to NORMAL. Useful on close/reopen."""
@@ -1600,17 +1600,17 @@ struct DockedPanelStack(Movable):
 
     def hit_chrome(self, pos: Point) -> DockChromeHit:
         """Return the section + button under ``pos``. Returns a hit
-        with ``section_idx == -1`` if the click misses every chrome
+        with ``section_index == -1`` if the click misses every chrome
         button. Hosts call this from ``handle_mouse`` and route to
         ``toggle_max`` / ``toggle_min``."""
         var out = DockChromeHit()
         for section_index in range(len(self.sections)):
             if self.sections[section_index].chrome_hits.on_max(pos):
-                out.section_idx = section_index
+                out.section_index = section_index
                 out.is_max = True
                 return out^
             if self.sections[section_index].chrome_hits.on_min(pos):
-                out.section_idx = section_index
+                out.section_index = section_index
                 out.is_max = False
                 return out^
         return out^
@@ -2243,8 +2243,8 @@ struct WindowManager(Movable):
     var _dragging_index: Int
     var _resizing_index: Int
     var _editor_dragging_index: Int   # window index for in-body editor select-drag
-    var _v_scrolling_index: Int       # window idx, or -1: dragging the v-thumb
-    var _h_scrolling_index: Int       # window idx, or -1: dragging the h-thumb
+    var _v_scrolling_index: Int       # window index, or -1: dragging the v-thumb
+    var _h_scrolling_index: Int       # window index, or -1: dragging the h-thumb
     var _v_drag_offset: Int     # cell offset within the v-thumb at press time
     var _h_drag_offset: Int
     var _resize_left: Bool
@@ -2324,9 +2324,9 @@ struct WindowManager(Movable):
         window.code_scale_x = self.code_scale_x
         window.code_scale_y = self.code_scale_y
         self.windows.append(window^)
-        var idx = len(self.windows) - 1
-        self.z_order.append(idx)
-        self.focused = idx
+        var index = len(self.windows) - 1
+        self.z_order.append(index)
+        self.focused = index
 
     def fit_into(mut self, workspace: Rect):
         """Reflow every window into ``workspace`` after it changes.
@@ -2505,28 +2505,28 @@ struct WindowManager(Movable):
             window._last_observed_rect = window.rect
 
 
-    def shown(self, idx: Int) -> Bool:
-        """Whether window ``idx`` is one ``paint`` draws: every window
+    def shown(self, index: Int) -> Bool:
+        """Whether window ``index`` is one ``paint`` draws: every window
         when they overlap, only the top one when they are tabs — the
         others are open but out of sight, and what only matters on screen
         (syntax colors, the change gutter) can wait for them."""
         if not self.tabbed:
             return True
         return len(self.z_order) > 0 \
-            and self.z_order[len(self.z_order) - 1] == idx
+            and self.z_order[len(self.z_order) - 1] == index
 
-    def focus_by_index(mut self, idx: Int):
-        """Focus window ``idx`` and raise it to the top of the z-order.
+    def focus_by_index(mut self, index: Int):
+        """Focus window ``index`` and raise it to the top of the z-order.
 
         Out-of-range indices are silently ignored — useful for stale menu
         clicks where the window has just been closed. ``windows`` itself
         is *not* reordered (so keyboard shortcuts and menu indices stay
         stable across focus changes); only ``z_order`` updates.
         """
-        if idx < 0 or idx >= len(self.windows):
+        if index < 0 or index >= len(self.windows):
             return
-        self.focused = idx
-        self._raise_in_z(idx)
+        self.focused = index
+        self._raise_in_z(index)
 
     def rotate_focus(mut self, forward: Bool):
         """Cycle focus to the next (forward) or previous window in the
@@ -2551,34 +2551,34 @@ struct WindowManager(Movable):
         """
         return self.close_by_index(self.focused)
 
-    def close_by_index(mut self, idx: Int) -> Bool:
+    def close_by_index(mut self, index: Int) -> Bool:
         """Close an arbitrary window by index (not necessarily the focused
         one). Used by least-recently-used eviction. Focus is preserved on
         whatever window was focused before — its index is shifted down by
-        one if it sat above ``idx`` — unless ``idx`` *was* the focused
+        one if it sat above ``index`` — unless ``index`` *was* the focused
         window, in which case focus falls to the new top of ``z_order``.
         Returns True if a window was closed.
         """
-        if idx < 0 or idx >= len(self.windows):
+        if index < 0 or index >= len(self.windows):
             return False
         var was_focused = self.focused
-        self.windows[idx].release()
-        _ = self.windows.pop(idx)
+        self.windows[index].release()
+        _ = self.windows.pop(index)
         var new_z = List[Int]()
         for ref window_number in self.z_order:
             var v = window_number
-            if v == idx:
+            if v == index:
                 continue
-            if v > idx:
+            if v > index:
                 v = v - 1
             new_z.append(v)
         self.z_order = new_z^
-        if was_focused == idx:
+        if was_focused == index:
             if len(self.z_order) > 0:
                 self.focused = self.z_order[len(self.z_order) - 1]
             else:
                 self.focused = -1
-        elif was_focused > idx:
+        elif was_focused > index:
             self.focused = was_focused - 1
         else:
             self.focused = was_focused
@@ -2619,14 +2619,14 @@ struct WindowManager(Movable):
                 conflicts.append(window_index)
         return conflicts^
 
-    def _raise_in_z(mut self, idx: Int):
-        """Move ``idx`` to the end of ``z_order`` (making it the topmost
+    def _raise_in_z(mut self, index: Int):
+        """Move ``index`` to the end of ``z_order`` (making it the topmost
         window in the paint stack)."""
         var new_z = List[Int]()
         for ref window_number in self.z_order:
-            if window_number != idx:
+            if window_number != index:
                 new_z.append(window_number)
-        new_z.append(idx)
+        new_z.append(index)
         self.z_order = new_z^
 
     def paint(

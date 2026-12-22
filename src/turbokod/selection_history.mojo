@@ -232,12 +232,12 @@ struct SelectionHistory(Movable):
         var lines = self._patch_lines()
         var visible = lay.patch_rect.height()
         for r in range(visible):
-            var idx = self.patch_scroll + r
-            if idx >= len(lines):
+            var index = self.patch_scroll + r
+            if index >= len(lines):
                 break
             _ = patch_painter.put_text(
                 canvas, Point(lay.patch_rect.a.x, lay.patch_rect.a.y + r),
-                lines[idx], _patch_attr(lines[idx]),
+                lines[index], _patch_attr(lines[index]),
             )
         self._paint_hint(canvas, lay, bar_attr, x0, x1)
 

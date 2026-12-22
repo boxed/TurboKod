@@ -156,10 +156,10 @@ def test_edits_that_couldnt_be_saved_come_back_after_a_quit() raises:
     _quit_with_unsaved(root, path)
     assert_equal(read_file(path), String("one\n"))
     var d = _reopen(root)
-    var idx = d._find_window_for_path(path)
-    assert_equal(idx >= 0, True)
-    assert_equal(d.windows.windows[idx].editor.text_snapshot(), String("Xone\n"))
-    assert_equal(d.windows.windows[idx].editor.dirty, True)
+    var index = d._find_window_for_path(path)
+    assert_equal(index >= 0, True)
+    assert_equal(d.windows.windows[index].editor.text_snapshot(), String("Xone\n"))
+    assert_equal(d.windows.windows[index].editor.dirty, True)
     _ = external_call["system", Int32]((String("rm -rf '") + root + String("'\0")).unsafe_ptr())
 
 
@@ -170,9 +170,9 @@ def test_a_change_on_disk_since_merges_with_the_kept_edits() raises:
     _quit_with_unsaved(root, path)
     assert_equal(write_file(path, String("one\ntwo\nthree\nfour\n")), True)
     var d = _reopen(root)
-    var idx = d._find_window_for_path(path)
+    var index = d._find_window_for_path(path)
     assert_equal(
-        d.windows.windows[idx].editor.text_snapshot(),
+        d.windows.windows[index].editor.text_snapshot(),
         String("Xone\ntwo\nthree\nfour\n"),
     )
     _ = external_call["system", Int32]((String("rm -rf '") + root + String("'\0")).unsafe_ptr())

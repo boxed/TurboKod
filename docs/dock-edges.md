@@ -119,7 +119,7 @@ A top region whose panels are all rolled up is just their header rows.
   window has the keyboard; the panels' window with the keyboard but no pane
   for it (`KEYS_DROPPED`) rolls nothing up. It runs:
   - whenever the keyboard target changes — to an editor, or from one panel
-    to another: `_on_focus_change` tracks `_last_key_kind` / `_last_key_idx`,
+    to another: `_on_focus_change` tracks `_last_key_kind` / `_last_key_index`,
     which also covers paths that don't go through `_focus_dock`, such as an
     output-pane link opening a file or the panels' window becoming key.
     The tracking (`_track_key_target`) runs before *either* window lays

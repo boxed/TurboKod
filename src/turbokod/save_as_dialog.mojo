@@ -389,21 +389,21 @@ struct SaveAsDialog(Movable):
         if self.browser.handle_jump_click(event, layout.buttons_rect):
             self._focus.focus_force(_SLOT_LISTING)
             return True
-        var idx = self.browser.handle_list_mouse(event, layout.list_rect)
-        if idx == -2:
+        var index = self.browser.handle_list_mouse(event, layout.list_rect)
+        if index == -2:
             return True   # wheel scroll
-        if idx < 0:
+        if index < 0:
             # Click is outside the list; swallow if inside the modal.
             return True
-        if self.browser.entries[idx] == String(".."):
+        if self.browser.entries[index] == String(".."):
             self.browser.ascend()
             return True
-        if idx == self.browser.selected:
+        if index == self.browser.selected:
             # Second click on the same entry: descend (the listing is
             # dirs-only so there's no "select a file" branch).
-            if self.browser.entry_is_dir[idx]:
-                var name = self.browser.entries[idx]
+            if self.browser.entry_is_dir[index]:
+                var name = self.browser.entries[index]
                 self.browser.descend(name)
             return True
-        self.browser.set_selection(idx, layout.list_rect.height())
+        self.browser.set_selection(index, layout.list_rect.height())
         return True

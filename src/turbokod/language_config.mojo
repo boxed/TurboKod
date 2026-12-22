@@ -196,9 +196,9 @@ def apply_language_overrides(
         var cands = List[ServerCandidate]()
         for ref argv in ov.argvs:
             cands.append(ServerCandidate(argv.copy()))
-        var idx = catalog_by_language(specs, ov.language_id)
-        if idx >= 0:
-            specs[idx].candidates = cands^
+        var index = catalog_by_language(specs, ov.language_id)
+        if index >= 0:
+            specs[index].candidates = cands^
         else:
             specs.append(LanguageSpec(
                 ov.language_id, ov.file_types.copy(), cands^, String(""),

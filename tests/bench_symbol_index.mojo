@@ -79,14 +79,14 @@ def _per(total_ms: Int, reps: Int) -> String:
     return String((total_ms * 1000) // reps) + String(" us")
 
 
-def _query(mut idx: SymbolIndex, needle: String, reps: Int) -> Int:
+def _query(mut index: SymbolIndex, needle: String, reps: Int) -> Int:
     """Time ``reps`` queries for one needle and print the per-query cost.
 
     A function rather than a loop body: see the module docstring."""
     var t0 = monotonic_ms()
     var hits = 0
     for _ in range(reps):
-        hits = len(idx.search(needle, 500))
+        hits = len(index.search(needle, 500))
     var t1 = monotonic_ms()
     print("  ", needle, _per(t1 - t0, reps), " hits:", hits)
     return hits
@@ -104,23 +104,23 @@ def main() raises:
     var t1 = monotonic_ms()
     print("walk:                 ", _ms(t1 - t0), " files:", len(files))
 
-    var idx = SymbolIndex()
-    idx.reset(root)
+    var index = SymbolIndex()
+    index.reset(root)
     t0 = monotonic_ms()
-    idx.set_file_list(files)
-    while idx.build_step(1 << 30):
+    index.set_file_list(files)
+    while index.build_step(1 << 30):
         pass
     t1 = monotonic_ms()
     print("build (read+tokenize):", _ms(t1 - t0))
-    print("  entries:            ", idx.entry_count())
-    print("  blob bytes:         ", idx.blob_bytes())
+    print("  entries:            ", index.entry_count())
+    print("  blob bytes:         ", index.blob_bytes())
 
     # Incremental build: what the host actually does, a slice per frame.
-    idx.reset(root)
+    index.reset(root)
     t0 = monotonic_ms()
-    idx.set_file_list(files)
+    index.set_file_list(files)
     var steps = 0
-    while idx.build_step(1 << 20):    # 1 MiB of file content per frame
+    while index.build_step(1 << 20):    # 1 MiB of file content per frame
         steps += 1
     t1 = monotonic_ms()
     print("build, 1 MiB/frame:   ", _ms(t1 - t0), " frames:", steps + 1)
@@ -130,19 +130,19 @@ def main() raises:
     print("")
     print("--- query (cap 500), x", reps, "each ---")
     var sink = 0
-    sink += _query(idx, String("as"), reps)
-    sink += _query(idx, String("get"), reps)
-    sink += _query(idx, String("self"), reps)
-    sink += _query(idx, String("value"), reps)
-    sink += _query(idx, String("handle_key"), reps)
-    sink += _query(idx, String("zzz_definitely_absent"), reps)
+    sink += _query(index, String("as"), reps)
+    sink += _query(index, String("get"), reps)
+    sink += _query(index, String("self"), reps)
+    sink += _query(index, String("value"), reps)
+    sink += _query(index, String("handle_key"), reps)
+    sink += _query(index, String("zzz_definitely_absent"), reps)
 
     # Revalidation: the staleness sweep on an unchanged tree — what a
     # picker open costs when nothing moved.
     print("")
     t0 = monotonic_ms()
-    idx.begin_revalidation()
-    while idx.revalidate_step(1 << 30):
+    index.begin_revalidation()
+    while index.revalidate_step(1 << 30):
         pass
     t1 = monotonic_ms()
     print("revalidate, unchanged:", _ms(t1 - t0), " stats:", len(files))
@@ -151,7 +151,7 @@ def main() raises:
     if len(files) > 0:
         t0 = monotonic_ms()
         for _ in range(20):
-            _ = idx.reindex_file(files[0])
+            _ = index.reindex_file(files[0])
         t1 = monotonic_ms()
         print("reindex one file:     ", _per(t1 - t0, 20))
 

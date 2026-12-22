@@ -684,21 +684,21 @@ def test_file_tree_expand_collapse() raises:
     var initial_count = len(t.entries)
     assert_true(initial_count > 0)
     # Find a known directory ("examples") and expand it.
-    var examples_idx = -1
+    var examples_index = -1
     for entry_index in range(len(t.entries)):
         if t.entries[entry_index].name == String("examples") and t.entries[entry_index].is_dir:
-            examples_idx = entry_index
+            examples_index = entry_index
             break
-    assert_true(examples_idx >= 0)
-    assert_false(t.entries[examples_idx].is_expanded)
-    t._toggle_expand(examples_idx)
-    assert_true(t.entries[examples_idx].is_expanded)
+    assert_true(examples_index >= 0)
+    assert_false(t.entries[examples_index].is_expanded)
+    t._toggle_expand(examples_index)
+    assert_true(t.entries[examples_index].is_expanded)
     assert_true(len(t.entries) > initial_count)
     # Children of examples/ have depth=1 and live right after the entry.
-    assert_equal(t.entries[examples_idx + 1].depth, 1)
+    assert_equal(t.entries[examples_index + 1].depth, 1)
     # Collapse: list shrinks back to the initial count.
-    t._toggle_expand(examples_idx)
-    assert_false(t.entries[examples_idx].is_expanded)
+    t._toggle_expand(examples_index)
+    assert_false(t.entries[examples_index].is_expanded)
     assert_equal(len(t.entries), initial_count)
 
 
@@ -736,12 +736,12 @@ def test_file_tree_chevron_click_expands_immediately() raises:
     t.open(String("."))
     var screen = Rect(0, 0, 100, 30)
     var area = t.rect(screen)
-    var examples_idx = -1
+    var examples_index = -1
     for entry_index in range(len(t.entries)):
         if t.entries[entry_index].name == String("examples") and t.entries[entry_index].is_dir:
-            examples_idx = entry_index
+            examples_index = entry_index
             break
-    assert_true(examples_idx >= 0)
+    assert_true(examples_index >= 0)
     # Nothing selected yet — the chevron click must not need a
     # select-first round trip.
     assert_equal(t.selected, -1)
@@ -749,17 +749,17 @@ def test_file_tree_chevron_click_expands_immediately() raises:
     # Chevron column for a depth-0 entry is the first content column;
     # rows start at the panel's top edge (no title row).
     var chevron_x = area.a.x + 1
-    var row_y = area.a.y + examples_idx
+    var row_y = area.a.y + examples_index
     var click = Event.mouse_event(
         Point(chevron_x, row_y), MOUSE_BUTTON_LEFT, True, False,
     )
     assert_true(t.handle_mouse(click, screen))
-    assert_true(t.entries[examples_idx].is_expanded)
+    assert_true(t.entries[examples_index].is_expanded)
     assert_true(len(t.entries) > initial_count)
-    assert_equal(t.selected, examples_idx)
+    assert_equal(t.selected, examples_index)
     # Same click again collapses right back — still single-click.
     assert_true(t.handle_mouse(click, screen))
-    assert_false(t.entries[examples_idx].is_expanded)
+    assert_false(t.entries[examples_index].is_expanded)
     assert_equal(len(t.entries), initial_count)
     # A click on the *name* (past the chevron) of a non-selected dir
     # still selects without toggling, preserving the two-step open for
@@ -769,8 +769,8 @@ def test_file_tree_chevron_click_expands_immediately() raises:
         Point(chevron_x + 2, row_y), MOUSE_BUTTON_LEFT, True, False,
     )
     assert_true(t.handle_mouse(name_click, screen))
-    assert_false(t.entries[examples_idx].is_expanded)
-    assert_equal(t.selected, examples_idx)
+    assert_false(t.entries[examples_index].is_expanded)
+    assert_equal(t.selected, examples_index)
 
 
 def test_file_tree_starts_at_top_row_when_host_owns_menu() raises:
@@ -825,23 +825,23 @@ def test_file_tree_modified_rows_tinted_like_tab_bar() raises:
     var screen = Rect(0, 0, 100, 40)
     var area = t.rect(screen)
     # Flag the first top-level file entry as modified.
-    var file_idx = -1
+    var file_index = -1
     for entry_index in range(len(t.entries)):
         if not t.entries[entry_index].is_dir:
-            file_idx = entry_index
+            file_index = entry_index
             break
-    assert_true(file_idx >= 0)
+    assert_true(file_index >= 0)
     var modified = List[String]()
-    modified.append(t.entries[file_idx].path)
+    modified.append(t.entries[file_index].path)
     t.set_modified_paths(modified^)
     var c = Canvas(screen.width(), screen.height())
     t.paint(c, screen)
-    var row_y = area.a.y + file_idx       # scroll is 0, no title row
+    var row_y = area.a.y + file_index       # scroll is 0, no title row
     var cx = area.a.x + 1                 # first content column (right dock)
     assert_equal(c.get(cx, row_y).attr.bg, LIGHT_GREEN)
     assert_equal(c.get(cx, row_y).attr.fg, BLACK)
     # Selecting the row flips it to the active-tab dirty colors.
-    t.selected = file_idx
+    t.selected = file_index
     t.paint(c, screen)
     assert_equal(c.get(cx, row_y).attr.bg, GREEN)
     assert_equal(c.get(cx, row_y).attr.fg, WHITE)
@@ -854,15 +854,15 @@ def test_file_tree_version_tracks_listing_and_modified_set() raises:
     var t = FileTree()
     t.open(String("."))
     var v0 = t.entries_version
-    var file_idx = -1
-    var dir_idx = -1
+    var file_index = -1
+    var dir_index = -1
     for entry_index in range(len(t.entries)):
-        if t.entries[entry_index].is_dir and dir_idx < 0:
-            dir_idx = entry_index
-        if not t.entries[entry_index].is_dir and file_idx < 0:
-            file_idx = entry_index
-    assert_true(file_idx >= 0 and dir_idx >= 0)
-    var path = t.entries[file_idx].path
+        if t.entries[entry_index].is_dir and dir_index < 0:
+            dir_index = entry_index
+        if not t.entries[entry_index].is_dir and file_index < 0:
+            file_index = entry_index
+    assert_true(file_index >= 0 and dir_index >= 0)
+    var path = t.entries[file_index].path
     var mods = List[String]()
     mods.append(path)
     t.set_modified_paths(mods.copy())
@@ -875,7 +875,7 @@ def test_file_tree_version_tracks_listing_and_modified_set() raises:
     assert_true(t.entries_version != v1)
     assert_false(t.is_modified(path))
     var v2 = t.entries_version
-    t._toggle_expand(dir_idx)
+    t._toggle_expand(dir_index)
     assert_true(t.entries_version != v2)
 
 
@@ -1154,7 +1154,7 @@ def test_top_level_esc_does_not_quit() raises:
     assert_false(Bool(maybe))
     # ESC closes an open menu but still doesn't bubble.
     d.menu_bar.add(Menu(String("File"), List[MenuItem]()))
-    d.menu_bar.open_idx = 0
+    d.menu_bar.open_index = 0
     assert_true(d.menu_bar.is_open())
     var maybe2 = d.handle_event(Event.key_event(KEY_ESC), _SCREEN)
     assert_false(Bool(maybe2))
@@ -1228,18 +1228,18 @@ def test_file_indexer_ignored_mode_skips_directory_entries() raises:
         join_path(nm, String("dep.js")), String("// noise\n"),
     ))
 
-    var idx_opt = FileIndexer.start(root, ignored_only=True)
-    assert_true(Bool(idx_opt))
+    var index_opt = FileIndexer.start(root, ignored_only=True)
+    assert_true(Bool(index_opt))
     var got = List[String]()
     # Poll until the child exits; tiny repo, so bound the wait at ~10 s.
     for _ in range(2000):
-        var batch = idx_opt.value().poll(root)
+        var batch = index_opt.value().poll(root)
         for ref summary in batch:
             got.append(summary)
-        if not idx_opt.value().alive:
+        if not index_opt.value().alive:
             break
         _ = external_call["usleep", Int32](Int32(5000))   # 5 ms
-    assert_false(idx_opt.value().alive)
+    assert_false(index_opt.value().alive)
     var saw_env = False
     var saw_dir_entry = False
     for ref got_item in got:
@@ -1300,14 +1300,14 @@ def test_file_indexer_drains_full_stream_to_eof() raises:
     var expected = 1600
 
     for _ in range(6):
-        var idx_opt = FileIndexer.start(root)
-        assert_true(Bool(idx_opt))
+        var index_opt = FileIndexer.start(root)
+        assert_true(Bool(index_opt))
         var count = 0
         var deadline = monotonic_ms() + 10_000
         while True:
-            var batch = idx_opt.value().poll(root)
+            var batch = index_opt.value().poll(root)
             count += len(batch)
-            if not idx_opt.value().alive:
+            if not index_opt.value().alive:
                 break
             if monotonic_ms() > deadline:
                 raise Error("FileIndexer still alive after 10 s")
@@ -1357,11 +1357,11 @@ def test_file_indexer_returns_its_pipes_on_every_path() raises:
 
     # The cut-short path too — ``close()`` on the picker takes this one.
     for _ in range(5):
-        var idx_opt = FileIndexer.start(root)
-        assert_true(Bool(idx_opt))
-        var idx = idx_opt.take()
-        _ = idx.poll(root)
-        idx._terminate()
+        var index_opt = FileIndexer.start(root)
+        assert_true(Bool(index_opt))
+        var index = index_opt.take()
+        _ = index.poll(root)
+        index._terminate()
     assert_equal(len(list_directory(String("/dev/fd"))), base)
 
     var rm = List[String]()
@@ -1373,14 +1373,14 @@ def test_file_indexer_returns_its_pipes_on_every_path() raises:
 
 def _drain_indexer(root: String) raises -> Int:
     """Run one ``FileIndexer`` to completion; return the path count."""
-    var idx_opt = FileIndexer.start(root)
-    if not idx_opt:
+    var index_opt = FileIndexer.start(root)
+    if not index_opt:
         return -1
-    var idx = idx_opt.take()
+    var index = index_opt.take()
     var total = 0
     for _ in range(5000):
-        total += len(idx.poll(root))
-        if not idx.alive:
+        total += len(index.poll(root))
+        if not index.alive:
             break
         _ = external_call["usleep", Int32](Int32(1000))   # 1 ms
     return total
@@ -1553,12 +1553,12 @@ def test_apply_language_overrides_replaces_candidates() raises:
     var overrides = List[LanguageServerOverride]()
     overrides.append(ov^)
     var merged = apply_language_overrides(specs.copy(), overrides)
-    var idx = catalog_by_language(merged, String("python"))
-    assert_true(idx >= 0)
-    assert_equal(len(merged[idx].candidates), 1)
-    assert_equal(merged[idx].candidates[0].argv[0], String("my-pyright"))
+    var index = catalog_by_language(merged, String("python"))
+    assert_true(index >= 0)
+    assert_equal(len(merged[index].candidates), 1)
+    assert_equal(merged[index].candidates[0].argv[0], String("my-pyright"))
     # File types kept from built-in (override didn't supply any).
-    assert_true(len(merged[idx].file_types) > 0)
+    assert_true(len(merged[index].file_types) > 0)
 
 
 def test_apply_language_overrides_adds_new_language() raises:
@@ -2163,9 +2163,9 @@ def test_doc_registry_lookup() raises:
             assert_equal(
                 catalog_by_extension(specs, file_type), spec_index,
             )
-    var py_idx = catalog_by_extension(specs, String("py"))
-    assert_equal(specs[py_idx].language_id, String("python"))
-    assert_equal(specs[py_idx].slug, String("python~3.12"))
+    var py_index = catalog_by_extension(specs, String("py"))
+    assert_equal(specs[py_index].language_id, String("python"))
+    assert_equal(specs[py_index].slug, String("python~3.12"))
     # Unknown extension hits the not-found path.
     assert_equal(catalog_by_extension(specs, String("xyz")), -1)
 

@@ -57,10 +57,10 @@ struct NamesReview(Movable, UIDialog):
     var title: String
     var root: String
     # The changeset model, and its picker entries flattened into one list:
-    # ``change_tab`` / ``change_idx`` per row.
+    # ``change_tab`` / ``change_index`` per row.
     var model: ReviewMode
     var change_tab: List[Int]
-    var change_idx: List[Int]
+    var change_index: List[Int]
     var change: Int
     # The changesets shown most recently, the current one last. Each holds
     # its files' after texts (for the code view), so only a few are kept.
@@ -83,7 +83,7 @@ struct NamesReview(Movable, UIDialog):
         self.root = String("")
         self.model = ReviewMode()
         self.change_tab = List[Int]()
-        self.change_idx = List[Int]()
+        self.change_index = List[Int]()
         self.change = -1
         self._loaded = List[_Loaded]()
         self.paths = List[String]()
@@ -106,14 +106,14 @@ struct NamesReview(Movable, UIDialog):
         self.root = root^
         self.model.open(self.root)
         self.change_tab = List[Int]()
-        self.change_idx = List[Int]()
+        self.change_index = List[Int]()
         var start = 0
         for t in range(REVIEW_TAB_COUNT):
             for changeset_index in range(self.model.changeset_count(t)):
                 if self.model.changeset_key(t, changeset_index) == last:
                     start = len(self.change_tab)
                 self.change_tab.append(t)
-                self.change_idx.append(changeset_index)
+                self.change_index.append(changeset_index)
         self._loaded = List[_Loaded]()
         self.change = -1
         self.open_requested = False
@@ -122,7 +122,7 @@ struct NamesReview(Movable, UIDialog):
         self._select_change(start)
         if same and start < len(self.change_tab) \
                 and self.model.changeset_key(
-                    self.change_tab[start], self.change_idx[start]
+                    self.change_tab[start], self.change_index[start]
                 ) == last \
                 and keep_name < len(self.names):
             self.selected = keep_name
@@ -143,14 +143,14 @@ struct NamesReview(Movable, UIDialog):
             return
         self.change = c
         var tab = self.change_tab[c]
-        var idx = self.change_idx[c]
-        var key = self.model.changeset_key(tab, idx)
+        var index = self.change_index[c]
+        var key = self.model.changeset_key(tab, index)
         var hit = -1
         for loaded_item_index in range(len(self._loaded)):
             if self._loaded[loaded_item_index].key == key:
                 hit = loaded_item_index
         if hit < 0:
-            self.model.load_changeset(tab, idx)
+            self.model.load_changeset(tab, index)
             var names = self.model.new_names()
             var title = self.model.title
             var paths = self.model.paths()
@@ -194,7 +194,7 @@ struct NamesReview(Movable, UIDialog):
         var change_rows = List[List[String]]()
         for c in range(len(self.change_tab)):
             var label = self.model.changeset_label(
-                self.change_tab[c], self.change_idx[c],
+                self.change_tab[c], self.change_index[c],
             )
             # "<sha or branch>  <subject>"; unstaged / staged have no subject.
             var head = label

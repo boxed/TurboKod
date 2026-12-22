@@ -306,19 +306,19 @@ def test_tmux_commands_reach_only_their_own_session() raises:
     _ = _tmux([String("kill-server")])
 
 
-def _run_pane_settles(mut d: Desktop, idx: Int) -> Bool:
-    """Tick until run pane ``idx`` has seen its process exit, up to ~5 s."""
+def _run_pane_settles(mut d: Desktop, index: Int) -> Bool:
+    """Tick until run pane ``index`` has seen its process exit, up to ~5 s."""
     var waited = 0
     while waited < 5000:
         d.terminal_tick()
-        if d.terminal_panes[idx].run_exited:
+        if d.terminal_panes[index].run_exited:
             return True
         sleep_ms(20)
         waited += 20
     return False
 
-def _run_pane_runs(mut d: Desktop, idx: Int, command: String) raises -> Bool:
-    """Tick until run pane ``idx``'s wrapper shell has started ``command``
+def _run_pane_runs(mut d: Desktop, index: Int, command: String) raises -> Bool:
+    """Tick until run pane ``index``'s wrapper shell has started ``command``
     (a child process of that name), up to 5 s. The wrapper sets its
     Ctrl-C trap before it starts the command, so from then on a Stop ends
     the command and not the wrapper."""
@@ -327,7 +327,7 @@ def _run_pane_runs(mut d: Desktop, idx: Int, command: String) raises -> Bool:
         d.terminal_tick()
         var pid = String(_tmux([
             String("display-message"), String("-p"), String("-t"),
-            String("=") + d.terminal_panes[idx].tmux_session + String(":"),
+            String("=") + d.terminal_panes[index].tmux_session + String(":"),
             String("#{pane_pid}"),
         ]).strip())
         if len(pid.as_bytes()) > 0:
@@ -341,15 +341,15 @@ def _run_pane_runs(mut d: Desktop, idx: Int, command: String) raises -> Bool:
     return False
 
 
-def _run_pane_rescanned(mut d: Desktop, idx: Int) -> Bool:
-    """Tick until run pane ``idx`` has made its scan for an exit line once
+def _run_pane_rescanned(mut d: Desktop, index: Int) -> Bool:
+    """Tick until run pane ``index`` has made its scan for an exit line once
     the start's grace window is over (or seen the process exit), up to
     5 s — after it, an old exit line on screen would have been taken."""
     var deadline = monotonic_ms() + 5000
     while monotonic_ms() < deadline:
         d.terminal_tick()
-        if not d.terminal_panes[idx].is_running() \
-                or not d.terminal_panes[idx]._run_rescan:
+        if not d.terminal_panes[index].is_running() \
+                or not d.terminal_panes[index]._run_rescan:
             return True
         sleep_ms(10)
     return False

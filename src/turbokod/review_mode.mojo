@@ -595,14 +595,14 @@ struct ReviewMode(Movable):
             )
         return new_names_in(paths, befores, afters)
 
-    def load_file(mut self, idx: Int):
-        """Fetch file ``idx``'s before/after text if not yet loaded, and
+    def load_file(mut self, index: Int):
+        """Fetch file ``index``'s before/after text if not yet loaded, and
         replace git's changed-row estimate with the exact ``build_diff_rows``
         count — the basis ``changed_lines_through`` uses, so the progress
         bar's numerator and denominator agree on every file shown."""
-        if idx < 0 or idx >= len(self.files) or self.files[idx].loaded:
+        if index < 0 or index >= len(self.files) or self.files[index].loaded:
             return
-        var path = self.files[idx].path
+        var path = self.files[index].path
         var before: String
         var after: String
         if self.src == _SRC_UNSTAGED or self.branch_checked_out:
@@ -629,11 +629,11 @@ struct ReviewMode(Movable):
             # first appearance → shows as all-added).
             before = fetch_blob_text(self.root, self.source_ref + String("~1"), path)
             after = fetch_blob_text(self.root, self.source_ref, path)
-        self.files[idx].changed_lines = _count_changed_lines(before, after)
-        self.files[idx].before = before^
-        self.files[idx].after = after^
-        self.files[idx].loaded = True
-        if self._cum_file == idx:
+        self.files[index].changed_lines = _count_changed_lines(before, after)
+        self.files[index].before = before^
+        self.files[index].after = after^
+        self.files[index].loaded = True
+        if self._cum_file == index:
             self._cum_file = -1
 
     def build_from_pairs(
@@ -789,21 +789,21 @@ struct ReviewMode(Movable):
             b = last
         return self._cum_prefix[b]
 
-    def file_is_added(self, idx: Int) -> Bool:
-        if 0 <= idx and idx < len(self.files):
-            return self.files[idx].added
+    def file_is_added(self, index: Int) -> Bool:
+        if 0 <= index and index < len(self.files):
+            return self.files[index].added
         return False
 
-    def file_is_deleted(self, idx: Int) -> Bool:
-        if 0 <= idx and idx < len(self.files):
-            return self.files[idx].deleted
+    def file_is_deleted(self, index: Int) -> Bool:
+        if 0 <= index and index < len(self.files):
+            return self.files[index].deleted
         return False
 
-    def goto_file(mut self, idx: Int) -> Bool:
-        """Jump straight to file ``idx`` (the review file tree's click).
+    def goto_file(mut self, index: Int) -> Bool:
+        """Jump straight to file ``index`` (the review file tree's click).
         Returns True if the current file actually changed."""
         var before = self.cur_file
-        self._goto_file(idx)
+        self._goto_file(index)
         return self.cur_file != before
 
     def consume_nav(mut self) -> Int:
@@ -818,10 +818,10 @@ struct ReviewMode(Movable):
         self._goto_file(self.cur_file + direction)
         return self.cur_file != before
 
-    def _goto_file(mut self, idx: Int):
+    def _goto_file(mut self, index: Int):
         if self.file_count() == 0:
             return
-        var file_index = idx
+        var file_index = index
         if file_index < 0:
             file_index = 0
         if file_index >= self.file_count():
@@ -968,16 +968,16 @@ struct ReviewMode(Movable):
         var painter = Painter(rows_rect)
         var first = self.picker_list.scroll()
         for r in range(rect.height()):
-            var idx = first + r
-            if idx >= len(self.picker_pushed):
+            var index = first + r
+            if index >= len(self.picker_pushed):
                 break
-            if self.picker_pushed[idx]:
+            if self.picker_pushed[index]:
                 continue
-            var sel = self.picker_list.is_selected(idx)
+            var sel = self.picker_list.is_selected(index)
             var bg = list_row_attr(sel, True, body_attr).bg
             _ = painter.put_text(
                 canvas, Point(rect.a.x, rect.a.y + r),
-                String("↑") + self.picker_ref[idx],
+                String("↑") + self.picker_ref[index],
                 Attr(LIGHT_RED if sel else RED, bg),
             )
 

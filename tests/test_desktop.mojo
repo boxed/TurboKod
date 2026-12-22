@@ -129,7 +129,7 @@ def test_attention_stays_unseen_until_seen_then_flashes_its_pane() raises:
     var flashes = d.attention_flashes(screen, False)
     # The debug pane isn't open, so only the terminal pane shows one.
     assert_equal(len(flashes), 1)
-    assert_equal(flashes[0].idx, 1)
+    assert_equal(flashes[0].index, 1)
     assert_true(flashes[0].rect == d.terminal_pane_rect(screen, 1))
     # The floating-panels surface doesn't show the docked panes' outline.
     assert_equal(len(d.attention_flashes(screen, True)), 0)
@@ -202,49 +202,49 @@ def test_open_file_at_golden_when_already_open() raises:
     var screen = Rect(0, 0, 120, 50)
     # Fresh open at a deep line.
     d.open_file_at(path, 1500, 0, screen)
-    var idx = len(d.windows.windows) - 1
-    assert_true(d.windows.windows[idx].is_editor)
-    var h = d.windows.windows[idx].interior().height()
+    var index = len(d.windows.windows) - 1
+    assert_true(d.windows.windows[index].is_editor)
+    var h = d.windows.windows[index].interior().height()
     var above = ((h - 1) * 382) // 1000
     assert_equal(
-        d.windows.windows[idx].editor.selections[0].row
-            - d.windows.windows[idx].editor.scroll_y,
+        d.windows.windows[index].editor.selections[0].row
+            - d.windows.windows[index].editor.scroll_y,
         above,
     )                                            # fresh = golden
     # Jump again to a different deep line — now ALREADY open (same path).
     d.open_file_at(path, 2500, 0, screen)
-    assert_equal(len(d.windows.windows), idx + 1)   # no second window
+    assert_equal(len(d.windows.windows), index + 1)   # no second window
     assert_equal(
-        d.windows.windows[idx].editor.selections[0].row
-            - d.windows.windows[idx].editor.scroll_y,
+        d.windows.windows[index].editor.selections[0].row
+            - d.windows.windows[index].editor.scroll_y,
         above,
     )                                            # already-open = golden too
     # ``_jump_to`` (goto-definition / references / nav) defaults to golden
     # for an already-open file too — the regression the user hit.
     d._jump_to(FileLocation(path, 1000, 0), screen)
-    assert_equal(len(d.windows.windows), idx + 1)
+    assert_equal(len(d.windows.windows), index + 1)
     assert_equal(
-        d.windows.windows[idx].editor.selections[0].row
-            - d.windows.windows[idx].editor.scroll_y,
+        d.windows.windows[index].editor.selections[0].row
+            - d.windows.windows[index].editor.scroll_y,
         above,
     )
     # …and the debugger opt-out (``golden=False``) does NOT golden-center:
     # a small step from the current line keeps minimal edge scroll.
     d._jump_to(FileLocation(path, 1005, 0), screen, golden=False)
     assert_equal(
-        d.windows.windows[idx].editor.selections[0].row
-            - d.windows.windows[idx].editor.scroll_y,
+        d.windows.windows[index].editor.selections[0].row
+            - d.windows.windows[index].editor.scroll_y,
         above + 5,                               # 5 rows below the golden row
     )
     # Regression: with soft/smart wrap ON (the myapp-project default), an
     # already-open jump still golden-centers rather than falling back to
     # minimal edge scroll. Short lines wrap to one visual row each, so the
     # buffer-row offset equals the visual-row offset = ``above``.
-    d.windows.windows[idx].editor.wrap_mode = WRAP_SOFT
+    d.windows.windows[index].editor.wrap_mode = WRAP_SOFT
     d._jump_to(FileLocation(path, 2000, 0), screen)
     assert_equal(
-        d.windows.windows[idx].editor.selections[0].row
-            - d.windows.windows[idx].editor.scroll_y,
+        d.windows.windows[index].editor.selections[0].row
+            - d.windows.windows[index].editor.scroll_y,
         above,
     )
 
@@ -257,44 +257,44 @@ def test_desktop_project_lifecycle() raises:
     # project is loaded. Right-aligned so it lives on the far right
     # of the menu bar. The empty default config has no recents to
     # show, so the initial item list is empty.
-    var idx = d._project_menu_idx
-    assert_true(idx >= 0)
-    assert_true(d.menu_bar.menus[idx].visible)
-    assert_true(d.menu_bar.menus[idx].right_aligned)
-    assert_equal(d.menu_bar.menus[idx].label, String("Project"))
-    assert_equal(len(d.menu_bar.menus[idx].items), 0)
+    var index = d._project_menu_index
+    assert_true(index >= 0)
+    assert_true(d.menu_bar.menus[index].visible)
+    assert_true(d.menu_bar.menus[index].right_aligned)
+    assert_equal(d.menu_bar.menus[index].label, String("Project"))
+    assert_equal(len(d.menu_bar.menus[index].items), 0)
     d.detect_project_from(String("examples/hello.mojo"))
     assert_true(d.project)
-    assert_true(d.menu_bar.menus[idx].visible)
+    assert_true(d.menu_bar.menus[index].visible)
     # Label stays "Project" — the project name lives in the window
     # title bar, not the menu label.
-    assert_equal(d.menu_bar.menus[idx].label, String("Project"))
+    assert_equal(d.menu_bar.menus[index].label, String("Project"))
     # Active-project items: Project Settings..., Spelling..., separator,
     # the project list (the active project included, checked), separator,
     # close. (The file-tree cycle lives in the host's View menu, not
     # here.) Separators carry no action.
     assert_equal(
-        d.menu_bar.menus[idx].items[0].action, PROJECT_SETTINGS,
+        d.menu_bar.menus[index].items[0].action, PROJECT_SETTINGS,
     )
     assert_equal(
-        d.menu_bar.menus[idx].items[1].label, String("Spelling..."),
+        d.menu_bar.menus[index].items[1].label, String("Spelling..."),
     )
-    assert_true(d.menu_bar.menus[idx].items[2].is_separator)
-    var last = len(d.menu_bar.menus[idx].items) - 1
+    assert_true(d.menu_bar.menus[index].items[2].is_separator)
+    var last = len(d.menu_bar.menus[index].items) - 1
     assert_equal(
-        d.menu_bar.menus[idx].items[last].action, PROJECT_CLOSE_ACTION,
+        d.menu_bar.menus[index].items[last].action, PROJECT_CLOSE_ACTION,
     )
-    assert_true(d.menu_bar.menus[idx].items[last - 1].is_separator)
+    assert_true(d.menu_bar.menus[index].items[last - 1].is_separator)
     # The active project is listed and checked rather than skipped —
     # that's what makes the menu say which project this window is.
     assert_equal(
-        d.menu_bar.menus[idx].items[3].action,
+        d.menu_bar.menus[index].items[3].action,
         PROJECT_OPEN_RECENT_PREFIX + d.project.value(),
     )
-    assert_true(d.menu_bar.menus[idx].items[3].checkable)
-    assert_true(d.menu_bar.menus[idx].items[3].checked)
+    assert_true(d.menu_bar.menus[index].items[3].checkable)
+    assert_true(d.menu_bar.menus[index].items[3].checked)
     assert_equal(
-        d.menu_bar.menus[idx].items[3].label, basename(d.project.value()),
+        d.menu_bar.menus[index].items[3].label, basename(d.project.value()),
     )
     # Detection is sticky: a second call doesn't reset the project.
     var first = d.project.value()
@@ -307,19 +307,19 @@ def test_desktop_project_lifecycle() raises:
     var was = d.project.value()
     d.close_project()
     assert_false(d.project)
-    assert_true(d.menu_bar.menus[idx].visible)
-    assert_equal(d.menu_bar.menus[idx].label, String("Project"))
-    assert_true(len(d.menu_bar.menus[idx].items) >= 1)
+    assert_true(d.menu_bar.menus[index].visible)
+    assert_equal(d.menu_bar.menus[index].label, String("Project"))
+    assert_true(len(d.menu_bar.menus[index].items) >= 1)
     assert_equal(
-        d.menu_bar.menus[idx].items[0].action,
+        d.menu_bar.menus[index].items[0].action,
         PROJECT_OPEN_RECENT_PREFIX + was,
     )
-    assert_false(d.menu_bar.menus[idx].items[0].checked)
+    assert_false(d.menu_bar.menus[index].items[0].checked)
     # After closing, detection works again.
     d.detect_project_from(String("examples/hello.mojo"))
     assert_true(d.project)
-    assert_true(d.menu_bar.menus[idx].visible)
-    assert_equal(d.menu_bar.menus[idx].label, String("Project"))
+    assert_true(d.menu_bar.menus[index].visible)
+    assert_equal(d.menu_bar.menus[index].label, String("Project"))
 
 
 def test_recent_project_pick_routes_to_new_window_when_host_owns_menu() raises:
@@ -358,8 +358,8 @@ def test_recent_project_pick_routes_to_new_window_when_host_owns_menu() raises:
 
 def _project_menu_row(imm d: Desktop, path: String) -> Int:
     """Index of the Project-menu row that opens ``path``, or -1."""
-    var idx = d._project_menu_idx
-    ref items = d.menu_bar.menus[idx].items
+    var index = d._project_menu_index
+    ref items = d.menu_bar.menus[index].items
     for item_index in range(len(items)):
         if items[item_index].action == PROJECT_OPEN_RECENT_PREFIX + path:
             return item_index
@@ -386,27 +386,27 @@ def test_project_menu_marks_active_and_open_projects() raises:
     d.config.recent_projects.append(other)
     # No project change — the per-frame rebuild is what has to notice.
     d._rebuild_project_menu()
-    var idx = d._project_menu_idx
+    var index = d._project_menu_index
     var active_row = _project_menu_row(d, root)
     var other_row = _project_menu_row(d, other)
     assert_true(active_row >= 0)
     assert_true(other_row >= 0)
-    assert_true(d.menu_bar.menus[idx].items[active_row].checked)
+    assert_true(d.menu_bar.menus[index].items[active_row].checked)
     assert_equal(
-        d.menu_bar.menus[idx].items[active_row].label, basename(root),
+        d.menu_bar.menus[index].items[active_row].label, basename(root),
     )
     # Open elsewhere: marked, but not checked — only one project is *this*
     # window's. The mark lives in the check column, not the label, so a
     # project's name stays its name.
-    assert_false(d.menu_bar.menus[idx].items[other_row].checked)
-    assert_equal(d.menu_bar.menus[idx].items[other_row].mark, MENU_MARK_OPEN)
+    assert_false(d.menu_bar.menus[index].items[other_row].checked)
+    assert_equal(d.menu_bar.menus[index].items[other_row].mark, MENU_MARK_OPEN)
     assert_equal(
-        d.menu_bar.menus[idx].items[other_row].label, basename(other),
+        d.menu_bar.menus[index].items[other_row].label, basename(other),
     )
     # ...and the active row carries no mark of its own — the checkmark is
     # the whole signal there.
     assert_equal(
-        d.menu_bar.menus[idx].items[active_row].mark, MENU_MARK_NONE,
+        d.menu_bar.menus[index].items[active_row].mark, MENU_MARK_NONE,
     )
     # Picking the active project is a no-op rather than a close-and-reopen.
     var screen = Rect(0, 0, 80, 24)
@@ -434,9 +434,9 @@ def test_project_menu_pick_follows_its_label_after_recents_reorder() raises:
     d._rebuild_project_menu()
     var row = _project_menu_row(d, a)
     assert_true(row >= 0)
-    var idx = d._project_menu_idx
-    var action = d.menu_bar.menus[idx].items[row].action.copy()
-    assert_equal(d.menu_bar.menus[idx].items[row].label, basename(a))
+    var index = d._project_menu_index
+    var action = d.menu_bar.menus[index].items[row].action.copy()
+    assert_equal(d.menu_bar.menus[index].items[row].label, basename(a))
     # Another window opens `b`; our next poll adopts its promotion.
     var reordered = List[String]()
     reordered.append(b)
@@ -639,7 +639,7 @@ def test_window_focus_change_saves_prior_window() raises:
 
 def test_window_focus_change_via_dispatch_action_saves() raises:
     """The tab bar click path lands at ``dispatch_action(WINDOW_FOCUS_PREFIX
-    + idx)``. After the next paint that route must have saved the
+    + index)``. After the next paint that route must have saved the
     previously focused dirty editor — same as direct ``focus_by_index``."""
     var path_a = _temp_path(String("_wfc_disp_a.txt"))
     var path_b = _temp_path(String("_wfc_disp_b.txt"))
@@ -1168,7 +1168,7 @@ def test_desktop_window_menu_lists_open_windows() raises:
     d.windows.add(Window(String("alpha"), Rect(0, 1, 20, 5), List[String]()))
     d.windows.add(Window(String("beta"),  Rect(0, 1, 20, 5), List[String]()))
     d._rebuild_window_menu()
-    var menu = d.menu_bar.menus[d._window_menu_idx].copy()
+    var menu = d.menu_bar.menus[d._window_menu_index].copy()
     # 2 window items + separator + Maximize all + Restore all = 5 items.
     assert_equal(len(menu.items), 5)
     assert_equal(menu.items[0].label, String("alpha"))
@@ -1183,7 +1183,7 @@ def test_desktop_window_menu_lists_open_windows() raises:
 def test_desktop_window_menu_when_empty() raises:
     var d = Desktop()
     d._rebuild_window_menu()
-    var menu = d.menu_bar.menus[d._window_menu_idx].copy()
+    var menu = d.menu_bar.menus[d._window_menu_index].copy()
     # No windows: skip the separator, just show the bulk actions.
     assert_equal(len(menu.items), 2)
     assert_equal(menu.items[0].label, String("Maximize all"))
@@ -1406,16 +1406,16 @@ def test_cmd_a_selects_all_in_focused_editor() raises:
     registered — so select-all worked on Linux and did nothing on macOS."""
     var d = Desktop()
     d.new_file(_SCREEN)
-    var idx = d.windows.focused
-    d.windows.windows[idx].editor.paste_text(String("line one\nline two"))
-    d.windows.windows[idx].editor.move_to(0, 0, False)
+    var index = d.windows.focused
+    d.windows.windows[index].editor.paste_text(String("line one\nline two"))
+    d.windows.windows[index].editor.move_to(0, 0, False)
     _ = d.handle_event(_key(UInt32(ord("a")), MOD_META), _SCREEN)
-    var fidx = d.windows.focused
-    assert_true(d.windows.windows[fidx].editor.has_selection())
-    assert_equal(d.windows.windows[fidx].editor.selections[0].anchor_row, 0)
-    assert_equal(d.windows.windows[fidx].editor.selections[0].anchor_col, 0)
-    assert_equal(d.windows.windows[fidx].editor.selections[0].row, 1)
-    assert_equal(d.windows.windows[fidx].editor.selections[0].col, 8)
+    var focused_index = d.windows.focused
+    assert_true(d.windows.windows[focused_index].editor.has_selection())
+    assert_equal(d.windows.windows[focused_index].editor.selections[0].anchor_row, 0)
+    assert_equal(d.windows.windows[focused_index].editor.selections[0].anchor_col, 0)
+    assert_equal(d.windows.windows[focused_index].editor.selections[0].row, 1)
+    assert_equal(d.windows.windows[focused_index].editor.selections[0].col, 8)
 
 
 def test_ctrl_a_still_selects_all_in_focused_editor() raises:
@@ -1423,9 +1423,9 @@ def test_ctrl_a_still_selects_all_in_focused_editor() raises:
     frontend's only select-all chord."""
     var d = Desktop()
     d.new_file(_SCREEN)
-    var idx = d.windows.focused
-    d.windows.windows[idx].editor.paste_text(String("abc"))
-    d.windows.windows[idx].editor.move_to(0, 0, False)
+    var index = d.windows.focused
+    d.windows.windows[index].editor.paste_text(String("abc"))
+    d.windows.windows[index].editor.move_to(0, 0, False)
     _ = d.handle_event(_key(UInt32(ord("a")), MOD_CTRL), _SCREEN)
     assert_true(d.windows.windows[d.windows.focused].editor.has_selection())
 
@@ -1597,7 +1597,7 @@ def test_window_menu_items_show_ctrl_n_shortcut() raises:
     d.windows.add(Window(String("b"), Rect(0, 1, 20, 5), List[String]()))
     d._rebuild_window_menu()
     d._refresh_shortcuts()
-    var menu = d.menu_bar.menus[d._window_menu_idx].copy()
+    var menu = d.menu_bar.menus[d._window_menu_index].copy()
     assert_equal(menu.items[0].label, String("a"))
     assert_equal(menu.items[0].shortcut, String("Ctrl+1"))
     assert_equal(menu.items[1].label, String("b"))
@@ -2860,8 +2860,8 @@ def test_desktop_snapshot_captures_per_window_rects() raises:
     # (the snapshot may emit relative or absolute paths depending on
     # whether ``editor.file_path`` is canonical-equal to the
     # project root).
-    var idx_a = -1
-    var idx_b = -1
+    var index_a = -1
+    var index_b = -1
     for window_index in range(len(session.windows)):
         var p = session.windows[window_index].path
         var pb = p.as_bytes()
@@ -2870,17 +2870,17 @@ def test_desktop_snapshot_captures_per_window_rects() raises:
         if len(pb) >= alen \
                 and String(StringSpan(unsafe_from_utf8=pb[len(pb) - alen:])) \
                 == String("a.txt"):
-            idx_a = window_index
+            index_a = window_index
         if len(pb) >= blen \
                 and String(StringSpan(unsafe_from_utf8=pb[len(pb) - blen:])) \
                 == String("b.txt"):
-            idx_b = window_index
-    assert_true(idx_a >= 0)
-    assert_true(idx_b >= 0)
-    assert_equal(session.windows[idx_a].win.rect.a.x, 2)
-    assert_equal(session.windows[idx_a].win.rect.b.x, 30)
-    assert_equal(session.windows[idx_b].win.rect.a.x, 40)
-    assert_equal(session.windows[idx_b].win.rect.b.x, 75)
+            index_b = window_index
+    assert_true(index_a >= 0)
+    assert_true(index_b >= 0)
+    assert_equal(session.windows[index_a].win.rect.a.x, 2)
+    assert_equal(session.windows[index_a].win.rect.b.x, 30)
+    assert_equal(session.windows[index_b].win.rect.a.x, 40)
+    assert_equal(session.windows[index_b].win.rect.b.x, 75)
     _ = external_call["system", Int32](cleanup.unsafe_ptr())
 
 
@@ -2925,28 +2925,28 @@ def test_desktop_restores_multiple_windows_at_distinct_positions() raises:
     # Compare against the canonical project root rather than the
     # original test path.
     var canonical = d.project.value()
-    var foo_idx = -1
-    var bar_idx = -1
+    var foo_index = -1
+    var bar_index = -1
     for window_index in range(len(d.windows.windows)):
         var fp = d.windows.windows[window_index].editor.file_path
         if fp == canonical + String("/foo.txt"):
-            foo_idx = window_index
+            foo_index = window_index
         if fp == canonical + String("/bar.txt"):
-            bar_idx = window_index
-    assert_true(foo_idx >= 0)
-    assert_true(bar_idx >= 0)
-    assert_equal(d.windows.windows[foo_idx].rect.a.x, 2)
-    assert_equal(d.windows.windows[foo_idx].rect.a.y, 1)
-    assert_equal(d.windows.windows[foo_idx].rect.b.x, 30)
-    assert_equal(d.windows.windows[foo_idx].rect.b.y, 12)
-    assert_equal(d.windows.windows[bar_idx].rect.a.x, 40)
-    assert_equal(d.windows.windows[bar_idx].rect.a.y, 5)
-    assert_equal(d.windows.windows[bar_idx].rect.b.x, 75)
-    assert_equal(d.windows.windows[bar_idx].rect.b.y, 25)
-    assert_equal(d.windows.windows[bar_idx].editor.selections[0].row, 1)
+            bar_index = window_index
+    assert_true(foo_index >= 0)
+    assert_true(bar_index >= 0)
+    assert_equal(d.windows.windows[foo_index].rect.a.x, 2)
+    assert_equal(d.windows.windows[foo_index].rect.a.y, 1)
+    assert_equal(d.windows.windows[foo_index].rect.b.x, 30)
+    assert_equal(d.windows.windows[foo_index].rect.b.y, 12)
+    assert_equal(d.windows.windows[bar_index].rect.a.x, 40)
+    assert_equal(d.windows.windows[bar_index].rect.a.y, 5)
+    assert_equal(d.windows.windows[bar_index].rect.b.x, 75)
+    assert_equal(d.windows.windows[bar_index].rect.b.y, 25)
+    assert_equal(d.windows.windows[bar_index].editor.selections[0].row, 1)
     # column 2 is past the end of "y": kept to the line
-    assert_equal(d.windows.windows[bar_idx].editor.selections[0].col, 1)
-    assert_equal(d.windows.focused, bar_idx)
+    assert_equal(d.windows.windows[bar_index].editor.selections[0].col, 1)
+    assert_equal(d.windows.focused, bar_index)
     _ = external_call["system", Int32](cleanup.unsafe_ptr())
 
 
@@ -3030,8 +3030,8 @@ def test_desktop_save_then_restore_round_trip_through_paint() raises:
     assert_true(d2._pending_restore)
     d2.paint(canvas, screen)
     assert_equal(len(d2.windows.windows), 2)
-    var p_idx = -1
-    var q_idx = -1
+    var p_index = -1
+    var q_index = -1
     for window_index in range(len(d2.windows.windows)):
         var fp = d2.windows.windows[window_index].editor.file_path
         var fpb = fp.as_bytes()
@@ -3039,21 +3039,21 @@ def test_desktop_save_then_restore_round_trip_through_paint() raises:
         if len(fpb) >= slen \
                 and String(StringSpan(unsafe_from_utf8=fpb[len(fpb) - slen:])) \
                 == String("/p.txt"):
-            p_idx = window_index
+            p_index = window_index
         if len(fpb) >= slen \
                 and String(StringSpan(unsafe_from_utf8=fpb[len(fpb) - slen:])) \
                 == String("/q.txt"):
-            q_idx = window_index
-    assert_true(p_idx >= 0)
-    assert_true(q_idx >= 0)
+            q_index = window_index
+    assert_true(p_index >= 0)
+    assert_true(q_index >= 0)
     # Each restored window must keep its own saved rect — not collapse
     # to a shared default.
-    assert_true(d2.windows.windows[p_idx].rect.a.x \
-                != d2.windows.windows[q_idx].rect.a.x)
-    assert_equal(d2.windows.windows[p_idx].rect.a.x, 2)
-    assert_equal(d2.windows.windows[p_idx].rect.b.x, 30)
-    assert_equal(d2.windows.windows[q_idx].rect.a.x, 40)
-    assert_equal(d2.windows.windows[q_idx].rect.b.x, 75)
+    assert_true(d2.windows.windows[p_index].rect.a.x \
+                != d2.windows.windows[q_index].rect.a.x)
+    assert_equal(d2.windows.windows[p_index].rect.a.x, 2)
+    assert_equal(d2.windows.windows[p_index].rect.b.x, 30)
+    assert_equal(d2.windows.windows[q_index].rect.a.x, 40)
+    assert_equal(d2.windows.windows[q_index].rect.b.x, 75)
     _ = external_call["system", Int32](cleanup.unsafe_ptr())
 
 
@@ -3279,10 +3279,10 @@ def test_desktop_shutdown_releases_its_libonig_handles() raises:
     d.open_file(path, screen)
     var canvas = Canvas(100, 40)
     d.paint(canvas, screen)
-    var idx = len(d.windows.windows) - 1
+    var index = len(d.windows.windows) - 1
     # A Find compiles a regex that lives on the Editor, not the registry —
     # invisible to the grammar release, so it needs its own teardown.
-    _ = d.windows.windows[idx].editor.find_next(String("Foo"))
+    _ = d.windows.windows[index].editor.find_next(String("Foo"))
     assert_true(onig_tracked_count() > live)
     d.shutdown()
     assert_equal(onig_tracked_count(), live)
@@ -3332,16 +3332,16 @@ def test_closing_a_window_releases_its_find_regex() raises:
     var d = Desktop()
     var screen = Rect(0, 0, 100, 40)
     d.open_file(a, screen)
-    var idx_a = len(d.windows.windows) - 1
+    var index_a = len(d.windows.windows) - 1
     d.open_file(b, screen)
-    var idx_b = len(d.windows.windows) - 1
+    var index_b = len(d.windows.windows) - 1
     # A Find compiles a regex that lives on the Editor, not on the
     # grammar registry — the default search options are case-*insensitive*,
     # which is precisely the configuration that needs libonig.
-    _ = d.windows.windows[idx_a].editor.find_next(String("Foo"))
-    _ = d.windows.windows[idx_b].editor.find_next(String("Foo"))
+    _ = d.windows.windows[index_a].editor.find_next(String("Foo"))
+    _ = d.windows.windows[index_b].editor.find_next(String("Foo"))
     assert_true(onig_tracked_count() > live)
-    assert_true(d.windows.close_by_index(idx_a))
+    assert_true(d.windows.close_by_index(index_a))
     assert_true(d.windows.close_focused())
     # Every window that compiled a regex is gone, so the count is already
     # back at the baseline — shutdown has nothing left to reach.
@@ -3504,12 +3504,12 @@ def test_find_symbol_index_sees_unsaved_buffer_text() raises:
     var d = Desktop()
     d.project = Optional[String](root)
     d.open_file(root + String("/mod.py"), _SCREEN)
-    var idx = d._focused_editor_idx()
-    assert_true(idx >= 0)
-    d.windows.windows[idx].editor.buffer.lines.append(
+    var index = d._focused_editor_index()
+    assert_true(index >= 0)
+    d.windows.windows[index].editor.buffer.lines.append(
         String("unsaved_symbol = 2"),
     )
-    d.windows.windows[idx].editor.dirty = True
+    d.windows.windows[index].editor.dirty = True
 
     d._open_find_symbol()
     var frames = 0
@@ -3629,12 +3629,12 @@ def test_find_symbol_qualified_query_lists_and_jumps_to_class_members() raises:
     assert_true(d.find_symbol.take_submitted())
     d._submit_find_symbol(_SCREEN)
     assert_false(d.find_symbol.active)
-    var idx = d._focused_editor_idx()
-    assert_true(idx >= 0)
+    var index = d._focused_editor_index()
+    assert_true(index >= 0)
     assert_equal(
-        d.windows.windows[idx].editor.file_path, root + String("/models.py"),
+        d.windows.windows[index].editor.file_path, root + String("/models.py"),
     )
-    assert_equal(d.windows.windows[idx].editor.selections[0].row, 5)
+    assert_equal(d.windows.windows[index].editor.selections[0].row, 5)
 
     # A member the class doesn't have lists nothing.
     d._open_find_symbol()
@@ -3697,7 +3697,7 @@ def test_project_spelling_dialog_adds_to_project_dictionary() raises:
     d.speller.set_project(root)
     d._rebuild_project_menu(force=True)
     var found = False
-    var items = d.menu_bar.menus[d._project_menu_idx].items.copy()
+    var items = d.menu_bar.menus[d._project_menu_index].items.copy()
     for ref item in items:
         if item.label == String("Spelling..."):
             found = True

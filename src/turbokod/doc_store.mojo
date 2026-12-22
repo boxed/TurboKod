@@ -12,7 +12,7 @@ Lifecycle:
    not parseable, so callers can surface a useful error instead of
    silently degrading to an empty picker.
 4. ``store.entries`` — flat ``List[DocEntry]`` for the picker to filter.
-5. ``store.html_for(entry_idx)`` — read the raw HTML for one entry from
+5. ``store.html_for(entry_index)`` — read the raw HTML for one entry from
    ``db.json``. The bodies are not kept in memory: a docset's are 5 to
    45 MB (Python 18, C++ 45), and a session reads a handful of pages.
 6. ``html_to_text(html)`` — render HTML to a markdown-flavored plain
@@ -100,9 +100,9 @@ struct DocStore(Copyable, Movable):
 
     def is_installed(self, dest_dir: String) -> Bool:
         """True iff both DevDocs files exist on disk under ``dest_dir``."""
-        var idx = join_path(dest_dir, String("index.json"))
+        var index = join_path(dest_dir, String("index.json"))
         var db  = join_path(dest_dir, String("db.json"))
-        return stat_file(idx).ok and stat_file(db).ok
+        return stat_file(index).ok and stat_file(db).ok
 
     def load(mut self, dest_dir: String) raises:
         """Parse ``index.json`` from ``dest_dir`` into the store and find
@@ -264,12 +264,12 @@ struct DocStore(Copyable, Movable):
         _ = close_fd(fd)
         return ok
 
-    def html_for(mut self, entry_idx: Int) -> String:
-        """Raw HTML body of ``entries[entry_idx]``, read from ``db.json``,
+    def html_for(mut self, entry_index: Int) -> String:
+        """Raw HTML body of ``entries[entry_index]``, read from ``db.json``,
         or empty string when the body isn't found (orphan index entry —
         DevDocs ships a few of these) or can't be read. The fragment is
         *not* applied: the caller shows the whole body from its top."""
-        if entry_idx < 0 or entry_idx >= len(self.entries):
+        if entry_index < 0 or entry_index >= len(self.entries):
             return String("")
         if not stat_file(self._db_path).same_content_stamp(self._db_stamp):
             # Replaced since the scan (the docset was reinstalled): the
@@ -278,7 +278,7 @@ struct DocStore(Copyable, Movable):
             var db_path = self._db_path
             if not self._scan_db(db_path):
                 return String("")
-        var path = self.entries[entry_idx].path
+        var path = self.entries[entry_index].path
         for body_path_index in range(len(self._body_paths)):
             if self._body_paths[body_path_index] == path:
                 var literal = read_file_range(

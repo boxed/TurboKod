@@ -56,7 +56,7 @@ from .tm_grammar import (
 struct Frame(ImplicitlyCopyable, Movable):
     """One open ``begin``/``end`` scope.
 
-    ``pattern_idx`` indexes ``Grammar.patterns``; the tokenizer
+    ``pattern_index`` indexes ``Grammar.patterns``; the tokenizer
     re-reads name/content_name/end_regex on demand rather than
     caching them in the frame, which keeps the frame tiny and
     obviates a cascade of __copyinit__ overrides.
@@ -66,7 +66,7 @@ struct Frame(ImplicitlyCopyable, Movable):
     the equality the early-exit logic needs without making us
     derive ``Eq`` on the trait list.
     """
-    var pattern_idx: Int
+    var pattern_index: Int
     var scope_chain: String
     # Begin-match capture groups, populated only when the opening
     # pattern's end regex back-references them
@@ -81,16 +81,16 @@ struct Frame(ImplicitlyCopyable, Movable):
     var begin_groups: String
 
     def __init__(
-        out self, pattern_idx: Int, var scope_chain: String,
+        out self, pattern_index: Int, var scope_chain: String,
         var begin_groups: String = String(""),
     ):
-        self.pattern_idx = pattern_idx
+        self.pattern_index = pattern_index
         self.scope_chain = scope_chain^
         self.begin_groups = begin_groups^
 
 
 def frame_eq(a: Frame, b: Frame) -> Bool:
-    return a.pattern_idx == b.pattern_idx \
+    return a.pattern_index == b.pattern_index \
         and a.scope_chain == b.scope_chain \
         and a.begin_groups == b.begin_groups
 
@@ -148,14 +148,14 @@ struct StackTable(Copyable, Movable):
 struct _Cand(ImplicitlyCopyable, Movable):
     """One pattern under test at the current probe position.
 
-    ``pattern_idx`` is the source pattern (a MATCH or BEGIN_END).
-    ``regex_idx`` is which regex to fire — for BEGIN_END this is the
+    ``pattern_index`` is the source pattern (a MATCH or BEGIN_END).
+    ``regex_index`` is which regex to fire — for BEGIN_END this is the
     *begin* regex; the end regex case is encoded with the special
-    sentinel ``-1`` for ``pattern_idx`` and the frame's end regex
-    placed in ``regex_idx``.
+    sentinel ``-1`` for ``pattern_index`` and the frame's end regex
+    placed in ``regex_index``.
     """
-    var pattern_idx: Int
-    var regex_idx: Int
+    var pattern_index: Int
+    var regex_index: Int
     var anchored: Bool
     """The regex mentions ``\\G`` (``Grammar.regex_has_g``): what it
     matches depends on ``ONIG_OPTION_NOT_BEGIN_POSITION``, so a cached
@@ -360,7 +360,7 @@ def _tokenize_line_scan(
         g_pos = pos
 
     # The active candidate set depends only on the top frame's
-    # ``pattern_idx`` (or the empty-stack root set), so it changes only
+    # ``pattern_index`` (or the empty-stack root set), so it changes only
     # when the stack top does, and ``memo`` keeps each one built during
     # this tokenize call.
     var cands = List[_Cand]()
@@ -423,7 +423,7 @@ def _tokenize_line_scan(
             pos += 1
             continue
         var cur_top = -1 if len(stack) == 0 \
-            else stack[len(stack) - 1].pattern_idx
+            else stack[len(stack) - 1].pattern_index
         if cur_top != cands_top:
             if cands_slot >= 0:
                 parked_slots.append(cands_slot)
@@ -451,7 +451,7 @@ def _tokenize_line_scan(
                 cached_start = parked_starts.pop(parked)
                 cached_match = parked_matches.pop(parked)
                 for ci in range(len(cands)):
-                    if cands[ci].anchored or cands[ci].pattern_idx < 0:
+                    if cands[ci].anchored or cands[ci].pattern_index < 0:
                         cached_start[ci] = -2
             else:
                 cached_start = List[Int](length=len(cands), fill=-2)
@@ -477,20 +477,20 @@ def _tokenize_line_scan(
                 if cands[ci].anchored:
                     cached_start[ci] = -2
             cache_opts = search_options
-        var best_idx = -1
+        var best_index = -1
         var best_start = -1
         for ci in range(len(cands)):
             var cs = cached_start[ci]
             if cs == -2 or (cs >= 0 and cs < pos):
                 # Unknown, or the cached match is now behind ``pos`` — search.
-                # The end candidate (pattern_idx < 0) uses the top frame's
+                # The end candidate (pattern_index < 0) uses the top frame's
                 # substituted end regex when one was built; everything else
                 # (and a plain end) uses the statically compiled regex.
                 var m_opt: Optional[OnigMatch]
-                if cands[ci].pattern_idx < 0 and dyn_end:
+                if cands[ci].pattern_index < 0 and dyn_end:
                     m_opt = dyn_end.value().search_at(line, pos, search_options)
                 else:
-                    var rx = grammar.regex(cands[ci].regex_idx)
+                    var rx = grammar.regex(cands[ci].regex_index)
                     m_opt = rx.search_at(line, pos, search_options)
                 if m_opt:
                     cached_match[ci] = m_opt.take()
@@ -499,10 +499,10 @@ def _tokenize_line_scan(
                     cached_start[ci] = -1  # no match in the rest of the line
                 cs = cached_start[ci]
             # ``cs`` is now -1 (no match) or >= pos (match at/ahead of pos).
-            if cs >= 0 and (best_idx < 0 or cs < best_start):
-                best_idx = ci
+            if cs >= 0 and (best_index < 0 or cs < best_start):
+                best_index = ci
                 best_start = cs
-        if best_idx < 0:
+        if best_index < 0:
             # No match in the rest of the line — the body of an open
             # scope (or the unmatched tail outside any scope) just
             # gets the surrounding scope's content_name attr if any.
@@ -512,7 +512,7 @@ def _tokenize_line_scan(
 
         # Borrowed from the cache: nothing below replaces ``cached_match``
         # before the next iteration.
-        ref best_match = cached_match[best_idx]
+        ref best_match = cached_match[best_index]
         var match_start = best_match.start
         var match_end = best_match.end
         # ``\\G`` anchor for the *next* search is the libonig
@@ -536,14 +536,14 @@ def _tokenize_line_scan(
         #     value (numbers, strings, …) untokenized.
         # ``stuck_iters`` below guards the resulting zero-advance pops
         # against a pathological begin↔end oscillation.
-        var cand = cands[best_idx]
+        var cand = cands[best_index]
         var is_begin_push = False
-        if cand.pattern_idx >= 0:
-            var pat_kind = grammar.patterns[cand.pattern_idx].kind
+        if cand.pattern_index >= 0:
+            var pat_kind = grammar.patterns[cand.pattern_index].kind
             if pat_kind == PATTERN_BEGIN_END \
                     or pat_kind == PATTERN_BEGIN_WHILE:
                 is_begin_push = True
-        var is_end_pop = (cand.pattern_idx < 0)
+        var is_end_pop = (cand.pattern_index < 0)
         if was_zero_width and not is_begin_push and not is_end_pop:
             match_end = match_start + 1
 
@@ -551,12 +551,12 @@ def _tokenize_line_scan(
         if match_start > pos:
             _emit_unmatched(grammar, stack, line, row, pos, match_start, out)
 
-        if cand.pattern_idx < 0:
+        if cand.pattern_index < 0:
             # Top-frame ``end`` matched: paint the end run with the
             # frame's outer scope, then overlay any ``endCaptures``
             # on top, then pop.
             var top = stack[len(stack) - 1]
-            ref pat = grammar.patterns[top.pattern_idx]
+            ref pat = grammar.patterns[top.pattern_index]
             var attr = _attr_for_scopes(top.scope_chain, pat.name)
             if match_end > match_start:
                 out.append(Highlight(row, match_start, match_end, attr))
@@ -568,7 +568,7 @@ def _tokenize_line_scan(
             pos = match_end
             continue
 
-        ref pat = grammar.patterns[cand.pattern_idx]
+        ref pat = grammar.patterns[cand.pattern_index]
         if pat.kind == PATTERN_MATCH:
             var chain = _top_chain(stack)
             var attr = _attr_for_scopes(chain, pat.name)
@@ -610,7 +610,7 @@ def _tokenize_line_scan(
                 begin_groups = _pack_groups(
                     _extract_group_texts(best_match, line)
                 )
-            stack.append(Frame(cand.pattern_idx, new_chain^, begin_groups^))
+            stack.append(Frame(cand.pattern_index, new_chain^, begin_groups^))
             pos = match_end
             continue
 
@@ -643,7 +643,7 @@ def _tokenize_line_scan(
     var have_line_nl = False
     while len(stack) > 0:
         var top = stack[len(stack) - 1]
-        ref top_pat = grammar.patterns[top.pattern_idx]
+        ref top_pat = grammar.patterns[top.pattern_index]
         if top_pat.kind != PATTERN_BEGIN_END:
             break
         if not have_line_nl:
@@ -657,7 +657,7 @@ def _tokenize_line_scan(
         if dyn:
             m_opt = dyn.value().search_at(line_nl, n)
         else:
-            m_opt = grammar.regex(top_pat.end_idx).search_at(line_nl, n)
+            m_opt = grammar.regex(top_pat.end_index).search_at(line_nl, n)
         guard case .some(ref m) = m_opt else:
             break
         if m.start != n:
@@ -741,21 +741,21 @@ def _process_while_frames(
     var pos = pos_in
     # Find the lowest BEGIN_WHILE frame (bottom-most). Skip any
     # BEGIN_END frames below it — they aren't gated by line starts.
-    var idx = 0
-    while idx < len(stack):
-        ref pat = grammar.patterns[stack[idx].pattern_idx]
+    var index = 0
+    while index < len(stack):
+        ref pat = grammar.patterns[stack[index].pattern_index]
         if pat.kind == PATTERN_BEGIN_WHILE:
             break
-        idx += 1
+        index += 1
     # Walk upward through consecutive while-frames.
-    while idx < len(stack):
-        ref pat = grammar.patterns[stack[idx].pattern_idx]
+    while index < len(stack):
+        ref pat = grammar.patterns[stack[index].pattern_index]
         if pat.kind != PATTERN_BEGIN_WHILE:
             # Non-while frame between while-frames — leave the rest
             # alone (rare but legal).
-            idx += 1
+            index += 1
             continue
-        var rx = grammar.regex(pat.end_idx)
+        var rx = grammar.regex(pat.end_index)
         var m_opt = rx.search_at(line, pos)
         var matched = False
         if case .some(ref m) = m_opt:
@@ -763,19 +763,19 @@ def _process_while_frames(
                 matched = True
                 if m.end > m.start:
                     var attr = _attr_for_scopes(
-                        stack[idx].scope_chain, pat.name,
+                        stack[index].scope_chain, pat.name,
                     )
                     out.append(Highlight(row, m.start, m.end, attr))
                     _emit_captures(
-                        grammar, stack[idx].scope_chain, pat.name,
+                        grammar, stack[index].scope_chain, pat.name,
                         pat.end_captures, m, line, row, out,
                     )
                     pos = m.end
         if not matched:
             # Pop this frame plus everything above it.
-            stack.resize(idx, _empty_frame())
+            stack.resize(index, _empty_frame())
             return pos
-        idx += 1
+        index += 1
     return pos
 
 
@@ -785,7 +785,7 @@ def _emit_captures(
     line: String, row: Int, mut out: HighlightList,
 ):
     """Overlay capture-group highlights on top of a previously-emitted
-    whole-match Highlight. Each capture is a (group_idx, scope,
+    whole-match Highlight. Each capture is a (group_index, scope,
     nested-patterns) record from the grammar.
 
     Two layers per capture:
@@ -833,7 +833,7 @@ def _emit_captures(
 def _emit_capture_subtokens(
     grammar: Grammar, line: String,
     sub_start: Int, sub_end: Int,
-    chain: String, pattern_idxs: List[Int],
+    chain: String, pattern_indexes: List[Int],
     row: Int, mut out: HighlightList,
 ):
     """Mini-tokenize the captured byte range ``[sub_start, sub_end)``
@@ -850,31 +850,31 @@ def _emit_capture_subtokens(
     var n = len(sb)
     var pos = 0
     while pos < n:
-        var best_idx = -1
+        var best_index = -1
         var best_match = OnigMatch(-1, -1, List[Int](), List[Int]())
-        for ci in range(len(pattern_idxs)):
-            ref pat = grammar.patterns[pattern_idxs[ci]]
+        for ci in range(len(pattern_indexes)):
+            ref pat = grammar.patterns[pattern_indexes[ci]]
             if pat.kind != PATTERN_MATCH:
                 # Capture-group ``patterns`` only run a single
                 # tokenization pass; ``begin``/``end`` and INCLUDE
                 # are out of scope for this minimal path. Skip
                 # gracefully — most grammars use match-only here.
                 continue
-            var rx = grammar.regex(pat.match_idx)
+            var rx = grammar.regex(pat.match_index)
             var m_opt = rx.search_at(sub, pos)
             if not m_opt:
                 continue
             var m = m_opt.take()
-            if best_idx < 0 or m.start < best_match.start:
-                best_idx = ci
+            if best_index < 0 or m.start < best_match.start:
+                best_index = ci
                 best_match = m^
-        if best_idx < 0:
+        if best_index < 0:
             return
         var ms = best_match.start
         var me = best_match.end
         if me == ms:
             me = ms + 1
-        ref pat = grammar.patterns[pattern_idxs[best_idx]]
+        ref pat = grammar.patterns[pattern_indexes[best_index]]
         var attr = _attr_for_scopes(chain, pat.name)
         out.append(Highlight(
             row, sub_start + ms, sub_start + me, attr,
@@ -1001,7 +1001,7 @@ def _dyn_end_regex(
     tokenize). Returns ``None`` when the frame doesn't need substitution
     — the caller then falls back to the statically compiled end regex —
     or when the rebuilt regex fails to compile."""
-    ref pat = grammar.patterns[frame.pattern_idx]
+    ref pat = grammar.patterns[frame.pattern_index]
     if not pat.end_has_backref or len(frame.begin_groups.as_bytes()) == 0:
         return Optional[OnigRegex]()
     var src = _substitute_backrefs(
@@ -1063,30 +1063,30 @@ def _candidates_under(
     # their lifetime is gated by the per-line ``while`` check
     # in ``_process_while_frames``, not an inline match.
     if top_pat.kind == PATTERN_BEGIN_END:
-        out.append(_Cand(-1, top_pat.end_idx, _has_g(grammar, top_pat.end_idx)))
+        out.append(_Cand(-1, top_pat.end_index, _has_g(grammar, top_pat.end_index)))
     for ref nested_pattern in top_pat.nested:
         _expand_into(grammar, nested_pattern, out, seen)
     return out^
 
 
-def _has_g(grammar: Grammar, regex_idx: Int) -> Bool:
-    return regex_idx >= 0 and regex_idx < len(grammar.regex_has_g) \
-        and grammar.regex_has_g[regex_idx]
+def _has_g(grammar: Grammar, regex_index: Int) -> Bool:
+    return regex_index >= 0 and regex_index < len(grammar.regex_has_g) \
+        and grammar.regex_has_g[regex_index]
 
 
 def _expand_into(
-    grammar: Grammar, pattern_idx: Int,
+    grammar: Grammar, pattern_index: Int,
     mut out: List[_Cand], mut seen: List[Int],
 ):
     """Resolve a pattern index to its concrete ``MATCH`` /
     ``BEGIN_END`` candidate(s), following ``include`` references."""
-    if pattern_idx < 0 or pattern_idx >= len(grammar.patterns):
+    if pattern_index < 0 or pattern_index >= len(grammar.patterns):
         return
     for s in range(len(seen)):
-        if seen[s] == pattern_idx:
+        if seen[s] == pattern_index:
             return
-    seen.append(pattern_idx)
-    ref pat = grammar.patterns[pattern_idx]
+    seen.append(pattern_index)
+    ref pat = grammar.patterns[pattern_index]
     if pat.kind == PATTERN_INCLUDE:
         var t = pat.include_target
         if t == String("$self"):
@@ -1097,17 +1097,17 @@ def _expand_into(
             return
         # Repository lookup ("#name" with the leading "#" already
         # stripped at load time).
-        var idx = grammar.lookup_repo(t)
-        if idx >= 0:
-            _expand_into(grammar, idx, out, seen)
+        var index = grammar.lookup_repo(t)
+        if index >= 0:
+            _expand_into(grammar, index, out, seen)
             return
         # External-scope ("source.X" / "text.Y") — fall into the
         # embedded grammar's roots if we loaded it. Unknown scopes
         # become a no-op (matches the prior behavior, just with
         # the new external table not catching the include).
-        var ext_idx = grammar.lookup_external(t)
-        if ext_idx >= 0:
-            ref ext_roots = grammar.external_roots[ext_idx]
+        var ext_index = grammar.lookup_external(t)
+        if ext_index >= 0:
+            ref ext_roots = grammar.external_roots[ext_index]
             for ref ext_root in ext_roots:
                 _expand_into(grammar, ext_root, out, seen)
         return
@@ -1120,7 +1120,7 @@ def _expand_into(
         return
     if pat.kind == PATTERN_MATCH:
         out.append(
-            _Cand(pattern_idx, pat.match_idx, _has_g(grammar, pat.match_idx))
+            _Cand(pattern_index, pat.match_index, _has_g(grammar, pat.match_index))
         )
         return
     if pat.kind == PATTERN_BEGIN_END or pat.kind == PATTERN_BEGIN_WHILE:
@@ -1129,7 +1129,7 @@ def _expand_into(
         # in ``_candidates_under``, for ``BEGIN_WHILE`` via the
         # per-line check in ``_process_while_frames``.
         out.append(
-            _Cand(pattern_idx, pat.match_idx, _has_g(grammar, pat.match_idx))
+            _Cand(pattern_index, pat.match_index, _has_g(grammar, pat.match_index))
         )
         return
 

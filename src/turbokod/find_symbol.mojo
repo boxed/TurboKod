@@ -635,10 +635,10 @@ struct FindSymbol(Movable):
         self.query.set_text(text^)
         self._query_changed(prev)
 
-    def select(mut self, idx: Int):
-        if idx < 0 or idx >= len(self.entries):
+    def select(mut self, index: Int):
+        if index < 0 or index >= len(self.entries):
             return
-        self.selected = idx
+        self.selected = index
         self._user_navigated = True
 
 

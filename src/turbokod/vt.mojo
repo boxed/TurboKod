@@ -110,13 +110,13 @@ def vt_live_count() -> Int:
     return external_call["tk_vt_live_count", Int]()
 
 
-def xterm_256_rgb(idx: Int) -> UInt32:
+def xterm_256_rgb(index: Int) -> UInt32:
     """The standard xterm RGB for a palette index in 16..255: the 6x6x6
     cube, then the 24-step grayscale ramp."""
-    if idx >= 232:
-        var v = UInt32(8 + 10 * (idx - 232))
+    if index >= 232:
+        var v = UInt32(8 + 10 * (index - 232))
         return (v << 16) | (v << 8) | v
-    var cube_index = idx - 16
+    var cube_index = index - 16
     var r = cube_index // 36
     var g = (cube_index // 6) % 6
     var b = cube_index % 6

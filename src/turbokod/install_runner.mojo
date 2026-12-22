@@ -353,8 +353,8 @@ struct InstallRunner(Movable):
         var n = len(fb)
         if n == 0:
             return String(" ")
-        var idx = (elapsed // _SPINNER_PERIOD_MS) % n
-        return String(StringSpan(unsafe_from_utf8=fb[idx:idx + 1]))
+        var index = (elapsed // _SPINNER_PERIOD_MS) % n
+        return String(StringSpan(unsafe_from_utf8=fb[index:index + 1]))
 
 
 # --- helpers ----------------------------------------------------------------

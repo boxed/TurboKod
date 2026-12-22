@@ -329,12 +329,12 @@ def tk_desktop_project_tabs(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
 
 
 @export
-def tk_desktop_project_tab_select(h: Int, idx: Int) abi("C"):
-    """A click on project tab ``idx``: queues the registry's ``show``
+def tk_desktop_project_tab_select(h: Int, index: Int) abi("C"):
+    """A click on project tab ``index``: queues the registry's ``show``
     request for the Desktop it stands for."""
     if h == 0:
         return
-    _desk(h)[].select_project_tab(idx)
+    _desk(h)[].select_project_tab(index)
 
 
 @export
@@ -637,7 +637,7 @@ def tk_editor_scroll_regions(
 ) abi("C") -> Int:
     """Report the editor windows the host may smooth-scroll this frame.
     Writes N records of 9 Int32 words each into the caller's buffer
-    (``cap`` = max records): ``[win_idx, x, y, w, h, sub, frac_milli,
+    (``cap`` = max records): ``[window_index, x, y, w, h, sub, frac_milli,
     n_sticky, right_gutter]`` — the window index (passed back to
     ``tk_editor_region_layout`` / ``tk_editor_smooth_*``), the editor interior
     rect in cells, the number of the top buffer line's wrapped segments
@@ -657,7 +657,7 @@ def tk_editor_scroll_regions(
         n = cap
     for region_index in range(n):
         var r = regions[region_index]
-        op[unsafe_offset=region_index * 9] = Int32(r.win_idx)
+        op[unsafe_offset=region_index * 9] = Int32(r.window_index)
         op[unsafe_offset=region_index * 9 + 1] = Int32(r.interior.a.x)
         op[unsafe_offset=region_index * 9 + 2] = Int32(r.interior.a.y)
         op[unsafe_offset=region_index * 9 + 3] = Int32(r.interior.width())
@@ -671,10 +671,10 @@ def tk_editor_scroll_regions(
 
 @export
 def tk_editor_region_layout(
-    h: Int, win_idx: Int, region_cols: Int, region_rows: Int,
+    h: Int, window_index: Int, region_cols: Int, region_rows: Int,
     out_ptr: Int, cap: Int,
 ) abi("C") -> Int:
-    """Render editor ``win_idx``'s body at its current ``scroll_y`` into a
+    """Render editor ``window_index``'s body at its current ``scroll_y`` into a
     0-origin grid, ``region_rows`` visual rows tall, and pack it (same
     5-u32-per-cell format as ``tk_desktop_layout``). ``region_rows`` should
     be ``sub + interior_height + 2`` so the rows shifted off the top, the
@@ -685,7 +685,7 @@ def tk_editor_region_layout(
         return 0
     var canvas = Canvas(region_cols, region_rows)
     _desk(h)[].paint_editor_region(
-        win_idx, canvas, region_cols, region_rows, True,
+        window_index, canvas, region_cols, region_rows, True,
     )
     return pack_canvas(canvas, region_cols, region_rows, out_ptr, cap)
 
@@ -718,16 +718,16 @@ def tk_editor_overlay_bounds(
 
 @export
 def tk_editor_smooth_begin(
-    h: Int, win_idx: Int, cols: Int, rows: Int, out_ptr: Int
+    h: Int, window_index: Int, cols: Int, rows: Int, out_ptr: Int
 ) abi("C") -> Int:
-    """Seed a smooth-scroll gesture on editor ``win_idx``. Writes two Int32
+    """Seed a smooth-scroll gesture on editor ``window_index``. Writes two Int32
     words to ``out_ptr``: ``[cur_vis_milli, max_vis_milli]`` — the current
     vertical position and the maximum, as continuous *visual-row*
     coordinates × 1000. The host seeds its gesture from ``cur`` and clamps
     its rubber-band against ``max``. Returns 1 on success, 0 on bad args."""
     if h == 0 or out_ptr == 0:
         return 0
-    var m = _desk(h)[].smooth_begin(win_idx)
+    var m = _desk(h)[].smooth_begin(window_index)
     var op = Pointer[Int32, MutUnsafeUntrackedOrigin](unsafe_from_address=out_ptr)
     op[unsafe_offset=0] = Int32(Int(m[0] * 1000.0))
     op[unsafe_offset=1] = Int32(Int(m[1] * 1000.0))
@@ -736,21 +736,21 @@ def tk_editor_smooth_begin(
 
 @export
 def tk_editor_smooth_set(
-    h: Int, win_idx: Int, cols: Int, rows: Int, vis_milli: Int
+    h: Int, window_index: Int, cols: Int, rows: Int, vis_milli: Int
 ) abi("C"):
-    """Apply a host-driven smooth-scroll position to editor ``win_idx``: a
+    """Apply a host-driven smooth-scroll position to editor ``window_index``: a
     global visual-row coordinate × 1000 (``vis_milli``). The core clamps the
     integer part to ``[0, max]`` and maps it to a (buffer line, sub-row)
     anchor; the fractional remainder (possibly slightly out of range during
     rubber-band) becomes the sub-row pixel fraction."""
     if h == 0:
         return
-    _desk(h)[].smooth_set(win_idx, Float64(vis_milli) / 1000.0)
+    _desk(h)[].smooth_set(window_index, Float64(vis_milli) / 1000.0)
 
 
 @export
-def tk_editor_minimap_to(h: Int, win_idx: Int, frac_micro: Int) abi("C"):
-    """Scroll editor ``win_idx`` proportionally from a minimap / scrollbar
+def tk_editor_minimap_to(h: Int, window_index: Int, frac_micro: Int) abi("C"):
+    """Scroll editor ``window_index`` proportionally from a minimap / scrollbar
     drag: ``frac_micro`` is the pointer's fractional position down the
     minimap × 1,000,000 (0 = top, 1e6 = bottom of the scrollable range). The
     host computes it from the raw sub-cell pointer Y. The unit is micro, not
@@ -759,7 +759,7 @@ def tk_editor_minimap_to(h: Int, win_idx: Int, frac_micro: Int) abi("C"):
     as uneven 2-row jumps when the pixel count doesn't divide evenly."""
     if h == 0:
         return
-    _desk(h)[].minimap_to(win_idx, Float64(frac_micro) / 1000000.0)
+    _desk(h)[].minimap_to(window_index, Float64(frac_micro) / 1000000.0)
 
 
 @export
@@ -1230,7 +1230,7 @@ def tk_desktop_attention_flashes(
 ) abi("C") -> Int:
     """The attention outlines the host draws (macOS and Mac OS 9 looks; the
     core paints them in cells otherwise) on the main window (``panels=0``)
-    or the floating-panels window: an array of ``{kind, idx, x, y, w, h,
+    or the floating-panels window: an array of ``{kind, index, x, y, w, h,
     age}`` in cells, ``age`` ms into the ``ATTENTION_FLASH_MS`` fade (an
     age lower than last time is a fresh flash of the same pane). 0 when
     none is showing."""
@@ -1246,7 +1246,7 @@ def tk_desktop_attention_flashes(
     for ref f in flashes:
         var o = json_object()
         o.put(String("kind"), json_int(f.kind))
-        o.put(String("idx"), json_int(f.idx))
+        o.put(String("index"), json_int(f.index))
         _put_rect(o, f.rect)
         o.put(String("age"), json_int(f.age_ms))
         a.append(o)
@@ -2010,23 +2010,23 @@ def tk_desktop_status_layout(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
 
 @export
 def tk_desktop_tab_select(
-    h: Int, idx: Int, cols: Int, rows: Int,
+    h: Int, index: Int, cols: Int, rows: Int,
 ) abi("C") -> Int32:
-    """Focus window ``idx`` (a click on its tab)."""
+    """Focus window ``index`` (a click on its tab)."""
     if h == 0:
         return ACT_NONE
     return _action_code(_desk(h)[].dispatch_action(
-        WINDOW_FOCUS_PREFIX + String(idx), Rect(0, 0, cols, rows),
+        WINDOW_FOCUS_PREFIX + String(index), Rect(0, 0, cols, rows),
     ))
 
 
 @export
-def tk_desktop_tab_close(h: Int, idx: Int) abi("C"):
-    """Close window ``idx`` (its tab's close button); unsaved work raises
+def tk_desktop_tab_close(h: Int, index: Int) abi("C"):
+    """Close window ``index`` (its tab's close button); unsaved work raises
     the usual Cancel / Delete / Save question first."""
     if h == 0:
         return
-    _desk(h)[].close_tab(idx)
+    _desk(h)[].close_tab(index)
 
 
 # --- macOS-style UI: merge (file changed on disk under unsaved edits) --------
@@ -2141,26 +2141,26 @@ def tk_desktop_history(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
 
 @export
 def tk_desktop_history_patch(
-    h: Int, idx: Int, out_ptr: Int, cap: Int,
+    h: Int, index: Int, out_ptr: Int, cap: Int,
 ) abi("C") -> Int:
-    """Entry ``idx``'s patch text (raw ``git log -p`` output)."""
+    """Entry ``index``'s patch text (raw ``git log -p`` output)."""
     if h == 0:
         return 0
     ref d = _desk(h)[]
-    if not d.native_history_active() or idx < 0 \
-            or idx >= len(d.history.entries):
+    if not d.native_history_active() or index < 0 \
+            or index >= len(d.history.entries):
         return 0
-    return _write_out(d.history.entries[idx].patch, out_ptr, cap)
+    return _write_out(d.history.entries[index].patch, out_ptr, cap)
 
 
 @export
-def tk_desktop_history_act(h: Int, op: Int, idx: Int) abi("C"):
-    """``op`` 0 selects entry ``idx``, 1 closes the history."""
+def tk_desktop_history_act(h: Int, op: Int, index: Int) abi("C"):
+    """``op`` 0 selects entry ``index``, 1 closes the history."""
     if h == 0:
         return
     ref d = _desk(h)[]
     if op == 0:
-        d.native_history_select(idx)
+        d.native_history_select(index)
     elif op == 1:
         d.history.close()
 
@@ -2247,7 +2247,7 @@ def tk_desktop_tree(
 
 
 @export
-def tk_desktop_tree_act(h: Int, op: Int, idx: Int, x: Int, y: Int) abi("C"):
+def tk_desktop_tree_act(h: Int, op: Int, index: Int, x: Int, y: Int) abi("C"):
     """A native tree row was acted on: ``op`` 0 select, 1 expand / collapse,
     2 open (file) or toggle (directory), 3 context menu anchored at cell
     ``x``, ``y``. While reviewing it acts on the changeset's file list
@@ -2257,22 +2257,22 @@ def tk_desktop_tree_act(h: Int, op: Int, idx: Int, x: Int, y: Int) abi("C"):
     ref d = _desk(h)[]
     if _review_tree_shown(d):
         if op == 0:
-            d.review_tree.native_select(idx)
+            d.review_tree.native_select(index)
         elif op == 1:
-            d.review_tree.native_toggle(idx)
+            d.review_tree.native_toggle(index)
         elif op == 2:
-            d.review_tree.native_open(idx)
+            d.review_tree.native_open(index)
             d._review_tree_drain()
         return
     if op == 0:
-        d.file_tree.native_select(idx)
+        d.file_tree.native_select(index)
         d.native_tree_focus()
     elif op == 1:
-        d.file_tree.native_toggle(idx)
+        d.file_tree.native_toggle(index)
     elif op == 2:
-        d.file_tree.native_open(idx)
+        d.file_tree.native_open(index)
     elif op == 3:
-        d.native_tree_menu(idx, Point(x, y))
+        d.native_tree_menu(index, Point(x, y))
 
 
 # --- macOS-style / Mac OS 9 UI: host-drawn framework chrome ---------------------
@@ -2422,12 +2422,12 @@ def tk_desktop_editor_scroller(
 
 
 def _pane_json(
-    kind: Int, idx: Int, r: Rect, title: String, focused: Bool,
+    kind: Int, index: Int, r: Rect, title: String, focused: Bool,
     ref dock: PanelDock, hint: String,
 ) -> JsonValue:
     var o = json_object()
     o.put(String("kind"), json_int(kind))
-    o.put(String("idx"), json_int(idx))
+    o.put(String("index"), json_int(index))
     o.put(String("x"), json_int(r.a.x))
     o.put(String("y"), json_int(r.a.y))
     o.put(String("w"), json_int(r.width()))
@@ -2454,9 +2454,9 @@ def _pane_json(
 
 def _pane_slot_json(ref d: Desktop, s: PanelSlot) -> JsonValue:
     if s.kind == PANEL_KIND_TERMINAL:
-        ref t = d.terminal_panes[s.idx]
+        ref t = d.terminal_panes[s.index]
         return _pane_json(
-            Int(DOCK_TERMINAL), s.idx, s.rect, t.header_title(), t.focused,
+            Int(DOCK_TERMINAL), s.index, s.rect, t.header_title(), t.focused,
             t.dock, String("T"),
         )
     if s.kind == PANEL_KIND_DEBUG:
@@ -2498,7 +2498,7 @@ def tk_desktop_panes(
     h: Int, cols: Int, rows: Int, out_ptr: Int, cap: Int,
 ) abi("C") -> Int:
     """The docked tool panes' headers for the native overlay: an array of
-    ``{kind, idx, x, y, w, h, title, focused, state, hint, close, commands:
+    ``{kind, index, x, y, w, h, title, focused, state, hint, close, commands:
     [[label, id]]}`` (the header is the ``h`` rows from ``y``). 0 when panes
     don't get native headers."""
     if h == 0:
@@ -2527,14 +2527,14 @@ def tk_desktop_panels_panes(
 
 @export
 def tk_desktop_pane_act(
-    h: Int, kind: Int, idx: Int, op: Int, ptr: Int, n: Int,
+    h: Int, kind: Int, index: Int, op: Int, ptr: Int, n: Int,
 ) abi("C"):
     """A native pane header control: ``op`` 0 focus, 1 close, 2 minimize /
     restore, 3 maximize / restore, 4 run the command whose id is the
     string."""
     if h == 0:
         return
-    _desk(h)[].native_pane_act(UInt8(kind), idx, op, string_from_address(ptr, n))
+    _desk(h)[].native_pane_act(UInt8(kind), index, op, string_from_address(ptr, n))
 
 
 # --- macOS-style UI: debug pane inspect tables ---------------------------------
@@ -2978,13 +2978,13 @@ def tk_desktop_git_panels(
 
 @export
 def tk_desktop_git_select(
-    h: Int, pane: Int, idx: Int, cols: Int, rows: Int,
+    h: Int, pane: Int, index: Int, cols: Int, rows: Int,
 ) abi("C"):
-    """Select row ``idx`` of a sidebar list (0 files, 1 branches, 2
+    """Select row ``index`` of a sidebar list (0 files, 1 branches, 2
     commits)."""
     if h == 0:
         return
-    _desk(h)[].native_git_select(pane, idx, Rect(0, 0, cols, rows))
+    _desk(h)[].native_git_select(pane, index, Rect(0, 0, cols, rows))
 
 
 @export

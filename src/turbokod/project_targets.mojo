@@ -123,10 +123,10 @@ struct ProjectTargets(Movable):
                 return True
         return False
 
-    def set_active_index(mut self, idx: Int) -> Bool:
-        if idx < 0 or idx >= len(self.targets):
+    def set_active_index(mut self, index: Int) -> Bool:
+        if index < 0 or index >= len(self.targets):
             return False
-        self.active = idx
+        self.active = index
         return True
 
 

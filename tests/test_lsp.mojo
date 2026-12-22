@@ -84,20 +84,20 @@ def test_downloadable_grammar_registry_has_elm() raises:
     """The seed entry — opening a ``.elm`` file is what triggers the
     download prompt in ``Desktop._maybe_prompt_grammar_install``."""
     var specs = built_in_downloadable_grammars()
-    var idx = catalog_by_extension(specs, String("elm"))
-    assert_true(idx >= 0)
-    assert_equal(specs[idx].language_id, String("elm"))
-    assert_equal(specs[idx].display, String("Elm"))
+    var index = catalog_by_extension(specs, String("elm"))
+    assert_true(index >= 0)
+    assert_equal(specs[index].language_id, String("elm"))
+    assert_equal(specs[index].display, String("Elm"))
     var by_lang = catalog_by_language(specs, String("elm"))
-    assert_equal(by_lang, idx)
+    assert_equal(by_lang, index)
 
 
 def test_downloadable_grammar_registry_misses_unknown() raises:
     """``txt`` shouldn't trigger a grammar prompt — keeps the prompt
     machinery from firing on every file the user opens."""
     var specs = built_in_downloadable_grammars()
-    var idx = catalog_by_extension(specs, String("txt"))
-    assert_equal(idx, -1)
+    var index = catalog_by_extension(specs, String("txt"))
+    assert_equal(index, -1)
 
 
 def test_type_ahead_pick_returns_index_or_minus_one() raises:
@@ -251,8 +251,8 @@ def test_uri_to_path_percent_decodes() raises:
 
 def test_lsp_framer_finds_double_crlf() raises:
     var buf = _bytes_of(String("Content-Length: 5\r\n\r\nhello"))
-    var idx = _find_double_crlf(buf)
-    assert_equal(idx, 17)
+    var index = _find_double_crlf(buf)
+    assert_equal(index, 17)
     var none_buf = _bytes_of(String("no header here"))
     assert_equal(_find_double_crlf(none_buf), -1)
 
@@ -536,19 +536,19 @@ def test_lsp_parse_rename_workspace_edit_multi_file() raises:
     var groups = _parse_workspace_edit_file_edits(v)
     assert_equal(len(groups), 2)
     # Locate each file's group (map order isn't guaranteed).
-    var a_idx = -1
-    var b_idx = -1
+    var a_index = -1
+    var b_index = -1
     for group_index in range(len(groups)):
         if groups[group_index].uri == String("file:///tmp/a.py"):
-            a_idx = group_index
+            a_index = group_index
         if groups[group_index].uri == String("file:///tmp/b.py"):
-            b_idx = group_index
-    assert_true(a_idx >= 0)
-    assert_true(b_idx >= 0)
-    assert_equal(len(groups[a_idx].edits), 2)
-    assert_equal(len(groups[b_idx].edits), 1)
-    assert_equal(groups[a_idx].edits[0].start_char, 4)
-    assert_equal(groups[a_idx].edits[0].new_text, String("baz"))
+            b_index = group_index
+    assert_true(a_index >= 0)
+    assert_true(b_index >= 0)
+    assert_equal(len(groups[a_index].edits), 2)
+    assert_equal(len(groups[b_index].edits), 1)
+    assert_equal(groups[a_index].edits[0].start_char, 4)
+    assert_equal(groups[a_index].edits[0].new_text, String("baz"))
 
 
 def test_lsp_rename_edits_apply_to_buffer() raises:

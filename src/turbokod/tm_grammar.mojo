@@ -52,7 +52,7 @@ comptime PATTERN_GROUP    = UInt8(4)
 # closes silently before the line's body is tokenized. Markdown
 # (blockquotes, fenced-code-block bodies) and YAML use this idiom
 # heavily; without it those grammars produce ~no highlights.
-# ``end_idx`` slot stores the ``while`` regex — never has both.
+# ``end_index`` slot stores the ``while`` regex — never has both.
 comptime PATTERN_BEGIN_WHILE = UInt8(5)
 
 
@@ -123,10 +123,10 @@ struct Pattern(Copyable, Movable):
 
     Fields are populated based on ``kind``:
 
-    * ``MATCH``: ``match_idx`` indexes ``Grammar.regexes``;
+    * ``MATCH``: ``match_index`` indexes ``Grammar.regexes``;
       ``name`` is the outer scope; ``captures`` (if any) refines
       colors per capture group.
-    * ``BEGIN_END``: ``match_idx`` is the begin regex, ``end_idx``
+    * ``BEGIN_END``: ``match_index`` is the begin regex, ``end_index``
       is the end regex; ``name`` is the surrounding scope;
       ``content_name`` is the inner scope (optional, "" when
       absent); ``nested`` lists the pattern indices that apply
@@ -140,8 +140,8 @@ struct Pattern(Copyable, Movable):
     var kind: UInt8
     var name: String              # scope name, "" if absent
     var content_name: String      # only for BEGIN_END
-    var match_idx: Int            # Grammar.regexes index, -1 if N/A
-    var end_idx: Int              # BEGIN_END only, -1 if N/A
+    var match_index: Int            # Grammar.regexes index, -1 if N/A
+    var end_index: Int              # BEGIN_END only, -1 if N/A
     var nested: List[Int]         # BEGIN_END nested-pattern indices
     var include_target: String    # INCLUDE only
     var captures: List[Capture]   # MATCH or BEGIN_END's beginCaptures
@@ -164,8 +164,8 @@ struct Pattern(Copyable, Movable):
         kind: UInt8,
         var name: String,
         var content_name: String,
-        match_idx: Int,
-        end_idx: Int,
+        match_index: Int,
+        end_index: Int,
         var nested: List[Int],
         var include_target: String,
         var captures: List[Capture] = List[Capture](),
@@ -176,8 +176,8 @@ struct Pattern(Copyable, Movable):
         self.kind = kind
         self.name = name^
         self.content_name = content_name^
-        self.match_idx = match_idx
-        self.end_idx = end_idx
+        self.match_index = match_index
+        self.end_index = end_index
         self.nested = nested^
         self.include_target = include_target^
         self.captures = captures^
@@ -228,11 +228,11 @@ struct Grammar(Copyable, Movable):
     makes ``\\G`` fail and touches nothing else), which is what lets the
     tokenizer keep every other regex's cached result when it flips."""
     # Parallel arrays for the repository: ``repo_keys[i]`` resolves
-    # to ``repo_pattern_idxs[i]``. Linear lookup; the table is small
+    # to ``repo_pattern_indexes[i]``. Linear lookup; the table is small
     # (typically 50–200 entries even for a fat grammar) so a hash
     # map would be over-engineering.
     var repo_keys: List[String]
-    var repo_pattern_idxs: List[Int]
+    var repo_pattern_indexes: List[Int]
     # External-scope routing: ``external_scopes[i]`` is the scope
     # name (e.g. ``"source.css"``) of an embedded grammar whose
     # root patterns are listed in ``external_roots[i]``.
@@ -247,7 +247,7 @@ struct Grammar(Copyable, Movable):
         var regex_sources: List[String],
         var regex_partner: List[Int],
         var repo_keys: List[String],
-        var repo_pattern_idxs: List[Int],
+        var repo_pattern_indexes: List[Int],
         var external_scopes: List[String] = List[String](),
         var external_roots: List[List[Int]] = List[List[Int]](),
     ):
@@ -263,7 +263,7 @@ struct Grammar(Copyable, Movable):
         self.regex_sources = regex_sources^
         self.regex_partner = regex_partner^
         self.repo_keys = repo_keys^
-        self.repo_pattern_idxs = repo_pattern_idxs^
+        self.repo_pattern_indexes = repo_pattern_indexes^
         self.external_scopes = external_scopes^
         self.external_roots = external_roots^
 
@@ -286,7 +286,7 @@ struct Grammar(Copyable, Movable):
         self._regex_done = copy._regex_done.copy()
         self.regex_has_g = copy.regex_has_g.copy()
         self.repo_keys = copy.repo_keys.copy()
-        self.repo_pattern_idxs = copy.repo_pattern_idxs.copy()
+        self.repo_pattern_indexes = copy.repo_pattern_indexes.copy()
         var ext_roots_copy = List[List[Int]]()
         for ref root in copy.external_roots:
             ext_roots_copy.append(root.copy())
@@ -312,8 +312,8 @@ struct Grammar(Copyable, Movable):
             # compile the regex afresh and strand it.
             self._regex_done[regex_index] = 1
 
-    def regex(self, idx: Int) -> OnigRegex:
-        """Regex ``idx``, compiled now if this is its first use (with its
+    def regex(self, index: Int) -> OnigRegex:
+        """Regex ``index``, compiled now if this is its first use (with its
         ``regex_partner``). One libonig rejects — look-behind quantifier
         weirdness, named-group syntax it doesn't recognize — matches
         nothing, so the pattern is dead rather than the whole grammar.
@@ -328,29 +328,29 @@ struct Grammar(Copyable, Movable):
         var slots = Pointer[OnigRegex, MutUnsafeUntrackedOrigin](
             unsafe_from_address=Int(self.regexes.unsafe_ptr()),
         )
-        if done[unsafe_offset=idx] == 0:
-            var other = self.regex_partner[idx]
+        if done[unsafe_offset=index] == 0:
+            var other = self.regex_partner[index]
             var a = OnigRegex(never=True)
             var b = OnigRegex(never=True)
             try:
-                a = OnigRegex(self.regex_sources[idx])
+                a = OnigRegex(self.regex_sources[index])
                 if other >= 0:
                     b = OnigRegex(self.regex_sources[other])
             except:
                 a.release()
                 b.release()
-            slots[unsafe_offset=idx] = a
-            done[unsafe_offset=idx] = 1
+            slots[unsafe_offset=index] = a
+            done[unsafe_offset=index] = 1
             if other >= 0:
                 slots[unsafe_offset=other] = b
                 done[unsafe_offset=other] = 1
-        return slots[unsafe_offset=idx]
+        return slots[unsafe_offset=index]
 
     def lookup_repo(self, key: String) -> Int:
         """Repository key → pattern index. Returns -1 if unknown."""
         for repo_key_index in range(len(self.repo_keys)):
             if self.repo_keys[repo_key_index] == key:
-                return self.repo_pattern_idxs[repo_key_index]
+                return self.repo_pattern_indexes[repo_key_index]
         return -1
 
     def lookup_external(self, scope: String) -> Int:
@@ -430,7 +430,7 @@ struct _GrammarBuild(Movable):
     var regex_sources: List[String]
     var regex_partner: List[Int]
     var repo_keys: List[String]
-    var repo_idxs: List[Int]
+    var repo_indexes: List[Int]
     var external_scopes: List[String]
     var external_roots: List[List[Int]]
     var loading_scopes: List[String]
@@ -440,7 +440,7 @@ struct _GrammarBuild(Movable):
         self.regex_sources = List[String]()
         self.regex_partner = List[Int]()
         self.repo_keys = List[String]()
-        self.repo_idxs = List[Int]()
+        self.repo_indexes = List[Int]()
         self.external_scopes = List[String]()
         self.external_roots = List[List[Int]]()
         self.loading_scopes = List[String]()
@@ -452,7 +452,7 @@ struct _GrammarBuild(Movable):
         return Grammar(
             scope_name^, root_patterns^, self.patterns^,
             self.regex_sources^, self.regex_partner^,
-            self.repo_keys^, self.repo_idxs^, self.external_scopes^,
+            self.repo_keys^, self.repo_indexes^, self.external_scopes^,
             self.external_roots^,
         )
 
@@ -483,12 +483,12 @@ def _compile_grammar(
     var ri = doc.object_index(String("repository"))
     if ri >= 0 and doc.obj_v[ri].value.is_object():
         for ref member in doc.obj_v[ri].value.obj_v:
-            var idx = _compile_pattern(member.value, b, scope_prefix)
+            var index = _compile_pattern(member.value, b, scope_prefix)
             if len(scope_prefix.as_bytes()) > 0:
                 b.repo_keys.append(scope_prefix + String("#") + member.key)
             else:
                 b.repo_keys.append(member.key)
-            b.repo_idxs.append(idx)
+            b.repo_indexes.append(index)
     return _compile_patterns(doc, b, scope_prefix)
 
 
@@ -545,13 +545,13 @@ def _maybe_load_external(target: String, mut b: _GrammarBuild) raises:
     # would find the placeholder rather than re-loading.
     b.external_scopes.append(target)
     b.external_roots.append(List[Int]())
-    var slot_idx = len(b.external_scopes) - 1
+    var slot_index = len(b.external_scopes) - 1
     b.loading_scopes.append(target)
     # Its patterns land in the same flat tables, so every pattern index
     # lives in one namespace. Into a local first: compiling can grow
     # ``external_roots`` (a nested embed), moving the slot.
     var roots = _compile_grammar(sub_doc, b, target)
-    b.external_roots[slot_idx] = roots^
+    b.external_roots[slot_index] = roots^
     # Pop the loaded-scope marker so siblings can re-encounter
     # this scope later in the parse without being treated as
     # cycles.
@@ -617,9 +617,9 @@ def _compile_pattern(
             PATTERN_INCLUDE, String(""), String(""), -1, -1,
             List[Int](), target,
         ))
-        var idx = len(b.patterns) - 1
+        var index = len(b.patterns) - 1
         _maybe_load_external(target, b)
-        return idx
+        return index
 
     var name_str = json_get_string(node, String("name"))
     var content_name = json_get_string(node, String("contentName"))
@@ -633,12 +633,12 @@ def _compile_pattern(
         # surrounding patterns still lighting up.
         b.regex_sources.append(pat_str)
         b.regex_partner.append(-1)
-        var match_idx = len(b.regex_sources) - 1
+        var match_index = len(b.regex_sources) - 1
         var caps = _parse_captures(
             node, String("captures"), b, scope_prefix,
         )
         b.patterns.append(Pattern(
-            PATTERN_MATCH, name_str^, content_name^, match_idx, -1,
+            PATTERN_MATCH, name_str^, content_name^, match_index, -1,
             List[Int](), String(""),
             caps^, List[Capture](),
         ))
@@ -665,12 +665,12 @@ def _compile_pattern(
             pattern_kind = PATTERN_BEGIN_WHILE
         # A pair: compiled together on first use, and dead together if
         # libonig rejects either side (``Grammar.regex_partner``).
-        var begin_idx = len(b.regex_sources)
-        var end_idx = begin_idx + 1
+        var begin_index = len(b.regex_sources)
+        var end_index = begin_index + 1
         b.regex_sources.append(begin_str)
-        b.regex_partner.append(end_idx)
+        b.regex_partner.append(end_index)
         b.regex_sources.append(second_str)
-        b.regex_partner.append(begin_idx)
+        b.regex_partner.append(begin_index)
 
         # Nested patterns must be compiled before the parent is
         # appended so we know each child's index.
@@ -707,7 +707,7 @@ def _compile_pattern(
 
         b.patterns.append(Pattern(
             pattern_kind, name_str^, content_name^,
-            begin_idx, end_idx, nested^, String(""),
+            begin_index, end_index, nested^, String(""),
             begin_caps^, end_caps^,
             second_str, _has_cross_backref(second_str),
         ))
@@ -773,8 +773,8 @@ def _parse_captures(
         var nested = _compile_patterns(member.value, b, scope_prefix)
         if len(name_str.as_bytes()) == 0 and len(nested) == 0:
             continue
-        var idx = parse_int_all(member.key)
-        if idx < 0:
+        var index = parse_int_all(member.key)
+        if index < 0:
             continue
-        out.append(Capture(idx, name_str^, nested^))
+        out.append(Capture(index, name_str^, nested^))
     return out^

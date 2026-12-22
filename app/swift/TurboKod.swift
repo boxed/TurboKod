@@ -551,7 +551,7 @@ let CELL_WORDS = 5
 // The smooth-scroll composite fills the clip with this before drawing the
 // region so a rubber-band gap past the top/bottom edge reads as empty
 // editor space, not the default desktop background.
-let EDITOR_BG_IDX = 16
+let EDITOR_BG_INDEX = 16
 
 // turbokod key constants (events.mojo private-use codes)
 let KEY_ENTER: UInt32 = 0xE001, KEY_TAB: UInt32 = 0xE002, KEY_BACKSPACE: UInt32 = 0xE003
@@ -1093,16 +1093,16 @@ final class CellView: NSView {
         let packed = p[i * CELL_WORDS + 1]
         let mode = (packed >> 24) & 0xFF
         let style = (packed >> 16) & 0xFF
-        var fgIdx = Int(packed & 0xFF)
+        var fgIndex = Int(packed & 0xFF)
         // Bold (SGR 1) brightens the 8 base ANSI colors to their bright
         // variants (0..7 -> 8..15) — the classic terminal behavior, and how
         // bold reads here since the Px437 bitmap cell font has no heavier
         // weight. Truecolor / already-bright / 256-cube fg are left as-is.
-        if style & STYLE_BOLD != 0 && (mode & FG_TRUECOLOR) == 0 && fgIdx < 8 {
-            fgIdx += 8
+        if style & STYLE_BOLD != 0 && (mode & FG_TRUECOLOR) == 0 && fgIndex < 8 {
+            fgIndex += 8
         }
         var fg = (mode & FG_TRUECOLOR) != 0 ? p[i * CELL_WORDS + 3]
-                                            : palette[fgIdx]
+                                            : palette[fgIndex]
         var bg = (mode & BG_TRUECOLOR) != 0 ? p[i * CELL_WORDS + 4]
                                             : palette[Int((packed >> 8) & 0xFF)]
         if style & STYLE_REVERSE != 0 { swap(&fg, &bg) }
@@ -1689,7 +1689,7 @@ final class CellView: NSView {
         ctx.clip(to: clip)
         // Fill the clip with editor background so a rubber-band gap past the
         // first / last line reads as empty editor space, not desktop bg.
-        ctx.setFillColor(cgcolor(palette[EDITOR_BG_IDX]))
+        ctx.setFillColor(cgcolor(palette[EDITOR_BG_INDEX]))
         ctx.fill(clip)
         drawCells(ctx, regionBuf, cells, r.w,
                   originX: CGFloat(r.x) * CELL_W,
@@ -2764,13 +2764,13 @@ final class ViewChrome {
     var reviewPicker: ReviewPickerController?
     var reviewBar: ReviewBar?
     /// macOS-style UI: native headers over the docked tool panes, keyed
-    /// "kind:idx"; the debug pane's native tables; an overlay scroller on
+    /// "kind:index"; the debug pane's native tables; an overlay scroller on
     /// the focused editor.
     var paneHeaders: [String: PaneHeaderView]?
     var debugInspector: DebugInspectOverlay?
     var scroller: EditorScroller?
     /// The fading outlines around the panes a ping came from, keyed
-    /// "look:kind:idx" (`pollAttentionFlashes`).
+    /// "look:kind:index" (`pollAttentionFlashes`).
     var attentionFlashes: [String: AttentionFlashView]?
     /// Framework chrome drawn in the look (`tk_desktop_host_items`), keyed
     /// "look:kind:index" (`pollHostItems`).
@@ -3646,9 +3646,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             // it parses, so plain paths containing ':' still open.
             var path = spec
             var line0 = 0
-            if let idx = spec.lastIndex(of: ":"),
-               let n = Int(spec[spec.index(after: idx)...]), n > 0 {
-                path = String(spec[..<idx])
+            if let index = spec.lastIndex(of: ":"),
+               let n = Int(spec[spec.index(after: index)...]), n > 0 {
+                path = String(spec[..<index])
                 line0 = n - 1
             }
             openFileAt(v, path, line0, 0)
@@ -5053,11 +5053,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     }
 
     func closeWindow(_ view: CellView) {
-        if let idx = views.firstIndex(where: { $0 === view }) {
+        if let index = views.firstIndex(where: { $0 === view }) {
             // performClose routes through `windowShouldClose` (our safe path).
             // NSWindow.close() bypasses it and tears down via `windowWillClose`,
             // which lands in a Sequoia AppKit regression (see windowShouldClose).
-            windows[idx].performClose(nil)
+            windows[index].performClose(nil)
         }
     }
 
@@ -5102,8 +5102,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                 return false
             }
         }
-        guard let idx = windows.firstIndex(of: sender) else { return false }
-        let v = views[idx]
+        guard let index = windows.firstIndex(of: sender) else { return false }
+        let v = views[index]
         // Capture the final geometry (including floating state + panel frame)
         // before teardown so the next open restores it, then drop the panel
         // window — without double-freeing the shared Desktop handle.
@@ -5121,8 +5121,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         for d in dialogSurfaces { closeDialogWindow(d.surface, for: v, focusMain: false) }
         let h = v.handle
         v.handle = 0
-        windows.remove(at: idx)
-        views.remove(at: idx)
+        windows.remove(at: index)
+        views.remove(at: index)
         dropOverlays(for: v)
         // Close is instant; the language servers get their goodbye in the
         // background. `begin_close` terminates every child except the LSP
@@ -5502,8 +5502,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     private func scheduleFrameSave(_ note: Notification) {
         guard let win = note.object as? NSWindow else { return }
         var mainView: CellView?
-        if let idx = windows.firstIndex(of: win) {
-            mainView = views[idx]
+        if let index = windows.firstIndex(of: win) {
+            mainView = views[index]
         } else {
             for (id, pair) in panels where pair.window === win {
                 mainView = mainViewByObjectId(id)
@@ -8095,9 +8095,9 @@ class GitViewBase: NSObject {
 
     // MARK: operations
 
-    fileprivate func select(_ pane: Int, _ idx: Int) {
+    fileprivate func select(_ pane: Int, _ index: Int) {
         guard let v = view, v.handle != 0 else { return }
-        tk_desktop_git_select(v.handle, Int64(pane), Int64(idx), Int64(v.cols()), Int64(v.rows()))
+        tk_desktop_git_select(v.handle, Int64(pane), Int64(index), Int64(v.cols()), Int64(v.rows()))
         lastData = Data()   // force the next poll to re-render
         onAfterAction?()
     }
@@ -8135,9 +8135,9 @@ class GitViewBase: NSObject {
     /// Double-click / Return on a sidebar row: open the file, check out the
     /// branch, open the commit.
     fileprivate func activate(_ pane: Int, _ row: Int) {
-        guard let idx = coreIndex(pane, row) else { return }
+        guard let index = coreIndex(pane, row) else { return }
         switch pane {
-        case GitPane.files: openFile(idx)
+        case GitPane.files: openFile(index)
         case GitPane.branches: key(GitPane.branches, 0x20)
         default: key(GitPane.commits, 0x0D)
         }
@@ -8326,18 +8326,18 @@ class GitViewBase: NSObject {
         }
     }
 
-    /// The menu for core index `idx` of list `pane`; `open` opens the
+    /// The menu for core index `index` of list `pane`; `open` opens the
     /// row in the editor, the view's way.
-    fileprivate func listMenuItems(_ pane: Int, _ idx: Int, open: @escaping () -> Void) -> [MenuItem] {
+    fileprivate func listMenuItems(_ pane: Int, _ index: Int, open: @escaping () -> Void) -> [MenuItem] {
         switch pane {
         case GitPane.files:
-            let x = files[idx]["x"] as? String ?? " "
+            let x = files[index]["x"] as? String ?? " "
             return [(x != " " && x != "?" ? "Unstage" : "Stage", keyAction(GitPane.files, " ")),
                     ("Open in Editor", open),
                     ("", {}),
                     (x == "?" ? "Delete File…" : "Discard Changes…", keyAction(GitPane.files, "d"))]
         case GitPane.branches:
-            let b = branches[idx]
+            let b = branches[index]
             let name = b["name"] as? String ?? ""
             let current = state["branch"] as? String ?? ""
             var items: [MenuItem] = [("Check Out", keyAction(GitPane.branches, " "))]
@@ -8349,7 +8349,7 @@ class GitViewBase: NSObject {
                             ("", {}),
                             ("Delete Branch…", keyAction(GitPane.branches, "d"))]
         default:
-            let sha = commits[idx]["sha"] as? String ?? ""
+            let sha = commits[index]["sha"] as? String ?? ""
             return [("Reword…", keyAction(GitPane.commits, "e")),
                     ("Copy SHA", {
                         NSPasteboard.general.clearContents()
@@ -8372,11 +8372,11 @@ class GitViewBase: NSObject {
         return items + [("Open in Editor", open)]
     }
 
-    /// Open the file at core index `idx` of the files list.
-    fileprivate func openFile(_ idx: Int) {
+    /// Open the file at core index `index` of the files list.
+    fileprivate func openFile(_ index: Int) {
         guard let v = view, v.handle != 0 else { return }
-        tk_desktop_git_select(v.handle, Int64(GitPane.files), Int64(idx), Int64(v.cols()), Int64(v.rows()))
-        tk_desktop_git_open(v.handle, Int64(GitPane.files), Int64(idx), Int64(v.cols()), Int64(v.rows()))
+        tk_desktop_git_select(v.handle, Int64(GitPane.files), Int64(index), Int64(v.cols()), Int64(v.rows()))
+        tk_desktop_git_open(v.handle, Int64(GitPane.files), Int64(index), Int64(v.cols()), Int64(v.rows()))
         onAfterAction?()
     }
 
@@ -8816,14 +8816,14 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
 
     func tableViewSelectionDidChange(_ notification: Notification) {
         guard !syncing, let t = notification.object as? NSTableView,
-              let idx = coreIndex(t.tag, t.selectedRow) else { return }
-        select(t.tag, idx)
+              let index = coreIndex(t.tag, t.selectedRow) else { return }
+        select(t.tag, index)
     }
 
-    fileprivate override func select(_ pane: Int, _ idx: Int) {
+    fileprivate override func select(_ pane: Int, _ index: Int) {
         unstaged.cursorLine = -1
         staged.cursorLine = -1
-        super.select(pane, idx)
+        super.select(pane, index)
     }
 
     // MARK: operations (the view's own keys)
@@ -9045,9 +9045,9 @@ extension GitController: NSMenuDelegate {
         menu.removeAllItems()
         var items: [MenuItem] = []
         if let t = [filesTable, branchesTable, commitsTable].first(where: { $0.menu === menu }) {
-            guard let idx = coreIndex(t.tag, t.clickedRow) else { return }
-            select(t.tag, idx)
-            items = listMenuItems(t.tag, idx) { [weak self, weak t] in self?.tableDoubleClicked(t) }
+            guard let index = coreIndex(t.tag, t.clickedRow) else { return }
+            select(t.tag, index)
+            items = listMenuItems(t.tag, index) { [weak self, weak t] in self?.tableDoubleClicked(t) }
         } else if let dp = [unstaged, staged].first(where: { $0.view.menu === menu }) {
             guard dp.cursorRow != nil else { return }
             items = diffMenuItems(corePane(dp)) { [weak self, weak dp] in
@@ -9403,9 +9403,9 @@ final class FileTreeOverlay: NSVisualEffectView, NSTableViewDataSource, NSTableV
         return true
     }
 
-    private func act(_ op: Int, _ idx: Int, _ at: NSPoint = .zero) {
+    private func act(_ op: Int, _ index: Int, _ at: NSPoint = .zero) {
         guard let v = cellView, v.handle != 0 else { return }
-        tk_desktop_tree_act(v.handle, Int64(op), Int64(idx),
+        tk_desktop_tree_act(v.handle, Int64(op), Int64(index),
                             Int64(at.x / CELL_W), Int64(at.y / CELL_H))
         lastData = Data()
         v.redraw()
@@ -9802,10 +9802,10 @@ final class HistoryController: NSObject, NSTableViewDataSource, NSTableViewDeleg
         lastData = Data()
     }
 
-    private func showPatch(_ idx: Int) {
-        shown = idx
-        guard let h = view?.handle, h != 0, idx >= 0 else { patch.string = ""; return }
-        let data = readCoreData(&buf, { tk_desktop_history_patch(h, Int64(idx), $0, $1) }) ?? Data()
+    private func showPatch(_ index: Int) {
+        shown = index
+        guard let h = view?.handle, h != 0, index >= 0 else { patch.string = ""; return }
+        let data = readCoreData(&buf, { tk_desktop_history_patch(h, Int64(index), $0, $1) }) ?? Data()
         let text = String(decoding: data, as: UTF8.self)
         let pal = themePalette(h)
         let bg = NSColor.rgb(Int(pal[16])), fg = NSColor.rgb(Int(pal[17]))
@@ -10377,7 +10377,7 @@ func reconcileViews<V, E>(
 /// A tool pane overlay's key: the look (switching looks swaps every
 /// one), the pane kind and its index.
 func paneKey(_ p: [String: Any], _ platinum: Bool) -> String {
-    "\(platinum ? "p" : "n"):\(p["kind"] as? Int ?? 0):\(p["idx"] as? Int ?? 0)"
+    "\(platinum ? "p" : "n"):\(p["kind"] as? Int ?? 0):\(p["index"] as? Int ?? 0)"
 }
 
 /// Hand declarative dialog ``name`` its ``[is_action, key, value]`` events
@@ -11471,7 +11471,7 @@ protocol PaneHeaderView: NSView {
 /// ``act`` to run one of its controls. A look reads the rest in ``apply``.
 class PaneHeaderBase: NSView, PaneHeaderView {
     weak var cellView: CellView?
-    var kind = 0, idx = 0
+    var kind = 0, index = 0
     var focused = false
     private var last: NSDictionary?
 
@@ -11489,7 +11489,7 @@ class PaneHeaderBase: NSView, PaneHeaderView {
         if let last = last, d.isEqual(to: last) { return false }
         last = d
         kind = p["kind"] as? Int ?? 0
-        idx = p["idx"] as? Int ?? 0
+        index = p["index"] as? Int ?? 0
         let f = cellRect(p, defaultHeight: 1)
         if frame != f { frame = f }
         focused = p["focused"] as? Bool ?? false
@@ -11504,7 +11504,7 @@ class PaneHeaderBase: NSView, PaneHeaderView {
     /// back to the cells.
     func act(_ op: Int, _ cmd: String = "") {
         guard let v = cellView, v.handle != 0 else { return }
-        withUTF8Arg(cmd) { p, l in tk_desktop_pane_act(v.handle, Int64(kind), Int64(idx), Int64(op), p, l) }
+        withUTF8Arg(cmd) { p, l in tk_desktop_pane_act(v.handle, Int64(kind), Int64(index), Int64(op), p, l) }
         last = nil
         v.window?.makeFirstResponder(v)
         v.redraw()
@@ -13061,14 +13061,14 @@ final class DeclarativeList: NSObject, NSTableViewDataSource, NSTableViewDelegat
 
     func tableViewSelectionDidChange(_ notification: Notification) {
         guard !syncing, !code else { return }
-        let idx = table.selectedRowIndexes
-        guard let lo = idx.first, let hi = idx.last else { return }
+        let index = table.selectedRowIndexes
+        guard let lo = index.first, let hi = index.last else { return }
         let row = table.selectedRow
         // A Shift range grows from where it was anchored; failing that,
         // from its far end.
         let prev = ends(selection).anchor
-        let anchor = idx.contains(prev) ? prev : (row == lo ? hi : lo)
-        selection = multi ? ListSelection.encode(anchor: anchor, row: row, rows: Array(idx)) : "\(row)"
+        let anchor = index.contains(prev) ? prev : (row == lo ? hi : lo)
+        selection = multi ? ListSelection.encode(anchor: anchor, row: row, rows: Array(index)) : "\(row)"
         set?(key, selection)
     }
 }
@@ -16998,16 +16998,16 @@ final class PlatinumGitView: GitViewBase, GitSurface {
         for (l, pane) in lists {
             body.addSubview(l)
             l.onChoose = { [weak self] r in
-                guard let self = self, let idx = self.coreIndex(pane, r) else { return }
-                self.select(pane, idx)
+                guard let self = self, let index = self.coreIndex(pane, r) else { return }
+                self.select(pane, index)
             }
             l.onActivate = { [weak self] r in self?.activate(pane, r) }
             l.onKey = { [weak self] e in self?.listKey(pane, e) ?? false }
             l.onMenu = { [weak self] r, e in self?.listMenu(pane, r, e) }
             l.onFocus = { [weak self, weak l] in
-                guard let self = self, let l = l, self.focus != pane, let idx = self.coreIndex(pane, l.selected)
+                guard let self = self, let l = l, self.focus != pane, let index = self.coreIndex(pane, l.selected)
                 else { return }
-                self.select(pane, idx)
+                self.select(pane, index)
             }
         }
         filesList.leadW = 26
@@ -17377,8 +17377,8 @@ final class PlatinumGitView: GitViewBase, GitSurface {
     }
 
     private func listMenu(_ pane: Int, _ r: Int, _ e: NSEvent) {
-        guard let idx = coreIndex(pane, r) else { return }
-        popUp(listMenuItems(pane, idx) { [weak self] in self?.activate(pane, r) }, at: e)
+        guard let index = coreIndex(pane, r) else { return }
+        popUp(listMenuItems(pane, index) { [weak self] in self?.activate(pane, r) }, at: e)
     }
 
     private func diffMenu(_ d: PlatinumRows, _ line: Int, _ e: NSEvent) {

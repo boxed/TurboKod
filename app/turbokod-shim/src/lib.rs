@@ -133,9 +133,9 @@ pub extern "C" fn tk_track_child_remove(pid: c_int) {
         return;
     }
     if let Ok(mut v) = CHILD_PIDS.lock() {
-        if let Some(idx) = v.iter().position(|&p| p == pid as libc::pid_t) {
+        if let Some(index) = v.iter().position(|&p| p == pid as libc::pid_t) {
             // Swap-remove for O(1) — order is irrelevant.
-            v.swap_remove(idx);
+            v.swap_remove(index);
         }
     }
 }
@@ -681,7 +681,7 @@ pub unsafe extern "C" fn tk_listdir(path: *const c_char) -> c_int {
     count
 }
 
-/// Copy the ``idx``-th name into ``out`` (NUL-terminated). Returns
+/// Copy the ``index``-th name into ``out`` (NUL-terminated). Returns
 /// the byte length on success, -1 on out-of-range or insufficient
 /// buffer.
 ///
@@ -689,7 +689,7 @@ pub unsafe extern "C" fn tk_listdir(path: *const c_char) -> c_int {
 /// `out` must point to at least `cap` bytes writable.
 #[no_mangle]
 pub unsafe extern "C" fn tk_listdir_get_name(
-    idx: c_int,
+    index: c_int,
     out: *mut c_char,
     cap: c_int,
 ) -> c_int {
@@ -704,10 +704,10 @@ pub unsafe extern "C" fn tk_listdir_get_name(
         Some(s) => s,
         None => return -1,
     };
-    if idx < 0 || (idx as usize) >= state.names.len() {
+    if index < 0 || (index as usize) >= state.names.len() {
         return -1;
     }
-    let name = &state.names[idx as usize];
+    let name = &state.names[index as usize];
     let needed = name.len() + 1;
     if needed > cap as usize {
         return -1;
@@ -717,12 +717,12 @@ pub unsafe extern "C" fn tk_listdir_get_name(
     name.len() as c_int
 }
 
-/// Return the raw dirent ``d_type`` of the ``idx``-th entry
+/// Return the raw dirent ``d_type`` of the ``index``-th entry
 /// (DT_DIR=4, DT_LNK=10, DT_UNKNOWN=0, …), or -1 on out-of-range /
 /// no cached listing. Lets the Mojo side classify entries without a
 /// per-entry ``stat`` syscall.
 #[no_mangle]
-pub extern "C" fn tk_listdir_get_type(idx: c_int) -> c_int {
+pub extern "C" fn tk_listdir_get_type(index: c_int) -> c_int {
     let guard = match LISTDIR.lock() {
         Ok(g) => g,
         Err(_) => return -1,
@@ -731,10 +731,10 @@ pub extern "C" fn tk_listdir_get_type(idx: c_int) -> c_int {
         Some(s) => s,
         None => return -1,
     };
-    if idx < 0 || (idx as usize) >= state.types.len() {
+    if index < 0 || (index as usize) >= state.types.len() {
         return -1;
     }
-    state.types[idx as usize] as c_int
+    state.types[index as usize] as c_int
 }
 
 /// Drop the cached listing. Idempotent.

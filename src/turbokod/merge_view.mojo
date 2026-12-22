@@ -96,7 +96,7 @@ struct RenderRow(Copyable, Movable):
     var kind: Int
     var text: String
     var ordinal: Int    # conflict ordinal for conflict-related rows, else -1
-    var line_idx: Int   # ROW_EDIT: index into edited_lines (for the caret), else -1
+    var line_index: Int   # ROW_EDIT: index into edited_lines (for the caret), else -1
 
 
 @fieldwise_init
@@ -146,7 +146,7 @@ struct MergeView(Movable):
     var edit_row: Int
     var edit_col: Int
     """Byte offset of the caret within the current edited line."""
-    var target_idx: Int
+    var target_index: Int
     """Window index the host seeded at open() — re-validated on Apply."""
     var file_path: String
     var _apply_button: ShadowButton
@@ -173,7 +173,7 @@ struct MergeView(Movable):
         self.edit_mode = False
         self.edit_row = 0
         self.edit_col = 0
-        self.target_idx = -1
+        self.target_index = -1
         self.file_path = String("")
         self._apply_button = ShadowButton(_APPLY_LABEL, 0, 0)
         self._cancel_button = ShadowButton(_CANCEL_LABEL, 0, 0)
@@ -182,7 +182,7 @@ struct MergeView(Movable):
     def open(
         mut self,
         var regions: List[MergeRegion],
-        target_idx: Int,
+        target_index: Int,
         var file_path: String,
     ):
         self.conflict_count = 0
@@ -195,7 +195,7 @@ struct MergeView(Movable):
         self.states = states^
         self._rows_dirty = True
         self.file_path = file_path^
-        self.target_idx = target_idx
+        self.target_index = target_index
         self.active = True
         self.done = False
         self.cancelled = False
@@ -223,7 +223,7 @@ struct MergeView(Movable):
         self.scroll = 0
         self.edit_mode = False
         self.file_path = String("")
-        self.target_idx = -1
+        self.target_index = -1
 
     # --- resolution ------------------------------------------------------
 
@@ -443,7 +443,7 @@ struct MergeView(Movable):
             elif row.kind == _ROW_EDIT:
                 _ = cp.put_text(canvas, Point(content_x + 2, y), row.text,
                     Attr(BLACK, CYAN))
-                if self.edit_mode and is_current and row.line_idx == self.edit_row:
+                if self.edit_mode and is_current and row.line_index == self.edit_row:
                     var pre = row.text.as_bytes()[0:self.edit_col]
                     var cx = content_x + 2 + display_columns(
                         String(StringSpan(unsafe_from_utf8=pre)))
@@ -689,7 +689,7 @@ struct MergeView(Movable):
         for ref cached_row in self._rows_cache:
             if cached_row.kind == _ROW_EDIT \
                     and cached_row.ordinal == conflict_index \
-                    and cached_row.line_idx == self.edit_row:
+                    and cached_row.line_index == self.edit_row:
                 cached_row.text = \
                     self.states[conflict_index].edited_lines[self.edit_row]
                 return

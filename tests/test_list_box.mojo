@@ -44,11 +44,11 @@ def _key(mut lb: ListBox, key: UInt32, mods: UInt8 = MOD_NONE):
 
 def _rows(lb: ListBox) -> String:
     var out = String("")
-    var idx = lb.selected_indices()
-    for found_index in range(len(idx)):
+    var index = lb.selected_indices()
+    for found_index in range(len(index)):
         if found_index > 0:
             out += String(",")
-        out += String(idx[found_index])
+        out += String(index[found_index])
     return out
 
 

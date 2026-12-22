@@ -1285,10 +1285,10 @@ def test_find_symbol_settles_when_a_server_never_answers() raises:
     d.lsp_tick(_SCREEN)
     assert_false(d.find_symbol.active)
     assert_equal(len(d._find_symbol_pending_lsps), 0)
-    var idx = d._focused_editor_idx()
-    assert_true(idx >= 0)
-    assert_true(d.windows.windows[idx].editor.file_path.endswith("/mod.py"))
-    assert_equal(d.windows.windows[idx].editor.selections[0].row, 1)
+    var index = d._focused_editor_index()
+    assert_true(index >= 0)
+    assert_true(d.windows.windows[index].editor.file_path.endswith("/mod.py"))
+    assert_equal(d.windows.windows[index].editor.selections[0].row, 1)
     assert_equal(d.status_bar.message, String(
         "Find Symbol: LSP[python] didn't answer — used the text match",
     ))
@@ -1323,9 +1323,9 @@ def test_find_symbol_stops_waiting_on_a_server_that_failed() raises:
     assert_true(d.lsp_managers[0].is_failed())
     d.lsp_tick(_SCREEN)
     assert_false(d.find_symbol.active)
-    var idx = d._focused_editor_idx()
-    assert_true(idx >= 0)
-    assert_true(d.windows.windows[idx].editor.file_path.endswith("/mod.py"))
+    var index = d._focused_editor_index()
+    assert_true(index >= 0)
+    assert_true(d.windows.windows[index].editor.file_path.endswith("/mod.py"))
     d.shutdown()
     _rm_rf(dir)
 

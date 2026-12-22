@@ -34,24 +34,24 @@ comptime _MESSAGE_HOLD_MS = 5000
 # once per app frame (≈20 fps), so each cycle through this list takes
 # 10 paints — well above the user-perceptible threshold.
 def _spinner_glyph_now() -> String:
-    var idx = (monotonic_ms() // 80) % 10
-    if idx == 0:
+    var index = (monotonic_ms() // 80) % 10
+    if index == 0:
         return String("⠋")
-    if idx == 1:
+    if index == 1:
         return String("⠙")
-    if idx == 2:
+    if index == 2:
         return String("⠹")
-    if idx == 3:
+    if index == 3:
         return String("⠸")
-    if idx == 4:
+    if index == 4:
         return String("⠼")
-    if idx == 5:
+    if index == 5:
         return String("⠴")
-    if idx == 6:
+    if index == 6:
         return String("⠦")
-    if idx == 7:
+    if index == 7:
         return String("⠧")
-    if idx == 8:
+    if index == 8:
         return String("⠇")
     return String("⠏")
 
