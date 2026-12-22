@@ -9807,8 +9807,8 @@ final class HistoryController: NSObject, NSTableViewDataSource, NSTableViewDeleg
         guard let h = view?.handle, h != 0, index >= 0 else { patch.string = ""; return }
         let data = readCoreData(&buf, { tk_desktop_history_patch(h, Int64(index), $0, $1) }) ?? Data()
         let text = String(decoding: data, as: UTF8.self)
-        let pal = themePalette(h)
-        let bg = NSColor.rgb(Int(pal[16])), fg = NSColor.rgb(Int(pal[17]))
+        let palette = themePalette(h)
+        let bg = NSColor.rgb(Int(palette[16])), fg = NSColor.rgb(Int(palette[17]))
         let mono = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
         let out = NSMutableAttributedString()
         for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
@@ -12622,8 +12622,8 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
             if let p = v as? DockPreview { p.order = n["value"] as? String ?? "" }
         case "preview":
             if let p = v as? CodePreview {
-                let pal = themePalette(view?.handle ?? 0)
-                p.render(palette: pal, font: CodePreview.font(
+                let palette = themePalette(view?.handle ?? 0)
+                p.render(palette: palette, font: CodePreview.font(
                     label: n["text"] as? String ?? "", size: n["n"] as? Int ?? 0,
                     builtins: n["opts"] as? [String] ?? []))
             }
@@ -12637,8 +12637,8 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
             }
         case "list":
             if let l = lists[path] {
-                let pal = themePalette(view?.handle ?? 0)
-                l.apply(n, palette: pal)
+                let palette = themePalette(view?.handle ?? 0)
+                l.apply(n, palette: palette)
             }
         case "table":
             if let table = views[path + ".table"] as? NSTableView {
@@ -14348,8 +14348,8 @@ final class PPreview: PNode {
     }
     override func apply(_ n: [String: Any]) {
         node = n
-        let pal = themePalette(dialog?.handle ?? 0)
-        preview.render(palette: pal, font: CodePreview.font(
+        let palette = themePalette(dialog?.handle ?? 0)
+        preview.render(palette: palette, font: CodePreview.font(
             label: n["text"] as? String ?? "", size: n["n"] as? Int ?? 0,
             builtins: n["opts"] as? [String] ?? []))
         needsDisplay = true
@@ -14717,13 +14717,13 @@ final class PListView: PNode {
 
     override func apply(_ n: [String: Any]) {
         node = n
-        let pal = themePalette(dialog?.handle ?? 0)
+        let palette = themePalette(dialog?.handle ?? 0)
         func color(_ v: Int) -> NSColor? {
             if v >= UITone.tag { return UITone.platinum(v - UITone.tag) }
             if v >= 1 << 24 { return .rgb(v & 0xFFFFFF) }
-            return v >= 0 && v < pal.count ? .rgb(Int(pal[v])) : nil
+            return v >= 0 && v < palette.count ? .rgb(Int(palette[v])) : nil
         }
-        let fg: NSColor = code ? .rgb(Int(pal[17])) : .black
+        let fg: NSColor = code ? .rgb(Int(palette[17])) : .black
         let count = n["count"] as? Int ?? 0
         let first = n["first"] as? Int ?? 0
         let cells = n["rows"] as? [[String]] ?? []
@@ -14756,7 +14756,7 @@ final class PListView: PNode {
             }
             out[rowIndex] = r
         }
-        list.fill = code ? .rgb(Int(pal[16])) : .white
+        list.fill = code ? .rgb(Int(palette[16])) : .white
         primaryW = code ? 0 : cells.map { Platinum.width(($0.first ?? "").replacingOccurrences(of: "\t", with: "    "), list.font) }.max() ?? 0
         list.rows = out
         layoutColumns()
