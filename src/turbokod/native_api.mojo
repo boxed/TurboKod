@@ -1587,16 +1587,16 @@ def tk_desktop_refresh_git(handle: Int) abi("C"):
     _desk(handle)[].force_git_refresh()
 
 
-def _snap_field(mut buf: List[UInt8], text: String):
+def _snap_field(mut buffer: List[UInt8], text: String):
     """One TAB-led field of a ``tk_desktop_menu_snapshot`` record."""
-    buf.append(UInt8(0x09))
-    buf.extend(text.as_bytes())
+    buffer.append(UInt8(0x09))
+    buffer.extend(text.as_bytes())
 
 
-def _snap_flag(mut buf: List[UInt8], v: Bool):
+def _snap_flag(mut buffer: List[UInt8], v: Bool):
     """A boolean field, ``0`` / ``1``."""
-    buf.append(UInt8(0x09))
-    buf.append(UInt8(0x31) if v else UInt8(0x30))
+    buffer.append(UInt8(0x09))
+    buffer.append(UInt8(0x31) if v else UInt8(0x30))
 
 
 @export
@@ -1624,7 +1624,7 @@ def tk_desktop_menu_snapshot(handle: Int, out_ptr: Int, cap: Int) abi("C") -> In
     # Bytes, appended once: the host polls this every tick, and
     # ``text = text + …`` recopied the whole snapshot per field, on top of
     # a deep copy of each menu.
-    var buf = List[UInt8]()
+    var buffer = List[UInt8]()
     # Emit visible menus in painted left-to-right order — same rank-sorted
     # sequence the terminal frontend's MenuBar uses (system first, then
     # rank-ordered left-aligned, then right-aligned at the end). The host
@@ -1633,25 +1633,25 @@ def tk_desktop_menu_snapshot(handle: Int, out_ptr: Int, cap: Int) abi("C") -> In
     var order = bar._display_order_indices()
     for ref ordered in order:
         ref m = bar.menus[ordered]
-        buf.append(UInt8(0x4D))  # 'M'
-        _snap_field(buf, m.label)
-        _snap_flag(buf, m.visible)
-        _snap_flag(buf, m.is_system)
-        _snap_flag(buf, m.right_aligned)
-        buf.append(UInt8(0x0A))
+        buffer.append(UInt8(0x4D))  # 'M'
+        _snap_field(buffer, m.label)
+        _snap_flag(buffer, m.visible)
+        _snap_flag(buffer, m.is_system)
+        _snap_flag(buffer, m.right_aligned)
+        buffer.append(UInt8(0x0A))
         for ii in range(len(m.items)):
             ref it = m.items[ii]
-            buf.append(UInt8(0x49))  # 'I'
-            _snap_field(buf, it.label)
-            _snap_field(buf, it.action)
-            _snap_flag(buf, it.is_separator)
-            _snap_flag(buf, it.checkable)
-            _snap_flag(buf, it.checked)
-            _snap_field(buf, it.shortcut)
-            _snap_field(buf, String(Int(it.mark)))
-            _snap_field(buf, it.icon)
-            buf.append(UInt8(0x0A))
-    return _write_bytes(Span(buf), out_ptr, cap)
+            buffer.append(UInt8(0x49))  # 'I'
+            _snap_field(buffer, it.label)
+            _snap_field(buffer, it.action)
+            _snap_flag(buffer, it.is_separator)
+            _snap_flag(buffer, it.checkable)
+            _snap_flag(buffer, it.checked)
+            _snap_field(buffer, it.shortcut)
+            _snap_field(buffer, String(Int(it.mark)))
+            _snap_field(buffer, it.icon)
+            buffer.append(UInt8(0x0A))
+    return _write_bytes(Span(buffer), out_ptr, cap)
 
 
 @export

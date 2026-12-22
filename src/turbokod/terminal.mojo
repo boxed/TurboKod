@@ -408,7 +408,7 @@ struct Terminal:
         if back.width != self._front.width or back.height != self._front.height:
             self._front.resize(back.width, back.height)
             write_string(STDOUT_FD, SEQ_CLEAR_SCREEN)
-        var buf = List[UInt8]()
+        var buffer = List[UInt8]()
         var last_attr = default_attr()
         var last_attr_valid = False
         var cursor_known_x = -1
@@ -427,13 +427,13 @@ struct Terminal:
                     self._front.set(x, y, nc)
                     continue
                 if cursor_known_x != x or cursor_known_y != y:
-                    append_string_bytes(buf, move_cursor(x, y))
+                    append_string_bytes(buffer, move_cursor(x, y))
                 if (not last_attr_valid) or last_attr != nc.attr:
-                    append_string_bytes(buf, CSI)
+                    append_string_bytes(buffer, CSI)
                     if len(self._palette) == 256:
                         if self._truecolor:
                             append_string_bytes(
-                                buf, attr_to_sgr_rgb(nc.attr, self._palette)
+                                buffer, attr_to_sgr_rgb(nc.attr, self._palette)
                             )
                         else:
                             # 256-color terminal (e.g. Apple Terminal.app):
@@ -442,20 +442,20 @@ struct Terminal:
                             # the theme's reserved slots (EDITOR_BG = 16) as the
                             # cube's black instead of the theme color.
                             append_string_bytes(
-                                buf, attr_to_sgr_indexed(nc.attr, self._palette)
+                                buffer, attr_to_sgr_indexed(nc.attr, self._palette)
                             )
                     else:
-                        append_string_bytes(buf, attr_to_sgr(nc.attr))
-                    buf.append(0x6D)  # 'm'
+                        append_string_bytes(buffer, attr_to_sgr(nc.attr))
+                    buffer.append(0x6D)  # 'm'
                     last_attr = nc.attr
                     last_attr_valid = True
-                append_string_bytes(buf, nc.glyph)
+                append_string_bytes(buffer, nc.glyph)
                 # A wide glyph advances the terminal cursor by two columns;
                 # ``width`` is 1 for normal cells, 2 for emoji.
                 cursor_known_x = x + nc.width
                 cursor_known_y = y
                 self._front.set(x, y, nc)
-        write_buffer(STDOUT_FD, buf)
+        write_buffer(STDOUT_FD, buffer)
 
     def poll_event(mut self, timeout_ms: Int = 50) raises -> Optional[Event]:
         """Return the next buffered event, or block up to ``timeout_ms`` reading more.

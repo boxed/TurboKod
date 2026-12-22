@@ -49,10 +49,10 @@ def _printable(b: UInt8) -> String:
     return String(".")
 
 
-def _decode_sgr_mouse(buf: List[UInt8], start: Int, end: Int) -> String:
-    """If ``buf[start..end]`` looks like CSI < B ; X ; Y M|m, decode it."""
+def _decode_sgr_mouse(buffer: List[UInt8], start: Int, end: Int) -> String:
+    """If ``buffer[start..end]`` looks like CSI < B ; X ; Y M|m, decode it."""
     if end - start < 6: return String("")
-    if buf[start] != 0x1B or buf[start + 1] != 0x5B or buf[start + 2] != 0x3C:
+    if buffer[start] != 0x1B or buffer[start + 1] != 0x5B or buffer[start + 2] != 0x3C:
         return String("")
     var nums = List[Int]()
     var cur = 0
@@ -60,7 +60,7 @@ def _decode_sgr_mouse(buf: List[UInt8], start: Int, end: Int) -> String:
     var has = False
     var final: UInt8 = 0
     while offset < end:
-        var b = buf[offset]
+        var b = buffer[offset]
         if b >= 0x30 and b <= 0x39:
             cur = cur * 10 + Int(b) - 0x30
             has = True
@@ -108,7 +108,7 @@ def _decode_sgr_mouse(buf: List[UInt8], start: Int, end: Int) -> String:
     )
 
 
-def _emit_burst(buf: List[UInt8], n: Int):
+def _emit_burst(buffer: List[UInt8], n: Int):
     """Write one human-readable line per read() burst."""
     var hex_part = String("")
     var asc_part = String("")
@@ -116,12 +116,12 @@ def _emit_burst(buf: List[UInt8], n: Int):
         if offset > 0:
             hex_part = hex_part + String(" ")
             asc_part = asc_part + String(" ")
-        hex_part = hex_part + _hex_byte(buf[offset])
-        asc_part = asc_part + _printable(buf[offset])
+        hex_part = hex_part + _hex_byte(buffer[offset])
+        asc_part = asc_part + _printable(buffer[offset])
     write_string(STDOUT_FD, String("[") + String(n) + String("B] ") + hex_part
                             + String("  | ") + asc_part + String("\r\n"))
     # Try to also decode the burst as an SGR mouse report.
-    var decoded = _decode_sgr_mouse(buf, 0, n)
+    var decoded = _decode_sgr_mouse(buffer, 0, n)
     if len(decoded.as_bytes()) > 0:
         write_string(STDOUT_FD, decoded)
 
@@ -150,22 +150,22 @@ def main() raises:
     write_string(STDOUT_FD, SEQ_MOUSE_ON)
     write_string(STDOUT_FD, SEQ_ANY_EVENT_ON)
 
-    var buf = alloc_zero_buffer(256)
+    var buffer = alloc_zero_buffer(256)
     var quit = False
     try:
         while not quit:
             if not poll_readable(STDIN_FD, Int32(200)):
                 continue
-            var n = read_into(STDIN_FD, buf, 256)
+            var n = read_into(STDIN_FD, buffer, 256)
             if n <= 0:
                 continue
-            _emit_burst(buf, n)
+            _emit_burst(buffer, n)
             for offset in range(n):
-                if buf[offset] == UInt8(ord("q")):
+                if buffer[offset] == UInt8(ord("q")):
                     quit = True
                     break
                 # Ctrl-C also quits, just in case.
-                if buf[offset] == UInt8(0x03):
+                if buffer[offset] == UInt8(0x03):
                     quit = True
                     break
     finally:

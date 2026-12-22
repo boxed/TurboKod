@@ -4850,12 +4850,12 @@ struct Editor(Copyable, Movable):
         var total = line_count
         for row in range(line_count):
             total += len(self.buffer.line(row).as_bytes())
-        var buf = List[UInt8](capacity=total)
+        var buffer = List[UInt8](capacity=total)
         for row in range(line_count):
             if row > 0:
-                buf.append(UInt8(0x0A))
-            append_string_bytes(buf, self.buffer.line(row))
-        return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=buf.unsafe_ptr(), length=len(buf))))
+                buffer.append(UInt8(0x0A))
+            append_string_bytes(buffer, self.buffer.line(row))
+        return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=buffer.unsafe_ptr(), length=len(buffer))))
 
     def lsp_text(mut self) -> String:
         """``text_snapshot`` cached per edit, for the LSP request paths.
@@ -4925,7 +4925,7 @@ struct Editor(Copyable, Movable):
         var sep_n = len(sep.as_bytes())
         for row in range(line_count):
             total += len(self.buffer.line(row).as_bytes()) + sep_n
-        var buf = List[UInt8](capacity=total + sep_n)
+        var buffer = List[UInt8](capacity=total + sep_n)
         for row in range(emit_count):
             var line: String
             if row < line_count:
@@ -4935,9 +4935,9 @@ struct Editor(Copyable, Movable):
             if trim:
                 line = _rtrim(line)
             if row > 0:
-                append_string_bytes(buf, sep)
-            append_string_bytes(buf, line)
-        return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=buf.unsafe_ptr(), length=len(buf))))
+                append_string_bytes(buffer, sep)
+            append_string_bytes(buffer, line)
+        return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=buffer.unsafe_ptr(), length=len(buffer))))
 
     def matches_disk_baseline(self) -> Bool:
         """True when a ``save`` right now would write exactly the bytes

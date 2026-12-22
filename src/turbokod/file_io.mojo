@@ -100,26 +100,26 @@ struct FileInfo(ImplicitlyCopyable, Movable):
             and self.mtime_nsec == other.mtime_nsec
 
 
-def _stat_mode(buf: List[UInt8]) -> UInt32:
+def _stat_mode(buffer: List[UInt8]) -> UInt32:
     """``st_mode`` is uint16 at offset 4 on Darwin, uint32 at offset 24 on Linux."""
     comptime if CompilationTarget.is_macos():
-        return UInt32(buf.unsafe_ptr().unsafe_bitcast[UInt16]()[unsafe_offset=2])
+        return UInt32(buffer.unsafe_ptr().unsafe_bitcast[UInt16]()[unsafe_offset=2])
     else:
-        return buf.unsafe_ptr().unsafe_bitcast[UInt32]()[unsafe_offset=6]
+        return buffer.unsafe_ptr().unsafe_bitcast[UInt32]()[unsafe_offset=6]
 
 
 def stat_file(path: String) -> FileInfo:
     """Best-effort stat. Returns ``ok=False`` on any error (missing file, etc.)."""
     var c_path = path + String("\0")
-    var buf = alloc_zero_buffer(STAT_BUF_SIZE)
-    var rc = external_call["stat", Int32](c_path.unsafe_ptr(), buf.unsafe_ptr())
+    var buffer = alloc_zero_buffer(STAT_BUF_SIZE)
+    var rc = external_call["stat", Int32](c_path.unsafe_ptr(), buffer.unsafe_ptr())
     if Int(rc) != 0:
         return FileInfo(Int64(0), Int64(0), Int64(0), UInt32(0), False)
-    var p64 = buf.unsafe_ptr().unsafe_bitcast[Int64]()
+    var p64 = buffer.unsafe_ptr().unsafe_bitcast[Int64]()
     var size = p64[unsafe_offset=_stat_size_offset() // 8]
     var mtime = p64[unsafe_offset=_stat_mtime_offset() // 8]
     var mtime_ns = p64[unsafe_offset=_stat_mtime_nsec_offset() // 8]
-    var mode = _stat_mode(buf)
+    var mode = _stat_mode(buffer)
     return FileInfo(size, mtime, mtime_ns, mode, True)
 
 
@@ -127,10 +127,10 @@ def is_symlink(path: String) -> Bool:
     """Whether ``path`` itself is a symbolic link (``lstat``, which doesn't
     follow it the way ``stat_file`` does)."""
     var c_path = path + String("\0")
-    var buf = alloc_zero_buffer(STAT_BUF_SIZE)
-    if Int(external_call["lstat", Int32](c_path.unsafe_ptr(), buf.unsafe_ptr())) != 0:
+    var buffer = alloc_zero_buffer(STAT_BUF_SIZE)
+    if Int(external_call["lstat", Int32](c_path.unsafe_ptr(), buffer.unsafe_ptr())) != 0:
         return False
-    return (_stat_mode(buf) & _S_IFMT) == _S_IFLNK
+    return (_stat_mode(buffer) & _S_IFMT) == _S_IFLNK
 
 
 def read_file(path: String) raises -> String:
@@ -156,7 +156,7 @@ def read_existing_file(path: String) raises -> String:
     if size <= 0:
         _ = external_call["close", Int32](fd)
         return String("")
-    var buf = alloc_zero_buffer(size + 1)
+    var buffer = alloc_zero_buffer(size + 1)
     # ``read(2)`` may return fewer than ``size`` bytes for a regular file
     # (signal interruption, certain filesystems). A single read would
     # silently truncate the buffer — which then becomes the editor content
@@ -166,7 +166,7 @@ def read_existing_file(path: String) raises -> String:
     var retries = 0
     while total < size:
         var got = external_call["read", Int](
-            fd, buf.unsafe_ptr().unsafe_offset(total), size - total,
+            fd, buffer.unsafe_ptr().unsafe_offset(total), size - total,
         )
         if got == 0:
             break  # true EOF — file shrank since stat; return what we have
@@ -185,7 +185,7 @@ def read_existing_file(path: String) raises -> String:
     _ = external_call["close", Int32](fd)
     if total <= 0:
         return String("")
-    return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=buf.unsafe_ptr(), length=total)))
+    return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=buffer.unsafe_ptr(), length=total)))
 
 
 def read_file_range(path: String, offset: Int, length: Int) -> String:
@@ -198,13 +198,13 @@ def read_file_range(path: String, offset: Int, length: Int) -> String:
     var fd = external_call["open", Int32](c_path.unsafe_ptr(), O_RDONLY)
     if fd < 0:
         return String("")
-    var buf = List[UInt8](capacity=length)
-    buf.resize(unsafe_uninit_length=length)
+    var buffer = List[UInt8](capacity=length)
+    buffer.resize(unsafe_uninit_length=length)
     var total = 0
     var retries = 0
     while total < length:
         var got = external_call["pread", Int](
-            fd, buf.unsafe_ptr().unsafe_offset(total), length - total,
+            fd, buffer.unsafe_ptr().unsafe_offset(total), length - total,
             offset + total,
         )
         if got == 0:
@@ -219,7 +219,7 @@ def read_file_range(path: String, offset: Int, length: Int) -> String:
     _ = external_call["close", Int32](fd)
     if total != length:
         return String("")
-    return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=buf.unsafe_ptr(), length=length)))
+    return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=buffer.unsafe_ptr(), length=length)))
 
 
 def move_aside(path: String) -> Bool:

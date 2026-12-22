@@ -292,14 +292,14 @@ def _shell_quote(s: String) -> String:
             break
     if not needs_quote:
         return s
-    var buf = List[UInt8]()
-    buf.append(0x22)  # opening "
+    var buffer = List[UInt8]()
+    buffer.append(0x22)  # opening "
     for ref c in bytes:
         if c == 0x22 or c == 0x5C:
-            buf.append(0x5C)
-        buf.append(c)
-    buf.append(0x22)  # closing "
-    return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=buf.unsafe_ptr(), length=len(buf))))
+            buffer.append(0x5C)
+        buffer.append(c)
+    buffer.append(0x22)  # closing "
+    return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=buffer.unsafe_ptr(), length=len(buffer))))
 
 
 def shell_escape_path(path: String) -> String:

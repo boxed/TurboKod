@@ -175,21 +175,21 @@ def _tk_set_task_registry(handle: Int, reg: Int):
 
 def _read_text(fn_name: StaticString, a: Int) -> String:
     """Call a ``(handle, out_ptr, cap) -> bytes`` text getter."""
-    var buf = List[UInt8]()
+    var buffer = List[UInt8]()
     for _ in range(4096):
-        buf.append(0)
+        buffer.append(0)
     var n: Int
     if fn_name == "tk_task_registry_take":
         n = external_call["tk_task_registry_take", Int](
-            a, Int(buf.unsafe_ptr()), len(buf),
+            a, Int(buffer.unsafe_ptr()), len(buffer),
         )
     else:
         n = external_call["tk_desktop_project", Int](
-            a, Int(buf.unsafe_ptr()), len(buf),
+            a, Int(buffer.unsafe_ptr()), len(buffer),
         )
-    if n <= 0 or n > len(buf):
+    if n <= 0 or n > len(buffer):
         return String("")
-    return String(StringSpan(unsafe_from_utf8=buf[:n]))
+    return String(StringSpan(unsafe_from_utf8=buffer[:n]))
 
 
 @fieldwise_init
@@ -268,20 +268,20 @@ def _abspath(path: String) -> String:
 
 def _exe_path() -> String:
     """This binary's own path via ``_NSGetExecutablePath`` (macOS)."""
-    var buf = List[UInt8]()
+    var buffer = List[UInt8]()
     for _ in range(4096):
-        buf.append(0)
+        buffer.append(0)
     var sz = List[UInt32]()
     sz.append(UInt32(4096))
     var rc = external_call["_NSGetExecutablePath", Int32](
-        buf.unsafe_ptr(), sz.unsafe_ptr(),
+        buffer.unsafe_ptr(), sz.unsafe_ptr(),
     )
     if Int(rc) != 0:
         return String("")
     var n = 0
-    while n < len(buf) and buf[n] != 0:
+    while n < len(buffer) and buffer[n] != 0:
         n += 1
-    return String(StringSpan(unsafe_from_utf8=buf[:n]))
+    return String(StringSpan(unsafe_from_utf8=buffer[:n]))
 
 
 def _chdir_to_resources_if_bundled():

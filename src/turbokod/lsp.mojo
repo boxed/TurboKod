@@ -794,20 +794,20 @@ def _dead_prefix_too_big(head: Int, length: Int) -> Bool:
     return head > 65536 and head * 2 > length
 
 
-def _find_double_crlf(buf: List[UInt8], start: Int = 0) -> Int:
-    """Return the index of the first ``\\r\\n\\r\\n`` in ``buf`` at or
+def _find_double_crlf(buffer: List[UInt8], start: Int = 0) -> Int:
+    """Return the index of the first ``\\r\\n\\r\\n`` in ``buffer`` at or
     after ``start``, or -1."""
-    if len(buf) - start < 4:
+    if len(buffer) - start < 4:
         return -1
-    for offset in range(start, len(buf) - 3):
-        if buf[offset] == 0x0D and buf[offset + 1] == 0x0A \
-                and buf[offset + 2] == 0x0D and buf[offset + 3] == 0x0A:
+    for offset in range(start, len(buffer) - 3):
+        if buffer[offset] == 0x0D and buffer[offset + 1] == 0x0A \
+                and buffer[offset + 2] == 0x0D and buffer[offset + 3] == 0x0A:
             return offset
     return -1
 
 
-def _parse_content_length(buf: List[UInt8], start: Int, hdr_end: Int) -> Int:
-    """Find ``Content-Length: N`` in the header block ``buf[start:hdr_end]``
+def _parse_content_length(buffer: List[UInt8], start: Int, hdr_end: Int) -> Int:
+    """Find ``Content-Length: N`` in the header block ``buffer[start:hdr_end]``
     (case-insensitive on the field name) and return ``N``. Returns -1 if
     not found / malformed."""
     var name = String("content-length")
@@ -818,40 +818,40 @@ def _parse_content_length(buf: List[UInt8], start: Int, hdr_end: Int) -> Int:
         # starting at position ``offset``.
         var ok = True
         for byte_offset in range(len(bytes)):
-            if fold_byte(buf[offset + byte_offset]) != bytes[byte_offset]:
+            if fold_byte(buffer[offset + byte_offset]) != bytes[byte_offset]:
                 ok = False
                 break
         if ok:
             var p = offset + len(bytes)
             # Skip optional ``: `` and any whitespace.
-            if p < hdr_end and buf[p] == 0x3A:
+            if p < hdr_end and buffer[p] == 0x3A:
                 p += 1
-            while p < hdr_end and (buf[p] == 0x20 or buf[p] == 0x09):
+            while p < hdr_end and (buffer[p] == 0x20 or buffer[p] == 0x09):
                 p += 1
             var n = 0
             var saw_digit = False
-            while p < hdr_end and Int(buf[p]) >= 0x30 and Int(buf[p]) <= 0x39:
-                n = n * 10 + Int(buf[p]) - 0x30
+            while p < hdr_end and Int(buffer[p]) >= 0x30 and Int(buffer[p]) <= 0x39:
+                n = n * 10 + Int(buffer[p]) - 0x30
                 saw_digit = True
                 p += 1
             if saw_digit:
                 return n
             return -1
         # Skip to the next line (header lines are separated by ``\r\n``).
-        while offset < hdr_end and buf[offset] != 0x0A:
+        while offset < hdr_end and buffer[offset] != 0x0A:
             offset += 1
         offset += 1
     return -1
 
 
-def _drop_prefix(var buf: List[UInt8], n: Int) -> List[UInt8]:
-    """Shrink ``buf`` by removing the first ``n`` bytes."""
+def _drop_prefix(var buffer: List[UInt8], n: Int) -> List[UInt8]:
+    """Shrink ``buffer`` by removing the first ``n`` bytes."""
     if n <= 0:
-        return buf^
-    if n >= len(buf):
+        return buffer^
+    if n >= len(buffer):
         return List[UInt8]()
     var out = List[UInt8]()
-    out.extend(Span(buf)[n:len(buf)])
+    out.extend(Span(buffer)[n:len(buffer)])
     return out^
 
 

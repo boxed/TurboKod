@@ -776,9 +776,9 @@ def test_dap_subprocess_poll_failure_closes_its_socket() raises:
     var body = String("not json at all")
     var frame = String("Content-Length: ") + String(len(body.as_bytes())) \
         + String("\r\n\r\n") + body
-    var buf = List[UInt8]()
-    append_string_bytes(buf, frame)
-    write_buffer(w, buf)
+    var buffer = List[UInt8]()
+    append_string_bytes(buffer, frame)
+    write_buffer(w, buffer)
     _ = close_fd(w)
     var mgr = DapManager()
     mgr._subprocess.client = DapClient(LspProcess.from_socket(r))

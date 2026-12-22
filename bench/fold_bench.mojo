@@ -415,9 +415,9 @@ def main() raises:
     var folded_cands = List[String]()
     t0 = monotonic_ms()
     for ref candidate in cands:
-        var buf = List[UInt8](capacity=len(candidate.as_bytes()))
-        sink += Int(fold_simd_into(candidate.as_bytes(), buf))
-        folded_cands.append(String(StringSpan(unsafe_from_utf8=buf)))
+        var buffer = List[UInt8](capacity=len(candidate.as_bytes()))
+        sink += Int(fold_simd_into(candidate.as_bytes(), buffer))
+        folded_cands.append(String(StringSpan(unsafe_from_utf8=buffer)))
     t1 = monotonic_ms()
     print("  one-time prefold cost:    ", _ms(t1 - t0))
 
@@ -453,9 +453,9 @@ def main() raises:
     t0 = monotonic_ms()
     for ref candidate in cands:
         starts.append(len(flat))
-        var buf = List[UInt8](capacity=len(candidate.as_bytes()))
-        sink += Int(fold_simd_into(candidate.as_bytes(), buf))
-        for ref byte in buf:
+        var buffer = List[UInt8](capacity=len(candidate.as_bytes()))
+        sink += Int(fold_simd_into(candidate.as_bytes(), buffer))
+        for ref byte in buffer:
             flat.append(byte)
         flat.append(0)
     starts.append(len(flat))

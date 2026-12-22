@@ -283,18 +283,18 @@ struct TestReport(Copyable, Movable):
         if fd < 0:
             return False
         var before = self.version
-        var buf = alloc_zero_buffer(65536)
+        var buffer = alloc_zero_buffer(65536)
         var budget = _MAX_POLL_BYTES
         while budget > 0:
             var n = external_call["pread", Int](
-                fd, buf.unsafe_ptr(), 65536, self._offset,
+                fd, buffer.unsafe_ptr(), 65536, self._offset,
             )
             if n <= 0:
                 break
             self._offset += n
             budget -= n
             self.feed(Span(
-                unsafe_ptr=buf.unsafe_ptr(), length=n,
+                unsafe_ptr=buffer.unsafe_ptr(), length=n,
             ))
         _ = external_call["close", Int32](fd)
         return self.version != before

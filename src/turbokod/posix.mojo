@@ -126,9 +126,9 @@ def drain_fd(
 def drain_fd_string(fd: Int32, cap: Int = 65536) -> String:
     """``drain_fd`` into a fresh ``String`` — what a pipe pane / stderr
     reader wants per tick. Empty when nothing was ready."""
-    var buf = List[UInt8]()
-    _ = drain_fd(fd, buf, cap)
-    return String(StringSpan(unsafe_from_utf8=Span(buf)))
+    var buffer = List[UInt8]()
+    _ = drain_fd(fd, buffer, cap)
+    return String(StringSpan(unsafe_from_utf8=Span(buffer)))
 
 
 # --- Termios ----------------------------------------------------------------
@@ -274,8 +274,8 @@ def reap_child(pid: Int32, budget_ms: Int = 50) -> Tuple[Bool, Int32]:
 # --- Reading raw bytes ------------------------------------------------------
 
 
-def read_into(fd: Int32, mut buf: List[UInt8], count: Int) -> Int:
-    """Read up to ``count`` bytes from ``fd`` into ``buf``. Returns
+def read_into(fd: Int32, mut buffer: List[UInt8], count: Int) -> Int:
+    """Read up to ``count`` bytes from ``fd`` into ``buffer``. Returns
     the byte count actually read, or -1 on error / 0 on EOF.
 
     Direct ``external_call["read", Int]`` — the libc ``read(2)``
@@ -287,20 +287,20 @@ def read_into(fd: Int32, mut buf: List[UInt8], count: Int) -> Int:
     framers have used this path for thousands of pipe reads without
     issue.
     """
-    return external_call["read", Int](fd, buf.unsafe_ptr(), count)
+    return external_call["read", Int](fd, buffer.unsafe_ptr(), count)
 
 
-def read_append(fd: Int32, mut buf: List[UInt8], count: Int) -> Int:
+def read_append(fd: Int32, mut buffer: List[UInt8], count: Int) -> Int:
     """Read up to ``count`` bytes from ``fd`` straight onto the end of
-    ``buf`` — into its spare capacity, no scratch buffer to zero and copy
-    out of. Same return as ``read_into``; ``buf`` grows only by what was
+    ``buffer`` — into its spare capacity, no scratch buffer to zero and copy
+    out of. Same return as ``read_into``; ``buffer`` grows only by what was
     read."""
-    var old = len(buf)
-    buf.resize(unsafe_uninit_length=old + count)
+    var old = len(buffer)
+    buffer.resize(unsafe_uninit_length=old + count)
     var n = external_call["read", Int](
-        fd, buf.unsafe_ptr().unsafe_offset(old), count,
+        fd, buffer.unsafe_ptr().unsafe_offset(old), count,
     )
-    buf.shrink(old + max(n, 0))
+    buffer.shrink(old + max(n, 0))
     return n
 
 
@@ -355,17 +355,17 @@ def get_window_size() -> Tuple[Int, Int]:
     return (80, 24)
 
 
-def append_string_bytes(mut buf: List[UInt8], s: StringSpan):
-    """Copy the raw UTF-8 bytes of ``s`` onto the end of ``buf``."""
-    buf.extend(s.as_bytes())
+def append_string_bytes(mut buffer: List[UInt8], s: StringSpan):
+    """Copy the raw UTF-8 bytes of ``s`` onto the end of ``buffer``."""
+    buffer.extend(s.as_bytes())
 
 
-def write_buffer(fd: Int32, mut buf: List[UInt8]):
-    """Write ``buf`` (a byte accumulator) to ``fd`` in one syscall."""
-    if len(buf) == 0:
+def write_buffer(fd: Int32, mut buffer: List[UInt8]):
+    """Write ``buffer`` (a byte accumulator) to ``fd`` in one syscall."""
+    if len(buffer) == 0:
         return
     var f = RawFileDescriptor(c_int(fd))
-    f.write_bytes(Span(buf))
+    f.write_bytes(Span(buffer))
 
 
 def debug_log_path(name: String) -> String:
@@ -690,48 +690,48 @@ def untrack_child(pid: Int32):
 # libc helpers.
 
 
-def posix_spawn_file_actions_init(mut buf: List[UInt8]) -> Int32:
+def posix_spawn_file_actions_init(mut buffer: List[UInt8]) -> Int32:
     return external_call["posix_spawn_file_actions_init", Int32](
-        buf.unsafe_ptr(),
+        buffer.unsafe_ptr(),
     )
 
 
-def posix_spawn_file_actions_destroy(mut buf: List[UInt8]) -> Int32:
+def posix_spawn_file_actions_destroy(mut buffer: List[UInt8]) -> Int32:
     return external_call["posix_spawn_file_actions_destroy", Int32](
-        buf.unsafe_ptr(),
+        buffer.unsafe_ptr(),
     )
 
 
-def posix_spawn_file_actions_addclose(mut buf: List[UInt8], fd: Int32) -> Int32:
+def posix_spawn_file_actions_addclose(mut buffer: List[UInt8], fd: Int32) -> Int32:
     return external_call["posix_spawn_file_actions_addclose", Int32](
-        buf.unsafe_ptr(), fd,
+        buffer.unsafe_ptr(), fd,
     )
 
 
 def posix_spawn_file_actions_adddup2(
-    mut buf: List[UInt8], old_fd: Int32, new_fd: Int32,
+    mut buffer: List[UInt8], old_fd: Int32, new_fd: Int32,
 ) -> Int32:
     return external_call["posix_spawn_file_actions_adddup2", Int32](
-        buf.unsafe_ptr(), old_fd, new_fd,
+        buffer.unsafe_ptr(), old_fd, new_fd,
     )
 
 
-def posix_spawnattr_init(mut buf: List[UInt8]) -> Int32:
-    return external_call["posix_spawnattr_init", Int32](buf.unsafe_ptr())
+def posix_spawnattr_init(mut buffer: List[UInt8]) -> Int32:
+    return external_call["posix_spawnattr_init", Int32](buffer.unsafe_ptr())
 
 
-def posix_spawnattr_destroy(mut buf: List[UInt8]) -> Int32:
-    return external_call["posix_spawnattr_destroy", Int32](buf.unsafe_ptr())
+def posix_spawnattr_destroy(mut buffer: List[UInt8]) -> Int32:
+    return external_call["posix_spawnattr_destroy", Int32](buffer.unsafe_ptr())
 
 
-def posix_spawnattr_setflags(mut buf: List[UInt8], flags: Int16) -> Int32:
+def posix_spawnattr_setflags(mut buffer: List[UInt8], flags: Int16) -> Int32:
     """``int posix_spawnattr_setflags(posix_spawnattr_t *, short)``.
 
     The flags argument is a ``short`` in the C ABI, so we pass it as
     Int16; the calling convention promotes it to register width.
     """
     return external_call["posix_spawnattr_setflags", Int32](
-        buf.unsafe_ptr(), flags,
+        buffer.unsafe_ptr(), flags,
     )
 
 
@@ -962,13 +962,13 @@ def recover_login_shell_path() -> Bool:
     dirs end up on ``PATH`` even when the shell recovery comes back empty.
     """
     var cap = 8192
-    var buf = alloc_zero_buffer(cap)
+    var buffer = alloc_zero_buffer(cap)
     var n = Int(external_call["tk_login_shell_path", Int32](
-        buf.unsafe_ptr(), Int32(cap),
+        buffer.unsafe_ptr(), Int32(cap),
     ))
     if n <= 0:
         return False
-    var path = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=buf.unsafe_ptr(), length=n)))
+    var path = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=buffer.unsafe_ptr(), length=n)))
     _ = setenv_value(String("PATH"), path)
     return True
 
@@ -1021,14 +1021,14 @@ def getcwd_path() -> String:
     the empty string if libc reports failure rather than raising — the
     typical caller wants a no-op fallback, not an exception.
     """
-    var buf = alloc_zero_buffer(4096)
-    var rc = external_call["getcwd", Int](buf.unsafe_ptr(), 4096)
+    var buffer = alloc_zero_buffer(4096)
+    var rc = external_call["getcwd", Int](buffer.unsafe_ptr(), 4096)
     if rc == 0:
         return String("")
     var n = 0
-    while n < 4096 and buf[n] != 0:
+    while n < 4096 and buffer[n] != 0:
         n += 1
-    return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=buf.unsafe_ptr(), length=n)))
+    return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=buffer.unsafe_ptr(), length=n)))
 
 
 def chdir_path(path: String) -> Int32:
@@ -1090,15 +1090,15 @@ def query_size_via_cursor(fd_in: Int32, fd_out: Int32, timeout_ms: Int32 = 500) 
     if not poll_readable(fd_in, timeout_ms):
         write_string(fd_out, String("\x1b8"))
         return (0, 0)
-    var buf = alloc_zero_buffer(64)
-    var n = read_into(fd_in, buf, 64)
+    var buffer = alloc_zero_buffer(64)
+    var n = read_into(fd_in, buffer, 64)
     write_string(fd_out, String("\x1b8"))
     if n <= 0:
         return (0, 0)
     # Find the `R` terminator and walk back through `<digits>;<digits>`.
     var end = -1
     for offset in range(n):
-        if buf[offset] == 0x52:  # 'R'
+        if buffer[offset] == 0x52:  # 'R'
             end = offset
             break
     if end < 4:
@@ -1106,17 +1106,17 @@ def query_size_via_cursor(fd_in: Int32, fd_out: Int32, timeout_ms: Int32 = 500) 
     var offset = end - 1
     var col = 0
     var place = 1
-    while offset >= 0 and buf[offset] >= 0x30 and buf[offset] <= 0x39:
-        col += (Int(buf[offset]) - 0x30) * place
+    while offset >= 0 and buffer[offset] >= 0x30 and buffer[offset] <= 0x39:
+        col += (Int(buffer[offset]) - 0x30) * place
         place *= 10
         offset -= 1
-    if offset < 0 or buf[offset] != 0x3B:  # ';'
+    if offset < 0 or buffer[offset] != 0x3B:  # ';'
         return (0, 0)
     offset -= 1
     var row = 0
     place = 1
-    while offset >= 0 and buf[offset] >= 0x30 and buf[offset] <= 0x39:
-        row += (Int(buf[offset]) - 0x30) * place
+    while offset >= 0 and buffer[offset] >= 0x30 and buffer[offset] <= 0x39:
+        row += (Int(buffer[offset]) - 0x30) * place
         place *= 10
         offset -= 1
     if col <= 0 or row <= 0:

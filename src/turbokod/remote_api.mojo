@@ -594,13 +594,13 @@ def _hello() -> JsonValue:
 
 def _hostname() -> String:
     """``gethostname``: what the native app puts in its Handoff activity."""
-    var buf = List[UInt8](length=256, fill=0)
-    if external_call["gethostname", Int32](buf.unsafe_ptr(), Int(len(buf))) != 0:
+    var buffer = List[UInt8](length=256, fill=0)
+    if external_call["gethostname", Int32](buffer.unsafe_ptr(), Int(len(buffer))) != 0:
         return String("")
     var n = 0
-    while n < len(buf) and buf[n] != 0:
+    while n < len(buffer) and buffer[n] != 0:
         n += 1
-    return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=buf.unsafe_ptr(), length=n)))
+    return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=buffer.unsafe_ptr(), length=n)))
 
 
 def _symbols(mut desktop: Desktop, query: String, fresh: Bool) -> JsonValue:
@@ -778,15 +778,15 @@ def remote_poll(desks: List[Int]) -> Int:
         var n = external_call["tk_rsock_peek", Int]()
         if n < 0:
             return done
-        var buf = List[UInt8](length=n + 1, fill=0)
+        var buffer = List[UInt8](length=n + 1, fill=0)
         var conn = List[UInt64](length=1, fill=0)
         var got = external_call["tk_rsock_take", Int](
-            conn.unsafe_ptr(), buf.unsafe_ptr(), n,
+            conn.unsafe_ptr(), buffer.unsafe_ptr(), n,
         )
         if got < 0:
             return done
         var line = String(StringSpan(
-            unsafe_from_utf8=Span(unsafe_ptr=buf.unsafe_ptr(), length=got),
+            unsafe_from_utf8=Span(unsafe_ptr=buffer.unsafe_ptr(), length=got),
         ))
         var answer = remote_respond(desks, line)
         _ = external_call["tk_rsock_reply", Int32](

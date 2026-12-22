@@ -354,9 +354,9 @@ def encode_json(value: JsonValue) -> String:
     error logging) would dominate the wall clock. Mirror of the same
     trick already used in ``_parse_string``.
     """
-    var buf = List[UInt8]()
-    _encode(value, buf)
-    return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=buf.unsafe_ptr(), length=len(buf))))
+    var buffer = List[UInt8]()
+    _encode(value, buffer)
+    return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=buffer.unsafe_ptr(), length=len(buffer))))
 
 
 
@@ -407,49 +407,49 @@ struct JsonObjectWriter(Movable):
         return self.buf^
 
 
-def _encode(value: JsonValue, mut buf: List[UInt8]):
+def _encode(value: JsonValue, mut buffer: List[UInt8]):
     if value.is_null():
-        _append_bytes(buf, "null")
+        _append_bytes(buffer, "null")
         return
     if value.is_bool():
-        _append_bytes(buf, "true" if value.as_bool() else "false")
+        _append_bytes(buffer, "true" if value.as_bool() else "false")
         return
     if value.is_int():
-        _append_bytes(buf, String(value.as_int()))
+        _append_bytes(buffer, String(value.as_int()))
         return
     if value.is_float():
         # Float was preserved verbatim from parse; round-trip the text.
-        _append_bytes(buf, value.str_v)
+        _append_bytes(buffer, value.str_v)
         return
     if value.is_string():
-        _encode_string(value.str_v, buf)
+        _encode_string(value.str_v, buffer)
         return
     if value.is_array():
-        buf.append(UInt8(0x5B))  # '['
+        buffer.append(UInt8(0x5B))  # '['
         for element_index in range(value.array_len()):
             if element_index > 0:
-                buf.append(UInt8(0x2C))  # ','
-            _encode(value.arr_v[element_index], buf)
-        buf.append(UInt8(0x5D))  # ']'
+                buffer.append(UInt8(0x2C))  # ','
+            _encode(value.arr_v[element_index], buffer)
+        buffer.append(UInt8(0x5D))  # ']'
         return
     if value.is_object():
-        buf.append(UInt8(0x7B))  # '{'
+        buffer.append(UInt8(0x7B))  # '{'
         for member_index in range(len(value.obj_v)):
             if member_index > 0:
-                buf.append(UInt8(0x2C))  # ','
-            _encode_string(value.obj_v[member_index].key, buf)
-            buf.append(UInt8(0x3A))  # ':'
-            _encode(value.obj_v[member_index].value, buf)
-        buf.append(UInt8(0x7D))  # '}'
+                buffer.append(UInt8(0x2C))  # ','
+            _encode_string(value.obj_v[member_index].key, buffer)
+            buffer.append(UInt8(0x3A))  # ':'
+            _encode(value.obj_v[member_index].value, buffer)
+        buffer.append(UInt8(0x7D))  # '}'
         return
-    _append_bytes(buf, "null")
+    _append_bytes(buffer, "null")
 
 
-def _encode_string(s: StringSpan, mut buf: List[UInt8]):
+def _encode_string(s: StringSpan, mut buffer: List[UInt8]):
     """Append ``s`` as a quoted JSON string. Runs that need no escaping
     (nearly all of a source file) are copied with one ``extend`` each
     rather than byte by byte."""
-    buf.append(UInt8(0x22))  # '"'
+    buffer.append(UInt8(0x22))  # '"'
     var bytes = s.as_bytes()
     var length = len(bytes)
     var run = 0
@@ -458,35 +458,35 @@ def _encode_string(s: StringSpan, mut buf: List[UInt8]):
         if c >= 0x20 and c != 0x22 and c != 0x5C:
             continue
         if offset > run:
-            buf.extend(bytes[run:offset])
+            buffer.extend(bytes[run:offset])
         run = offset + 1
-        buf.append(UInt8(0x5C))
+        buffer.append(UInt8(0x5C))
         if c == 0x22:
-            buf.append(UInt8(0x22))
+            buffer.append(UInt8(0x22))
         elif c == 0x5C:
-            buf.append(UInt8(0x5C))
+            buffer.append(UInt8(0x5C))
         elif c == 0x08:
-            buf.append(UInt8(0x62))
+            buffer.append(UInt8(0x62))
         elif c == 0x0C:
-            buf.append(UInt8(0x66))
+            buffer.append(UInt8(0x66))
         elif c == 0x0A:
-            buf.append(UInt8(0x6E))
+            buffer.append(UInt8(0x6E))
         elif c == 0x0D:
-            buf.append(UInt8(0x72))
+            buffer.append(UInt8(0x72))
         elif c == 0x09:
-            buf.append(UInt8(0x74))
+            buffer.append(UInt8(0x74))
         else:
-            buf.append(UInt8(0x75)); buf.append(UInt8(0x30))
-            buf.append(UInt8(0x30))
-            buf.append(UInt8(hex_digit_byte((c >> 4) & 0xF)))
-            buf.append(UInt8(hex_digit_byte(c & 0xF)))
+            buffer.append(UInt8(0x75)); buffer.append(UInt8(0x30))
+            buffer.append(UInt8(0x30))
+            buffer.append(UInt8(hex_digit_byte((c >> 4) & 0xF)))
+            buffer.append(UInt8(hex_digit_byte(c & 0xF)))
     if length > run:
-        buf.extend(bytes[run:length])
-    buf.append(UInt8(0x22))
+        buffer.extend(bytes[run:length])
+    buffer.append(UInt8(0x22))
 
 
-def _append_bytes(mut buf: List[UInt8], s: StringSpan):
-    buf.extend(s.as_bytes())
+def _append_bytes(mut buffer: List[UInt8], s: StringSpan):
+    buffer.extend(s.as_bytes())
 
 
 # --- parser ----------------------------------------------------------------

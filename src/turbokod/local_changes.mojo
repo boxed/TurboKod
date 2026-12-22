@@ -604,9 +604,9 @@ def _convert_to_context(line: String) -> String:
     return String(" ") + byte_slice(line, 1, length)
 
 
-def _append_line(mut buf: List[UInt8], line: String):
-    buf.extend(line.as_bytes())
-    buf.append(0x0A)
+def _append_line(mut buffer: List[UInt8], line: String):
+    buffer.extend(line.as_bytes())
+    buffer.append(0x0A)
 
 
 def build_minimal_patch(

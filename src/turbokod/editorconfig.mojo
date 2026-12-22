@@ -104,10 +104,10 @@ struct EditorConfig(ImplicitlyCopyable, Movable):
         if self.indent_style == String("tab"):
             return String("\t")
         var n = self.effective_indent_size()
-        var buf = List[UInt8]()
+        var buffer = List[UInt8]()
         for _ in range(n):
-            buf.append(0x20)
-        return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=buf.unsafe_ptr(), length=len(buf))))
+            buffer.append(0x20)
+        return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=buffer.unsafe_ptr(), length=len(buffer))))
 
     def line_separator(self) -> String:
         """Byte sequence to use between lines on disk. ``\\n`` by default."""

@@ -650,18 +650,18 @@ def drain_pty(mut pty: PtyProcess, mut vt: Vt) -> Tuple[Int, Bool]:
     big.log``, a test dumping a huge log) doesn't lock up the UI loop —
     the rest drains next frame. EOF means the child closed its side; what
     to do about it is the pane's call."""
-    var buf = List[UInt8]()
+    var buffer = List[UInt8]()
     if pty.tmux.on:
         # tmux escapes the program's bytes (about twice the size), so a
         # tick takes more of it to keep up the same output rate.
-        var r = drain_fd(pty.master_fd, buf, 4 * 65536)
+        var r = drain_fd(pty.master_fd, buffer, 4 * 65536)
         var out = List[UInt8]()
-        pty.tmux.feed(Span(buf), out)
+        pty.tmux.feed(Span(buffer), out)
         pty.send_tmux_commands()
         vt.feed(Span(out))
         return (len(out), r[1] == DRAIN_EOF)
-    var r = drain_fd(pty.master_fd, buf, 65536)
-    vt.feed(Span(buf))
+    var r = drain_fd(pty.master_fd, buffer, 65536)
+    vt.feed(Span(buffer))
     return (r[0], r[1] == DRAIN_EOF)
 
 

@@ -92,15 +92,15 @@ def unicode_case_fold(s: String) raises -> String:
     var cursor = List[Int]()
     cursor.append(Int(bytes.unsafe_ptr()))
     var stop = Int(bytes.unsafe_ptr()) + length
-    var buf = List[UInt8](length=_ONIGENC_MBC_CASE_FOLD_MAXLEN, fill=0)
+    var buffer = List[UInt8](length=_ONIGENC_MBC_CASE_FOLD_MAXLEN, fill=0)
     var out = List[UInt8](capacity=length)
     while cursor[0] < stop:
         var k = Int(external_call["onigenc_unicode_mbc_case_fold", Int32](
             enc, _ONIGENC_CASE_FOLD_MULTI_CHAR, cursor.unsafe_ptr(), stop,
-            buf.unsafe_ptr(),
+            buffer.unsafe_ptr(),
         ))
         for offset in range(k):
-            out.append(buf[offset])
+            out.append(buffer[offset])
     return String(StringSpan(
         unsafe_from_utf8=Span(unsafe_ptr=out.unsafe_ptr(), length=len(out)),
     ))

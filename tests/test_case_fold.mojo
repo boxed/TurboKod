@@ -136,12 +136,12 @@ def test_is_ascii_scans_the_whole_buffer() raises:
 
 
 def test_fold_ascii_into_reports_ascii_purity() raises:
-    var buf = List[UInt8]()
-    assert_true(fold_ascii_into(String("PLAIN ascii 123").as_bytes(), buf))
-    assert_equal(String(StringSpan(unsafe_from_utf8=buf)),
+    var buffer = List[UInt8]()
+    assert_true(fold_ascii_into(String("PLAIN ascii 123").as_bytes(), buffer))
+    assert_equal(String(StringSpan(unsafe_from_utf8=buffer)),
                  String("plain ascii 123"))
-    assert_false(fold_ascii_into(String("HAS ä").as_bytes(), buf))
-    assert_equal(String(StringSpan(unsafe_from_utf8=buf)),
+    assert_false(fold_ascii_into(String("HAS ä").as_bytes(), buffer))
+    assert_equal(String(StringSpan(unsafe_from_utf8=buffer)),
                  String("has ä"))
 
 
