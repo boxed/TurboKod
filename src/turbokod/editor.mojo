@@ -3345,8 +3345,8 @@ struct Editor(Copyable, Movable):
     def primary_caret(self) -> Caret:
         return self.selections[0]
 
-    def _apply_caret(mut self, c: Caret):
-        self.selections[0] = c
+    def _apply_caret(mut self, caret: Caret):
+        self.selections[0] = caret
 
     def clear_extra_carets(mut self):
         """Drop every extra caret. The primary keeps its position and
@@ -3506,11 +3506,11 @@ struct Editor(Copyable, Movable):
             deduped = merged^
         self.selections = deduped^
 
-    def _add_caret(mut self, c: Caret):
+    def _add_caret(mut self, caret: Caret):
         """Append a caret and renormalize. Public-facing convenience for
         the host (Alt+click, Ctrl+Alt+Up/Down, …)."""
         var all_c = self._all_carets_asc()
-        all_c.append(c)
+        all_c.append(caret)
         self._install_carets(all_c^)
 
     def add_caret_above(mut self):
@@ -11345,28 +11345,28 @@ def _caret_less(a: Caret, b: Caret) -> Bool:
     return a.col < b.col
 
 
-def _caret_anchor_span(c: Caret) -> Int:
+def _caret_anchor_span(caret: Caret) -> Int:
     """Cheap "is this caret carrying a selection?" measure used when
     deduping two carets that landed on the same ``(row, col)``. The
     caret with the longer selection span wins so a real selection
     isn't silently dropped on top of an empty one."""
-    if c.row == c.anchor_row:
-        var d = c.col - c.anchor_col
+    if caret.row == caret.anchor_row:
+        var d = caret.col - caret.anchor_col
         return d if d >= 0 else -d
-    var d = c.row - c.anchor_row
+    var d = caret.row - caret.anchor_row
     return d if d >= 0 else -d
 
 
-def _caret_range_start(c: Caret) -> Tuple[Int, Int]:
+def _caret_range_start(caret: Caret) -> Tuple[Int, Int]:
     """Lower end of the caret's selection range (the caret itself when
     empty)."""
-    var sp = c.span()
+    var sp = caret.span()
     return (sp[0], sp[1])
 
 
-def _caret_range_end(c: Caret) -> Tuple[Int, Int]:
+def _caret_range_end(caret: Caret) -> Tuple[Int, Int]:
     """Upper end of the caret's selection range."""
-    var sp = c.span()
+    var sp = caret.span()
     return (sp[2], sp[3])
 
 
