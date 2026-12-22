@@ -462,18 +462,18 @@ def _load_grammar_full(text: String) raises -> Grammar:
     if not doc.is_object():
         raise Error("grammar root is not an object")
     var scope_name = json_get_string(doc, String("scopeName"))
-    var b = _GrammarBuild()
+    var build = _GrammarBuild()
     if len(scope_name.as_bytes()) > 0:
-        b.loading_scopes.append(scope_name)
-    var root_patterns = _compile_grammar(doc, b, String(""))
-    return b^.grammar(scope_name^, root_patterns^)
+        build.loading_scopes.append(scope_name)
+    var root_patterns = _compile_grammar(doc, build, String(""))
+    return build^.grammar(scope_name^, root_patterns^)
 
 
 def _compile_grammar(
-    doc: JsonValue, mut b: _GrammarBuild, scope_prefix: String,
+    doc: JsonValue, mut build: _GrammarBuild, scope_prefix: String,
 ) raises -> List[Int]:
     """Compile a grammar document's ``repository`` and then its top-level
-    ``patterns`` into ``b``, returning the root pattern indices. The
+    ``patterns`` into ``build``, returning the root pattern indices. The
     repository goes first so the roots can reference it by indices that
     already exist. An embedded grammar's (``scope_prefix`` its scope
     name) repo keys register as ``"<scope>#<name>"``, which is what
@@ -483,17 +483,17 @@ def _compile_grammar(
     var ri = doc.object_index(String("repository"))
     if ri >= 0 and doc.obj_v[ri].value.is_object():
         for ref member in doc.obj_v[ri].value.obj_v:
-            var index = _compile_pattern(member.value, b, scope_prefix)
+            var index = _compile_pattern(member.value, build, scope_prefix)
             if len(scope_prefix.as_bytes()) > 0:
-                b.repo_keys.append(scope_prefix + String("#") + member.key)
+                build.repo_keys.append(scope_prefix + String("#") + member.key)
             else:
-                b.repo_keys.append(member.key)
-            b.repo_indexes.append(index)
-    return _compile_patterns(doc, b, scope_prefix)
+                build.repo_keys.append(member.key)
+            build.repo_indexes.append(index)
+    return _compile_patterns(doc, build, scope_prefix)
 
 
 def _compile_patterns(
-    node: JsonValue, mut b: _GrammarBuild, scope_prefix: String,
+    node: JsonValue, mut build: _GrammarBuild, scope_prefix: String,
 ) raises -> List[Int]:
     """Compile each entry of ``node``'s ``patterns`` array, returning
     their indices (none when it has no such array)."""
@@ -502,11 +502,11 @@ def _compile_patterns(
     if pi < 0 or not node.obj_v[pi].value.is_array():
         return out^
     for ref child in node.obj_v[pi].value.arr_v:
-        out.append(_compile_pattern(child, b, scope_prefix))
+        out.append(_compile_pattern(child, build, scope_prefix))
     return out^
 
 
-def _maybe_load_external(target: String, mut b: _GrammarBuild) raises:
+def _maybe_load_external(target: String, mut build: _GrammarBuild) raises:
     """If ``target`` is an external grammar scope (contains a
     ``.`` and isn't ``$self`` or ``__none__``) and we know how to
     load it (``_path_for_scope`` returns a path), recursively load
@@ -527,7 +527,7 @@ def _maybe_load_external(target: String, mut b: _GrammarBuild) raises:
         return
     # Already loading this scope (cycle), or already loaded as an
     # external — the existing entry resolves the include.
-    if target in b.loading_scopes or target in b.external_scopes:
+    if target in build.loading_scopes or target in build.external_scopes:
         return
     var sub_path = _path_for_scope(target)
     if len(sub_path.as_bytes()) == 0:
@@ -543,28 +543,28 @@ def _maybe_load_external(target: String, mut b: _GrammarBuild) raises:
     # Allocate a placeholder slot in external_scopes/roots before
     # recursing, so a cycle from the embedded grammar back to us
     # would find the placeholder rather than re-loading.
-    b.external_scopes.append(target)
-    b.external_roots.append(List[Int]())
-    var slot_index = len(b.external_scopes) - 1
-    b.loading_scopes.append(target)
+    build.external_scopes.append(target)
+    build.external_roots.append(List[Int]())
+    var slot_index = len(build.external_scopes) - 1
+    build.loading_scopes.append(target)
     # Its patterns land in the same flat tables, so every pattern index
     # lives in one namespace. Into a local first: compiling can grow
     # ``external_roots`` (a nested embed), moving the slot.
-    var roots = _compile_grammar(sub_doc, b, target)
-    b.external_roots[slot_index] = roots^
+    var roots = _compile_grammar(sub_doc, build, target)
+    build.external_roots[slot_index] = roots^
     # Pop the loaded-scope marker so siblings can re-encounter
     # this scope later in the parse without being treated as
     # cycles.
-    if len(b.loading_scopes) > 0 \
-            and b.loading_scopes[len(b.loading_scopes) - 1] == target:
-        _ = b.loading_scopes.pop()
+    if len(build.loading_scopes) > 0 \
+            and build.loading_scopes[len(build.loading_scopes) - 1] == target:
+        _ = build.loading_scopes.pop()
 
 
 def _compile_pattern(
-    node: JsonValue, mut b: _GrammarBuild, scope_prefix: String = String(""),
+    node: JsonValue, mut build: _GrammarBuild, scope_prefix: String = String(""),
 ) raises -> Int:
-    """Append a pattern (and any nested ones) to ``b.patterns``,
-    recording its regex sources in ``b.regex_sources`` (compiled on first
+    """Append a pattern (and any nested ones) to ``build.patterns``,
+    recording its regex sources in ``build.regex_sources`` (compiled on first
     use by ``Grammar.regex``). Returns the index of the newly added
     pattern.
 
@@ -590,7 +590,7 @@ def _compile_pattern(
     """
     if not node.is_object():
         # Defensive: a malformed grammar shouldn't crash the editor.
-        return _append_dead_pattern(b.patterns)
+        return _append_dead_pattern(build.patterns)
 
     # ``include``: store and return; no regexes to compile.
     # Also: if the include's target is an external grammar scope
@@ -613,12 +613,12 @@ def _compile_pattern(
             elif is_repo_ref:
                 var joined = scope_prefix + String("#") + target
                 target = joined^
-        b.patterns.append(Pattern(
+        build.patterns.append(Pattern(
             PATTERN_INCLUDE, String(""), String(""), -1, -1,
             List[Int](), target,
         ))
-        var index = len(b.patterns) - 1
-        _maybe_load_external(target, b)
+        var index = len(build.patterns) - 1
+        _maybe_load_external(target, build)
         return index
 
     var name_str = json_get_string(node, String("name"))
@@ -631,18 +631,18 @@ def _compile_pattern(
         # and a regex libonig rejects then just never matches — "this
         # pattern is dead" rather than a failed load, with the
         # surrounding patterns still lighting up.
-        b.regex_sources.append(pattern_str)
-        b.regex_partner.append(-1)
-        var match_index = len(b.regex_sources) - 1
+        build.regex_sources.append(pattern_str)
+        build.regex_partner.append(-1)
+        var match_index = len(build.regex_sources) - 1
         var caps = _parse_captures(
-            node, String("captures"), b, scope_prefix,
+            node, String("captures"), build, scope_prefix,
         )
-        b.patterns.append(Pattern(
+        build.patterns.append(Pattern(
             PATTERN_MATCH, name_str^, content_name^, match_index, -1,
             List[Int](), String(""),
             caps^, List[Capture](),
         ))
-        return len(b.patterns) - 1
+        return len(build.patterns) - 1
 
     var bi = node.object_index(String("begin"))
     if bi >= 0:
@@ -654,7 +654,7 @@ def _compile_pattern(
         var wi = node.object_index(String("while"))
         if ei < 0 and wi < 0:
             # ``begin`` without either is malformed — skip.
-            return _append_dead_pattern(b.patterns)
+            return _append_dead_pattern(build.patterns)
         var second_str: String
         var pattern_kind: UInt8
         if ei >= 0:
@@ -665,16 +665,16 @@ def _compile_pattern(
             pattern_kind = PATTERN_BEGIN_WHILE
         # A pair: compiled together on first use, and dead together if
         # libonig rejects either side (``Grammar.regex_partner``).
-        var begin_index = len(b.regex_sources)
+        var begin_index = len(build.regex_sources)
         var end_index = begin_index + 1
-        b.regex_sources.append(begin_str)
-        b.regex_partner.append(end_index)
-        b.regex_sources.append(second_str)
-        b.regex_partner.append(begin_index)
+        build.regex_sources.append(begin_str)
+        build.regex_partner.append(end_index)
+        build.regex_sources.append(second_str)
+        build.regex_partner.append(begin_index)
 
         # Nested patterns must be compiled before the parent is
         # appended so we know each child's index.
-        var nested = _compile_patterns(node, b, scope_prefix)
+        var nested = _compile_patterns(node, build, scope_prefix)
 
         # ``captures`` (singular) on a begin/end pattern is shorthand
         # for "applies to both begin and end" in TextMate's spec.
@@ -683,16 +683,16 @@ def _compile_pattern(
         # (we map it onto the same ``end_captures`` slot since each
         # pattern only has one tail-side anyway).
         var both_caps = _parse_captures(
-            node, String("captures"), b, scope_prefix,
+            node, String("captures"), build, scope_prefix,
         )
         var begin_caps = _parse_captures(
-            node, String("beginCaptures"), b, scope_prefix,
+            node, String("beginCaptures"), build, scope_prefix,
         )
         var end_caps = _parse_captures(
-            node, String("endCaptures"), b, scope_prefix,
+            node, String("endCaptures"), build, scope_prefix,
         )
         var while_caps = _parse_captures(
-            node, String("whileCaptures"), b, scope_prefix,
+            node, String("whileCaptures"), build, scope_prefix,
         )
         if len(begin_caps) == 0 and len(both_caps) > 0:
             begin_caps = both_caps.copy()
@@ -705,13 +705,13 @@ def _compile_pattern(
             elif len(both_caps) > 0:
                 end_caps = both_caps.copy()
 
-        b.patterns.append(Pattern(
+        build.patterns.append(Pattern(
             pattern_kind, name_str^, content_name^,
             begin_index, end_index, nested^, String(""),
             begin_caps^, end_caps^,
             second_str, _has_cross_backref(second_str),
         ))
-        return len(b.patterns) - 1
+        return len(build.patterns) - 1
 
     # No ``match`` / ``begin`` / ``include`` — but the entry may
     # carry a nested ``patterns`` array as a pure container ("group").
@@ -719,15 +719,15 @@ def _compile_pattern(
     # ``"keywords": { "patterns": [...] }``. We compile the children
     # eagerly and store their indices in ``nested``; the tokenizer's
     # ``_expand_into`` walks GROUPs the same way it walks INCLUDEs.
-    var grp_children = _compile_patterns(node, b, scope_prefix)
+    var grp_children = _compile_patterns(node, build, scope_prefix)
     if len(grp_children) > 0:
-        b.patterns.append(Pattern(
+        build.patterns.append(Pattern(
             PATTERN_GROUP, String(""), String(""), -1, -1,
             grp_children^, String(""),
         ))
-        return len(b.patterns) - 1
+        return len(build.patterns) - 1
     # Truly empty entry — fall back to a no-op include.
-    return _append_dead_pattern(b.patterns)
+    return _append_dead_pattern(build.patterns)
 
 
 def _append_dead_pattern(mut patterns: List[Pattern]) -> Int:
@@ -742,7 +742,7 @@ def _append_dead_pattern(mut patterns: List[Pattern]) -> Int:
 
 
 def _parse_captures(
-    node: JsonValue, key: String, mut b: _GrammarBuild, scope_prefix: String,
+    node: JsonValue, key: String, mut build: _GrammarBuild, scope_prefix: String,
 ) raises -> List[Capture]:
     """Parse a ``captures``-style block:
 
@@ -770,7 +770,7 @@ def _parse_captures(
         if not member.value.is_object():
             continue
         var name_str = json_get_string(member.value, String("name"))
-        var nested = _compile_patterns(member.value, b, scope_prefix)
+        var nested = _compile_patterns(member.value, build, scope_prefix)
         if len(name_str.as_bytes()) == 0 and len(nested) == 0:
             continue
         var index = parse_int_all(member.key)
