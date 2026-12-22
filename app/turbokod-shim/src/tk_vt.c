@@ -164,9 +164,9 @@ static void registry_add(TkVt *v) {
 static bool registry_remove(TkVt *v) {
   bool found = false;
   pthread_mutex_lock(&g_lock);
-  for (size_t i = 0; i < g_live_len; i++) {
-    if (g_live[i] == v) {
-      g_live[i] = g_live[--g_live_len];
+  for (size_t slot = 0; slot < g_live_len; slot++) {
+    if (g_live[slot] == v) {
+      g_live[slot] = g_live[--g_live_len];
       found = true;
       break;
     }
@@ -192,10 +192,11 @@ static void on_clipboard_write(GhosttyTerminal t, void *ud,
   (void)t;
   TkVt *v = ud;
   const GhosttyClipboardContent *pick = NULL;
-  for (size_t i = 0; i < w->contents_len; i++) {
-    const GhosttyString *m = &w->contents[i].mime;
+  const GhosttyClipboardContent *end = w->contents + w->contents_len;
+  for (const GhosttyClipboardContent *content = w->contents; content < end; content++) {
+    const GhosttyString *m = &content->mime;
     if (m->len >= 10 && memcmp(m->ptr, "text/plain", 10) == 0) {
-      pick = &w->contents[i];
+      pick = content;
       break;
     }
   }
@@ -760,9 +761,9 @@ static void build_active(TkVt *v) {
         n = 0;
       if (n > 32) n = 32;
       size_t start = s->text.len;
-      for (size_t i = 0; i < n; i++) {
+      for (size_t codepoint_index = 0; codepoint_index < n; codepoint_index++) {
         uint8_t u[4];
-        buf_append(&s->text, u, utf8_encode(cps[i], u));
+        buf_append(&s->text, u, utf8_encode(cps[codepoint_index], u));
       }
       if (s->text.len > start) {
         w[0] = (uint32_t)start;

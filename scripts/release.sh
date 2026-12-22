@@ -85,10 +85,10 @@ if [ -z "$VERSION" ]; then
   default="$(python3 - "$current" <<'PY'
 import re, sys
 parts = sys.argv[1].split(".")
-for i in range(len(parts) - 1, -1, -1):
-    m = re.match(r"^(\d+)(.*)$", parts[i])
+for position in reversed(range(len(parts))):
+    m = re.match(r"^(\d+)(.*)$", parts[position])
     if m:
-        parts[i] = str(int(m.group(1)) + 1) + m.group(2)
+        parts[position] = str(int(m.group(1)) + 1) + m.group(2)
         break
 print(".".join(parts))
 PY

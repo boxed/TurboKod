@@ -1108,24 +1108,9 @@ pub unsafe extern "C" fn tk_login_shell_path(out: *mut c_char, cap: c_int) -> c_
     // Find a PATH=... line in the captured output. ``/usr/bin/env``
     // prints one VAR=value per line.
     let needle = b"PATH=";
-    let mut path_bytes: Option<&[u8]> = None;
-    let mut line_start = 0usize;
-    for i in 0..captured.len() {
-        if captured[i] == b'\n' {
-            let line = &captured[line_start..i];
-            if line.starts_with(needle) {
-                path_bytes = Some(&line[needle.len()..]);
-                break;
-            }
-            line_start = i + 1;
-        }
-    }
-    if path_bytes.is_none() && line_start < captured.len() {
-        let tail = &captured[line_start..];
-        if tail.starts_with(needle) {
-            path_bytes = Some(&tail[needle.len()..]);
-        }
-    }
+    let path_bytes = captured
+        .split(|&byte| byte == b'\n')
+        .find_map(|line| line.strip_prefix(needle));
 
     let path = match path_bytes {
         Some(p) if !p.is_empty() => p,
@@ -1287,8 +1272,8 @@ mod collate {
         out_perm: *mut usize,
     ) -> c_int {
         let mut strings: Vec<CFRef> = Vec::with_capacity(n);
-        for i in 0..n {
-            let s = cf_string(*ptrs.add(i), *lens.add(i));
+        for index in 0..n {
+            let s = cf_string(*ptrs.add(index), *lens.add(index));
             if s.is_null() {
                 for &s in &strings {
                     CFRelease(s);
@@ -1323,8 +1308,8 @@ mod collate {
             );
             r.cmp(&0)
         });
-        for (i, &p) in perm.iter().enumerate() {
-            *out_perm.add(i) = p;
+        for (rank, &index) in perm.iter().enumerate() {
+            *out_perm.add(rank) = index;
         }
         for &s in &strings {
             CFRelease(s);

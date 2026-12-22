@@ -49,10 +49,10 @@ class Grid:
         self.cells = [[(" ", fg, bg) for _ in range(cols)] for _ in range(rows)]
 
     def put(self, c, r, text, fg, bg=None):
-        for i, ch in enumerate(text):
-            if 0 <= c + i < self.cols and 0 <= r < self.rows:
-                old = self.cells[r][c + i]
-                self.cells[r][c + i] = (ch, fg, old[2] if bg is None else bg)
+        for col, ch in enumerate(text, c):
+            if 0 <= col < self.cols and 0 <= r < self.rows:
+                old = self.cells[r][col]
+                self.cells[r][col] = (ch, fg, old[2] if bg is None else bg)
 
     def fill(self, c0, r0, c1, r1, ch, fg, bg):
         for r in range(r0, r1):
@@ -166,10 +166,10 @@ def icon2():
         [],
         [("# ", CYAN), ("☺", CYAN)],
     ]
-    for i, parts in enumerate(code):
+    for row, parts in enumerate(code, 2):
         c = 2
         for text, fg in parts:
-            g.put(c, i + 2, text, fg)
+            g.put(c, row, text, fg)
             c += len(text)
     g.put(2, 7, "█", BROWN)
     g.shadow(0, 0, 16, 9)
@@ -356,10 +356,10 @@ def barrel(im, k, scale=1.0, n=48):
         return ((nx * f + 1) * w / 2, (ny * f + 1) * h / 2)
 
     mesh = []
-    for j in range(n):
-        for i in range(n):
-            x0, y0 = i * w // n, j * h // n
-            x1, y1 = (i + 1) * w // n, (j + 1) * h // n
+    for row in range(n):
+        for col in range(n):
+            x0, y0 = col * w // n, row * h // n
+            x1, y1 = (col + 1) * w // n, (row + 1) * h // n
             quad = src(x0, y0) + src(x0, y1) + src(x1, y1) + src(x1, y0)
             mesh.append(((x0, y0, x1, y1), quad))
     return im.transform((w, h), Image.MESH, mesh, Image.BILINEAR, fillcolor=0)
@@ -476,8 +476,8 @@ def squircle_mask(size):
     d = ImageDraw.Draw(m)
     n = 5.0
     pts = []
-    for i in range(720):
-        t = 2 * math.pi * i / 720
+    for step in range(720):
+        t = 2 * math.pi * step / 720
         ct, st = math.cos(t), math.sin(t)
         x = abs(ct) ** (2 / n) * (1 if ct >= 0 else -1)
         y = abs(st) ** (2 / n) * (1 if st >= 0 else -1)
@@ -527,14 +527,14 @@ def main():
     sheet = Image.new("RGB", (cols * cell, 2 * (cell + 60)), (0x1C, 0x1C, 0x22))
     d = ImageDraw.Draw(sheet)
     lab = ImageFont.truetype(FONT_PATH, 16)
-    for i, (label, m) in enumerate(masked):
-        m.save(os.path.join(sheet_dir, f"{i + 1:02d}-{label}.png"))
-        cx, cy = (i % cols) * cell, (i // cols) * (cell + 60)
+    for position, (label, m) in enumerate(masked):
+        m.save(os.path.join(sheet_dir, f"{position + 1:02d}-{label}.png"))
+        cx, cy = (position % cols) * cell, (position // cols) * (cell + 60)
         big = m.resize((200, 200), Image.LANCZOS)
         sheet.paste(big, (cx + 20, cy + 30), big)
         small = m.resize((60, 60), Image.LANCZOS)
         sheet.paste(small, (cx + 230, cy + 170), small)
-        d.text((cx + 20, cy + 245), f"{i + 1}. {label}", font=lab, fill=WHITE)
+        d.text((cx + 20, cy + 245), f"{position + 1}. {label}", font=lab, fill=WHITE)
     sheet.save(os.path.join(sheet_dir, "00-contact-sheet.png"))
 
 

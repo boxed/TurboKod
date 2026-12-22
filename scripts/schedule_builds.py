@@ -92,13 +92,13 @@ def main():
         started = True
         while started and len(running) < jobs:
             started = False
-            for i, (_, mb, entry) in enumerate(pending):
+            for position, (_, mb, entry) in enumerate(pending):
                 # Something always runs, so an entry over the whole budget
                 # still builds, alone.
                 if not running or in_use + mb <= budget:
                     running[subprocess.Popen(cmd + [entry])] = mb
                     in_use += mb
-                    del pending[i]
+                    del pending[position]
                     started = True
                     break
         time.sleep(0.2)

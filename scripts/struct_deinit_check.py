@@ -37,22 +37,22 @@ def parse():
     structs = {}
     for p in sorted(SRC.glob("*.mojo")):
         lines = p.read_text().split("\n")
-        i = 0
-        while i < len(lines):
-            m = re.match(r"struct (\w+)", lines[i])
+        row = 0
+        while row < len(lines):
+            m = re.match(r"struct (\w+)", lines[row])
             if not m:
-                i += 1
+                row += 1
                 continue
-            name, where, fields, out_of_line = m.group(1), f"{p.name}:{i + 1}", [], False
-            i += 1
-            while i < len(lines) and (lines[i].startswith(" ") or not lines[i].strip()):
-                f = re.match(r"    var \w+: (\w+)", lines[i])
+            name, where, fields, out_of_line = m.group(1), f"{p.name}:{row + 1}", [], False
+            row += 1
+            while row < len(lines) and (lines[row].startswith(" ") or not lines[row].strip()):
+                f = re.match(r"    var \w+: (\w+)", lines[row])
                 if f:
                     fields.append(f.group(1))
-                if lines[i].strip() == "@no_inline" and i + 1 < len(lines) \
-                        and lines[i + 1].lstrip().startswith("def __deinit__"):
+                if lines[row].strip() == "@no_inline" and row + 1 < len(lines) \
+                        and lines[row + 1].lstrip().startswith("def __deinit__"):
                     out_of_line = True
-                i += 1
+                row += 1
             structs[name] = (fields, out_of_line, where)
     return structs
 

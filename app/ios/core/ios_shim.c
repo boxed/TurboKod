@@ -58,7 +58,7 @@ static unsigned char *ld_types;
 static int ld_count;
 
 void tk_listdir_done(void) {
-    for (int i = 0; i < ld_count; i++) free(ld_names[i]);
+    for (int entry = 0; entry < ld_count; entry++) free(ld_names[entry]);
     free(ld_names);
     free(ld_types);
     ld_names = NULL;
