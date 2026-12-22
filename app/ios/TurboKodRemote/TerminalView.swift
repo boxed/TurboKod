@@ -116,9 +116,9 @@ final class TerminalCanvas: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
     // MARK: drawing
 
     override func draw(_ rect: CGRect) {
-        guard let ctx = UIGraphicsGetCurrentContext() else { return }
-        ctx.setFillColor(UIColor(rgb: palette.bg).cgColor)
-        ctx.fill(bounds)
+        guard let context = UIGraphicsGetCurrentContext() else { return }
+        context.setFillColor(UIColor(rgb: palette.bg).cgColor)
+        context.fill(bounds)
         let (cols, rows, cells) = vt.cells()
         guard cols > 0 else { return }
         let cursor = vt.cursor
@@ -132,7 +132,7 @@ final class TerminalCanvas: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
             if selection?.contains(row: y, col: x) == true { swap(&fg, &bg) }
             return (fg, bg)
         }
-        CellPainter.paint(ctx, face: face, origin: .zero, rows: rows, cols: cols,
+        CellPainter.paint(context, face: face, origin: .zero, rows: rows, cols: cols,
                           background: palette.bg) { y, x in
             let c = cells[y * cols + x]
             if c.spacer {
@@ -147,9 +147,9 @@ final class TerminalCanvas: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
                             dim: c.flags & (1 << 2) != 0, width: c.wide ? 2 : 1)
         }
         if let selection {
-            ctx.setFillColor(UIColor.systemBlue.cgColor)
+            context.setFillColor(UIColor.systemBlue.cgColor)
             for handle in [handlePoint(.start, of: selection), handlePoint(.end, of: selection)] {
-                ctx.fillEllipse(in: CGRect(x: handle.x - 5, y: handle.y - 5, width: 10, height: 10))
+                context.fillEllipse(in: CGRect(x: handle.x - 5, y: handle.y - 5, width: 10, height: 10))
             }
         }
     }

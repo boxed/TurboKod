@@ -239,7 +239,7 @@ final class SlotFace {
     }
 
     /// One glyph in the cell at (`x`, `y`).
-    func draw(_ ctx: CGContext, _ text: NSString, _ cp: UInt32, color: NSColor,
+    func draw(_ context: CGContext, _ text: NSString, _ cp: UInt32, color: NSColor,
               cellX x: CGFloat, cellY y: CGFloat) {
         let a: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
         var sx = scaleX
@@ -252,11 +252,11 @@ final class SlotFace {
             text.draw(at: NSPoint(x: x + dx, y: y + offset.y + baselineShift), withAttributes: a)
             return
         }
-        ctx.saveGState()
-        ctx.translateBy(x: x + dx, y: 0)
-        ctx.scaleBy(x: sx, y: 1)
+        context.saveGState()
+        context.translateBy(x: x + dx, y: 0)
+        context.scaleBy(x: sx, y: 1)
         text.draw(at: NSPoint(x: 0, y: y + offset.y + baselineShift), withAttributes: a)
-        ctx.restoreGState()
+        context.restoreGState()
     }
 }
 
@@ -1122,7 +1122,7 @@ final class CellView: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        guard handle != 0, let ctx = NSGraphicsContext.current?.cgContext else { return }
+        guard handle != 0, let context = NSGraphicsContext.current?.cgContext else { return }
         refreshFontIfNeeded()
         refreshPaletteIfNeeded()
         // The VGA fonts are pixel fonts — render them crisp (no anti-aliasing
@@ -1131,10 +1131,10 @@ final class CellView: NSView {
         // Vector fonts (Settings ▸ Font) want the opposite: hard-edged
         // rasterization makes them jagged, so antialias those.
         let aa = !cellFontRendersCrisp(backingScale: window?.backingScaleFactor ?? 1)
-        ctx.setShouldAntialias(aa)
-        ctx.setShouldSmoothFonts(aa)
-        ctx.setAllowsAntialiasing(aa)
-        ctx.setAllowsFontSmoothing(aa)
+        context.setShouldAntialias(aa)
+        context.setShouldSmoothFonts(aa)
+        context.setAllowsAntialiasing(aa)
+        context.setAllowsFontSmoothing(aa)
         NSGraphicsContext.current?.shouldAntialias = aa
         let c = cols(), r = rows()
         ensureBuf(c * r)
@@ -1154,21 +1154,21 @@ final class CellView: NSView {
         framePending = false
 
         // Clear to default background once.
-        ctx.setFillColor(cgcolor(palette[0]))
-        ctx.fill(bounds)
+        context.setFillColor(cgcolor(palette[0]))
+        context.fill(bounds)
 
-        drawCells(ctx, buf, n, c, originX: 0, originY: 0, overBase: true)
+        drawCells(context, buf, n, c, originX: 0, originY: 0, overBase: true)
         // Smooth scroll: when the focused editor rests (or is being dragged)
         // at a sub-line offset, overdraw its body translated by the fraction.
-        if surface == .main { compositeSmoothScroll(ctx, mainN: n, mainCols: c) }
+        if surface == .main { compositeSmoothScroll(context, mainN: n, mainCols: c) }
         // Panes whose font has a size of its own, in grids of their own.
-        if surface == .main || surface == .panels { drawSubGrids(ctx, mainN: n, mainCols: c) }
+        if surface == .main || surface == .panels { drawSubGrids(context, mainN: n, mainCols: c) }
         // Editor body popups (minimap tooltip / LSP hover) carry a translucent
         // drop shadow drawn here, after the main draw + smooth composite, so it
         // lands on the final (smooth-scrolled) body instead of a baked cell
         // shadow torn off the un-shifted frame. Runs at rest too (the composite
         // early-returns when not scrolling).
-        if surface == .main { drawPopupShadow(ctx) }
+        if surface == .main { drawPopupShadow(context) }
         // The macOS-style and Mac OS 9 looks re-typeset the bottom (status) row.
         if surface == .main && r > 1 {
             if tk_desktop_native_ui(handle) != 0 {
@@ -1284,11 +1284,11 @@ final class CellView: NSView {
         let y = CGFloat(row) * CELL_H
         // The cell pass turned anti-aliasing off for the pixel font; system
         // type needs it back on.
-        if let ctx = NSGraphicsContext.current?.cgContext {
-            ctx.setShouldAntialias(true)
-            ctx.setAllowsAntialiasing(true)
-            ctx.setShouldSmoothFonts(true)
-            ctx.setAllowsFontSmoothing(true)
+        if let context = NSGraphicsContext.current?.cgContext {
+            context.setShouldAntialias(true)
+            context.setAllowsAntialiasing(true)
+            context.setShouldSmoothFonts(true)
+            context.setAllowsFontSmoothing(true)
         }
         NSGraphicsContext.current?.shouldAntialias = true
         let bar = NSRect(x: 0, y: y, width: bounds.width, height: bounds.height - y)
@@ -1384,18 +1384,18 @@ final class CellView: NSView {
         }
     }
 
-    private func setAntialias(_ ctx: CGContext, _ on: Bool) {
-        ctx.setShouldAntialias(on)
-        ctx.setShouldSmoothFonts(on)
-        ctx.setAllowsAntialiasing(on)
-        ctx.setAllowsFontSmoothing(on)
+    private func setAntialias(_ context: CGContext, _ on: Bool) {
+        context.setShouldAntialias(on)
+        context.setShouldSmoothFonts(on)
+        context.setAllowsAntialiasing(on)
+        context.setAllowsFontSmoothing(on)
         NSGraphicsContext.current?.shouldAntialias = on
     }
 
     /// One glyph of a proportional cell font in its cell: centered on whole
     /// points when it fits, squeezed to the cell's width when it doesn't
     /// (Chicago's m, w, M, W, @ …), so it never runs into its neighbors.
-    private func drawFitted(_ ctx: CGContext, _ text: NSString, _ cp: UInt32,
+    private func drawFitted(_ context: CGContext, _ text: NSString, _ cp: UInt32,
                             _ a: [NSAttributedString.Key: Any], cellX x: CGFloat, cellY y: CGFloat) {
         let adv = cellFontAdvance(cp)
         if adv <= CELL_W {
@@ -1403,11 +1403,11 @@ final class CellView: NSView {
                    withAttributes: a)
             return
         }
-        ctx.saveGState()
-        ctx.translateBy(x: x, y: 0)
-        ctx.scaleBy(x: CELL_W / adv, y: 1)
+        context.saveGState()
+        context.translateBy(x: x, y: 0)
+        context.scaleBy(x: CELL_W / adv, y: 1)
         text.draw(at: NSPoint(x: 0, y: y + cellFontBaselineShift), withAttributes: a)
-        ctx.restoreGState()
+        context.restoreGState()
     }
 
     /// Paint `n` packed cells from buffer `p` (`c` columns) at pixel origin
@@ -1433,7 +1433,7 @@ final class CellView: NSView {
     /// so: anything drawn over other pixels (a sub-grid, the cells put back
     /// on top of one, the smooth-scroll composite) has to fill them, or
     /// what's underneath shows through.
-    private func drawCells(_ ctx: CGContext,
+    private func drawCells(_ context: CGContext,
                            _ p: UnsafeMutablePointer<UInt32>,
                            _ n: Int, _ c: Int,
                            originX: CGFloat, originY: CGFloat,
@@ -1451,8 +1451,8 @@ final class CellView: NSView {
             while runEnd < min(n, rowEnd) && cellColors(p, runEnd).bg == bg
                 && (only.map { $0(runEnd) } ?? true) { runEnd += 1 }
             if !overBase || bg != base {
-                ctx.setFillColor(cgcolor(bg))
-                ctx.fill(CGRect(x: originX + CGFloat(runStart % c) * CELL_W,
+                context.setFillColor(cgcolor(bg))
+                context.fill(CGRect(x: originX + CGFloat(runStart % c) * CELL_W,
                                 y: originY + CGFloat(runStart / c) * CELL_H,
                                 width: CGFloat(runEnd - runStart) * CELL_W, height: CELL_H))
             }
@@ -1470,10 +1470,10 @@ final class CellView: NSView {
         var cache = Self.sharedGlyphs.removeValue(forKey: storeKey) ?? GlyphStore()
         defer { Self.sharedGlyphs[storeKey] = cache }
         // Blit in an unflipped space (y' = -y), where a CGImage draws upright.
-        ctx.saveGState()
-        ctx.scaleBy(x: 1, y: -1)
+        context.saveGState()
+        context.scaleBy(x: 1, y: -1)
         var crispBlit = false
-        ctx.interpolationQuality = .default
+        context.interpolationQuality = .default
         for cell in 0..<n {
             if let only = only, !only(cell) { continue }
             // Word 0 is the codepoint, with the core's cell width (0 / 1 / 2)
@@ -1500,20 +1500,20 @@ final class CellView: NSView {
                     // unsmoothed text drawing did, even mid smooth-scroll.
                     if g.crisp != crispBlit {
                         crispBlit = g.crisp
-                        ctx.interpolationQuality = crispBlit ? .none : .default
+                        context.interpolationQuality = crispBlit ? .none : .default
                     }
-                    ctx.draw(img, in: CGRect(x: x - g.pad.width, y: -(y - g.pad.height + g.size.height),
+                    context.draw(img, in: CGRect(x: x - g.pad.width, y: -(y - g.pad.height + g.size.height),
                                              width: g.size.width, height: g.size.height))
                 }
             }
             if style & STYLE_UNDERLINE != 0 {
                 let uw = p[cell * CELL_WORDS + 2]
                 let uc = uw == 0xFFFFFFFF ? fg : palette[Int(uw & 0xFF)]
-                ctx.setFillColor(cgcolor(uc))
-                ctx.fill(CGRect(x: x, y: -(y + CELL_H - 1), width: CELL_W, height: 1))
+                context.setFillColor(cgcolor(uc))
+                context.fill(CGRect(x: x, y: -(y + CELL_H - 1), width: CELL_W, height: 1))
             }
         }
-        ctx.restoreGState()
+        context.restoreGState()
     }
 
     /// One rendered glyph: its image (nil when it draws nothing), the image's
@@ -1595,7 +1595,7 @@ final class CellView: NSView {
     }
 
     /// Draw one glyph with its cell's top-left at (`x`, `y`).
-    private func drawGlyph(_ ctx: CGContext, _ cp: UInt32, slot: Int, wide: Bool,
+    private func drawGlyph(_ context: CGContext, _ cp: UInt32, slot: Int, wide: Bool,
                            fg: UInt32, x: CGFloat, y: CGFloat,
                            scale: CGFloat, aa: Bool, face forced: SlotFace? = nil) {
         guard let scalar = Unicode.Scalar(cp) else { return }
@@ -1607,21 +1607,21 @@ final class CellView: NSView {
                 // A slot face drawn unlike the cell font (smoothed or not)
                 // flips the context's antialiasing around its glyph.
                 let crisp = face.crisp(backingScale: scale)
-                if crisp == aa { setAntialias(ctx, !crisp) }
-                face.draw(ctx, s, cp, color: nscolor(fg), cellX: x, cellY: y)
-                if crisp == aa { setAntialias(ctx, aa) }
+                if crisp == aa { setAntialias(context, !crisp) }
+                face.draw(context, s, cp, color: nscolor(fg), cellX: x, cellY: y)
+                if crisp == aa { setAntialias(context, aa) }
             } else {
-                drawFallbackGlyph(ctx, s, fg: fg, cellX: x, cellY: y)
+                drawFallbackGlyph(context, s, fg: fg, cellX: x, cellY: y)
             }
         } else if cellFontHasGlyph(cp) {
             let a: [NSAttributedString.Key: Any] = [.font: cellFont, .foregroundColor: nscolor(fg)]
             if cellFontIsProportional {
-                drawFitted(ctx, s, cp, a, cellX: x, cellY: y)
+                drawFitted(context, s, cp, a, cellX: x, cellY: y)
             } else {
                 s.draw(at: NSPoint(x: x, y: y), withAttributes: a)
             }
         } else {
-            drawFallbackGlyph(ctx, s, fg: fg, cellX: x, cellY: y)
+            drawFallbackGlyph(context, s, fg: fg, cellX: x, cellY: y)
         }
     }
 
@@ -1668,7 +1668,7 @@ final class CellView: NSView {
     /// `sub + 2` rows (`tk_editor_region_layout`) so the segments shifted off
     /// the top, the partially-visible bottom line, and a rubber-band gap all
     /// have content to slide into the clip.
-    private func compositeSmoothScroll(_ ctx: CGContext, mainN: Int, mainCols: Int) {
+    private func compositeSmoothScroll(_ context: CGContext, mainN: Int, mainCols: Int) {
         guard let r = focusedSmoothRegion(),
               (r.frac != 0 || r.sub != 0), r.w > 0, r.h > 0 else { return }
         let regionRows = r.sub + r.h + 2
@@ -1685,17 +1685,17 @@ final class CellView: NSView {
         let clip = CGRect(x: CGFloat(r.x) * CELL_W, y: bodyTop,
                           width: CGFloat(r.w - r.rightGutter) * CELL_W,
                           height: CGFloat(r.h - r.nSticky) * CELL_H)
-        ctx.saveGState()
-        ctx.clip(to: clip)
+        context.saveGState()
+        context.clip(to: clip)
         // Fill the clip with editor background so a rubber-band gap past the
         // first / last line reads as empty editor space, not desktop bg.
-        ctx.setFillColor(cgcolor(palette[EDITOR_BG_INDEX]))
-        ctx.fill(clip)
-        drawCells(ctx, regionBuf, cells, r.w,
+        context.setFillColor(cgcolor(palette[EDITOR_BG_INDEX]))
+        context.fill(clip)
+        drawCells(context, regionBuf, cells, r.w,
                   originX: CGFloat(r.x) * CELL_W,
                   originY: CGFloat(r.y) * CELL_H
                       - (CGFloat(r.sub) + r.frac) * CELL_H)
-        ctx.restoreGState()
+        context.restoreGState()
         // The overdraw above suppressed the editor's screen-anchored overlays
         // (minimap/diagnostic/spell tooltip, LSP hover popup) and just painted
         // over them — they don't scroll with the body. The main frame already
@@ -1707,10 +1707,10 @@ final class CellView: NSView {
             let oclip = CGRect(x: CGFloat(ob[0]) * CELL_W, y: CGFloat(ob[1]) * CELL_H,
                                width: CGFloat(ob[2]) * CELL_W,
                                height: CGFloat(ob[3]) * CELL_H)
-            ctx.saveGState()
-            ctx.clip(to: oclip)
-            drawCells(ctx, buf, mainN, mainCols, originX: 0, originY: 0)
-            ctx.restoreGState()
+            context.saveGState()
+            context.clip(to: oclip)
+            drawCells(context, buf, mainN, mainCols, originX: 0, originY: 0)
+            context.restoreGState()
         }
     }
 
@@ -1718,7 +1718,7 @@ final class CellView: NSView {
     /// (`AreaGrid`) — each over the rect of screen cells it shows through,
     /// then put back on top whatever was painted over those cells after
     /// it (a popup or a menu clears a cell's `sub` tag).
-    private func drawSubGrids(_ ctx: CGContext, mainN: Int, mainCols: Int) {
+    private func drawSubGrids(_ context: CGContext, mainN: Int, mainCols: Int) {
         guard subGridCount > 0, mainCols > 0 else { return }
         for gridIndex in 0..<subGridCount {
             let sg = subGrids[gridIndex]
@@ -1732,20 +1732,20 @@ final class CellView: NSView {
             let rect
  = CGRect(x: CGFloat(rx) * CELL_W, y: CGFloat(ry) * CELL_H,
                               width: CGFloat(rw) * CELL_W, height: CGFloat(rh) * CELL_H)
-            ctx.saveGState()
-            ctx.clip(to: rect)
+            context.saveGState()
+            context.clip(to: rect)
             withCellMetrics(g.cw, g.ch) {
-                drawCells(ctx, subBuf, n, cols, originX: rect.minX, originY: rect.minY,
+                drawCells(context, subBuf, n, cols, originX: rect.minX, originY: rect.minY,
                           face: g.face, cacheKey: g.key)
             }
             let tag = UInt32(gridIndex + 1)
             let p = buf
-            drawCells(ctx, buf, mainN, mainCols, originX: 0, originY: 0, only: { cell in
+            drawCells(context, buf, mainN, mainCols, originX: 0, originY: 0, only: { cell in
                 let col = cell % mainCols, row = cell / mainCols
                 return col >= rx && col < rx + rw && row >= ry && row < ry + rh
                     && ((p[cell * CELL_WORDS] >> 26) & 0x3F) != tag
             })
-            ctx.restoreGState()
+            context.restoreGState()
         }
     }
 
@@ -1768,7 +1768,7 @@ final class CellView: NSView {
     /// layer over whatever the body composited beneath. Because it darkens the
     /// live pixels, it tracks the sub-cell smooth scroll instead of tearing.
     /// The strips sit outside the box, so drawing last never covers it.
-    private func drawPopupShadow(_ ctx: CGContext) {
+    private func drawPopupShadow(_ context: CGContext) {
         guard handle != 0, surface == .main else { return }
         guard let ob = overlayBounds(), ob[2] > 0, ob[3] > 0 else { return }
         // Clip to the editor interior so the shadow can't bleed past the popup's
@@ -1778,20 +1778,20 @@ final class CellView: NSView {
         guard let r = focusedSmoothRegion() else { return }
         let bx = CGFloat(ob[0]), by = CGFloat(ob[1])
         let bw = CGFloat(ob[2]), bh = CGFloat(ob[3])
-        ctx.saveGState()
-        ctx.clip(to: CGRect(x: CGFloat(r.x) * CELL_W, y: CGFloat(r.y) * CELL_H,
+        context.saveGState()
+        context.clip(to: CGRect(x: CGFloat(r.x) * CELL_W, y: CGFloat(r.y) * CELL_H,
                             width: CGFloat(r.w) * CELL_W,
                             height: CGFloat(r.h) * CELL_H))
-        ctx.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 0.5))
+        context.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 0.5))
         // Right strip: 2 cells wide, from one row below the top to the bottom.
         if bh > 1 {
-            ctx.fill(CGRect(x: (bx + bw) * CELL_W, y: (by + 1) * CELL_H,
+            context.fill(CGRect(x: (bx + bw) * CELL_W, y: (by + 1) * CELL_H,
                             width: 2 * CELL_W, height: (bh - 1) * CELL_H))
         }
         // Bottom strip: 1 row tall, shifted right by 2 for the diagonal lift.
-        ctx.fill(CGRect(x: (bx + 2) * CELL_W, y: (by + bh) * CELL_H,
+        context.fill(CGRect(x: (bx + 2) * CELL_W, y: (by + bh) * CELL_H,
                         width: bw * CELL_W, height: CELL_H))
-        ctx.restoreGState()
+        context.restoreGState()
     }
 
     /// Damped overscroll distance (in visual rows) for a raw overshoot past
@@ -1927,7 +1927,7 @@ final class CellView: NSView {
     /// `m³`, U+00B3, which is absent from the CP437 bitmap font). Render it via
     /// a monospaced fallback scaled to fit, centered, and clipped to the one
     /// cell so it stays put regardless of context.
-    private func drawFallbackGlyph(_ ctx: CGContext, _ text: NSString, fg: UInt32,
+    private func drawFallbackGlyph(_ context: CGContext, _ text: NSString, fg: UInt32,
                                    cellX x: CGFloat, cellY y: CGFloat) {
         let ref: CGFloat = CELL_H
         let baseFont = NSFont.monospacedSystemFont(ofSize: ref, weight: .regular)
@@ -1937,12 +1937,12 @@ final class CellView: NSView {
         let font = NSFont.monospacedSystemFont(
             ofSize: max(1, ref * scale), weight: .regular)
         let g = text.size(withAttributes: [.font: font])
-        ctx.saveGState()
-        ctx.clip(to: CGRect(x: x, y: y, width: CELL_W, height: CELL_H))
+        context.saveGState()
+        context.clip(to: CGRect(x: x, y: y, width: CELL_W, height: CELL_H))
         text.draw(at: NSPoint(x: x + (CELL_W - g.width) / 2,
                            y: y + (CELL_H - g.height) / 2),
                withAttributes: [.font: font, .foregroundColor: nscolor(fg)])
-        ctx.restoreGState()
+        context.restoreGState()
     }
 
     // MARK: input
@@ -13314,17 +13314,17 @@ enum Platinum {
         let size = Int(ceil(CTFontGetSize(f))) * 4 + 16
         let pad = size / 4
         var result: (lo: Int, hi: Int)? = nil
-        if let ctx = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: size,
+        if let context = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: size,
                                space: CGColorSpaceCreateDeviceGray(),
                                bitmapInfo: CGImageAlphaInfo.none.rawValue) {
-            ctx.setFillColor(gray: 1, alpha: 1)
-            ctx.fill(CGRect(x: 0, y: 0, width: size, height: size))
-            ctx.setShouldAntialias(false)
-            ctx.setFillColor(gray: 0, alpha: 1)
+            context.setFillColor(gray: 1, alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: size, height: size))
+            context.setShouldAntialias(false)
+            context.setFillColor(gray: 0, alpha: 1)
             var gg = g
             var p = CGPoint(x: pad, y: pad)
-            CTFontDrawGlyphs(f, &gg, &p, 1, ctx)
-            if let d = ctx.data?.assumingMemoryBound(to: UInt8.self) {
+            CTFontDrawGlyphs(f, &gg, &p, 1, context)
+            if let d = context.data?.assumingMemoryBound(to: UInt8.self) {
                 var lo = Int.max, hi = Int.min
                 for pixel in 0..<(size * size) where d[pixel] < 128 {
                     lo = min(lo, pixel % size)
@@ -13443,9 +13443,9 @@ enum Platinum {
     }
 
     static func triangle(in r: NSRect, down: Bool, color: NSColor = .black) {
-        let ctx = NSGraphicsContext.current
-        let was = ctx?.shouldAntialias ?? true
-        ctx?.shouldAntialias = false
+        let context = NSGraphicsContext.current
+        let was = context?.shouldAntialias ?? true
+        context?.shouldAntialias = false
         let cx = floor(r.midX), cy = floor(r.midY)
         let p = NSBezierPath()
         if down {
@@ -13457,7 +13457,7 @@ enum Platinum {
         }
         p.close()
         color.setFill(); p.fill()
-        ctx?.shouldAntialias = was
+        context?.shouldAntialias = was
     }
 
     /// A tab pane's face, and an unselected tab's (HIG 2-30).
@@ -14311,8 +14311,8 @@ final class PSeparator: PNode {
 final class PIcon: PNode {
     override func fit() -> NSSize { NSSize(width: 32, height: 32) }
     override func draw(_ dirtyRect: NSRect) {
-        let ctx = NSGraphicsContext.current
-        ctx?.shouldAntialias = false
+        let context = NSGraphicsContext.current
+        context?.shouldAntialias = false
         let caution = (node["text"] as? String) == "caution"
         let p = NSBezierPath()
         if caution {
@@ -15835,13 +15835,13 @@ final class TVRingStrip: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        guard let grid = grid, let ctx = NSGraphicsContext.current?.cgContext else { return }
+        guard let grid = grid, let context = NSGraphicsContext.current?.cgContext else { return }
         // Clipped by hand: a view's pixels cover what was drawn, not its
         // bounds, and the grid draws the whole ring.
-        ctx.saveGState()
-        ctx.clip(to: bounds)
+        context.saveGState()
+        context.clip(to: bounds)
         grid.draw(dirtyRect)
-        ctx.restoreGState()
+        context.restoreGState()
     }
     override func mouseDown(with e: NSEvent) { onMouse?(e) }
 }

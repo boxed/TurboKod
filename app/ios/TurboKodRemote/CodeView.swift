@@ -528,9 +528,9 @@ final class CodeCanvas: UIView {
     }
 
     override func draw(_ rect: CGRect) {
-        guard let ctx = UIGraphicsGetCurrentContext() else { return }
-        ctx.setFillColor((backgroundColor ?? .black).cgColor)
-        ctx.fill(bounds)
+        guard let context = UIGraphicsGetCurrentContext() else { return }
+        context.setFillColor((backgroundColor ?? .black).cgColor)
+        context.fill(bounds)
         guard let doc, doc.rows > 0, doc.width > 0 else { return }
         let origin = frame.origin
         let first = max(0, Int(floor(origin.y / cell.height)))
@@ -544,7 +544,7 @@ final class CodeCanvas: UIView {
         guard n > 0, c1 > c0 else { return }
         // Start on a wide glyph's first half when the edge cuts through it.
         if c0 > 0 && (0..<n).contains(where: { cells[($0 * w + c0) * 4 + 3] >> 8 == 0 }) { c0 -= 1 }
-        CellPainter.paint(ctx, face: face,
+        CellPainter.paint(context, face: face,
                           origin: CGPoint(x: CGFloat(c0) * cell.width - origin.x,
                                           y: CGFloat(first) * cell.height - origin.y),
                           rows: n, cols: c1 - c0, background: UInt32.max) { r, c in

@@ -102,7 +102,7 @@ enum CellPainter {
     /// Draw `rows` × `cols` cells, `cell(r, c)`, with the top-left cell's
     /// corner at `origin` (points, in `ctx`'s coordinates). `background`
     /// is already filled.
-    static func paint(_ ctx: CGContext, face: CellFace, origin: CGPoint, rows: Int, cols: Int,
+    static func paint(_ context: CGContext, face: CellFace, origin: CGPoint, rows: Int, cols: Int,
                       background: UInt32, cell: (Int, Int) -> DrawCell) {
         guard rows > 0, cols > 0 else { return }
         let scale = CellFace.scale
@@ -116,12 +116,12 @@ enum CellPainter {
         }
         let font = face.font
         if face.upscale == 0 {
-            ctx.saveGState()
-            ctx.setShouldAntialias(face.points != nil)
-            ctx.setAllowsAntialiasing(face.points != nil)
-            draw(ctx, size: face.cell, font: font, origin: o, grid: grid, background: background,
+            context.saveGState()
+            context.setShouldAntialias(face.points != nil)
+            context.setAllowsAntialiasing(face.points != nil)
+            draw(context, size: face.cell, font: font, origin: o, grid: grid, background: background,
                  backgrounds: true, glyphs: .all)
-            ctx.restoreGState()
+            context.restoreGState()
             return
         }
         // The 8×16 strike, one image pixel a VGA pixel, then scaled up.
@@ -141,14 +141,14 @@ enum CellPainter {
             draw(c, size: base, font: CellFace.font(points: 16), origin: .zero, grid: grid,
                  background: background, backgrounds: true, glyphs: .font)
         }
-        ctx.saveGState()
-        ctx.interpolationQuality = .none
+        context.saveGState()
+        context.interpolationQuality = .none
         image.draw(in: CGRect(x: o.x, y: o.y, width: CGFloat(cols) * face.cell.width,
                               height: CGFloat(rows) * face.cell.height))
-        ctx.restoreGState()
+        context.restoreGState()
         // What the VGA font hasn't got (wide glyphs, Claude's symbols): the
         // system's, at full resolution, over their cells.
-        draw(ctx, size: face.cell, font: font, origin: o, grid: grid, background: background,
+        draw(context, size: face.cell, font: font, origin: o, grid: grid, background: background,
              backgrounds: false, glyphs: .fallback)
     }
 
@@ -173,7 +173,7 @@ enum CellPainter {
     /// (another font's, smoothed), or both.
     private enum Glyphs { case font, fallback, all }
 
-    private static func draw(_ ctx: CGContext, size: CGSize, font: UIFont, origin: CGPoint, grid: [[DrawCell]],
+    private static func draw(_ context: CGContext, size: CGSize, font: UIFont, origin: CGPoint, grid: [[DrawCell]],
                              background: UInt32, backgrounds: Bool, glyphs: Glyphs) {
         let ct = font as CTFont
         var lookup: [UInt32: CGGlyph] = [:]
@@ -199,8 +199,8 @@ enum CellPainter {
                     var e = x + 1
                     while e < cols && cells[e].bg == bg { e += 1 }
                     if bg != background {
-                        ctx.setFillColor(UIColor(rgb: bg).cgColor)
-                        ctx.fill(CGRect(x: origin.x + CGFloat(x) * size.width, y: top,
+                        context.setFillColor(UIColor(rgb: bg).cgColor)
+                        context.fill(CGRect(x: origin.x + CGFloat(x) * size.width, y: top,
                                         width: CGFloat(e - x) * size.width, height: size.height))
                     }
                     x = e
@@ -214,7 +214,7 @@ enum CellPainter {
                 if c.width == 0 || c.scalar == 0 || c.scalar == 32 { x += 1; continue }
                 let g = c.width == 1 ? glyph(c.scalar) : 0
                 if g == 0 {
-                    if glyphs != .font { drawFallback(ctx, c, font: font, at: CGPoint(x: origin.x + CGFloat(x) * size.width, y: top), size: size) }
+                    if glyphs != .font { drawFallback(context, c, font: font, at: CGPoint(x: origin.x + CGFloat(x) * size.width, y: top), size: size) }
                     x += max(c.width, 1)
                     continue
                 }
@@ -234,24 +234,24 @@ enum CellPainter {
                     e += 1
                 }
                 if glyphs != .fallback {
-                    ctx.saveGState()
-                    ctx.setFillColor(UIColor(rgb: c.fg).withAlphaComponent(c.dim ? 0.6 : 1).cgColor)
-                    ctx.translateBy(x: 0, y: top + font.ascender)
-                    ctx.scaleBy(x: 1, y: -1)
-                    ctx.textMatrix = .identity
-                    CTFontDrawGlyphs(ct, run, positions, run.count, ctx)
-                    ctx.restoreGState()
+                    context.saveGState()
+                    context.setFillColor(UIColor(rgb: c.fg).withAlphaComponent(c.dim ? 0.6 : 1).cgColor)
+                    context.translateBy(x: 0, y: top + font.ascender)
+                    context.scaleBy(x: 1, y: -1)
+                    context.textMatrix = .identity
+                    CTFontDrawGlyphs(ct, run, positions, run.count, context)
+                    context.restoreGState()
                 }
                 x = max(e, x + 1)
             }
             // Underlines and strikes, per cell, in the pass with backgrounds.
             if backgrounds {
                 for (x, c) in cells.enumerated() where (c.underline || c.strike) && c.width != 0 {
-                    ctx.setFillColor(UIColor(rgb: c.fg).cgColor)
+                    context.setFillColor(UIColor(rgb: c.fg).cgColor)
                     let left = origin.x + CGFloat(x) * size.width
                     let w = CGFloat(max(c.width, 1)) * size.width
-                    if c.underline { ctx.fill(CGRect(x: left, y: top + size.height - 2 * line, width: w, height: line)) }
-                    if c.strike { ctx.fill(CGRect(x: left, y: top + (size.height - line) / 2, width: w, height: line)) }
+                    if c.underline { context.fill(CGRect(x: left, y: top + size.height - 2 * line, width: w, height: line)) }
+                    if c.strike { context.fill(CGRect(x: left, y: top + (size.height - line) / 2, width: w, height: line)) }
                 }
             }
         }
@@ -259,7 +259,7 @@ enum CellPainter {
 
     /// A glyph the cell font hasn't got, from the font the system picks for
     /// it, smoothed, centered in its cell(s) and made smaller to fit them.
-    private static func drawFallback(_ ctx: CGContext, _ c: DrawCell, font: UIFont, at p: CGPoint, size: CGSize) {
+    private static func drawFallback(_ context: CGContext, _ c: DrawCell, font: UIFont, at p: CGPoint, size: CGSize) {
         guard let u = Unicode.Scalar(c.scalar) else { return }
         let w = CGFloat(max(c.width, 1)) * size.width
         // In one cell, a symbol's text form: not the emoji some have.
@@ -271,14 +271,14 @@ enum CellPainter {
             f = f.withSize(f.pointSize * w / width)
             width = s.size(withAttributes: [.font: f]).width
         }
-        ctx.saveGState()
-        ctx.setShouldAntialias(true)
-        ctx.setAllowsAntialiasing(true)
-        UIGraphicsPushContext(ctx)
+        context.saveGState()
+        context.setShouldAntialias(true)
+        context.setAllowsAntialiasing(true)
+        UIGraphicsPushContext(context)
         // On the cell font's baseline, so a symbol lines up with the text.
         s.draw(at: CGPoint(x: p.x + (w - width) / 2, y: p.y + font.ascender - f.ascender),
                withAttributes: [.font: f, .foregroundColor: color])
         UIGraphicsPopContext()
-        ctx.restoreGState()
+        context.restoreGState()
     }
 }
