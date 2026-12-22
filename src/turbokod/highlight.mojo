@@ -2180,12 +2180,12 @@ def _highlight_generic_line(
     return state
 
 
-def _to_bytes_list(s: String) -> List[UInt8]:
+def _to_bytes_list(text: String) -> List[UInt8]:
     """Copy a string's bytes into an owned list. Used for the few
     short needle strings the tokenizer compares against — keeps the
     hot path free of ``Span`` origin parameters that ``@fieldwise_init``
     structs make awkward to thread through helpers."""
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     var out = List[UInt8]()
     for ref byte in bytes:
         out.append(byte)

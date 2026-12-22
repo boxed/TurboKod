@@ -768,13 +768,13 @@ def _clip_to_cells(text: String, start: Int, max_cells: Int) -> Int:
     return offset
 
 
-def _clean_scope(s: String) -> String:
+def _clean_scope(text: String) -> String:
     """Normalize a user-typed scope path: drop surrounding whitespace
     and any leading ``/`` so ``join_path(root, scope)`` always produces
     a path *inside* the project (a leading slash would otherwise read as
     absolute / yield a doubled separator). Returns ``""`` for a path
     that's all whitespace / slashes — i.e. "search the whole project"."""
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     var lo = 0
     var hi = len(bytes)
     while lo < hi and (bytes[lo] == 0x20 or bytes[lo] == 0x09 or bytes[lo] == 0x2F):
@@ -786,14 +786,14 @@ def _clean_scope(s: String) -> String:
     return String(StringSpan(unsafe_from_utf8=bytes[lo:hi]))
 
 
-def _split_globs(s: String) -> List[String]:
+def _split_globs(text: String) -> List[String]:
     """Split a comma-separated glob string into individual rg patterns,
     trimming surrounding whitespace and dropping empties. ``"*.mojo,
     !*_test.py"`` → ``["*.mojo", "!*_test.py"]``; an all-whitespace or
     empty input yields ``[]`` (no ``-g`` flags, so every file is scanned).
     """
     var out = List[String]()
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     var start = 0
     var offset = 0
     while offset <= len(bytes):
@@ -812,16 +812,16 @@ def _split_globs(s: String) -> List[String]:
     return out^
 
 
-def _strip_indent(s: String) -> String:
+def _strip_indent(text: String) -> String:
     """Drop leading whitespace (tabs/spaces) so the first non-blank
     character of the line lines up at the row's left edge — search hits
     in deeply indented code stay in view."""
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     var offset = 0
     while offset < len(bytes) and (bytes[offset] == 0x20 or bytes[offset] == 0x09):
         offset += 1
     if offset == 0:
-        return s
+        return text
     return String(StringSpan(unsafe_from_utf8=bytes[offset:len(bytes)]))
 
 

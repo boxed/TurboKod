@@ -1705,15 +1705,15 @@ def _type_attr(type_name: String) -> Attr:
     return Attr(LIGHT_YELLOW, PANE_BG)
 
 
-def _pad_right(s: String, width: Int) -> String:
+def _pad_right(text: String, width: Int) -> String:
     # Measure + truncate by display columns so a multi-byte frame name pads
     # to the right column count and can't be cut into invalid UTF-8.
-    var cols = display_columns(s)
+    var cols = display_columns(text)
     if cols >= width:
         if cols > width:
-            return truncate_to_columns(s, width)
-        return s
-    var out = s
+            return truncate_to_columns(text, width)
+        return text
+    var out = text
     for _ in range(width - cols):
         out = out + String(" ")
     return out^
@@ -1731,7 +1731,7 @@ def _scrolled(scroll: Int, delta: Int, rows: Int) -> Int:
     return max(0, min(scroll + delta, rows - 1))
 
 
-def _utf16_len(s: String, end_byte: Int) -> Int:
-    """UTF-16 code units in ``s[:end_byte]`` — DAP's column unit."""
-    return byte_to_units(s, end_byte, POS_UTF16)
+def _utf16_len(text: String, end_byte: Int) -> Int:
+    """UTF-16 code units in ``text[:end_byte]`` — DAP's column unit."""
+    return byte_to_units(text, end_byte, POS_UTF16)
 

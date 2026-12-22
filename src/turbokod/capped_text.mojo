@@ -39,15 +39,15 @@ struct CappedText(Copyable, Movable):
             self._cut or len(self.text.as_bytes()) >= self.cap
         )
 
-    def append(mut self, s: String):
-        var length = len(s.as_bytes())
+    def append(mut self, text: String):
+        var length = len(text.as_bytes())
         if length == 0:
             return
         # ``append_in_place``, never a bare ``+=``: a reader that copies the
         # capture after each chunk (a window mirroring a shared server's
         # stderr) made every append double the buffer.
         if self.keep_tail:
-            append_in_place(self.text, s)
+            append_in_place(self.text, text)
             if len(self.text.as_bytes()) > self.cap:
                 # Built before the assignment: the suffix borrows ``text``.
                 var tail = utf8_suffix(self.text, self.cap)
@@ -57,14 +57,14 @@ struct CappedText(Copyable, Movable):
             return
         var room = self.cap - len(self.text.as_bytes())
         if length <= room:
-            append_in_place(self.text, s)
+            append_in_place(self.text, text)
         else:
-            append_in_place(self.text, utf8_prefix(s, room))
+            append_in_place(self.text, utf8_prefix(text, room))
             self._cut = True
 
-    def append_line(mut self, s: String):
-        """``s`` plus a newline."""
-        self.append(s + String("\n"))
+    def append_line(mut self, text: String):
+        """``text`` plus a newline."""
+        self.append(text + String("\n"))
 
     def clear(mut self):
         self.text = String("")

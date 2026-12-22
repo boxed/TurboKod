@@ -36,12 +36,12 @@ comptime _FMT_OCT = String("Octal")
 comptime _FMT_BIN = String("Binary")
 
 
-def _parse_signed_int(s: String) -> Optional[Int]:
+def _parse_signed_int(text: String) -> Optional[Int]:
     """Parse a decimal integer with an optional leading ``-`` or ``+``.
     Returns the value or an empty Optional on any junk. Used for the
     initial / increment fields so the user can start from a negative
     base or step backwards through a range."""
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     var signed = len(bytes) > 0 and (bytes[0] == 0x2D or bytes[0] == 0x2B)
     var v = parse_uint_range(bytes, 1 if signed else 0, len(bytes))
     if v < 0:

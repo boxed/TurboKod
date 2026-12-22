@@ -669,14 +669,14 @@ struct MergeView(Movable):
                 and (Int(bytes[self.edit_col]) & 0xC0) == 0x80:
             self.edit_col -= 1
 
-    def _edit_insert(mut self, s: String):
+    def _edit_insert(mut self, text: String):
         var conflict_index = self.current
         var line = self.states[conflict_index].edited_lines[self.edit_row]
         var bytes = line.as_bytes()
         var head = String(StringSpan(unsafe_from_utf8=bytes[0:self.edit_col]))
         var tail = String(StringSpan(unsafe_from_utf8=bytes[self.edit_col:len(bytes)]))
-        self.states[conflict_index].edited_lines[self.edit_row] = head + s + tail
-        self.edit_col += len(s.as_bytes())
+        self.states[conflict_index].edited_lines[self.edit_row] = head + text + tail
+        self.edit_col += len(text.as_bytes())
         self._patch_edit_row()
 
     def _patch_edit_row(mut self):

@@ -807,30 +807,30 @@ def _first_char_len(b: Span[UInt8, _]) -> Int:
     return min(n, len(b))
 
 
-def _take_first_char(s: String) -> String:
-    """Return the first UTF-8 codepoint of ``s`` as its own ``String``,
-    or empty when ``s`` is empty. Used by ``_author_abbrev`` so a
+def _take_first_char(text: String) -> String:
+    """Return the first UTF-8 codepoint of ``text`` as its own ``String``,
+    or empty when ``text`` is empty. Used by ``_author_abbrev`` so a
     multi-byte initial (``Ö``, ``É``, …) survives the abbreviation."""
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     return String(StringSpan(unsafe_from_utf8=bytes[:_first_char_len(bytes)]))
 
 
-def _take_after_first_char(s: String) -> String:
+def _take_after_first_char(text: String) -> String:
     """Counterpart of ``_take_first_char``: everything *after* the first
     codepoint. Lets us pull the second char out of a single-word author
     name (``Madonna`` → ``Ma``) without re-walking the string."""
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     return String(StringSpan(unsafe_from_utf8=bytes[_first_char_len(bytes):len(bytes)]))
 
 
-def _ascii_capitalize(s: String) -> String:
-    """Uppercase the leading ASCII letter of ``s`` and return the result.
+def _ascii_capitalize(text: String) -> String:
+    """Uppercase the leading ASCII letter of ``text`` and return the result.
     Non-ASCII chars are passed through unchanged — fine for the
     abbreviation pass, since author initials that are already uppercase
     in the source name (which is the common case) need no change."""
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     if len(bytes) == 0:
-        return s
+        return text
     var out = List[UInt8]()
     var first = bytes[0]
     if first >= 0x61 and first <= 0x7A:
@@ -965,12 +965,12 @@ def _seek_panel_to_stageable(mut panel: RightPanel, file_line: Int, height: Int)
     _move_panel_cursor(panel, target, height)
 
 
-def _strip_first_byte_to_string(s: String) -> String:
-    """Drop the leading byte of ``s`` (the ``+`` / ``-`` / `` `` diff
-    prefix). Returns an empty ``String`` when ``s`` is shorter than one
+def _strip_first_byte_to_string(text: String) -> String:
+    """Drop the leading byte of ``text`` (the ``+`` / ``-`` / `` `` diff
+    prefix). Returns an empty ``String`` when ``text`` is shorter than one
     byte. The diff prefix is always ASCII so byte-strip is codepoint-
     safe."""
-    return byte_slice(s, 1, len(s.as_bytes()))
+    return byte_slice(text, 1, len(text.as_bytes()))
 
 
 def _build_filename_banner(path: String, width: Int) -> String:

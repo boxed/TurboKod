@@ -194,13 +194,13 @@ def _completion_overlap_start(
     return cursor_col
 
 
-def _rtrim(s: String) -> String:
+def _rtrim(text: String) -> String:
     """Drop trailing ASCII spaces and tabs. Used by ``_disk_text`` to honor
     the editorconfig ``trim_trailing_whitespace`` property."""
-    var n = trailing_ws_start(s, len(s.as_bytes()))
-    if n == len(s.as_bytes()):
-        return s
-    return byte_slice(s, 0, n)
+    var n = trailing_ws_start(text, len(text.as_bytes()))
+    if n == len(text.as_bytes()):
+        return text
+    return byte_slice(text, 0, n)
 
 
 @always_inline
@@ -399,8 +399,8 @@ def _split_buffer_lines(text: String) -> List[String]:
     return out^
 
 
-def _span_is(s: String, span: Span[UInt8, _]) -> Bool:
-    var bytes = s.as_bytes()
+def _span_is(text: String, span: Span[UInt8, _]) -> Bool:
+    var bytes = text.as_bytes()
     var length = len(bytes)
     if length != len(span):
         return False
@@ -1186,11 +1186,11 @@ struct BlameInfoRequest(ImplicitlyCopyable, Movable):
     var anchor_y: Int
 
 
-def _lit_at(s: String, off: Int, lit: StaticString) -> Bool:
-    """True if ``s``'s bytes at ``off`` equal ``lit`` exactly (bounds-safe).
+def _lit_at(text: String, off: Int, lit: StaticString) -> Bool:
+    """True if ``text``'s bytes at ``off`` equal ``lit`` exactly (bounds-safe).
     A literal, not a ``String``: the pytest scan asks three times a line
     of every line on every edit, and each was an allocation."""
-    var s_bytes = s.as_bytes()
+    var s_bytes = text.as_bytes()
     var literal_bytes = lit.as_bytes()
     if off < 0 or off + len(literal_bytes) > len(s_bytes):
         return False
@@ -1255,10 +1255,10 @@ def _file_is_test(path: String, globs: List[String]) -> Bool:
     return False
 
 
-def _test_ident_at(s: String, off_in: Int) -> String:
+def _test_ident_at(text: String, off_in: Int) -> String:
     """Read the Python identifier at/after ``off_in`` (skipping leading
     spaces). Empty string if there's no identifier there."""
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     var length = len(bytes)
     var off = off_in
     while off < length and Int(bytes[off]) == 0x20:

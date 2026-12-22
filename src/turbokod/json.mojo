@@ -210,10 +210,10 @@ def json_int(n: Int) -> JsonValue:
     return value^
 
 
-def json_str(var s: String) -> JsonValue:
+def json_str(var text: String) -> JsonValue:
     var value = JsonValue()
     value.kind = JSON_STRING
-    value.str_v = s^
+    value.str_v = text^
     return value^
 
 
@@ -445,12 +445,12 @@ def _encode(value: JsonValue, mut buffer: List[UInt8]):
     _append_bytes(buffer, "null")
 
 
-def _encode_string(s: StringSpan, mut buffer: List[UInt8]):
-    """Append ``s`` as a quoted JSON string. Runs that need no escaping
+def _encode_string(text: StringSpan, mut buffer: List[UInt8]):
+    """Append ``text`` as a quoted JSON string. Runs that need no escaping
     (nearly all of a source file) are copied with one ``extend`` each
     rather than byte by byte."""
     buffer.append(UInt8(0x22))  # '"'
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     var length = len(bytes)
     var run = 0
     for offset in range(length):
@@ -485,8 +485,8 @@ def _encode_string(s: StringSpan, mut buffer: List[UInt8]):
     buffer.append(UInt8(0x22))
 
 
-def _append_bytes(mut buffer: List[UInt8], s: StringSpan):
-    buffer.extend(s.as_bytes())
+def _append_bytes(mut buffer: List[UInt8], text: StringSpan):
+    buffer.extend(text.as_bytes())
 
 
 # --- parser ----------------------------------------------------------------
@@ -497,14 +497,14 @@ def _append_bytes(mut buffer: List[UInt8], s: StringSpan):
 # rules in some versions).
 
 
-def parse_json(s: String) raises -> JsonValue:
+def parse_json(text: String) raises -> JsonValue:
     """Parse a complete JSON document. Trailing whitespace is allowed; any
     other trailing content raises (matches RFC 8259 strict)."""
-    var length = len(s.as_bytes())
-    var pos = _skip_ws(s, 0)
-    var parsed = _parse_value(s, pos)
-    if _skip_ws(s, pos) != length:
-        raise _json_error("trailing data after JSON document", s, pos)
+    var length = len(text.as_bytes())
+    var pos = _skip_ws(text, 0)
+    var parsed = _parse_value(text, pos)
+    if _skip_ws(text, pos) != length:
+        raise _json_error("trailing data after JSON document", text, pos)
     return parsed^
 
 

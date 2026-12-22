@@ -40,8 +40,8 @@ from support import _ensure_dir, _rm_rf, _temp_path, setup_test_env
 # wrong.
 
 
-def _ref_fold(s: String) -> String:
-    var bytes = s.as_bytes()
+def _ref_fold(text: String) -> String:
+    var bytes = text.as_bytes()
     var out = List[UInt8]()
     for ref byte in bytes:
         var c = Int(byte)

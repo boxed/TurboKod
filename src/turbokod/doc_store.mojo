@@ -594,11 +594,11 @@ def html_to_text(html: String) -> String:
     return String(StringSpan(unsafe_from_utf8=Span(out)))
 
 
-def _extend(mut out: List[UInt8], s: String):
-    """Append every byte of ``s`` to ``out``. The bulk-append helper for
+def _extend(mut out: List[UInt8], text: String):
+    """Append every byte of ``text`` to ``out``. The bulk-append helper for
     the ``html_to_text`` buffer; ``String + String`` would re-allocate
     and copy on every step, regressing to O(N²) on multi-MB inputs."""
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     for ref byte in bytes:
         out.append(byte)
 
@@ -1011,12 +1011,12 @@ def _emit_table_separator(mut out: List[UInt8], widths: List[Int]):
     out.append(0x0A)
 
 
-def _flatten_cell(s: String) -> String:
+def _flatten_cell(text: String) -> String:
     """Collapse whitespace runs (including ``\\n``) to a single space,
     strip leading/trailing whitespace, and escape ``|`` as ``\\|``.
     Markdown tables can't contain newlines, and a bare ``|`` inside a
     cell would split it in two."""
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     var length = len(bytes)
     var out = List[UInt8]()
     var previous_space = True    # treat the start as "after a space" so leading WS is dropped

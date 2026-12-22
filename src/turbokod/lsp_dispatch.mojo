@@ -6074,12 +6074,12 @@ def _start_pos_of(rng: JsonValue) -> Tuple[Int, Int]:
 # --- URI <-> path ----------------------------------------------------------
 
 
-def _first_nonempty_line(s: String) -> String:
-    """Return the first line of ``s`` that has at least one non-whitespace
+def _first_nonempty_line(text: String) -> String:
+    """Return the first line of ``text`` that has at least one non-whitespace
     byte. Lets the FAILED state row in the LSP info window show a punchy
     one-liner from a multi-line stderr blob (the full thing is rendered
     in a dedicated block below)."""
-    var s_bytes = s.as_bytes()
+    var s_bytes = text.as_bytes()
     var start = 0
     for offset in range(len(s_bytes)):
         if s_bytes[offset] == 0x0A:

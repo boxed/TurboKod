@@ -371,9 +371,9 @@ struct Vt(ImplicitlyCopyable, Movable):
             self._h, data.unsafe_ptr(), len(data)
         )
 
-    def feed_string(mut self, s: String):
+    def feed_string(mut self, text: String):
         """Convenience for tests / callers with String-shaped data."""
-        self.feed(s.as_bytes())
+        self.feed(text.as_bytes())
 
     def resize(mut self, cols: Int, rows: Int):
         """Resize to ``cols`` x ``rows``. Ghostty reflows soft-wrapped lines

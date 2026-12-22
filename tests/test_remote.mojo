@@ -81,9 +81,9 @@ def _result(desks: List[Int], req: String) raises -> JsonValue:
     return a.object_get(String("result")).value().copy()
 
 
-def _q(s: String) -> String:
-    """``s`` as a JSON string literal (the paths here need no escaping)."""
-    return String("\"") + s + String("\"")
+def _q(text: String) -> String:
+    """``text`` as a JSON string literal (the paths here need no escaping)."""
+    return String("\"") + text + String("\"")
 
 
 def test_hello_names_the_protocol_and_echoes_the_id() raises:

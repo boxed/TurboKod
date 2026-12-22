@@ -562,6 +562,6 @@ struct TestPane(Copyable, Movable):
 
     # --- output ---------------------------------------------------------
 
-    def _emit(mut self, s: String):
+    def _emit(mut self, text: String):
         """Feed a host-generated banner to the emulator."""
-        self.vt.feed_string(s)
+        self.vt.feed_string(text)

@@ -76,8 +76,8 @@ comptime _ONIGENC_CASE_FOLD_MULTI_CHAR: UInt32 = 1 << 30
 comptime _ONIGENC_MBC_CASE_FOLD_MAXLEN: Int = 18
 
 
-def unicode_case_fold(s: String) raises -> String:
-    """Full Unicode case fold of ``s`` (``Å`` -> ``å``, ``ß`` -> ``ss``),
+def unicode_case_fold(text: String) raises -> String:
+    """Full Unicode case fold of ``text`` (``Å`` -> ``å``, ``ß`` -> ``ss``),
     using libonig's own tables — the ones its ``(?i)`` matching folds with,
     so we don't carry a second copy of the Unicode data.
 
@@ -86,7 +86,7 @@ def unicode_case_fold(s: String) raises -> String:
     directly because ``external_call`` can't call through a struct's
     function pointer. Each call folds one codepoint and advances the
     cursor it's handed."""
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     var length = len(bytes)
     var enc = _resolve_enc()
     var cursor = List[Int]()

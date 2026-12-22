@@ -52,8 +52,8 @@ def _key_event(key: UInt32) -> Event:
     return Event.key_event(key, MOD_NONE)
 
 
-def _feed(mut r: TestReport, s: String):
-    r.feed(s.as_bytes())
+def _feed(mut r: TestReport, text: String):
+    r.feed(text.as_bytes())
 
 
 def _row(canvas: Canvas, y: Int) -> String:

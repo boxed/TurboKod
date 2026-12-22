@@ -27,10 +27,10 @@ def _paint(mut form: GridForm, root: UINode) -> Canvas:
 
 
 def _row_text(canvas: Canvas, y: Int) -> String:
-    var s = String("")
+    var text = String("")
     for x in range(canvas.width):
-        s += canvas.get(x, y).glyph
-    return s^
+        text += canvas.get(x, y).glyph
+    return text^
 
 
 def _find(canvas: Canvas, needle: String) -> Tuple[Int, Int]:

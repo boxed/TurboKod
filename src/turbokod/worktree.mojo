@@ -89,8 +89,8 @@ def parse_worktree_list(text: String) -> List[Worktree]:
     return out^
 
 
-def _after(s: String, n: Int) -> String:
-    return String(StringSpan(unsafe_from_utf8=s.as_bytes()[n:]))
+def _after(text: String, n: Int) -> String:
+    return String(StringSpan(unsafe_from_utf8=text.as_bytes()[n:]))
 
 
 def list_worktrees(root: String) -> List[Worktree]:

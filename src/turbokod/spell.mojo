@@ -854,7 +854,7 @@ def spell_key(word: String) -> String:
     return _normalize(word)
 
 
-def _normalize(s: String) -> String:
+def _normalize(text: String) -> String:
     """Bucket-lookup key: lowercase + Latin-1 case fold + NFD→NFC compose.
 
     Three things happen here, all driven by examples that bit us in
@@ -876,13 +876,13 @@ def _normalize(s: String) -> String:
 
     Used both at load time (when populating the sets) and at lookup
     time, so producer and consumer agree on the canonical form."""
-    var n_bytes = len(s.as_bytes())
+    var n_bytes = len(text.as_bytes())
     if n_bytes == 0:
         return String("")
     var out = List[UInt8]()
     var offset = 0
     while offset < n_bytes:
-        var step = codepoint_at(s, offset)
+        var step = codepoint_at(text, offset)
         var cp = step[0]
         var sz = step[1]
         var lower_cp = _lower_codepoint(cp)
@@ -892,7 +892,7 @@ def _normalize(s: String) -> String:
         # codepoint isn't a known mark or doesn't combine.
         var next_i = offset + sz
         if next_i < n_bytes:
-            var next_step = codepoint_at(s, next_i)
+            var next_step = codepoint_at(text, next_i)
             var combined = _compose_diacritic(lower_cp, next_step[0])
             if combined > 0:
                 append_utf8(out, combined)

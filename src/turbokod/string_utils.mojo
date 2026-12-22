@@ -23,10 +23,10 @@ from std.ffi import external_call
 comptime TAB_WIDTH: Int = 4
 
 
-def byte_slice(s: String, start: Int, end: Int) -> String:
+def byte_slice(text: String, start: Int, end: Int) -> String:
     """Byte-range substring (no UTF-8 decoding). Tolerates out-of-range
     bounds, returning ``""`` when the range is empty or inverted."""
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     var s_start = start
     var s_end = end
     if s_start < 0:
@@ -38,7 +38,7 @@ def byte_slice(s: String, start: Int, end: Int) -> String:
     return String(StringSpan(unsafe_from_utf8=bytes[s_start:s_end]))
 
 
-def append_in_place(mut s: String, t: String):
+def append_in_place(mut text: String, t: String):
     """``s += t`` for a string that lives on and is appended to again and
     again (a log, a streamed line), safe when something holds a copy of it.
 
@@ -51,52 +51,52 @@ def append_in_place(mut s: String, t: String):
     than twice its length in capacity, so more than that means the append
     went through the shared path, and the bytes are copied out at their
     own size."""
-    s += t
-    var n = s.byte_length()
-    if s.capacity_bytes() > 2 * n + 64:
-        # Built before the assignment: the span borrows ``s``.
-        var exact = byte_slice(s, 0, n)
-        s = exact^
+    text += t
+    var n = text.byte_length()
+    if text.capacity_bytes() > 2 * n + 64:
+        # Built before the assignment: the span borrows ``text``.
+        var exact = byte_slice(text, 0, n)
+        text = exact^
 
 
-def utf8_prefix(s: String, max_bytes: Int) -> String:
-    """The longest prefix of ``s`` of at most ``max_bytes`` bytes that ends
+def utf8_prefix(text: String, max_bytes: Int) -> String:
+    """The longest prefix of ``text`` of at most ``max_bytes`` bytes that ends
     on a codepoint boundary — a byte cap that can't split a character."""
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     if len(bytes) <= max_bytes:
-        return s
+        return text
     var end = max(0, max_bytes)
     while end > 0 and (bytes[end] & 0xC0) == 0x80:
         end -= 1
-    return byte_slice(s, 0, end)
+    return byte_slice(text, 0, end)
 
 
-def utf8_floor(s: String, col: Int) -> Int:
+def utf8_floor(text: String, col: Int) -> Int:
     """``col`` moved back to the start of the codepoint it falls inside
     (clamped to ``[0, len(s)]``), so a slice there can't split one."""
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     var c = min(max(col, 0), len(bytes))
     while c > 0 and c < len(bytes) and (bytes[c] & 0xC0) == 0x80:
         c -= 1
     return c
 
 
-def utf8_suffix(s: String, max_bytes: Int) -> String:
-    """The longest suffix of ``s`` of at most ``max_bytes`` bytes that
+def utf8_suffix(text: String, max_bytes: Int) -> String:
+    """The longest suffix of ``text`` of at most ``max_bytes`` bytes that
     starts on a codepoint boundary."""
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     var length = len(bytes)
     if length <= max_bytes:
-        return s
+        return text
     var start = length - max(0, max_bytes)
     while start < length and (bytes[start] & 0xC0) == 0x80:
         start += 1
-    return byte_slice(s, start, length)
+    return byte_slice(text, start, length)
 
 
-def starts_with(s: String, prefix: String) -> Bool:
-    """``True`` iff ``s`` begins with ``prefix`` byte-for-byte."""
-    var s_bytes = s.as_bytes()
+def starts_with(text: String, prefix: String) -> Bool:
+    """``True`` iff ``text`` begins with ``prefix`` byte-for-byte."""
+    var s_bytes = text.as_bytes()
     var prefix_bytes = prefix.as_bytes()
     if len(prefix_bytes) > len(s_bytes):
         return False
@@ -170,20 +170,20 @@ def string_list(*items: String) -> List[String]:
     return out^
 
 
-def strip_trailing_newlines(s: String) -> String:
-    """``s`` without any trailing ``\\r`` / ``\\n`` — for turning a line of
+def strip_trailing_newlines(text: String) -> String:
+    """``text`` without any trailing ``\\r`` / ``\\n`` — for turning a line of
     captured output into one log / status line."""
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     var end = len(bytes)
     while end > 0 and (bytes[end - 1] == 0x0A or bytes[end - 1] == 0x0D):
         end -= 1
-    return s if end == len(bytes) else byte_slice(s, 0, end)
+    return text if end == len(bytes) else byte_slice(text, 0, end)
 
 
-def split_whitespace(s: String) -> List[String]:
+def split_whitespace(text: String) -> List[String]:
     """Split on runs of ASCII whitespace (space, tab, CR, LF), dropping
     empty pieces — ``"  a b\t c "`` → ``["a", "b", "c"]``."""
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     var out = List[String]()
     var start = -1
     for offset in range(len(bytes) + 1):
@@ -191,7 +191,7 @@ def split_whitespace(s: String) -> List[String]:
             or bytes[offset] == 0x0A or bytes[offset] == 0x0D
         if ws:
             if start >= 0:
-                out.append(byte_slice(s, start, offset))
+                out.append(byte_slice(text, start, offset))
                 start = -1
         elif start < 0:
             start = offset
@@ -274,14 +274,14 @@ def join_args(argv: List[String]) -> String:
     return out^
 
 
-def _shell_quote(s: String) -> String:
-    """Return ``s`` unchanged when it contains no shell-significant
+def _shell_quote(text: String) -> String:
+    """Return ``text`` unchanged when it contains no shell-significant
     bytes; otherwise wrap it in double quotes with embedded ``"`` and
     ``\\`` escaped. Single quotes are passed through inside ``"…"``
     so they don't need their own handling. Empty input is rendered as
     ``""`` so it survives a re-split as a real (empty) token rather
     than getting dropped."""
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     if len(bytes) == 0:
         return String("\"\"")
     var needs_quote = False
@@ -291,7 +291,7 @@ def _shell_quote(s: String) -> String:
             needs_quote = True
             break
     if not needs_quote:
-        return s
+        return text
     var buffer = List[UInt8]()
     buffer.append(0x22)  # opening "
     for ref c in bytes:
@@ -338,11 +338,11 @@ def shell_move_into_place(dest: String) -> String:
         + String(" ") + shell_single_quote(dest)
 
 
-def shell_single_quote(s: String) -> String:
-    """Wrap ``s`` in single quotes for ``/bin/sh``, turning each embedded
+def shell_single_quote(text: String) -> String:
+    """Wrap ``text`` in single quotes for ``/bin/sh``, turning each embedded
     ``'`` into the standard ``'\\''`` close/escape/reopen sequence. Works on
     raw bytes so multibyte UTF-8 passes through intact."""
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     var out = List[UInt8]()
     out.append(0x27)
     for ref byte in bytes:
@@ -448,8 +448,8 @@ def char_width(cp: Int) -> Int:
     return 2 if w == 2 else 1
 
 
-def display_columns(s: String) -> Int:
-    """Count terminal cells ``s`` occupies when painted by
+def display_columns(text: String) -> Int:
+    """Count terminal cells ``text`` occupies when painted by
     ``Canvas.put_text`` — wide glyphs (emoji, CJK) count 2, everything
     else 1 (see ``char_width``), a tab included. ``put_text`` expands a
     tab to the next ``TAB_WIDTH`` stop, so measure text that can hold one
@@ -465,7 +465,7 @@ def display_columns(s: String) -> Int:
 
     ASCII text — nearly every label and line — is one cell a byte and
     is recognized 32 bytes at a time (``_one_cell_run``)."""
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     var length = len(bytes)
     var offset = 0
     var cols = 0
@@ -475,58 +475,58 @@ def display_columns(s: String) -> Int:
         offset = run
         if offset >= length:
             break
-        var info = codepoint_at(s, offset)
+        var info = codepoint_at(text, offset)
         cols += char_width(info[0])
         offset += info[1]
     return cols
 
 
-def truncate_to_columns(s: String, max_cols: Int) -> String:
-    """Longest codepoint-aligned *prefix* of ``s`` that fits in ``max_cols``
+def truncate_to_columns(text: String, max_cols: Int) -> String:
+    """Longest codepoint-aligned *prefix* of ``text`` that fits in ``max_cols``
     display columns (``char_width``).
 
     Use this instead of slicing ``as_bytes()`` at a column offset: byte
     slicing over-counts multi-byte glyphs (so a label that would fit gets
     truncated early) and can cut mid-codepoint, producing invalid UTF-8 when
     the fragment is handed to ``StringSpan(unsafe_from_utf8=...)``. Returns
-    ``""`` for ``max_cols <= 0`` and ``s`` unchanged when it already fits."""
+    ``""`` for ``max_cols <= 0`` and ``text`` unchanged when it already fits."""
     if max_cols <= 0:
         return String("")
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     var length = len(bytes)
     var cols = 0
     var offset = 0
     while offset < length:
-        var info = codepoint_at(s, offset)
+        var info = codepoint_at(text, offset)
         var width = char_width(info[0])
         if cols + width > max_cols:
             break
         cols += width
         offset += info[1]
     if offset >= length:
-        return s
+        return text
     return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr(), length=offset)))
 
 
-def tail_to_columns(s: String, max_cols: Int) -> String:
-    """Longest codepoint-aligned *suffix* of ``s`` that fits in ``max_cols``
+def tail_to_columns(text: String, max_cols: Int) -> String:
+    """Longest codepoint-aligned *suffix* of ``text`` that fits in ``max_cols``
     display columns.
 
     The right-aligned-truncation counterpart of ``truncate_to_columns``: use
     for paths and branch names shown with the tail visible, instead of a raw
     ``start = len(bytes) - max_cols`` byte offset (which over-counts wide
     glyphs and can slice mid-codepoint). Returns ``""`` for ``max_cols <= 0``
-    and ``s`` unchanged when it already fits."""
+    and ``text`` unchanged when it already fits."""
     if max_cols <= 0:
         return String("")
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     var length = len(bytes)
-    var total = display_columns(s)
+    var total = display_columns(text)
     if total <= max_cols:
-        return s
+        return text
     var offset = 0
     while offset < length and total > max_cols:
-        var info = codepoint_at(s, offset)
+        var info = codepoint_at(text, offset)
         total -= char_width(info[0])
         offset += info[1]
     return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(offset), length=length - offset)))
@@ -580,19 +580,19 @@ def parse_uint_range(b: Span[UInt8, _], start: Int, end: Int) -> Int:
     return n
 
 
-def parse_int_all(s: String) -> Int:
-    """Parse ``s`` as a non-negative decimal; return ``-1`` if any byte
+def parse_int_all(text: String) -> Int:
+    """Parse ``text`` as a non-negative decimal; return ``-1`` if any byte
     isn't a digit or the string is empty."""
-    return parse_uint_range(s.as_bytes(), 0, len(s.as_bytes()))
+    return parse_uint_range(text.as_bytes(), 0, len(text.as_bytes()))
 
 
-def codepoint_at(s: String, col: Int) -> Tuple[Int, Int]:
-    """Decode one UTF-8 codepoint at byte ``col`` in ``s``.
+def codepoint_at(text: String, col: Int) -> Tuple[Int, Int]:
+    """Decode one UTF-8 codepoint at byte ``col`` in ``text``.
 
     Returns ``(codepoint, byte_size)``. Past-EOL or truncated UTF-8
     returns ``(0, 1)`` so callers can advance one byte and try again
     rather than looping forever on malformed input."""
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     var length = len(bytes)
     if col < 0 or col >= length:
         return (0, 1)
@@ -686,7 +686,7 @@ def is_space_codepoint(cp: Int) -> Bool:
     return cp == 0x20 or cp == 0x09
 
 
-def word_char_step(s: String, col: Int) -> Tuple[Bool, Int]:
+def word_char_step(text: String, col: Int) -> Tuple[Bool, Int]:
     """``(is_word_char, byte_advance)`` for the codepoint at byte ``col``.
 
     advance is the UTF-8 byte length of the codepoint, so callers walk
@@ -702,7 +702,7 @@ def word_char_step(s: String, col: Int) -> Tuple[Bool, Int]:
 
     Past-EOL or invalid UTF-8 returns ``(False, 1)`` so a broken
     sequence advances one byte and the loop terminates."""
-    var info = codepoint_at(s, col)
+    var info = codepoint_at(text, col)
     return (is_word_codepoint(info[0]), info[1])
 
 
@@ -796,7 +796,7 @@ def previous_token_start(line: String, col: Int) -> Int:
     return c
 
 
-def previous_codepoint_start(s: String, col: Int) -> Int:
+def previous_codepoint_start(text: String, col: Int) -> Int:
     """Byte offset of the codepoint that ends at ``col``. Use to walk
     a byte array backwards one codepoint at a time. ``col == 0`` returns
     ``0``.
@@ -809,7 +809,7 @@ def previous_codepoint_start(s: String, col: Int) -> Int:
     instead of indexing out of bounds, which aborts the process."""
     if col <= 0:
         return 0
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     var length = len(bytes)
     if length == 0:
         return 0
@@ -1018,11 +1018,11 @@ def utf8_codepoint_size(b: Int) -> Int:
     return 1
 
 
-def utf8_step_forward(s: String, col: Int) -> Int:
+def utf8_step_forward(text: String, col: Int) -> Int:
     """Byte offset of the codepoint boundary one step forward from ``col``,
     clamped to ``len(s)``. Single source for the editor and text-field
     forward-by-one-codepoint cursor steps."""
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     var length = len(bytes)
     if col >= length:
         return length
@@ -1066,12 +1066,12 @@ def trailing_ws_start(line: String, end: Int) -> Int:
     return p
 
 
-def parse_int_prefix(s: String, start: Int, stop: Int) -> Int:
-    """Parse digits in ``s[start:stop]`` until the first non-digit (or
+def parse_int_prefix(text: String, start: Int, stop: Int) -> Int:
+    """Parse digits in ``text[start:stop]`` until the first non-digit (or
     ``stop``). Returns ``-1`` when ``start`` is already past a non-digit
     so callers can distinguish "no number" from "number that happens to
     be 0"."""
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     var offset = start
     var n = 0
     var saw = False
@@ -1087,8 +1087,8 @@ def parse_int_prefix(s: String, start: Int, stop: Int) -> Int:
     return n
 
 
-def percent_encode_uri_path(s: String) -> String:
-    """Percent-encode ``s`` for use as a URI path, keeping the RFC 3986
+def percent_encode_uri_path(text: String) -> String:
+    """Percent-encode ``text`` for use as a URI path, keeping the RFC 3986
     unreserved set (``A-Z a-z 0-9 - _ . ~``) and ``/`` literal.
 
     ``/`` stays unescaped because every caller is encoding something that
@@ -1098,7 +1098,7 @@ def percent_encode_uri_path(s: String) -> String:
     byte — becomes ``%XX`` with uppercase hex, which is what spec-compliant
     servers and language servers expect.
     """
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     var out = List[UInt8]()
     for ref byte in bytes:
         var c = Int(byte)
@@ -1174,11 +1174,11 @@ def hex_digit_byte(n: Int) -> Int:
     return 0x30 + n if n < 10 else 0x61 + (n - 10)
 
 
-def fnv32(s: String) -> UInt32:
-    """32-bit FNV-1a of ``s``'s bytes — for bucketing a short key (a
+def fnv32(text: String) -> UInt32:
+    """32-bit FNV-1a of ``text``'s bytes — for bucketing a short key (a
     word, an author's name)."""
     var h = UInt32(2166136261)
-    for byte in s.as_bytes():
+    for byte in text.as_bytes():
         h = (h ^ UInt32(byte)) * UInt32(16777619)
     return h
 
@@ -1195,11 +1195,11 @@ def fnv_int(h: UInt64, v: Int) -> UInt64:
     return (h ^ UInt64(v)) * UInt64(0x100000001B3)
 
 
-def fnv_str(h: UInt64, s: String) -> UInt64:
-    """``h`` with ``s``'s bytes, then its length, mixed in (the length
+def fnv_str(h: UInt64, text: String) -> UInt64:
+    """``h`` with ``text``'s bytes, then its length, mixed in (the length
     keeps ``"ab", "c"`` apart from ``"a", "bc"``)."""
     var out = h
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     for ref byte in bytes:
         out = (out ^ UInt64(byte)) * UInt64(0x100000001B3)
     return fnv_int(out, len(bytes))

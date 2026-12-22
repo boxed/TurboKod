@@ -380,8 +380,8 @@ def _launch_args_debugpy(
 
 
 
-def _starts_with_dash(s: String) -> Bool:
-    var bytes = s.as_bytes()
+def _starts_with_dash(text: String) -> Bool:
+    var bytes = text.as_bytes()
     return len(bytes) > 0 and bytes[0] == 0x2D
 
 

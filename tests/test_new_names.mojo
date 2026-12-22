@@ -27,12 +27,12 @@ def _names(path: String, before: String, after: String) -> List[NewName]:
 
 def _summary(names: List[NewName]) -> String:
     """``kind name`` per new name, comma-separated."""
-    var s = String("")
+    var text = String("")
     for name_index in range(len(names)):
         if name_index > 0:
-            s += ", "
-        s += names[name_index].what + " " + names[name_index].name
-    return s^
+            text += ", "
+        text += names[name_index].what + " " + names[name_index].name
+    return text^
 
 
 def test_python_function_params_and_locals() raises:

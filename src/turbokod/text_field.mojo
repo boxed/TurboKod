@@ -339,8 +339,8 @@ struct TextField(Copyable, Movable):
 
     # --- mutation ------------------------------------------------------
 
-    def insert(mut self, s: String) -> Bool:
-        """Insert ``s`` at the cursor (replacing the selection if any).
+    def insert(mut self, text: String) -> Bool:
+        """Insert ``text`` at the cursor (replacing the selection if any).
         Returns True if anything actually changed (text grew or a
         selection was deleted).
 
@@ -350,15 +350,15 @@ struct TextField(Copyable, Movable):
         snapshotting to coalesce consecutive keystrokes.
         """
         var had_selection = self.has_selection()
-        var will_change = had_selection or len(s.as_bytes()) > 0
+        var will_change = had_selection or len(text.as_bytes()) > 0
         if will_change:
             self._push_undo()
         if had_selection:
             _ = self.delete_selection()
-        if len(s.as_bytes()) == 0:
+        if len(text.as_bytes()) == 0:
             return had_selection
-        self.text = _splice(self.text, self.cursor, self.cursor, s)
-        self.cursor = self.cursor + len(s.as_bytes())
+        self.text = _splice(self.text, self.cursor, self.cursor, text)
+        self.cursor = self.cursor + len(text.as_bytes())
         self.anchor = self.cursor
         return True
 

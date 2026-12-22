@@ -164,11 +164,11 @@ def fold_ascii_into(b: Span[UInt8, _], mut out: List[UInt8]) -> Bool:
     return (acc & 0x80) == 0
 
 
-def fold_ascii(s: String) -> String:
-    """``s`` with every ASCII ``A``-``Z`` lowered; everything else — the
+def fold_ascii(text: String) -> String:
+    """``text`` with every ASCII ``A``-``Z`` lowered; everything else — the
     whole non-ASCII range included — passed through byte for byte."""
-    var buffer = List[UInt8](capacity=len(s.as_bytes()) + 1)
-    _ = fold_ascii_into(s.as_bytes(), buffer)
+    var buffer = List[UInt8](capacity=len(text.as_bytes()) + 1)
+    _ = fold_ascii_into(text.as_bytes(), buffer)
     return String(StringSpan(unsafe_from_utf8=buffer))
 
 

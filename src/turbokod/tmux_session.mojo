@@ -141,12 +141,12 @@ def new_tmux_session_name(
     return base + String("-") + String(n)
 
 
-def _name_part(s: String) -> String:
-    """``s`` safe in a tmux target: tmux forbids ``.`` and ``:`` in names
+def _name_part(text: String) -> String:
+    """``text`` safe in a tmux target: tmux forbids ``.`` and ``:`` in names
     and a shell is happier without spaces, so anything outside
     ``[A-Za-z0-9_-]`` becomes ``-``."""
     var out = List[UInt8]()
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     for ref byte in bytes:
         var ok = (byte >= 0x30 and byte <= 0x39) or (byte >= 0x41 and byte <= 0x5A) \
             or (byte >= 0x61 and byte <= 0x7A) or byte == 0x5F or byte == 0x2D
@@ -546,9 +546,9 @@ def _escaped(option: String) -> String:
     )
 
 
-def _unescape(s: String) -> String:
+def _unescape(text: String) -> String:
     """Undo ``_escaped``."""
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     var length = len(bytes)
     var out = String()
     var start = 0
@@ -558,7 +558,7 @@ def _unescape(s: String) -> String:
         if bytes[offset] != 0x5C or (c != 0x6E and c != 0x74 and c != 0x5C):
             offset += 1
             continue
-        out += String(s[byte=start:offset])
+        out += String(text[byte=start:offset])
         if c == 0x6E:
             out += String("\n")
         elif c == 0x74:
@@ -568,8 +568,8 @@ def _unescape(s: String) -> String:
         offset += 2
         start = offset
     if start == 0:
-        return s
-    out += String(s[byte=start:length])
+        return text
+    out += String(text[byte=start:length])
     return out^
 
 

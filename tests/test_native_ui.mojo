@@ -993,10 +993,10 @@ def test_native_pane_headers_take_over_the_header_row() raises:
 
 
 def _row_text(canvas: Canvas, y: Int) -> String:
-    var s = String("")
+    var text = String("")
     for x in range(canvas.width):
-        s += canvas.get(x, y).glyph
-    return s^
+        text += canvas.get(x, y).glyph
+    return text^
 
 
 def test_native_debug_inspect_hands_the_columns_to_the_host() raises:

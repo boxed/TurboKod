@@ -355,9 +355,9 @@ def get_window_size() -> Tuple[Int, Int]:
     return (80, 24)
 
 
-def append_string_bytes(mut buffer: List[UInt8], s: StringSpan):
-    """Copy the raw UTF-8 bytes of ``s`` onto the end of ``buffer``."""
-    buffer.extend(s.as_bytes())
+def append_string_bytes(mut buffer: List[UInt8], text: StringSpan):
+    """Copy the raw UTF-8 bytes of ``text`` onto the end of ``buffer``."""
+    buffer.extend(text.as_bytes())
 
 
 def write_buffer(fd: Int32, mut buffer: List[UInt8]):
@@ -422,10 +422,10 @@ def debug_log(msg: String):
 # --- Output -----------------------------------------------------------------
 
 
-def write_string(fd: Int32, s: String):
-    """Write ``s`` to ``fd`` via ``RawFileDescriptor.write_string``."""
+def write_string(fd: Int32, text: String):
+    """Write ``text`` to ``fd`` via ``RawFileDescriptor.write_string``."""
     var f = RawFileDescriptor(c_int(fd))
-    f.write_string(StringSpan(s))
+    f.write_string(StringSpan(text))
 
 
 # --- Path resolution --------------------------------------------------------

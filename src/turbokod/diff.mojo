@@ -316,12 +316,12 @@ def build_diff_rows(before: List[String], after: List[String]) -> List[DiffRow]:
     return out^
 
 
-def _codepoints_with_offsets(s: String) -> Tuple[List[String], List[Int]]:
-    """Split ``s`` into single-codepoint strings plus a parallel list of byte
+def _codepoints_with_offsets(text: String) -> Tuple[List[String], List[Int]]:
+    """Split ``text`` into single-codepoint strings plus a parallel list of byte
     offsets (length ``len(cps) + 1``; the last entry is the total byte count)."""
     var cps = List[String]()
     var offs = List[Int]()
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     var length = len(bytes)
     var offset = 0
     while offset < length:
@@ -373,14 +373,14 @@ def _push_merged(mut out: List[Tuple[Int, Int]], lo: Int, hi: Int):
         out.append((lo, hi))
 
 
-def _lstrip_ws(s: String) -> String:
-    """``s`` with leading spaces / tabs removed. Used by ``_line_similarity``
+def _lstrip_ws(text: String) -> String:
+    """``text`` with leading spaces / tabs removed. Used by ``_line_similarity``
     so two lines aren't judged alike merely for sharing an indentation level —
     a deep indent would otherwise floor every same-depth pair's score near 0.5
     (8 shared spaces over a ~16-char line), which is enough to mis-pair
     unrelated lines in a restructured block."""
-    var bytes = s.as_bytes()
-    return String(StringSpan(unsafe_from_utf8=bytes[leading_indent_bytes(s):len(bytes)]))
+    var bytes = text.as_bytes()
+    return String(StringSpan(unsafe_from_utf8=bytes[leading_indent_bytes(text):len(bytes)]))
 
 
 def _line_similarity(a: String, b: String) -> Float64:

@@ -603,9 +603,9 @@ def test_editor_sort_lines() raises:
     assert_equal(ed2.buffer.line(1), String("c"))
 
 
-def _words(s: String) -> List[String]:
+def _words(text: String) -> List[String]:
     var out = List[String]()
-    for w in s.split(" "):
+    for w in text.split(" "):
         out.append(String(w))
     return out^
 

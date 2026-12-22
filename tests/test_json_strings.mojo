@@ -21,11 +21,11 @@ def test_control_characters_are_escaped() raises:
 
 
 def test_every_ascii_character_round_trips() raises:
-    var s = String("")
+    var text = String("")
     for c in range(1, 128):
-        s += chr(c)
-    s += "é — 😀 漢字"
-    assert_equal(_parse_str(encode_json(json_str(s))), s)
+        text += chr(c)
+    text += "é — 😀 漢字"
+    assert_equal(_parse_str(encode_json(json_str(text))), text)
 
 
 def test_escapes_are_decoded() raises:

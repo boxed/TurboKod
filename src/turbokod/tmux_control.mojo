@@ -427,14 +427,14 @@ def quote_bytes(data: Span[UInt8, _]) -> String:
 def _rows(lines: List[String]) -> String:
     """Captured rows as output: each from the default attributes, joined by
     CR LF (no newline after the last, so a full screen doesn't scroll)."""
-    var s = String("")
+    var text = String("")
     for line_index in range(len(lines)):
         if line_index > 0:
-            s += String("\r\n")
-        s += String("\x1b[0m")
-        s += lines[line_index]
-    s += String("\x1b[0m")
-    return s^
+            text += String("\r\n")
+        text += String("\x1b[0m")
+        text += lines[line_index]
+    text += String("\x1b[0m")
+    return text^
 
 
 def _after_space(line: String) -> String:

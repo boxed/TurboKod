@@ -1265,12 +1265,12 @@ struct LineHistoryEntry(ImplicitlyCopyable, Movable):
     var is_pushed: Bool
 
 
-def _split_on_byte(s: String, sep: UInt8) -> List[String]:
-    """Split ``s`` into fields on every occurrence of byte ``sep``. The
+def _split_on_byte(text: String, sep: UInt8) -> List[String]:
+    """Split ``text`` into fields on every occurrence of byte ``sep``. The
     result has one more element than there are separators (an empty
-    leading/trailing field when ``s`` begins/ends with ``sep``)."""
+    leading/trailing field when ``text`` begins/ends with ``sep``)."""
     var out = List[String]()
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     var start = 0
     for offset in range(len(bytes)):
         if bytes[offset] == sep:
@@ -1409,11 +1409,11 @@ def main_line_branch(project_root: String) -> String:
     return String("master") if found_master else String("")
 
 
-def _trim_one_line(s: String) -> String:
-    """Collapse ``s`` to its first non-empty line, stripped of surrounding
-    whitespace; empty when ``s`` is all blank. Used to render git's
+def _trim_one_line(text: String) -> String:
+    """Collapse ``text`` to its first non-empty line, stripped of surrounding
+    whitespace; empty when ``text`` is all blank. Used to render git's
     stdout/stderr inside a single overlay row."""
-    for line in split_lines_no_trailing(s):
+    for line in split_lines_no_trailing(text):
         var t = String(line.strip())
         if len(t.as_bytes()) > 0:
             return t^

@@ -33,14 +33,14 @@ from .string_utils import byte_slice, parse_int_all, starts_with
 # --- helpers ---------------------------------------------------------------
 
 
-def _ends_with_byte(s: String, b: UInt8) -> Bool:
-    var bytes = s.as_bytes()
+def _ends_with_byte(text: String, b: UInt8) -> Bool:
+    var bytes = text.as_bytes()
     return len(bytes) > 0 and bytes[len(bytes) - 1] == b
 
 
-def _parse_bool(s: String) -> Int:
+def _parse_bool(text: String) -> Int:
     """Returns 1 for ``true``, 0 for ``false``, ``-1`` for anything else."""
-    var lower = fold_ascii(s)
+    var lower = fold_ascii(text)
     if lower == String("true"):
         return 1
     if lower == String("false"):

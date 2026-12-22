@@ -81,13 +81,13 @@ def _folded_keys(rows: List[String]) -> List[String]:
     return keys^
 
 
-def _fold(s: String) -> String:
-    if is_ascii(s.as_bytes()):
-        return fold_ascii(s)
+def _fold(text: String) -> String:
+    if is_ascii(text.as_bytes()):
+        return fold_ascii(text)
     try:
-        return unicode_case_fold(s)
+        return unicode_case_fold(text)
     except:
-        return fold_ascii(s)
+        return fold_ascii(text)
 
 
 def _less(a: String, b: String) -> Bool:

@@ -58,9 +58,9 @@ from turbokod.string_utils import string_list
 from support import _temp_path, setup_test_env
 
 
-def _bytes_of(s: String) -> List[UInt8]:
+def _bytes_of(text: String) -> List[UInt8]:
     var out = List[UInt8]()
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     for ref byte in bytes:
         out.append(byte)
     return out^

@@ -432,9 +432,9 @@ def detect_project_language(project_root: String) -> String:
     return String("")
 
 
-def _split_lines(s: String) -> List[String]:
+def _split_lines(text: String) -> List[String]:
     """Split on ``\\n`` (trailing ``\\r`` trimmed); no trailing empty."""
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     var length = len(bytes)
     var out = List[String]()
     var start = 0
@@ -513,10 +513,10 @@ def _ini_python_files(text: String, section: String) -> List[String]:
     return out^
 
 
-def _toml_quoted_tokens(s: String) -> List[String]:
-    """Extract the contents of every ``'...'`` / ``"..."`` in ``s`` — the
+def _toml_quoted_tokens(text: String) -> List[String]:
+    """Extract the contents of every ``'...'`` / ``"..."`` in ``text`` — the
     glob entries of a TOML ``python_files = ["test_*.py", ...]`` array."""
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     var length = len(bytes)
     var out = List[String]()
     var offset = 0
@@ -534,11 +534,11 @@ def _toml_quoted_tokens(s: String) -> List[String]:
     return out^
 
 
-def _toml_array_closed(s: String) -> Bool:
-    """True if ``s`` contains a ``]`` that isn't inside a quoted string —
+def _toml_array_closed(text: String) -> Bool:
+    """True if ``text`` contains a ``]`` that isn't inside a quoted string —
     i.e. the TOML array opened on ``python_files =`` closes here. Quote-aware
     so a glob like ``'test_[ab].py'`` doesn't read as a premature close."""
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     var length = len(bytes)
     var offset = 0
     while offset < length:

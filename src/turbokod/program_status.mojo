@@ -162,13 +162,13 @@ struct ProgramStatus(Copyable, Movable):
         )
 
 
-def disarm_text(s: String) -> String:
-    """``s`` without the invisible formatting characters a program could
+def disarm_text(text: String) -> String:
+    """``text`` without the invisible formatting characters a program could
     use to make its text read as something else outside the terminal:
     bidi embeddings / overrides / isolates (U+202A–202E, U+2066–2069), the
     zero-width and direction marks (U+200B–200F) and U+FEFF. Ghostty has
     already refused control characters."""
-    var bytes = s.as_bytes()
+    var bytes = text.as_bytes()
     var out = List[UInt8](capacity=len(bytes))
     var offset = 0
     var length = len(bytes)
@@ -192,5 +192,5 @@ def disarm_text(s: String) -> String:
         out.append(bytes[offset])
         offset += 1
     if not changed:
-        return s
+        return text
     return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=out.unsafe_ptr(), length=len(out))))
