@@ -228,17 +228,17 @@ def test_pty_output_pending_tracks_what_is_unread() raises:
     argv.append(String("/bin/sh"))
     argv.append(String("-c"))
     argv.append(String("echo hi; sleep 30"))
-    var p = PtyProcess.spawn(argv)
+    var process = PtyProcess.spawn(argv)
     var waited = 0
-    while not p.output_pending() and waited < 3000:
+    while not process.output_pending() and waited < 3000:
         sleep_ms(5)
         waited += 5
-    assert_true(p.output_pending())
+    assert_true(process.output_pending())
     var scratch = alloc_zero_buffer(4096)
-    assert_true(read_into(p.master_fd, scratch, 4096) > 0)
-    assert_true(not p.output_pending())
-    p.terminate()
-    assert_true(not p.output_pending())
+    assert_true(read_into(process.master_fd, scratch, 4096) > 0)
+    assert_true(not process.output_pending())
+    process.terminate()
+    assert_true(not process.output_pending())
 
     var gone = List[String]()
     gone.append(String("/bin/sh"))
@@ -274,12 +274,12 @@ def test_pty_terminate_reaps_the_child() raises:
         argv.append(String("/bin/sh"))
         argv.append(String("-c"))
         argv.append(String("sleep 30"))
-        var p = PtyProcess.spawn(argv)
-        assert_true(p.pid > 0)
-        pids.append(Int(p.pid))
-        p.terminate()
+        var process = PtyProcess.spawn(argv)
+        assert_true(process.pid > 0)
+        pids.append(Int(process.pid))
+        process.terminate()
         # The master fd must come back too.
-        assert_equal(Int(p.master_fd), -1)
+        assert_equal(Int(process.master_fd), -1)
     for ref pid in pids:
         var pair = waitpid_nohang(Int32(pid))
         assert_true(Int(pair[0]) != pid)
@@ -303,26 +303,26 @@ def test_pty_terminate_after_the_child_exited_on_its_own() raises:
     argv.append(String("/bin/sh"))
     argv.append(String("-c"))
     argv.append(String("echo bye"))
-    var p = PtyProcess.spawn(argv)
-    var pid = p.pid
+    var process = PtyProcess.spawn(argv)
+    var pid = process.pid
     assert_true(pid > 0)
-    var fd = Int(p.master_fd)
+    var fd = Int(process.master_fd)
     assert_true(fd >= 0)
     # Exactly what a pane's tick does: read until EOF, then latch ``alive``.
     var scratch = alloc_zero_buffer(4096)
     var spins = 0
-    while p.alive and spins < 5000:
+    while process.alive and spins < 5000:
         spins += 1
-        if not poll_readable(p.master_fd, Int32(20)):
+        if not poll_readable(process.master_fd, Int32(20)):
             continue
-        var n = read_into(p.master_fd, scratch, 4096)
+        var n = read_into(process.master_fd, scratch, 4096)
         if n <= 0:
-            p.alive = False
-    assert_equal(p.alive, False)
+            process.alive = False
+    assert_equal(process.alive, False)
     # The drain loop itself doesn't (and shouldn't) close anything.
-    assert_equal(Int(p.master_fd), fd)
-    p.terminate()
-    assert_equal(Int(p.master_fd), -1)
+    assert_equal(Int(process.master_fd), fd)
+    process.terminate()
+    assert_equal(Int(process.master_fd), -1)
     assert_true(Int(waitpid_nohang(pid)[0]) != Int(pid))
 
 

@@ -756,14 +756,14 @@ struct LspProcess(Copyable, Movable):
         process-only operations. ``stderr_fd`` stays ``-1``: a TCP peer
         has no separate stderr channel.
         """
-        var p = LspProcess()
-        p.pid = -1
-        p.stdin_fd = fd
-        p.stdout_fd = fd
-        p.stderr_fd = -1
-        p.alive = True
+        var process = LspProcess()
+        process.pid = -1
+        process.stdin_fd = fd
+        process.stdout_fd = fd
+        process.stderr_fd = -1
+        process.alive = True
         _ = set_nonblocking(fd)
-        return p^
+        return process^
 
     def try_reap(mut self) -> Bool:
         """Non-blocking ``waitpid``. Returns True if the child exited.
@@ -915,8 +915,8 @@ struct LspClient(Copyable, Movable):
 
     @staticmethod
     def spawn(argv: List[String], cwd: String = String("")) raises -> Self:
-        var p = LspProcess.spawn(argv, cwd)
-        return LspClient(p^)
+        var process = LspProcess.spawn(argv, cwd)
+        return LspClient(process^)
 
     def send_request(
         mut self, method: String, params: JsonValue,

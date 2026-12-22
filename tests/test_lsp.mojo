@@ -271,35 +271,35 @@ def test_lsp_framer_parses_content_length() raises:
 
 
 def test_lsp_framer_extract_one_message() raises:
-    var p = LspProcess()
+    var process = LspProcess()
     var hello = String("Content-Length: 5\r\n\r\nhello")
     var hello_bytes = hello.as_bytes()
     for ref byte in hello_bytes:
-        p._read_buffer.append(byte)
-    var got1 = p._extract_one_message()
+        process._read_buffer.append(byte)
+    var got1 = process._extract_one_message()
     assert_true(Bool(got1))
     assert_equal(got1.value(), String("hello"))
-    assert_equal(len(p._read_buffer), 0)
+    assert_equal(len(process._read_buffer), 0)
     var two = String("Content-Length: 3\r\n\r\nfooContent-Length: 3\r\n\r\nbar")
     var two_bytes = two.as_bytes()
     for ref byte in two_bytes:
-        p._read_buffer.append(byte)
-    var first = p._extract_one_message()
+        process._read_buffer.append(byte)
+    var first = process._extract_one_message()
     assert_true(Bool(first))
     assert_equal(first.value(), String("foo"))
-    var second = p._extract_one_message()
+    var second = process._extract_one_message()
     assert_true(Bool(second))
     assert_equal(second.value(), String("bar"))
-    assert_equal(len(p._read_buffer), 0)
+    assert_equal(len(process._read_buffer), 0)
     var part = String("Content-Length: 4\r\n\r\nab")
     var part_bytes = part.as_bytes()
     for ref byte in part_bytes:
-        p._read_buffer.append(byte)
-    var none1 = p._extract_one_message()
+        process._read_buffer.append(byte)
+    var none1 = process._extract_one_message()
     assert_false(Bool(none1))
-    p._read_buffer.append(0x63)
-    p._read_buffer.append(0x64)
-    var done = p._extract_one_message()
+    process._read_buffer.append(0x63)
+    process._read_buffer.append(0x64)
+    var done = process._extract_one_message()
     assert_true(Bool(done))
     assert_equal(done.value(), String("abcd"))
 
@@ -307,7 +307,7 @@ def test_lsp_framer_extract_one_message() raises:
 def test_lsp_framer_backlog_compacts_and_keeps_order() raises:
     # A backlog well past the 64 KB compaction threshold: every message
     # comes out intact and in order, and the buffer ends drained.
-    var p = LspProcess()
+    var process = LspProcess()
     var body = String("x") * 1000
     for number in range(200):
         var msg = String(number) + body
@@ -315,14 +315,14 @@ def test_lsp_framer_backlog_compacts_and_keeps_order() raises:
             + String("\r\n\r\n") + msg
         var bytes = framed.as_bytes()
         for ref byte in bytes:
-            p._read_buffer.append(byte)
+            process._read_buffer.append(byte)
     for number in range(200):
-        var got = p._extract_one_message()
+        var got = process._extract_one_message()
         assert_true(Bool(got))
         assert_equal(got.value(), String(number) + body)
-        assert_true(p._read_head <= len(p._read_buffer))
-    assert_false(Bool(p._extract_one_message()))
-    assert_equal(len(p._read_buffer), 0)
+        assert_true(process._read_head <= len(process._read_buffer))
+    assert_false(Bool(process._extract_one_message()))
+    assert_equal(len(process._read_buffer), 0)
 
 
 def test_lsp_drop_prefix_helper() raises:
@@ -1842,12 +1842,12 @@ def test_lsp_subprocess_round_trip_via_cat() raises:
     """End-to-end pipe + framer test using ``/bin/cat``."""
     var argv = List[String]()
     argv.append(String("/bin/cat"))
-    var p = LspProcess.spawn(argv)
-    p.write_message(String("ping"))
-    p.write_message(String("pong"))
+    var process = LspProcess.spawn(argv)
+    process.write_message(String("ping"))
+    process.write_message(String("pong"))
     var got1: Optional[String] = Optional[String]()
     for _ in range(200):
-        var maybe = p.poll_message(Int32(50))
+        var maybe = process.poll_message(Int32(50))
         if maybe:
             got1 = maybe
             break
@@ -1855,13 +1855,13 @@ def test_lsp_subprocess_round_trip_via_cat() raises:
     assert_equal(got1.value(), String("ping"))
     var got2: Optional[String] = Optional[String]()
     for _ in range(200):
-        var maybe = p.poll_message(Int32(50))
+        var maybe = process.poll_message(Int32(50))
         if maybe:
             got2 = maybe
             break
     assert_true(Bool(got2))
     assert_equal(got2.value(), String("pong"))
-    p.terminate()
+    process.terminate()
 
 
 def test_lsp_terminate_escalates_when_sigterm_is_ignored() raises:
@@ -1873,17 +1873,17 @@ def test_lsp_terminate_escalates_when_sigterm_is_ignored() raises:
     argv.append(String("sh"))
     argv.append(String("-c"))
     argv.append(String("trap '' TERM; exec sleep 30"))
-    var p = LspProcess.spawn(argv)
-    assert_true(p.pid > 0)
+    var process = LspProcess.spawn(argv)
+    assert_true(process.pid > 0)
     # Let the shell install the trap before we signal it.
     sleep_ms(100)
     var t0 = monotonic_ms()
-    var reaped = p.terminate_with_status()
+    var reaped = process.terminate_with_status()
     var took = monotonic_ms() - t0
     assert_true(reaped[0])
     assert_true(took < 1000)
-    assert_false(p.alive)
-    assert_equal(Int(p.stdout_fd), -1)
+    assert_false(process.alive)
+    assert_equal(Int(process.stdout_fd), -1)
 
 
 def test_lsp_write_message_queues_bytes_when_fd_is_unavailable() raises:
@@ -1894,15 +1894,15 @@ def test_lsp_write_message_queues_bytes_when_fd_is_unavailable() raises:
     the UI thread when an LSP server stops draining its stdin —
     bytes pile up in the queue, never inside ``write(2)``.
     """
-    var p = LspProcess()
-    p.write_message(String("hello"))
+    var process = LspProcess()
+    process.write_message(String("hello"))
     # 21-byte ``Content-Length: 5\r\n\r\n`` header + 5-byte payload.
-    assert_equal(len(p._pending_write), 26)
-    assert_false(p.write_overflowed())
+    assert_equal(len(process._pending_write), 26)
+    assert_false(process.write_overflowed())
     # A second message accumulates on top of the first.
-    p.write_message(String("world"))
-    assert_equal(len(p._pending_write), 52)
-    assert_false(p.write_overflowed())
+    process.write_message(String("world"))
+    assert_equal(len(process._pending_write), 52)
+    assert_false(process.write_overflowed())
 
 
 def test_lsp_write_overflow_resets_queue_and_latches_flag() raises:
@@ -1910,17 +1910,17 @@ def test_lsp_write_overflow_resets_queue_and_latches_flag() raises:
     ``write_overflowed`` latches True so the manager can fail the
     session rather than silently lose bytes mid-frame.
     """
-    var p = LspProcess()
+    var process = LspProcess()
     # Seed the queue at exactly the 16 MB cap by hand — much faster
     # than building a >16 MB payload byte by byte through
     # ``append_string_bytes``. Then any further ``write_message``
     # tips us past the strict ``>`` cap and trips the overflow latch.
     for _ in range(_BUF_CAP_GUARD):
-        p._pending_write.append(UInt8(0))
-    assert_false(p.write_overflowed())
-    p.write_message(String("tipover"))
-    assert_true(p.write_overflowed())
-    assert_equal(len(p._pending_write), 0)
+        process._pending_write.append(UInt8(0))
+    assert_false(process.write_overflowed())
+    process.write_message(String("tipover"))
+    assert_true(process.write_overflowed())
+    assert_equal(len(process._pending_write), 0)
 
 
 def test_install_runner_last_lines_picks_tail_skipping_blanks() raises:

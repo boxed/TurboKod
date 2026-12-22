@@ -103,8 +103,8 @@ struct DapClient(Copyable, Movable):
 
     @staticmethod
     def spawn(argv: List[String]) raises -> Self:
-        var p = LspProcess.spawn(argv)
-        return DapClient(p^)
+        var process = LspProcess.spawn(argv)
+        return DapClient(process^)
 
     def send_request(
         mut self, command: String, arguments: JsonValue,
