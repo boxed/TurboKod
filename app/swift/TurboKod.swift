@@ -7561,9 +7561,9 @@ final class WelcomeController: NSObject, NSWindowDelegate {
     private static let width: CGFloat = 900
 
     private func label(_ text: String) -> NSTextField {
-        let l = NSTextField(labelWithString: text)
-        l.textColor = .secondaryLabelColor
-        return l
+        let label = NSTextField(labelWithString: text)
+        label.textColor = .secondaryLabelColor
+        return label
     }
 
     func show() {
@@ -8757,20 +8757,20 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
             out.append(NSAttributedString(string: text, attributes: [.foregroundColor: color, .font: font,
                                                                      .paragraphStyle: para]))
         }
-        let l = NSTextField(labelWithAttributedString: out)
-        l.lineBreakMode = .byTruncatingTail
-        l.usesSingleLineMode = true
-        l.maximumNumberOfLines = 1
-        l.cell?.wraps = false
-        l.cell?.truncatesLastVisibleLine = true
-        l.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let label = NSTextField(labelWithAttributedString: out)
+        label.lineBreakMode = .byTruncatingTail
+        label.usesSingleLineMode = true
+        label.maximumNumberOfLines = 1
+        label.cell?.wraps = false
+        label.cell?.truncatesLastVisibleLine = true
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         let v = NSTableCellView()
-        l.translatesAutoresizingMaskIntoConstraints = false
-        v.addSubview(l)
+        label.translatesAutoresizingMaskIntoConstraints = false
+        v.addSubview(label)
         NSLayoutConstraint.activate([
-            l.leadingAnchor.constraint(equalTo: v.leadingAnchor, constant: 6 + indent),
-            l.trailingAnchor.constraint(lessThanOrEqualTo: v.trailingAnchor, constant: -4),
-            l.centerYAnchor.constraint(equalTo: v.centerYAnchor),
+            label.leadingAnchor.constraint(equalTo: v.leadingAnchor, constant: 6 + indent),
+            label.trailingAnchor.constraint(lessThanOrEqualTo: v.trailingAnchor, constant: -4),
+            label.centerYAnchor.constraint(equalTo: v.centerYAnchor),
         ])
         return v
     }
@@ -10184,12 +10184,12 @@ final class ReviewPickerController: NSObject, NSTableViewDataSource, NSTableView
                 .trimmingCharacters(in: .whitespaces), attributes: [
                 .font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.secondaryLabelColor]))
         }
-        let l = NSTextField(labelWithAttributedString: s)
-        l.lineBreakMode = .byTruncatingTail
-        l.usesSingleLineMode = true
-        l.maximumNumberOfLines = 1
-        l.cell?.wraps = false
-        return l
+        let label = NSTextField(labelWithAttributedString: s)
+        label.lineBreakMode = .byTruncatingTail
+        label.usesSingleLineMode = true
+        label.maximumNumberOfLines = 1
+        label.cell?.wraps = false
+        return label
     }
 
     private func act(_ op: Int, _ arg: Int) {
@@ -12410,11 +12410,11 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
             let rows = (n["k"] as? String) == "row" ? [n] : kids
             let grid = NSGridView(views: rows.enumerated().map { (rowIndex, r) -> [NSView] in
                 let text = r["text"] as? String ?? ""
-                let l = NSTextField(labelWithString: text.isEmpty ? "" : text + ":")
-                l.alignment = .right
-                views["\(path).\(rowIndex).label"] = l
+                let label = NSTextField(labelWithString: text.isEmpty ? "" : text + ":")
+                label.alignment = .right
+                views["\(path).\(rowIndex).label"] = label
                 let c = build((r["kids"] as? [[String: Any]])?.first ?? [:], path: "\(path).\(rowIndex).0")
-                return [l, c]
+                return [label, c]
             })
             grid.rowSpacing = 8
             grid.columnSpacing = 8
@@ -12742,9 +12742,9 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
             button.tag = row
             return button
         }
-        let l = NSTextField(labelWithString: cell)
-        l.lineBreakMode = .byTruncatingMiddle
-        return l
+        let label = NSTextField(labelWithString: cell)
+        label.lineBreakMode = .byTruncatingMiddle
+        return label
     }
 
     func tableViewSelectionDidChange(_ notification: Notification) {
@@ -13026,10 +13026,10 @@ final class DeclarativeList: NSObject, NSTableViewDataSource, NSTableViewDelegat
         if code {
             let id = NSUserInterfaceItemIdentifier("code")
             let l = (tableView.makeView(withIdentifier: id, owner: self) as? NSTextField) ?? {
-                let f = NSTextField(labelWithString: "")
-                f.identifier = id
-                f.lineBreakMode = .byClipping
-                return f
+                let label = NSTextField(labelWithString: "")
+                label.identifier = id
+                label.lineBreakMode = .byClipping
+                return label
             }()
             let fg = palette.count > 17 ? NSColor.rgb(Int(palette[17])) : .labelColor
             // Tabs as four spaces: the spans are byte offsets of the raw
@@ -13048,10 +13048,10 @@ final class DeclarativeList: NSObject, NSTableViewDataSource, NSTableViewDelegat
         let col = tableColumn?.identifier.rawValue == "1" ? 1 : 0
         let id = NSUserInterfaceItemIdentifier("cell\(col)")
         let l = (tableView.makeView(withIdentifier: id, owner: self) as? NSTextField) ?? {
-            let f = NSTextField(labelWithString: "")
-            f.identifier = id
-            f.lineBreakMode = col == 0 ? .byTruncatingTail : .byTruncatingMiddle
-            return f
+            let label = NSTextField(labelWithString: "")
+            label.identifier = id
+            label.lineBreakMode = col == 0 ? .byTruncatingTail : .byTruncatingMiddle
+            return label
         }()
         let value = col < cells.count ? cells[col] : ""
         l.attributedStringValue = styled(value, row: row, col: col, font: Self.font,
