@@ -1947,9 +1947,9 @@ final class CellView: NSView {
 
     // MARK: input
 
-    private func mods(_ e: NSEvent) -> UInt8 {
+    private func mods(_ event: NSEvent) -> UInt8 {
         var m: UInt8 = 0
-        let flags = e.modifierFlags
+        let flags = event.modifierFlags
         if flags.contains(.shift) { m |= MOD_SHIFT }
         if flags.contains(.option) { m |= MOD_ALT }
         if flags.contains(.control) { m |= MOD_CTRL }
@@ -2041,11 +2041,11 @@ final class CellView: NSView {
     /// whole surface — 5 ms with a real editor open — so a caller emitting a
     /// run of events in one gesture (see `legacyNotchScroll`) must pass it and
     /// settle up once at the end, not per event.
-    private func sendMouse(_ e: NSEvent, button: UInt8, pressed: UInt8, motion: UInt8,
+    private func sendMouse(_ event: NSEvent, button: UInt8, pressed: UInt8, motion: UInt8,
                            passive: Bool = false, quiet: Bool = false) {
         // See keyDown — scripted capture runs ignore live input.
         if isCapturing || surface == .frame { return }
-        let p = convert(e.locationInWindow, from: nil)
+        let p = convert(event.locationInWindow, from: nil)
         // Window-border vertical scrollbar thumb drag: while one is in flight
         // (started by the press hit-test in the core), route motion through
         // the sub-cell path with the raw pointer Y so a long file scrolls
@@ -2134,7 +2134,7 @@ final class CellView: NSView {
         // e.clickCount only for real mouse buttons (1–3) — AppKit raises if
         // it's read on a scroll-wheel event (which reaches here as button 4/5).
         let cc: UInt8 = (pressed == 1 && motion == 0 && button >= 1 && button <= 3)
-            ? UInt8(min(255, max(0, e.clickCount))) : 0
+            ? UInt8(min(255, max(0, event.clickCount))) : 0
         // Where in its cell the pointer is, for a pane on a grid of another
         // cell size (an area font with a size of its own).
         if surface == .main || surface == .panels {
@@ -2142,7 +2142,7 @@ final class CellView: NSView {
                                       Int64(py / CELL_H * 1000))
         }
         let action = mouseSurface(col, row, button, pressed, motion,
-                                  mods(e), cols(), rows(), cc)
+                                  mods(event), cols(), rows(), cc)
         handleAction(action)
         // A left press that landed on the v-scrollbar thumb starts a drag in
         // the core; latch it so subsequent motion takes the sub-cell path
@@ -2259,8 +2259,8 @@ final class CellView: NSView {
     /// system scroll-speed setting) — not the core's fixed 3-line notch — and
     /// the move is *eased* so it glides sub-line rather than snapping. The
     /// target accumulates across detents so a fast spin stays responsive.
-    private func wheelScroll(_ e: NSEvent, region r: SmoothRegion) {
-        if e.scrollingDeltaY == 0 { return }
+    private func wheelScroll(_ event: NSEvent, region r: SmoothRegion) {
+        if event.scrollingDeltaY == 0 { return }
         // Re-read the position, range and window from the core on every
         // detent, not only when nothing is in flight. Seeding only "when
         // fresh" left the wheel driving stale state whenever that test lied:
@@ -2284,7 +2284,7 @@ final class CellView: NSView {
         }
         // One line per unit of line-based delta (positive = up). The core's
         // old path forced 3 lines a notch; this honors the OS granularity.
-        var t = springTarget - e.scrollingDeltaY
+        var t = springTarget - event.scrollingDeltaY
         if t < 0 { t = 0 }
         if t > CGFloat(smoothMax) { t = CGFloat(smoothMax) }
         easeTo(t)
@@ -2295,26 +2295,26 @@ final class CellView: NSView {
     /// into the core, and spring back from any rubber-band overshoot at the
     /// end. Works for wrapped and non-wrapped editors — the core resolves the
     /// visual-row coordinate to a buffer-line + sub-row anchor.
-    private func smoothScroll(_ e: NSEvent, region r: SmoothRegion) {
+    private func smoothScroll(_ event: NSEvent, region r: SmoothRegion) {
         // A fresh finger-down pre-empts any in-flight rubber-band release.
-        if e.phase == .began { smoothReleasing = false }
+        if event.phase == .began { smoothReleasing = false }
         // Once a release is latched, swallow the whole momentum tail — letting
         // any of it through would re-seed past the edge and bounce again. The
         // latch is held until the inertia stream ends (or a new gesture), NOT
         // until the spring settles, since the spring finishes long before
         // momentum decays.
         if smoothReleasing {
-            if e.momentumPhase == .ended { smoothReleasing = false }
+            if event.momentumPhase == .ended { smoothReleasing = false }
             return
         }
         cancelSpring()
-        if e.phase == .began || !smoothActive {
+        if event.phase == .began || !smoothActive {
             seedSmooth(r)   // once per gesture
             smoothActive = true
         }
         // Positive scrollingDeltaY scrolls up (toward the top), matching the
         // legacy notch path's button-4/5 sign convention.
-        smoothVisualRow -= e.scrollingDeltaY / CELL_H
+        smoothVisualRow -= event.scrollingDeltaY / CELL_H
         // Bound the raw overshoot (see `smoothOvershootCap`) so a hard flick's
         // momentum can't strand the spring-back behind a long flat dwell.
         let maxV = CGFloat(smoothMax)
@@ -2327,13 +2327,13 @@ final class CellView: NSView {
         // Bounce back the moment fingers are up (post-lift *or* momentum) and
         // we're past an edge — don't wait for momentum to fully decay. Latch
         // `smoothReleasing` so the remaining momentum tail can't re-pin us.
-        let dragging = e.phase == .began || e.phase == .changed
+        let dragging = event.phase == .began || event.phase == .changed
         if !dragging && (smoothVisualRow < 0 || smoothVisualRow > maxV) {
             smoothActive = false
             smoothReleasing = true
             easeTo(smoothVisualRow < 0 ? 0 : maxV, speed: 0.45)
-        } else if e.phase == .ended || e.phase == .cancelled
-            || e.momentumPhase == .ended {
+        } else if event.phase == .ended || event.phase == .cancelled
+            || event.momentumPhase == .ended {
             // In range at gesture end: rest at the sub-line offset.
             smoothActive = false
         }
@@ -2343,13 +2343,13 @@ final class CellView: NSView {
     /// scrolls 3 lines in the core (editor.mojo). Precise deltas are
     /// integrated and emitted one notch per ~2 cell-rows of travel so speed
     /// tracks the gesture; legacy wheels report line detents (one per click).
-    private func legacyNotchScroll(_ e: NSEvent) {
+    private func legacyNotchScroll(_ event: NSEvent) {
         // Drop the fractional carry at the start of a fresh gesture so
         // leftover momentum from a previous flick can't bleed into this one.
-        if e.phase == .began { scrollAccumY = 0 }
-        let dy = e.scrollingDeltaY
+        if event.phase == .began { scrollAccumY = 0 }
+        let dy = event.scrollingDeltaY
         if dy == 0 { return }
-        let perNotch: CGFloat = e.hasPreciseScrollingDeltas ? CELL_H * 2 : 1
+        let perNotch: CGFloat = event.hasPreciseScrollingDeltas ? CELL_H * 2 : 1
         scrollAccumY += dy
         // One trackpad event carries enough delta for several notches, and a
         // flick's momentum keeps them coming at the display rate. Each notch
@@ -2363,14 +2363,14 @@ final class CellView: NSView {
         var sent = 0
         while abs(scrollAccumY) >= perNotch {
             let up = scrollAccumY > 0
-            sendMouse(e, button: up ? 4 : 5, pressed: 1, motion: 0, quiet: true)
+            sendMouse(event, button: up ? 4 : 5, pressed: 1, motion: 0, quiet: true)
             scrollAccumY += up ? -perNotch : perNotch
             sent += 1
         }
         if sent == 0 { return }
         // Content moved under a stationary pointer, so the hover shape can
         // have changed even though the position didn't.
-        let p = convert(e.locationInWindow, from: nil)
+        let p = convert(event.locationInWindow, from: nil)
         applyCursorShape(pointerShapeSurface(Int64(max(0, p.x) / CELL_W),
                                              Int64(max(0, p.y) / CELL_H),
                                              cols(), rows()))
@@ -2383,10 +2383,10 @@ final class CellView: NSView {
     /// AppKit's scroll-axis sign. A precise device integrates pixels into whole
     /// columns (1 column per cell-width of travel); a legacy wheel moves a few
     /// columns per line detent.
-    private func horizontalScroll(_ e: NSEvent, delta: CGFloat) {
-        if e.phase == .began { scrollAccumX = 0 }
+    private func horizontalScroll(_ event: NSEvent, delta: CGFloat) {
+        if event.phase == .began { scrollAccumX = 0 }
         var cols = 0
-        if e.hasPreciseScrollingDeltas {
+        if event.hasPreciseScrollingDeltas {
             scrollAccumX += delta
             let perCol = max(1, CELL_W)
             while abs(scrollAccumX) >= perCol {
@@ -2400,7 +2400,7 @@ final class CellView: NSView {
         }
         if cols == 0 { return }
         // Over the in-grid tab bar the swipe scrolls the tabs, not the editor.
-        let p = convert(e.locationInWindow, from: nil)
+        let p = convert(event.locationInWindow, from: nil)
         if surface == .main, tk_desktop_tab_bar_hscroll(handle, Int64(cols),
                                       Int64(max(0, p.x) / CELL_W), Int64(max(0, p.y) / CELL_H),
                                       Int64(self.cols()), Int64(rows())) != 0 {
@@ -7034,10 +7034,10 @@ struct TabStripScroll {
 
     /// Scroll by a wheel event; true when it moved. A vertical wheel
     /// scrolls sideways too — the strip has no other axis.
-    mutating func scroll(_ e: NSEvent, width: CGFloat) -> Bool {
-        let d = abs(e.scrollingDeltaX) > abs(e.scrollingDeltaY) ? e.scrollingDeltaX : e.scrollingDeltaY
+    mutating func scroll(_ event: NSEvent, width: CGFloat) -> Bool {
+        let d = abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) ? event.scrollingDeltaX : event.scrollingDeltaY
         let before = x
-        x = min(max(0, x - (e.hasPreciseScrollingDeltas ? d : d * 16)), max(0, content - width))
+        x = min(max(0, x - (event.hasPreciseScrollingDeltas ? d : d * 16)), max(0, content - width))
         return x != before
     }
 }
@@ -7122,9 +7122,9 @@ final class TabStripView: NSView {
     }
 
     /// An event's location in the (scrolled) tab layout.
-    private func local(_ e: NSEvent) -> NSPoint {
+    private func local(_ event: NSEvent) -> NSPoint {
         layoutTabs()
-        var p = convert(e.locationInWindow, from: nil)
+        var p = convert(event.locationInWindow, from: nil)
         p.x += scroll.x
         return p
     }
@@ -11732,9 +11732,9 @@ final class PlatinumPaneHeader: PaneHeaderBase {
               let (i, r) = control(at: convert(event.locationInWindow, from: nil)) else { return }
         pressed = i
         var inside = true
-        while let e = win.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
-            inside = r.contains(convert(e.locationInWindow, from: nil))
-            if e.type == .leftMouseUp { break }
+        while let event = win.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+            inside = r.contains(convert(event.locationInWindow, from: nil))
+            if event.type == .leftMouseUp { break }
             pressed = inside ? i : -1
         }
         pressed = -1
@@ -13623,9 +13623,9 @@ enum Platinum {
         guard maxTop > 0, let win = view.window else { return }
         if thumb.contains(start) {
             let grab = start.y - thumb.minY
-            while let e = win.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
-                if e.type == .leftMouseUp { break }
-                let y = view.convert(e.locationInWindow, from: nil).y - grab
+            while let event = win.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+                if event.type == .leftMouseUp { break }
+                let y = view.convert(event.locationInWindow, from: nil).y - grab
                 scroll(Int(thumbPos(in: sb, thumb: thumb, top: y, max: Double(maxTop)).rounded()))
                 view.display()
             }
@@ -13646,9 +13646,9 @@ enum Platinum {
         if part <= 2 { pressed(part) }
         step()
         NSEvent.startPeriodicEvents(afterDelay: 0.3, withPeriod: 0.05)
-        while let e = win.nextEvent(matching: [.leftMouseUp, .periodic, .leftMouseDragged]) {
-            if e.type == .leftMouseUp { break }
-            if e.type == .periodic { step() }
+        while let event = win.nextEvent(matching: [.leftMouseUp, .periodic, .leftMouseDragged]) {
+            if event.type == .leftMouseUp { break }
+            if event.type == .periodic { step() }
         }
         NSEvent.stopPeriodicEvents()
         pressed(0)
@@ -13760,9 +13760,9 @@ enum Platinum {
         guard let win = view.window else { return false }
         inside(true)
         var over = true
-        while let e = win.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
-            over = view.bounds.contains(view.convert(e.locationInWindow, from: nil))
-            if e.type == .leftMouseUp { break }
+        while let event = win.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+            over = view.bounds.contains(view.convert(event.locationInWindow, from: nil))
+            if event.type == .leftMouseUp { break }
             inside(over)
         }
         inside(false)
@@ -14932,9 +14932,9 @@ class PlatinumFrameView: NSView {
             guard let win = window else { return }
             pressedBox = i
             var inside = true
-            while let e = win.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
-                inside = box.insetBy(dx: -2, dy: -2).contains(convert(e.locationInWindow, from: nil))
-                if e.type == .leftMouseUp { break }
+            while let event = win.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+                inside = box.insetBy(dx: -2, dy: -2).contains(convert(event.locationInWindow, from: nil))
+                if event.type == .leftMouseUp { break }
                 pressedBox = inside ? i : -1
             }
             pressedBox = -1
@@ -15138,9 +15138,9 @@ final class TVMainFrame: NSView, NSDraggingSource {
                       cursor: .resizeLeftRight)
     }
 
-    private func frameMouse(_ e: NSEvent) {
+    private func frameMouse(_ event: NSEvent) {
         guard let win = window else { return }
-        let p = chrome.convert(e.locationInWindow, from: nil)
+        let p = chrome.convert(event.locationInWindow, from: nil)
         let x = Int(p.x / CELL_W), y = Int(p.y / CELL_H)
         let c = cols, r = rows
         guard y == 0 else {
@@ -15154,21 +15154,21 @@ final class TVMainFrame: NSView, NSDraggingSource {
             return
         }
         if (c - 4...c - 2).contains(x) {
-            if pressed(cellsFrom: c - 4, to: c - 2) { zoom(fill: e.modifierFlags.contains(.option)) }
+            if pressed(cellsFrom: c - 4, to: c - 2) { zoom(fill: event.modifierFlags.contains(.option)) }
             return
         }
         let t = info["title"] as? [Int] ?? []
         let onIcon = iconCol >= 0 && (x == iconCol || x == iconCol + 1)
         let onTitle = t.count == 2 && t[0] >= 0 && x >= t[0] && x < t[1]
-        if (onIcon || onTitle) && !path.isEmpty && e.modifierFlags.contains(.command) {
+        if (onIcon || onTitle) && !path.isEmpty && event.modifierFlags.contains(.command) {
             pathMenu()
             return
         }
         if onIcon {
-            dragIcon(e)
+            dragIcon(event)
             return
         }
-        if e.clickCount == 2 {
+        if event.clickCount == 2 {
             switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") {
             case "Minimize": win.performMiniaturize(nil)
             case "None": break
@@ -15176,7 +15176,7 @@ final class TVMainFrame: NSView, NSDraggingSource {
             }
             return
         }
-        win.performDrag(with: e)
+        win.performDrag(with: event)
     }
 
     /// Track a press on title-row cells `a...b`: true when it's released
@@ -15337,23 +15337,23 @@ final class TVDialogWindow: NSObject {
         view.redraw()
     }
 
-    private func chromeMouse(_ e: NSEvent) -> Bool {
-        Self.chromeMouse(e, view: view, resizable: resizable) { [weak self] in self?.userSized = true }
+    private func chromeMouse(_ event: NSEvent) -> Bool {
+        Self.chromeMouse(event, view: view, resizable: resizable) { [weak self] in self?.userSized = true }
     }
 
     /// A Turbo Vision-framed window's chrome, which the core paints in
     /// `view`'s cells: the title row drags the window (the close box is the
     /// core's); the sides and bottom corners resize a resizable one, in
     /// whole cells, the top and the opposite side staying put.
-    static func chromeMouse(_ e: NSEvent, view: CellView, resizable: Bool,
+    static func chromeMouse(_ event: NSEvent, view: CellView, resizable: Bool,
                             resized: () -> Void = {}) -> Bool {
         guard let win = view.window else { return false }
-        let p = view.convert(e.locationInWindow, from: nil)
+        let p = view.convert(event.locationInWindow, from: nil)
         let x = Int(p.x / CELL_W), y = Int(p.y / CELL_H)
         let c = view.cols(), r = view.rows()
         if y == 0 {
             if (1...3).contains(x) { return false }
-            win.performDrag(with: e)
+            win.performDrag(with: event)
             return true
         }
         guard resizable && (x == 0 || x >= c - 1) else { return false }
@@ -16088,9 +16088,9 @@ final class PlatinumTabStrip: NSView {
     }
 
     /// An event's location in the (scrolled) tab layout.
-    private func local(_ e: NSEvent) -> NSPoint {
+    private func local(_ event: NSEvent) -> NSPoint {
         layoutTabs()
-        var p = convert(e.locationInWindow, from: nil)
+        var p = convert(event.locationInWindow, from: nil)
         p.x += scroll.x
         return p
     }
@@ -16153,9 +16153,9 @@ final class PlatinumTabStrip: NSView {
             guard let win = window else { return }
             closePressed = true
             var inside = true
-            while let e = win.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
-                inside = box.contains(local(e))
-                if e.type == .leftMouseUp { break }
+            while let event = win.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+                inside = box.contains(local(event))
+                if event.type == .leftMouseUp { break }
                 closePressed = inside
             }
             closePressed = false
@@ -16228,9 +16228,9 @@ final class PlatinumScroller: NSView {
         let start = convert(event.locationInWindow, from: nil)
         if t.contains(start) {
             let grab = start.y - t.minY
-            while let e = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
-                if e.type == .leftMouseUp { break }
-                let y = convert(e.locationInWindow, from: nil).y - grab
+            while let event = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+                if event.type == .leftMouseUp { break }
+                let y = convert(event.locationInWindow, from: nil).y - grab
                 go(to: Platinum.thumbPos(in: bounds, thumb: t, top: y, max: maxv))
             }
             return
@@ -16249,9 +16249,9 @@ final class PlatinumScroller: NSView {
         if part <= 2 { pressedPart = part }
         step()
         NSEvent.startPeriodicEvents(afterDelay: 0.3, withPeriod: 0.05)
-        while let e = window.nextEvent(matching: [.leftMouseUp, .periodic, .leftMouseDragged]) {
-            if e.type == .leftMouseUp { break }
-            if e.type == .periodic { step() }
+        while let event = window.nextEvent(matching: [.leftMouseUp, .periodic, .leftMouseDragged]) {
+            if event.type == .leftMouseUp { break }
+            if event.type == .periodic { step() }
         }
         NSEvent.stopPeriodicEvents()
         pressedPart = 0
@@ -16479,23 +16479,23 @@ final class PlatinumDialog: NSObject, DeclarativeSurface, NSTextFieldDelegate {
 
     /// Return, Esc, Tab and the one-letter answers, for keys no field or
     /// list took.
-    func handleKey(_ e: NSEvent) -> Bool {
-        switch e.keyCode {
+    func handleKey(_ event: NSEvent) -> Bool {
+        switch event.keyCode {
         case 36, 76: return pressDefault()
         case 53: cancel(); return true
         case 48:
-            if e.modifierFlags.contains(.shift) { win.selectPreviousKeyView(nil) } else { win.selectNextKeyView(nil) }
+            if event.modifierFlags.contains(.shift) { win.selectPreviousKeyView(nil) } else { win.selectNextKeyView(nil) }
             return true
         default: break
         }
-        guard e.modifierFlags.intersection([.command, .control, .option]).isEmpty,
-              let ch = e.charactersIgnoringModifiers?.lowercased().first else { return false }
+        guard event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
+              let ch = event.charactersIgnoringModifiers?.lowercased().first else { return false }
         return pressHotkey(ch)
     }
 
     /// ⌘. cancels; ⌘-letter presses a one-letter answer, as NSAlert's do.
-    func handleCommandKey(_ e: NSEvent) -> Bool {
-        guard let ch = e.charactersIgnoringModifiers?.lowercased().first else { return false }
+    func handleCommandKey(_ event: NSEvent) -> Bool {
+        guard let ch = event.charactersIgnoringModifiers?.lowercased().first else { return false }
         if ch == "." { cancel(); return true }
         if win.firstResponder is NSText { return false }
         return pressHotkey(ch)
@@ -17213,9 +17213,9 @@ final class PlatinumGitView: GitViewBase, GitSurface {
         body.needsDisplay = true
     }
 
-    private func listKey(_ pane: Int, _ e: NSEvent) -> Bool {
-        guard e.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return false }
-        switch e.keyCode {
+    private func listKey(_ pane: Int, _ event: NSEvent) -> Bool {
+        guard event.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return false }
+        switch event.keyCode {
         case 49 where pane != GitPane.commits: key(pane, 0x20); return true
         case 51 where pane != GitPane.commits, 117 where pane != GitPane.commits:
             key(pane, ch("d")); return true
@@ -17225,16 +17225,16 @@ final class PlatinumGitView: GitViewBase, GitSurface {
 
     /// Keys no list or diff took: Esc, Tab, and the focused pane's
     /// operations by the letters the grid answers to.
-    func handleKey(_ e: NSEvent) -> Bool {
-        switch e.keyCode {
+    func handleKey(_ event: NSEvent) -> Bool {
+        switch event.keyCode {
         case 53: closeClicked(); return true
         case 48:
-            cycleFocus(back: e.modifierFlags.contains(.shift))
+            cycleFocus(back: event.modifierFlags.contains(.shift))
             return true
         default: break
         }
-        guard !busy, e.modifierFlags.intersection([.command, .control, .option]).isEmpty,
-              let c = e.characters?.unicodeScalars.first?.value else { return false }
+        guard !busy, event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
+              let c = event.characters?.unicodeScalars.first?.value else { return false }
         guard (state["hints"] as? [[Any]] ?? []).contains(where: {
             $0.count > 3 && ($0[2] as? Int) == Int(c) && ($0[3] as? Int ?? 0) == 0
         }) else { return false }
@@ -17290,8 +17290,8 @@ final class PlatinumGitView: GitViewBase, GitSurface {
     }
 
 
-    private func diffKey(_ d: PlatinumRows, _ e: NSEvent) -> Bool {
-        guard e.keyCode == 49, e.modifierFlags.intersection([.command, .control, .option]).isEmpty,
+    private func diffKey(_ d: PlatinumRows, _ event: NSEvent) -> Bool {
+        guard event.keyCode == 49, event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
               coreRow(d, d.selected) != nil, corePane(d) != GitPane.info else { return false }
         key(corePane(d), 0x20)
         return true
@@ -17376,15 +17376,15 @@ final class PlatinumGitView: GitViewBase, GitSurface {
         }
     }
 
-    private func listMenu(_ pane: Int, _ r: Int, _ e: NSEvent) {
+    private func listMenu(_ pane: Int, _ r: Int, _ event: NSEvent) {
         guard let index = coreIndex(pane, r) else { return }
-        popUp(listMenuItems(pane, index) { [weak self] in self?.activate(pane, r) }, at: e)
+        popUp(listMenuItems(pane, index) { [weak self] in self?.activate(pane, r) }, at: event)
     }
 
-    private func diffMenu(_ d: PlatinumRows, _ line: Int, _ e: NSEvent) {
+    private func diffMenu(_ d: PlatinumRows, _ line: Int, _ event: NSEvent) {
         guard let row = coreRow(d, line) else { return }
         let pane = corePane(d)
-        popUp(diffMenuItems(pane) { [weak self] in self?.openRow(pane, row) }, at: e)
+        popUp(diffMenuItems(pane) { [weak self] in self?.openRow(pane, row) }, at: event)
     }
 
 
