@@ -2677,8 +2677,8 @@ extension CellView: NSTextInputClient {
                    actualRange: NSRangePointer?) -> NSRect {
         // Best-effort caret anchor for any IME candidate window; the emoji
         // palette positions itself and ignores this.
-        guard let win = window else { return .zero }
-        return win.convertToScreen(convert(NSRect(x: 0, y: 0, width: 1, height: CELL_H),
+        guard let window else { return .zero }
+        return window.convertToScreen(convert(NSRect(x: 0, y: 0, width: 1, height: CELL_H),
                                            to: nil))
     }
     func characterIndex(for point: NSPoint) -> Int { NSNotFound }
@@ -4681,9 +4681,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             target = newWindow(frame: from?.window?.frame)
             openProject(target, path)
         }
-        guard let win = target.window else { return }
-        if let f = from?.window, f !== win {
-            win.setFrame(f.frame, display: false)
+        guard let window = target.window else { return }
+        if let f = from?.window, f !== window {
+            window.setFrame(f.frame, display: false)
         }
         // The other task windows of the repository step out of the way —
         // with projects as tabs, every other project window.
@@ -4693,7 +4693,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             && (unified || (group != nil && taskGroup(v) == group)) {
             hideTaskWindow(v)
         }
-        win.makeKeyAndOrderFront(nil)
+        window.makeKeyAndOrderFront(nil)
         if let pair = panels[ObjectIdentifier(target)],
            tk_desktop_panels_visible_count(target.handle) > 0 {
             pair.window.orderFront(nil)
@@ -4800,7 +4800,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     /// Show / hide / refresh `v`'s project tab strip in the macOS-style
     /// look: a titlebar accessory over the file tabs. True when it changed.
     func pollProjectStrip(_ v: CellView) -> Bool {
-        guard let win = v.window else { return false }
+        guard let window = v.window else { return false }
         let id = ObjectIdentifier(v)
         let data = tk_desktop_native_ui(v.handle) != 0
             ? readCoreData(&projectTabsBuf, { tk_desktop_project_tabs(v.handle, $0, $1) }) : nil
@@ -4816,7 +4816,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                 self?.closeProjectTab(strip.tabs[i].path)
             }
             // Above the file tabs.
-            win.insertTitlebarAccessoryViewController(acc, at: 0)
+            window.insertTitlebarAccessoryViewController(acc, at: 0)
             chrome(id).projectStrip = (acc, strip)
         }
         guard let entry = chromes[id]?.projectStrip else { return false }
@@ -4930,34 +4930,34 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         var frame = frame
         if projectTabsOn, let f = frontProjectView()?.window?.frame { frame = f }
         let initial = frame ?? NSRect(x: 0, y: 0, width: 1000, height: 640)
-        let win = MainWindow(contentRect: initial,
+        let window = MainWindow(contentRect: initial,
                              styleMask: [.titled, .closable, .miniaturizable, .resizable],
                              backing: .buffered, defer: false)
         // We own session persistence; opt out of macOS window restoration so
         // no per-window state is saved and no post-crash "reopen windows?"
         // dialog appears. See NSQuitAlwaysKeepsWindows in didFinishLaunching.
-        win.isRestorable = false
-        win.title = "TurboKod"
-        win.delegate = self
-        win.contentView = view
-        win.makeFirstResponder(view)
-        win.acceptsMouseMovedEvents = true
+        window.isRestorable = false
+        window.title = "TurboKod"
+        window.delegate = self
+        window.contentView = view
+        window.makeFirstResponder(view)
+        window.acceptsMouseMovedEvents = true
         if let f = frame {
             // Restored: place at the saved screen-coord frame.
-            win.setFrame(f, display: false)
+            window.setFrame(f, display: false)
         } else {
             // Fresh: cascade so multiple New Window clicks don't stack.
-            win.cascadeTopLeft(from: NSPoint(x: 40, y: 40))
+            window.cascadeTopLeft(from: NSPoint(x: 40, y: 40))
         }
-        fitWindowToScreen(win)
+        fitWindowToScreen(window)
         // Put on the look's own frame before the window first shows, so it
         // doesn't open with a title bar and swap on the first tick.
         _ = pollTVChrome(view)
         _ = pollPlatinumChrome(view)
-        win.makeKeyAndOrderFront(nil)
-        windows.append(win)
+        window.makeKeyAndOrderFront(nil)
+        windows.append(window)
         views.append(view)
-        let openedFrame = win.frame
+        let openedFrame = window.frame
         print("window opened — total open: \(views.count)"
             + " frame: \(Int(openedFrame.origin.x)),\(Int(openedFrame.origin.y))"
             + " \(Int(openedFrame.size.width))x\(Int(openedFrame.size.height))")
@@ -4968,10 +4968,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
 
     // Title the window after `path` and give it that path's proxy icon.
     private func setWindowPath(_ view: CellView, _ path: String) {
-        guard let win = view.window else { return }
+        guard let window = view.window else { return }
         let url = URL(fileURLWithPath: path)
-        win.title = url.lastPathComponent
-        win.representedURL = url
+        window.title = url.lastPathComponent
+        window.representedURL = url
     }
 
     func openFile(_ view: CellView, _ path: String) {
@@ -5500,17 +5500,17 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     // we snapshot the whole geometry (so moving the panel window records the
     // panel frame, moving the main window records the main frame).
     private func scheduleFrameSave(_ note: Notification) {
-        guard let win = note.object as? NSWindow else { return }
+        guard let window = note.object as? NSWindow else { return }
         var mainView: CellView?
-        if let index = windows.firstIndex(of: win) {
+        if let index = windows.firstIndex(of: window) {
             mainView = views[index]
         } else {
-            for (id, pair) in panels where pair.window === win {
+            for (id, pair) in panels where pair.window === window {
                 mainView = mainViewByObjectId(id)
             }
         }
         guard let mv = mainView, mv.project != nil else { return }
-        let key = ObjectIdentifier(win)
+        let key = ObjectIdentifier(window)
         frameSaveTimers[key]?.invalidate()
         let timer = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: false) {
             [weak self, weak mv] _ in
@@ -5552,15 +5552,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     /// Shrink a project or panel window that doesn't fit its display
     /// (`frameFittedToScreen`), its grid kept to whole cells as a resize
     /// would (`windowWillResize`), top-left staying put.
-    func fitWindowToScreen(_ win: NSWindow, fallback: NSScreen? = nil) {
-        guard !win.styleMask.contains(.fullScreen) else { return }
-        let frame = win.frame
-        var g = frameFittedToScreen(frame, fallback: fallback ?? win.screen)
+    func fitWindowToScreen(_ window: NSWindow, fallback: NSScreen? = nil) {
+        guard !window.styleMask.contains(.fullScreen) else { return }
+        let frame = window.frame
+        var g = frameFittedToScreen(frame, fallback: fallback ?? window.screen)
         if g.size != frame.size {
-            let s = windowWillResize(win, to: g.size)
+            let s = windowWillResize(window, to: g.size)
             g = NSRect(x: g.minX, y: g.maxY - s.height, width: s.width, height: s.height)
         }
-        if g != frame { win.setFrame(g, display: win.isVisible) }
+        if g != frame { window.setFrame(g, display: window.isVisible) }
     }
 
     // True when `frame` is at least partly on some currently-attached screen —
@@ -5576,35 +5576,35 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         guard let mainWin = mainView.window else { return }
         let id = ObjectIdentifier(mainView)
         let pv: CellView
-        let win: NSWindow
+        let window: NSWindow
         if let existing = panels[id] {
-            pv = existing.view; win = existing.window
+            pv = existing.view; window = existing.window
         } else {
             pv = makeSurfaceView(for: mainView, surface: .panels)
-            win = UnconstrainedWindow(
+            window = UnconstrainedWindow(
                 contentRect: frame ?? defaultPanelFrame(beside: mainWin),
                 styleMask: [.titled, .closable, .miniaturizable, .resizable],
                 backing: .buffered, defer: false)
-            win.delegate = self
-            win.contentView = pv
-            win.makeFirstResponder(pv)
-            win.acceptsMouseMovedEvents = true
-            win.title = (mainView.project.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "TurboKod") + " — Panels"
-            panels[id] = (window: win, view: pv)
+            window.delegate = self
+            window.contentView = pv
+            window.makeFirstResponder(pv)
+            window.acceptsMouseMovedEvents = true
+            window.title = (mainView.project.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "TurboKod") + " — Panels"
+            panels[id] = (window: window, view: pv)
         }
-        if let f = frame { win.setFrame(f, display: false) }
-        fitWindowToScreen(win, fallback: mainWin.screen)
+        if let f = frame { window.setFrame(f, display: false) }
+        fitWindowToScreen(window, fallback: mainWin.screen)
         tk_desktop_set_float_allowed(mainView.handle, 1)
         // In its look's frame before it shows, not a tick after.
-        _ = pollTVPanelChrome(win, pv)
-        _ = pollPlatinumPanelChrome(win, pv)
+        _ = pollTVPanelChrome(window, pv)
+        _ = pollPlatinumPanelChrome(window, pv)
         // orderFront (not makeKey): toggling panels on shouldn't yank keyboard
         // focus off the editor. The user clicks into the panel window when
         // they want to drive the terminal/debugger there. Skip the show when
         // there are no panels yet — the tick-loop auto-hide owns visibility,
         // and ordering an empty window front here would flash it for one tick.
         if tk_desktop_panels_visible_count(mainView.handle) > 0 {
-            win.orderFront(nil)
+            window.orderFront(nil)
         }
         mainView.redraw()
         pv.redraw()
@@ -5686,9 +5686,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         guard let mainWin = mainView.window else { return }
         let id = ObjectIdentifier(mainView)
         let sv: CellView
-        let win: NSWindow
+        let window: NSWindow
         if let existing = dialogWins[d.surface]?[id] {
-            sv = existing.view; win = existing.window
+            sv = existing.view; window = existing.window
         } else {
             sv = makeSurfaceView(for: mainView, surface: d.surface)
             // Centered over the project window.
@@ -5699,25 +5699,25 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                 // The Turbo Vision look: no macOS title bar. The core paints
                 // the frame, title and close box in the cells, like the
                 // look's dialog windows (`TVDialogWindow`).
-                win = TVCellWindow.make(rect, .resizable, view: sv, deferred: false)
+                window = TVCellWindow.make(rect, .resizable, view: sv, deferred: false)
                 sv.onChromeMouse = { [weak sv] e in
                     guard let sv = sv else { return false }
                     return TVDialogWindow.chromeMouse(e, view: sv, resizable: true)
                 }
-                tvSettingsShadows[ObjectIdentifier(win)] = RetroShadow(under: win)
+                tvSettingsShadows[ObjectIdentifier(window)] = RetroShadow(under: window)
             } else {
-                win = UnconstrainedWindow(
+                window = UnconstrainedWindow(
                     contentRect: rect, styleMask: [.titled, .closable, .resizable],
                     backing: .buffered, defer: false)
             }
-            win.delegate = self
-            win.contentView = sv
-            win.makeFirstResponder(sv)
-            win.acceptsMouseMovedEvents = true
-            win.title = d.title
-            dialogWins[d.surface, default: [:]][id] = (window: win, view: sv)
+            window.delegate = self
+            window.contentView = sv
+            window.makeFirstResponder(sv)
+            window.acceptsMouseMovedEvents = true
+            window.title = d.title
+            dialogWins[d.surface, default: [:]][id] = (window: window, view: sv)
         }
-        win.makeKeyAndOrderFront(nil)
+        window.makeKeyAndOrderFront(nil)
         sv.redraw()
     }
 
@@ -6018,11 +6018,11 @@ extension AppController {
         if mode == "picker", !asking, let o = o {
             if let pc = chromes[id]?.reviewPicker {
                 pc.update(o)
-            } else if let win = view.window, win.isVisible, win.attachedSheet == nil {
+            } else if let window = view.window, window.isVisible, window.attachedSheet == nil {
                 let pc = ReviewPickerController(view: view)
                 chrome(id).reviewPicker = pc
                 pc.update(o)
-                pc.present(in: win)
+                pc.present(in: window)
                 changed = true
                 // Scripted screenshots: pick a row to show the review bar.
                 if isCapturing, let n = Int(ProcessInfo.processInfo.environment["TK_CAPTURE_REVIEW_PICK"] ?? "") {
@@ -6074,13 +6074,13 @@ extension AppController {
             }
             return sheet.update(data)
         }
-        guard let data = data, let win = view.window, win.isVisible, win.attachedSheet == nil
+        guard let data = data, let window = view.window, window.isVisible, window.attachedSheet == nil
         else { return false }
         let sheet = S(view: view)
         setUp(sheet)
         chrome(id)[keyPath: slot] = sheet
         _ = sheet.update(data)
-        sheet.present(in: win)
+        sheet.present(in: window)
         return true
     }
 
@@ -6130,10 +6130,10 @@ extension AppController {
         guard native || platinum,
               let data = readCoreData(&scratchBuffer, { tk_desktop_take_find_request(v.handle, $0, $1) }),
               let req = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-              let win = v.window
+              let window = v.window
         else { return changed }
         if platinum {
-            showPlatinumFind(req, for: v, in: win)
+            showPlatinumFind(req, for: v, in: window)
             return true
         }
         if chromes[id]?.findBar == nil {
@@ -6151,7 +6151,7 @@ extension AppController {
                 if let fb = self.chromes[ObjectIdentifier(v)]?.findBar { fb.accessory.isHidden = true }
                 v.window?.makeFirstResponder(v)
             }
-            win.addTitlebarAccessoryViewController(acc)
+            window.addTitlebarAccessoryViewController(acc)
             chrome(id).findBar = (acc, bar)
         }
         guard let fb = chromes[id]?.findBar else { return false }
@@ -6164,7 +6164,7 @@ extension AppController {
     /// project window that stays open while stepping through matches, its
     /// buttons the find bar's `tk_desktop_find` ops. A new request reopens
     /// it seeded afresh, as the find bar re-seeds.
-    private func showPlatinumFind(_ req: [String: Any], for v: CellView, in win: NSWindow) {
+    private func showPlatinumFind(_ req: [String: Any], for v: CellView, in window: NSWindow) {
         let id = ObjectIdentifier(v)
         var values = chromes[id]?.platinumFindValues ?? [:]
         let seed = req["seed"] as? String ?? ""
@@ -6223,7 +6223,7 @@ extension AppController {
         }
         _ = dialog.update(["k": "dialog", "text": replacing ? "Replace" : "Find", "key": "done", "kids": [body]])
         chrome(id).platinumFind = dialog
-        dialog.present(in: win)
+        dialog.present(in: window)
     }
 
     /// Show, refresh or retract `v`'s git view: the native window, or the
@@ -6260,7 +6260,7 @@ extension AppController {
             chromes[id]?.gitSurface = nil
             gc.dismiss()
         }
-        guard let data = data, let win = view.window, win.isVisible else { return false }
+        guard let data = data, let window = view.window, window.isVisible else { return false }
         let gc: GitSurface = look == "platinum" ? PlatinumGitView(view: view)
             : look == "tv" ? TVGitWindow(mainView: view, view: makeSurfaceView(for: view, surface: .git))
             : GitController(view: view)
@@ -6269,7 +6269,7 @@ extension AppController {
         }
         chrome(id).gitSurface = gc
         _ = gc.update(data)
-        gc.present(in: win)
+        gc.present(in: window)
         return true
     }
 
@@ -6287,7 +6287,7 @@ extension AppController {
         // in that window's cells: pop it up over that view, not this one.
         let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
         let host = o?["surface"] as? String == "panels" ? (panels[id]?.view ?? v) : v
-        guard let win = host.window, win.isVisible, win.attachedSheet == nil
+        guard let window = host.window, window.isVisible, window.attachedSheet == nil
         else { return false }
         let pm = PopupMenu(view: host)
         chrome(id).popup = pm
@@ -6327,17 +6327,17 @@ extension AppController {
     /// system's as the look changes, and keep its title and tabs current.
     /// True when anything changed.
     func pollPlatinumChrome(_ v: CellView) -> Bool {
-        guard let win = v.window as? MainWindow else { return false }
+        guard let window = v.window as? MainWindow else { return false }
         let id = ObjectIdentifier(v)
         let on = tk_desktop_platinum_ui(v.handle) != 0
         if let pf = chromes[id]?.platinumFrame {
             if !on {
                 chromes[id]?.platinumFrame = nil
-                removeLookFrame(win, pf, cell: v, at: pf.restingFrame ?? win.frame)
+                removeLookFrame(window, pf, cell: v, at: pf.restingFrame ?? window.frame)
                 return true
             }
             pf.retroShadow?.ensureAttached()
-            pf.title = win.title
+            pf.title = window.title
             let data = readCoreData(&tabsBuf, { tk_desktop_tabs(v.handle, $0, $1) })
             var changed = data.map { pf.tabs.update(from: $0) } ?? false
             // No payload means "no strip" (e.g. during review).
@@ -6349,11 +6349,11 @@ extension AppController {
         }
         // Wait for the Turbo Vision frame to come off first.
         guard on, chromes[id]?.tvFrame == nil else { return false }
-        let frame = win.frame
+        let frame = window.frame
         let pf = PlatinumMainFrame(cell: v)
-        pf.title = win.title
-        pf.onClose = { [weak win] in win?.performClose(nil) }
-        pf.onZoom = { [weak win] in win?.performZoom(nil) }
+        pf.title = window.title
+        pf.onClose = { [weak window] in window?.performClose(nil) }
+        pf.onZoom = { [weak window] in window?.performZoom(nil) }
         pf.onCollapse = { [weak pf] in pf?.toggleShade() }
         pf.tabs.onSelect = { [weak self, weak v] i in if let v = v { self?.selectTab(v, i) } }
         pf.tabs.onClose = { [weak self, weak v] i in if let v = v { self?.closeTab(v, i) } }
@@ -6362,7 +6362,7 @@ extension AppController {
             guard let pf = pf, i < pf.projectTabs.tabs.count else { return }
             self?.closeProjectTab(pf.projectTabs.tabs[i].path)
         }
-        installLookFrame(win, pf, cell: v, at: frame, background: Platinum.face,
+        installLookFrame(window, pf, cell: v, at: frame, background: Platinum.face,
                          shadow: Platinum.castShadow(under:))
         chrome(id).platinumFrame = pf
         _ = pollPlatinumChrome(v)
@@ -6372,35 +6372,35 @@ extension AppController {
     /// The floating-panels window in the Mac OS 9 look: borderless in a
     /// Platinum frame, as the project window is; back in the system's when
     /// the look changes. True when anything changed.
-    func pollPlatinumPanelChrome(_ win: NSWindow, _ pv: CellView) -> Bool {
+    func pollPlatinumPanelChrome(_ window: NSWindow, _ pv: CellView) -> Bool {
         let id = ObjectIdentifier(pv)
         let on = pv.handle != 0 && tk_desktop_platinum_ui(pv.handle) != 0
         if let pf = chromes[id]?.platinumPanelFrame {
             if on {
                 pf.retroShadow?.ensureAttached()
-                pf.title = win.title
+                pf.title = window.title
                 return false
             }
             chromes[id]?.platinumPanelFrame = nil
-            removeLookFrame(win, pf, cell: pv, at: pf.restingFrame ?? win.frame)
+            removeLookFrame(window, pf, cell: pv, at: pf.restingFrame ?? window.frame)
             return true
         }
         // Wait for the Turbo Vision frame to come off first.
         guard on, chromes[id]?.tvPanelShadow == nil else { return false }
-        let frame = win.frame
+        let frame = window.frame
         let pf = PlatinumMainFrame(cell: pv)
-        pf.title = win.title
+        pf.title = window.title
         // The close box closes the panels, as the red button does.
-        pf.onClose = { [weak self, weak win] in
-            if let self = self, let win = win { _ = self.windowShouldClose(win) }
+        pf.onClose = { [weak self, weak window] in
+            if let self = self, let window { _ = self.windowShouldClose(window) }
         }
         // Zoom fills the screen and back, as `MainWindow.performZoom` does.
         var unzoomed: NSRect?
-        pf.onZoom = { [weak win] in
-            if let win = win { MainWindow.toggleFill(win, &unzoomed) }
+        pf.onZoom = { [weak window] in
+            if let window { MainWindow.toggleFill(window, &unzoomed) }
         }
         pf.onCollapse = { [weak pf] in pf?.toggleShade() }
-        installLookFrame(win, pf, cell: pv, at: frame, background: Platinum.face,
+        installLookFrame(window, pf, cell: pv, at: frame, background: Platinum.face,
                          shadow: Platinum.castShadow(under:))
         chrome(id).platinumPanelFrame = pf
         return true
@@ -6415,7 +6415,7 @@ extension AppController {
     /// screen and back, the title row drags the window, and the sides and
     /// bottom corners resize it in whole cells. Back in the system's frame
     /// when the look changes. True when anything changed.
-    func pollTVPanelChrome(_ win: NSWindow, _ pv: CellView) -> Bool {
+    func pollTVPanelChrome(_ window: NSWindow, _ pv: CellView) -> Bool {
         let id = ObjectIdentifier(pv)
         let on = pv.handle != 0 && tk_desktop_tv_frame(pv.handle) != 0
         if let shadow = chromes[id]?.tvPanelShadow {
@@ -6426,25 +6426,25 @@ extension AppController {
             chromes[id]?.tvPanelShadow = nil
             shadow.detach(restoreSystemShadow: true)
             pv.onChromeMouse = nil
-            let frame = win.frame
-            win.styleMask = [.titled, .closable, .miniaturizable, .resizable]
-            win.setFrame(frame, display: true)
-            win.makeFirstResponder(pv)
+            let frame = window.frame
+            window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+            window.setFrame(frame, display: true)
+            window.makeFirstResponder(pv)
             pv.redraw()
             return true
         }
         // Wait for the Mac OS 9 frame to come off first.
         guard on, chromes[id]?.platinumPanelFrame == nil else { return false }
         // Whole cells, top-left staying put, so the ring meets the edges.
-        let f0 = win.frame
+        let f0 = window.frame
         let w = snapCells(f0.width, CELL_W, min: 20), h = snapCells(f0.height, CELL_H, min: 6)
-        win.styleMask = [.borderless, .miniaturizable, .resizable]
-        win.backgroundColor = .black
-        win.setFrame(NSRect(x: f0.minX, y: f0.maxY - h, width: w, height: h), display: false)
-        chrome(id).tvPanelShadow = RetroShadow(under: win)
+        window.styleMask = [.borderless, .miniaturizable, .resizable]
+        window.backgroundColor = .black
+        window.setFrame(NSRect(x: f0.minX, y: f0.maxY - h, width: w, height: h), display: false)
+        chrome(id).tvPanelShadow = RetroShadow(under: window)
         var unzoomed: NSRect?
         pv.onChromeMouse = { [weak self, weak pv] e in
-            guard let self = self, let pv = pv, let win = pv.window else { return false }
+            guard let self = self, let pv = pv, let window = pv.window else { return false }
             let p = pv.convert(e.locationInWindow, from: nil)
             let x = Int(p.x / CELL_W), y = Int(p.y / CELL_H)
             let c = pv.cols(), r = pv.rows()
@@ -6453,23 +6453,23 @@ extension AppController {
             if y == 0 {
                 if (1...3).contains(x) {
                     // The close box closes the panels, as the red button does.
-                    if AppController.pressReleased(in: pv, cellsFrom: 1, to: 3) { _ = self.windowShouldClose(win) }
+                    if AppController.pressReleased(in: pv, cellsFrom: 1, to: 3) { _ = self.windowShouldClose(window) }
                 } else if (c - 4...c - 2).contains(x) {
                     if AppController.pressReleased(in: pv, cellsFrom: c - 4, to: c - 2) {
-                        MainWindow.toggleFill(win, &unzoomed)
+                        MainWindow.toggleFill(window, &unzoomed)
                     }
                 } else if e.clickCount == 2 {
-                    MainWindow.toggleFill(win, &unzoomed)
+                    MainWindow.toggleFill(window, &unzoomed)
                 } else {
-                    win.performDrag(with: e)
+                    window.performDrag(with: e)
                 }
                 return true
             }
             guard x == 0 || x >= c - 1 else { return false }
-            trackCellResize(win, left: x == 0, down: y >= r - 1, minCols: 20, minRows: 6) { pv.redraw() }
+            trackCellResize(window, left: x == 0, down: y >= r - 1, minCols: 20, minRows: 6) { pv.redraw() }
             return true
         }
-        win.makeFirstResponder(pv)
+        window.makeFirstResponder(pv)
         pv.redraw()
         return true
     }
@@ -6477,9 +6477,9 @@ extension AppController {
     /// Track a press on `view`'s top-row cells `a...b` until the button
     /// comes up: true when it's released over them.
     static func pressReleased(in view: NSView, cellsFrom a: Int, to b: Int) -> Bool {
-        guard let win = view.window else { return false }
+        guard let window = view.window else { return false }
         let box = NSRect(x: CGFloat(a) * CELL_W, y: 0, width: CGFloat(b - a + 1) * CELL_W, height: CELL_H)
-        while let ev = win.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+        while let ev = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
             if ev.type == .leftMouseUp { return box.contains(view.convert(ev.locationInWindow, from: nil)) }
         }
         return false
@@ -6489,7 +6489,7 @@ extension AppController {
     /// or back into the system's as the look changes, and keep the ring
     /// and its proxy icon current. True when anything changed.
     func pollTVChrome(_ view: CellView) -> Bool {
-        guard let win = view.window as? MainWindow else { return false }
+        guard let window = view.window as? MainWindow else { return false }
         let id = ObjectIdentifier(view)
         let on = tk_desktop_tv_frame(view.handle) != 0
         if let tf = chromes[id]?.tvFrame {
@@ -6499,21 +6499,21 @@ extension AppController {
                 return tf.poll(info: info)
             }
             chromes[id]?.tvFrame = nil
-            removeLookFrame(win, tf, cell: view, at: win.frame)
+            removeLookFrame(window, tf, cell: view, at: window.frame)
             return true
         }
         // Wait for the Mac OS 9 frame to come off first.
         guard on, chromes[id]?.platinumFrame == nil else { return false }
         // Whole cells, top-left staying put, so the ring meets the edges.
-        var frame = win.frame
-        if !win.styleMask.contains(.fullScreen) {
+        var frame = window.frame
+        if !window.styleMask.contains(.fullScreen) {
             let w = (frame.width / CELL_W).rounded(.down) * CELL_W
             let h = (frame.height / CELL_H).rounded(.down) * CELL_H
             frame = NSRect(x: frame.minX, y: frame.maxY - h, width: w, height: h)
         }
         let tf = TVMainFrame(cell: view)
-        win.collectionBehavior.insert(.fullScreenPrimary)
-        installLookFrame(win, tf, cell: view, at: frame, background: .black,
+        window.collectionBehavior.insert(.fullScreenPrimary)
+        installLookFrame(window, tf, cell: view, at: frame, background: .black,
                          shadow: { RetroShadow(under: $0) })
         chrome(id).tvFrame = tf
         _ = pollTVChrome(view)
@@ -6535,17 +6535,17 @@ extension AppController {
             return true
         }
         if let dw = chromes[id]?.tvDialog { return dw.update(spec) }
-        guard let win = view.window, win.isVisible else { return false }
+        guard let window = view.window, window.isVisible else { return false }
         let dw = TVDialogWindow(mainView: view, view: makeSurfaceView(for: view, surface: .dialog))
         chrome(id).tvDialog = dw
         _ = dw.update(spec)
-        dw.present(in: win)
+        dw.present(in: window)
         return true
     }
 
     /// Show / hide / refresh `v`'s native tab strip. True when it changed.
     func pollTabStrip(_ v: CellView) -> Bool {
-        guard let win = v.window else { return false }
+        guard let window = v.window else { return false }
         let id = ObjectIdentifier(v)
         let on = tk_desktop_native_ui(v.handle) != 0
         if chromes[id]?.tabStrip == nil {
@@ -6556,7 +6556,7 @@ extension AppController {
             acc.view = strip
             strip.onSelect = { [weak self, weak v] i in if let v = v { self?.selectTab(v, i) } }
             strip.onClose = { [weak self, weak v] i in if let v = v { self?.closeTab(v, i) } }
-            win.addTitlebarAccessoryViewController(acc)
+            window.addTitlebarAccessoryViewController(acc)
             chrome(id).tabStrip = (acc, strip)
         }
         guard let entry = chromes[id]?.tabStrip else { return false }
@@ -6682,10 +6682,10 @@ extension AppController {
                 dc.show()
             } else {
                 // A dialog opened by another goes on top of that one's sheet.
-                guard let win = level == 0 ? v.window : live[level - 1].window,
-                      win.isVisible, win.attachedSheet == nil else { break }
+                guard let window = level == 0 ? v.window : live[level - 1].window,
+                      window.isVisible, window.attachedSheet == nil else { break }
                 _ = dc.update(tree)
-                dc.present(in: win)
+                dc.present(in: window)
             }
             live.append(dc)
             changed = true
@@ -6720,23 +6720,23 @@ extension AppController {
             return false
         }
         guard let dialog = dialog, let kind = dialog["kind"] as? String,
-              let win = sheetHost(view), win.isVisible, win.attachedSheet == nil
+              let window = sheetHost(view), window.isVisible, window.attachedSheet == nil
         else { return false }
         if tk_desktop_platinum_ui(view.handle) != 0 {
             switch kind {
-            case "confirm": showPlatinumConfirm(dialog, for: view, in: win)
-            case "prompt": showPlatinumPrompt(dialog, for: view, in: win)
-            case "choice": showPlatinumChoice(dialog, for: view, in: win)
+            case "confirm": showPlatinumConfirm(dialog, for: view, in: window)
+            case "prompt": showPlatinumPrompt(dialog, for: view, in: window)
+            case "choice": showPlatinumChoice(dialog, for: view, in: window)
             default: return false
             }
             return true
         }
         switch kind {
-        case "confirm": showConfirmSheet(dialog, for: view, in: win)
-        case "prompt": showPromptSheet(dialog, for: view, in: win)
-        case "save_as": showSavePanel(dialog, for: view, in: win)
-        case "choice": showChoiceSheet(dialog, for: view, in: win)
-        case "color": showColorSheet(dialog, for: view, in: win)
+        case "confirm": showConfirmSheet(dialog, for: view, in: window)
+        case "prompt": showPromptSheet(dialog, for: view, in: window)
+        case "save_as": showSavePanel(dialog, for: view, in: window)
+        case "choice": showChoiceSheet(dialog, for: view, in: window)
+        case "color": showColorSheet(dialog, for: view, in: window)
         default: return false
         }
         return true
@@ -6754,7 +6754,7 @@ extension AppController {
 
     /// The Mac OS 9 look's confirm: a Platinum alert, the core's buttons
     /// right-aligned in its own order, each answering to its first letter.
-    private func showPlatinumConfirm(_ d: [String: Any], for v: CellView, in win: NSWindow) {
+    private func showPlatinumConfirm(_ d: [String: Any], for v: CellView, in window: NSWindow) {
         let labels = d["buttons"] as? [String] ?? []
         guard !labels.isEmpty else { return }
         let def = min(max(d["default"] as? Int ?? 0, 0), labels.count - 1)
@@ -6769,7 +6769,7 @@ extension AppController {
         let tree = Platinum.alertTree(icon: destructive >= 0 ? "caution" : "note",
                                       message: d["message"] as? String ?? "", buttons: buttons,
                                       cancelKey: labels.firstIndex(of: "Cancel").map { "\($0)" } ?? "")
-        showPlatinumAlert(tree, for: v, in: win, name: "confirm") { key, _ in
+        showPlatinumAlert(tree, for: v, in: window, name: "confirm") { key, _ in
             tk_desktop_native_confirm_answer(v.handle, Int64(Int(key) ?? -1))
         }
     }
@@ -6777,7 +6777,7 @@ extension AppController {
     /// Show a host-built Platinum alert for `v`. `answer` gets the pressed
     /// button's key and the fields' values by key, runs the core's answer
     /// and returns its host action.
-    private func showPlatinumAlert(_ tree: [String: Any], for v: CellView, in win: NSWindow,
+    private func showPlatinumAlert(_ tree: [String: Any], for v: CellView, in window: NSWindow,
                                    titled: Bool = false, name: String = "alert",
                                    answer: @escaping (String, [String: String]) -> Int32) {
         let id = ObjectIdentifier(v)
@@ -6792,12 +6792,12 @@ extension AppController {
         })
         _ = alert.update(tree)
         chrome(id).platinumAlert = alert
-        alert.present(in: win)
+        alert.present(in: window)
     }
 
     /// A one-field prompt (Go to Line, Rename, …) as a Platinum dialog: the
     /// field under its label, Cancel and the action named for what it does.
-    private func showPlatinumPrompt(_ d: [String: Any], for v: CellView, in win: NSWindow) {
+    private func showPlatinumPrompt(_ d: [String: Any], for v: CellView, in window: NSWindow) {
         var label = (d["label"] as? String ?? "").trimmingCharacters(in: .whitespaces)
         if label.hasSuffix(":") { label.removeLast() }
         let text = d["text"] as? String ?? ""
@@ -6806,7 +6806,7 @@ extension AppController {
             buttons: [["k": "button", "key": "cancel", "text": "Cancel", "f": UIFlag.CANCEL],
                       ["k": "button", "key": "ok", "text": d["action"] as? String ?? "OK", "f": UIFlag.DEFAULT]],
             cancelKey: "cancel")
-        showPlatinumAlert(tree, for: v, in: win) {
+        showPlatinumAlert(tree, for: v, in: window) {
             key, values in
             withUTF8Arg(values["text"] ?? text) { p, l in
                 tk_desktop_native_prompt_answer(v.handle, p, l, key == "ok" ? 1 : 0)
@@ -6816,7 +6816,7 @@ extension AppController {
 
     /// A language server's list of actions (or a color's presentations) as
     /// a Platinum alert: one button per action, plus Dismiss.
-    private func showPlatinumChoice(_ d: [String: Any], for v: CellView, in win: NSWindow) {
+    private func showPlatinumChoice(_ d: [String: Any], for v: CellView, in window: NSWindow) {
         let actions = d["actions"] as? [String] ?? []
         var buttons: [[String: Any]] = [["k": "button", "key": "-1", "text": actions.isEmpty ? "OK" : "Dismiss",
                                          "f": actions.isEmpty ? UIFlag.DEFAULT : UIFlag.CANCEL]]
@@ -6826,14 +6826,14 @@ extension AppController {
         }
         let tree = Platinum.alertTree(icon: "note", message: d["message"] as? String ?? "",
                                       buttons: buttons, cancelKey: "-1")
-        showPlatinumAlert(tree, for: v, in: win) {
+        showPlatinumAlert(tree, for: v, in: window) {
             key, _ in
             tk_desktop_native_choice_answer(v.handle, Int64(Int(key) ?? -1))
             return 0
         }
     }
 
-    private func showConfirmSheet(_ d: [String: Any], for v: CellView, in win: NSWindow) {
+    private func showConfirmSheet(_ d: [String: Any], for v: CellView, in window: NSWindow) {
         let labels = d["buttons"] as? [String] ?? []
         guard !labels.isEmpty else { return }
         let def = min(max(d["default"] as? Int ?? 0, 0), labels.count - 1)
@@ -6861,7 +6861,7 @@ extension AppController {
             }
         }
         chrome(ObjectIdentifier(v)).nativeSheet = alert.window
-        alert.beginSheetModal(for: win) { [weak self, weak v] response in
+        alert.beginSheetModal(for: window) { [weak self, weak v] response in
             guard let self = self, let v = v, response != .abort else { return }
             let pos = response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
             let choice = pos >= 0 && pos < order.count ? order[pos] : -1
@@ -6869,7 +6869,7 @@ extension AppController {
         }
     }
 
-    private func showPromptSheet(_ d: [String: Any], for v: CellView, in win: NSWindow) {
+    private func showPromptSheet(_ d: [String: Any], for v: CellView, in window: NSWindow) {
         let alert = NSAlert()
         var label = (d["label"] as? String ?? "").trimmingCharacters(in: .whitespaces)
         if label.hasSuffix(":") { label.removeLast() }
@@ -6883,7 +6883,7 @@ extension AppController {
         alert.accessoryView = field
         alert.window.initialFirstResponder = field
         chrome(ObjectIdentifier(v)).nativeSheet = alert.window
-        alert.beginSheetModal(for: win) { [weak self, weak v] response in
+        alert.beginSheetModal(for: window) { [weak self, weak v] response in
             guard let self = self, let v = v, response != .abort else { return }
             let ok = response == .alertFirstButtonReturn
             let text = field.stringValue
@@ -6897,14 +6897,14 @@ extension AppController {
 
     /// A list of named actions from a language server (or the color
     /// presentations of a color): one button per action, plus Dismiss.
-    private func showChoiceSheet(_ d: [String: Any], for v: CellView, in win: NSWindow) {
+    private func showChoiceSheet(_ d: [String: Any], for v: CellView, in window: NSWindow) {
         let actions = d["actions"] as? [String] ?? []
         let alert = NSAlert()
         alert.messageText = d["message"] as? String ?? ""
         for a in actions { alert.addButton(withTitle: a) }
         alert.addButton(withTitle: actions.isEmpty ? "OK" : "Dismiss").keyEquivalent = "\u{1b}"
         chrome(ObjectIdentifier(v)).nativeSheet = alert.window
-        alert.beginSheetModal(for: win) { [weak self, weak v] response in
+        alert.beginSheetModal(for: window) { [weak self, weak v] response in
             guard let self = self, let v = v, response != .abort else { return }
             let i = response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
             let index = i >= 0 && i < actions.count ? i : -1
@@ -6914,7 +6914,7 @@ extension AppController {
 
     /// The color under the swatch: a system color well (it opens the macOS
     /// color panel) and the notation to write it back in.
-    private func showColorSheet(_ d: [String: Any], for v: CellView, in win: NSWindow) {
+    private func showColorSheet(_ d: [String: Any], for v: CellView, in window: NSWindow) {
         let rgb = d["rgb"] as? Int ?? 0
         let well = NSColorWell(frame: NSRect(x: 0, y: 34, width: 280, height: 44))
         if #available(macOS 13.0, *) { well.colorWellStyle = .expanded }
@@ -6932,7 +6932,7 @@ extension AppController {
         alert.addButton(withTitle: "Apply")
         alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
         chrome(ObjectIdentifier(v)).nativeSheet = alert.window
-        alert.beginSheetModal(for: win) { [weak self, weak v] response in
+        alert.beginSheetModal(for: window) { [weak self, weak v] response in
             guard let self = self, let v = v, response != .abort else { return }
             NSColorPanel.shared.orderOut(nil)
             let c = well.color.usingColorSpace(.sRGB) ?? well.color
@@ -6948,7 +6948,7 @@ extension AppController {
         }
     }
 
-    private func showSavePanel(_ d: [String: Any], for v: CellView, in win: NSWindow) {
+    private func showSavePanel(_ d: [String: Any], for v: CellView, in window: NSWindow) {
         let panel = NSSavePanel()
         panel.canCreateDirectories = true
         let dir = d["dir"] as? String ?? ""
@@ -6957,7 +6957,7 @@ extension AppController {
         }
         panel.nameFieldStringValue = d["name"] as? String ?? ""
         chrome(ObjectIdentifier(v)).nativeSheet = panel
-        panel.beginSheetModal(for: win) { [weak self, weak v] response in
+        panel.beginSheetModal(for: window) { [weak self, weak v] response in
             guard let self = self, let v = v, response != .abort else { return }
             let path = response == .OK ? (panel.url?.path ?? "") : ""
             self.finishNativeSheet(v) {
@@ -7350,14 +7350,14 @@ extension NSWindow {
     }
 }
 
-/// Render `win` (frame view: titlebar + accessories + content) and its
+/// Render `window` (frame view: titlebar + accessories + content) and its
 /// attached sheet into one PNG, entirely offscreen — works with the display
 /// asleep, unlike `screencapture`.
-func captureWindowPNG(_ win: NSWindow, to path: String) {
+func captureWindowPNG(_ window: NSWindow, to path: String) {
     // A borderless window (the Turbo Vision and Mac OS 9 frames) can keep a
     // frame view sized for its old title bar; its content view is the window.
-    let borderless = !win.styleMask.contains(.titled)
-    guard let frameView = borderless ? win.contentView : win.contentView?.superview,
+    let borderless = !window.styleMask.contains(.titled)
+    guard let frameView = borderless ? window.contentView : window.contentView?.superview,
           let rep = frameView.bitmapImageRepForCachingDisplay(in: frameView.bounds)
     else { return }
     frameView.cacheDisplay(in: frameView.bounds, to: rep)
@@ -7369,16 +7369,16 @@ func captureWindowPNG(_ win: NSWindow, to path: String) {
     // The titlebar material renders transparent offscreen: back it with the
     // window color so the PNG isn't see-through (in a dark viewer the tab
     // titles otherwise read black on black).
-    win.effectiveAppearance.performAsCurrentDrawingAppearance {
+    window.effectiveAppearance.performAsCurrentDrawingAppearance {
         NSColor.windowBackgroundColor.setFill()
         NSRect(origin: .zero, size: size).fill()
     }
     img.draw(in: NSRect(origin: .zero, size: size))
     // Sheets hang from the bottom of the titlebar, centered — and a sheet's
     // own sheet from the top of that one.
-    var parent = win
+    var parent = window
     var midX = size.width / 2
-    var top = size.height - (win.frame.height - win.contentLayoutRect.height)
+    var top = size.height - (window.frame.height - window.contentLayoutRect.height)
     while let sheet = parent.attachedSheet, let sv = sheet.contentView?.superview,
           let srep = sv.bitmapImageRepForCachingDisplay(in: sv.bounds) {
         sv.cacheDisplay(in: sv.bounds, to: srep)
@@ -7401,7 +7401,7 @@ func captureWindowPNG(_ win: NSWindow, to path: String) {
             guard let sv = c.contentView as? RetroShadowView else { continue }
             NSGraphicsContext.saveGraphicsState()
             let transform = NSAffineTransform()
-            transform.translateX(by: c.frame.minX - win.frame.minX, yBy: c.frame.minY - win.frame.minY)
+            transform.translateX(by: c.frame.minX - window.frame.minX, yBy: c.frame.minY - window.frame.minY)
             transform.concat()
             sv.draw(sv.bounds)
             NSGraphicsContext.restoreGraphicsState()
@@ -7413,12 +7413,12 @@ func captureWindowPNG(_ win: NSWindow, to path: String) {
                   let crep = cv.bitmapImageRepForCachingDisplay(in: cv.bounds) else { continue }
             shadows(of: c)
             cv.cacheDisplay(in: cv.bounds, to: crep)
-            crep.draw(in: NSRect(x: c.frame.minX - win.frame.minX, y: c.frame.minY - win.frame.minY,
+            crep.draw(in: NSRect(x: c.frame.minX - window.frame.minX, y: c.frame.minY - window.frame.minY,
                                  width: c.frame.width, height: c.frame.height))
             children(of: c)
         }
     }
-    children(of: win)
+    children(of: window)
     out.unlockFocus()
     guard let tiff = out.tiffRepresentation, let bmp = NSBitmapImageRep(data: tiff),
           let png = bmp.representation(using: .png, properties: [:]) else { return }
@@ -7748,23 +7748,23 @@ final class LookCard: NSView {
         P.fill(rect, NSColor(srgbRed: 0.40, green: 0.40, blue: 0.60, alpha: 1))   // the desktop
         // The window: frame, pinstriped title bar with its boxes, tabs, a
         // white editor and its scroll bar.
-        let win = NSRect(x: rect.minX + 8, y: rect.minY + 8, width: rect.width - 16, height: rect.height - 12)
-        P.fill(win, P.face)
-        P.outline(win, .black)
-        P.bevel(win.insetBy(dx: 1, dy: 1), P.light, P.shadow)
-        var y = win.minY + 4
-        while y + 1 < win.minY + 14 {
-            P.fill(NSRect(x: win.minX + 18, y: y, width: win.width - 50, height: 1), P.shadow)
-            P.fill(NSRect(x: win.minX + 19, y: y + 1, width: win.width - 50, height: 1), P.light)
+        let window = NSRect(x: rect.minX + 8, y: rect.minY + 8, width: rect.width - 16, height: rect.height - 12)
+        P.fill(window, P.face)
+        P.outline(window, .black)
+        P.bevel(window.insetBy(dx: 1, dy: 1), P.light, P.shadow)
+        var y = window.minY + 4
+        while y + 1 < window.minY + 14 {
+            P.fill(NSRect(x: window.minX + 18, y: y, width: window.width - 50, height: 1), P.shadow)
+            P.fill(NSRect(x: window.minX + 19, y: y + 1, width: window.width - 50, height: 1), P.light)
             y += 2
         }
-        for x in [win.minX + 6, win.maxX - 28, win.maxX - 15] {
-            let b = NSRect(x: x, y: win.minY + 4, width: 9, height: 9)
+        for x in [window.minX + 6, window.maxX - 28, window.maxX - 15] {
+            let b = NSRect(x: x, y: window.minY + 4, width: 9, height: 9)
             P.fill(b.insetBy(dx: -2, dy: -2), P.face)
             P.outline(b, P.dark)
             P.bevel(b.insetBy(dx: 1, dy: 1), P.light, P.shadow)
         }
-        let content = NSRect(x: win.minX + 5, y: win.minY + 18, width: win.width - 10, height: win.height - 23)
+        let content = NSRect(x: window.minX + 5, y: window.minY + 18, width: window.width - 10, height: window.height - 23)
         let tabH: CGFloat = 13
         P.fill(NSRect(x: content.minX, y: content.minY + tabH - 1, width: content.width, height: 1), P.dark)
         for (tabIndex, w) in [CGFloat(48), 56, 40].enumerated().reversed() {
@@ -7820,14 +7820,14 @@ final class LookCard: NSView {
             fill(.black, NSRect(x: rect.minX + 10 + CGFloat(menuIndex) * 34, y: rect.minY + 4, width: 22, height: 4))
         }
         // Editor window: double-line frame, code in VGA colors.
-        let win = NSRect(x: rect.minX + 6, y: rect.minY + 18, width: rect.width - 12, height: rect.height - 36)
+        let window = NSRect(x: rect.minX + 6, y: rect.minY + 18, width: rect.width - 12, height: rect.height - 36)
         NSColor.white.setStroke()
         for inset in [CGFloat(0), 3] {
-            let path = NSBezierPath(rect: win.insetBy(dx: inset + 0.5, dy: inset + 0.5))
+            let path = NSBezierPath(rect: window.insetBy(dx: inset + 0.5, dy: inset + 0.5))
             path.lineWidth = 1
             path.stroke()
         }
-        codeLines(win.insetBy(dx: 6, dy: 6), colors: [yellow, cyan, .white, cyan], step: 11, height: 4)
+        codeLines(window.insetBy(dx: 6, dy: 6), colors: [yellow, cyan, .white, cyan], step: 11, height: 4)
         // A gray dialog with its black drop shadow.
         let dialog = NSRect(x: rect.midX - rect.width * 0.28, y: rect.midY - 18, width: rect.width * 0.56, height: 46)
         fill(.black, dialog.offsetBy(dx: 6, dy: 5))
@@ -8600,8 +8600,8 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
     private var leftSplit: NSSplitView?
     private var rightSplit: NSSplitView?
 
-    func present(in win: NSWindow) {
-        let p = GitWindowPlacement(window: window, parent: win, project: view?.project)
+    func present(in parentWindow: NSWindow) {
+        let p = GitWindowPlacement(window: window, parent: parentWindow, project: view?.project)
         p.defaultFrame = { [weak window] pw in
             let room = pw.contentLayoutRect.size
             let content = NSSize(width: max(760, room.width - 40), height: max(480, room.height - 30))
@@ -9667,7 +9667,7 @@ final class CodePreview: NSTextView {
 protocol CoreSheet: AnyObject {
     init(view: CellView)
     func update(_ data: Data) -> Bool
-    func present(in win: NSWindow)
+    func present(in window: NSWindow)
     func dismiss()
 }
 
@@ -9750,12 +9750,12 @@ final class HistoryController: NSObject, NSTableViewDataSource, NSTableViewDeleg
 
     private var splitView: NSSplitView?
 
-    func present(in win: NSWindow) {
-        let room = win.contentLayoutRect.size
+    func present(in window: NSWindow) {
+        let room = window.contentLayoutRect.size
         panel.setContentSize(NSSize(width: max(700, room.width - 40), height: max(460, room.height - 30)))
         panel.contentView?.layoutSubtreeIfNeeded()
         splitView?.setPosition(min(380, panel.frame.width * 0.36), ofDividerAt: 0)
-        win.beginSheet(panel, completionHandler: nil)
+        window.beginSheet(panel, completionHandler: nil)
         panel.makeFirstResponder(table)
     }
 
@@ -9923,10 +9923,10 @@ final class MergeController: NSObject, NSTextViewDelegate {
         panel.contentView = content
     }
 
-    func present(in win: NSWindow) {
-        let room = win.contentLayoutRect.size
+    func present(in window: NSWindow) {
+        let room = window.contentLayoutRect.size
         panel.setContentSize(NSSize(width: max(640, min(1000, room.width - 40)), height: max(420, room.height - 30)))
-        win.beginSheet(panel, completionHandler: nil)
+        window.beginSheet(panel, completionHandler: nil)
     }
 
     func dismiss() {
@@ -10142,8 +10142,8 @@ final class ReviewPickerController: NSObject, NSTableViewDataSource, NSTableView
         panel.contentView = content
     }
 
-    func present(in win: NSWindow) {
-        win.beginSheet(panel, completionHandler: nil)
+    func present(in window: NSWindow) {
+        window.beginSheet(panel, completionHandler: nil)
         panel.makeFirstResponder(table)
     }
 
@@ -11660,8 +11660,8 @@ final class PlatinumPaneHeader: PaneHeaderBase {
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
         // object: nil would observe every window's key changes.
-        guard let win = window else { return }
-        observers = Platinum.observeKeyState(of: win) { [weak self] in self?.needsDisplay = true }
+        guard let window else { return }
+        observers = Platinum.observeKeyState(of: window) { [weak self] in self?.needsDisplay = true }
     }
 
     private var boxY: CGFloat { floor((bounds.height - 12) / 2) }
@@ -11728,11 +11728,11 @@ final class PlatinumPaneHeader: PaneHeaderBase {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func mouseDown(with event: NSEvent) {
-        guard let win = window,
+        guard let window,
               let (i, r) = control(at: convert(event.locationInWindow, from: nil)) else { return }
         pressed = i
         var inside = true
-        while let event = win.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+        while let event = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
             inside = r.contains(convert(event.locationInWindow, from: nil))
             if event.type == .leftMouseUp { break }
             pressed = inside ? i : -1
@@ -12059,7 +12059,7 @@ final class DebugInspectOverlay: NSView, NSTableViewDataSource, NSTableViewDeleg
     }
 
     private func promptWatch() {
-        guard let win = window else { return }
+        guard let window else { return }
         let a = NSAlert()
         a.messageText = "Add Watch"
         a.informativeText = "Expression to evaluate whenever the debugger stops:"
@@ -12068,7 +12068,7 @@ final class DebugInspectOverlay: NSView, NSTableViewDataSource, NSTableViewDeleg
         a.addButton(withTitle: "Add")
         a.addButton(withTitle: "Cancel")
         a.window.initialFirstResponder = field
-        a.beginSheetModal(for: win) { [weak self] response in
+        a.beginSheetModal(for: window) { [weak self] response in
             guard response == .alertFirstButtonReturn else { return }
             let e = field.stringValue.trimmingCharacters(in: .whitespaces)
             if !e.isEmpty { self?.act(3, -1, e) }
@@ -12277,10 +12277,10 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
         panel.contentView = content
     }
 
-    func present(in win: NSWindow) {
-        parentSize = win.contentLayoutRect.size
+    func present(in window: NSWindow) {
+        parentSize = window.contentLayoutRect.size
         fitPanel()
-        win.beginSheet(panel, completionHandler: nil)
+        window.beginSheet(panel, completionHandler: nil)
     }
 
     func show() {
@@ -13093,7 +13093,7 @@ protocol DeclarativeSurface: AnyObject {
     /// project in a new window).
     var onAction: ((Int32) -> Void)? { get set }
     func update(_ tree: [String: Any]) -> Bool
-    func present(in win: NSWindow)
+    func present(in window: NSWindow)
     func show()
     func dismiss()
 }
@@ -13178,12 +13178,12 @@ enum Platinum {
     /// window's frame goes flat and its controls draw dimmed.
     static func active(_ view: NSView) -> Bool { view.window?.isKeyWindow ?? false }
 
-    /// Calls `onChange` when `win` gains or loses key. The caller keeps
+    /// Calls `onChange` when `window` gains or loses key. The caller keeps
     /// the tokens and removes them when the window goes: a block observer
     /// isn't removed by `removeObserver(self)`.
-    static func observeKeyState(of win: NSWindow, _ onChange: @escaping () -> Void) -> [NSObjectProtocol] {
+    static func observeKeyState(of window: NSWindow, _ onChange: @escaping () -> Void) -> [NSObjectProtocol] {
         [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification].map {
-            NotificationCenter.default.addObserver(forName: $0, object: win, queue: .main) { _ in onChange() }
+            NotificationCenter.default.addObserver(forName: $0, object: window, queue: .main) { _ in onChange() }
         }
     }
 
@@ -13196,8 +13196,8 @@ enum Platinum {
     }
 
     /// The 1-point Mac OS 9 drop shadow under a Platinum window.
-    static func castShadow(under win: NSWindow) -> RetroShadow {
-        RetroShadow(under: win, offset: { NSSize(width: 1, height: 1) }, color: NSColor(white: 0, alpha: 0.5))
+    static func castShadow(under window: NSWindow) -> RetroShadow {
+        RetroShadow(under: window, offset: { NSSize(width: 1, height: 1) }, color: NSColor(white: 0, alpha: 0.5))
     }
 
     /// A one-point bevel just inside `r`: `tl` along the top and left, `br`
@@ -13620,10 +13620,10 @@ enum Platinum {
         arrow: CGFloat, maxTop: Int, visible: Int,
         top: () -> Int, scroll: (Int) -> Void, pressed: (Int) -> Void
     ) {
-        guard maxTop > 0, let win = view.window else { return }
+        guard maxTop > 0, let window = view.window else { return }
         if thumb.contains(start) {
             let grab = start.y - thumb.minY
-            while let event = win.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+            while let event = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
                 if event.type == .leftMouseUp { break }
                 let y = view.convert(event.locationInWindow, from: nil).y - grab
                 scroll(Int(thumbPos(in: sb, thumb: thumb, top: y, max: Double(maxTop)).rounded()))
@@ -13646,7 +13646,7 @@ enum Platinum {
         if part <= 2 { pressed(part) }
         step()
         NSEvent.startPeriodicEvents(afterDelay: 0.3, withPeriod: 0.05)
-        while let event = win.nextEvent(matching: [.leftMouseUp, .periodic, .leftMouseDragged]) {
+        while let event = window.nextEvent(matching: [.leftMouseUp, .periodic, .leftMouseDragged]) {
             if event.type == .leftMouseUp { break }
             if event.type == .periodic { step() }
         }
@@ -13757,10 +13757,10 @@ enum Platinum {
     /// whether the pointer is over the control; true when it was released
     /// there.
     static func track(_ view: NSView, _ inside: @escaping (Bool) -> Void) -> Bool {
-        guard let win = view.window else { return false }
+        guard let window = view.window else { return false }
         inside(true)
         var over = true
-        while let event = win.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+        while let event = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
             over = view.bounds.contains(view.convert(event.locationInWindow, from: nil))
             if event.type == .leftMouseUp { break }
             inside(over)
@@ -14187,9 +14187,9 @@ final class PPopup: PNode {
     }
 
     override func mouseDown(with event: NSEvent) {
-        guard enabled, let win = window, !options.isEmpty else { return }
+        guard enabled, let window, !options.isEmpty else { return }
         pressed = true
-        let screen = win.convertToScreen(convert(bounds, to: nil))
+        let screen = window.convertToScreen(convert(bounds, to: nil))
         let items = options.enumerated().map { PMItem(title: $1, mark: $0 == selected ? "✓" : "") }
         let pick = PlatinumMenuSession.popUp(items, selected: selected, over: screen)
         pressed = false
@@ -14283,12 +14283,12 @@ final class PText: PNode {
     }
 
     private func pickFile() {
-        guard let win = window else { return }
+        guard let window else { return }
         let panel = NSOpenPanel()
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         let k = key
-        panel.beginSheetModal(for: win) { [weak self] r in
+        panel.beginSheetModal(for: window) { [weak self] r in
             if r == .OK, let url = panel.url {
                 self?.field.stringValue = url.path
                 self?.dialog?.set(k, url.path)
@@ -14929,10 +14929,10 @@ class PlatinumFrameView: NSView {
         let point = convert(event.locationInWindow, from: nil)
         guard titled, point.y < Self.titleH else { return }
         if let (i, box) = boxes.first(where: { $0.1.insetBy(dx: -2, dy: -2).contains(point) }) {
-            guard let win = window else { return }
+            guard let window else { return }
             pressedBox = i
             var inside = true
-            while let event = win.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+            while let event = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
                 inside = box.insetBy(dx: -2, dy: -2).contains(convert(event.locationInWindow, from: nil))
                 if event.type == .leftMouseUp { break }
                 pressedBox = inside ? i : -1
@@ -14976,14 +14976,14 @@ final class MainWindow: NSWindow {
 
     /// A borderless window's zoom: fill the screen, and back to
     /// `unzoomed` (where it was before) when it already does.
-    static func toggleFill(_ win: NSWindow, _ unzoomed: inout NSRect?) {
-        guard let vf = win.screen?.visibleFrame else { return }
-        if let u = unzoomed, win.frame.size == vf.size {
+    static func toggleFill(_ window: NSWindow, _ unzoomed: inout NSRect?) {
+        guard let vf = window.screen?.visibleFrame else { return }
+        if let u = unzoomed, window.frame.size == vf.size {
             unzoomed = nil
-            win.setFrame(u, display: true)
+            window.setFrame(u, display: true)
         } else {
-            unzoomed = win.frame
-            win.setFrame(vf, display: true)
+            unzoomed = window.frame
+            window.setFrame(vf, display: true)
         }
     }
 }
@@ -14998,30 +14998,30 @@ protocol LookFrame: NSView {
 extension PlatinumMainFrame: LookFrame {}
 extension TVMainFrame: LookFrame {}
 
-/// Make `win` borderless inside `frame` (which holds `cell`) at `f`,
+/// Make `window` borderless inside `frame` (which holds `cell`) at `f`,
 /// under the look's shadow.
 func installLookFrame(
-    _ win: NSWindow, _ frame: LookFrame, cell: NSView, at f: NSRect,
+    _ window: NSWindow, _ frame: LookFrame, cell: NSView, at f: NSRect,
     background: NSColor, shadow: (NSWindow) -> RetroShadow
 ) {
-    win.styleMask = [.borderless, .miniaturizable, .resizable]
-    win.backgroundColor = background
-    win.contentView = frame
-    win.setFrame(f, display: false)
-    frame.retroShadow = shadow(win)
+    window.styleMask = [.borderless, .miniaturizable, .resizable]
+    window.backgroundColor = background
+    window.contentView = frame
+    window.setFrame(f, display: false)
+    frame.retroShadow = shadow(window)
     frame.layoutChrome()
-    win.makeFirstResponder(cell)
+    window.makeFirstResponder(cell)
 }
 
-/// Take `win` out of `frame` and back into the system's frame (and
+/// Take `window` out of `frame` and back into the system's frame (and
 /// shadow), `cell` its content again, at `f`.
-func removeLookFrame(_ win: NSWindow, _ frame: LookFrame, cell: NSView, at f: NSRect) {
+func removeLookFrame(_ window: NSWindow, _ frame: LookFrame, cell: NSView, at f: NSRect) {
     frame.retroShadow?.detach(restoreSystemShadow: true)
     cell.removeFromSuperview()
-    win.styleMask = [.titled, .closable, .miniaturizable, .resizable]
-    win.contentView = cell
-    win.setFrame(f, display: true)
-    win.makeFirstResponder(cell)
+    window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+    window.contentView = cell
+    window.setFrame(f, display: true)
+    window.makeFirstResponder(cell)
 }
 
 /// The Turbo Vision look's project window: borderless, with the grid one
@@ -15139,7 +15139,7 @@ final class TVMainFrame: NSView, NSDraggingSource {
     }
 
     private func frameMouse(_ event: NSEvent) {
-        guard let win = window else { return }
+        guard let window else { return }
         let p = chrome.convert(event.locationInWindow, from: nil)
         let x = Int(p.x / CELL_W), y = Int(p.y / CELL_H)
         let c = cols, r = rows
@@ -15150,7 +15150,7 @@ final class TVMainFrame: NSView, NSDraggingSource {
             return
         }
         if (1...3).contains(x) {
-            if pressed(cellsFrom: 1, to: 3) { win.performClose(nil) }
+            if pressed(cellsFrom: 1, to: 3) { window.performClose(nil) }
             return
         }
         if (c - 4...c - 2).contains(x) {
@@ -15170,47 +15170,47 @@ final class TVMainFrame: NSView, NSDraggingSource {
         }
         if event.clickCount == 2 {
             switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") {
-            case "Minimize": win.performMiniaturize(nil)
+            case "Minimize": window.performMiniaturize(nil)
             case "None": break
-            default: win.performZoom(nil)
+            default: window.performZoom(nil)
             }
             return
         }
-        win.performDrag(with: event)
+        window.performDrag(with: event)
     }
 
     /// Track a press on title-row cells `a...b`: true when it's released
     /// over them.
     private func pressed(cellsFrom a: Int, to b: Int) -> Bool {
-        guard let win = window else { return false }
+        guard let window else { return false }
         let box = NSRect(x: CGFloat(a) * CELL_W, y: 0, width: CGFloat(b - a + 1) * CELL_W, height: CELL_H)
-        while let ev = win.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+        while let ev = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
             if ev.type == .leftMouseUp { return box.contains(chrome.convert(ev.locationInWindow, from: nil)) }
         }
         return false
     }
 
     private func zoom(fill: Bool) {
-        guard let win = window else { return }
-        if fill && !win.styleMask.contains(.fullScreen) {
-            win.performZoom(nil)
+        guard let window else { return }
+        if fill && !window.styleMask.contains(.fullScreen) {
+            window.performZoom(nil)
         } else {
-            win.toggleFullScreen(nil)
+            window.toggleFullScreen(nil)
         }
     }
 
     /// Drag a side (or a bottom corner, `down`) in whole cells, the opposite
     /// side and the top staying put.
     private func resize(left: Bool, down: Bool) {
-        guard let win = window else { return }
-        trackCellResize(win, left: left, down: down, minCols: 40, minRows: 12)
+        guard let window else { return }
+        trackCellResize(window, left: left, down: down, minCols: 40, minRows: 12)
     }
 
     /// A press on the proxy icon: past a few points of motion, drag the file.
     private func dragIcon(_ down: NSEvent) {
-        guard let win = window else { return }
+        guard let window else { return }
         let start = down.locationInWindow
-        while let ev = win.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+        while let ev = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
             if ev.type == .leftMouseUp { return }
             let q = ev.locationInWindow
             if hypot(q.x - start.x, q.y - start.y) > 3 {
@@ -15265,7 +15265,7 @@ final class TVMainFrame: NSView, NSDraggingSource {
 final class TVDialogWindow: NSObject {
     let view: CellView
     weak var mainView: CellView?
-    private let win: TVCellWindow
+    private let window: TVCellWindow
     private var shadow: RetroShadow?
     private var kind = ""
     private var size = (cols: 0, rows: 0)
@@ -15276,18 +15276,18 @@ final class TVDialogWindow: NSObject {
     init(mainView: CellView, view: CellView) {
         self.view = view
         self.mainView = mainView
-        win = TVCellWindow.make(NSRect(x: 0, y: 0, width: 400, height: 200), view: view)
+        window = TVCellWindow.make(NSRect(x: 0, y: 0, width: 400, height: 200), view: view)
         super.init()
-        win.isReleasedWhenClosed = false
+        window.isReleasedWhenClosed = false
         view.onChromeMouse = { [weak self] e in self?.chromeMouse(e) ?? false }
     }
 
     func present(in parent: NSWindow) {
         place(over: parent)
-        parent.addChildWindow(win, ordered: .above)
-        win.makeKeyAndOrderFront(nil)
-        shadow = RetroShadow(under: win)
-        win.makeFirstResponder(view)
+        parent.addChildWindow(window, ordered: .above)
+        window.makeKeyAndOrderFront(nil)
+        shadow = RetroShadow(under: window)
+        window.makeFirstResponder(view)
     }
 
     func dismiss() {
@@ -15295,8 +15295,8 @@ final class TVDialogWindow: NSObject {
         view.handle = 0          // the project window's view owns the handle
         shadow?.detach()
         shadow = nil
-        win.parent?.removeChildWindow(win)
-        win.orderOut(nil)
+        window.parent?.removeChildWindow(window)
+        window.orderOut(nil)
     }
 
     /// Adopt the core's `{kind, title, cols, rows, resizable}` and repaint.
@@ -15304,7 +15304,7 @@ final class TVDialogWindow: NSObject {
         var changed = false
         let k = spec["kind"] as? String ?? ""
         let c = spec["cols"] as? Int ?? 40, r = spec["rows"] as? Int ?? 10
-        win.title = spec["title"] as? String ?? ""
+        window.title = spec["title"] as? String ?? ""
         if k != kind {
             // Another dialog in the same window: its own size again.
             kind = k
@@ -15315,12 +15315,12 @@ final class TVDialogWindow: NSObject {
         if (c, r) != size || cell != cellSize {
             size = (c, r)
             cellSize = cell
-            if !userSized, let p = win.parent { place(over: p); changed = true }
+            if !userSized, let p = window.parent { place(over: p); changed = true }
         }
         // Modal: the project window taking the key (a click on it) hands
         // the keyboard straight back.
-        if let p = win.parent, p.isKeyWindow { win.makeKey() }
-        if win.isVisible && win.occlusionState.contains(.visible) && view.pollFrame() {
+        if let p = window.parent, p.isKeyWindow { window.makeKey() }
+        if window.isVisible && window.occlusionState.contains(.visible) && view.pollFrame() {
             view.needsDisplay = true
             changed = true
         }
@@ -15332,7 +15332,7 @@ final class TVDialogWindow: NSObject {
         let w = CGFloat(size.cols) * CELL_W, h = CGFloat(size.rows) * CELL_H
         let pf = parent.frame
         let top = pf.maxY - max(CELL_H, (pf.height - h) / 3)
-        win.setFrame(NSRect(x: floor(pf.midX - w / 2), y: floor(top - h), width: w, height: h),
+        window.setFrame(NSRect(x: floor(pf.midX - w / 2), y: floor(top - h), width: w, height: h),
                      display: true)
         view.redraw()
     }
@@ -15347,17 +15347,17 @@ final class TVDialogWindow: NSObject {
     /// whole cells, the top and the opposite side staying put.
     static func chromeMouse(_ event: NSEvent, view: CellView, resizable: Bool,
                             resized: () -> Void = {}) -> Bool {
-        guard let win = view.window else { return false }
+        guard let window = view.window else { return false }
         let p = view.convert(event.locationInWindow, from: nil)
         let x = Int(p.x / CELL_W), y = Int(p.y / CELL_H)
         let c = view.cols(), r = view.rows()
         if y == 0 {
             if (1...3).contains(x) { return false }
-            win.performDrag(with: event)
+            window.performDrag(with: event)
             return true
         }
         guard resizable && (x == 0 || x >= c - 1) else { return false }
-        trackCellResize(win, left: x == 0, down: y >= r - 1, minCols: 40, minRows: 10) {
+        trackCellResize(window, left: x == 0, down: y >= r - 1, minCols: 40, minRows: 10) {
             resized()
             view.redraw()
         }
@@ -15387,22 +15387,22 @@ func snapCells(_ x: CGFloat, _ cell: CGFloat, min minCells: CGFloat = 0) -> CGFl
     max(minCells * cell, (x / cell).rounded(.down) * cell)
 }
 
-/// Follow a resize drag of `win` from the mouse-down until the button
+/// Follow a resize drag of `window` from the mouse-down until the button
 /// comes up, keeping the grid inside its `chrome` a whole number of cells
 /// (at least `minCols` × `minRows`): `left` drags the left side (else the
 /// right) and `down` the bottom too; the top and the opposite side stay
 /// put. `step` runs after each change of frame.
-func trackCellResize(_ win: NSWindow, left: Bool, down: Bool, chrome: NSSize = .zero,
+func trackCellResize(_ window: NSWindow, left: Bool, down: Bool, chrome: NSSize = .zero,
                      minCols: CGFloat, minRows: CGFloat, step: () -> Void = {}) {
     let start = NSEvent.mouseLocation
-    let f0 = win.frame
-    while let ev = win.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+    let f0 = window.frame
+    while let ev = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
         let p = NSEvent.mouseLocation
         let w = f0.width - chrome.width + (left ? start.x - p.x : p.x - start.x)
         let h = f0.height - chrome.height + (down ? start.y - p.y : 0)
         let cw = snapCells(w, CELL_W, min: minCols) + chrome.width
         let ch = snapCells(h, CELL_H, min: minRows) + chrome.height
-        win.setFrame(NSRect(x: left ? f0.maxX - cw : f0.minX, y: f0.maxY - ch, width: cw, height: ch),
+        window.setFrame(NSRect(x: left ? f0.maxX - cw : f0.minX, y: f0.maxY - ch, width: cw, height: ch),
                      display: true)
         step()
         if ev.type == .leftMouseUp { break }
@@ -15436,7 +15436,7 @@ func frameFittedToScreen(_ f: NSRect, fallback: NSScreen?) -> NSRect {
 /// project window and the floating panels, so it comes back on the screen
 /// it was left on — and at a default when that screen isn't attached.
 final class GitWindowPlacement {
-    private weak var win: NSWindow?
+    private weak var window: NSWindow?
     private weak var parent: NSWindow?
     private let project: String?
     private var observers: [NSObjectProtocol] = []
@@ -15452,7 +15452,7 @@ final class GitWindowPlacement {
     var onDockChange: ((Bool) -> Void)?
 
     init(window: NSWindow, parent: NSWindow, project: String?) {
-        win = window
+        self.window = window
         self.parent = parent
         self.project = project
     }
@@ -15462,10 +15462,10 @@ final class GitWindowPlacement {
     func start() {
         if let project = project { docked = AppController.shared?.savedGitDocked(project) ?? true }
         apply()
-        guard let win = win, let parent = parent, observers.isEmpty else { return }
+        guard let window, let parent = parent, observers.isEmpty else { return }
         for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
             observers.append(NotificationCenter.default.addObserver(
-                forName: name, object: win, queue: .main) { [weak self] _ in self?.windowChanged() })
+                forName: name, object: window, queue: .main) { [weak self] _ in self?.windowChanged() })
             observers.append(NotificationCenter.default.addObserver(
                 forName: name, object: parent, queue: .main) { [weak self] _ in self?.parentChanged() })
         }
@@ -15482,77 +15482,77 @@ final class GitWindowPlacement {
     /// Docked, get out of the way of the project window it covers (a file
     /// was just opened from the view): hide until `reveal`.
     func stepAside() {
-        guard docked, let win = win else { return }
-        win.parent?.removeChildWindow(win)
-        win.orderOut(nil)
+        guard docked, let window else { return }
+        window.parent?.removeChildWindow(window)
+        window.orderOut(nil)
     }
 
     /// Back over the project window if it stepped aside; the caller orders
     /// it front.
     func reveal() {
-        if docked, win?.parent == nil { apply() }
+        if docked, window?.parent == nil { apply() }
     }
 
     func stop() {
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
         flush()
-        if let win = win, win.parent != nil { win.parent?.removeChildWindow(win) }
+        if let window, window.parent != nil { window.parent?.removeChildWindow(window) }
     }
 
     private func apply() {
-        guard let win = win, let parent = parent else { return }
+        guard let window, let parent = parent else { return }
         syncing = true
         defer { syncing = false }
         if docked {
-            if win.parent !== parent { parent.addChildWindow(win, ordered: .above) }
+            if window.parent !== parent { parent.addChildWindow(window, ordered: .above) }
             let f = snap(parent.frame)
-            if win.frame != f { win.setFrame(f, display: win.isVisible) }
+            if window.frame != f { window.setFrame(f, display: window.isVisible) }
         } else {
-            if win.parent != nil { win.parent?.removeChildWindow(win) }
-            if !restore() { win.setFrame(snap(defaultFrame(parent)), display: win.isVisible) }
-            let frame = win.frame
+            if window.parent != nil { window.parent?.removeChildWindow(window) }
+            if !restore() { window.setFrame(snap(defaultFrame(parent)), display: window.isVisible) }
+            let frame = window.frame
             let fitted = snap(frameFittedToScreen(frame, fallback: parent.screen))
-            if fitted != frame { win.setFrame(fitted, display: win.isVisible) }
+            if fitted != frame { window.setFrame(fitted, display: window.isVisible) }
         }
         onDockChange?(docked)
     }
 
     /// The remembered floating frame, if one lands on a screen.
     private func restore() -> Bool {
-        guard let project = project, let win = win,
+        guard let project = project, let window,
               let f = AppController.shared?.savedGitFrame(project),
               NSScreen.screens.contains(where: { $0.visibleFrame.intersects(f) })
         else { return false }
-        win.setFrame(snap(f), display: win.isVisible)
+        window.setFrame(snap(f), display: window.isVisible)
         return true
     }
 
     /// Docked, the project window follows the git window's moves and
     /// resizes; floating, they're remembered.
     private func windowChanged() {
-        guard !syncing, let win = win else { return }
+        guard !syncing, let window else { return }
         guard docked else { return schedule() }
-        guard let parent = parent, parent.frame != win.frame else { return }
+        guard let parent = parent, parent.frame != window.frame else { return }
         syncing = true
         defer { syncing = false }
         // Moving a parent carries its child windows along, and the git
         // window is its child: it would move a second time by the same
         // amount, so every drag event doubled the offset and the pair
         // ran off screen. Let go of it while the parent catches up.
-        let attached = win.parent === parent
-        if attached { parent.removeChildWindow(win) }
-        parent.setFrame(win.frame, display: true)
-        if attached { parent.addChildWindow(win, ordered: .above) }
+        let attached = window.parent === parent
+        if attached { parent.removeChildWindow(window) }
+        parent.setFrame(window.frame, display: true)
+        if attached { parent.addChildWindow(window, ordered: .above) }
     }
 
     /// Docked, the git window follows the project window.
     private func parentChanged() {
-        guard !syncing, docked, let win = win, let parent = parent else { return }
+        guard !syncing, docked, let window, let parent = parent else { return }
         let f = snap(parent.frame)
-        guard win.frame != f else { return }
+        guard window.frame != f else { return }
         syncing = true
-        win.setFrame(f, display: true)
+        window.setFrame(f, display: true)
         syncing = false
     }
 
@@ -15572,8 +15572,8 @@ final class GitWindowPlacement {
     }
 
     private func save() {
-        guard !docked, let project = project, let win = win, win.isVisible else { return }
-        AppController.shared?.recordGitFrame(project, win.frame)
+        guard !docked, let project = project, let window, window.isVisible else { return }
+        AppController.shared?.recordGitFrame(project, window.frame)
     }
 }
 
@@ -15587,21 +15587,21 @@ final class TVGitWindow: NSObject, GitSurface {
     var onAfterAction: (() -> Void)?
     let view: CellView
     weak var mainView: CellView?
-    private let win: TVCellWindow
+    private let window: TVCellWindow
     private var shadow: RetroShadow?
     private var placement: GitWindowPlacement?
     private var lastData = Data()
-    var gitWindow: NSWindow { win }
+    var gitWindow: NSWindow { window }
     var gitPlacement: GitWindowPlacement? { placement }
 
     init(mainView: CellView, view: CellView) {
         self.view = view
         self.mainView = mainView
-        win = TVCellWindow.make(NSRect(x: 0, y: 0, width: 400, height: 200),
+        window = TVCellWindow.make(NSRect(x: 0, y: 0, width: 400, height: 200),
                                     [.miniaturizable, .resizable], view: view)
         super.init()
-        win.isReleasedWhenClosed = false
-        win.title = "Local changes"
+        window.isReleasedWhenClosed = false
+        window.title = "Local changes"
         view.onChromeMouse = { [weak self] e in
             guard let self = self else { return false }
             // The dock box, where a window's zoom box sits (`paint_git_window`).
@@ -15616,7 +15616,7 @@ final class TVGitWindow: NSObject, GitSurface {
     }
 
     func present(in parent: NSWindow) {
-        let p = GitWindowPlacement(window: win, parent: parent, project: mainView?.project)
+        let p = GitWindowPlacement(window: window, parent: parent, project: mainView?.project)
         p.snap = { f in
             let w = snapCells(f.width, CELL_W, min: 40), h = snapCells(f.height, CELL_H, min: 10)
             return NSRect(x: f.minX, y: f.maxY - h, width: w, height: h)
@@ -15636,9 +15636,9 @@ final class TVGitWindow: NSObject, GitSurface {
         placement = p
         p.start()
         view.invalidateFrame()
-        win.makeKeyAndOrderFront(nil)
-        shadow = RetroShadow(under: win)
-        win.makeFirstResponder(view)
+        window.makeKeyAndOrderFront(nil)
+        shadow = RetroShadow(under: window)
+        window.makeFirstResponder(view)
     }
 
     func dismiss() {
@@ -15648,7 +15648,7 @@ final class TVGitWindow: NSObject, GitSurface {
         view.handle = 0          // the project window's view owns the handle
         shadow?.detach()
         shadow = nil
-        win.orderOut(nil)
+        window.orderOut(nil)
     }
 
     /// Adopt the core's `{title}` and repaint.
@@ -15657,11 +15657,11 @@ final class TVGitWindow: NSObject, GitSurface {
         if data != lastData {
             lastData = data
             let spec = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-            win.title = spec?["title"] as? String ?? "Local changes"
+            window.title = spec?["title"] as? String ?? "Local changes"
             changed = true
         }
         shadow?.ensureAttached()
-        if win.isVisible && win.occlusionState.contains(.visible) && view.pollFrame() {
+        if window.isVisible && window.occlusionState.contains(.visible) && view.pollFrame() {
             view.needsDisplay = true
             changed = true
         }
@@ -15688,7 +15688,7 @@ final class TVGitWindow: NSObject, GitSurface {
 /// `ensureAttached` for an owner that came on screen unannounced.
 final class RetroShadow {
     private weak var owner: NSWindow?
-    private let win: NSWindow
+    private let window: NSWindow
     private let offset: () -> NSSize
     private var observers: [NSObjectProtocol] = []
     private var fullScreen = false
@@ -15698,17 +15698,17 @@ final class RetroShadow {
          color: NSColor = NSColor(white: 0, alpha: 0.6)) {
         self.owner = owner
         self.offset = offset
-        win = NSWindow(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: true)
-        win.isReleasedWhenClosed = false
-        win.isOpaque = false
-        win.backgroundColor = .clear
-        win.hasShadow = false
-        win.ignoresMouseEvents = true
+        window = NSWindow(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.hasShadow = false
+        window.ignoresMouseEvents = true
         let view = RetroShadowView()
         view.wantsLayer = true
         view.offset = offset
         view.color = color
-        win.contentView = view
+        window.contentView = view
         owner.hasShadow = false
         let nc = NotificationCenter.default
         let names: [(NSNotification.Name, Bool?)] = [
@@ -15733,10 +15733,10 @@ final class RetroShadow {
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
         if let o = owner {
-            o.removeChildWindow(win)
+            o.removeChildWindow(window)
             if restoreSystemShadow { o.hasShadow = true }
         }
-        win.orderOut(nil)
+        window.orderOut(nil)
     }
 
     /// Attach to an owner that is on screen now. A shadow made before its
@@ -15744,7 +15744,7 @@ final class RetroShadow {
     /// moment it did: an app launched in the background never makes it
     /// key, and its occlusion change can come before anyone listens.
     func ensureAttached() {
-        guard let o = owner, !fullScreen, o.isVisible, win.parent == nil else { return }
+        guard let o = owner, !fullScreen, o.isVisible, window.parent == nil else { return }
         sync()
     }
 
@@ -15752,16 +15752,16 @@ final class RetroShadow {
     func sync() {
         guard let o = owner else { return }
         if fullScreen || !o.isVisible {
-            if win.parent != nil { o.removeChildWindow(win) }
-            win.orderOut(nil)
+            if window.parent != nil { o.removeChildWindow(window) }
+            window.orderOut(nil)
             return
         }
         let f = o.frame
         let d = offset()
-        win.setFrame(NSRect(x: f.minX + d.width, y: f.minY - d.height, width: f.width, height: f.height),
+        window.setFrame(NSRect(x: f.minX + d.width, y: f.minY - d.height, width: f.width, height: f.height),
                      display: false)
-        win.contentView?.needsDisplay = true
-        if win.parent == nil { o.addChildWindow(win, ordered: .below) }
+        window.contentView?.needsDisplay = true
+        if window.parent == nil { o.addChildWindow(window, ordered: .below) }
     }
 }
 
@@ -15887,8 +15887,8 @@ final class PlatinumMainFrame: PlatinumFrameView {
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
         // object: nil would observe every window's key changes.
-        guard let win = window else { return }
-        observers = Platinum.observeKeyState(of: win) { [weak self] in
+        guard let window else { return }
+        observers = Platinum.observeKeyState(of: window) { [weak self] in
             if let self = self { Platinum.activeChanged(self) }
         }
     }
@@ -15938,19 +15938,19 @@ final class PlatinumMainFrame: PlatinumFrameView {
     /// staying put, and again rolls it back down. The grid keeps its size
     /// meanwhile — the window just clips it away — so nothing relays out.
     func toggleShade() {
-        guard let win = window else { return }
-        let frame = win.frame
+        guard let window else { return }
+        let frame = window.frame
         if let s = unrolledSize {
             unrolledSize = nil
             shaded = false
-            win.setFrame(NSRect(x: frame.minX, y: frame.maxY - s.height, width: s.width, height: s.height), display: true)
-            win.makeFirstResponder(cell)
+            window.setFrame(NSRect(x: frame.minX, y: frame.maxY - s.height, width: s.width, height: s.height), display: true)
+            window.makeFirstResponder(cell)
         } else {
             unrolledSize = frame.size
             shaded = true
             // Typing would go to an editor nobody can see.
-            win.makeFirstResponder(nil)
-            win.setFrame(NSRect(x: frame.minX, y: frame.maxY - Self.titleH, width: frame.width, height: Self.titleH),
+            window.makeFirstResponder(nil)
+            window.setFrame(NSRect(x: frame.minX, y: frame.maxY - Self.titleH, width: frame.width, height: Self.titleH),
                          display: true)
         }
     }
@@ -16005,9 +16005,9 @@ final class PlatinumGrowBox: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        guard let win = window, let pf = superview as? PlatinumMainFrame else { return }
+        guard let window, let pf = superview as? PlatinumMainFrame else { return }
         // Whole cells, so the grid fills the window.
-        trackCellResize(win, left: false, down: true, chrome: pf.chrome, minCols: 40, minRows: 12)
+        trackCellResize(window, left: false, down: true, chrome: pf.chrome, minCols: 40, minRows: 12)
     }
 }
 
@@ -16150,10 +16150,10 @@ final class PlatinumTabStrip: NSView {
         else { return }
         if i == focused, closeBox(i).insetBy(dx: -2, dy: -2).contains(p) {
             let box = closeBox(i).insetBy(dx: -2, dy: -2)
-            guard let win = window else { return }
+            guard let window else { return }
             closePressed = true
             var inside = true
-            while let event = win.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+            while let event = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
                 inside = box.contains(local(event))
                 if event.type == .leftMouseUp { break }
                 closePressed = inside
@@ -16266,7 +16266,7 @@ final class PlatinumDialog: NSObject, DeclarativeSurface, NSTextFieldDelegate {
     var look: String { "platinum" }
     private weak var view: CellView?
     private let asWindow: Bool
-    private let win: PlatinumWindow
+    private let platinumWindow: PlatinumWindow
     private let frameView = PlatinumFrameView()
     private var retroShadow: RetroShadow?
     private var root: PNode?
@@ -16288,7 +16288,7 @@ final class PlatinumDialog: NSObject, DeclarativeSurface, NSTextFieldDelegate {
     /// Block observers answer to their tokens, not to `removeObserver(self)`.
     private var keyObservers: [NSObjectProtocol] = []
 
-    var window: NSWindow { win }
+    var window: NSWindow { platinumWindow }
     var handle: Int64 { view?.handle ?? 0 }
 
     /// Embedded in a tool pane (`PaneUIHost`): the body goes in this view,
@@ -16302,21 +16302,21 @@ final class PlatinumDialog: NSObject, DeclarativeSurface, NSTextFieldDelegate {
         self.asWindow = asWindow
         self.onEvents = onEvents
         self.embedHost = embedIn
-        win = PlatinumWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 200),
+        platinumWindow = PlatinumWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 200),
                              styleMask: [.borderless], backing: .buffered, defer: true)
         super.init()
-        win.dialog = self
-        win.document = asWindow
-        win.isReleasedWhenClosed = false
-        win.hasShadow = false
-        win.isOpaque = true
-        win.backgroundColor = Platinum.face
+        platinumWindow.dialog = self
+        platinumWindow.document = asWindow
+        platinumWindow.isReleasedWhenClosed = false
+        platinumWindow.hasShadow = false
+        platinumWindow.isOpaque = true
+        platinumWindow.backgroundColor = Platinum.face
         frameView.titled = titled
         frameView.closable = asWindow
         frameView.raisedContent = asWindow
         frameView.onClose = { [weak self] in self?.cancel() }
-        win.contentView = frameView
-        keyObservers = Platinum.observeKeyState(of: win) { [weak self] in
+        platinumWindow.contentView = frameView
+        keyObservers = Platinum.observeKeyState(of: platinumWindow) { [weak self] in
             if let f = self?.frameView { Platinum.activeChanged(f) }
         }
     }
@@ -16327,21 +16327,21 @@ final class PlatinumDialog: NSObject, DeclarativeSurface, NSTextFieldDelegate {
         parentFrame = parent.frame
         relayout()
         let pf = parent.frame
-        let size = win.frame.size
+        let size = platinumWindow.frame.size
         // Alerts and dialogs sit in the upper third, the classic placement.
-        win.setFrameOrigin(NSPoint(x: floor(pf.midX - size.width / 2),
+        platinumWindow.setFrameOrigin(NSPoint(x: floor(pf.midX - size.width / 2),
                                    y: floor(pf.maxY - (pf.height - size.height) / 3 - size.height)))
-        parent.addChildWindow(win, ordered: .above)
-        win.makeKeyAndOrderFront(nil)
-        if retroShadow == nil { retroShadow = Platinum.castShadow(under: win) }
+        parent.addChildWindow(platinumWindow, ordered: .above)
+        platinumWindow.makeKeyAndOrderFront(nil)
+        if retroShadow == nil { retroShadow = Platinum.castShadow(under: platinumWindow) }
         focusFirst()
     }
 
     func show() {
         relayout()
-        win.center()
-        win.makeKeyAndOrderFront(nil)
-        if retroShadow == nil { retroShadow = Platinum.castShadow(under: win) }
+        platinumWindow.center()
+        platinumWindow.makeKeyAndOrderFront(nil)
+        if retroShadow == nil { retroShadow = Platinum.castShadow(under: platinumWindow) }
         focusFirst()
     }
 
@@ -16350,8 +16350,8 @@ final class PlatinumDialog: NSObject, DeclarativeSurface, NSTextFieldDelegate {
         dismissed = true
         retroShadow?.detach()
         retroShadow = nil
-        win.parent?.removeChildWindow(win)
-        win.orderOut(nil)
+        platinumWindow.parent?.removeChildWindow(platinumWindow)
+        platinumWindow.orderOut(nil)
         keyObservers.forEach(NotificationCenter.default.removeObserver)
         keyObservers = []
     }
@@ -16359,14 +16359,14 @@ final class PlatinumDialog: NSObject, DeclarativeSurface, NSTextFieldDelegate {
     /// The dialog over a window that just took the key back (a click on the
     /// workspace behind it) keeps the keyboard, as a modal should.
     func reclaimKey() {
-        if !dismissed, !asWindow, let p = win.parent, p.isKeyWindow { win.makeKey() }
+        if !dismissed, !asWindow, let p = platinumWindow.parent, p.isKeyWindow { platinumWindow.makeKey() }
     }
 
     private func focusFirst() {
         guard let r = root else { return }
         let fields = Self.focusables(r)
         for (fieldIndex, f) in fields.enumerated() { f.nextKeyView = fields[(fieldIndex + 1) % fields.count] }
-        if let f = fields.first { win.makeFirstResponder(f) } else { win.makeFirstResponder(nil) }
+        if let f = fields.first { platinumWindow.makeFirstResponder(f) } else { platinumWindow.makeFirstResponder(nil) }
     }
 
     private static func focusables(_ node: PNode) -> [NSView] {
@@ -16386,7 +16386,7 @@ final class PlatinumDialog: NSObject, DeclarativeSurface, NSTextFieldDelegate {
         if let last = lastTree, nd.isEqual(to: last) { return false }
         lastTree = nd
         frameView.title = tree["text"] as? String ?? ""
-        win.title = frameView.title   // drawn by the frame; kept for the Window list
+        platinumWindow.title = frameView.title   // drawn by the frame; kept for the Window list
         // An alert is an icon, text and buttons (HIG "Alert Boxes"); a
         // prompt with a field is a modal dialog.
         frameView.alert = Self.hasIcon(tree)
@@ -16402,7 +16402,7 @@ final class PlatinumDialog: NSObject, DeclarativeSurface, NSTextFieldDelegate {
             root = r
             r.apply(body)
             relayout()
-            if win.isVisible { focusFirst() }
+            if platinumWindow.isVisible { focusFirst() }
         } else {
             root?.apply(body)
             relayout()
@@ -16433,12 +16433,12 @@ final class PlatinumDialog: NSObject, DeclarativeSurface, NSTextFieldDelegate {
         }
         let size = NSSize(width: cw + 2 * frameView.side,
                           height: ch + frameView.topInset + frameView.side)
-        if win.frame.size != size {
-            let top = win.frame.maxY
-            var frame = win.frame
+        if platinumWindow.frame.size != size {
+            let top = platinumWindow.frame.maxY
+            var frame = platinumWindow.frame
             frame.size = size
-            if win.isVisible { frame.origin.y = top - size.height }
-            win.setFrame(frame, display: false)
+            if platinumWindow.isVisible { frame.origin.y = top - size.height }
+            platinumWindow.setFrame(frame, display: false)
         }
         let c = frameView.content
         r.place(NSRect(x: c.minX + m.left, y: c.minY + m.top,
@@ -16484,7 +16484,7 @@ final class PlatinumDialog: NSObject, DeclarativeSurface, NSTextFieldDelegate {
         case 36, 76: return pressDefault()
         case 53: cancel(); return true
         case 48:
-            if event.modifierFlags.contains(.shift) { win.selectPreviousKeyView(nil) } else { win.selectNextKeyView(nil) }
+            if event.modifierFlags.contains(.shift) { platinumWindow.selectPreviousKeyView(nil) } else { platinumWindow.selectNextKeyView(nil) }
             return true
         default: break
         }
@@ -16497,7 +16497,7 @@ final class PlatinumDialog: NSObject, DeclarativeSurface, NSTextFieldDelegate {
     func handleCommandKey(_ event: NSEvent) -> Bool {
         guard let ch = event.charactersIgnoringModifiers?.lowercased().first else { return false }
         if ch == "." { cancel(); return true }
-        if win.firstResponder is NSText { return false }
+        if platinumWindow.firstResponder is NSText { return false }
         return pressHotkey(ch)
     }
 
@@ -16631,7 +16631,7 @@ protocol GitSurface: AnyObject {
     /// Refresh what changes without the git state changing (the tests
     /// layer's results).
     func pollTests() -> Bool
-    func present(in win: NSWindow)
+    func present(in window: NSWindow)
     func dismiss()
     /// The close box / ⌘W: close the view (refused while a git op runs).
     func closeClicked()
@@ -16942,7 +16942,7 @@ final class PlatinumGitView: GitViewBase, GitSurface {
     private static let purple = NSColor(srgbRed: 0.45, green: 0, blue: 0.6, alpha: 1)
     private static let margin: CGFloat = 12, headH: CGFloat = 20, barH: CGFloat = 26
 
-    private let win: PlatinumGitWindow
+    private let window: PlatinumGitWindow
     private let frameView = PlatinumFrameView()
     private var retroShadow: RetroShadow?
     private let body = PlatinumGitBody()
@@ -16963,34 +16963,34 @@ final class PlatinumGitView: GitViewBase, GitSurface {
     private var overlayShown = ""
     private var dismissed = false
     private var placement: GitWindowPlacement?
-    var gitWindow: NSWindow { win }
+    var gitWindow: NSWindow { window }
     var gitPlacement: GitWindowPlacement? { placement }
     private var keyObservers: [NSObjectProtocol] = []
 
     override init(view: CellView) {
-        win = PlatinumGitWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 640),
+        window = PlatinumGitWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 640),
                                 styleMask: [.borderless], backing: .buffered, defer: true)
         super.init(view: view)
-        win.git = self
-        win.isReleasedWhenClosed = false
-        win.hasShadow = false
-        win.isOpaque = true
-        win.backgroundColor = Platinum.face
-        win.title = "Local changes"
+        window.git = self
+        window.isReleasedWhenClosed = false
+        window.hasShadow = false
+        window.isOpaque = true
+        window.backgroundColor = Platinum.face
+        window.title = "Local changes"
         frameView.title = "Local changes"
         frameView.closable = true
         frameView.onClose = { [weak self] in self?.closeClicked() }
-        win.contentView = frameView
+        window.contentView = frameView
         body.git = self
         frameView.addSubview(body)
-        keyObservers = Platinum.observeKeyState(of: win) { [weak self] in
+        keyObservers = Platinum.observeKeyState(of: window) { [weak self] in
             if let f = self?.frameView { Platinum.activeChanged(f) }
         }
         setUpLists()
         // The files list has the keyboard from the start. Left to pick a
         // key view for itself when first shown, the window lands on a
         // diff, which tells the core the focus moved there.
-        win.initialFirstResponder = filesList
+        window.initialFirstResponder = filesList
     }
 
     private func setUpLists() {
@@ -17047,7 +17047,7 @@ final class PlatinumGitView: GitViewBase, GitSurface {
     // MARK: presentation
 
     func present(in parent: NSWindow) {
-        let p = GitWindowPlacement(window: win, parent: parent, project: view?.project)
+        let p = GitWindowPlacement(window: window, parent: parent, project: view?.project)
         p.defaultFrame = { pw in
             let pf = pw.frame
             let size = NSSize(width: max(760, pf.width - 40), height: max(480, pf.height - 50))
@@ -17062,9 +17062,9 @@ final class PlatinumGitView: GitViewBase, GitSurface {
         p.start()
         body.frame = frameView.content
         layoutBody()
-        win.makeKeyAndOrderFront(nil)
-        if retroShadow == nil { retroShadow = Platinum.castShadow(under: win) }
-        win.makeFirstResponder(filesList)
+        window.makeKeyAndOrderFront(nil)
+        if retroShadow == nil { retroShadow = Platinum.castShadow(under: window) }
+        window.makeFirstResponder(filesList)
     }
 
     func dismiss() {
@@ -17076,7 +17076,7 @@ final class PlatinumGitView: GitViewBase, GitSurface {
         retroShadow = nil
         alert?.dismiss()
         alert = nil
-        win.orderOut(nil)
+        window.orderOut(nil)
         keyObservers.forEach(NotificationCenter.default.removeObserver)
         keyObservers = []
     }
@@ -17163,7 +17163,7 @@ final class PlatinumGitView: GitViewBase, GitSurface {
         let title = st["title"] as? String ?? "Local changes"
         if frameView.title != title {
             frameView.title = title
-            win.title = title
+            window.title = title
             frameView.needsDisplay = true
         }
         note = noteText(st)
@@ -17244,9 +17244,9 @@ final class PlatinumGitView: GitViewBase, GitSurface {
 
     private func cycleFocus(back: Bool) {
         let ring: [PlatinumRows] = [filesList, branchesList, commitsList, unstaged] + (showsFile ? [staged] : [])
-        let current = ring.firstIndex { $0 === win.firstResponder } ?? -1
+        let current = ring.firstIndex { $0 === window.firstResponder } ?? -1
         let n = ring.count
-        win.makeFirstResponder(ring[((current < 0 ? 0 : current) + (back ? n - 1 : 1)) % n])
+        window.makeFirstResponder(ring[((current < 0 ? 0 : current) + (back ? n - 1 : 1)) % n])
     }
 
     // MARK: action bar
@@ -17435,13 +17435,13 @@ final class PlatinumGitView: GitViewBase, GitSurface {
             self.alert = nil
             self.answerOverlay(key, values["text"] ?? "")
             self.overlayShown = ""
-            self.win.makeKey()
+            self.window.makeKey()
             self.onAfterAction?()
         })
         _ = a.update(Platinum.alertTree(icon: icon, message: s.message.isEmpty ? s.title ?? "" : s.message,
                                         extra: extra, buttons: buttons, cancelKey: s.cancelKey))
         alert = a
-        a.present(in: win)
+        a.present(in: window)
     }
 }
 
