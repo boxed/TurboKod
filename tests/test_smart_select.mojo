@@ -40,56 +40,56 @@ def test_cmd_up_on_caret_selects_word() raises:
     var editor = Editor(String("hello world"))
     _set_caret(editor, 0, 2)  # in the middle of "hello"
     _ = editor.handle_key(_key(KEY_UP, MOD_META), _VIEW)
-    var s = _selection(editor)
-    assert_equal(s[0], 0); assert_equal(s[1], 0)
-    assert_equal(s[2], 0); assert_equal(s[3], 5)
+    var selection = _selection(editor)
+    assert_equal(selection[0], 0); assert_equal(selection[1], 0)
+    assert_equal(selection[2], 0); assert_equal(selection[3], 5)
 
 
 def test_cmd_up_after_word_extends_to_dotted_path() raises:
     var editor = Editor(String("foo.bar.baz()"))
     _set_caret(editor, 0, 5)  # in "bar"
     _ = editor.handle_key(_key(KEY_UP, MOD_META), _VIEW)
-    var s = _selection(editor)
-    assert_equal(s[1], 4); assert_equal(s[3], 7)  # "bar"
+    var selection = _selection(editor)
+    assert_equal(selection[1], 4); assert_equal(selection[3], 7)  # "bar"
     _ = editor.handle_key(_key(KEY_UP, MOD_META), _VIEW)
-    s = _selection(editor)
-    assert_equal(s[1], 0); assert_equal(s[3], 11)  # "foo.bar.baz"
+    selection = _selection(editor)
+    assert_equal(selection[1], 0); assert_equal(selection[3], 11)  # "foo.bar.baz"
 
 
 def test_cmd_up_inside_string_grows_to_quotes() raises:
     var editor = Editor(String("name = \"hello world\""))
     _set_caret(editor, 0, 9)  # inside "hello"
     _ = editor.handle_key(_key(KEY_UP, MOD_META), _VIEW)
-    var s = _selection(editor)
-    assert_equal(s[1], 8); assert_equal(s[3], 13)  # "hello"
+    var selection = _selection(editor)
+    assert_equal(selection[1], 8); assert_equal(selection[3], 13)  # "hello"
     _ = editor.handle_key(_key(KEY_UP, MOD_META), _VIEW)
-    s = _selection(editor)
+    selection = _selection(editor)
     # "hello world" interior
-    assert_equal(s[1], 8); assert_equal(s[3], 19)
+    assert_equal(selection[1], 8); assert_equal(selection[3], 19)
     _ = editor.handle_key(_key(KEY_UP, MOD_META), _VIEW)
-    s = _selection(editor)
+    selection = _selection(editor)
     # include the quotes
-    assert_equal(s[1], 7); assert_equal(s[3], 20)
+    assert_equal(selection[1], 7); assert_equal(selection[3], 20)
 
 
 def test_cmd_up_brackets_then_line_then_file() raises:
     var editor = Editor(String("a = [1, 2, 3]"))
     _set_caret(editor, 0, 8)  # on "2"
     _ = editor.handle_key(_key(KEY_UP, MOD_META), _VIEW)
-    var s = _selection(editor)
-    assert_equal(s[1], 8); assert_equal(s[3], 9)  # "2"
+    var selection = _selection(editor)
+    assert_equal(selection[1], 8); assert_equal(selection[3], 9)  # "2"
     _ = editor.handle_key(_key(KEY_UP, MOD_META), _VIEW)
-    s = _selection(editor)
+    selection = _selection(editor)
     # bracket interior "1, 2, 3"
-    assert_equal(s[1], 5); assert_equal(s[3], 12)
+    assert_equal(selection[1], 5); assert_equal(selection[3], 12)
     _ = editor.handle_key(_key(KEY_UP, MOD_META), _VIEW)
-    s = _selection(editor)
+    selection = _selection(editor)
     # bracket with brackets "[1, 2, 3]"
-    assert_equal(s[1], 4); assert_equal(s[3], 13)
+    assert_equal(selection[1], 4); assert_equal(selection[3], 13)
     _ = editor.handle_key(_key(KEY_UP, MOD_META), _VIEW)
-    s = _selection(editor)
+    selection = _selection(editor)
     # whole line
-    assert_equal(s[1], 0); assert_equal(s[3], 13)
+    assert_equal(selection[1], 0); assert_equal(selection[3], 13)
 
 
 def test_cmd_up_skips_brackets_inside_strings() raises:
@@ -101,8 +101,8 @@ def test_cmd_up_skips_brackets_inside_strings() raises:
     _set_caret(editor, 0, 7)  # on "x"
     _ = editor.handle_key(_key(KEY_UP, MOD_META), _VIEW)
     _ = editor.handle_key(_key(KEY_UP, MOD_META), _VIEW)
-    var s = _selection(editor)
-    assert_equal(s[1], 2); assert_equal(s[3], 8)  # the call's arguments
+    var selection = _selection(editor)
+    assert_equal(selection[1], 2); assert_equal(selection[3], 8)  # the call's arguments
 
 
 def test_cmd_up_grows_to_indent_block_and_parent_block() raises:
@@ -110,27 +110,27 @@ def test_cmd_up_grows_to_indent_block_and_parent_block() raises:
     _set_caret(editor, 1, 4)  # on "x"
     # word
     _ = editor.handle_key(_key(KEY_UP, MOD_META), _VIEW)
-    var s = _selection(editor)
-    assert_equal(s[0], 1); assert_equal(s[1], 4)
-    assert_equal(s[2], 1); assert_equal(s[3], 5)
+    var selection = _selection(editor)
+    assert_equal(selection[0], 1); assert_equal(selection[1], 4)
+    assert_equal(selection[2], 1); assert_equal(selection[3], 5)
     # line content
     _ = editor.handle_key(_key(KEY_UP, MOD_META), _VIEW)
-    s = _selection(editor)
-    assert_equal(s[0], 1); assert_equal(s[1], 4)
-    assert_equal(s[2], 1); assert_equal(s[3], 9)
+    selection = _selection(editor)
+    assert_equal(selection[0], 1); assert_equal(selection[1], 4)
+    assert_equal(selection[2], 1); assert_equal(selection[3], 9)
     # whole line
     _ = editor.handle_key(_key(KEY_UP, MOD_META), _VIEW)
-    s = _selection(editor)
-    assert_equal(s[0], 1); assert_equal(s[1], 0)
-    assert_equal(s[2], 1); assert_equal(s[3], 9)
+    selection = _selection(editor)
+    assert_equal(selection[0], 1); assert_equal(selection[1], 0)
+    assert_equal(selection[2], 1); assert_equal(selection[3], 9)
     # body block (rows 1..2)
     _ = editor.handle_key(_key(KEY_UP, MOD_META), _VIEW)
-    s = _selection(editor)
-    assert_equal(s[0], 1); assert_equal(s[2], 2)
+    selection = _selection(editor)
+    assert_equal(selection[0], 1); assert_equal(selection[2], 2)
     # parent block (def f line introducer + body)
     _ = editor.handle_key(_key(KEY_UP, MOD_META), _VIEW)
-    s = _selection(editor)
-    assert_equal(s[0], 0); assert_equal(s[2], 2)
+    selection = _selection(editor)
+    assert_equal(selection[0], 0); assert_equal(selection[2], 2)
 
 
 def test_cmd_down_rewinds_through_history() raises:
@@ -173,45 +173,45 @@ def test_cmd_up_grows_through_nested_brackets() raises:
     var editor = Editor(String("foo(bar(x, y), z)"))
     _set_caret(editor, 0, 8)  # on "x"
     _ = editor.handle_key(_key(KEY_UP, MOD_META), _VIEW)
-    var s = _selection(editor)
-    assert_equal(s[1], 8); assert_equal(s[3], 9)  # "x"
+    var selection = _selection(editor)
+    assert_equal(selection[1], 8); assert_equal(selection[3], 9)  # "x"
     _ = editor.handle_key(_key(KEY_UP, MOD_META), _VIEW)
-    s = _selection(editor)
+    selection = _selection(editor)
     # inner bracket interior "x, y"
-    assert_equal(s[1], 8); assert_equal(s[3], 12)
+    assert_equal(selection[1], 8); assert_equal(selection[3], 12)
     _ = editor.handle_key(_key(KEY_UP, MOD_META), _VIEW)
-    s = _selection(editor)
+    selection = _selection(editor)
     # inner with brackets "(x, y)"
-    assert_equal(s[1], 7); assert_equal(s[3], 13)
+    assert_equal(selection[1], 7); assert_equal(selection[3], 13)
     _ = editor.handle_key(_key(KEY_UP, MOD_META), _VIEW)
-    s = _selection(editor)
+    selection = _selection(editor)
     # outer interior "bar(x, y), z"
-    assert_equal(s[1], 4); assert_equal(s[3], 16)
+    assert_equal(selection[1], 4); assert_equal(selection[3], 16)
 
 
 def test_cmd_up_grows_across_multiline_brackets() raises:
     var editor = Editor(String("foo(\n    a,\n    b,\n)"))
     _set_caret(editor, 1, 4)  # on "a"
     _ = editor.handle_key(_key(KEY_UP, MOD_META), _VIEW)
-    var s = _selection(editor)
-    assert_equal(s[0], 1); assert_equal(s[1], 4)
-    assert_equal(s[2], 1); assert_equal(s[3], 5)  # "a"
+    var selection = _selection(editor)
+    assert_equal(selection[0], 1); assert_equal(selection[1], 4)
+    assert_equal(selection[2], 1); assert_equal(selection[3], 5)  # "a"
     # The enclosing bracket pair comes before the line steps, and it
     # crosses rows: its interior first, from after ``(`` up to ``)`` ...
     _ = editor.handle_key(_key(KEY_UP, MOD_META), _VIEW)
-    s = _selection(editor)
-    assert_equal(s[0], 0); assert_equal(s[1], 4)
-    assert_equal(s[2], 3); assert_equal(s[3], 0)
+    selection = _selection(editor)
+    assert_equal(selection[0], 0); assert_equal(selection[1], 4)
+    assert_equal(selection[2], 3); assert_equal(selection[3], 0)
     # ... then with the brackets ...
     _ = editor.handle_key(_key(KEY_UP, MOD_META), _VIEW)
-    s = _selection(editor)
-    assert_equal(s[0], 0); assert_equal(s[1], 3)
-    assert_equal(s[2], 3); assert_equal(s[3], 1)
+    selection = _selection(editor)
+    assert_equal(selection[0], 0); assert_equal(selection[1], 3)
+    assert_equal(selection[2], 3); assert_equal(selection[3], 1)
     # ... then the whole lines, here the whole file.
     _ = editor.handle_key(_key(KEY_UP, MOD_META), _VIEW)
-    s = _selection(editor)
-    assert_equal(s[0], 0); assert_equal(s[1], 0)
-    assert_equal(s[2], 3); assert_equal(s[3], 1)
+    selection = _selection(editor)
+    assert_equal(selection[0], 0); assert_equal(selection[1], 0)
+    assert_equal(selection[2], 3); assert_equal(selection[3], 1)
 
 
 def test_cmd_up_grows_existing_user_selection() raises:
@@ -227,9 +227,9 @@ def test_cmd_up_grows_existing_user_selection() raises:
     # at the caret. The word step is only for an empty selection, so the
     # first level that strictly contains "ell" is the line content.
     _ = editor.handle_key(_key(KEY_UP, MOD_META), _VIEW)
-    var s = _selection(editor)
-    assert_equal(s[0], 0); assert_equal(s[1], 0)
-    assert_equal(s[2], 0); assert_equal(s[3], 11)
+    var selection = _selection(editor)
+    assert_equal(selection[0], 0); assert_equal(selection[1], 0)
+    assert_equal(selection[2], 0); assert_equal(selection[3], 11)
 
 
 def test_cmd_up_at_whole_file_is_noop() raises:
@@ -238,9 +238,9 @@ def test_cmd_up_at_whole_file_is_noop() raises:
     # Repeatedly press Cmd+Up; eventually we hit whole file.
     for _ in range(10):
         _ = editor.handle_key(_key(KEY_UP, MOD_META), _VIEW)
-    var s = _selection(editor)
-    assert_equal(s[0], 0); assert_equal(s[1], 0)
-    assert_equal(s[2], 0); assert_equal(s[3], 4)
+    var selection = _selection(editor)
+    assert_equal(selection[0], 0); assert_equal(selection[1], 0)
+    assert_equal(selection[2], 0); assert_equal(selection[3], 4)
 
 
 def main() raises:
