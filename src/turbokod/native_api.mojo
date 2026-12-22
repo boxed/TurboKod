@@ -2915,19 +2915,19 @@ def _git_state_json(mut desktop: Desktop) -> String:
     return encode_json(object)
 
 
-def _panel_json(ref desktop: Desktop, ref p: RightPanel, pane: Int) -> JsonValue:
+def _panel_json(ref desktop: Desktop, ref panel: RightPanel, pane: Int) -> JsonValue:
     var object = json_object()
     object.put(String("pane"), json_int(pane))
-    object.put(String("cursor"), json_int(p.cursor))
+    object.put(String("cursor"), json_int(panel.cursor))
     var rows = json_array()
-    for line_index in range(len(p.lines)):
+    for line_index in range(len(panel.lines)):
         var array = json_array()
-        array.append(json_int(p.kind[line_index]))
-        array.append(json_str(p.lines[line_index]))
+        array.append(json_int(panel.kind[line_index]))
+        array.append(json_str(panel.lines[line_index]))
         rows.append(array)
     object.put(String("rows"), rows)
     var spans = json_array()
-    for ref h in p.highlights:
+    for ref h in panel.highlights:
         var sp = json_array()
         sp.append(json_int(h.row))
         sp.append(json_int(h.col_start))

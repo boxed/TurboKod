@@ -4218,9 +4218,9 @@ struct LocalChanges(Movable):
                 clipboard_copy(self.files[self.sel_file].path.copy())
             return
         if self._is_right_focus():
-            ref p = self._panel(self.focus)
-            if 0 <= p.cursor and p.cursor < len(p.lines):
-                clipboard_copy(p.lines[p.cursor].copy())
+            ref panel = self._panel(self.focus)
+            if 0 <= panel.cursor and panel.cursor < len(panel.lines):
+                clipboard_copy(panel.lines[panel.cursor].copy())
 
     def handle_key(
         mut self, event: Event, container_bounds: Rect,
@@ -4456,10 +4456,10 @@ struct LocalChanges(Movable):
             return
         if self.focus == _PANE_RIGHT_UNSTAGED \
                 or self.focus == _PANE_RIGHT_STAGED:
-            ref p = self._panel(self.focus)
-            if 0 <= p.cursor and p.cursor < len(p.lines):
-                var diff_index = p.diff_line[p.cursor]
-                var pair_index = p.pair_line[p.cursor]
+            ref panel = self._panel(self.focus)
+            if 0 <= panel.cursor and panel.cursor < len(panel.lines):
+                var diff_index = panel.diff_line[panel.cursor]
+                var pair_index = panel.pair_line[panel.cursor]
                 self._toggle_diff_line(
                     diff_index, self.focus == _PANE_RIGHT_STAGED, pair_index,
                 )
@@ -6081,8 +6081,8 @@ struct LocalChanges(Movable):
             return (len(self.branches), self.scroll_branches)
         if pane == _PANE_COMMITS:
             return (len(self.commits), self.scroll_commits)
-        ref p = self._panel(pane)
-        return (len(p.lines), p.scroll)
+        ref panel = self._panel(pane)
+        return (len(panel.lines), panel.scroll)
 
     def _set_pane_scroll(mut self, pane: Int, scroll: Int, bounds: Rect):
         """Scroll a pane to ``scroll`` (its scroll bar's answer): the
@@ -6193,8 +6193,8 @@ struct LocalChanges(Movable):
         """Put a right-panel cursor on ``row`` and focus that panel."""
         if pane < _PANE_RIGHT_UNSTAGED or pane > _PANE_RIGHT_INFO:
             return
-        ref p = self._panel(pane)
-        p.cursor = max(0, min(row, len(p.lines) - 1))
+        ref panel = self._panel(pane)
+        panel.cursor = max(0, min(row, len(panel.lines) - 1))
         self.focus = pane
 
     def native_key(
@@ -6578,12 +6578,12 @@ struct LocalChanges(Movable):
                 var head = rp[0] if rpane == _PANE_RIGHT_UNSTAGED else rp[2]
                 if pos.y == head:
                     return True
-                ref p = self._panel(rpane)
-                var li = p.scroll + (pos.y - head - 1)
-                if 0 <= li and li < len(p.lines):
-                    p.cursor = li
+                ref panel = self._panel(rpane)
+                var li = panel.scroll + (pos.y - head - 1)
+                if 0 <= li and li < len(panel.lines):
+                    panel.cursor = li
                     if Int(event.click_count) >= 2:
-                        var target = p.jump_target(li)
+                        var target = panel.jump_target(li)
                         self._submit_jump_target(target)
                 return True
             # Sidebar click.
