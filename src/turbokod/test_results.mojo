@@ -920,9 +920,9 @@ struct TestResultsView(Copyable, Movable):
         clipboard_copy(text)
         return True
 
-    def _detail_pos(mut self, p: Point, drag: Bool) -> Point:
+    def _detail_pos(mut self, point: Point, drag: Bool) -> Point:
         """The detail position (``_rows`` index, cell column) under
-        ``p``, in the detail grid's cells (``_detail_frame.map``).
+        ``point``, in the detail grid's cells (``_detail_frame.map``).
         ``drag``: past the top or bottom edge, scroll a row that way and
         take the row that comes in."""
         var area = self._detail_frame.grid
@@ -930,8 +930,8 @@ struct TestResultsView(Copyable, Movable):
         if total == 0 or area.is_empty():
             return Point(0, 0)
         var rows = area.height()
-        var y = p.y
-        var x = p.x - (area.a.x + 1)
+        var y = point.y
+        var x = point.x - (area.a.x + 1)
         if y < area.a.y:
             if drag and self._detail_scroll > 0:
                 self._detail_scroll -= 1
@@ -946,13 +946,13 @@ struct TestResultsView(Copyable, Movable):
         var cells = text_cells(self._rows[row].text)
         return Point(max(0, min(x, cells)), row)
 
-    def _detail_press(mut self, p: Point, clicks: Int, extend: Bool):
+    def _detail_press(mut self, point: Point, clicks: Int, extend: Bool):
         """A left press on the detail's text: a single click starts a
         drag (Shift: extends from the anchor), a double click selects
         the word, a triple click the whole (unwrapped) line."""
         if len(self._rows) == 0:
             return
-        var at = self._detail_pos(p, False)
+        var at = self._detail_pos(point, False)
         if clicks >= 3:
             var first = at.y
             while first > 0 and self._rows[first].joined:

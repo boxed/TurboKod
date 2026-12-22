@@ -399,9 +399,9 @@ struct ListBox(Copyable, Movable):
         self._scroll = max(row, 0)
         self._last_scroll_selection = self.selected
 
-    def on_bar(self, p: Point) -> Bool:
-        """``p`` is on the scroll bar as last painted (not on a row)."""
-        return self._bar.bar.metrics().present and self._bar.bar.hit(p)[0] != 0
+    def on_bar(self, point: Point) -> Bool:
+        """``point`` is on the scroll bar as last painted (not on a row)."""
+        return self._bar.bar.metrics().present and self._bar.bar.hit(point)[0] != 0
 
     def end_row_drag(mut self):
         """Forget a press's row drag (a view that doesn't select)."""

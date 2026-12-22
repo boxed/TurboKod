@@ -46,23 +46,23 @@ def _assert_same_rect(a: Rect, b: Rect) raises:
     )
 
 
-def _press(p: Point, clicks: Int = 1) -> Event:
-    var event = Event.mouse_event(p, MOUSE_BUTTON_LEFT, True, False)
+def _press(point: Point, clicks: Int = 1) -> Event:
+    var event = Event.mouse_event(point, MOUSE_BUTTON_LEFT, True, False)
     event.click_count = UInt8(clicks)
     return event
 
 
-def _drag_to(p: Point) -> Event:
-    return Event.mouse_event(p, MOUSE_BUTTON_LEFT, True, True)
+def _drag_to(point: Point) -> Event:
+    return Event.mouse_event(point, MOUSE_BUTTON_LEFT, True, True)
 
 
-def _release(p: Point) -> Event:
-    return Event.mouse_event(p, MOUSE_BUTTON_LEFT, False, False)
+def _release(point: Point) -> Event:
+    return Event.mouse_event(point, MOUSE_BUTTON_LEFT, False, False)
 
 
-def _click(mut desktop: Desktop, p: Point) raises:
-    _ = desktop.handle_event(_press(p), _WIDE)
-    _ = desktop.handle_event(_release(p), _WIDE)
+def _click(mut desktop: Desktop, point: Point) raises:
+    _ = desktop.handle_event(_press(point), _WIDE)
+    _ = desktop.handle_event(_release(point), _WIDE)
 
 
 def _paint(mut desktop: Desktop):
@@ -326,9 +326,9 @@ def _host_frame(mut desktop: Desktop, panels: Rect):
     desktop.paint_panels(pc, panels)
 
 
-def _panels_click(mut desktop: Desktop, p: Point, panels: Rect) raises:
-    _ = desktop.handle_panels_event(_press(p), panels)
-    _ = desktop.handle_panels_event(_release(p), panels)
+def _panels_click(mut desktop: Desktop, point: Point, panels: Rect) raises:
+    _ = desktop.handle_panels_event(_press(point), panels)
+    _ = desktop.handle_panels_event(_release(point), panels)
     _host_frame(desktop, panels)
 
 

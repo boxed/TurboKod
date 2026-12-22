@@ -99,17 +99,17 @@ struct GridFrame(Copyable, ImplicitlyCopyable, Movable):
         return e
 
 
-    def to_screen(self, p: Point) -> Point:
-        """The screen cell under the middle of grid cell ``p``: where a
+    def to_screen(self, point: Point) -> Point:
+        """The screen cell under the middle of grid cell ``point``: where a
         popup anchored at something painted in the grid goes."""
         if not self.scaled():
-            return p
+            return point
         return Point(
             self.rect.a.x + floor_div(
-                (2 * (p.x - self.rect.a.x) + 1) * self.scale_x, 2 * SCALE_ONE,
+                (2 * (point.x - self.rect.a.x) + 1) * self.scale_x, 2 * SCALE_ONE,
             ),
             self.rect.a.y + floor_div(
-                (2 * (p.y - self.rect.a.y) + 1) * self.scale_y, 2 * SCALE_ONE,
+                (2 * (point.y - self.rect.a.y) + 1) * self.scale_y, 2 * SCALE_ONE,
             ),
         )
 

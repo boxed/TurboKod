@@ -169,15 +169,15 @@ def paint_modal_frame(mut canvas: Canvas, rect: Rect, attr: Attr) -> Painter:
     return painter^
 
 
-def hit_close_button(top_left: Point, p: Point) -> Bool:
+def hit_close_button(top_left: Point, point: Point) -> Bool:
     """Hit-test counterpart for ``paint_close_button``: True iff
-    ``p`` lies on any of the three cells the button paints. Named
+    ``point`` lies on any of the three cells the button paints. Named
     ``hit_*`` rather than ``*_hit`` so the free function doesn't
     shadow ``Window.close_button_hit``, which keeps the method
     form for backwards compat with ``WindowManager``.
     """
-    return p.y == top_left.y \
-        and top_left.x + 1 <= p.x and p.x <= top_left.x + 3
+    return point.y == top_left.y \
+        and top_left.x + 1 <= point.x and point.x <= top_left.x + 3
 
 
 def close_button_clicked(rect: Rect, event: Event) -> Bool:
@@ -219,10 +219,10 @@ def paint_window_title(
 
 
 def paint_window_title_at(
-    mut canvas: Canvas, p: Point, title: String,
+    mut canvas: Canvas, point: Point, title: String,
     title_attr: Attr, body_bg: Attr,
 ):
-    """Paint a title at ``p`` instead of centered on a row.
+    """Paint a title at ``point`` instead of centered on a row.
 
     Same framework rule as ``paint_window_title``: the title's bg is
     forced to ``body_bg.bg``. For windows whose title isn't centered
@@ -230,7 +230,7 @@ def paint_window_title_at(
     paired with a right-aligned spinner).
     """
     var enforced = Attr(title_attr.fg, body_bg.bg, title_attr.style)
-    _ = canvas.put_text(p, title, enforced)
+    _ = canvas.put_text(point, title, enforced)
 
 
 @fieldwise_init
@@ -263,12 +263,12 @@ struct TitleCommandHit(ImplicitlyCopyable, Movable):
 
 
 def paint_title_commands(
-    mut canvas: Canvas, p: Point,
+    mut canvas: Canvas, point: Point,
     commands: List[TitleCommand],
     sep_attr: Attr, cmd_attr: Attr, body_bg: Attr,
     max_x: Int,
 ) -> List[TitleCommandHit]:
-    """Paint a ``- <cmd1> <cmd2>...`` strip starting at ``p``.
+    """Paint a ``- <cmd1> <cmd2>...`` strip starting at ``point``.
 
     Caller is responsible for painting the title itself; this helper
     only renders the leading ``- `` separator and the commands. The
@@ -287,11 +287,11 @@ def paint_title_commands(
         return hits^
     var enforced_sep = Attr(sep_attr.fg, body_bg.bg, sep_attr.style)
     var enforced_cmd = Attr(cmd_attr.fg, body_bg.bg, cmd_attr.style)
-    var x = p.x
+    var x = point.x
     if x + 2 > max_x:
         return hits^
     _ = canvas.put_text(
-        Point(x, p.y), String("- "), enforced_sep, max_x,
+        Point(x, point.y), String("- "), enforced_sep, max_x,
     )
     x += 2
     for command_index in range(len(commands)):
@@ -301,12 +301,12 @@ def paint_title_commands(
             break
         var x0 = x
         var advanced = canvas.put_text(
-            Point(x, p.y), c.label, enforced_cmd, max_x,
+            Point(x, point.y), c.label, enforced_cmd, max_x,
         )
         if advanced != label_cells:
             break
         x += advanced
-        hits.append(TitleCommandHit(c.id, p.y, x0, x))
+        hits.append(TitleCommandHit(c.id, point.y, x0, x))
         if command_index < len(commands) - 1:
             if x + 1 > max_x:
                 break
@@ -1769,10 +1769,10 @@ struct Window(Copyable, Movable):
         gets this, never ``interior()``, which is in screen cells."""
         return self.code_frame().grid
 
-    def code_to_screen(self, p: Point) -> Point:
+    def code_to_screen(self, point: Point) -> Point:
         """A point the editor reported in its own cells (a popup anchor),
         on the screen."""
-        return self.code_frame().to_screen(p)
+        return self.code_frame().to_screen(point)
 
     def handle_key(mut self, event: Event) -> Bool:
         if not self.is_editor:
@@ -2043,11 +2043,11 @@ struct Window(Copyable, Movable):
     # for parts 2 / 3 / 4 — used as the drag anchor for thumb (3) and as
     # the jump target for the page areas (2, 4).
 
-    def v_scrollbar_hit(self, p: Point) -> Tuple[Int, Int]:
-        return self._v_scrollbar().hit(p)
+    def v_scrollbar_hit(self, point: Point) -> Tuple[Int, Int]:
+        return self._v_scrollbar().hit(point)
 
-    def h_scrollbar_hit(self, p: Point) -> Tuple[Int, Int]:
-        return self._h_scrollbar().hit(p)
+    def h_scrollbar_hit(self, point: Point) -> Tuple[Int, Int]:
+        return self._h_scrollbar().hit(point)
 
     def v_scroll_by(mut self, lines: Int):
         """Scroll the editor vertically by ``lines`` (negative = up). Cursor
@@ -2117,33 +2117,33 @@ struct Window(Copyable, Movable):
         if not bar.metrics().present: return
         self.editor.scroll_x = bar.drag_to(mouse_x, drag_offset)
 
-    def close_button_hit(self, p: Point) -> Bool:
+    def close_button_hit(self, point: Point) -> Bool:
         if self.frameless:
             return False
-        return hit_close_button(Point(self.rect.a.x, self.rect.a.y), p)
+        return hit_close_button(Point(self.rect.a.x, self.rect.a.y), point)
 
-    def maximize_button_hit(self, p: Point) -> Bool:
+    def maximize_button_hit(self, point: Point) -> Bool:
         # The `[▲]` / `[▼]` triplet sits one cell in from the right corner.
         if self.frameless:
             return False
-        return p.y == self.rect.a.y and self.rect.b.x - 4 <= p.x and p.x <= self.rect.b.x - 2
+        return point.y == self.rect.a.y and self.rect.b.x - 4 <= point.x and point.x <= self.rect.b.x - 2
 
-    def title_bar_hit(self, p: Point) -> Bool:
+    def title_bar_hit(self, point: Point) -> Bool:
         if self.frameless:
             return False
-        return p.y == self.rect.a.y \
-            and not self.close_button_hit(p) \
-            and not self.maximize_button_hit(p)
+        return point.y == self.rect.a.y \
+            and not self.close_button_hit(point) \
+            and not self.maximize_button_hit(point)
 
-    def title_text_hit(self, p: Point, display_title: String) -> Bool:
-        """Whether ``p`` lands on the painted title label itself (the
+    def title_text_hit(self, point: Point, display_title: String) -> Bool:
+        """Whether ``point`` lands on the painted title label itself (the
         filename), not just anywhere on the top border row. Mirrors the
         centering math and width gate used to paint the editor title
         (``" " + display_title + " "`` centered via ``paint_window_title``,
         gated by ``rect.width() >= padded_len + 6``) and excludes the one
         cell of padding on each side, so the full-path tooltip arms only
         over the name the user is pointing at."""
-        if self.frameless or p.y != self.rect.a.y:
+        if self.frameless or point.y != self.rect.a.y:
             return False
         if len(display_title.as_bytes()) == 0:
             return False
@@ -2153,19 +2153,19 @@ struct Window(Copyable, Movable):
         var tx = self.rect.a.x + (self.rect.width() - padded_len) // 2
         var name_start = tx + 1
         var name_len = display_columns(display_title)
-        return name_start <= p.x and p.x < name_start + name_len
+        return name_start <= point.x and point.x < name_start + name_len
 
-    def resize_edges_hit(self, p: Point) -> Tuple[Bool, Bool, Bool]:
-        """Which edges of the border ``p`` is on: ``(left, right, bottom)``.
+    def resize_edges_hit(self, point: Point) -> Tuple[Bool, Bool, Bool]:
+        """Which edges of the border ``point`` is on: ``(left, right, bottom)``.
 
         The top row is reserved for the title bar (drag-to-move), so it never
         counts as a resize edge — even at the top corners.
         """
-        if self.frameless or p.y == self.rect.a.y:
+        if self.frameless or point.y == self.rect.a.y:
             return (False, False, False)
-        var left = (p.x == self.rect.a.x)
-        var right = (p.x == self.rect.b.x - 1)
-        var bottom = (p.y == self.rect.b.y - 1)
+        var left = (point.x == self.rect.a.x)
+        var right = (point.x == self.rect.b.x - 1)
+        var bottom = (point.y == self.rect.b.y - 1)
         return (left, right, bottom)
 
 

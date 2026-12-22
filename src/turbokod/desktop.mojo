@@ -8122,13 +8122,13 @@ struct Desktop(Movable):
         self.config.area_font_sizes[slot] = v
         self.font_version += 1
 
-    def _code_anchor(self, index: Int, p: Point) -> Point:
-        """Where on the screen a popup anchored at ``p`` goes, ``p`` being
+    def _code_anchor(self, index: Int, point: Point) -> Point:
+        """Where on the screen a popup anchored at ``point`` goes, ``point`` being
         a point editor ``index`` reported in its own cells (they're the
         screen's unless the code font has a size of its own)."""
         if index < 0 or index >= len(self.windows.windows):
-            return p
-        return self.windows.windows[index].code_to_screen(p)
+            return point
+        return self.windows.windows[index].code_to_screen(point)
 
     def set_area_scale(mut self, slot: Int, w_milli: Int, h_milli: Int):
         """The host's measure of area ``slot``'s cell, in thousandths of

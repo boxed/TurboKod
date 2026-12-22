@@ -38,11 +38,11 @@ struct Painter(Copyable, Movable):
     def put_text(
         self,
         mut canvas: Canvas,
-        p: Point,
+        point: Point,
         text: String,
         attr: Attr,
     ) -> Int:
-        """Paint ``text`` at ``p``, clipped to ``self.clip`` on all four
+        """Paint ``text`` at ``point``, clipped to ``self.clip`` on all four
         sides. Returns the number of cells advanced inside the clip
         (zero when the row is outside the clip vertically).
 
@@ -54,23 +54,23 @@ struct Painter(Copyable, Movable):
         which already stops mid-string without splitting a UTF-8
         sequence.
         """
-        if p.y < self.clip.a.y or p.y >= self.clip.b.y:
+        if point.y < self.clip.a.y or point.y >= self.clip.b.y:
             return 0
-        if p.x >= self.clip.b.x:
+        if point.x >= self.clip.b.x:
             return 0
         var bytes = text.as_bytes()
         var length = len(bytes)
         var offset = 0
-        var x = p.x
+        var x = point.x
         while x < self.clip.a.x and offset < length:
             var b = Int(bytes[offset])
             if b == 0x09:
                 # Tab expands to spaces aligned to a tab stop measured from
-                # the paint origin ``p.x`` (not the physical screen edge),
+                # the paint origin ``point.x`` (not the physical screen edge),
                 # so advance ``x`` by however many cells the tab occupies
                 # before the clip's left edge — same width / alignment
                 # ``Canvas.put_text`` will emit on the far side of the clip.
-                x += TAB_WIDTH - ((x - p.x) % TAB_WIDTH)
+                x += TAB_WIDTH - ((x - point.x) % TAB_WIDTH)
                 offset += 1
             else:
                 # Emoji advance two cells, matching ``Canvas.put_text``.
@@ -83,9 +83,9 @@ struct Painter(Copyable, Movable):
         # must still expand to a full ``TAB_WIDTH`` to match the cursor's
         # line-relative column model.
         if offset == 0:
-            return canvas.put_text(p, text, attr, self.clip.b.x, p.x)
+            return canvas.put_text(point, text, attr, self.clip.b.x, point.x)
         var sub = String(StringSpan(unsafe_from_utf8=bytes[offset:]))
-        return canvas.put_text(Point(x, p.y), sub, attr, self.clip.b.x, p.x)
+        return canvas.put_text(Point(x, point.y), sub, attr, self.clip.b.x, point.x)
 
     def fill(
         self,

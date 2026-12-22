@@ -57,8 +57,8 @@ struct Rect(ImplicitlyCopyable, Movable):
     def is_empty(self) -> Bool:
         return self.a.x >= self.b.x or self.a.y >= self.b.y
 
-    def contains(self, p: Point) -> Bool:
-        return self.a.x <= p.x and p.x < self.b.x and self.a.y <= p.y and p.y < self.b.y
+    def contains(self, point: Point) -> Bool:
+        return self.a.x <= point.x and point.x < self.b.x and self.a.y <= point.y and point.y < self.b.y
 
     def intersect(self, other: Rect) -> Rect:
         var ax = max(self.a.x, other.a.x)

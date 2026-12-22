@@ -1278,16 +1278,16 @@ def test_floating_panel_splitter_drag_resizes_upper_pane() raises:
     assert_false(desktop.debug_pane.dock.is_resizing())
 
 
-def _double_click_panels(mut desktop: Desktop, p: Point, screen: Rect) raises:
+def _double_click_panels(mut desktop: Desktop, point: Point, screen: Rect) raises:
     for n in range(1, 3):
         _ = desktop.handle_panels_event(
             Event.mouse_event(
-                p, MOUSE_BUTTON_LEFT, True, False, click_count=UInt8(n),
+                point, MOUSE_BUTTON_LEFT, True, False, click_count=UInt8(n),
             ),
             screen,
         )
         _ = desktop.handle_panels_event(
-            Event.mouse_event(p, MOUSE_BUTTON_LEFT, False, False), screen,
+            Event.mouse_event(point, MOUSE_BUTTON_LEFT, False, False), screen,
         )
 
 
@@ -1397,12 +1397,12 @@ def test_floating_debug_console_takes_focus_and_typing() raises:
     canvas.clear(default_attr())
     desktop.paint_panels(canvas, screen)
     assert_true(desktop.debug_pane._last_repl_y >= 0)
-    var p = Point(desktop.debug_pane._last_repl_x0 + 1, desktop.debug_pane._last_repl_y)
+    var point = Point(desktop.debug_pane._last_repl_x0 + 1, desktop.debug_pane._last_repl_y)
     _ = desktop.handle_panels_event(
-        Event.mouse_event(p, MOUSE_BUTTON_LEFT, True, False), screen,
+        Event.mouse_event(point, MOUSE_BUTTON_LEFT, True, False), screen,
     )
     _ = desktop.handle_panels_event(
-        Event.mouse_event(p, MOUSE_BUTTON_LEFT, False, False), screen,
+        Event.mouse_event(point, MOUSE_BUTTON_LEFT, False, False), screen,
     )
     assert_true(desktop.debug_pane.focused)
     _ = desktop.handle_panels_event(Event.key_event(UInt32(ord("x"))), screen)
@@ -1446,16 +1446,16 @@ def test_floating_panel_minimize_top_keeps_one_row() raises:
     assert_equal(slots[1].rect.b.y, 40)
 
 
-def _press(p: Point) -> Event:
-    return Event.mouse_event(p, MOUSE_BUTTON_LEFT, True, False)
+def _press(point: Point) -> Event:
+    return Event.mouse_event(point, MOUSE_BUTTON_LEFT, True, False)
 
 
-def _drag_to(p: Point) -> Event:
-    return Event.mouse_event(p, MOUSE_BUTTON_LEFT, True, True)
+def _drag_to(point: Point) -> Event:
+    return Event.mouse_event(point, MOUSE_BUTTON_LEFT, True, True)
 
 
-def _release(p: Point) -> Event:
-    return Event.mouse_event(p, MOUSE_BUTTON_LEFT, False, False)
+def _release(point: Point) -> Event:
+    return Event.mouse_event(point, MOUSE_BUTTON_LEFT, False, False)
 
 
 def test_docked_panel_header_drag_opens_and_rolls_up() raises:

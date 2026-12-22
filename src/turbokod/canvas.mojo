@@ -368,9 +368,9 @@ struct Canvas(Copyable, Movable):
                     )
                 x += w
 
-    def put_text(mut self, p: Point, text: String, attr: Attr, max_x: Int = -1,
+    def put_text(mut self, point: Point, text: String, attr: Attr, max_x: Int = -1,
                  tab_base: Int = 0) -> Int:
-        """Paint ``text`` starting at ``p`` (no wrapping). Returns columns advanced.
+        """Paint ``text`` starting at ``point`` (no wrapping). Returns columns advanced.
 
         If ``max_x`` is non-negative, painting stops at column ``max_x``
         (exclusive) — letting callers like ``Window`` clip text to their
@@ -405,8 +405,8 @@ struct Canvas(Copyable, Movable):
         matches the source while every advancing cell remains a
         deterministic 1-cell-1-glyph write.
         """
-        var x = p.x
-        var y = p.y
+        var x = point.x
+        var y = point.y
         var advanced = 0
         if y < self.origin.y or y >= self.origin.y + self.height:
             return 0

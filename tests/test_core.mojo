@@ -252,12 +252,12 @@ def test_claude_state_label_names_each_state() raises:
 
 
 def test_point_arithmetic() raises:
-    var p = Point(2, 3)
+    var point = Point(2, 3)
     var q = Point(5, 7)
-    assert_true((p + q) == Point(7, 10))
-    assert_true((q - p) == Point(3, 4))
-    assert_true(p == Point(2, 3))
-    assert_false(p == q)
+    assert_true((point + q) == Point(7, 10))
+    assert_true((q - point) == Point(3, 4))
+    assert_true(point == Point(2, 3))
+    assert_false(point == q)
 
 
 def test_rect_basics() raises:

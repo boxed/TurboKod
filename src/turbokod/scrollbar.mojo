@@ -242,10 +242,10 @@ struct VScrollbar(ImplicitlyCopyable, Movable):
                     ch = String("░")
                 painter.set(canvas, x, track_y0 + track_offset, Cell(ch, attr, 1))
 
-    def hit(self, p: Point) -> Tuple[Int, Int]:
-        if p.x < self.x or p.x >= self.x + self.cells:
+    def hit(self, point: Point) -> Tuple[Int, Int]:
+        if point.x < self.x or point.x >= self.x + self.cells:
             return (0, 0)
-        return _hit_axis(p.y, self.top, self.bottom, self.metrics())
+        return _hit_axis(point.y, self.top, self.bottom, self.metrics())
 
     def drag_to(self, mouse_y: Int, drag_offset: Int) -> Int:
         return _drag_to_axis(mouse_y, self.top, drag_offset, self.metrics())
@@ -314,10 +314,10 @@ struct HScrollbar(ImplicitlyCopyable, Movable):
                     ch = String("░")
                 painter.set(canvas, track_x0 + track_offset, y, Cell(ch, attr, 1))
 
-    def hit(self, p: Point) -> Tuple[Int, Int]:
-        if p.y < self.y or p.y >= self.y + self.cells:
+    def hit(self, point: Point) -> Tuple[Int, Int]:
+        if point.y < self.y or point.y >= self.y + self.cells:
             return (0, 0)
-        return _hit_axis(p.x, self.left, self.right, self.metrics())
+        return _hit_axis(point.x, self.left, self.right, self.metrics())
 
     def drag_to(self, mouse_x: Int, drag_offset: Int) -> Int:
         return _drag_to_axis(mouse_x, self.left, drag_offset, self.metrics())
