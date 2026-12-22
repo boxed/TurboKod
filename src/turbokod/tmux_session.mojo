@@ -146,8 +146,8 @@ def _name_part(s: String) -> String:
     and a shell is happier without spaces, so anything outside
     ``[A-Za-z0-9_-]`` becomes ``-``."""
     var out = List[UInt8]()
-    var b = s.as_bytes()
-    for ref c in b:
+    var bytes = s.as_bytes()
+    for ref c in bytes:
         var ok = (c >= 0x30 and c <= 0x39) or (c >= 0x41 and c <= 0x5A) \
             or (c >= 0x61 and c <= 0x7A) or c == 0x5F or c == 0x2D
         out.append(c if ok else UInt8(0x2D))
@@ -431,13 +431,13 @@ def prepare_tmux_socket_dir(socket: String):
     """tmux creates the socket but not, with ``-S``, its directory — and a
     bare ``tmux`` refuses a ``tmux-<uid>`` directory anyone else can read,
     so it's made ``0700`` like tmux makes it."""
-    var b = socket.as_bytes()
-    var end = len(b)
-    while end > 0 and b[end - 1] != 0x2F:
+    var bytes = socket.as_bytes()
+    var end = len(bytes)
+    while end > 0 and bytes[end - 1] != 0x2F:
         end -= 1
     if end <= 1:
         return
-    var dir = String(StringSpan(unsafe_from_utf8=b[0:end - 1]))
+    var dir = String(StringSpan(unsafe_from_utf8=bytes[0:end - 1]))
     var c_dir = dir + String("\0")
     _ = external_call["mkdir", Int32](c_dir.unsafe_ptr(), Int32(0o700))
 
@@ -548,14 +548,14 @@ def _escaped(option: String) -> String:
 
 def _unescape(s: String) -> String:
     """Undo ``_escaped``."""
-    var b = s.as_bytes()
-    var n = len(b)
+    var bytes = s.as_bytes()
+    var n = len(bytes)
     var out = String()
     var start = 0
     var offset = 0
     while offset + 1 < n:
-        var c = b[offset + 1]
-        if b[offset] != 0x5C or (c != 0x6E and c != 0x74 and c != 0x5C):
+        var c = bytes[offset + 1]
+        if bytes[offset] != 0x5C or (c != 0x6E and c != 0x74 and c != 0x5C):
             offset += 1
             continue
         out += String(s[byte=start:offset])

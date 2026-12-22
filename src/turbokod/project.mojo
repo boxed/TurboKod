@@ -74,28 +74,28 @@ struct GitignoreMatcher(Copyable, Movable):
         var lines = split_lines_no_trailing(text)
         for li in range(len(lines)):
             var line = String(lines[li].strip())
-            var lb = line.as_bytes()
-            if len(lb) == 0:
+            var bytes = line.as_bytes()
+            if len(bytes) == 0:
                 continue
-            if lb[0] == 0x23:  # '#'
+            if bytes[0] == 0x23:  # '#'
                 continue
             var negate = False
             var start = 0
-            if lb[0] == 0x21:  # '!'
+            if bytes[0] == 0x21:  # '!'
                 negate = True
                 start = 1
             var anchored = False
-            if start < len(lb) and lb[start] == 0x2F:  # '/'
+            if start < len(bytes) and bytes[start] == 0x2F:  # '/'
                 anchored = True
                 start += 1
-            var end = len(lb)
+            var end = len(bytes)
             var dir_only = False
-            if end > start and lb[end - 1] == 0x2F:
+            if end > start and bytes[end - 1] == 0x2F:
                 dir_only = True
                 end -= 1
             if end <= start:
                 continue
-            var glob = String(StringSpan(unsafe_from_utf8=lb[start:end]))
+            var glob = String(StringSpan(unsafe_from_utf8=bytes[start:end]))
             # A slash anywhere but at the end ties the pattern to the
             # .gitignore's folder, as git reads it
             if "/" in glob:
@@ -119,17 +119,17 @@ struct GitignoreMatcher(Copyable, Movable):
 
 def _split_path_components(path: String) -> List[String]:
     var out = List[String]()
-    var b = path.as_bytes()
+    var bytes = path.as_bytes()
     var start = 0
     var offset = 0
-    while offset < len(b):
-        if b[offset] == 0x2F:
+    while offset < len(bytes):
+        if bytes[offset] == 0x2F:
             if offset > start:
-                out.append(String(StringSpan(unsafe_from_utf8=b[start:offset])))
+                out.append(String(StringSpan(unsafe_from_utf8=bytes[start:offset])))
             start = offset + 1
         offset += 1
-    if start < len(b):
-        out.append(String(StringSpan(unsafe_from_utf8=b[start:])))
+    if start < len(bytes):
+        out.append(String(StringSpan(unsafe_from_utf8=bytes[start:])))
     return out^
 
 
@@ -144,38 +144,38 @@ def _glob_match_at(pattern: String, pi: Int, text: String, ti: Int) -> Bool:
     # exponentially (and .gitignore patterns are user-editable). ``*`` matches
     # a run of non-slash bytes and ``?`` one non-slash byte; a literal byte
     # (including ``/``) matches itself.
-    var pb = pattern.as_bytes()
-    var tb = text.as_bytes()
+    var pattern_bytes = pattern.as_bytes()
+    var text_bytes = text.as_bytes()
     var offset = ti
     var byte_offset = pi
     var star_after = -1  # pattern index right after the last '*' run
     var match_i = 0      # text index the '*' is currently matched up to
-    while offset < len(tb):
-        if byte_offset < len(pb) and pb[byte_offset] == 0x2A:
-            while byte_offset < len(pb) and pb[byte_offset] == 0x2A:
+    while offset < len(text_bytes):
+        if byte_offset < len(pattern_bytes) and pattern_bytes[byte_offset] == 0x2A:
+            while byte_offset < len(pattern_bytes) and pattern_bytes[byte_offset] == 0x2A:
                 byte_offset += 1
             star_after = byte_offset
             match_i = offset
             continue
-        if byte_offset < len(pb) and tb[offset] != 0x2F \
-                and (pb[byte_offset] == 0x3F or pb[byte_offset] == tb[offset]):
+        if byte_offset < len(pattern_bytes) and text_bytes[offset] != 0x2F \
+                and (pattern_bytes[byte_offset] == 0x3F or pattern_bytes[byte_offset] == text_bytes[offset]):
             offset += 1
             byte_offset += 1
             continue
-        if byte_offset < len(pb) and pb[byte_offset] == tb[offset]:  # literal match (covers '/')
+        if byte_offset < len(pattern_bytes) and pattern_bytes[byte_offset] == text_bytes[offset]:  # literal match (covers '/')
             offset += 1
             byte_offset += 1
             continue
         # Mismatch: extend the last '*' by one more non-slash byte.
-        if star_after != -1 and tb[match_i] != 0x2F:
+        if star_after != -1 and text_bytes[match_i] != 0x2F:
             match_i += 1
             offset = match_i
             byte_offset = star_after
             continue
         return False
-    while byte_offset < len(pb) and pb[byte_offset] == 0x2A:
+    while byte_offset < len(pattern_bytes) and pattern_bytes[byte_offset] == 0x2A:
         byte_offset += 1
-    return byte_offset == len(pb)
+    return byte_offset == len(pattern_bytes)
 
 
 def _gitignore_path_match(p: GitignorePattern, rel: String) -> Bool:
@@ -732,19 +732,19 @@ def _replace_by_line(
     Unmatched stretches are copied in bulk rather than line by line: the
     output is built as "everything since the last hit" + replacement, so
     a file with two hits does two copies, not one per line."""
-    var hb = text.as_bytes()
-    var h = len(hb)
+    var bytes = text.as_bytes()
+    var h = len(bytes)
     var out = String("")
     var count = 0
     var copied_upto = 0     # bytes of ``text`` already flushed to ``out``
     var line_start = 0
     while line_start < h:
         var line_end = line_start
-        while line_end < h and hb[line_end] != 0x0A:
+        while line_end < h and bytes[line_end] != 0x0A:
             line_end += 1
         if line_end < h:
             line_end += 1          # take the '\n' into the chunk
-        var lb = hb[line_start:line_end]
+        var lb = bytes[line_start:line_end]
         var pos = 0
         while pos <= len(lb):
             var m = searcher.search_span(lb, pos)
@@ -753,7 +753,7 @@ def _replace_by_line(
             var abs_start = line_start + mv.start
             if abs_start > copied_upto:
                 out += String(StringSpan(
-                    unsafe_from_utf8=hb[copied_upto:abs_start]
+                    unsafe_from_utf8=bytes[copied_upto:abs_start]
                 ))
             out += replacement
             count += 1
@@ -763,7 +763,7 @@ def _replace_by_line(
     if count == 0:
         return (text, 0)
     if copied_upto < h:
-        out += String(StringSpan(unsafe_from_utf8=hb[copied_upto:h]))
+        out += String(StringSpan(unsafe_from_utf8=bytes[copied_upto:h]))
     return (out^, count)
 
 
@@ -774,8 +774,8 @@ def _regex_replace_count(
     every hit swapped for ``replacement``. Replacement is literal —
     no ``$1`` backreferences, matching the in-file path. Returns
     ``(new_text, replacement_count)``."""
-    var hb = text.as_bytes()
-    var h = len(hb)
+    var bytes = text.as_bytes()
+    var h = len(bytes)
     var out = String("")
     var pos = 0
     var seg_start = 0
@@ -788,18 +788,18 @@ def _regex_replace_count(
             break
         if mv.start > seg_start:
             out = out + String(StringSpan(
-                unsafe_from_utf8=hb[seg_start:mv.start]
+                unsafe_from_utf8=bytes[seg_start:mv.start]
             ))
         out = out + replacement
         count += 1
         if mv.end == mv.start:
             seg_start = mv.start
-            pos = past_empty_match(hb, mv.start)
+            pos = past_empty_match(bytes, mv.start)
         else:
             seg_start = mv.end
             pos = mv.end
     if count == 0:
         return (text, 0)
     if seg_start < h:
-        out = out + String(StringSpan(unsafe_from_utf8=hb[seg_start:h]))
+        out = out + String(StringSpan(unsafe_from_utf8=bytes[seg_start:h]))
     return (out, count)

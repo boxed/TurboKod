@@ -93,12 +93,12 @@ def _has_cross_backref(src: String) -> Bool:
     is harmless. ``\\0`` is excluded (it means the whole begin match,
     which TextMate rarely uses in end patterns and our substituter
     leaves alone)."""
-    var b = src.as_bytes()
+    var bytes = src.as_bytes()
     var offset = 0
-    while offset < len(b):
-        if Int(b[offset]) == 0x5C:  # backslash
-            if offset + 1 < len(b):
-                var c = Int(b[offset + 1])
+    while offset < len(bytes):
+        if Int(bytes[offset]) == 0x5C:  # backslash
+            if offset + 1 < len(bytes):
+                var c = Int(bytes[offset + 1])
                 if c >= 0x31 and c <= 0x39:  # '1'..'9'
                     return True
             offset += 2  # skip the escaped char (handles "\\")
@@ -111,9 +111,9 @@ def _mentions_g_anchor(src: String) -> Bool:
     """Whether ``src`` contains a backslash followed by ``G``. An escaped
     backslash before a literal G reads as one too, which only costs the
     tokenizer a search it could have skipped."""
-    var b = src.as_bytes()
-    for offset in range(len(b) - 1):
-        if b[offset] == 0x5C and b[offset + 1] == 0x47:
+    var bytes = src.as_bytes()
+    for offset in range(len(bytes) - 1):
+        if bytes[offset] == 0x5C and bytes[offset + 1] == 0x47:
             return True
     return False
 
@@ -600,10 +600,10 @@ def _compile_pattern(
     if ii >= 0 and node.obj_v[ii].value.is_string():
         var raw = node.obj_v[ii].value.as_str()
         var target = raw
-        var rb = raw.as_bytes()
-        var is_repo_ref = (len(rb) > 0 and rb[0] == 0x23)
+        var bytes = raw.as_bytes()
+        var is_repo_ref = (len(bytes) > 0 and bytes[0] == 0x23)
         if is_repo_ref:
-            target = String(StringSpan(unsafe_from_utf8=rb[1:len(rb)]))
+            target = String(StringSpan(unsafe_from_utf8=bytes[1:len(bytes)]))
         # Apply the embedded-grammar scope-prefix rewrite so
         # references inside an embedded grammar resolve to that
         # grammar's namespaced repo / roots in the merged tables.

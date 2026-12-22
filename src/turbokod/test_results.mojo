@@ -1001,10 +1001,10 @@ def _word_cells(text: String, col: Int) -> Tuple[Int, Int]:
     var starts = List[Int]()
     var widths = List[Int]()
     var word = List[Bool]()
-    var b = text.as_bytes()
+    var bytes = text.as_bytes()
     var offset = 0
     var cell = 0
-    while offset < len(b):
+    while offset < len(bytes):
         var cp = codepoint_at(text, offset)
         var c = cp[0]
         var w = char_width(c)
@@ -1056,16 +1056,16 @@ def _count_seg(mut segs: List[Tuple[String, Attr]], outcome: UInt8, n: Int):
 def clean_output(text: String) -> String:
     """``text`` as plain lines for the results list: ANSI escape sequences
     and carriage returns removed, tabs as four spaces."""
-    var b = text.as_bytes()
+    var bytes = text.as_bytes()
     var out = List[UInt8]()
     var offset = 0
-    while offset < len(b):
-        var c = b[offset]
+    while offset < len(bytes):
+        var c = bytes[offset]
         if c == 0x1B:
             # CSI: ESC [ params… final (0x40..0x7E); anything else: ESC x.
-            if offset + 1 < len(b) and b[offset + 1] == 0x5B:
+            if offset + 1 < len(bytes) and bytes[offset + 1] == 0x5B:
                 offset += 2
-                while offset < len(b) and (b[offset] < 0x40 or b[offset] > 0x7E):
+                while offset < len(bytes) and (bytes[offset] < 0x40 or bytes[offset] > 0x7E):
                     offset += 1
                 offset += 1
             else:
@@ -1098,24 +1098,24 @@ def wrap_cells(line: String, width: Int) -> List[String]:
     """``line`` cut into pieces at most ``width`` cells wide (at least one
     piece, empty for an empty line). Never splits a codepoint."""
     var out = List[String]()
-    var b = line.as_bytes()
-    if width <= 0 or len(b) == 0:
+    var bytes = line.as_bytes()
+    if width <= 0 or len(bytes) == 0:
         out.append(String(""))
         return out^
     var start = 0
     var cells = 0
     var offset = 0
-    while offset < len(b):
+    while offset < len(bytes):
         var cp = codepoint_at(line, offset)
         var step = cp[1]
         var cw = char_width(cp[0])
         if cells + cw > width and offset > start:
-            out.append(String(StringSpan(unsafe_from_utf8=b[start:offset])))
+            out.append(String(StringSpan(unsafe_from_utf8=bytes[start:offset])))
             start = offset
             cells = 0
         cells += cw
         offset += step
-    out.append(String(StringSpan(unsafe_from_utf8=b[start:len(b)])))
+    out.append(String(StringSpan(unsafe_from_utf8=bytes[start:len(bytes)])))
     return out^
 
 

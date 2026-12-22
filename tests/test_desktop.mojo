@@ -2864,15 +2864,15 @@ def test_desktop_snapshot_captures_per_window_rects() raises:
     var index_b = -1
     for window_index in range(len(session.windows)):
         var p = session.windows[window_index].path
-        var pb = p.as_bytes()
+        var bytes = p.as_bytes()
         var alen = len(String("a.txt").as_bytes())
         var blen = len(String("b.txt").as_bytes())
-        if len(pb) >= alen \
-                and String(StringSpan(unsafe_from_utf8=pb[len(pb) - alen:])) \
+        if len(bytes) >= alen \
+                and String(StringSpan(unsafe_from_utf8=bytes[len(bytes) - alen:])) \
                 == String("a.txt"):
             index_a = window_index
-        if len(pb) >= blen \
-                and String(StringSpan(unsafe_from_utf8=pb[len(pb) - blen:])) \
+        if len(bytes) >= blen \
+                and String(StringSpan(unsafe_from_utf8=bytes[len(bytes) - blen:])) \
                 == String("b.txt"):
             index_b = window_index
     assert_true(index_a >= 0)

@@ -113,7 +113,7 @@ def _text_document_uri(obj: JsonValue) -> String:
 def _mentions_path(text: String, path: String) -> Bool:
     """True when ``path`` occurs in ``text`` as a whole path: not followed
     by more of a file name, so ``/p/app`` isn't found in ``/p/app2``."""
-    var tb = text.as_bytes()
+    var bytes = text.as_bytes()
     var plen = len(path.as_bytes())
     if plen == 0:
         return False
@@ -123,13 +123,13 @@ def _mentions_path(text: String, path: String) -> Bool:
         if at < 0:
             return False
         var end = at + plen
-        if end >= len(tb):
+        if end >= len(bytes):
             return True
-        var c = tb[end]
+        var c = bytes[end]
         var name_char = (c >= 0x30 and c <= 0x39) or (c >= 0x41 and c <= 0x5A) \
             or (c >= 0x61 and c <= 0x7A) or c == 0x5F or c == 0x2D or c == 0x2E
         # A trailing ``.`` ends a sentence unless more name follows it.
-        if c == 0x2E and (end + 1 >= len(tb) or tb[end + 1] == 0x20):
+        if c == 0x2E and (end + 1 >= len(bytes) or bytes[end + 1] == 0x20):
             name_char = False
         if not name_char:
             return True

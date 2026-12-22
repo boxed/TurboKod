@@ -2441,9 +2441,9 @@ def _pane_json(
     for ref command in dock.commands:
         # The grid draws ``[Label]``; a native button wants just the label.
         var label = command.label
-        var b = label.as_bytes()
-        if len(b) >= 2 and b[0] == 0x5B and b[len(b) - 1] == 0x5D:
-            label = byte_slice(label, 1, len(b) - 1)
+        var bytes = label.as_bytes()
+        if len(bytes) >= 2 and bytes[0] == 0x5B and bytes[len(bytes) - 1] == 0x5D:
+            label = byte_slice(label, 1, len(bytes) - 1)
         var c = json_array()
         c.append(json_str(label))
         c.append(json_str(command.id))

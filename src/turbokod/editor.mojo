@@ -176,17 +176,17 @@ def _completion_overlap_start(
 
     Returns ``cursor_col`` (no widening) when nothing matches.
     """
-    var lb = line.as_bytes()
-    var ib = insert_text.as_bytes()
+    var line_bytes = line.as_bytes()
+    var insert_text_bytes = insert_text.as_bytes()
     var max_overlap = cursor_col
-    if max_overlap > len(ib):
-        max_overlap = len(ib)
-    if cursor_col > len(lb):
+    if max_overlap > len(insert_text_bytes):
+        max_overlap = len(insert_text_bytes)
+    if cursor_col > len(line_bytes):
         max_overlap = 0
     for try_len in range(max_overlap, 0, -1):
         var ok = True
         for offset in range(try_len):
-            if lb[cursor_col - try_len + offset] != ib[offset]:
+            if line_bytes[cursor_col - try_len + offset] != insert_text_bytes[offset]:
                 ok = False
                 break
         if ok:
@@ -400,12 +400,12 @@ def _split_buffer_lines(text: String) -> List[String]:
 
 
 def _span_is(s: String, span: Span[UInt8, _]) -> Bool:
-    var b = s.as_bytes()
-    var n = len(b)
+    var bytes = s.as_bytes()
+    var n = len(bytes)
     if n != len(span):
         return False
     for offset in range(n):
-        if b[offset] != span[offset]:
+        if bytes[offset] != span[offset]:
             return False
     return True
 
@@ -737,12 +737,12 @@ struct TextBuffer(Copyable, Movable):
         var clamped_end_col = min(max(end_col, 0), end_row_length)
         if clamped_end_row == start_row and clamped_end_col < clamped_start_col:
             clamped_end_col = clamped_start_col
-        var tb = text.as_bytes()
-        var tn = len(tb)
+        var text_bytes = text.as_bytes()
+        var tn = len(text_bytes)
         var first_nl = -1
         var last_nl = -1
         for offset in range(tn):
-            if tb[offset] == 0x0A:
+            if text_bytes[offset] == 0x0A:
                 if first_nl < 0:
                     first_nl = offset
                 last_nl = offset
@@ -751,13 +751,13 @@ struct TextBuffer(Copyable, Movable):
         # (+ the tail, with no newline); the tail goes on the last new row.
         var head = self.lines[start_row]
         var tail = self.lines[clamped_end_row]
-        var hb = head.as_bytes()
+        var head_bytes = head.as_bytes()
         var tlb = tail.as_bytes()
         var tail_n = end_row_length - clamped_end_col
         var row0 = String()
         row0.reserve_bytes(clamped_start_col + head_end + (tail_n if first_nl < 0 else 0))
-        row0 += StringSpan(unsafe_from_utf8=hb[0:clamped_start_col])
-        row0 += StringSpan(unsafe_from_utf8=tb[0:head_end])
+        row0 += StringSpan(unsafe_from_utf8=head_bytes[0:clamped_start_col])
+        row0 += StringSpan(unsafe_from_utf8=text_bytes[0:head_end])
         var rows = List[String]()
         var inserted_end_row = start_row
         var inserted_end_col: Int
@@ -768,13 +768,13 @@ struct TextBuffer(Copyable, Movable):
             var p = first_nl + 1
             while p <= last_nl:
                 var q = p
-                while tb[q] != 0x0A:
+                while text_bytes[q] != 0x0A:
                     q += 1
-                rows.append(String(StringSpan(unsafe_from_utf8=tb[p:q])))
+                rows.append(String(StringSpan(unsafe_from_utf8=text_bytes[p:q])))
                 p = q + 1
             var last = String()
             last.reserve_bytes(tn - last_nl - 1 + tail_n)
-            last += StringSpan(unsafe_from_utf8=tb[last_nl + 1:tn])
+            last += StringSpan(unsafe_from_utf8=text_bytes[last_nl + 1:tn])
             inserted_end_col = len(last.as_bytes())
             last += StringSpan(unsafe_from_utf8=tlb[clamped_end_col:end_row_length])
             rows.append(last^)
@@ -1190,12 +1190,12 @@ def _lit_at(s: String, off: Int, lit: StaticString) -> Bool:
     """True if ``s``'s bytes at ``off`` equal ``lit`` exactly (bounds-safe).
     A literal, not a ``String``: the pytest scan asks three times a line
     of every line on every edit, and each was an allocation."""
-    var b = s.as_bytes()
-    var p = lit.as_bytes()
-    if off < 0 or off + len(p) > len(b):
+    var s_bytes = s.as_bytes()
+    var literal_bytes = lit.as_bytes()
+    if off < 0 or off + len(literal_bytes) > len(s_bytes):
         return False
-    for offset in range(len(p)):
-        if b[off + offset] != p[offset]:
+    for offset in range(len(literal_bytes)):
+        if s_bytes[off + offset] != literal_bytes[offset]:
             return False
     return True
 
@@ -1204,19 +1204,19 @@ def _glob_match(name: String, pat: String) -> Bool:
     """fnmatch-style wildcard match for ``*`` and ``?`` (case-sensitive),
     matching how pytest applies its ``python_files`` patterns. Iterative
     backtracking so ``*__tests.py`` etc. work without recursion."""
-    var nb = name.as_bytes()
-    var pb = pat.as_bytes()
-    var n = len(nb)
-    var m = len(pb)
+    var name_bytes = name.as_bytes()
+    var pattern_bytes = pat.as_bytes()
+    var n = len(name_bytes)
+    var m = len(pattern_bytes)
     var offset = 0
     var byte_offset = 0
     var star_j = -1
     var star_i = 0
     while offset < n:
-        if byte_offset < m and (nb[offset] == pb[byte_offset] or Int(pb[byte_offset]) == 0x3F):  # exact or '?'
+        if byte_offset < m and (name_bytes[offset] == pattern_bytes[byte_offset] or Int(pattern_bytes[byte_offset]) == 0x3F):  # exact or '?'
             offset += 1
             byte_offset += 1
-        elif byte_offset < m and Int(pb[byte_offset]) == 0x2A:  # '*'
+        elif byte_offset < m and Int(pattern_bytes[byte_offset]) == 0x2A:  # '*'
             star_j = byte_offset
             star_i = offset
             byte_offset += 1
@@ -1226,7 +1226,7 @@ def _glob_match(name: String, pat: String) -> Bool:
             offset = star_i
         else:
             return False
-    while byte_offset < m and Int(pb[byte_offset]) == 0x2A:
+    while byte_offset < m and Int(pattern_bytes[byte_offset]) == 0x2A:
         byte_offset += 1
     return byte_offset == m
 
@@ -1237,15 +1237,15 @@ def _file_is_test(path: String, globs: List[String]) -> Bool:
     defaults (``test_*.py`` / ``*_test.py``) so detection still works before
     a project's config is known. Files pytest wouldn't collect get no
     run-icons, so a mismatched icon never appears."""
-    var b = path.as_bytes()
-    var n = len(b)
+    var bytes = path.as_bytes()
+    var n = len(bytes)
     if n == 0:
         return False
     var bn = 0
     for offset in range(n):
-        if Int(b[offset]) == 0x2F:  # '/'
+        if Int(bytes[offset]) == 0x2F:  # '/'
             bn = offset + 1
-    var base = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=b.unsafe_ptr().unsafe_offset(bn), length=n - bn)))
+    var base = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(bn), length=n - bn)))
     if len(globs) == 0:
         return _glob_match(base, String("test_*.py")) \
             or _glob_match(base, String("*_test.py"))
@@ -1258,19 +1258,19 @@ def _file_is_test(path: String, globs: List[String]) -> Bool:
 def _test_ident_at(s: String, off_in: Int) -> String:
     """Read the Python identifier at/after ``off_in`` (skipping leading
     spaces). Empty string if there's no identifier there."""
-    var b = s.as_bytes()
-    var n = len(b)
+    var bytes = s.as_bytes()
+    var n = len(bytes)
     var off = off_in
-    while off < n and Int(b[off]) == 0x20:
+    while off < n and Int(bytes[off]) == 0x20:
         off += 1
     var start = off
     while off < n:
-        if not is_ascii_ident_byte(b[off]):
+        if not is_ascii_ident_byte(bytes[off]):
             break
         off += 1
     if off <= start:
         return String("")
-    return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=b.unsafe_ptr().unsafe_offset(start), length=off - start)))
+    return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(start), length=off - start)))
 
 
 struct EditorSnapshot(Copyable, Movable):
@@ -2948,8 +2948,8 @@ struct Editor(Copyable, Movable):
             if row < 0 or row >= nlines:
                 continue
             var line = self.buffer.line(row)
-            var b = line.as_bytes()
-            var n = len(b)
+            var bytes = line.as_bytes()
+            var n = len(bytes)
             var lo = lk.start_char if row == lk.start_line else 0
             var hi = lk.end_char if row == lk.end_line else n
             if lo < 0:
@@ -2958,7 +2958,7 @@ struct Editor(Copyable, Movable):
                 hi = n
             var offset = lo
             while offset < hi - 1:
-                if b[offset] == 0x7B and (b[offset + 1] == 0x25 or b[offset + 1] == 0x7B):
+                if bytes[offset] == 0x7B and (bytes[offset + 1] == 0x25 or bytes[offset + 1] == 0x7B):
                     return True
                 offset += 1
         return False
@@ -4102,17 +4102,17 @@ struct Editor(Copyable, Movable):
             if hl.col_start <= self.selections[0].col \
                     and self.selections[0].col <= hl.col_end:
                 var line = self.buffer.line(hl.row)
-                var lb = line.as_bytes()
+                var bytes = line.as_bytes()
                 var lo = hl.col_start
                 var hi = hl.col_end
                 if lo < 0:
                     lo = 0
-                if hi > len(lb):
-                    hi = len(lb)
+                if hi > len(bytes):
+                    hi = len(bytes)
                 if lo >= hi:
                     return Optional[SpellActionRequest]()
                 var word = String(
-                    StringSpan(unsafe_from_utf8=lb[lo:hi])
+                    StringSpan(unsafe_from_utf8=bytes[lo:hi])
                 )
                 return Optional[SpellActionRequest](
                     SpellActionRequest(hl.row, lo, hi, word)
@@ -5073,15 +5073,15 @@ struct Editor(Copyable, Movable):
             if count == 0:
                 self._push_undo()
             var line = self.buffer.lines[row]
-            var lb = line.as_bytes()
-            var h = len(lb)
+            var bytes = line.as_bytes()
+            var h = len(bytes)
             var rebuilt = String()
             rebuilt.reserve_bytes(h + rlen)
             var seg_start = 0
             while m:
                 var mv = m.value()
                 if mv.start > seg_start:
-                    rebuilt += StringSpan(unsafe_from_utf8=lb[seg_start:mv.start])
+                    rebuilt += StringSpan(unsafe_from_utf8=bytes[seg_start:mv.start])
                 rebuilt += replacement
                 count += 1
                 var pos: Int
@@ -5089,7 +5089,7 @@ struct Editor(Copyable, Movable):
                     # Zero-width match (regex mode only): advance one
                     # character so the loop can't spin forever.
                     seg_start = mv.start
-                    pos = past_empty_match(lb, mv.start)
+                    pos = past_empty_match(bytes, mv.start)
                 else:
                     seg_start = mv.end
                     pos = mv.end
@@ -5097,7 +5097,7 @@ struct Editor(Copyable, Movable):
                     break
                 m = searcher.search(line, pos)
             if seg_start < h:
-                rebuilt += StringSpan(unsafe_from_utf8=lb[seg_start:h])
+                rebuilt += StringSpan(unsafe_from_utf8=bytes[seg_start:h])
             self.buffer.lines[row] = rebuilt^
         if count > 0:
             # ``replace_all`` may have touched any number of lines;
@@ -5177,13 +5177,13 @@ struct Editor(Copyable, Movable):
         var any_change = False
         for r in range(start_row, end_row + 1):
             var line = self.buffer.line(r)
-            var lb = line.as_bytes()
-            var n = len(lb)
+            var bytes = line.as_bytes()
+            var n = len(bytes)
             var rm = 0
-            if n > 0 and lb[0] == 0x09:  # leading tab
+            if n > 0 and bytes[0] == 0x09:  # leading tab
                 rm = 1
             else:
-                while rm < width and rm < n and lb[rm] == 0x20:  # leading space
+                while rm < width and rm < n and bytes[rm] == 0x20:  # leading space
                     rm += 1
             removed.append(rm)
             if rm > 0:
@@ -6768,12 +6768,12 @@ struct Editor(Copyable, Movable):
             else max(row - reach, -1)
         var c = col + 1 if forward else col - 1
         while r != stop:
-            var lb = self.buffer.lines[r].as_bytes()
-            var ln = len(lb)
+            var bytes = self.buffer.lines[r].as_bytes()
+            var ln = len(bytes)
             if not forward and c >= ln:
                 c = ln - 1
             while 0 <= c and c < ln:
-                var b = Int(lb[c])
+                var b = Int(bytes[c])
                 if (b == near or b == far) and not (
                     skip_scopes and self._bracket_in_skip_scope(r, c)
                 ):
@@ -6959,14 +6959,14 @@ struct Editor(Copyable, Movable):
         logical lines (an unbalanced opener continues onto the next row).
         Triple-quoted strings aren't modeled, but logical-line edges are
         only probed on dedented structural rows, never docstring bodies."""
-        var b = self.buffer.line(row).as_bytes()
-        var n = len(b)
+        var bytes = self.buffer.line(row).as_bytes()
+        var n = len(bytes)
         var depth = 0
         var offset = 0
         var in_squote = False
         var in_dquote = False
         while offset < n:
-            var ch = Int(b[offset])
+            var ch = Int(bytes[offset])
             if in_squote:
                 if ch == 92:  # backslash escapes the next byte
                     offset += 2
@@ -6985,7 +6985,7 @@ struct Editor(Copyable, Movable):
                 continue
             if ch == 35:  # '#' — comment to end of line
                 break
-            if ch == 47 and offset + 1 < n and Int(b[offset + 1]) == 47:  # '//'
+            if ch == 47 and offset + 1 < n and Int(bytes[offset + 1]) == 47:  # '//'
                 break
             if ch == 39:
                 in_squote = True
@@ -7836,10 +7836,10 @@ struct Editor(Copyable, Movable):
                         and self.selections[0].col \
                             == self.inline_completion_col \
                         and self.inline_completion_col >= len(line.as_bytes()):
-                    var gb = self.inline_completion_text.as_bytes()
-                    var gn = len(gb)
-                    for gi in range(len(gb)):
-                        if gb[gi] == 0x0A:  # first line only
+                    var bytes = self.inline_completion_text.as_bytes()
+                    var gn = len(bytes)
+                    for gi in range(len(bytes)):
+                        if bytes[gi] == 0x0A:  # first line only
                             gn = gi
                             break
                     var gx = seg_x0 + visible_cell_count
@@ -10058,7 +10058,7 @@ struct Editor(Copyable, Movable):
         var start_row = rows[0]
         var end_row = rows[1]
         var pn = len(effective_prefix.as_bytes())
-        var pb = effective_prefix.as_bytes()
+        var effective_prefix_bytes = effective_prefix.as_bytes()
 
         # Common leading-whitespace bytes across all non-blank lines in
         # the range. Tracked as (reference byte vector, current shared
@@ -10070,19 +10070,19 @@ struct Editor(Copyable, Movable):
         var saw_nonblank = False
         for r in range(start_row, end_row + 1):
             var line = self.buffer.line(r)
-            var lb = line.as_bytes()
+            var line_bytes = line.as_bytes()
             var lws = leading_indent_bytes(line)
-            if lws == len(lb):
+            if lws == len(line_bytes):
                 continue  # blank / whitespace-only
             if not saw_nonblank:
                 for offset in range(lws):
-                    common_bytes.append(lb[offset])
+                    common_bytes.append(line_bytes[offset])
                 common_len = lws
                 saw_nonblank = True
             else:
                 var maxk = common_len if common_len < lws else lws
                 var offset = 0
-                while offset < maxk and common_bytes[offset] == lb[offset]:
+                while offset < maxk and common_bytes[offset] == line_bytes[offset]:
                     offset += 1
                 common_len = offset
 
@@ -10093,14 +10093,14 @@ struct Editor(Copyable, Movable):
             if not all_commented:
                 break
             var line = self.buffer.line(r)
-            var lb = line.as_bytes()
-            if leading_indent_bytes(line) == len(lb):
+            var line_bytes = line.as_bytes()
+            if leading_indent_bytes(line) == len(line_bytes):
                 continue  # blank: doesn't participate in the vote
-            if len(lb) < common_len + pn:
+            if len(line_bytes) < common_len + pn:
                 all_commented = False
                 break
             for offset in range(pn):
-                if lb[common_len + offset] != pb[offset]:
+                if line_bytes[common_len + offset] != effective_prefix_bytes[offset]:
                     all_commented = False
                     break
 
@@ -10140,15 +10140,15 @@ struct Editor(Copyable, Movable):
         var end_row = sel[2]; var end_col = sel[3]
         for r in range(start_row, end_row + 1):
             var line = self.buffer.line(r)
-            var lb = line.as_bytes()
+            var bytes = line.as_bytes()
             var col_start = start_col if r == start_row else 0
-            var col_end = end_col if r == end_row else len(lb)
+            var col_end = end_col if r == end_row else len(bytes)
             var new_bytes = List[UInt8]()
-            for offset in range(len(lb)):
+            for offset in range(len(bytes)):
                 if col_start <= offset and offset < col_end:
-                    new_bytes.append(swap_ascii_case(lb[offset]))
+                    new_bytes.append(swap_ascii_case(bytes[offset]))
                 else:
-                    new_bytes.append(lb[offset])
+                    new_bytes.append(bytes[offset])
             self.buffer.lines[r] = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=new_bytes.unsafe_ptr(), length=len(new_bytes))))
         # ``toggle_case`` edits ``start_row..er`` in place; ``start_row`` is the
         # lowest changed row, ``end_row`` the high-water mark that keeps the

@@ -966,13 +966,13 @@ struct Settings(Movable, UIDialog):
         """Append the typed folder (trailing slashes dropped, duplicates
         ignored) and clear the field."""
         var t = String(self.project_input.strip())
-        var b = t.as_bytes()
-        var n = len(b)
-        while n > 1 and b[n - 1] == 0x2F:
+        var bytes = t.as_bytes()
+        var n = len(bytes)
+        while n > 1 and bytes[n - 1] == 0x2F:
             n -= 1
         if n == 0:
             return
-        var path = String(StringSpan(unsafe_from_utf8=b[:n]))
+        var path = String(StringSpan(unsafe_from_utf8=bytes[:n]))
         self.project_input = String("")
         for project_dir_index in range(len(self.cfg.project_dirs)):
             if self.cfg.project_dirs[project_dir_index] == path:

@@ -244,17 +244,17 @@ struct QuickOpen(Movable):
         """Append one absolute path to the entry list, also computing
         the project-relative display form. Centralized so both the sync
         and async paths produce identical entries."""
-        var rb = self.root.as_bytes()
-        var fb = full.as_bytes()
-        if len(fb) > len(rb) + 1:
+        var root_bytes = self.root.as_bytes()
+        var full_bytes = full.as_bytes()
+        if len(full_bytes) > len(root_bytes) + 1:
             var matches_root = True
-            for offset in range(len(rb)):
-                if fb[offset] != rb[offset]:
+            for offset in range(len(root_bytes)):
+                if full_bytes[offset] != root_bytes[offset]:
                     matches_root = False
                     break
-            if matches_root and fb[len(rb)] == 0x2F:
+            if matches_root and full_bytes[len(root_bytes)] == 0x2F:
                 self.entries.append(String(StringSpan(
-                    unsafe_from_utf8=fb[len(rb) + 1:],
+                    unsafe_from_utf8=full_bytes[len(root_bytes) + 1:],
                 )))
                 return
         self.entries.append(full)
@@ -585,14 +585,14 @@ def quick_open_match_parts(path: String, folded_parts: List[String]) -> Bool:
     split and folded once per keystroke rather than once per candidate."""
     if len(folded_parts) == 0:
         return True
-    var pb = path.as_bytes()
+    var path_bytes = path.as_bytes()
     var pos = 0
     for pi in range(len(folded_parts)):
-        var nb = folded_parts[pi].as_bytes()
-        var found = find_folded(pb, nb, pos)
+        var folded_part_bytes = folded_parts[pi].as_bytes()
+        var found = find_folded(path_bytes, folded_part_bytes, pos)
         if found < 0:
             return False
-        pos = found + len(nb)
+        pos = found + len(folded_part_bytes)
     return True
 
 
@@ -634,20 +634,20 @@ def _split_query_to_parts(q: String) -> List[String]:
     keeping ``/`` as its own one-byte part. Empty parts are dropped.
     """
     var out = List[String]()
-    var b = q.as_bytes()
-    var n = len(b)
+    var bytes = q.as_bytes()
+    var n = len(bytes)
     var offset = 0
     while offset < n:
-        if b[offset] == 0x20:
+        if bytes[offset] == 0x20:
             offset += 1
             continue
         # Walk one space-delimited token, emitting parts split on '/'.
         var run_start = offset
-        while offset < n and b[offset] != 0x20:
-            if b[offset] == 0x2F:
+        while offset < n and bytes[offset] != 0x20:
+            if bytes[offset] == 0x2F:
                 if offset > run_start:
                     out.append(String(StringSpan(
-                        unsafe_from_utf8=b[run_start:offset],
+                        unsafe_from_utf8=bytes[run_start:offset],
                     )))
                 out.append(String("/"))
                 offset += 1
@@ -656,7 +656,7 @@ def _split_query_to_parts(q: String) -> List[String]:
                 offset += 1
         if offset > run_start:
             out.append(String(StringSpan(
-                unsafe_from_utf8=b[run_start:offset],
+                unsafe_from_utf8=bytes[run_start:offset],
             )))
     return out^
 

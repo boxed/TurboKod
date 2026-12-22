@@ -389,9 +389,9 @@ def make_parent_dirs(path: String):
     """Best-effort ``make_dir`` of every prefix of ``path`` up to (but not
     including) its last component, so a fresh ``~/.config/turbokod`` or
     ``<project>/.turbokod`` exists before the first write."""
-    var b = path.as_bytes()
-    for offset in range(1, len(b)):
-        if b[offset] == 0x2F:  # '/'
+    var bytes = path.as_bytes()
+    for offset in range(1, len(bytes)):
+        if bytes[offset] == 0x2F:  # '/'
             make_dir(byte_slice(path, 0, offset))
 
 
@@ -541,28 +541,28 @@ def project_relative(
         var rp = realpath(full)
         if len(rp.as_bytes()) > 0:
             cmp_full = rp
-    var rb = cmp_root.as_bytes()
-    var fb = cmp_full.as_bytes()
-    if len(rb) == 0 or len(fb) < len(rb):
+    var root_bytes = cmp_root.as_bytes()
+    var full_bytes = cmp_full.as_bytes()
+    if len(root_bytes) == 0 or len(full_bytes) < len(root_bytes):
         return full
-    for offset in range(len(rb)):
-        if fb[offset] != rb[offset]:
+    for offset in range(len(root_bytes)):
+        if full_bytes[offset] != root_bytes[offset]:
             return full
-    if len(fb) == len(rb):
+    if len(full_bytes) == len(root_bytes):
         return String("") if empty_on_exact else full
-    if not empty_on_exact and len(fb) == len(rb) + 1:
+    if not empty_on_exact and len(full_bytes) == len(root_bytes) + 1:
         return full
-    if fb[len(rb)] != 0x2F:
+    if full_bytes[len(root_bytes)] != 0x2F:
         return full
-    return String(StringSpan(unsafe_from_utf8=fb[len(rb) + 1:]))
+    return String(StringSpan(unsafe_from_utf8=full_bytes[len(root_bytes) + 1:]))
 
 
 def project_absolute(project_root: String, stored: String) -> String:
     """Inverse of ``project_relative``: anchor a stored relative path onto
     the project root. Absolute paths, empty paths and empty roots pass
     through unchanged."""
-    var b = stored.as_bytes()
-    if len(b) == 0 or b[0] == 0x2F or len(project_root.as_bytes()) == 0:
+    var bytes = stored.as_bytes()
+    if len(bytes) == 0 or bytes[0] == 0x2F or len(project_root.as_bytes()) == 0:
         return stored
     return join_path(project_root, stored)
 
@@ -595,15 +595,15 @@ def ci_less(a: String, b: String) -> Bool:
     lists directory contents so the file dialog and the project file tree
     agree on order.
     """
-    var ab = a.as_bytes()
-    var bb = b.as_bytes()
-    var n = len(ab) if len(ab) < len(bb) else len(bb)
+    var a_bytes = a.as_bytes()
+    var b_bytes = b.as_bytes()
+    var n = len(a_bytes) if len(a_bytes) < len(b_bytes) else len(b_bytes)
     for offset in range(n):
-        var ca = fold_byte(ab[offset])
-        var cb = fold_byte(bb[offset])
+        var ca = fold_byte(a_bytes[offset])
+        var cb = fold_byte(b_bytes[offset])
         if ca != cb:
             return ca < cb
-    return len(ab) < len(bb)
+    return len(a_bytes) < len(b_bytes)
 
 
 def sort_directory_listing(

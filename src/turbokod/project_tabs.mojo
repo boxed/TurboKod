@@ -59,16 +59,16 @@ def _wants_user(s: TaskSummary) -> Bool:
 
 
 def _parent_name(path: String) -> String:
-    var b = path.as_bytes()
-    var n = len(b)
-    while n > 1 and b[n - 1] == 0x2F:
+    var bytes = path.as_bytes()
+    var n = len(bytes)
+    while n > 1 and bytes[n - 1] == 0x2F:
         n -= 1
     var offset = n - 1
-    while offset >= 0 and b[offset] != 0x2F:
+    while offset >= 0 and bytes[offset] != 0x2F:
         offset -= 1
     if offset <= 0:
         return String("")
-    return basename(String(StringSpan(unsafe_from_utf8=b[:offset])))
+    return basename(String(StringSpan(unsafe_from_utf8=bytes[:offset])))
 
 
 def project_tabs(summaries: List[TaskSummary], own: Int) -> List[ProjectTab]:

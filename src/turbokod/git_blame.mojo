@@ -166,10 +166,10 @@ def _civil_from_days(days: Int) -> Tuple[Int, Int, Int]:
 def tz_offset_seconds(tz: String) -> Int:
     """Parse a git ``+HHMM`` / ``-HHMM`` zone into signed seconds. An
     unparseable or empty zone reads as UTC."""
-    var b = tz.as_bytes()
-    if len(b) < 5:
+    var bytes = tz.as_bytes()
+    if len(bytes) < 5:
         return 0
-    var sign = -1 if b[0] == 0x2D else 1
+    var sign = -1 if bytes[0] == 0x2D else 1
     var hours = parse_int_all(byte_slice(tz, 1, 3))
     var minutes = parse_int_all(byte_slice(tz, 3, 5))
     return sign * (hours * 3600 + minutes * 60)
@@ -199,13 +199,13 @@ def format_commit_time(unix_time: Int, tz: String) -> String:
 
 def _looks_like_header(line: String) -> Bool:
     """A header line begins with 40 hex digits + space."""
-    var b = line.as_bytes()
-    if len(b) < 41:
+    var bytes = line.as_bytes()
+    if len(bytes) < 41:
         return False
     for offset in range(40):
-        if hex_digit_value(Int(b[offset])) < 0:
+        if hex_digit_value(Int(bytes[offset])) < 0:
             return False
-    return b[40] == 0x20
+    return bytes[40] == 0x20
 
 
 def _metadata_value(line: String, key: String) -> Optional[String]:
@@ -215,9 +215,9 @@ def _metadata_value(line: String, key: String) -> Optional[String]:
     var prefix = key + String(" ")
     if not starts_with(line, prefix):
         return Optional[String]()
-    var b = line.as_bytes()
+    var bytes = line.as_bytes()
     var off = len(prefix.as_bytes())
-    return Optional[String](String(StringSpan(unsafe_from_utf8=b[off:len(b)])))
+    return Optional[String](String(StringSpan(unsafe_from_utf8=bytes[off:len(bytes)])))
 
 
 def parse_blame_porcelain(text: String) -> List[BlameLine]:
@@ -248,8 +248,8 @@ def parse_blame_porcelain(text: String) -> List[BlameLine]:
 
     for li in range(len(lines)):
         var ln = lines[li]
-        var lb = ln.as_bytes()
-        if in_header and cur >= 0 and len(lb) > 0 and lb[0] == 0x09:
+        var bytes = ln.as_bytes()
+        if in_header and cur >= 0 and len(bytes) > 0 and bytes[0] == 0x09:
             # ``\t<content>`` — flush a record for current_final.
             var rec = metas[cur]
             if len(rec.author.as_bytes()) == 0:
@@ -262,15 +262,15 @@ def parse_blame_porcelain(text: String) -> List[BlameLine]:
             in_header = False
             continue
         if _looks_like_header(ln):
-            var sha = String(StringSpan(unsafe_from_utf8=lb[:40]))
+            var sha = String(StringSpan(unsafe_from_utf8=bytes[:40]))
             # Skip past sha + space, parse orig, then final.
             var space2 = 41
-            while space2 < len(lb) and lb[space2] != 0x20:
+            while space2 < len(bytes) and bytes[space2] != 0x20:
                 space2 += 1
             # space2 now at the space after orig.
             var fin_start = space2 + 1
             var fin_end = fin_start
-            while fin_end < len(lb) and lb[fin_end] != 0x20:
+            while fin_end < len(bytes) and bytes[fin_end] != 0x20:
                 fin_end += 1
             current_final = parse_int_prefix(ln, fin_start, fin_end)
             # Find-or-create this SHA's metadata slot. A repeated SHA
@@ -284,7 +284,7 @@ def parse_blame_porcelain(text: String) -> List[BlameLine]:
             if cur < 0:
                 var fresh = BlameLine()
                 fresh.sha = sha
-                fresh.short_sha = String(StringSpan(unsafe_from_utf8=lb[:8]))
+                fresh.short_sha = String(StringSpan(unsafe_from_utf8=bytes[:8]))
                 commits.append(sha^)
                 metas.append(fresh^)
                 cur = len(commits) - 1

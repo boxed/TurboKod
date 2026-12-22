@@ -149,8 +149,8 @@ def _random_edits(
         var pick = state // 65536
         var rows = ed.buffer.line_count()
         if roll < 22:
-            var cb = chars.as_bytes()
-            _ = ed.handle_key(_key(UInt32(Int(cb[pick % len(cb)]))), _VIEW)
+            var bytes = chars.as_bytes()
+            _ = ed.handle_key(_key(UInt32(Int(bytes[pick % len(bytes)]))), _VIEW)
         elif roll < 38:
             _ = ed.handle_key(_key(KEY_ENTER), _VIEW)
         elif roll < 50:

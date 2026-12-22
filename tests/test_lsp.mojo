@@ -60,8 +60,8 @@ from support import _temp_path, setup_test_env
 
 def _bytes_of(s: String) -> List[UInt8]:
     var out = List[UInt8]()
-    var b = s.as_bytes()
-    for ref byte in b:
+    var bytes = s.as_bytes()
+    for ref byte in bytes:
         out.append(byte)
     return out^
 
@@ -273,16 +273,16 @@ def test_lsp_framer_parses_content_length() raises:
 def test_lsp_framer_extract_one_message() raises:
     var p = LspProcess()
     var hello = String("Content-Length: 5\r\n\r\nhello")
-    var hb = hello.as_bytes()
-    for ref byte in hb:
+    var hello_bytes = hello.as_bytes()
+    for ref byte in hello_bytes:
         p._read_buffer.append(byte)
     var got1 = p._extract_one_message()
     assert_true(Bool(got1))
     assert_equal(got1.value(), String("hello"))
     assert_equal(len(p._read_buffer), 0)
     var two = String("Content-Length: 3\r\n\r\nfooContent-Length: 3\r\n\r\nbar")
-    var tb = two.as_bytes()
-    for ref byte in tb:
+    var two_bytes = two.as_bytes()
+    for ref byte in two_bytes:
         p._read_buffer.append(byte)
     var first = p._extract_one_message()
     assert_true(Bool(first))
@@ -292,8 +292,8 @@ def test_lsp_framer_extract_one_message() raises:
     assert_equal(second.value(), String("bar"))
     assert_equal(len(p._read_buffer), 0)
     var part = String("Content-Length: 4\r\n\r\nab")
-    var pb = part.as_bytes()
-    for ref byte in pb:
+    var part_bytes = part.as_bytes()
+    for ref byte in part_bytes:
         p._read_buffer.append(byte)
     var none1 = p._extract_one_message()
     assert_false(Bool(none1))
@@ -313,8 +313,8 @@ def test_lsp_framer_backlog_compacts_and_keeps_order() raises:
         var msg = String(number) + body
         var framed = String("Content-Length: ") + String(len(msg.as_bytes())) \
             + String("\r\n\r\n") + msg
-        var fb = framed.as_bytes()
-        for ref byte in fb:
+        var bytes = framed.as_bytes()
+        for ref byte in bytes:
             p._read_buffer.append(byte)
     for number in range(200):
         var got = p._extract_one_message()
@@ -1976,9 +1976,9 @@ def test_install_runner_runs_sh_command_to_completion() raises:
     assert_equal(result.command, String("echo hello"))
     # ``echo hello`` writes ``hello\n`` to stdout — the trailing newline
     # is preserved in ``output`` (we only strip per-line in the popup).
-    var ob = result.output.as_bytes()
-    assert_true(len(ob) >= 5)
-    var first5 = String(StringSpan(unsafe_from_utf8=ob[:5]))
+    var bytes = result.output.as_bytes()
+    assert_true(len(bytes) >= 5)
+    var first5 = String(StringSpan(unsafe_from_utf8=bytes[:5]))
     assert_equal(first5, String("hello"))
     # Runner is back to idle, ready to accept a new install.
     assert_false(r.is_active())

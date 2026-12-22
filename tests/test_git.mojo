@@ -152,8 +152,8 @@ def _diff_row_text(c: Canvas, y: Int, x0: Int, w: Int) -> String:
 def _diff_gutter_has_digit(c: Canvas, y: Int, gutter_w: Int) -> Bool:
     """True if any gutter column [0, gutter_w) on row ``y`` holds a digit."""
     for x in range(gutter_w):
-        var b = c.get(x, y).glyph.as_bytes()
-        if len(b) == 1 and b[0] >= UInt8(0x30) and b[0] <= UInt8(0x39):
+        var bytes = c.get(x, y).glyph.as_bytes()
+        if len(bytes) == 1 and bytes[0] >= UInt8(0x30) and bytes[0] <= UInt8(0x39):
             return True
     return False
 
@@ -2543,8 +2543,8 @@ def test_fetch_git_status_expands_untracked_directories() raises:
         # — no row may end in '/'.
         assert_equal(Int(status.staged), 0x3F)
         assert_equal(Int(status.worktree), 0x3F)
-        var pb = status.path.as_bytes()
-        assert_true(len(pb) > 0 and pb[len(pb) - 1] != 0x2F)
+        var bytes = status.path.as_bytes()
+        assert_true(len(bytes) > 0 and bytes[len(bytes) - 1] != 0x2F)
         if status.path == String("newdir/one.txt"):
             seen_one = True
         if status.path == String("newdir/two.txt"):

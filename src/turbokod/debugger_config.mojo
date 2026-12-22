@@ -381,8 +381,8 @@ def _launch_args_debugpy(
 
 
 def _starts_with_dash(s: String) -> Bool:
-    var b = s.as_bytes()
-    return len(b) > 0 and b[0] == 0x2D
+    var bytes = s.as_bytes()
+    return len(bytes) > 0 and bytes[0] == 0x2D
 
 
 def _is_python_interpreter(program: String) -> Bool:
@@ -401,9 +401,9 @@ def _is_python_interpreter(program: String) -> Bool:
     # Trailing chars after "python" must be empty / digits / dots,
     # so ``python``, ``python3``, ``python3.11`` match but ``pythonw``
     # and ``python-config`` don't.
-    var nb = name.as_bytes()
-    for offset in range(6, len(nb)):
-        if not (is_ascii_digit(nb[offset]) or nb[offset] == 0x2E):
+    var bytes = name.as_bytes()
+    for offset in range(6, len(bytes)):
+        if not (is_ascii_digit(bytes[offset]) or bytes[offset] == 0x2E):
             return False
     return True
 

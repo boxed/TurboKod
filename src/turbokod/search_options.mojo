@@ -163,12 +163,12 @@ struct LineSearcher(ImplicitlyCopyable, Movable):
     def __init__(out self, needle: String, opts: SearchOptions):
         self.regex = build_search_regex(needle, opts)
         self.case_insensitive = not opts.case_sensitive
-        var nb = needle.as_bytes()
+        var bytes = needle.as_bytes()
         self.fast = (
-            len(nb) > 0
+            len(bytes) > 0
             and not opts.regex
             and not opts.whole_word
-            and (opts.case_sensitive or is_ascii(nb))
+            and (opts.case_sensitive or is_ascii(bytes))
         )
         self.needle = fold_ascii(needle) if self.case_insensitive else needle
 

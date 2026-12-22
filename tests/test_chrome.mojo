@@ -1110,9 +1110,9 @@ def test_terminal_selection_drag_leaves_the_pane_and_scrolls() raises:
     )
     assert_false(d.terminal_panes[0].sel.sel_dragging)
     assert_true(d.terminal_panes[0].has_selection())
-    var b = d.terminal_panes[0].selected_text().as_bytes()
+    var bytes = d.terminal_panes[0].selected_text().as_bytes()
     var lines = 0
-    for ref byte in b:
+    for ref byte in bytes:
         if byte == 0x0A:
             lines += 1
     assert_true(lines > rows)

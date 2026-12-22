@@ -701,12 +701,12 @@ struct DebugPane(Copyable, Movable):
         if not self.repl_enabled or self._completion_anchor >= 0:
             return   # gone, or the cursor is in a key position now
         var cur = self.repl_input.text.as_bytes()
-        var t = text.as_bytes()
-        if len(t) > len(cur) or _utf16_len(self.repl_input.text,
+        var bytes = text.as_bytes()
+        if len(bytes) > len(cur) or _utf16_len(self.repl_input.text,
                 self.repl_input.cursor) < cursor:
             return
-        for offset in range(len(t)):
-            if t[offset] != cur[offset]:
+        for offset in range(len(bytes)):
+            if bytes[offset] != cur[offset]:
                 return
         self._completion_items = items^
         self._completion_selected = 0
@@ -738,11 +738,11 @@ struct DebugPane(Copyable, Movable):
         var items = List[DapCompletion]()
         for ref key_name in self._key_names:
             var label = key_name
-            var lb = label.as_bytes()
-            if quote != 0 and len(lb) >= 2 and (lb[0] == 0x27 or lb[0] == 0x22) \
-                    and lb[0] != quote:
+            var bytes = label.as_bytes()
+            if quote != 0 and len(bytes) >= 2 and (bytes[0] == 0x27 or bytes[0] == 0x22) \
+                    and bytes[0] != quote:
                 var q = String(chr(Int(quote)))
-                label = q + String(StringSpan(unsafe_from_utf8=lb[1:len(lb) - 1])) + q
+                label = q + String(StringSpan(unsafe_from_utf8=bytes[1:len(bytes) - 1])) + q
             items.append(DapCompletion(
                 label, label + String("]"), String("key"), -1, 0,
             ))
@@ -757,28 +757,28 @@ struct DebugPane(Copyable, Movable):
         expression, where the typed key starts, and its opening quote (0 if
         none). None elsewhere, including ``expr[name`` (an index by
         variable, which plain name completion covers)."""
-        var b = self.repl_input.text.as_bytes()
-        var cur = min(self.repl_input.cursor, len(b))
+        var bytes = self.repl_input.text.as_bytes()
+        var cur = min(self.repl_input.cursor, len(bytes))
         var offset = cur
-        while offset > 0 and b[offset - 1] != 0x5B and b[offset - 1] != 0x5D \
-                and b[offset - 1] != 0x27 and b[offset - 1] != 0x22:
+        while offset > 0 and bytes[offset - 1] != 0x5B and bytes[offset - 1] != 0x5D \
+                and bytes[offset - 1] != 0x27 and bytes[offset - 1] != 0x22:
             offset -= 1
         var quote = UInt8(0)
-        if offset > 0 and (b[offset - 1] == 0x27 or b[offset - 1] == 0x22):
-            quote = b[offset - 1]
+        if offset > 0 and (bytes[offset - 1] == 0x27 or bytes[offset - 1] == 0x22):
+            quote = bytes[offset - 1]
             offset -= 1
         var anchor = offset
-        if offset == 0 or b[offset - 1] != 0x5B:
+        if offset == 0 or bytes[offset - 1] != 0x5B:
             return None
         if quote == 0 and anchor < cur:
-            var c = b[anchor]
+            var c = bytes[anchor]
             if (c >= 0x61 and c <= 0x7A) or (c >= 0x41 and c <= 0x5A) \
                     or c == 0x5F:
                 return None
         var bracket = offset - 1
         var scan_offset = bracket
         while scan_offset > 0:
-            var c = b[scan_offset - 1]
+            var c = bytes[scan_offset - 1]
             if _is_ident_byte(c) or c == 0x2E:
                 scan_offset -= 1
             elif c == 0x5D or c == 0x29:   # ] ) — skip a balanced group
@@ -786,9 +786,9 @@ struct DebugPane(Copyable, Movable):
                 var depth = 0
                 var byte_offset = scan_offset - 1
                 while byte_offset >= 0:
-                    if b[byte_offset] == c:
+                    if bytes[byte_offset] == c:
                         depth += 1
-                    elif b[byte_offset] == open:
+                    elif bytes[byte_offset] == open:
                         depth -= 1
                         if depth == 0:
                             break
@@ -800,7 +800,7 @@ struct DebugPane(Copyable, Movable):
                 break
         if scan_offset == bracket:
             return None   # ``[`` opens a list literal, not a subscript
-        var expr = String(StringSpan(unsafe_from_utf8=b[scan_offset:bracket]))
+        var expr = String(StringSpan(unsafe_from_utf8=bytes[scan_offset:bracket]))
         return (expr^, anchor, quote)
 
     def _update_completion_mode(mut self):
@@ -821,10 +821,10 @@ struct DebugPane(Copyable, Movable):
         if self._completion_anchor >= 0:
             self._close_completions()
             self._keys_for = String("")
-        var b = self.repl_input.text.as_bytes()
+        var bytes = self.repl_input.text.as_bytes()
         var c = self.repl_input.cursor
-        if c > 0 and c <= len(b) \
-                and (_is_ident_byte(b[c - 1]) or b[c - 1] == 0x2E):
+        if c > 0 and c <= len(bytes) \
+                and (_is_ident_byte(bytes[c - 1]) or bytes[c - 1] == 0x2E):
             self.pending_completion = True
         else:
             self._close_completions()
@@ -850,9 +850,9 @@ struct DebugPane(Copyable, Movable):
         anchor in a subscript, else the identifier ending at the cursor."""
         if self._completion_anchor >= 0:
             return min(self._completion_anchor, self.repl_input.cursor)
-        var b = self.repl_input.text.as_bytes()
-        var offset = min(self.repl_input.cursor, len(b))
-        while offset > 0 and _is_ident_byte(b[offset - 1]):
+        var bytes = self.repl_input.text.as_bytes()
+        var offset = min(self.repl_input.cursor, len(bytes))
+        while offset > 0 and _is_ident_byte(bytes[offset - 1]):
             offset -= 1
         return offset
 
@@ -860,19 +860,19 @@ struct DebugPane(Copyable, Movable):
         """Indices of the items matching the word before the cursor
         (case-insensitive prefix of the label)."""
         var out = List[Int]()
-        var b = self.repl_input.text.as_bytes()
+        var text_bytes = self.repl_input.text.as_bytes()
         var ws = self._word_start()
-        var we = min(self.repl_input.cursor, len(b))
+        var we = min(self.repl_input.cursor, len(text_bytes))
         for completion_item_index in range(len(self._completion_items)):
-            var lb = self._completion_items[completion_item_index].label.as_bytes()
-            if len(lb) < we - ws:
+            var label_bytes = self._completion_items[completion_item_index].label.as_bytes()
+            if len(label_bytes) < we - ws:
                 continue
             # Keys match exactly; names case-insensitively (like debugpy).
             var exact = self._completion_anchor >= 0
             var ok = True
             for offset in range(we - ws):
-                if (lb[offset] != b[ws + offset]) if exact \
-                        else (fold_byte(lb[offset]) != fold_byte(b[ws + offset])):
+                if (label_bytes[offset] != text_bytes[ws + offset]) if exact \
+                        else (fold_byte(label_bytes[offset]) != fold_byte(text_bytes[ws + offset])):
                     ok = False
                     break
             if ok:
@@ -887,8 +887,8 @@ struct DebugPane(Copyable, Movable):
             self._close_completions()
             return
         var item = self._completion_items[vis[self._completion_selected]]
-        var b = self.repl_input.text.as_bytes()
-        var end = min(self.repl_input.cursor, len(b))
+        var text_bytes = self.repl_input.text.as_bytes()
+        var end = min(self.repl_input.cursor, len(text_bytes))
         # Always the word before the cursor — not the adapter's ``start``:
         # debugpy sends it 0-based where DAP's default is 1-based, so it
         # can't be trusted across adapters, and the user may have typed
@@ -896,14 +896,14 @@ struct DebugPane(Copyable, Movable):
         var start = self._word_start()
         var ins = item.text
         # Don't double a ``]`` the user already typed after the cursor.
-        var ib = ins.as_bytes()
-        if self._completion_anchor >= 0 and end < len(b) and b[end] == 0x5D \
-                and len(ib) > 0 and ib[len(ib) - 1] == 0x5D:
-            var trimmed = String(StringSpan(unsafe_from_utf8=ib[0:len(ib) - 1]))
+        var inserted_bytes = ins.as_bytes()
+        if self._completion_anchor >= 0 and end < len(text_bytes) and text_bytes[end] == 0x5D \
+                and len(inserted_bytes) > 0 and inserted_bytes[len(inserted_bytes) - 1] == 0x5D:
+            var trimmed = String(StringSpan(unsafe_from_utf8=inserted_bytes[0:len(inserted_bytes) - 1]))
             ins = trimmed^
         var new_text = (
-            String(StringSpan(unsafe_from_utf8=b[0:start])) + ins
-            + String(StringSpan(unsafe_from_utf8=b[end:len(b)]))
+            String(StringSpan(unsafe_from_utf8=text_bytes[0:start])) + ins
+            + String(StringSpan(unsafe_from_utf8=text_bytes[end:len(text_bytes)]))
         )
         var caret = start + len(item.text.as_bytes())
         if caret > start + len(ins.as_bytes()):
@@ -1353,9 +1353,9 @@ struct DebugPane(Copyable, Movable):
             type_w = max(type_w, display_columns(self._completion_items[vis[visible_row_index]].type_name))
         var w = label_w + 2 + (type_w + 2 if type_w > 0 else 0)
         w = min(w, panel.width())
-        var b = self.repl_input.text.as_bytes()
+        var bytes = self.repl_input.text.as_bytes()
         var x = self._last_repl_x0 + display_columns(
-            String(StringSpan(unsafe_from_utf8=b[0:self._word_start()])),
+            String(StringSpan(unsafe_from_utf8=bytes[0:self._word_start()])),
         ) - 1
         if x + w > panel.b.x:
             x = panel.b.x - w

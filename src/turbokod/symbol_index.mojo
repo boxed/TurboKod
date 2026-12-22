@@ -505,17 +505,17 @@ struct SymbolIndex(Movable):
             self.file_mtime_sec[fid] = Int64(-1)
             self.file_mtime_nsec[fid] = Int64(-1)
             return 0
-        var b = text.as_bytes()
+        var bytes = text.as_bytes()
         # Record the stamp we actually indexed, not a fresh stat: if the
         # file is rewritten between the stat and the read we want the
         # next sweep to see a mismatch and try again.
         self.file_size[fid] = info.size
         self.file_mtime_sec[fid] = info.mtime_sec
         self.file_mtime_nsec[fid] = info.mtime_nsec
-        if looks_binary(b, _BINARY_SNIFF_BYTES):
-            return len(b)
-        self._add_segment(fid, b)
-        return len(b)
+        if looks_binary(bytes, _BINARY_SNIFF_BYTES):
+            return len(bytes)
+        self._add_segment(fid, bytes)
+        return len(bytes)
 
     def _retire_segment(mut self, fid: Int):
         """Mark this file's segment dead. Its bytes stay in ``blob``
@@ -745,8 +745,8 @@ struct SymbolIndex(Movable):
         that, and the LSP overrides the seed whenever it is available.
         """
         var out = List[SymbolHit]()
-        var nb = needle.as_bytes()
-        if len(nb) == 0 or len(self.entry_offset) == 0:
+        var bytes = needle.as_bytes()
+        if len(bytes) == 0 or len(self.entry_offset) == 0:
             return out^
         # Dedupe across segments: the blob is deduped only within a file,
         # so a name legitimately appears once per file that mentions it,
@@ -765,7 +765,7 @@ struct SymbolIndex(Movable):
         var mask = slot_cap - 1
         var pos = 0
         while len(out) < cap:
-            var at = find_exact(Span(self.blob), nb, pos)
+            var at = find_exact(Span(self.blob), bytes, pos)
             if at < 0:
                 break
             var e = self._entry_at(at)
@@ -778,7 +778,7 @@ struct SymbolIndex(Movable):
             # separator, so this is defensive rather than load-bearing —
             # but a hit *can* land in a retired segment, and those are
             # not results.
-            if at < off or at + len(nb) > off + ln:
+            if at < off or at + len(bytes) > off + ln:
                 continue
             var seg = self._entry_segment(e)
             if not self.segments[seg].live:
@@ -828,19 +828,19 @@ struct SymbolIndex(Movable):
         site per file — segments are deduped by name."""
         var out = List[SymbolHit]()
         var prios = List[Int32]()
-        var nb = name.as_bytes()
-        if len(nb) == 0:
+        var bytes = name.as_bytes()
+        if len(bytes) == 0:
             return out^
         var pos = 0
         while True:
-            var at = find_exact(Span(self.blob), nb, pos)
+            var at = find_exact(Span(self.blob), bytes, pos)
             if at < 0:
                 break
             var e = self._entry_at(at)
             var off = Int(self.entry_offset[e])
             var ln = self._entry_length(e)
             pos = off + ln + 1
-            if at != off or ln != len(nb) or not self.entry_is_definition[e]:
+            if at != off or ln != len(bytes) or not self.entry_is_definition[e]:
                 continue
             var seg = self._entry_segment(e)
             if not self.segments[seg].live:
@@ -895,12 +895,12 @@ struct SymbolIndex(Movable):
         This is the backstop that makes an out-of-date index harmless:
         the worst a stale entry can cost is one text scan on submit.
         """
-        var b = text.as_bytes()
-        var nb = name.as_bytes()
-        if len(nb) == 0:
+        var text_bytes = text.as_bytes()
+        var name_bytes = name.as_bytes()
+        if len(name_bytes) == 0:
             return Optional[Tuple[Int, Int]]()
         # ``scan`` only ever moves forward, so counting newlines this
-        # way is O(len(b)) across every hit rather than per hit.
+        # way is O(len(text_bytes)) across every hit rather than per hit.
         var from_ = 0
         var scan = 0
         var cur_line = 1
@@ -908,22 +908,22 @@ struct SymbolIndex(Movable):
         var best_line = -1
         var best_col = -1
         while True:
-            var at = find_exact(b, nb, from_)
+            var at = find_exact(text_bytes, name_bytes, from_)
             if at < 0:
                 break
             from_ = at + 1
             while scan < at:
-                if b[scan] == 0x0A:
+                if text_bytes[scan] == 0x0A:
                     cur_line += 1
                     line_start = scan + 1
                 scan += 1
             # Whole-identifier only: the picker's entries are whole
             # identifiers, so a hit inside a longer name is a different
             # symbol and must not satisfy the check.
-            if at > 0 and is_ascii_ident_byte(b[at - 1]):
+            if at > 0 and is_ascii_ident_byte(text_bytes[at - 1]):
                 continue
-            var after = at + len(nb)
-            if after < len(b) and is_ascii_ident_byte(b[after]):
+            var after = at + len(name_bytes)
+            if after < len(text_bytes) and is_ascii_ident_byte(text_bytes[after]):
                 continue
             var col = at - line_start + 1
             if cur_line == line and col == column:

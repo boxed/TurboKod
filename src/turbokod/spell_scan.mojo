@@ -106,10 +106,10 @@ def _grouping_word(word: String) -> String:
     """``word`` with a trailing possessive ``'s`` dropped. The speller
     strips it on lookup, so ``Hubspot's`` and ``Hubspot`` are fixed by
     the same dictionary entry and belong in the same row."""
-    var b = word.as_bytes()
-    var n = len(b)
-    if n >= 4 and b[n - 2] == 0x27 and (b[n - 1] == 0x73 or b[n - 1] == 0x53):
-        return String(StringSpan(unsafe_from_utf8=b[0:n - 2]))
+    var bytes = word.as_bytes()
+    var n = len(bytes)
+    if n >= 4 and bytes[n - 2] == 0x27 and (bytes[n - 1] == 0x73 or bytes[n - 1] == 0x53):
+        return String(StringSpan(unsafe_from_utf8=bytes[0:n - 2]))
     return word
 
 
@@ -147,12 +147,12 @@ def _in_binary_path(path: String, root_len: Int) -> Bool:
     """True when ``path`` — or a directory on it below the project root
     (the first ``root_len`` bytes), as with document bundles like
     ``Design.pxd/data/…`` — has a binary file extension."""
-    var b = path.as_bytes()
-    var seg = min(root_len, len(b))
-    for offset in range(len(b) + 1):
-        if offset == len(b) or b[offset] == 0x2F:
+    var bytes = path.as_bytes()
+    var seg = min(root_len, len(bytes))
+    for offset in range(len(bytes) + 1):
+        if offset == len(bytes) or bytes[offset] == 0x2F:
             if offset > seg and _is_binary_name(
-                String(StringSpan(unsafe_from_utf8=b[seg:offset])),
+                String(StringSpan(unsafe_from_utf8=bytes[seg:offset])),
             ):
                 return True
             seg = offset + 1
@@ -191,10 +191,10 @@ def _load_lines(path: String) -> Optional[List[String]]:
         text = read_file(path)
     except:
         return Optional[List[String]]()
-    var b = text.as_bytes()
-    if len(b) == 0 or len(b) > SPELL_SCAN_MAX_FILE_BYTES:
+    var bytes = text.as_bytes()
+    if len(bytes) == 0 or len(bytes) > SPELL_SCAN_MAX_FILE_BYTES:
         return Optional[List[String]]()
-    if looks_binary(b, 8192):
+    if looks_binary(bytes, 8192):
         return Optional[List[String]]()
     var lines = split_lines_no_trailing(text)
     for ref line in lines:
@@ -307,10 +307,10 @@ struct ProjectSpellScan(Movable):
             ref ls = lines.value()
             var spans = misspelled_spans(ls, speller)
             for ref span in spans:
-                var lb = ls[span[0]].as_bytes()
+                var bytes = ls[span[0]].as_bytes()
                 self._record(
                     String(StringSpan(
-                        unsafe_from_utf8=lb[span[1]:span[2]],
+                        unsafe_from_utf8=bytes[span[1]:span[2]],
                     )),
                     path, span[0], span[1],
                 )

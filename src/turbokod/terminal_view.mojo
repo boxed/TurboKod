@@ -604,14 +604,14 @@ def _is_word_glyph(glyph: String) -> Bool:
     generous enough that file paths and identifiers stay one word, but
     separators like spaces, brackets, and quotes split. Same broad
     definition every modern terminal uses."""
-    var b = glyph.as_bytes()
-    var n = len(b)
+    var bytes = glyph.as_bytes()
+    var n = len(bytes)
     if n == 0:
         return False
     # Look at the first codepoint only — good enough for ASCII content
     # and for CJK / emoji cells (treat any non-ASCII as "word" so a
     # boundary doesn't cut a Chinese / Japanese identifier in half).
-    var c = Int(b[0])
+    var c = Int(bytes[0])
     if c >= 0x80:
         return True
     if c >= 0x30 and c <= 0x39: return True  # 0-9

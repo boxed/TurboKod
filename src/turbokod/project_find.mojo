@@ -721,14 +721,14 @@ def _back_cells(text: String, from_byte: Int, n_cells: Int) -> Int:
     on the absolute column we don't know walking backwards. This only
     feeds the horizontal-slide heuristic, and ``_strip_indent`` has
     already removed the leading run, so the imprecision is invisible."""
-    var b = text.as_bytes()
+    var bytes = text.as_bytes()
     var offset = from_byte
-    if offset > len(b):
-        offset = len(b)
+    if offset > len(bytes):
+        offset = len(bytes)
     var left = n_cells
     while offset > 0 and left > 0:
         var prev = prev_codepoint_start(text, offset)
-        if Int(b[prev]) == 0x09:
+        if Int(bytes[prev]) == 0x09:
             left -= TAB_WIDTH
         else:
             left -= char_width(codepoint_at(text, prev)[0])
@@ -745,8 +745,8 @@ def _clip_to_cells(text: String, start: Int, max_cells: Int) -> Int:
     a multi-byte sequence in half. Mirrors ``put_text``'s stopping rule
     exactly, tabs and wide glyphs included: a glyph that would straddle
     the limit is excluded rather than half-painted."""
-    var b = text.as_bytes()
-    var n = len(b)
+    var bytes = text.as_bytes()
+    var n = len(bytes)
     if max_cells <= 0:
         return start
     var offset = start
@@ -754,7 +754,7 @@ def _clip_to_cells(text: String, start: Int, max_cells: Int) -> Int:
     while offset < n:
         var w: Int
         var step: Int
-        if Int(b[offset]) == 0x09:
+        if Int(bytes[offset]) == 0x09:
             w = TAB_WIDTH - (cell % TAB_WIDTH)
             step = 1
         else:
@@ -774,16 +774,16 @@ def _clean_scope(s: String) -> String:
     a path *inside* the project (a leading slash would otherwise read as
     absolute / yield a doubled separator). Returns ``""`` for a path
     that's all whitespace / slashes — i.e. "search the whole project"."""
-    var b = s.as_bytes()
+    var bytes = s.as_bytes()
     var lo = 0
-    var hi = len(b)
-    while lo < hi and (b[lo] == 0x20 or b[lo] == 0x09 or b[lo] == 0x2F):
+    var hi = len(bytes)
+    while lo < hi and (bytes[lo] == 0x20 or bytes[lo] == 0x09 or bytes[lo] == 0x2F):
         lo += 1
-    while hi > lo and (b[hi - 1] == 0x20 or b[hi - 1] == 0x09):
+    while hi > lo and (bytes[hi - 1] == 0x20 or bytes[hi - 1] == 0x09):
         hi -= 1
     if lo >= hi:
         return String("")
-    return String(StringSpan(unsafe_from_utf8=b[lo:hi]))
+    return String(StringSpan(unsafe_from_utf8=bytes[lo:hi]))
 
 
 def _split_globs(s: String) -> List[String]:
@@ -793,20 +793,20 @@ def _split_globs(s: String) -> List[String]:
     empty input yields ``[]`` (no ``-g`` flags, so every file is scanned).
     """
     var out = List[String]()
-    var b = s.as_bytes()
+    var bytes = s.as_bytes()
     var start = 0
     var offset = 0
-    while offset <= len(b):
-        if offset == len(b) or b[offset] == 0x2C:   # ',' or end of string
+    while offset <= len(bytes):
+        if offset == len(bytes) or bytes[offset] == 0x2C:   # ',' or end of string
             # Trim leading/trailing spaces + tabs from [start, offset).
             var lo = start
             var hi = offset
-            while lo < hi and (b[lo] == 0x20 or b[lo] == 0x09):
+            while lo < hi and (bytes[lo] == 0x20 or bytes[lo] == 0x09):
                 lo += 1
-            while hi > lo and (b[hi - 1] == 0x20 or b[hi - 1] == 0x09):
+            while hi > lo and (bytes[hi - 1] == 0x20 or bytes[hi - 1] == 0x09):
                 hi -= 1
             if lo < hi:
-                out.append(String(StringSpan(unsafe_from_utf8=b[lo:hi])))
+                out.append(String(StringSpan(unsafe_from_utf8=bytes[lo:hi])))
             start = offset + 1
         offset += 1
     return out^
@@ -816,13 +816,13 @@ def _strip_indent(s: String) -> String:
     """Drop leading whitespace (tabs/spaces) so the first non-blank
     character of the line lines up at the row's left edge — search hits
     in deeply indented code stay in view."""
-    var b = s.as_bytes()
+    var bytes = s.as_bytes()
     var offset = 0
-    while offset < len(b) and (b[offset] == 0x20 or b[offset] == 0x09):
+    while offset < len(bytes) and (bytes[offset] == 0x20 or bytes[offset] == 0x09):
         offset += 1
     if offset == 0:
         return s
-    return String(StringSpan(unsafe_from_utf8=b[offset:len(b)]))
+    return String(StringSpan(unsafe_from_utf8=bytes[offset:len(bytes)]))
 
 
 def _project_find_argv(

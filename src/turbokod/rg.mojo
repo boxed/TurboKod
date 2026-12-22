@@ -52,26 +52,26 @@ def parse_rg_row(line: String) -> Optional[Tuple[String, Int, Int, String]]:
     into ``(path, line, column, text)``. ``None`` for any row that isn't a
     path, a NUL and ``digits:digits:`` (rg sometimes emits other
     informational lines)."""
-    var b = line.as_bytes()
-    if len(b) == 0:
+    var bytes = line.as_bytes()
+    if len(bytes) == 0:
         return None
     var offset = 0
-    while offset < len(b) and b[offset] != 0x00:
+    while offset < len(bytes) and bytes[offset] != 0x00:
         offset += 1
     var scan_offset = offset + 1
-    while scan_offset < len(b) and Int(b[scan_offset]) >= 0x30 and Int(b[scan_offset]) <= 0x39:
+    while scan_offset < len(bytes) and Int(bytes[scan_offset]) >= 0x30 and Int(bytes[scan_offset]) <= 0x39:
         scan_offset += 1
-    if scan_offset == offset + 1 or scan_offset >= len(b) or b[scan_offset] != 0x3A:
+    if scan_offset == offset + 1 or scan_offset >= len(bytes) or bytes[scan_offset] != 0x3A:
         return None
     var byte_offset = scan_offset + 1
-    while byte_offset < len(b) and Int(b[byte_offset]) >= 0x30 and Int(b[byte_offset]) <= 0x39:
+    while byte_offset < len(bytes) and Int(bytes[byte_offset]) >= 0x30 and Int(bytes[byte_offset]) <= 0x39:
         byte_offset += 1
-    if byte_offset == scan_offset + 1 or byte_offset >= len(b) or b[byte_offset] != 0x3A:
+    if byte_offset == scan_offset + 1 or byte_offset >= len(bytes) or bytes[byte_offset] != 0x3A:
         return None
-    var line_no = parse_uint_range(b, offset + 1, scan_offset)
-    var col_no = parse_uint_range(b, scan_offset + 1, byte_offset)
+    var line_no = parse_uint_range(bytes, offset + 1, scan_offset)
+    var col_no = parse_uint_range(bytes, scan_offset + 1, byte_offset)
     if line_no <= 0 or col_no <= 0:
         return None
-    var path = String(StringSpan(unsafe_from_utf8=b[0:offset]))
-    var text = String(StringSpan(unsafe_from_utf8=b[byte_offset + 1:len(b)]))
+    var path = String(StringSpan(unsafe_from_utf8=bytes[0:offset]))
+    var text = String(StringSpan(unsafe_from_utf8=bytes[byte_offset + 1:len(bytes)]))
     return (path^, line_no, col_no, text^)

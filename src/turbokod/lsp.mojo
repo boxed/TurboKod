@@ -116,8 +116,8 @@ def build_argv_buffer(args: List[String]) -> ArgvBuffer:
     var offsets = List[Int]()
     for ref argument in args:
         offsets.append(len(blob))
-        var b = argument.as_bytes()
-        for ref byte in b:
+        var bytes = argument.as_bytes()
+        for ref byte in bytes:
             blob.append(byte)
         blob.append(0)
     # ``pointers`` is a packed array of ``char *`` (8 bytes each), with a
@@ -811,18 +811,18 @@ def _parse_content_length(buf: List[UInt8], start: Int, hdr_end: Int) -> Int:
     (case-insensitive on the field name) and return ``N``. Returns -1 if
     not found / malformed."""
     var name = String("content-length")
-    var nb = name.as_bytes()
+    var bytes = name.as_bytes()
     var offset = start
-    while offset + len(nb) <= hdr_end:
+    while offset + len(bytes) <= hdr_end:
         # Match the header name case-insensitively against the prefix
         # starting at position ``offset``.
         var ok = True
-        for byte_offset in range(len(nb)):
-            if fold_byte(buf[offset + byte_offset]) != nb[byte_offset]:
+        for byte_offset in range(len(bytes)):
+            if fold_byte(buf[offset + byte_offset]) != bytes[byte_offset]:
                 ok = False
                 break
         if ok:
-            var p = offset + len(nb)
+            var p = offset + len(bytes)
             # Skip optional ``: `` and any whitespace.
             if p < hdr_end and buf[p] == 0x3A:
                 p += 1
@@ -1228,18 +1228,18 @@ def file_uri_to_path(uri: String) -> String:
     disk). A malformed ``%`` is left as a literal byte."""
     if not uri.startswith("file://"):
         return uri
-    var ub = uri.as_bytes()
+    var bytes = uri.as_bytes()
     var out = List[UInt8]()
     var offset = 7    # past ``file://``
-    while offset < len(ub):
-        if ub[offset] == 0x25 and offset + 2 < len(ub):   # '%XX'
-            var hi = hex_digit_value(Int(ub[offset + 1]))
-            var lo = hex_digit_value(Int(ub[offset + 2]))
+    while offset < len(bytes):
+        if bytes[offset] == 0x25 and offset + 2 < len(bytes):   # '%XX'
+            var hi = hex_digit_value(Int(bytes[offset + 1]))
+            var lo = hex_digit_value(Int(bytes[offset + 2]))
             if hi >= 0 and lo >= 0:
                 out.append(UInt8((hi << 4) | lo))
                 offset += 3
                 continue
-        out.append(ub[offset])
+        out.append(bytes[offset])
         offset += 1
     return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=out.unsafe_ptr(), length=len(out))))
 

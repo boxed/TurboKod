@@ -309,13 +309,13 @@ def _browse_button(n: UINode) -> UINode:
 def _browse_seed(path: String) -> String:
     """Where Browse starts: the directory of the path already typed, else
     the root."""
-    var b = path.as_bytes()
-    var offset = len(b) - 1
-    while offset >= 0 and b[offset] != 0x2F:
+    var bytes = path.as_bytes()
+    var offset = len(bytes) - 1
+    while offset >= 0 and bytes[offset] != 0x2F:
         offset -= 1
     if offset <= 0:
         return String("/")
-    return String(StringSpan(unsafe_from_utf8=b[:offset]))
+    return String(StringSpan(unsafe_from_utf8=bytes[:offset]))
 
 
 def _form_gap(n: UINode, i: Int) -> Int:
@@ -916,13 +916,13 @@ struct GridForm(Movable):
                 if sp.row != label_index or sp.col >= len(cells) or sp.col > 1:
                     continue
                 var text = cells[sp.col]
-                var b = text.as_bytes()
-                var a = max(0, min(sp.start, len(b)))
-                var e = max(a, min(sp.end, len(b)))
+                var bytes = text.as_bytes()
+                var a = max(0, min(sp.start, len(bytes)))
+                var e = max(a, min(sp.end, len(bytes)))
                 if e <= a:
                     continue
                 var cell_x = r.a.x + 1 + (0 if sp.col == 0 else w0 + 2)
-                var x = cell_x + _code_columns(String(StringSpan(unsafe_from_utf8=b[:a])))
+                var x = cell_x + _code_columns(String(StringSpan(unsafe_from_utf8=bytes[:a])))
                 if sp.col == 0 and not code and x >= cell_x + w0:
                     continue
                 var attr = row_attr
@@ -937,7 +937,7 @@ struct GridForm(Movable):
                     attr = attr.with_bg_rgb(UInt32(sp.bg & 0xFFFFFF))
                 elif sp.bg >= 0:
                     attr = attr.with_bg(UInt8(sp.bg))
-                var piece = String(StringSpan(unsafe_from_utf8=b[a:e])).replace(
+                var piece = String(StringSpan(unsafe_from_utf8=bytes[a:e])).replace(
                     String("\t"), String("    "),
                 )
                 if sp.col == 0 and not code:
@@ -1117,9 +1117,9 @@ struct GridForm(Movable):
             for ref placed_node in self._placed:
                 ref b = placed_node.node
                 if b.kind == UI_BUTTON and b.has(UI_HOTKEY) and b.enabled():
-                    var bb = b.text.as_bytes()
-                    if len(bb) > 0:
-                        var first = UInt32(bb[0])
+                    var bytes = b.text.as_bytes()
+                    if len(bytes) > 0:
+                        var first = UInt32(bytes[0])
                         if first >= 0x41 and first <= 0x5A:
                             first |= 0x20
                         if first == ch:

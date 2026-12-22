@@ -846,8 +846,8 @@ def _emit_capture_subtokens(
     capture's ``patterns`` is skipped.
     """
     var sub = byte_slice(line, sub_start, sub_end)
-    var sb = sub.as_bytes()
-    var n = len(sb)
+    var bytes = sub.as_bytes()
+    var n = len(bytes)
     var pos = 0
     while pos < n:
         var best_index = -1
@@ -928,14 +928,14 @@ def _pack_groups(groups: List[String]) -> String:
 def _unpack_groups(packed: String) -> List[String]:
     """Inverse of ``_pack_groups``."""
     var out = List[String]()
-    var b = packed.as_bytes()
+    var bytes = packed.as_bytes()
     var offset = 0
-    while offset < len(b):
+    while offset < len(bytes):
         var num = 0
-        while offset < len(b) and Int(b[offset]) >= 0x30 and Int(b[offset]) <= 0x39:
-            num = num * 10 + (Int(b[offset]) - 0x30)
+        while offset < len(bytes) and Int(bytes[offset]) >= 0x30 and Int(bytes[offset]) <= 0x39:
+            num = num * 10 + (Int(bytes[offset]) - 0x30)
             offset += 1
-        if offset >= len(b) or Int(b[offset]) != 0x3A:  # ':'
+        if offset >= len(bytes) or Int(bytes[offset]) != 0x3A:  # ':'
             break
         offset += 1  # skip ':'
         out.append(byte_slice(packed, offset, offset + num))
@@ -950,11 +950,11 @@ def _extract_group_texts(m: OnigMatch, line: String) -> List[String]:
     aligned with the group number. Used to remember a begin match's
     captures for later substitution into a back-referencing end regex."""
     var out = List[String]()
-    var lb = line.as_bytes()
+    var bytes = line.as_bytes()
     for g in range(m.group_count()):
         var gs = m.group_starts[g]
         var ge = m.group_ends[g]
-        if gs < 0 or ge < gs or ge > len(lb):
+        if gs < 0 or ge < gs or ge > len(bytes):
             out.append(String(""))
             continue
         out.append(byte_slice(line, gs, ge))
@@ -967,13 +967,13 @@ def _substitute_backrefs(src: String, groups: List[String]) -> String:
     backslash) and every other escape untouched. A backref to a group
     that didn't participate (or is out of range) becomes empty — the
     same as TextMate, where an absent capture contributes nothing."""
-    var b = src.as_bytes()
+    var bytes = src.as_bytes()
     var out = List[UInt8]()
     var offset = 0
-    while offset < len(b):
-        var c = Int(b[offset])
-        if c == 0x5C and offset + 1 < len(b):
-            var d = Int(b[offset + 1])
+    while offset < len(bytes):
+        var c = Int(bytes[offset])
+        if c == 0x5C and offset + 1 < len(bytes):
+            var d = Int(bytes[offset + 1])
             if d >= 0x31 and d <= 0x39:  # '1'..'9'
                 var gi = d - 0x30
                 if gi < len(groups):
@@ -982,11 +982,11 @@ def _substitute_backrefs(src: String, groups: List[String]) -> String:
                 offset += 2
                 continue
             # Any other escape (incl. "\\") passes through verbatim.
-            out.append(b[offset])
-            out.append(b[offset + 1])
+            out.append(bytes[offset])
+            out.append(bytes[offset + 1])
             offset += 2
             continue
-        out.append(b[offset])
+        out.append(bytes[offset])
         offset += 1
     return String(StringSpan(unsafe_from_utf8=Span(out)))
 
@@ -1028,8 +1028,8 @@ def _top_chain(stack: List[Frame]) -> String:
 def _join_scope(chain: String, leaf: String) -> String:
     """Append a scope to an existing chain, space-separated as
     TextMate conventionally writes them."""
-    var cb = chain.as_bytes()
-    if len(cb) == 0:
+    var bytes = chain.as_bytes()
+    if len(bytes) == 0:
         return leaf
     return chain + String(" ") + leaf
 
@@ -1142,14 +1142,14 @@ def _scope_attr_in_chain(chain: String) -> Optional[Attr]:
     first scope that maps to an Attr (or ``None`` if none do). Walks the
     chain's bytes in place — this runs for every token, and splitting
     the chain into a list of strings allocated per token."""
-    var sb = chain.as_bytes()
-    var end = len(sb)
+    var bytes = chain.as_bytes()
+    var end = len(bytes)
     while end > 0:
         var start = end
-        while start > 0 and sb[start - 1] != 0x20:  # space
+        while start > 0 and bytes[start - 1] != 0x20:  # space
             start -= 1
         if start < end:
-            var ao = _scope_attr_bytes(sb[start:end])
+            var ao = _scope_attr_bytes(bytes[start:end])
             if ao:
                 return ao
         end = start - 1
@@ -1172,11 +1172,11 @@ def _attr_for_scopes(chain: String, leaf: String) -> Attr:
 
 
 def _has_prefix(sb: Span[UInt8, _], lit: StaticString) -> Bool:
-    var pb = lit.as_bytes()
-    if len(pb) > len(sb):
+    var bytes = lit.as_bytes()
+    if len(bytes) > len(sb):
         return False
-    for offset in range(len(pb)):
-        if sb[offset] != pb[offset]:
+    for offset in range(len(bytes)):
+        if sb[offset] != bytes[offset]:
             return False
     return True
 

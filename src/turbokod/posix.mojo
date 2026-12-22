@@ -826,18 +826,18 @@ def which(name: String) -> String:
     if len(name.as_bytes()) == 0:
         return String("")
     # If the name already contains a slash, it's a path — accept verbatim.
-    var nb = name.as_bytes()
-    for ref byte in nb:
+    var name_bytes = name.as_bytes()
+    for ref byte in name_bytes:
         if byte == 0x2F:
             return name
     var path_var = getenv_value(String("PATH"))
-    var pb = path_var.as_bytes()
+    var path_var_bytes = path_var.as_bytes()
     var start = 0
     var offset = 0
-    while offset <= len(pb):
-        if offset == len(pb) or pb[offset] == 0x3A:
+    while offset <= len(path_var_bytes):
+        if offset == len(path_var_bytes) or path_var_bytes[offset] == 0x3A:
             if offset > start:
-                var entry = String(StringSpan(unsafe_from_utf8=pb[start:offset]))
+                var entry = String(StringSpan(unsafe_from_utf8=path_var_bytes[start:offset]))
                 var candidate = entry + String("/") + name
                 var c_path = candidate + String("\0")
                 # F_OK = 0 — just check existence; let posix_spawnp fail
@@ -867,18 +867,18 @@ def setenv_value(name: String, value: String) -> Int32:
 
 def _path_has_entry(path: String, entry: String) -> Bool:
     """Is ``entry`` already a colon-separated component of ``path``?"""
-    var pb = path.as_bytes()
-    var eb = entry.as_bytes()
-    if len(eb) == 0 or len(pb) == 0:
+    var path_bytes = path.as_bytes()
+    var entry_bytes = entry.as_bytes()
+    if len(entry_bytes) == 0 or len(path_bytes) == 0:
         return False
     var start = 0
     var offset = 0
-    while offset <= len(pb):
-        if offset == len(pb) or pb[offset] == 0x3A:
-            if offset - start == len(eb):
+    while offset <= len(path_bytes):
+        if offset == len(path_bytes) or path_bytes[offset] == 0x3A:
+            if offset - start == len(entry_bytes):
                 var matched = True
-                for byte_offset in range(len(eb)):
-                    if pb[start + byte_offset] != eb[byte_offset]:
+                for byte_offset in range(len(entry_bytes)):
+                    if path_bytes[start + byte_offset] != entry_bytes[byte_offset]:
                         matched = False
                         break
                 if matched:

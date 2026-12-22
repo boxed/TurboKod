@@ -51,19 +51,19 @@ struct GitStatusParser(Movable):
         self.dirty = False
 
     def feed(mut self, line: String):
-        var b = line.as_bytes()
-        if len(b) == 0:
+        var bytes = line.as_bytes()
+        if len(bytes) == 0:
             return
-        if b[0] != 0x23:   # '#': anything else is a changed/untracked entry
+        if bytes[0] != 0x23:   # '#': anything else is a changed/untracked entry
             self.dirty = True
             return
         if line.startswith("# branch.head "):
-            self.head = byte_slice(line, 14, len(b))
+            self.head = byte_slice(line, 14, len(bytes))
         elif line.startswith("# branch.oid "):
-            self.oid = byte_slice(line, 13, len(b))
+            self.oid = byte_slice(line, 13, len(bytes))
         elif line.startswith("# branch.ab +"):
             # ``# branch.ab +<ahead> -<behind>``
-            var rest = byte_slice(line, 13, len(b))
+            var rest = byte_slice(line, 13, len(bytes))
             var sp = rest.find(" ").or_else(-1)
             var num = byte_slice(rest, 0, sp) if sp >= 0 else rest
             try:
@@ -76,8 +76,8 @@ struct GitStatusParser(Movable):
         if branch == String("(detached)"):
             # Same rendering ``current_branch_name`` used: the short sha in
             # parentheses, since a detached HEAD has no name to show.
-            var ob = self.oid.as_bytes()
-            if len(ob) >= 7 and self.oid != String("(initial)"):
+            var bytes = self.oid.as_bytes()
+            if len(bytes) >= 7 and self.oid != String("(initial)"):
                 branch = String("(") + byte_slice(self.oid, 0, 7) + String(")")
             else:
                 branch = String("")

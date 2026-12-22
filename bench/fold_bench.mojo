@@ -256,10 +256,10 @@ def main() raises:
     var lines = split_lines(blob)
     print("corpus:", nbytes, "bytes,", len(lines), "lines")
 
-    var bb = blob.as_bytes()
+    var blob_bytes = blob.as_bytes()
     var first_non_ascii = -1
     for offset in range(nbytes):
-        if bb[offset] >= 0x80:
+        if blob_bytes[offset] >= 0x80:
             first_non_ascii = offset
             break
     print("first non-ASCII byte at:", first_non_ascii)
@@ -267,7 +267,7 @@ def main() raises:
 
     var needle = String("SelectionHistory")
     var needle_lc = String("selectionhistory")
-    var nb = needle_lc.as_bytes()
+    var needle_lc_bytes = needle_lc.as_bytes()
 
     # --- 1. raw fold throughput ---------------------------------------
     print("--- 1. case-fold throughput (", nbytes, "bytes x 200 reps) ---")
@@ -357,12 +357,12 @@ def main() raises:
         sink += Int(fold_simd_into(blob.as_bytes(), scratch))
         var pos = 0
         while True:
-            var at = find_simd(scratch, nb, pos)
+            var at = find_simd(scratch, needle_lc_bytes, pos)
             if at < 0:
                 break
             hits += 1
             sink += count_newlines(scratch, at)
-            pos = at + len(nb)
+            pos = at + len(needle_lc_bytes)
     t1 = monotonic_ms()
     print("  fold once + SIMD search:  ", _ms(t1 - t0),
           _rate(nbytes * reps, t1 - t0), " hits:", hits // reps)
@@ -374,11 +374,11 @@ def main() raises:
         sink += Int(fold_simd_into(blob.as_bytes(), scratch))
         var pos = 0
         while True:
-            var at = find_bytes(scratch, nb, pos)
+            var at = find_bytes(scratch, needle_lc_bytes, pos)
             if at < 0:
                 break
             hits += 1
-            pos = at + len(nb)
+            pos = at + len(needle_lc_bytes)
     t1 = monotonic_ms()
     print("  fold once + scalar search:", _ms(t1 - t0),
           _rate(nbytes * reps, t1 - t0), " hits:", hits // reps)

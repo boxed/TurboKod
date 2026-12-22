@@ -702,10 +702,10 @@ struct TerminalPane(Copyable, Movable):
             var row = String(rows[row_index].strip())
             if not row.startswith(prefix) or not row.endswith("]"):
                 continue
-            var rb = row.as_bytes()
+            var bytes = row.as_bytes()
             var pb = len(prefix.as_bytes())
             self.run_exit_status = String(
-                StringSpan(unsafe_from_utf8=rb[pb:len(rb) - 1])
+                StringSpan(unsafe_from_utf8=bytes[pb:len(bytes) - 1])
             )
             self.run_exited = True
             self._run_exit_event = True

@@ -1121,8 +1121,8 @@ def _speculate(
     var start = max(view_top - _SPECULATE_LEAD_ROWS, cache.pending_row)
     var r = view_top
     while r > start:
-        var b = lines[r].as_bytes()
-        if len(b) > 0 and b[0] != 0x20 and b[0] != 0x09:
+        var bytes = lines[r].as_bytes()
+        if len(bytes) > 0 and bytes[0] != 0x20 and bytes[0] != 0x09:
             start = r
             break
         r -= 1
@@ -1211,11 +1211,11 @@ def _is_operator(c: UInt8) -> Bool:
 def extension_of(path: String) -> String:
     """Return the suffix after the last ``.`` in ``path`` (lowercase),
     or empty string when the basename has no extension."""
-    var b = path.as_bytes()
-    var n = len(b)
+    var bytes = path.as_bytes()
+    var n = len(bytes)
     var offset = n - 1
-    while offset >= 0 and b[offset] != 0x2E:
-        if b[offset] == 0x2F:
+    while offset >= 0 and bytes[offset] != 0x2E:
+        if bytes[offset] == 0x2F:
             return String("")
         offset -= 1
     if offset < 0:
@@ -1282,22 +1282,22 @@ def template_include_at(line: String, col: Int) -> String:
     non-path string like ``{% trans "Hi" %}`` simply finds nothing and
     falls through to the usual go-to-definition path.
     """
-    var b = line.as_bytes()
-    var n = len(b)
+    var bytes = line.as_bytes()
+    var n = len(bytes)
     if col < 0 or col > n:
         return String("")
     var in_tag = False
     var byte_offset = 0
     while byte_offset < n:
         # Tag open: ``{%`` or ``{{``.
-        if not in_tag and byte_offset + 1 < n and b[byte_offset] == 0x7B \
-                and (b[byte_offset + 1] == 0x25 or b[byte_offset + 1] == 0x7B):
+        if not in_tag and byte_offset + 1 < n and bytes[byte_offset] == 0x7B \
+                and (bytes[byte_offset + 1] == 0x25 or bytes[byte_offset + 1] == 0x7B):
             in_tag = True
             byte_offset += 2
             continue
         # Tag close: ``%}`` or ``}}``.
-        if in_tag and byte_offset + 1 < n and (b[byte_offset] == 0x25 or b[byte_offset] == 0x7D) \
-                and b[byte_offset + 1] == 0x7D:
+        if in_tag and byte_offset + 1 < n and (bytes[byte_offset] == 0x25 or bytes[byte_offset] == 0x7D) \
+                and bytes[byte_offset + 1] == 0x7D:
             in_tag = False
             byte_offset += 2
             continue
@@ -1306,26 +1306,26 @@ def template_include_at(line: String, col: Int) -> String:
         # an unterminated/odd-quoted string can never drag the tag-closing
         # syntax into the path (``'…/index.css` with no closing quote must
         # not yield ``…/index.css %}``).
-        if in_tag and (b[byte_offset] == 0x22 or b[byte_offset] == 0x27):
-            var quote = b[byte_offset]
+        if in_tag and (bytes[byte_offset] == 0x22 or bytes[byte_offset] == 0x27):
+            var quote = bytes[byte_offset]
             var start = byte_offset + 1
             var offset = start
             var found_quote = False
             while offset < n:
-                if b[offset] == quote:
+                if bytes[offset] == quote:
                     found_quote = True
                     break
-                if offset + 1 < n and (b[offset] == 0x25 or b[offset] == 0x7D) \
-                        and b[offset + 1] == 0x7D:
+                if offset + 1 < n and (bytes[offset] == 0x25 or bytes[offset] == 0x7D) \
+                        and bytes[offset + 1] == 0x7D:
                     break
                 offset += 1
             if col >= start and col < offset:
                 # Trim trailing whitespace so a missing closing quote (scan
                 # stopped at ``%}``/EOL) still yields a clean path.
                 var e = offset
-                while e > start and (b[e - 1] == 0x20 or b[e - 1] == 0x09):
+                while e > start and (bytes[e - 1] == 0x20 or bytes[e - 1] == 0x09):
                     e -= 1
-                return String(StringSpan(unsafe_from_utf8=b[start:e]))
+                return String(StringSpan(unsafe_from_utf8=bytes[start:e]))
             if not found_quote:
                 return String("")
             byte_offset = offset + 1
@@ -1740,15 +1740,15 @@ struct _MdRun(Copyable, Movable):
 def _md_fence_run(line: String, start: Int) -> _MdRun:
     """Run of backticks/tildes at ``start`` — the fence opener shape.
     ``length`` is 0 when ``start`` isn't a backtick or tilde."""
-    var b = line.as_bytes()
-    var n = len(b)
+    var bytes = line.as_bytes()
+    var n = len(bytes)
     if start >= n:
         return _MdRun(0, 0)
-    var c = b[start]
+    var c = bytes[start]
     if c != 0x60 and c != 0x7E:  # ` or ~
         return _MdRun(c, 0)
     var offset = start
-    while offset < n and b[offset] == c:
+    while offset < n and bytes[offset] == c:
         offset += 1
     return _MdRun(c, offset - start)
 
@@ -1756,10 +1756,10 @@ def _md_fence_run(line: String, start: Int) -> _MdRun:
 def _md_only_ws_after(line: String, frm: Int) -> Bool:
     """Is everything from ``frm`` to end-of-line whitespace? Used to
     validate a closing fence (no info string allowed after it)."""
-    var b = line.as_bytes()
+    var bytes = line.as_bytes()
     var offset = frm
-    while offset < len(b):
-        if b[offset] != 0x20 and b[offset] != 0x09:
+    while offset < len(bytes):
+        if bytes[offset] != 0x20 and bytes[offset] != 0x09:
             return False
         offset += 1
     return True
@@ -1768,17 +1768,17 @@ def _md_only_ws_after(line: String, frm: Int) -> Bool:
 def _md_is_hr(line: String, indent: Int) -> Bool:
     """Thematic break: 3+ of ``-``/``*``/``_`` and nothing else but
     spaces (e.g. ``---``, ``* * *``)."""
-    var b = line.as_bytes()
-    var n = len(b)
+    var bytes = line.as_bytes()
+    var n = len(bytes)
     if indent >= n:
         return False
-    var c = b[indent]
+    var c = bytes[indent]
     if c != 0x2D and c != 0x2A and c != 0x5F:  # - * _
         return False
     var count = 0
     var offset = indent
     while offset < n:
-        var ch = b[offset]
+        var ch = bytes[offset]
         if ch == c:
             count += 1
         elif ch != 0x20 and ch != 0x09:
@@ -1791,24 +1791,24 @@ def _md_list_marker_len(line: String, indent: Int) -> Int:
     """Length of the list marker at ``indent`` (the ``-``/``*``/``+`` or
     the ``1.``/``2)`` run, not counting the required trailing space), or
     0 when there's no marker."""
-    var b = line.as_bytes()
-    var n = len(b)
+    var bytes = line.as_bytes()
+    var n = len(bytes)
     if indent >= n:
         return 0
-    var c = b[indent]
+    var c = bytes[indent]
     # Bullet: - * + then a space/tab.
     if c == 0x2D or c == 0x2A or c == 0x2B:
-        if indent + 1 < n and (b[indent + 1] == 0x20 or b[indent + 1] == 0x09):
+        if indent + 1 < n and (bytes[indent + 1] == 0x20 or bytes[indent + 1] == 0x09):
             return 1
         return 0
     # Ordered: digits then . or ) then a space/tab.
     if is_ascii_digit(c):
         var offset = indent
-        while offset < n and is_ascii_digit(b[offset]):
+        while offset < n and is_ascii_digit(bytes[offset]):
             offset += 1
-        if offset < n and (b[offset] == 0x2E or b[offset] == 0x29):  # . or )
+        if offset < n and (bytes[offset] == 0x2E or bytes[offset] == 0x29):  # . or )
             var mk = offset + 1
-            if mk < n and (b[mk] == 0x20 or b[mk] == 0x09):
+            if mk < n and (bytes[mk] == 0x20 or bytes[mk] == 0x09):
                 return mk - indent
     return 0
 
@@ -1816,14 +1816,14 @@ def _md_list_marker_len(line: String, indent: Int) -> Int:
 def _md_find_tick_close(line: String, frm: Int, ticks: Int) -> Int:
     """Index of the next run of exactly ``ticks`` backticks at/after
     ``frm`` (the inline-code closer), or -1."""
-    var b = line.as_bytes()
-    var n = len(b)
+    var bytes = line.as_bytes()
+    var n = len(bytes)
     var offset = frm
     while offset < n:
-        if b[offset] == 0x60:
+        if bytes[offset] == 0x60:
             var run = 0
             var byte_offset = offset
-            while byte_offset < n and b[byte_offset] == 0x60:
+            while byte_offset < n and bytes[byte_offset] == 0x60:
                 run += 1
                 byte_offset += 1
             if run == ticks:
@@ -1840,32 +1840,32 @@ def _md_try_emphasis(
     """Try to color a ``*``/``_`` emphasis span starting at ``i``. Two
     markers → bold, one → italic. Returns bytes consumed, or 0 if it
     isn't a well-formed span (no closer, or wraps whitespace)."""
-    var b = line.as_bytes()
-    var n = len(b)
-    var c = b[i]
+    var bytes = line.as_bytes()
+    var n = len(bytes)
+    var c = bytes[i]
     var run = 0
     var offset = i
-    while offset < n and b[offset] == c:
+    while offset < n and bytes[offset] == c:
         run += 1
         offset += 1
     var marker = 2 if run >= 2 else 1
     var open_end = i + marker
     # An opener can't be followed by whitespace (``* not emphasis``).
-    if open_end >= n or b[open_end] == 0x20 or b[open_end] == 0x09:
+    if open_end >= n or bytes[open_end] == 0x20 or bytes[open_end] == 0x09:
         return 0
     var byte_offset = open_end
     while byte_offset < n:
-        if b[byte_offset] == 0x5C and byte_offset + 1 < n:  # backslash escape
+        if bytes[byte_offset] == 0x5C and byte_offset + 1 < n:  # backslash escape
             byte_offset += 2
             continue
-        if b[byte_offset] == c:
+        if bytes[byte_offset] == c:
             var crun = 0
             var m = byte_offset
-            while m < n and b[m] == c:
+            while m < n and bytes[m] == c:
                 crun += 1
                 m += 1
             # A closer can't be preceded by whitespace.
-            if crun >= marker and b[byte_offset - 1] != 0x20 and b[byte_offset - 1] != 0x09:
+            if crun >= marker and bytes[byte_offset - 1] != 0x20 and bytes[byte_offset - 1] != 0x09:
                 var attr = _md_bold_attr() if marker == 2 else _md_italic_attr()
                 out.append(Highlight(row, i, byte_offset + marker, attr))
                 return (byte_offset + marker) - i
@@ -1881,36 +1881,36 @@ def _md_try_link(
     """Try to color a ``[text](url)`` or ``![alt](url)`` link starting at
     ``i``: link text gets the link-text attr, the URL the url attr.
     Returns bytes consumed, or 0 if the shape doesn't match."""
-    var b = line.as_bytes()
-    var n = len(b)
+    var bytes = line.as_bytes()
+    var n = len(bytes)
     var p = i
-    if b[p] == 0x21:  # ! (image)
+    if bytes[p] == 0x21:  # ! (image)
         p += 1
-    if p >= n or b[p] != 0x5B:  # [
+    if p >= n or bytes[p] != 0x5B:  # [
         return 0
     var text_start = p + 1
     var q = text_start
     var depth = 1
     while q < n:
-        if b[q] == 0x5C and q + 1 < n:
+        if bytes[q] == 0x5C and q + 1 < n:
             q += 2
             continue
-        if b[q] == 0x5B:
+        if bytes[q] == 0x5B:
             depth += 1
-        elif b[q] == 0x5D:  # ]
+        elif bytes[q] == 0x5D:  # ]
             depth -= 1
             if depth == 0:
                 break
         q += 1
-    if q >= n or b[q] != 0x5D:
+    if q >= n or bytes[q] != 0x5D:
         return 0
     var text_end = q
     var paren = q + 1
-    if paren >= n or b[paren] != 0x28:  # (
+    if paren >= n or bytes[paren] != 0x28:  # (
         return 0
     var url_start = paren + 1
     var r = url_start
-    while r < n and b[r] != 0x29:  # )
+    while r < n and bytes[r] != 0x29:  # )
         r += 1
     if r >= n:
         return 0
@@ -1927,18 +1927,18 @@ def _md_inline(
     """Scan the inline span ``[start, eol)`` for code, emphasis, and
     links. Plain text is left uncolored (the editor paints it as the
     default foreground)."""
-    var b = line.as_bytes()
-    var n = len(b)
+    var bytes = line.as_bytes()
+    var n = len(bytes)
     var offset = start
     while offset < n:
-        var c = b[offset]
+        var c = bytes[offset]
         if c == 0x5C and offset + 1 < n:  # backslash escape
             offset += 2
             continue
         if c == 0x60:  # inline code `...`
             var ticks = 0
             var byte_offset = offset
-            while byte_offset < n and b[byte_offset] == 0x60:
+            while byte_offset < n and bytes[byte_offset] == 0x60:
                 ticks += 1
                 byte_offset += 1
             var close = _md_find_tick_close(line, byte_offset, ticks)
@@ -1948,7 +1948,7 @@ def _md_inline(
                 continue
             offset = byte_offset
             continue
-        if c == 0x5B or (c == 0x21 and offset + 1 < n and b[offset + 1] == 0x5B):
+        if c == 0x5B or (c == 0x21 and offset + 1 < n and bytes[offset + 1] == 0x5B):
             var used = _md_try_link(line, row, offset, out)
             if used > 0:
                 offset += used
@@ -1969,11 +1969,11 @@ def _highlight_markdown(lines: List[String]) -> HighlightList:
     var fence_len = 0
     for row in range(len(lines)):
         var line = lines[row]
-        var b = line.as_bytes()
-        var n = len(b)
+        var bytes = line.as_bytes()
+        var n = len(bytes)
 
         var indent = 0
-        while indent < n and (b[indent] == 0x20 or b[indent] == 0x09):
+        while indent < n and (bytes[indent] == 0x20 or bytes[indent] == 0x09):
             indent += 1
 
         var fc = _md_fence_run(line, indent)
@@ -2003,12 +2003,12 @@ def _highlight_markdown(lines: List[String]) -> HighlightList:
             continue
 
         # ATX heading: 1-6 '#' then a space or end-of-line.
-        if indent < n and b[indent] == 0x23:  # '#'
+        if indent < n and bytes[indent] == 0x23:  # '#'
             var h = indent
-            while h < n and b[h] == 0x23:
+            while h < n and bytes[h] == 0x23:
                 h += 1
             var hashes = h - indent
-            if hashes <= 6 and (h >= n or b[h] == 0x20 or b[h] == 0x09):
+            if hashes <= 6 and (h >= n or bytes[h] == 0x20 or bytes[h] == 0x09):
                 out.append(Highlight(row, 0, n, _md_heading_attr()))
                 continue
 
@@ -2019,7 +2019,7 @@ def _highlight_markdown(lines: List[String]) -> HighlightList:
             continue
 
         # Blockquote: whole line tinted; quoted markup still reads.
-        if indent < n and b[indent] == 0x3E:  # '>'
+        if indent < n and bytes[indent] == 0x3E:  # '>'
             out.append(Highlight(row, 0, n, _md_quote_attr()))
             continue
 
@@ -2058,8 +2058,8 @@ def _highlight_generic_line(
     run. Unknown bytes are skipped silently (i.e. left uncolored), so
     the editor still paints them as plain text.
     """
-    var b = line.as_bytes()
-    var n = len(b)
+    var bytes = line.as_bytes()
+    var n = len(bytes)
     var offset = 0
     var state = state_in
 
@@ -2094,7 +2094,7 @@ def _highlight_generic_line(
         state = _HL_NORMAL
 
     while offset < n:
-        var c = b[offset]
+        var c = bytes[offset]
 
         # Line comment: rest of line.
         if len(line_comment) > 0 and _bytes_match_at(line, offset, line_comment):
@@ -2134,10 +2134,10 @@ def _highlight_generic_line(
             offset += 1
             var done = False
             while offset < n:
-                if b[offset] == 0x5C and offset + 1 < n:
+                if bytes[offset] == 0x5C and offset + 1 < n:
                     offset += 2
                     continue
-                if b[offset] == quote:
+                if bytes[offset] == quote:
                     offset += 1
                     done = True
                     break
@@ -2151,9 +2151,9 @@ def _highlight_generic_line(
         # Identifier or keyword.
         if is_ascii_ident_start(c):
             var start = offset
-            while offset < n and is_ascii_ident_byte(b[offset]):
+            while offset < n and is_ascii_ident_byte(bytes[offset]):
                 offset += 1
-            var word = String(StringSpan(unsafe_from_utf8=b[start:offset]))
+            var word = String(StringSpan(unsafe_from_utf8=bytes[start:offset]))
             if word in spec.keywords:
                 out.append(Highlight(row, start, offset, highlight_keyword_attr()))
             else:
@@ -2163,7 +2163,7 @@ def _highlight_generic_line(
         # Number.
         if is_ascii_digit(c):
             var start = offset
-            while offset < n and (is_ascii_digit(b[offset]) or b[offset] == 0x2E):
+            while offset < n and (is_ascii_digit(bytes[offset]) or bytes[offset] == 0x2E):
                 offset += 1
             out.append(Highlight(row, start, offset, highlight_number_attr()))
             continue
@@ -2171,7 +2171,7 @@ def _highlight_generic_line(
         # Operator run.
         if _is_operator(c):
             var start = offset
-            while offset < n and _is_operator(b[offset]):
+            while offset < n and _is_operator(bytes[offset]):
                 offset += 1
             out.append(Highlight(row, start, offset, highlight_operator_attr()))
             continue
@@ -2185,9 +2185,9 @@ def _to_bytes_list(s: String) -> List[UInt8]:
     short needle strings the tokenizer compares against — keeps the
     hot path free of ``Span`` origin parameters that ``@fieldwise_init``
     structs make awkward to thread through helpers."""
-    var b = s.as_bytes()
+    var bytes = s.as_bytes()
     var out = List[UInt8]()
-    for ref byte in b:
+    for ref byte in bytes:
         out.append(byte)
     return out^
 
@@ -2196,12 +2196,12 @@ def _bytes_match_at(line: String, i: Int, needle: List[UInt8]) -> Bool:
     """Does ``line[i:]`` begin with ``needle``? Cheap byte-wise prefix
     compare. Returns ``False`` on out-of-bounds rather than raising —
     ``i`` may be at or past the end on the caller's last iteration."""
-    var b = line.as_bytes()
+    var bytes = line.as_bytes()
     var n = len(needle)
-    if i + n > len(b):
+    if i + n > len(bytes):
         return False
     for offset in range(n):
-        if b[i + offset] != needle[offset]:
+        if bytes[i + offset] != needle[offset]:
             return False
     return True
 
@@ -2263,15 +2263,15 @@ def _apply_django_template_overlay(
     var n = len(lines)
     var buckets = _hl_buckets(hls.to_list(), n)
     for row in range(n):
-        var b = lines[row].as_bytes()
-        var L = len(b)
+        var bytes = lines[row].as_bytes()
+        var L = len(bytes)
         ref row_hls = buckets[row]
         var col = 0
         while col + 1 < L:
-            if b[col] != 0x7B:  # '{'
+            if bytes[col] != 0x7B:  # '{'
                 col += 1
                 continue
-            var nb = b[col + 1]
+            var nb = bytes[col + 1]
             var matched = -1
             for fi in range(len(forms)):
                 # First form opens on ``{{``; the other two on ``{%`` /
@@ -2296,7 +2296,7 @@ def _apply_django_template_overlay(
             var end = -1
             var offset = col + 2
             while offset + 1 < L:
-                if b[offset] == c1 and b[offset + 1] == 0x7D:
+                if bytes[offset] == c1 and bytes[offset + 1] == 0x7D:
                     end = offset + 2
                     break
                 offset += 1
@@ -2412,17 +2412,17 @@ def _md_fence_info(line: String, start: Int) -> String:
     (the language in ```` ```lang ````), or empty when the fence has
     none. Handles trailing attributes like ``js title="x"`` by taking
     only the leading word."""
-    var b = line.as_bytes()
-    var n = len(b)
+    var bytes = line.as_bytes()
+    var n = len(bytes)
     var offset = start
-    while offset < n and (b[offset] == 0x20 or b[offset] == 0x09):
+    while offset < n and (bytes[offset] == 0x20 or bytes[offset] == 0x09):
         offset += 1
     var s = offset
-    while offset < n and b[offset] != 0x20 and b[offset] != 0x09:
+    while offset < n and bytes[offset] != 0x20 and bytes[offset] != 0x09:
         offset += 1
     if offset <= s:  # pragma: no mutate (offset == s gives "" either way)
         return String("")
-    return String(StringSpan(unsafe_from_utf8=b[s:offset]))
+    return String(StringSpan(unsafe_from_utf8=bytes[s:offset]))
 
 
 def _apply_markdown_fence_injections(
@@ -2439,9 +2439,9 @@ def _apply_markdown_fence_injections(
     var row = 0
     while row < n:
         var indent = 0
-        var b = lines[row].as_bytes()
-        var ln = len(b)
-        while indent < ln and (b[indent] == 0x20 or b[indent] == 0x09):
+        var line_bytes = lines[row].as_bytes()
+        var ln = len(line_bytes)
+        while indent < ln and (line_bytes[indent] == 0x20 or line_bytes[indent] == 0x09):
             indent += 1
         var fc = _md_fence_run(lines[row], indent)
         if fc.length < 3:
@@ -2456,9 +2456,9 @@ def _apply_markdown_fence_injections(
         var close = -1
         var r = row + 1
         while r < n:
-            var bb = lines[r].as_bytes()
+            var line_bytes = lines[r].as_bytes()
             var ind2 = 0
-            while ind2 < len(bb) and (bb[ind2] == 0x20 or bb[ind2] == 0x09):
+            while ind2 < len(line_bytes) and (line_bytes[ind2] == 0x20 or line_bytes[ind2] == 0x09):
                 ind2 += 1
             var fc2 = _md_fence_run(lines[r], ind2)
             if (fc2.char == fc.char and fc2.length >= fc.length
@@ -2485,8 +2485,8 @@ def _find_language_marker(line: String) -> Optional[_LangMarker]:
     ``language=`` followed by an identifier is uncommon outside of a
     deliberate injection comment), and gating on per-language comment
     syntax would tie this helper to the host file's extension."""
-    var b = line.as_bytes()
-    var n = len(b)
+    var bytes = line.as_bytes()
+    var n = len(bytes)
     var nlen = 9  # len("language=")
     # The stdlib substring search, not a byte-at-a-time compare loop:
     # every edit scans every line of the buffer for a marker
@@ -2494,10 +2494,10 @@ def _find_language_marker(line: String) -> Optional[_LangMarker]:
     var offset = line.find("language=").or_else(-1)
     while offset >= 0:
         var byte_offset = offset + nlen
-        while byte_offset < n and _is_lang_char(b[byte_offset]):
+        while byte_offset < n and _is_lang_char(bytes[byte_offset]):
             byte_offset += 1
         if byte_offset > offset + nlen:
-            var raw = String(StringSpan(unsafe_from_utf8=b[offset + nlen:byte_offset]))
+            var raw = String(StringSpan(unsafe_from_utf8=bytes[offset + nlen:byte_offset]))
             return Optional[_LangMarker](_LangMarker(
                 fold_ascii(raw), byte_offset,
             ))
@@ -2537,14 +2537,14 @@ def _find_string_body_after(
     if col < 0:
         col = 0
     while row < len(lines):
-        var b = lines[row].as_bytes()
-        var n = len(b)
+        var bytes = lines[row].as_bytes()
+        var n = len(bytes)
         if col > n:
             col = n
         while col < n:
-            var ch = b[col]
+            var ch = bytes[col]
             if ch == 0x22 or ch == 0x27 or ch == 0x60:
-                if col + 3 <= n and b[col + 1] == ch and b[col + 2] == ch:
+                if col + 3 <= n and bytes[col + 1] == ch and bytes[col + 2] == ch:
                     return _scan_triple_string(lines, row, col, ch)
                 return _scan_single_string(lines, row, col, ch)
             col += 1
@@ -2561,14 +2561,14 @@ def _scan_triple_string(
     var row = body_start_row
     var col = body_start_col
     while row < len(lines):
-        var b = lines[row].as_bytes()
-        var n = len(b)
+        var bytes = lines[row].as_bytes()
+        var n = len(bytes)
         # On the opening row only, ``col`` may be at or past EOL when
         # ``"""`` sits at column 0/1/2 of the next line. The inner
         # loop's bound handles that.
         var c = col
         while c + 3 <= n:
-            if b[c] == ch and b[c + 1] == ch and b[c + 2] == ch:
+            if bytes[c] == ch and bytes[c + 1] == ch and bytes[c + 2] == ch:
                 return Optional[_StringBody](_StringBody(
                     body_start_row, body_start_col, row, c,
                 ))
@@ -2596,14 +2596,14 @@ def _scan_single_string(
     same fallback the generic tokenizer uses."""
     var body_start_row = open_row
     var body_start_col = open_col + 1
-    var b = lines[body_start_row].as_bytes()
-    var n = len(b)
+    var bytes = lines[body_start_row].as_bytes()
+    var n = len(bytes)
     var col = body_start_col
     while col < n:
-        if b[col] == 0x5C and col + 1 < n:
+        if bytes[col] == 0x5C and col + 1 < n:
             col += 2
             continue
-        if b[col] == ch:
+        if bytes[col] == ch:
             return Optional[_StringBody](_StringBody(
                 body_start_row, body_start_col, body_start_row, col,
             ))
@@ -2752,33 +2752,33 @@ def _slice_body_lines(
     fragment."""
     var out = List[String]()
     if body.start_row == body.end_row:
-        var b = lines[body.start_row].as_bytes()
+        var bytes = lines[body.start_row].as_bytes()
         var s = body.start_col
         var e = body.end_col
         if s < 0:
             s = 0
-        if e > len(b):
-            e = len(b)
+        if e > len(bytes):
+            e = len(bytes)
         if e < s:
             e = s
-        out.append(String(StringSpan(unsafe_from_utf8=b[s:e])))
+        out.append(String(StringSpan(unsafe_from_utf8=bytes[s:e])))
         return out^
-    var b0 = lines[body.start_row].as_bytes()
-    var s0 = body.start_col
-    if s0 < 0:
-        s0 = 0
-    if s0 > len(b0):
-        s0 = len(b0)
-    out.append(String(StringSpan(unsafe_from_utf8=b0[s0:len(b0)])))
+    var first_bytes = lines[body.start_row].as_bytes()
+    var first_start = body.start_col
+    if first_start < 0:
+        first_start = 0
+    if first_start > len(first_bytes):
+        first_start = len(first_bytes)
+    out.append(String(StringSpan(unsafe_from_utf8=first_bytes[first_start:len(first_bytes)])))
     for r in range(body.start_row + 1, body.end_row):
         out.append(lines[r])
-    var bN = lines[body.end_row].as_bytes()
-    var eN = body.end_col
-    if eN < 0:
-        eN = 0
-    if eN > len(bN):
-        eN = len(bN)
-    out.append(String(StringSpan(unsafe_from_utf8=bN[0:eN])))
+    var last_bytes = lines[body.end_row].as_bytes()
+    var last_end = body.end_col
+    if last_end < 0:
+        last_end = 0
+    if last_end > len(last_bytes):
+        last_end = len(last_bytes)
+    out.append(String(StringSpan(unsafe_from_utf8=last_bytes[0:last_end])))
     return out^
 
 

@@ -303,14 +303,14 @@ struct FileTree(Movable):
         for ref rel in self._fixed_rel:
             if not starts_with(rel, under):
                 continue
-            var rb = rel.as_bytes()
+            var bytes = rel.as_bytes()
             var end = ub
-            while end < len(rb) and rb[end] != 0x2F:
+            while end < len(bytes) and bytes[end] != 0x2F:
                 end += 1
             if end == ub:
                 continue
-            var name = String(StringSpan(unsafe_from_utf8=rb[ub:end]))
-            var is_dir = end < len(rb)
+            var name = String(StringSpan(unsafe_from_utf8=bytes[ub:end]))
+            var is_dir = end < len(bytes)
             var seen = False
             for name_index in range(len(names)):
                 if names[name_index] == name and is_dirs[name_index] == is_dir:
@@ -366,21 +366,21 @@ struct FileTree(Movable):
         if not self.visible:
             return
         var rel = project_relative(self.root, path, empty_on_exact=True)
-        var rb = rel.as_bytes()
-        if len(rb) == 0:
+        var bytes = rel.as_bytes()
+        if len(bytes) == 0:
             return
-        if rb[0] == 0x2F:
+        if bytes[0] == 0x2F:
             # ``project_relative`` echoed the absolute path back —
             # the prefix didn't match, so the file is outside the root.
             return
         # Split into components (no leading / trailing slashes by now).
         var parts = List[String]()
         var start = 0
-        for offset in range(len(rb) + 1):
-            if offset == len(rb) or rb[offset] == 0x2F:
+        for offset in range(len(bytes) + 1):
+            if offset == len(bytes) or bytes[offset] == 0x2F:
                 if offset > start:
                     parts.append(
-                        String(StringSpan(unsafe_from_utf8=rb[start:offset])),
+                        String(StringSpan(unsafe_from_utf8=bytes[start:offset])),
                     )
                 start = offset + 1
         # Walk the flat entry list one component at a time. A component

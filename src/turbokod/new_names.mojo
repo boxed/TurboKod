@@ -80,18 +80,18 @@ struct NewName(ImplicitlyCopyable, Movable):
 
 def _word_in(word: String, words: StringSpan) -> Bool:
     """``word`` is one of the space-separated ``words``."""
-    var wb = word.as_bytes()
-    var b = words.as_bytes()
-    var n = len(b)
+    var word_bytes = word.as_bytes()
+    var words_bytes = words.as_bytes()
+    var n = len(words_bytes)
     var offset = 0
     while offset < n:
         var scan_offset = offset
-        while scan_offset < n and b[scan_offset] != 0x20:
+        while scan_offset < n and words_bytes[scan_offset] != 0x20:
             scan_offset += 1
-        if scan_offset - offset == len(wb):
+        if scan_offset - offset == len(word_bytes):
             var same = True
-            for byte_offset in range(len(wb)):
-                if b[offset + byte_offset] != wb[byte_offset]:
+            for byte_offset in range(len(word_bytes)):
+                if words_bytes[offset + byte_offset] != word_bytes[byte_offset]:
                     same = False
                     break
             if same:
@@ -141,17 +141,17 @@ def _is_c_non_type(w: String) -> Bool:
 
 
 def _is_c_like(path: String) -> Bool:
-    var b = path.as_bytes()
+    var bytes = path.as_bytes()
     var dot = -1
-    for offset in range(len(b) - 1, -1, -1):
-        if b[offset] == 0x2E:
+    for offset in range(len(bytes) - 1, -1, -1):
+        if bytes[offset] == 0x2E:
             dot = offset
             break
-        if b[offset] == 0x2F:
+        if bytes[offset] == 0x2F:
             break
     if dot < 0:
         return False
-    var ext = String(StringSpan(unsafe_from_utf8=b[dot + 1 :]))
+    var ext = String(StringSpan(unsafe_from_utf8=bytes[dot + 1 :]))
     return _word_in(ext, "c cc cpp cxx h hh hpp hxx java cs m mm dart")
 
 
@@ -473,15 +473,15 @@ def find_definitions(
 
 def add_identifiers(text: String, mut into: Dict[String, Bool]):
     """Add every ASCII identifier in ``text`` to ``into``."""
-    var b = text.as_bytes()
-    var n = len(b)
+    var bytes = text.as_bytes()
+    var n = len(bytes)
     var offset = 0
     while offset < n:
-        if _is_ident_start(b[offset]) and (offset == 0 or not is_ascii_ident_byte(b[offset - 1])):
+        if _is_ident_start(bytes[offset]) and (offset == 0 or not is_ascii_ident_byte(bytes[offset - 1])):
             var e = offset
-            while e < n and is_ascii_ident_byte(b[e]):
+            while e < n and is_ascii_ident_byte(bytes[e]):
                 e += 1
-            into[_word(b, offset, e)] = True
+            into[_word(bytes, offset, e)] = True
             offset = e
         else:
             offset += 1

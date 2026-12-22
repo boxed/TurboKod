@@ -841,11 +841,11 @@ def ctrl_key(letter: String) -> UInt32:
     ``Hotkey(UInt32(ord("q")), MOD_CTRL, ...)`` but reads naturally
     next to other ``ctrl_key("...")`` calls.
     """
-    var b = letter.as_bytes()
-    if len(b) == 0:
+    var bytes = letter.as_bytes()
+    if len(bytes) == 0:
         return UInt32(0)
     # Lowercase to match the parser's canonical form.
-    var c = Int(fold_byte(b[0]))
+    var c = Int(fold_byte(bytes[0]))
     return UInt32(c)
 
 
@@ -6805,8 +6805,8 @@ struct Desktop(Movable):
         when that resolves to a real file; absolute links and the
         no-project / no-such-file cases pass through unchanged.
         """
-        var pb = path.as_bytes()
-        if len(pb) > 0 and pb[0] == 0x2F:    # already absolute
+        var bytes = path.as_bytes()
+        if len(bytes) > 0 and bytes[0] == 0x2F:    # already absolute
             return path
         if self.project:
             var joined = join_path(self.project.value(), path)
@@ -9190,8 +9190,8 @@ struct Desktop(Movable):
             return 1
         if not title.startswith("Untitled "):
             return 0
-        var tb = title.as_bytes()
-        return max(0, parse_uint_range(tb, 9, len(tb)))
+        var bytes = title.as_bytes()
+        return max(0, parse_uint_range(bytes, 9, len(bytes)))
 
     def _snapshot_drafts(self, with_files: Bool = False) -> List[StoredDraft]:
         """Build the list of untitled (file-less) editor buffers to
@@ -10364,10 +10364,10 @@ struct Desktop(Movable):
         for mi in range(len(self.menu_bar.menus)):
             if not self.menu_bar.menus[mi].visible:
                 continue
-            var lb = self.menu_bar.menus[mi].label.as_bytes()
-            if len(lb) == 0:
+            var bytes = self.menu_bar.menus[mi].label.as_bytes()
+            if len(bytes) == 0:
                 continue
-            if fold_byte(lb[0]) == k:
+            if fold_byte(bytes[0]) == k:
                 self.menu_bar.open_menu(mi)
                 return True
         return False
@@ -10505,14 +10505,14 @@ struct Desktop(Movable):
         ``synth_key_action``), so it can't reintroduce the leak.
         """
         if starts_with(action, SYNTH_KEY_PREFIX):
-            var b = action.as_bytes()
+            var bytes = action.as_bytes()
             var p = len(SYNTH_KEY_PREFIX.as_bytes())
-            var keyv = parse_int_prefix(action, p, len(b))
-            while p < len(b) and Int(b[p]) >= 0x30 and Int(b[p]) <= 0x39:
+            var keyv = parse_int_prefix(action, p, len(bytes))
+            while p < len(bytes) and Int(bytes[p]) >= 0x30 and Int(bytes[p]) <= 0x39:
                 p += 1
-            if p < len(b) and Int(b[p]) == 0x3A:  # ':'
+            if p < len(bytes) and Int(bytes[p]) == 0x3A:  # ':'
                 p += 1
-            var modsv = parse_int_prefix(action, p, len(b))
+            var modsv = parse_int_prefix(action, p, len(bytes))
             if keyv >= 0 and modsv >= 0:
                 return Event.key_event(UInt32(keyv), UInt8(modsv))
             return Optional[Event]()
@@ -12125,10 +12125,10 @@ struct Desktop(Movable):
             # comment) so the pick can't drift onto another project as
             # the recents list is renumbered underneath the built menu.
             var prefix_len = len(PROJECT_OPEN_RECENT_PREFIX.as_bytes())
-            var ab = action.as_bytes()
-            if len(ab) <= prefix_len:
+            var bytes = action.as_bytes()
+            if len(bytes) <= prefix_len:
                 return Optional[String]()
-            var path = String(StringSpan(unsafe_from_utf8=ab[prefix_len:]))
+            var path = String(StringSpan(unsafe_from_utf8=bytes[prefix_len:]))
             return self._switch_to_project(path)
         if action == EDITOR_FIND:
             self._open_find_prompt()
@@ -13491,15 +13491,15 @@ struct Desktop(Movable):
         if len(triggers.as_bytes()) == 0:
             return
         var ch = self.windows.windows[window_index].editor.on_type_char()
-        var cb = ch.as_bytes()
-        if len(cb) == 0:
+        var char_bytes = ch.as_bytes()
+        if len(char_bytes) == 0:
             return
         # Trigger chars are single ASCII bytes (incl. '\n'); match the
         # typed char's first byte against the declared set.
-        var tb = triggers.as_bytes()
+        var triggers_bytes = triggers.as_bytes()
         var matched = False
-        for ti in range(len(tb)):
-            if tb[ti] == cb[0]:
+        for ti in range(len(triggers_bytes)):
+            if triggers_bytes[ti] == char_bytes[0]:
                 matched = True
                 break
         if not matched:
@@ -16676,12 +16676,12 @@ struct Desktop(Movable):
         if len(deps) == 0:
             return False
         # First path segment after the project root prefix.
-        var pb = path.as_bytes()
+        var bytes = path.as_bytes()
         var seg_start = len(root_with_slash.as_bytes())
         var seg_end = seg_start
-        while seg_end < len(pb) and pb[seg_end] != 0x2F:
+        while seg_end < len(bytes) and bytes[seg_end] != 0x2F:
             seg_end += 1
-        var seg = String(StringSpan(unsafe_from_utf8=pb[seg_start:seg_end]))
+        var seg = String(StringSpan(unsafe_from_utf8=bytes[seg_start:seg_end]))
         for ref dep in deps:
             if seg == dep:
                 return True
@@ -17194,8 +17194,8 @@ struct Desktop(Movable):
         if index < 0:
             return String("")
         var sel = self.windows.windows[index].editor.selection_text()
-        var sb = sel.as_bytes()
-        for ref byte in sb:
+        var bytes = sel.as_bytes()
+        for ref byte in bytes:
             if byte == 0x0A or byte == 0x0D:
                 return String("")
         return sel
@@ -17737,12 +17737,12 @@ struct Desktop(Movable):
         var out = List[FindSymbolMatch]()
         if len(qualifier.as_bytes()) == 0:
             return out^
-        var qb = qualifier.as_bytes()
+        var bytes = qualifier.as_bytes()
         var cut = 0
-        for offset in range(len(qb)):
-            if qb[offset] == 0x2E:   # '.'
+        for offset in range(len(bytes)):
+            if bytes[offset] == 0x2E:   # '.'
                 cut = offset + 1
-        var cls = String(StringSpan(unsafe_from_utf8=qb[cut:len(qb)]))
+        var cls = String(StringSpan(unsafe_from_utf8=bytes[cut:len(bytes)]))
         if len(cls.as_bytes()) == 0:
             return out^
         var sites = self.symbol_index.definition_sites(cls)
@@ -20903,17 +20903,17 @@ def _find_doc_entry_for_word(
     # Suffix match: ``.<word>``. First hit wins (DevDocs typically
     # lists the most common parent type first — ``str.find`` ahead of
     # ``bytes.find`` for example).
-    var wb = word.as_bytes()
+    var word_bytes = word.as_bytes()
     for entry_index in range(len(entries)):
-        var nb = entries[entry_index].name.as_bytes()
-        if len(nb) <= len(wb):
+        var name_bytes = entries[entry_index].name.as_bytes()
+        if len(name_bytes) <= len(word_bytes):
             continue
         # The byte before ``word`` must be ``.``.
-        if nb[len(nb) - len(wb) - 1] != 0x2E:
+        if name_bytes[len(name_bytes) - len(word_bytes) - 1] != 0x2E:
             continue
         var ok2 = True
-        for offset in range(len(wb)):
-            if nb[len(nb) - len(wb) + offset] != wb[offset]:
+        for offset in range(len(word_bytes)):
+            if name_bytes[len(name_bytes) - len(word_bytes) + offset] != word_bytes[offset]:
                 ok2 = False
                 break
         if ok2:
@@ -20930,8 +20930,8 @@ def _expand_save_placeholders(arg: String, saved_path: String) -> String:
     """
     var token_str = String("$FilePath$")
     var token = token_str.as_bytes()
-    var b = arg.as_bytes()
-    var n = len(b)
+    var bytes = arg.as_bytes()
+    var n = len(bytes)
     var t = len(token)
     if n < t:
         return arg
@@ -20941,19 +20941,19 @@ def _expand_save_placeholders(arg: String, saved_path: String) -> String:
     while offset + t <= n:
         var hit = True
         for byte_offset in range(t):
-            if b[offset + byte_offset] != token[byte_offset]:
+            if bytes[offset + byte_offset] != token[byte_offset]:
                 hit = False
                 break
         if hit:
             if offset > run_start:
-                out = out + String(StringSpan(unsafe_from_utf8=b[run_start:offset]))
+                out = out + String(StringSpan(unsafe_from_utf8=bytes[run_start:offset]))
             out = out + saved_path
             offset += t
             run_start = offset
         else:
             offset += 1
     if run_start < n:
-        out = out + String(StringSpan(unsafe_from_utf8=b[run_start:n]))
+        out = out + String(StringSpan(unsafe_from_utf8=bytes[run_start:n]))
     return out
 
 
@@ -21491,37 +21491,37 @@ def _duplicate_name(name: String) -> String:
     """Default name offered by File ▸ Duplicate…: ``foo.py`` → ``foo copy.py``.
     The extension is split at the last dot; a leading dot (``.bashrc``) is
     part of the stem, not an extension."""
-    var b = name.as_bytes()
+    var bytes = name.as_bytes()
     var dot = -1
-    for offset in range(len(b) - 1, 0, -1):
-        if b[offset] == 0x2E:
+    for offset in range(len(bytes) - 1, 0, -1):
+        if bytes[offset] == 0x2E:
             dot = offset
             break
     if dot < 0:
         return name + String(" copy")
     return byte_slice(name, 0, dot) + String(" copy") \
-        + byte_slice(name, dot, len(b))
+        + byte_slice(name, dot, len(bytes))
 
 
 def _expand_home(path: String, home: String) -> String:
     """``~`` / ``~/x`` → ``$HOME`` / ``$HOME/x``; anything else verbatim."""
-    var b = path.as_bytes()
-    if len(b) == 0 or b[0] != 0x7E or len(home.as_bytes()) == 0:
+    var bytes = path.as_bytes()
+    if len(bytes) == 0 or bytes[0] != 0x7E or len(home.as_bytes()) == 0:
         return path
-    if len(b) == 1:
+    if len(bytes) == 1:
         return home
-    if b[1] != 0x2F:
+    if bytes[1] != 0x2F:
         return path
-    return home + String(StringSpan(unsafe_from_utf8=b[1:]))
+    return home + String(StringSpan(unsafe_from_utf8=bytes[1:]))
 
 
 def _abbreviate_home(path: String, home: String) -> String:
     """Inverse of ``_expand_home`` for display: ``$HOME/x`` → ``~/x``."""
-    var hb = home.as_bytes()
-    if len(hb) == 0 or not starts_with(path, home + String("/")):
+    var bytes = home.as_bytes()
+    if len(bytes) == 0 or not starts_with(path, home + String("/")):
         return path
     return String("~") + String(
-        StringSpan(unsafe_from_utf8=path.as_bytes()[len(hb):])
+        StringSpan(unsafe_from_utf8=path.as_bytes()[len(bytes):])
     )
 
 

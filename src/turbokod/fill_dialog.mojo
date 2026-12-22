@@ -41,12 +41,12 @@ def _parse_signed_int(s: String) -> Optional[Int]:
     Returns the value or an empty Optional on any junk. Used for the
     initial / increment fields so the user can start from a negative
     base or step backwards through a range."""
-    var b = s.as_bytes()
-    var signed = len(b) > 0 and (b[0] == 0x2D or b[0] == 0x2B)
-    var v = parse_uint_range(b, 1 if signed else 0, len(b))
+    var bytes = s.as_bytes()
+    var signed = len(bytes) > 0 and (bytes[0] == 0x2D or bytes[0] == 0x2B)
+    var v = parse_uint_range(bytes, 1 if signed else 0, len(bytes))
     if v < 0:
         return Optional[Int]()
-    return Optional[Int](-v if signed and b[0] == 0x2D else v)
+    return Optional[Int](-v if signed and bytes[0] == 0x2D else v)
 
 
 def _format_int(value: Int, base: Int, min_digits: Int) -> String:

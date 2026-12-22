@@ -656,8 +656,8 @@ struct MergeView(Movable):
             self._edit_insert(chr(Int(key)))
 
     def _clamp_edit_col(mut self):
-        var b = self.states[self.current].edited_lines[self.edit_row].as_bytes()
-        var n = len(b)
+        var bytes = self.states[self.current].edited_lines[self.edit_row].as_bytes()
+        var n = len(bytes)
         if self.edit_col > n:
             self.edit_col = n
         if self.edit_col < 0:
@@ -666,15 +666,15 @@ struct MergeView(Movable):
         # row; on a row with a multi-byte glyph it can land mid-codepoint, so
         # snap back off any continuation byte to the glyph's start.
         while self.edit_col > 0 and self.edit_col < n \
-                and (Int(b[self.edit_col]) & 0xC0) == 0x80:
+                and (Int(bytes[self.edit_col]) & 0xC0) == 0x80:
             self.edit_col -= 1
 
     def _edit_insert(mut self, s: String):
         var conflict_index = self.current
         var line = self.states[conflict_index].edited_lines[self.edit_row]
-        var b = line.as_bytes()
-        var head = String(StringSpan(unsafe_from_utf8=b[0:self.edit_col]))
-        var tail = String(StringSpan(unsafe_from_utf8=b[self.edit_col:len(b)]))
+        var bytes = line.as_bytes()
+        var head = String(StringSpan(unsafe_from_utf8=bytes[0:self.edit_col]))
+        var tail = String(StringSpan(unsafe_from_utf8=bytes[self.edit_col:len(bytes)]))
         self.states[conflict_index].edited_lines[self.edit_row] = head + s + tail
         self.edit_col += len(s.as_bytes())
         self._patch_edit_row()
@@ -699,10 +699,10 @@ struct MergeView(Movable):
         var conflict_index = self.current
         if self.edit_col > 0:
             var line = self.states[conflict_index].edited_lines[self.edit_row]
-            var b = line.as_bytes()
+            var bytes = line.as_bytes()
             var start = prev_codepoint_start(line, self.edit_col)
-            var head = String(StringSpan(unsafe_from_utf8=b[0:start]))
-            var tail = String(StringSpan(unsafe_from_utf8=b[self.edit_col:len(b)]))
+            var head = String(StringSpan(unsafe_from_utf8=bytes[0:start]))
+            var tail = String(StringSpan(unsafe_from_utf8=bytes[self.edit_col:len(bytes)]))
             self.states[conflict_index].edited_lines[self.edit_row] = head + tail
             self.edit_col = start
             self._patch_edit_row()
@@ -720,9 +720,9 @@ struct MergeView(Movable):
     def _edit_split(mut self):
         var conflict_index = self.current
         var line = self.states[conflict_index].edited_lines[self.edit_row]
-        var b = line.as_bytes()
-        var head = String(StringSpan(unsafe_from_utf8=b[0:self.edit_col]))
-        var tail = String(StringSpan(unsafe_from_utf8=b[self.edit_col:len(b)]))
+        var bytes = line.as_bytes()
+        var head = String(StringSpan(unsafe_from_utf8=bytes[0:self.edit_col]))
+        var tail = String(StringSpan(unsafe_from_utf8=bytes[self.edit_col:len(bytes)]))
         self.states[conflict_index].edited_lines[self.edit_row] = head
         self.states[conflict_index].edited_lines.insert(self.edit_row + 1, tail)
         self.edit_row += 1

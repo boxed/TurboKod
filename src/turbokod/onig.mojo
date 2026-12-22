@@ -86,12 +86,12 @@ def unicode_case_fold(s: String) raises -> String:
     directly because ``external_call`` can't call through a struct's
     function pointer. Each call folds one codepoint and advances the
     cursor it's handed."""
-    var b = s.as_bytes()
-    var n = len(b)
+    var bytes = s.as_bytes()
+    var n = len(bytes)
     var enc = _resolve_enc()
     var cursor = List[Int]()
-    cursor.append(Int(b.unsafe_ptr()))
-    var stop = Int(b.unsafe_ptr()) + n
+    cursor.append(Int(bytes.unsafe_ptr()))
+    var stop = Int(bytes.unsafe_ptr()) + n
     var buf = List[UInt8](length=_ONIGENC_MBC_CASE_FOLD_MAXLEN, fill=0)
     var out = List[UInt8](capacity=n)
     while cursor[0] < stop:
@@ -201,9 +201,9 @@ struct OnigRegex(ImplicitlyCopyable, Movable):
     def __init__(out self, pattern: String) raises:
         var enc = _resolve_enc()
         var syn = _resolve_syntax()
-        var pb = pattern.as_bytes()
+        var bytes = pattern.as_bytes()
         var pp = pattern.unsafe_ptr()
-        var pe = pp.unsafe_offset(len(pb))
+        var pe = pp.unsafe_offset(len(bytes))
         # ``onig_new`` writes the freshly compiled regex_t* into the
         # 8-byte slot. We allocate 16 to be safe against a future
         # libonig that grows the out-arg.
@@ -302,11 +302,11 @@ struct OnigRegex(ImplicitlyCopyable, Movable):
         # from a segfault into a visibly wrong-but-alive highlight.
         if self._reg == 0:
             return Optional[OnigMatch]()
-        var hb = haystack.as_bytes()
-        if start < 0 or start > len(hb):
+        var bytes = haystack.as_bytes()
+        if start < 0 or start > len(bytes):
             return Optional[OnigMatch]()
         var hp = haystack.unsafe_ptr()
-        var he = hp.unsafe_offset(len(hb))
+        var he = hp.unsafe_offset(len(bytes))
         var hs = hp.unsafe_offset(start)
         var rc = external_call["onig_search", Int32](
             self._reg, hp, he, hs, he, self._region, options,

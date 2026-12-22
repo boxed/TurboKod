@@ -189,13 +189,13 @@ def split_env_field(text: String) -> List[String]:
     are skipped. The entries themselves are kept verbatim — no quoting
     or ``=`` validation — so a value can contain spaces or ``=``."""
     var out = List[String]()
-    var b = text.as_bytes()
-    var n = len(b)
+    var bytes = text.as_bytes()
+    var n = len(bytes)
     var start = 0
     var offset = 0
     while offset <= n:
-        if offset == n or b[offset] == 0x3B:    # ';'
-            var entry = String(StringSpan(unsafe_from_utf8=b[start:offset]).strip())
+        if offset == n or bytes[offset] == 0x3B:    # ';'
+            var entry = String(StringSpan(unsafe_from_utf8=bytes[start:offset]).strip())
             if len(entry.as_bytes()) > 0:
                 out.append(entry^)
             start = offset + 1
@@ -214,12 +214,12 @@ def split_env_entry(entry: String) -> Tuple[String, String]:
     An entry with no ``=`` yields an empty value. Used where the
     transport wants a key/value object (DAP ``launch.env``) rather than
     the ``KEY=VALUE`` strings the shell spawn path exports directly."""
-    var b = entry.as_bytes()
-    for offset in range(len(b)):
-        if b[offset] == 0x3D:    # '='
+    var bytes = entry.as_bytes()
+    for offset in range(len(bytes)):
+        if bytes[offset] == 0x3D:    # '='
             return (
-                String(StringSpan(unsafe_from_utf8=b[0:offset])),
-                String(StringSpan(unsafe_from_utf8=b[offset + 1:len(b)])),
+                String(StringSpan(unsafe_from_utf8=bytes[0:offset])),
+                String(StringSpan(unsafe_from_utf8=bytes[offset + 1:len(bytes)])),
             )
     return (entry, String(""))
 
@@ -353,8 +353,8 @@ def resolved_cwd(project_root: String, target_cwd: String) -> String:
     ``"cwd": "subdir"`` without spelling out the absolute path."""
     if len(target_cwd.as_bytes()) == 0:
         return project_root
-    var b = target_cwd.as_bytes()
-    if len(b) > 0 and b[0] == 0x2F:
+    var bytes = target_cwd.as_bytes()
+    if len(bytes) > 0 and bytes[0] == 0x2F:
         return target_cwd
     return join_path(project_root, target_cwd)
 
@@ -382,8 +382,8 @@ def resolved_program(
     """
     if len(program.as_bytes()) == 0:
         return program
-    var b = program.as_bytes()
-    if b[0] == 0x2F:
+    var bytes = program.as_bytes()
+    if bytes[0] == 0x2F:
         return program
     if "/" not in program:
         return program
@@ -434,35 +434,35 @@ def detect_project_language(project_root: String) -> String:
 
 def _split_lines(s: String) -> List[String]:
     """Split on ``\\n`` (trailing ``\\r`` trimmed); no trailing empty."""
-    var b = s.as_bytes()
-    var n = len(b)
+    var bytes = s.as_bytes()
+    var n = len(bytes)
     var out = List[String]()
     var start = 0
     for offset in range(n):
-        if Int(b[offset]) == 0x0A:
+        if Int(bytes[offset]) == 0x0A:
             var end = offset
-            if end > start and Int(b[end - 1]) == 0x0D:
+            if end > start and Int(bytes[end - 1]) == 0x0D:
                 end -= 1
-            out.append(String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=b.unsafe_ptr().unsafe_offset(start), length=end - start))))
+            out.append(String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(start), length=end - start))))
             start = offset + 1
     if start < n:
-        out.append(String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=b.unsafe_ptr().unsafe_offset(start), length=n - start))))
+        out.append(String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(start), length=n - start))))
     return out^
 
 
 def _is_section_header(stripped: String) -> Bool:
-    var b = stripped.as_bytes()
-    return len(b) >= 2 and Int(b[0]) == 0x5B \
-        and Int(b[len(b) - 1]) == 0x5D  # [ ... ]
+    var bytes = stripped.as_bytes()
+    return len(bytes) >= 2 and Int(bytes[0]) == 0x5B \
+        and Int(bytes[len(bytes) - 1]) == 0x5D  # [ ... ]
 
 
 def _key_before_sep(line: String) -> Tuple[String, Int]:
     """Find the first ``=`` or ``:`` in ``line``. Returns the stripped key
     before it and the separator's byte index, or ``("", -1)`` if none."""
-    var b = line.as_bytes()
-    for offset in range(len(b)):
-        if Int(b[offset]) == 0x3D or Int(b[offset]) == 0x3A:  # '=' or ':'
-            return (String(StringSpan(unsafe_from_utf8=b[0:offset]).strip()), offset)
+    var bytes = line.as_bytes()
+    for offset in range(len(bytes)):
+        if Int(bytes[offset]) == 0x3D or Int(bytes[offset]) == 0x3A:  # '=' or ':'
+            return (String(StringSpan(unsafe_from_utf8=bytes[0:offset]).strip()), offset)
     return (String(""), -1)
 
 
@@ -504,8 +504,8 @@ def _ini_python_files(text: String, section: String) -> List[String]:
             continue
         var kv = _key_before_sep(line)
         if kv[1] >= 0 and kv[0] == String("python_files"):
-            var b = line.as_bytes()
-            var val = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=b.unsafe_ptr().unsafe_offset(kv[1]).unsafe_offset(1), length=len(b) - kv[1] - 1)))
+            var bytes = line.as_bytes()
+            var val = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(kv[1]).unsafe_offset(1), length=len(bytes) - kv[1] - 1)))
             for t in split_whitespace(val):
                 out.append(t)
             key_indent = indent
@@ -516,18 +516,18 @@ def _ini_python_files(text: String, section: String) -> List[String]:
 def _toml_quoted_tokens(s: String) -> List[String]:
     """Extract the contents of every ``'...'`` / ``"..."`` in ``s`` — the
     glob entries of a TOML ``python_files = ["test_*.py", ...]`` array."""
-    var b = s.as_bytes()
-    var n = len(b)
+    var bytes = s.as_bytes()
+    var n = len(bytes)
     var out = List[String]()
     var offset = 0
     while offset < n:
-        var c = Int(b[offset])
+        var c = Int(bytes[offset])
         if c == 0x22 or c == 0x27:  # opening quote
             var byte_offset = offset + 1
-            while byte_offset < n and Int(b[byte_offset]) != c:
+            while byte_offset < n and Int(bytes[byte_offset]) != c:
                 byte_offset += 1
             if byte_offset < n:
-                out.append(String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=b.unsafe_ptr().unsafe_offset(offset).unsafe_offset(1), length=byte_offset - offset - 1))))
+                out.append(String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(offset).unsafe_offset(1), length=byte_offset - offset - 1))))
                 offset = byte_offset + 1
                 continue
         offset += 1
@@ -538,14 +538,14 @@ def _toml_array_closed(s: String) -> Bool:
     """True if ``s`` contains a ``]`` that isn't inside a quoted string —
     i.e. the TOML array opened on ``python_files =`` closes here. Quote-aware
     so a glob like ``'test_[ab].py'`` doesn't read as a premature close."""
-    var b = s.as_bytes()
-    var n = len(b)
+    var bytes = s.as_bytes()
+    var n = len(bytes)
     var offset = 0
     while offset < n:
-        var c = Int(b[offset])
+        var c = Int(bytes[offset])
         if c == 0x22 or c == 0x27:  # skip over a quoted string
             var byte_offset = offset + 1
-            while byte_offset < n and Int(b[byte_offset]) != c:
+            while byte_offset < n and Int(bytes[byte_offset]) != c:
                 byte_offset += 1
             offset = byte_offset + 1
             continue
@@ -573,8 +573,8 @@ def _toml_python_files(text: String) -> List[String]:
             continue
         var kv = _key_before_sep(lines[li])
         if kv[1] >= 0 and kv[0] == String("python_files"):
-            var b = lines[li].as_bytes()
-            var val = String(StringSpan(unsafe_from_utf8=b[kv[1] + 1:len(b)]).strip())
+            var bytes = lines[li].as_bytes()
+            var val = String(StringSpan(unsafe_from_utf8=bytes[kv[1] + 1:len(bytes)]).strip())
             for t in _toml_quoted_tokens(val):
                 out.append(t)
             # Multi-line array: the opening line had no closing ``]``, so

@@ -418,12 +418,12 @@ struct ColorPickerDialog(Movable):
                 self.edit_buf = String("")
                 return True
             if key == KEY_BACKSPACE:
-                var b = self.edit_buf.as_bytes()
-                if len(b) > 0:
-                    # Temporary: ``b`` borrows ``self.edit_buf``, so the
+                var bytes = self.edit_buf.as_bytes()
+                if len(bytes) > 0:
+                    # Temporary: ``bytes`` borrows ``self.edit_buf``, so the
                     # build-and-assign can't be a single expression.
                     var trimmed = String(
-                        StringSpan(unsafe_from_utf8=b[0 : len(b) - 1])
+                        StringSpan(unsafe_from_utf8=bytes[0 : len(bytes) - 1])
                     )
                     self.edit_buf = trimmed^
                 return True

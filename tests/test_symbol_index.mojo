@@ -54,14 +54,14 @@ def _scratch_project(var files: List[Tuple[String, String]]) raises -> String:
     for ref file in files:
         var rel = file[0]
         var body = file[1]
-        var rb = rel.as_bytes()
+        var bytes = rel.as_bytes()
         var last_slash = -1
-        for offset in range(len(rb)):
-            if rb[offset] == 0x2F:
+        for offset in range(len(bytes)):
+            if bytes[offset] == 0x2F:
                 last_slash = offset
         if last_slash > 0:
             _ensure_dir(root + String("/") + String(
-                StringSpan(unsafe_from_utf8=rb[0:last_slash]),
+                StringSpan(unsafe_from_utf8=bytes[0:last_slash]),
             ))
         _ = write_file(root + String("/") + rel, body)
     return root
@@ -116,28 +116,28 @@ def _reference_search(
     Deliberately shares no code with ``SymbolIndex`` — that is the point
     of a parity test."""
     var out = List[String]()
-    var nb = needle.as_bytes()
+    var needle_bytes = needle.as_bytes()
     for f in range(len(files)):
-        var b = files[f][1].as_bytes()
+        var file_bytes = files[f][1].as_bytes()
         var offset = 0
-        while offset < len(b):
-            if not is_ascii_ident_byte(b[offset]):
+        while offset < len(file_bytes):
+            if not is_ascii_ident_byte(file_bytes[offset]):
                 offset += 1
                 continue
             var start = offset
-            while offset < len(b) and is_ascii_ident_byte(b[offset]):
+            while offset < len(file_bytes) and is_ascii_ident_byte(file_bytes[offset]):
                 offset += 1
             var n = offset - start
             if n < SYMBOL_MIN_LEN or n > SYMBOL_MAX_LEN:
                 continue
-            if 0x30 <= Int(b[start]) and Int(b[start]) <= 0x39:
+            if 0x30 <= Int(file_bytes[start]) and Int(file_bytes[start]) <= 0x39:
                 continue
             # Substring test, scalar and obvious.
             var found = False
-            for at in range(n - len(nb) + 1):
+            for at in range(n - len(needle_bytes) + 1):
                 var same = True
-                for byte_offset in range(len(nb)):
-                    if b[start + at + byte_offset] != nb[byte_offset]:
+                for byte_offset in range(len(needle_bytes)):
+                    if file_bytes[start + at + byte_offset] != needle_bytes[byte_offset]:
                         same = False
                         break
                 if same:
@@ -145,7 +145,7 @@ def _reference_search(
                     break
             if not found:
                 continue
-            var name = String(StringSpan(unsafe_from_utf8=b[start:offset]))
+            var name = String(StringSpan(unsafe_from_utf8=file_bytes[start:offset]))
             var dup = False
             for ref known_name in out:
                 if known_name == name:
@@ -698,13 +698,13 @@ def test_verify_occurrence_ignores_substring_matches() raises:
 def _is_definition(line: String, name: String) -> Bool:
     """``is_definition_site`` for the first occurrence of ``name`` in
     ``line``; the test-side stand-in for the tokenizer's bookkeeping."""
-    var lb = line.as_bytes()
-    var nb = name.as_bytes()
+    var line_bytes = line.as_bytes()
+    var name_bytes = name.as_bytes()
     var at = -1
-    for offset in range(len(lb) - len(nb) + 1):
+    for offset in range(len(line_bytes) - len(name_bytes) + 1):
         var same = True
-        for byte_offset in range(len(nb)):
-            if lb[offset + byte_offset] != nb[byte_offset]:
+        for byte_offset in range(len(name_bytes)):
+            if line_bytes[offset + byte_offset] != name_bytes[byte_offset]:
                 same = False
                 break
         if same:
@@ -712,7 +712,7 @@ def _is_definition(line: String, name: String) -> Bool:
             break
     if at < 0:
         return False
-    return is_definition_site(lb, at, at + len(nb))
+    return is_definition_site(line_bytes, at, at + len(name_bytes))
 
 
 def test_seed_ranking_recognizes_definitions_and_file_kinds() raises:

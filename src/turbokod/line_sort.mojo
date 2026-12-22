@@ -55,14 +55,14 @@ def _collated_order(
     var ptrs = List[Int](capacity=n)
     var lens = List[Int](capacity=n)
     for row_index in range(n):
-        var b = rows[row_index].as_bytes()
-        ptrs.append(Int(b.unsafe_ptr()))
-        lens.append(len(b))
+        var bytes = rows[row_index].as_bytes()
+        ptrs.append(Int(bytes.unsafe_ptr()))
+        lens.append(len(bytes))
     var perm = List[Int](length=n, fill=0)
-    var lb = locale.as_bytes()
+    var bytes = locale.as_bytes()
     var ok = external_call["tk_collate_sort", Int32](
         ptrs.unsafe_ptr(), lens.unsafe_ptr(), n,
-        lb.unsafe_ptr(), len(lb), perm.unsafe_ptr(),
+        bytes.unsafe_ptr(), len(bytes), perm.unsafe_ptr(),
     )
     if ok == 0:
         return Optional[List[Int]]()
@@ -92,12 +92,12 @@ def _fold(s: String) -> String:
 
 def _less(a: String, b: String) -> Bool:
     """Bytewise ``a < b``; a proper prefix sorts first."""
-    var ab = a.as_bytes()
-    var bb = b.as_bytes()
-    for offset in range(min(len(ab), len(bb))):
-        if ab[offset] != bb[offset]:
-            return ab[offset] < bb[offset]
-    return len(ab) < len(bb)
+    var a_bytes = a.as_bytes()
+    var b_bytes = b.as_bytes()
+    for offset in range(min(len(a_bytes), len(b_bytes))):
+        if a_bytes[offset] != b_bytes[offset]:
+            return a_bytes[offset] < b_bytes[offset]
+    return len(a_bytes) < len(b_bytes)
 
 
 def _permuted(rows: List[String], perm: List[Int]) -> List[String]:

@@ -6079,15 +6079,15 @@ def _first_nonempty_line(s: String) -> String:
     byte. Lets the FAILED state row in the LSP info window show a punchy
     one-liner from a multi-line stderr blob (the full thing is rendered
     in a dedicated block below)."""
-    var b = s.as_bytes()
+    var s_bytes = s.as_bytes()
     var start = 0
-    for offset in range(len(b)):
-        if b[offset] == 0x0A:
-            var seg = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=b.unsafe_ptr().unsafe_offset(start), length=offset - start)))
+    for offset in range(len(s_bytes)):
+        if s_bytes[offset] == 0x0A:
+            var seg = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=s_bytes.unsafe_ptr().unsafe_offset(start), length=offset - start)))
             var trimmed = strip_trailing_newlines(seg)
-            var tb = trimmed.as_bytes()
+            var trimmed_bytes = trimmed.as_bytes()
             var has_text = False
-            for ref byte in tb:
+            for ref byte in trimmed_bytes:
                 if byte != 0x20 and byte != 0x09 \
                         and byte != 0x0D and byte != 0x0A:
                     has_text = True
@@ -6095,8 +6095,8 @@ def _first_nonempty_line(s: String) -> String:
             if has_text:
                 return trimmed^
             start = offset + 1
-    if start < len(b):
-        return strip_trailing_newlines(String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=b.unsafe_ptr().unsafe_offset(start), length=len(b) - start))))
+    if start < len(s_bytes):
+        return strip_trailing_newlines(String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=s_bytes.unsafe_ptr().unsafe_offset(start), length=len(s_bytes) - start))))
     return String("")
 
 
@@ -6464,22 +6464,22 @@ def _color_unit_to_255(v: JsonValue) -> Int:
         return n
     if not v.is_float():
         return 0
-    var b = v.as_str().as_bytes()
+    var bytes = v.as_str().as_bytes()
     var offset = 0
-    if len(b) > 0 and (b[0] == 0x2D):  # leading '-': clamp to 0
+    if len(bytes) > 0 and (bytes[0] == 0x2D):  # leading '-': clamp to 0
         return 0
-    if len(b) > 0 and b[0] == 0x2B:
+    if len(bytes) > 0 and bytes[0] == 0x2B:
         offset = 1
     var intpart = 0
-    while offset < len(b) and Int(b[offset]) >= 0x30 and Int(b[offset]) <= 0x39:
-        intpart = intpart * 10 + (Int(b[offset]) - 0x30)
+    while offset < len(bytes) and Int(bytes[offset]) >= 0x30 and Int(bytes[offset]) <= 0x39:
+        intpart = intpart * 10 + (Int(bytes[offset]) - 0x30)
         offset += 1
     var frac = Float64(0.0)
     var scale = Float64(0.1)
-    if offset < len(b) and b[offset] == 0x2E:  # '.'
+    if offset < len(bytes) and bytes[offset] == 0x2E:  # '.'
         offset += 1
-        while offset < len(b) and Int(b[offset]) >= 0x30 and Int(b[offset]) <= 0x39:
-            frac += Float64(Int(b[offset]) - 0x30) * scale
+        while offset < len(bytes) and Int(bytes[offset]) >= 0x30 and Int(bytes[offset]) <= 0x39:
+            frac += Float64(Int(bytes[offset]) - 0x30) * scale
             scale *= 0.1
             offset += 1
     var val = Float64(intpart) + frac

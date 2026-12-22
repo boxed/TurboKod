@@ -748,13 +748,13 @@ def test_textmate_brackets_paint_as_operators() raises:
     var op_attr = highlight_operator_attr()
     var str_attr = highlight_string_attr()
     var line0 = lines[0]
-    var b0 = line0.as_bytes()
+    var line0_bytes = line0.as_bytes()
     # Every bracket on row 0 outside any string scope: ``(``, ``)``,
     # ``[`` (after ``+``), ``]``, ``[`` (the index), ``]`` (the index).
     # Last-writer wins (mirrors how the editor paints overlapping
     # highlights) so we walk all matches and keep the latest.
-    for offset in range(len(b0)):
-        var c = Int(b0[offset])
+    for offset in range(len(line0_bytes)):
+        var c = Int(line0_bytes[offset])
         if c != 0x28 and c != 0x29 and c != 0x5B and c != 0x5D \
                 and c != 0x7B and c != 0x7D:
             continue
@@ -772,9 +772,9 @@ def test_textmate_brackets_paint_as_operators() raises:
     # string scope and should keep the string color (we don't
     # overpaint inside strings).
     var line1 = lines[1]
-    var b1 = line1.as_bytes()
-    for offset in range(len(b1)):
-        var c = Int(b1[offset])
+    var line1_bytes = line1.as_bytes()
+    for offset in range(len(line1_bytes)):
+        var c = Int(line1_bytes[offset])
         if c != 0x28 and c != 0x29:
             continue
         var got = Attr(0, 0)
@@ -1868,14 +1868,14 @@ def test_html_to_text_basics() raises:
         + String("<p>Second &amp; line.</p>"),
     ))
     # ``<b>`` rendered as markdown bold around its content.
-    var b = rendered.as_bytes()
+    var rendered_bytes = rendered.as_bytes()
     var marker = String("Hello, **world**!")
-    var mb = marker.as_bytes()
+    var marker_bytes = marker.as_bytes()
     var found = False
-    for offset in range(len(b) - len(mb) + 1):
+    for offset in range(len(rendered_bytes) - len(marker_bytes) + 1):
         var ok = True
-        for byte_offset in range(len(mb)):
-            if b[offset + byte_offset] != mb[byte_offset]:
+        for byte_offset in range(len(marker_bytes)):
+            if rendered_bytes[offset + byte_offset] != marker_bytes[byte_offset]:
                 ok = False
                 break
         if ok:
@@ -1884,12 +1884,12 @@ def test_html_to_text_basics() raises:
     assert_true(found)
     # Entity decoded.
     var amp_marker = String("Second & line.")
-    var ab = amp_marker.as_bytes()
+    var amp_marker_bytes = amp_marker.as_bytes()
     var amp_found = False
-    for offset in range(len(b) - len(ab) + 1):
+    for offset in range(len(rendered_bytes) - len(amp_marker_bytes) + 1):
         var ok = True
-        for byte_offset in range(len(ab)):
-            if b[offset + byte_offset] != ab[byte_offset]:
+        for byte_offset in range(len(amp_marker_bytes)):
+            if rendered_bytes[offset + byte_offset] != amp_marker_bytes[byte_offset]:
                 ok = False
                 break
         if ok:
@@ -1901,10 +1901,10 @@ def test_html_to_text_basics() raises:
     var blank_marker = String("**!\n\nSecond")
     var blb = blank_marker.as_bytes()
     var blank_found = False
-    for offset in range(len(b) - len(blb) + 1):
+    for offset in range(len(rendered_bytes) - len(blb) + 1):
         var ok = True
         for byte_offset in range(len(blb)):
-            if b[offset + byte_offset] != blb[byte_offset]:
+            if rendered_bytes[offset + byte_offset] != blb[byte_offset]:
                 ok = False
                 break
         if ok:
@@ -1912,7 +1912,7 @@ def test_html_to_text_basics() raises:
             break
     assert_true(blank_found)
     # No leftover '<' or '>' from tags.
-    for ref byte in b:
+    for ref byte in rendered_bytes:
         assert_true(byte != 0x3C and byte != 0x3E)
 
 
@@ -1921,14 +1921,14 @@ def test_html_to_text_headings_become_hashes() raises:
     var rendered = html_to_text(String(
         "<h1>Title</h1><h2>Sub</h2><p>Body.</p>"
     ))
-    var b = rendered.as_bytes()
+    var rendered_bytes = rendered.as_bytes()
     var want = String("# Title\n\n## Sub\n\nBody.")
-    var wb = want.as_bytes()
+    var want_bytes = want.as_bytes()
     var found = False
-    for offset in range(len(b) - len(wb) + 1):
+    for offset in range(len(rendered_bytes) - len(want_bytes) + 1):
         var ok = True
-        for byte_offset in range(len(wb)):
-            if b[offset + byte_offset] != wb[byte_offset]:
+        for byte_offset in range(len(want_bytes)):
+            if rendered_bytes[offset + byte_offset] != want_bytes[byte_offset]:
                 ok = False
                 break
         if ok:
@@ -1946,15 +1946,15 @@ def test_html_to_text_lists_and_inline() raises:
         + String("<ul><li>one</li><li>two</li></ul>")
         + String("<ol><li>first</li><li>second</li></ol>"),
     ))
-    var b = rendered.as_bytes()
+    var bytes = rendered.as_bytes()
     # Inline link.
     var link_m = String("[this](x.html)")
     var lmb = link_m.as_bytes()
     var link_found = False
-    for offset in range(len(b) - len(lmb) + 1):
+    for offset in range(len(bytes) - len(lmb) + 1):
         var ok = True
         for byte_offset in range(len(lmb)):
-            if b[offset + byte_offset] != lmb[byte_offset]:
+            if bytes[offset + byte_offset] != lmb[byte_offset]:
                 ok = False
                 break
         if ok:
@@ -1965,10 +1965,10 @@ def test_html_to_text_lists_and_inline() raises:
     var code_m = String("`foo`")
     var cmb = code_m.as_bytes()
     var code_found = False
-    for offset in range(len(b) - len(cmb) + 1):
+    for offset in range(len(bytes) - len(cmb) + 1):
         var ok = True
         for byte_offset in range(len(cmb)):
-            if b[offset + byte_offset] != cmb[byte_offset]:
+            if bytes[offset + byte_offset] != cmb[byte_offset]:
                 ok = False
                 break
         if ok:
@@ -1979,10 +1979,10 @@ def test_html_to_text_lists_and_inline() raises:
     var ul_m = String("- one\n- two")
     var umb = ul_m.as_bytes()
     var ul_found = False
-    for offset in range(len(b) - len(umb) + 1):
+    for offset in range(len(bytes) - len(umb) + 1):
         var ok = True
         for byte_offset in range(len(umb)):
-            if b[offset + byte_offset] != umb[byte_offset]:
+            if bytes[offset + byte_offset] != umb[byte_offset]:
                 ok = False
                 break
         if ok:
@@ -1993,10 +1993,10 @@ def test_html_to_text_lists_and_inline() raises:
     var ol_m = String("1. first\n2. second")
     var omb = ol_m.as_bytes()
     var ol_found = False
-    for offset in range(len(b) - len(omb) + 1):
+    for offset in range(len(bytes) - len(omb) + 1):
         var ok = True
         for byte_offset in range(len(omb)):
-            if b[offset + byte_offset] != omb[byte_offset]:
+            if bytes[offset + byte_offset] != omb[byte_offset]:
                 ok = False
                 break
         if ok:
@@ -2011,14 +2011,14 @@ def test_html_to_text_pre_uses_fence() raises:
     var rendered = html_to_text(String(
         "<p>before</p><pre>fn foo():\n    return 42</pre><p>after</p>"
     ))
-    var b = rendered.as_bytes()
+    var rendered_bytes = rendered.as_bytes()
     var want = String("```\nfn foo():\n    return 42\n```")
-    var wb = want.as_bytes()
+    var want_bytes = want.as_bytes()
     var found = False
-    for offset in range(len(b) - len(wb) + 1):
+    for offset in range(len(rendered_bytes) - len(want_bytes) + 1):
         var ok = True
-        for byte_offset in range(len(wb)):
-            if b[offset + byte_offset] != wb[byte_offset]:
+        for byte_offset in range(len(want_bytes)):
+            if rendered_bytes[offset + byte_offset] != want_bytes[byte_offset]:
                 ok = False
                 break
         if ok:
@@ -2041,13 +2041,13 @@ def test_html_to_text_preserves_pre() raises:
     var rendered = html_to_text(html)
     # The tab and leading two spaces survived.
     var marker = String("  fn foo():\n\treturn 42")
-    var b = rendered.as_bytes()
-    var mb = marker.as_bytes()
+    var rendered_bytes = rendered.as_bytes()
+    var marker_bytes = marker.as_bytes()
     var found = False
-    for offset in range(len(b) - len(mb) + 1):
+    for offset in range(len(rendered_bytes) - len(marker_bytes) + 1):
         var ok = True
-        for byte_offset in range(len(mb)):
-            if b[offset + byte_offset] != mb[byte_offset]:
+        for byte_offset in range(len(marker_bytes)):
+            if rendered_bytes[offset + byte_offset] != marker_bytes[byte_offset]:
                 ok = False
                 break
         if ok:
@@ -2064,14 +2064,14 @@ def test_html_to_text_strips_script_and_style() raises:
     var rendered = html_to_text(String(
         "<p>Hi</p><script>alert('boom');</script><p>bye</p>",
     ))
-    var b = rendered.as_bytes()
+    var rendered_bytes = rendered.as_bytes()
     var bad = String("alert")
-    var bb = bad.as_bytes()
+    var bad_bytes = bad.as_bytes()
     var leaked = False
-    for offset in range(len(b) - len(bb) + 1):
+    for offset in range(len(rendered_bytes) - len(bad_bytes) + 1):
         var ok = True
-        for byte_offset in range(len(bb)):
-            if b[offset + byte_offset] != bb[byte_offset]:
+        for byte_offset in range(len(bad_bytes)):
+            if rendered_bytes[offset + byte_offset] != bad_bytes[byte_offset]:
                 ok = False
                 break
         if ok:
@@ -2106,13 +2106,13 @@ def test_html_to_text_table_renders_as_gfm_table() raises:
         + String("| `min(a)` | min docs.                      |\n")
         + String("\nAfter."),
     )
-    var b = rendered.as_bytes()
-    var wb = want.as_bytes()
+    var rendered_bytes = rendered.as_bytes()
+    var want_bytes = want.as_bytes()
     var found = False
-    for offset in range(len(b) - len(wb) + 1):
+    for offset in range(len(rendered_bytes) - len(want_bytes) + 1):
         var ok = True
-        for byte_offset in range(len(wb)):
-            if b[offset + byte_offset] != wb[byte_offset]:
+        for byte_offset in range(len(want_bytes)):
+            if rendered_bytes[offset + byte_offset] != want_bytes[byte_offset]:
                 ok = False
                 break
         if ok:
@@ -2137,14 +2137,14 @@ def test_html_to_text_table_escapes_pipes_in_cells() raises:
     var rendered = html_to_text(String(
         "<table><tr><th>Op</th></tr><tr><td>a|b</td></tr></table>",
     ))
-    var b = rendered.as_bytes()
+    var rendered_bytes = rendered.as_bytes()
     var want = String("| a\\|b |")
-    var wb = want.as_bytes()
+    var want_bytes = want.as_bytes()
     var found = False
-    for offset in range(len(b) - len(wb) + 1):
+    for offset in range(len(rendered_bytes) - len(want_bytes) + 1):
         var ok = True
-        for byte_offset in range(len(wb)):
-            if b[offset + byte_offset] != wb[byte_offset]:
+        for byte_offset in range(len(want_bytes)):
+            if rendered_bytes[offset + byte_offset] != want_bytes[byte_offset]:
                 ok = False
                 break
         if ok:

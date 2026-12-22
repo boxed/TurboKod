@@ -141,8 +141,8 @@ def _find_prefix_in(options: List[String], prefix: String) -> Int:
     so a stray printable key doesn't snap to the leading sentinel
     rows that some lists prepend (e.g. dropdown's ``""`` "any"
     option)."""
-    var pb = prefix.as_bytes()
-    if len(pb) == 0:
+    var bytes = prefix.as_bytes()
+    if len(bytes) == 0:
         return -1
     for option_index in range(len(options)):
         if len(options[option_index].as_bytes()) == 0:

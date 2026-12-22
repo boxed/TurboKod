@@ -34,8 +34,8 @@ from .string_utils import byte_slice, parse_int_all, starts_with
 
 
 def _ends_with_byte(s: String, b: UInt8) -> Bool:
-    var sb = s.as_bytes()
-    return len(sb) > 0 and sb[len(sb) - 1] == b
+    var bytes = s.as_bytes()
+    return len(bytes) > 0 and bytes[len(bytes) - 1] == b
 
 
 def _parse_bool(s: String) -> Int:
@@ -248,16 +248,16 @@ def parse_editorconfig(dir: String, contents: String) -> EditorConfigFile:
             line_end -= 1
         var raw = byte_slice(contents, line_start, line_end)
         var line = String(raw.strip())
-        var lb = line.as_bytes()
+        var line_bytes = line.as_bytes()
         line_start = byte_offset + 1   # advance past the \n
-        if len(lb) == 0:
+        if len(line_bytes) == 0:
             continue
-        if lb[0] == 0x23 or lb[0] == 0x3B:    # '#' or ';'
+        if line_bytes[0] == 0x23 or line_bytes[0] == 0x3B:    # '#' or ';'
             continue
-        if lb[0] == 0x5B:    # '['
+        if line_bytes[0] == 0x5B:    # '['
             # Find closing ']'.
-            var offset = len(lb) - 1
-            while offset > 0 and lb[offset] != 0x5D:
+            var offset = len(line_bytes) - 1
+            while offset > 0 and line_bytes[offset] != 0x5D:
                 offset -= 1
             if offset <= 0:
                 continue
@@ -274,14 +274,14 @@ def parse_editorconfig(dir: String, contents: String) -> EditorConfigFile:
             continue
         # key = value
         var eq = -1
-        for offset in range(len(lb)):
-            if lb[offset] == 0x3D:
+        for offset in range(len(line_bytes)):
+            if line_bytes[offset] == 0x3D:
                 eq = offset
                 break
         if eq < 0:
             continue
         var key = String(byte_slice(line, 0, eq).strip())
-        var value = String(byte_slice(line, eq + 1, len(lb)).strip())
+        var value = String(byte_slice(line, eq + 1, len(line_bytes)).strip())
         if not has_section:
             # Global block — only ``root`` is meaningful.
             if fold_ascii(key) == String("root") \
@@ -465,14 +465,14 @@ def _gm_compute(
 
 def _glob_match_one(pat: String, path: String) -> Bool:
     """Match a single (alternation-expanded) glob against ``path``."""
-    var pb = pat.as_bytes()
-    var tb = path.as_bytes()
+    var pattern_bytes = pat.as_bytes()
+    var path_bytes = path.as_bytes()
     # Tri-state memo over (pi, ti): the matcher revisits the same state
     # combinatorially on multi-star patterns without it.
     var memo = List[Int]()
-    for _ in range((len(pb) + 1) * (len(tb) + 1)):
+    for _ in range((len(pattern_bytes) + 1) * (len(path_bytes) + 1)):
         memo.append(0)
-    return _gm(pb, 0, tb, 0, memo)
+    return _gm(pattern_bytes, 0, path_bytes, 0, memo)
 
 
 def _pattern_has_internal_slash(pat: String) -> Bool:

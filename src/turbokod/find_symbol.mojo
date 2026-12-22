@@ -650,8 +650,8 @@ def _query_has_upper(q: String) -> Bool:
     smart-case promotion in ``_rank``: a capitalized query treats
     case-different hits as a second-tier bucket so 'Project'
     doesn't surface 'project' at the top of the list."""
-    var b = q.as_bytes()
-    for ref byte in b:
+    var bytes = q.as_bytes()
+    for ref byte in bytes:
         var c = Int(byte)
         if 0x41 <= c and c <= 0x5A:
             return True
@@ -724,18 +724,18 @@ def _extract_identifier(line: String, col_1based: Int) -> String:
     land on an identifier byte (e.g. line was truncated past the
     column, or the match started on something unusual).
     """
-    var b = line.as_bytes()
-    if col_1based <= 0 or col_1based > len(b):
+    var bytes = line.as_bytes()
+    if col_1based <= 0 or col_1based > len(bytes):
         return String("")
     var start = col_1based - 1
-    if not is_ascii_ident_byte(b[start]):
+    if not is_ascii_ident_byte(bytes[start]):
         return String("")
-    while start > 0 and is_ascii_ident_byte(b[start - 1]):
+    while start > 0 and is_ascii_ident_byte(bytes[start - 1]):
         start -= 1
     var end = col_1based - 1
-    while end < len(b) and is_ascii_ident_byte(b[end]):
+    while end < len(bytes) and is_ascii_ident_byte(bytes[end]):
         end += 1
-    return String(StringSpan(unsafe_from_utf8=b[start:end]))
+    return String(StringSpan(unsafe_from_utf8=bytes[start:end]))
 
 
 def _is_query_byte(b: UInt8) -> Bool:
@@ -762,9 +762,9 @@ def sanitize_symbol_query(query: String) -> String:
     qualifier separator; it never reaches rg. We're looking for symbol
     names; dropping everything else is the right semantics here.
     """
-    var b = query.as_bytes()
+    var bytes = query.as_bytes()
     var out = List[UInt8]()
-    for ref byte in b:
+    for ref byte in bytes:
         if _is_query_byte(byte):
             out.append(byte)
     if len(out) == 0:
@@ -776,12 +776,12 @@ def _query_member(q: String) -> String:
     """The segment after the last ``.`` — the symbol name rg searches
     for and the LSP resolves. ``User.has_permission`` →
     ``has_permission``; a query with no dot is its own member."""
-    var b = q.as_bytes()
+    var bytes = q.as_bytes()
     var start = 0
-    for offset in range(len(b)):
-        if Int(b[offset]) == 0x2E:   # '.'
+    for offset in range(len(bytes)):
+        if Int(bytes[offset]) == 0x2E:   # '.'
             start = offset + 1
-    return String(StringSpan(unsafe_from_utf8=b[start:len(b)]))
+    return String(StringSpan(unsafe_from_utf8=bytes[start:len(bytes)]))
 
 
 def _last_segment(q: String) -> String:
@@ -794,14 +794,14 @@ def _query_qualifier(q: String) -> String:
     the container hint used to disambiguate which class/module owns
     the member. ``User.has_permission`` → ``User``; empty when the
     query has no dot."""
-    var b = q.as_bytes()
+    var bytes = q.as_bytes()
     var last = -1
-    for offset in range(len(b)):
-        if Int(b[offset]) == 0x2E:   # '.'
+    for offset in range(len(bytes)):
+        if Int(bytes[offset]) == 0x2E:   # '.'
             last = offset
     if last < 0:
         return String("")
-    return String(StringSpan(unsafe_from_utf8=b[0:last]))
+    return String(StringSpan(unsafe_from_utf8=bytes[0:last]))
 
 
 def container_matches_qualifier(container: String, qualifier: String) -> Bool:
@@ -834,34 +834,34 @@ def enclosing_container(text: String, line: Int) -> String:
     body is indented, which is the usual layout. Comment lines are
     skipped so a column-0 comment inside a class body doesn't read as
     the end of the class."""
-    var b = text.as_bytes()
-    var n = len(b)
+    var bytes = text.as_bytes()
+    var n = len(bytes)
     # Byte offset of each line start up to and including ``line``.
     var starts = List[Int]()
     starts.append(0)
     var offset = 0
     while offset < n and len(starts) <= line:
-        if b[offset] == 0x0A:
+        if bytes[offset] == 0x0A:
             starts.append(offset + 1)
         offset += 1
     if line < 0 or line >= len(starts):
         return String("")
-    var indent = _line_indent(b, starts[line])
+    var indent = _line_indent(bytes, starts[line])
     var out = String("")
     var r = line - 1
     while r >= 0 and indent > 0:
         var s = starts[r]
-        var ind = _line_indent(b, s)
+        var ind = _line_indent(bytes, s)
         r -= 1
         var p = s + ind
-        if p >= n or b[p] == 0x0A or b[p] == 0x0D:
+        if p >= n or bytes[p] == 0x0A or bytes[p] == 0x0D:
             continue   # blank line
-        if b[p] == 0x23 or (p + 1 < n and b[p] == 0x2F and b[p + 1] == 0x2F):
+        if bytes[p] == 0x23 or (p + 1 < n and bytes[p] == 0x2F and bytes[p + 1] == 0x2F):
             continue   # '#' / '//' comment
         if ind >= indent:
             continue
         indent = ind
-        var name = _container_opener_name(b, p)
+        var name = _container_opener_name(bytes, p)
         if len(name.as_bytes()) > 0:
             out = name + String(".") + out if len(out.as_bytes()) > 0 \
                 else name
@@ -936,17 +936,17 @@ def _is_container_modifier(w: String) -> Bool:
 def opens_container(text: String, line: Int, container: String) -> Bool:
     """Does 0-based ``line`` of ``text`` open the class-like scope
     ``container``?"""
-    var b = text.as_bytes()
-    var n = len(b)
+    var bytes = text.as_bytes()
+    var n = len(bytes)
     var p = 0
     var ln = 0
     while ln < line and p < n:
-        if b[p] == 0x0A:
+        if bytes[p] == 0x0A:
             ln += 1
         p += 1
     if ln != line or line < 0:
         return False
-    return _container_opener_name(b, p + _line_indent(b, p)) == container
+    return _container_opener_name(bytes, p + _line_indent(bytes, p)) == container
 
 
 def container_members_matching(
@@ -968,34 +968,34 @@ def container_members_matching(
     body's own indent. Empty when ``line`` does not open ``container``.
     """
     var out = List[Tuple[String, Int, Int]]()
-    var b = text.as_bytes()
-    var n = len(b)
+    var bytes = text.as_bytes()
+    var n = len(bytes)
     var p = 0
     var ln = 0
     while ln < line and p < n:
-        if b[p] == 0x0A:
+        if bytes[p] == 0x0A:
             ln += 1
         p += 1
     if ln != line or line < 0:
         return out^
-    var opener_indent = _line_indent(b, p)
-    if _container_opener_name(b, p + opener_indent) != container:
+    var opener_indent = _line_indent(bytes, p)
+    if _container_opener_name(bytes, p + opener_indent) != container:
         return out^
-    while p < n and b[p] != 0x0A:
+    while p < n and bytes[p] != 0x0A:
         p += 1
     p += 1
     ln += 1
     var member_indent = -1
     while p < n:
         var e = p
-        while e < n and b[e] != 0x0A:
+        while e < n and bytes[e] != 0x0A:
             e += 1
-        var ind = _line_indent(b, p)
+        var ind = _line_indent(bytes, p)
         var q = p + ind
-        var skip = q >= e or b[q] == 0x0D or b[q] == 0x23 \
-            or (q + 1 < e and b[q] == 0x2F and b[q + 1] == 0x2F)
+        var skip = q >= e or bytes[q] == 0x0D or bytes[q] == 0x23 \
+            or (q + 1 < e and bytes[q] == 0x2F and bytes[q + 1] == 0x2F)
         if not skip:
-            if member_indent < 0 and ind == opener_indent and b[q] == 0x7B:
+            if member_indent < 0 and ind == opener_indent and bytes[q] == 0x7B:
                 pass    # ``{`` on its own line under the opener
             elif ind <= opener_indent:
                 break
@@ -1003,10 +1003,10 @@ def container_members_matching(
                 if member_indent < 0:
                     member_indent = ind
                 if ind == member_indent:
-                    var span = _member_name_span(b, q, e)
+                    var span = _member_name_span(bytes, q, e)
                     if span[1] > span[0]:
                         var name = String(
-                            StringSpan(unsafe_from_utf8=b[span[0]:span[1]]),
+                            StringSpan(unsafe_from_utf8=bytes[span[0]:span[1]]),
                         )
                         if contains_ci(name, member_query):
                             out.append((name, ln + 1, span[0] - p + 1))

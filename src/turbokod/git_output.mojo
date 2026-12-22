@@ -268,11 +268,11 @@ def complete_lines(output: String) -> String:
     half-read, and half a line can fail to match a pattern it would have
     matched a moment later. Trailing-newline-only input comes back
     unchanged."""
-    var b = output.as_bytes()
-    var offset = len(b)
+    var bytes = output.as_bytes()
+    var offset = len(bytes)
     while offset > 0:
-        if b[offset - 1] == 0x0A:
-            return String(StringSpan(unsafe_from_utf8=b[0:offset]))
+        if bytes[offset - 1] == 0x0A:
+            return String(StringSpan(unsafe_from_utf8=bytes[0:offset]))
         offset -= 1
     return String("")
 
@@ -319,15 +319,15 @@ struct GitOutputMatcher(Movable):
         there is nothing to read)."""
         if len(self.regexes) == 0:
             return len(String(output.strip()).as_bytes()) == 0
-        var b = output.as_bytes()
+        var bytes = output.as_bytes()
         var start = 0
         var offset = 0
-        while offset <= len(b):
-            var at_end = offset == len(b)
-            if at_end or b[offset] == 0x0A:
+        while offset <= len(bytes):
+            var at_end = offset == len(bytes)
+            if at_end or bytes[offset] == 0x0A:
                 if offset > start:
                     var line = String(StringSpan(
-                        unsafe_from_utf8=b[start:offset],
+                        unsafe_from_utf8=bytes[start:offset],
                     ))
                     if not self._line_is_routine(line):
                         return False

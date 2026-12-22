@@ -146,21 +146,21 @@ def summarize_file_diff(diff_text: String) -> FileDiffSummary:
     """One byte-level pass over a file's diff chunk. The counts are git's,
     which is what lets a changeset be listed without fetching every file's
     text."""
-    var b = diff_text.as_bytes()
-    var n = len(b)
+    var bytes = diff_text.as_bytes()
+    var n = len(bytes)
     var s = FileDiffSummary(0, 0, 0, False, False, False, False)
     var in_hunks = False
     var ls = 0
     while ls < n:
         var le = ls
-        while le < n and b[le] != 0x0A:
+        while le < n and bytes[le] != 0x0A:
             le += 1
         s.lines += 1
-        var line = StringSpan(unsafe_from_utf8=b[ls:le])
+        var line = StringSpan(unsafe_from_utf8=bytes[ls:le])
         if in_hunks:
-            if le > ls and b[ls] == 0x2B:
+            if le > ls and bytes[ls] == 0x2B:
                 s.added += 1
-            elif le > ls and b[ls] == 0x2D:
+            elif le > ls and bytes[ls] == 0x2D:
                 s.removed += 1
         elif line.startswith("@@"):
             in_hunks = True
@@ -212,30 +212,30 @@ def _diff_header_path(line: String) -> String:
         path = _unquote_c(String(StringSpan(unsafe_from_utf8=bytes[ofs + 1:end - 1])))
     else:
         path = String(StringSpan(unsafe_from_utf8=bytes[ofs:end]))
-    var pb = path.as_bytes()
-    if len(pb) >= 2 and (pb[0] == 0x62 or pb[0] == 0x61) and pb[1] == 0x2F:
-        return String(StringSpan(unsafe_from_utf8=pb[2:len(pb)]))
+    var path_bytes = path.as_bytes()
+    if len(path_bytes) >= 2 and (path_bytes[0] == 0x62 or path_bytes[0] == 0x61) and path_bytes[1] == 0x2F:
+        return String(StringSpan(unsafe_from_utf8=path_bytes[2:len(path_bytes)]))
     return path^
 
 
 def _unquote_c(quoted: String) -> String:
     """The bytes of a C-quoted path (git's quoting, without the quotes)."""
-    var s = quoted.as_bytes()
+    var bytes = quoted.as_bytes()
     var out = List[UInt8]()
     var offset = 0
-    var n = len(s)
+    var n = len(bytes)
     while offset < n:
-        var c = Int(s[offset])
+        var c = Int(bytes[offset])
         if c != 0x5C or offset + 1 >= n:
             out.append(UInt8(c))
             offset += 1
             continue
-        var e = Int(s[offset + 1])
+        var e = Int(bytes[offset + 1])
         if 0x30 <= e and e <= 0x37:  # \ooo, a byte in octal
             var v = 0
             var byte_offset = offset + 1
-            while byte_offset < n and byte_offset < offset + 4 and 0x30 <= Int(s[byte_offset]) and Int(s[byte_offset]) <= 0x37:
-                v = v * 8 + Int(s[byte_offset]) - 0x30
+            while byte_offset < n and byte_offset < offset + 4 and 0x30 <= Int(bytes[byte_offset]) and Int(bytes[byte_offset]) <= 0x37:
+                v = v * 8 + Int(bytes[byte_offset]) - 0x30
                 byte_offset += 1
             out.append(UInt8(v & 0xFF))
             offset = byte_offset
@@ -263,12 +263,12 @@ def _unquote_c(quoted: String) -> String:
 def _line_starts_with(text: String, s: Int, e: Int, prefix: String) -> Bool:
     """Whether ``text[s:e]`` starts with ``prefix`` — on the bytes, so a
     per-line prefix test builds no ``String``."""
-    var b = text.as_bytes()
-    var p = prefix.as_bytes()
-    if e - s < len(p):
+    var text_bytes = text.as_bytes()
+    var prefix_bytes = prefix.as_bytes()
+    if e - s < len(prefix_bytes):
         return False
-    for offset in range(len(p)):
-        if b[s + offset] != p[offset]:
+    for offset in range(len(prefix_bytes)):
+        if text_bytes[s + offset] != prefix_bytes[offset]:
             return False
     return True
 
@@ -290,13 +290,13 @@ def parse_unified_diff_files(diff: String) -> List[ChangedFile]:
     back to the ``--- a/<path>`` source.
     """
     var out = List[ChangedFile]()
-    var b = diff.as_bytes()
+    var diff_bytes = diff.as_bytes()
     var line_starts = List[Int]()
     line_starts.append(0)
-    for offset in range(len(b)):
-        if b[offset] == 0x0A and offset + 1 < len(b):
+    for offset in range(len(diff_bytes)):
+        if diff_bytes[offset] == 0x0A and offset + 1 < len(diff_bytes):
             line_starts.append(offset + 1)
-    line_starts.append(len(b))
+    line_starts.append(len(diff_bytes))
 
     # Walk ``diff --git`` headers. Each header opens a chunk that
     # extends until the next header (or end of input).
@@ -304,30 +304,30 @@ def parse_unified_diff_files(diff: String) -> List[ChangedFile]:
     var line_start_index = 0
     while line_start_index < len(line_starts) - 1:
         var s = line_starts[line_start_index]
-        var e = line_starts[line_start_index + 1] if line_start_index + 1 < len(line_starts) else len(b)
+        var e = line_starts[line_start_index + 1] if line_start_index + 1 < len(line_starts) else len(diff_bytes)
         if _line_starts_with(diff, s, e, String("diff --git ")):
             chunk_starts.append(s)
         line_start_index += 1
-    chunk_starts.append(len(b))    # sentinel
+    chunk_starts.append(len(diff_bytes))    # sentinel
 
     for chunk_start_index in range(len(chunk_starts) - 1):
         var cs = chunk_starts[chunk_start_index]
         var ce = chunk_starts[chunk_start_index + 1]
         if ce <= cs:
             continue
-        var chunk = String(StringSpan(unsafe_from_utf8=b[cs:ce]))
+        var chunk = String(StringSpan(unsafe_from_utf8=diff_bytes[cs:ce]))
         # Find the ``+++ `` line for the path; fall back to ``--- ``.
         var path = String("")
-        var cb = chunk.as_bytes()
+        var chunk_bytes = chunk.as_bytes()
         var ls = 0
-        while ls < len(cb):
+        while ls < len(chunk_bytes):
             var le = ls
-            while le < len(cb) and cb[le] != 0x0A:
+            while le < len(chunk_bytes) and chunk_bytes[le] != 0x0A:
                 le += 1
             if _line_starts_with(chunk, ls, le, String("+++ ")):
                 if not _line_is(chunk, ls, le, String("+++ /dev/null")):
                     path = _diff_header_path(
-                        String(StringSpan(unsafe_from_utf8=cb[ls:le])),
+                        String(StringSpan(unsafe_from_utf8=chunk_bytes[ls:le])),
                     )
                     break
                 # ``+++ /dev/null`` → pure delete; remember the source
@@ -337,7 +337,7 @@ def parse_unified_diff_files(diff: String) -> List[ChangedFile]:
                     and len(path.as_bytes()) == 0 \
                     and not _line_is(chunk, ls, le, String("--- /dev/null")):
                 path = _diff_header_path(
-                    String(StringSpan(unsafe_from_utf8=cb[ls:le])),
+                    String(StringSpan(unsafe_from_utf8=chunk_bytes[ls:le])),
                 )
             ls = le + 1
         if len(path.as_bytes()) == 0:
@@ -350,22 +350,22 @@ def parse_unified_diff_files(diff: String) -> List[ChangedFile]:
             # quoted path remains an ambiguity this simple scan can't fully
             # resolve — acceptable for the rename/mode-only fallback.)
             var hdr_end = 0
-            while hdr_end < len(cb) and cb[hdr_end] != 0x0A:
+            while hdr_end < len(chunk_bytes) and chunk_bytes[hdr_end] != 0x0A:
                 hdr_end += 1
-            var hdr = String(StringSpan(unsafe_from_utf8=cb[:hdr_end]))
-            var hb = hdr.as_bytes()
+            var hdr = String(StringSpan(unsafe_from_utf8=chunk_bytes[:hdr_end]))
+            var header_bytes = hdr.as_bytes()
             # Locate `` a/``.
             var a = 0
-            while a + 2 < len(hb) and not (hb[a] == 0x20 and hb[a + 1] == 0x61
-                                            and hb[a + 2] == 0x2F):
+            while a + 2 < len(header_bytes) and not (header_bytes[a] == 0x20 and header_bytes[a + 1] == 0x61
+                                            and header_bytes[a + 2] == 0x2F):
                 a += 1
             # Find the first `` b/`` after the `` a/`` token.
-            var p = a + 3 if (a + 2 < len(hb)) else 0
-            while p + 2 < len(hb) and not (hb[p] == 0x20 and hb[p + 1] == 0x62
-                                            and hb[p + 2] == 0x2F):
+            var p = a + 3 if (a + 2 < len(header_bytes)) else 0
+            while p + 2 < len(header_bytes) and not (header_bytes[p] == 0x20 and header_bytes[p + 1] == 0x62
+                                            and header_bytes[p + 2] == 0x2F):
                 p += 1
-            if p + 2 < len(hb):
-                path = String(StringSpan(unsafe_from_utf8=hb[p + 3:len(hb)]))
+            if p + 2 < len(header_bytes):
+                path = String(StringSpan(unsafe_from_utf8=header_bytes[p + 3:len(header_bytes)]))
             else:
                 path = String("(unknown)")
         out.append(ChangedFile(path^, chunk^))
@@ -382,16 +382,16 @@ def _line_pair_score(a: String, b: String) -> Int:
     leading prefix plus shared trailing suffix (non-overlapping). Two near-
     identical lines (e.g. one gained a kwarg) score near their full length;
     unrelated lines score only their shared indentation."""
-    var ab = a.as_bytes()
-    var bb = b.as_bytes()
-    var la = len(ab)
-    var lb = len(bb)
+    var a_bytes = a.as_bytes()
+    var b_bytes = b.as_bytes()
+    var la = len(a_bytes)
+    var lb = len(b_bytes)
     var maxn = la if la < lb else lb
     var pre = 0
-    while pre < maxn and ab[pre] == bb[pre]:
+    while pre < maxn and a_bytes[pre] == b_bytes[pre]:
         pre += 1
     var suf = 0
-    while suf < (maxn - pre) and ab[la - 1 - suf] == bb[lb - 1 - suf]:
+    while suf < (maxn - pre) and a_bytes[la - 1 - suf] == b_bytes[lb - 1 - suf]:
         suf += 1
     return pre + suf
 
@@ -807,20 +807,20 @@ def parse_name_status_z(
     root). ``A`` maps to created, ``D`` to deleted, everything else
     (``M``, ``T``, …) to changed."""
     var out = List[WatchedFileChange]()
-    var b = stdout.as_bytes()
+    var bytes = stdout.as_bytes()
     var offset = 0
-    while offset < len(b):
+    while offset < len(bytes):
         var s = offset
-        while offset < len(b) and b[offset] != 0x00:
+        while offset < len(bytes) and bytes[offset] != 0x00:
             offset += 1
-        var status_byte = b[s] if offset > s else UInt8(0)
-        if offset < len(b):
+        var status_byte = bytes[s] if offset > s else UInt8(0)
+        if offset < len(bytes):
             offset += 1   # status NUL
         var ps = offset
-        while offset < len(b) and b[offset] != 0x00:
+        while offset < len(bytes) and bytes[offset] != 0x00:
             offset += 1
-        var rel = String(StringSpan(unsafe_from_utf8=b[ps:offset]))
-        if offset < len(b):
+        var rel = String(StringSpan(unsafe_from_utf8=bytes[ps:offset]))
+        if offset < len(bytes):
             offset += 1   # path NUL
         if Int(status_byte) == 0 or len(rel.as_bytes()) == 0:
             continue
@@ -963,8 +963,8 @@ def compute_untracked_diff(project_root: String, rel_path: String) -> String:
     """
     if len(project_root.as_bytes()) == 0 or len(rel_path.as_bytes()) == 0:
         return String("")
-    var pb = rel_path.as_bytes()
-    if pb[len(pb) - 1] == 0x2F:      # collapsed untracked directory
+    var bytes = rel_path.as_bytes()
+    if bytes[len(bytes) - 1] == 0x2F:      # collapsed untracked directory
         return String("")
     var args = string_list(
         String("diff"), String("--no-color"), String("--no-index"), String("--"),
@@ -1032,26 +1032,26 @@ def git_status_argv(project_root: String) -> List[String]:
 def parse_git_status(stdout: String) -> List[GitFileStatus]:
     """The rows of ``git status --porcelain=v1 -z`` output."""
     var out = List[GitFileStatus]()
-    var b = stdout.as_bytes()
+    var bytes = stdout.as_bytes()
     var offset = 0
-    while offset + 3 <= len(b):
-        var x = b[offset]
-        var y = b[offset + 1]
+    while offset + 3 <= len(bytes):
+        var x = bytes[offset]
+        var y = bytes[offset + 1]
         # Third byte is the separator space (0x20) before the path.
         offset += 3
         var s = offset
-        while offset < len(b) and b[offset] != 0x00:
+        while offset < len(bytes) and bytes[offset] != 0x00:
             offset += 1
-        var path = String(StringSpan(unsafe_from_utf8=b[s:offset]))
-        if offset < len(b):
+        var path = String(StringSpan(unsafe_from_utf8=bytes[s:offset]))
+        if offset < len(bytes):
             offset += 1   # consume the path's trailing NUL
         var orig = String("")
         if Int(x) == 0x52 or Int(x) == 0x43:    # 'R' (rename) or 'C' (copy)
             var os = offset
-            while offset < len(b) and b[offset] != 0x00:
+            while offset < len(bytes) and bytes[offset] != 0x00:
                 offset += 1
-            orig = String(StringSpan(unsafe_from_utf8=b[os:offset]))
-            if offset < len(b):
+            orig = String(StringSpan(unsafe_from_utf8=bytes[os:offset]))
+            if offset < len(bytes):
                 offset += 1
         out.append(GitFileStatus(path^, x, y, orig^))
     return out^
@@ -1185,9 +1185,9 @@ def strip_remote_prefix(name: String, remote: String) -> String:
     if len(remote.as_bytes()) == 0 \
             or not name.startswith(remote + String("/")):
         return name.copy()
-    var b = name.as_bytes()
+    var bytes = name.as_bytes()
     return String(
-        StringSpan(unsafe_from_utf8=b[len(remote.as_bytes()) + 1:len(b)]),
+        StringSpan(unsafe_from_utf8=bytes[len(remote.as_bytes()) + 1:len(bytes)]),
     )
 
 
@@ -1235,8 +1235,8 @@ struct GitCommit(ImplicitlyCopyable, Movable):
         """True when this commit has more than one parent. ``%p`` is
         space-separated, so counting separators counts parents; the root
         commit has an empty ``parents`` and is not a merge."""
-        var b = self.parents.as_bytes()
-        for ref byte in b:
+        var bytes = self.parents.as_bytes()
+        for ref byte in bytes:
             if byte == 0x20:
                 return True
         return False
@@ -1270,13 +1270,13 @@ def _split_on_byte(s: String, sep: UInt8) -> List[String]:
     result has one more element than there are separators (an empty
     leading/trailing field when ``s`` begins/ends with ``sep``)."""
     var out = List[String]()
-    var b = s.as_bytes()
+    var bytes = s.as_bytes()
     var start = 0
-    for offset in range(len(b)):
-        if b[offset] == sep:
-            out.append(String(StringSpan(unsafe_from_utf8=b[start:offset])))
+    for offset in range(len(bytes)):
+        if bytes[offset] == sep:
+            out.append(String(StringSpan(unsafe_from_utf8=bytes[start:offset])))
             start = offset + 1
-    out.append(String(StringSpan(unsafe_from_utf8=b[start:len(b)])))
+    out.append(String(StringSpan(unsafe_from_utf8=bytes[start:len(bytes)])))
     return out^
 
 
@@ -1286,17 +1286,17 @@ def _split_tab_fields(line: String, n: Int) -> List[String]:
     happens to include a tab survives unmangled. Output is padded to
     length ``n`` with empty strings if the line had fewer separators."""
     var out = List[String]()
-    var b = line.as_bytes()
+    var bytes = line.as_bytes()
     var s = 0
     var produced = 0
-    for offset in range(len(b)):
+    for offset in range(len(bytes)):
         if produced + 1 >= n:
             break
-        if b[offset] == 0x09:
-            out.append(String(StringSpan(unsafe_from_utf8=b[s:offset])))
+        if bytes[offset] == 0x09:
+            out.append(String(StringSpan(unsafe_from_utf8=bytes[s:offset])))
             s = offset + 1
             produced += 1
-    out.append(String(StringSpan(unsafe_from_utf8=b[s:len(b)])))
+    out.append(String(StringSpan(unsafe_from_utf8=bytes[s:len(bytes)])))
     while len(out) < n:
         out.append(String(""))
     return out^
@@ -1491,11 +1491,11 @@ def github_repo_web_url(remote_url: String) -> String:
     launch a browser at nothing.
     """
     var s = _strip_uri_scheme(remote_url)
-    var b = s.as_bytes()
-    var n = len(b)
+    var bytes = s.as_bytes()
+    var n = len(bytes)
     if n == 0:
         return String("")
-    # Everything below indexes into ``b`` rather than reassigning ``s``:
+    # Everything below indexes into ``bytes`` rather than reassigning ``s``:
     # rebinding the string invalidates the span borrowed from it, so the
     # parse carries offsets instead of shrinking a working copy.
     #
@@ -1506,42 +1506,42 @@ def github_repo_web_url(remote_url: String) -> String:
     var base = 0
     var offset = 0
     while offset < n:
-        if b[offset] == 0x40:            # '@'
+        if bytes[offset] == 0x40:            # '@'
             base = offset + 1
             break
-        if b[offset] == 0x2F:            # '/' — into the path, no userinfo
+        if bytes[offset] == 0x2F:            # '/' — into the path, no userinfo
             break
         offset += 1
     # Host runs to the first ``/`` (URL form) or ``:`` (scp form, or a port).
     var cut = -1
     offset = base
     while offset < n:
-        if b[offset] == 0x2F or b[offset] == 0x3A:
+        if bytes[offset] == 0x2F or bytes[offset] == 0x3A:
             cut = offset
             break
         offset += 1
     if cut <= base or cut + 1 >= n:
         return String("")
-    var host = String(StringSpan(unsafe_from_utf8=b[base:cut]))
+    var host = String(StringSpan(unsafe_from_utf8=bytes[base:cut]))
     var pstart = cut + 1
     # ``:443/owner/repo`` — a port, not the scp form's path. Told apart by
     # the digits-then-slash shape; an scp path starts with the owner name,
     # and a GitHub owner can't be all digits.
-    if b[cut] == 0x3A:
+    if bytes[cut] == 0x3A:
         var byte_offset = pstart
-        while byte_offset < n and Int(b[byte_offset]) >= 0x30 and Int(b[byte_offset]) <= 0x39:
+        while byte_offset < n and Int(bytes[byte_offset]) >= 0x30 and Int(bytes[byte_offset]) <= 0x39:
             byte_offset += 1
-        if byte_offset > pstart and byte_offset < n and b[byte_offset] == 0x2F:
+        if byte_offset > pstart and byte_offset < n and bytes[byte_offset] == 0x2F:
             pstart = byte_offset + 1
     if host != String("github.com") and host != String("www.github.com") \
             and host != String("ssh.github.com"):
         return String("")
     # Trailing slashes, then the ``.git`` suffix.
     var end = n
-    while end > pstart and b[end - 1] == 0x2F:
+    while end > pstart and bytes[end - 1] == 0x2F:
         end -= 1
-    if end - pstart >= 4 and b[end - 4] == 0x2E and b[end - 3] == 0x67 \
-            and b[end - 2] == 0x69 and b[end - 1] == 0x74:
+    if end - pstart >= 4 and bytes[end - 4] == 0x2E and bytes[end - 3] == 0x67 \
+            and bytes[end - 2] == 0x69 and bytes[end - 1] == 0x74:
         end -= 4
     if end <= pstart:
         return String("")
@@ -1551,13 +1551,13 @@ def github_repo_web_url(remote_url: String) -> String:
     var slashes = 0
     var slash_at = -1
     for byte_offset in range(pstart, end):
-        if b[byte_offset] == 0x2F:
+        if bytes[byte_offset] == 0x2F:
             slashes += 1
             slash_at = byte_offset
     if slashes != 1 or slash_at == pstart or slash_at == end - 1:
         return String("")
     return String("https://github.com/") \
-        + String(StringSpan(unsafe_from_utf8=b[pstart:end]))
+        + String(StringSpan(unsafe_from_utf8=bytes[pstart:end]))
 
 
 def github_compare_url(
@@ -1601,10 +1601,10 @@ rather than build an unbounded pathspec argv."""
 def _first_field(line: String) -> String:
     """Everything up to the first space. ``git patch-id`` prints
     ``<patch-id> <commit-id>``; we only ever want the first."""
-    var b = line.as_bytes()
-    for offset in range(len(b)):
-        if b[offset] == 0x20:
-            return String(StringSpan(unsafe_from_utf8=b[0:offset]))
+    var bytes = line.as_bytes()
+    for offset in range(len(bytes)):
+        if bytes[offset] == 0x20:
+            return String(StringSpan(unsafe_from_utf8=bytes[0:offset]))
     return line
 
 
@@ -1634,11 +1634,11 @@ def _every_commit_landed(
     var lines = split_lines_no_trailing(_git_stdout(project_root, args^))
     var saw_one = False
     for ref line in lines:
-        var b = line.as_bytes()
-        if len(b) == 0:
+        var bytes = line.as_bytes()
+        if len(bytes) == 0:
             continue
         saw_one = True
-        if b[0] != 0x2D:            # '-' == equivalent found upstream
+        if bytes[0] != 0x2D:            # '-' == equivalent found upstream
             return False
     return saw_one
 
@@ -1791,9 +1791,9 @@ def _extract_tags(decoration: String) -> String:
         var p = String(part.strip())
         if not p.startswith("tag: "):
             continue
-        var pb = p.as_bytes()
+        var bytes = p.as_bytes()
         var name = String(
-            StringSpan(unsafe_from_utf8=pb[5:len(pb)]),
+            StringSpan(unsafe_from_utf8=bytes[5:len(bytes)]),
         ).strip()
         if len(name.as_bytes()) == 0:
             continue
@@ -1882,11 +1882,11 @@ def fetch_commit_message(project_root: String, sha: String) -> String:
     var out = _git_stdout(project_root, args^)
     # Trim only trailing newlines; a message's own trailing spaces are
     # the user's business.
-    var b = out.as_bytes()
-    var end = len(b)
-    while end > 0 and (b[end - 1] == 0x0A or b[end - 1] == 0x0D):
+    var bytes = out.as_bytes()
+    var end = len(bytes)
+    while end > 0 and (bytes[end - 1] == 0x0A or bytes[end - 1] == 0x0D):
         end -= 1
-    return String(StringSpan(unsafe_from_utf8=b[0:end]))
+    return String(StringSpan(unsafe_from_utf8=bytes[0:end]))
 
 
 def head_short_sha(project_root: String) -> String:
@@ -2075,22 +2075,22 @@ def parse_line_history(stdout: String) -> List[LineHistoryEntry]:
     # blank blocks are skipped.
     var blocks = _split_on_byte(stdout, 0x1E)
     for bi in range(len(blocks)):
-        var bb = blocks[bi].as_bytes()
-        if len(bb) == 0:
+        var bytes = blocks[bi].as_bytes()
+        if len(bytes) == 0:
             continue
         var nl = -1
-        for offset in range(len(bb)):
-            if bb[offset] == 0x0A:
+        for offset in range(len(bytes)):
+            if bytes[offset] == 0x0A:
                 nl = offset
                 break
         var header: String
         var patch: String
         if nl < 0:
-            header = String(StringSpan(unsafe_from_utf8=bb[0:len(bb)]))
+            header = String(StringSpan(unsafe_from_utf8=bytes[0:len(bytes)]))
             patch = String("")
         else:
-            header = String(StringSpan(unsafe_from_utf8=bb[0:nl]))
-            patch = String(StringSpan(unsafe_from_utf8=bb[nl + 1:len(bb)]))
+            header = String(StringSpan(unsafe_from_utf8=bytes[0:nl]))
+            patch = String(StringSpan(unsafe_from_utf8=bytes[nl + 1:len(bytes)]))
         var fields = _split_on_byte(header, 0x1F)
         while len(fields) < 4:
             fields.append(String(""))
@@ -2124,13 +2124,13 @@ def split_show_output(show_text: String) -> Tuple[String, String]:
     ``(metadata, diff)``: the free-form header meant for humans, and the
     multi-file unified diff from that line on. ``diff`` is empty when the
     commit changed no files."""
-    var b = show_text.as_bytes()
+    var bytes = show_text.as_bytes()
     var marker = String("diff --git ").as_bytes()
     var at = 0
-    while at < len(b):
-        if find_exact(b, marker, at) == at:
-            return (byte_slice(show_text, 0, at), byte_slice(show_text, at, len(b)))
-        var nl = find_exact(b, String("\n").as_bytes(), at)
+    while at < len(bytes):
+        if find_exact(bytes, marker, at) == at:
+            return (byte_slice(show_text, 0, at), byte_slice(show_text, at, len(bytes)))
+        var nl = find_exact(bytes, String("\n").as_bytes(), at)
         if nl < 0:
             break
         at = nl + 1

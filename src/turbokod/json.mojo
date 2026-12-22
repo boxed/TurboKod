@@ -450,15 +450,15 @@ def _encode_string(s: StringSpan, mut buf: List[UInt8]):
     (nearly all of a source file) are copied with one ``extend`` each
     rather than byte by byte."""
     buf.append(UInt8(0x22))  # '"'
-    var b = s.as_bytes()
-    var n = len(b)
+    var bytes = s.as_bytes()
+    var n = len(bytes)
     var run = 0
     for offset in range(n):
-        var c = Int(b[offset])
+        var c = Int(bytes[offset])
         if c >= 0x20 and c != 0x22 and c != 0x5C:
             continue
         if offset > run:
-            buf.extend(b[run:offset])
+            buf.extend(bytes[run:offset])
         run = offset + 1
         buf.append(UInt8(0x5C))
         if c == 0x22:
@@ -481,7 +481,7 @@ def _encode_string(s: StringSpan, mut buf: List[UInt8]):
             buf.append(UInt8(hex_digit_byte((c >> 4) & 0xF)))
             buf.append(UInt8(hex_digit_byte(c & 0xF)))
     if n > run:
-        buf.extend(b[run:n])
+        buf.extend(bytes[run:n])
     buf.append(UInt8(0x22))
 
 
@@ -518,11 +518,11 @@ def _json_error(what: StaticString, text: String, at: Int) -> Error:
     """``what`` and where in ``text`` it went wrong: `` at line L, column
     C`` (1-based; columns count bytes). A broken config file is the case
     this is for: its message lands in a log the user has to act on."""
-    var b = text.as_bytes()
+    var bytes = text.as_bytes()
     var line = 1
     var col = 1
-    for offset in range(min(at, len(b))):
-        if b[offset] == 0x0A:
+    for offset in range(min(at, len(bytes))):
+        if bytes[offset] == 0x0A:
             line += 1
             col = 1
         else:

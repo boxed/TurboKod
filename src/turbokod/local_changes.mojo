@@ -410,15 +410,15 @@ def _path_components(path: String) -> List[String]:
     """Split a repo-relative path on ``/``. Empty components (doubled
     or trailing slashes — git doesn't emit them, but be safe) drop out."""
     var out = List[String]()
-    var b = path.as_bytes()
+    var bytes = path.as_bytes()
     var s = 0
-    for offset in range(len(b)):
-        if b[offset] == 0x2F:
+    for offset in range(len(bytes)):
+        if bytes[offset] == 0x2F:
             if offset > s:
-                out.append(String(StringSpan(unsafe_from_utf8=b[s:offset])))
+                out.append(String(StringSpan(unsafe_from_utf8=bytes[s:offset])))
             s = offset + 1
-    if s < len(b):
-        out.append(String(StringSpan(unsafe_from_utf8=b[s:len(b)])))
+    if s < len(bytes):
+        out.append(String(StringSpan(unsafe_from_utf8=bytes[s:len(bytes)])))
     return out^
 
 
@@ -589,8 +589,8 @@ struct RightPanel(Movable):
 
 
 def _line_starts_with_at_at(line: String) -> Bool:
-    var b = line.as_bytes()
-    return len(b) >= 2 and Int(b[0]) == 0x40 and Int(b[1]) == 0x40
+    var bytes = line.as_bytes()
+    return len(bytes) >= 2 and Int(bytes[0]) == 0x40 and Int(bytes[1]) == 0x40
 
 
 def _convert_to_context(line: String) -> String:
@@ -646,10 +646,10 @@ def build_minimal_patch(
     if target_line_index < 0 or target_line_index >= len(lines):
         return String("")
     var target_line = lines[target_line_index]
-    var tb = target_line.as_bytes()
-    if len(tb) == 0:
+    var target_line_bytes = target_line.as_bytes()
+    if len(target_line_bytes) == 0:
         return String("")
-    var c0 = Int(tb[0])
+    var c0 = Int(target_line_bytes[0])
     if c0 != 0x2B and c0 != 0x2D:
         return String("")
     var header_end = -1
@@ -670,11 +670,11 @@ def build_minimal_patch(
             while next_hunk < len(lines):
                 if _line_starts_with_at_at(lines[next_hunk]):
                     break
-                var lb = lines[next_hunk].as_bytes()
-                if len(lb) == 0:
+                var line_bytes = lines[next_hunk].as_bytes()
+                if len(line_bytes) == 0:
                     next_hunk += 1
                     continue
-                var fc = Int(lb[0])
+                var fc = Int(line_bytes[0])
                 if fc != 0x20 and fc != 0x2B and fc != 0x2D and fc != 0x5C:
                     break
                 next_hunk += 1
@@ -694,14 +694,14 @@ def build_minimal_patch(
     var dropped = False
     for current_line_index in range(hunk_start + 1, hunk_end):
         var lk = lines[current_line_index]
-        var lb = lk.as_bytes()
-        if len(lb) > 0 and Int(lb[0]) == 0x5C:
+        var key_bytes = lk.as_bytes()
+        if len(key_bytes) > 0 and Int(key_bytes[0]) == 0x5C:
             # the marker belongs to the line before it, kept or not
             if not dropped and len(body) > 0:
                 no_newline[len(body) - 1] = True
             continue
         dropped = False
-        var fc = Int(lb[0]) if len(lb) > 0 else 0x20
+        var fc = Int(key_bytes[0]) if len(key_bytes) > 0 else 0x20
         if current_line_index != target_line_index and current_line_index != partner_line_index \
                 and (fc == 0x2B or fc == 0x2D):
             if (fc == 0x2B) == reverse:
@@ -718,8 +718,8 @@ def build_minimal_patch(
     var last_old = -1
     var last_new = -1
     for body_index in range(len(body)):
-        var kb = body[body_index].as_bytes()
-        var fc = Int(kb[0]) if len(kb) > 0 else 0x20
+        var body_bytes = body[body_index].as_bytes()
+        var fc = Int(body_bytes[0]) if len(body_bytes) > 0 else 0x20
         if fc != 0x2B:
             last_old = body_index
         if fc != 0x2D:
@@ -732,8 +732,8 @@ def build_minimal_patch(
     var tail = List[String]()
     for body_index in range(len(body)):
         var lk = body[body_index]
-        var kb = lk.as_bytes()
-        var fc = Int(kb[0]) if len(kb) > 0 else 0x20
+        var key_bytes = lk.as_bytes()
+        var fc = Int(key_bytes[0]) if len(key_bytes) > 0 else 0x20
         var ends_old = no_newline[body_index] and body_index == last_old and fc != 0x2B
         var ends_new = no_newline[body_index] and body_index == last_new and fc != 0x2D
         if fc == 0x2B or fc == 0x2D or ends_old == ends_new:
@@ -743,7 +743,7 @@ def build_minimal_patch(
             continue
         # context that ends one side only: removed and added back, with
         # the marker on the side it ends
-        var text = byte_slice(lk, 1, len(kb)) if len(kb) > 0 else String("")
+        var text = byte_slice(lk, 1, len(key_bytes)) if len(key_bytes) > 0 else String("")
         _append_line(out, String("-") + text)
         if ends_old:
             _append_line(out, marker)
@@ -766,25 +766,25 @@ def _last_nonempty_line(text: String) -> String:
     ``Already up to date.`` — so the bottom line is the most useful
     one-row summary. Falls back to the empty string when ``text`` is
     all blank."""
-    var b = text.as_bytes()
-    var end = len(b)
+    var bytes = text.as_bytes()
+    var end = len(bytes)
     # Trim trailing whitespace (newlines, CR, spaces, tabs).
-    while end > 0 and (b[end - 1] == 0x0A or b[end - 1] == 0x0D
-            or b[end - 1] == 0x20 or b[end - 1] == 0x09):
+    while end > 0 and (bytes[end - 1] == 0x0A or bytes[end - 1] == 0x0D
+            or bytes[end - 1] == 0x20 or bytes[end - 1] == 0x09):
         end -= 1
     if end == 0:
         return String("")
     # Walk back to the start of this line.
     var start = end
-    while start > 0 and b[start - 1] != 0x0A and b[start - 1] != 0x0D:
+    while start > 0 and bytes[start - 1] != 0x0A and bytes[start - 1] != 0x0D:
         start -= 1
     # Strip leading whitespace inside the line so the message reads
     # cleanly when git indents progress dots (``  remote: ...``).
-    while start < end and (b[start] == 0x20 or b[start] == 0x09):
+    while start < end and (bytes[start] == 0x20 or bytes[start] == 0x09):
         start += 1
     if start >= end:
         return String("")
-    return String(StringSpan(unsafe_from_utf8=b[start:end]))
+    return String(StringSpan(unsafe_from_utf8=bytes[start:end]))
 
 
 def _byte_to_string(b: UInt8) -> String:
@@ -811,16 +811,16 @@ def _take_first_char(s: String) -> String:
     """Return the first UTF-8 codepoint of ``s`` as its own ``String``,
     or empty when ``s`` is empty. Used by ``_author_abbrev`` so a
     multi-byte initial (``Ö``, ``É``, …) survives the abbreviation."""
-    var b = s.as_bytes()
-    return String(StringSpan(unsafe_from_utf8=b[:_first_char_len(b)]))
+    var bytes = s.as_bytes()
+    return String(StringSpan(unsafe_from_utf8=bytes[:_first_char_len(bytes)]))
 
 
 def _take_after_first_char(s: String) -> String:
     """Counterpart of ``_take_first_char``: everything *after* the first
     codepoint. Lets us pull the second char out of a single-word author
     name (``Madonna`` → ``Ma``) without re-walking the string."""
-    var b = s.as_bytes()
-    return String(StringSpan(unsafe_from_utf8=b[_first_char_len(b):len(b)]))
+    var bytes = s.as_bytes()
+    return String(StringSpan(unsafe_from_utf8=bytes[_first_char_len(bytes):len(bytes)]))
 
 
 def _ascii_capitalize(s: String) -> String:
@@ -828,16 +828,16 @@ def _ascii_capitalize(s: String) -> String:
     Non-ASCII chars are passed through unchanged — fine for the
     abbreviation pass, since author initials that are already uppercase
     in the source name (which is the common case) need no change."""
-    var b = s.as_bytes()
-    if len(b) == 0:
+    var bytes = s.as_bytes()
+    if len(bytes) == 0:
         return s
     var out = List[UInt8]()
-    var first = b[0]
+    var first = bytes[0]
     if first >= 0x61 and first <= 0x7A:
         first = first - 32
     out.append(first)
-    for offset in range(1, len(b)):
-        out.append(b[offset])
+    for offset in range(1, len(bytes)):
+        out.append(bytes[offset])
     return String(StringSpan(unsafe_from_utf8=Span(out)))
 
 
@@ -847,18 +847,18 @@ def _author_abbrev(author: String) -> String:
     stays aligned. Only the first letter of the first/last whitespace-
     separated word is consulted; middle names / patronymics are
     ignored, mirroring the way GitHub renders short author tags."""
-    var b = author.as_bytes()
-    var n = len(b)
+    var bytes = author.as_bytes()
+    var n = len(bytes)
     var words = List[String]()
     var offset = 0
     while offset < n:
-        while offset < n and (b[offset] == 0x20 or b[offset] == 0x09):
+        while offset < n and (bytes[offset] == 0x20 or bytes[offset] == 0x09):
             offset += 1
         var s = offset
-        while offset < n and not (b[offset] == 0x20 or b[offset] == 0x09):
+        while offset < n and not (bytes[offset] == 0x20 or bytes[offset] == 0x09):
             offset += 1
         if s < offset:
-            words.append(String(StringSpan(unsafe_from_utf8=b[s:offset])))
+            words.append(String(StringSpan(unsafe_from_utf8=bytes[s:offset])))
     if len(words) == 0:
         return String("  ")
     var first: String
@@ -998,12 +998,12 @@ def _is_skip_diff_header(line: String) -> Bool:
     ``--- ``, ``+++ ``, ``@@ ...``, plus the lesser-seen rename / mode
     metadata lines that git emits between ``diff --git`` and ``index``.
     Body content (``+``, ``-``, ``\\``, `` `` prefixes) is preserved."""
-    var b = line.as_bytes()
-    if len(b) == 0:
+    var bytes = line.as_bytes()
+    if len(bytes) == 0:
         return False
-    var c0 = Int(b[0])
+    var c0 = Int(bytes[0])
     # ``@@``-prefixed hunk header.
-    if c0 == 0x40 and len(b) >= 2 and Int(b[1]) == 0x40:
+    if c0 == 0x40 and len(bytes) >= 2 and Int(bytes[1]) == 0x40:
         return True
     if starts_with(line, String("diff --git ")):
         return True
@@ -1123,26 +1123,26 @@ def _parse_hunk_starts(line: String, mut old_start: Int, mut new_start: Int):
     passes over the same bytes."""
     old_start = -1
     new_start = -1
-    var b = line.as_bytes()
-    var n = len(b)
-    if n < 4 or Int(b[0]) != 0x40 or Int(b[1]) != 0x40:
+    var bytes = line.as_bytes()
+    var n = len(bytes)
+    if n < 4 or Int(bytes[0]) != 0x40 or Int(bytes[1]) != 0x40:
         return
     var offset = 2
-    while offset < n and Int(b[offset]) == 0x20:
+    while offset < n and Int(bytes[offset]) == 0x20:
         offset += 1
     # ``-a[,b]``
-    if offset < n and Int(b[offset]) == 0x2D:
+    if offset < n and Int(bytes[offset]) == 0x2D:
         offset += 1
-        old_start = _scan_uint(b, offset)
+        old_start = _scan_uint(bytes, offset)
         # Skip the ``,b`` portion if present.
-        while offset < n and Int(b[offset]) != 0x20 and Int(b[offset]) != 0x09:
+        while offset < n and Int(bytes[offset]) != 0x20 and Int(bytes[offset]) != 0x09:
             offset += 1
-    while offset < n and (Int(b[offset]) == 0x20 or Int(b[offset]) == 0x09):
+    while offset < n and (Int(bytes[offset]) == 0x20 or Int(bytes[offset]) == 0x09):
         offset += 1
     # ``+c[,d]``
-    if offset < n and Int(b[offset]) == 0x2B:
+    if offset < n and Int(bytes[offset]) == 0x2B:
         offset += 1
-        new_start = _scan_uint(b, offset)
+        new_start = _scan_uint(bytes, offset)
 
 
 def _first_change_line(diff_text: String) -> Int:
@@ -1157,21 +1157,21 @@ def _first_change_line(diff_text: String) -> Int:
     var new_line: Int = -1
     var old_line: Int = -1
     for ref ln in src_lines:
-        var b = ln.as_bytes()
-        if len(b) >= 2 and Int(b[0]) == 0x40 and Int(b[1]) == 0x40:
+        var bytes = ln.as_bytes()
+        if len(bytes) >= 2 and Int(bytes[0]) == 0x40 and Int(bytes[1]) == 0x40:
             _parse_hunk_starts(ln, old_line, new_line)
             continue
         # Headers precede the first hunk; inside one, ``--- x`` is a
         # removed ``-- x`` (see ``_populate_diff_panel``).
         if new_line < 0 and _is_skip_diff_header(ln):
             continue
-        if len(b) == 0:
+        if len(bytes) == 0:
             if new_line > 0:
                 new_line += 1
             if old_line > 0:
                 old_line += 1
             continue
-        var c0 = Int(b[0])
+        var c0 = Int(bytes[0])
         if c0 == 0x2B or c0 == 0x2D:    # first ``+``/``-`` line
             return new_line if new_line > 0 else 0
         if c0 == 0x20:
@@ -1336,8 +1336,8 @@ def _emit_window_highlights(
 def _is_reindent_pair(rem: String, add: String) -> Bool:
     """``rem`` is a ``-`` diff line and ``add`` a ``+`` one whose texts
     differ only in whitespace."""
-    var a = add.as_bytes()
-    if len(a) == 0 or Int(a[0]) != 0x2B:
+    var bytes = add.as_bytes()
+    if len(bytes) == 0 or Int(bytes[0]) != 0x2B:
         return False
     return is_whitespace_change(
         _strip_first_byte_to_string(rem), _strip_first_byte_to_string(add),
@@ -1423,9 +1423,9 @@ def _populate_diff_panel(
             skip_next = False
             continue
         var ln = src_lines[src_line_index]
-        var b = ln.as_bytes()
+        var bytes = ln.as_bytes()
         # ``@@ -a,b +c,d @@`` resets both line counters.
-        if len(b) >= 2 and Int(b[0]) == 0x40 and Int(b[1]) == 0x40:
+        if len(bytes) >= 2 and Int(bytes[0]) == 0x40 and Int(bytes[1]) == 0x40:
             # Draw a rule between consecutive hunks; the first hunk in a
             # file already has the banner above it as a separator.
             if seen_hunk:
@@ -1450,7 +1450,7 @@ def _populate_diff_panel(
         # took the deletion's place, or the next live line) so a
         # double-click on a removal still lands somewhere meaningful.
         # A bare blank inside a hunk is context (a lost leading space).
-        var c0 = Int(b[0]) if len(b) > 0 else 0x20
+        var c0 = Int(bytes[0]) if len(bytes) > 0 else 0x20
         if c0 == 0x5C:    # ``\ No newline at end of file``
             _emit_row(
                 panel, ln, _LINE_NONEWLINE, src_line_index, String(""), 0,
@@ -2597,8 +2597,8 @@ struct LocalChanges(Movable):
         var lines = split_lines_no_trailing(merged_log)
         var count = 0
         for ref line in lines:
-            var b = line.as_bytes()
-            if len(b) > 0 and b[0] != 0x20:
+            var bytes = line.as_bytes()
+            if len(bytes) > 0 and bytes[0] != 0x20:
                 count += 1
         if count == 0:
             return

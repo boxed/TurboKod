@@ -349,12 +349,12 @@ struct InstallRunner(Movable):
         var elapsed = monotonic_ms() - self._spinner_anchor_ms
         if elapsed < 0:
             elapsed = 0
-        var fb = _SPINNER_FRAMES.as_bytes()
-        var n = len(fb)
+        var bytes = _SPINNER_FRAMES.as_bytes()
+        var n = len(bytes)
         if n == 0:
             return String(" ")
         var index = (elapsed // _SPINNER_PERIOD_MS) % n
-        return String(StringSpan(unsafe_from_utf8=fb[index:index + 1]))
+        return String(StringSpan(unsafe_from_utf8=bytes[index:index + 1]))
 
 
 # --- helpers ----------------------------------------------------------------
@@ -370,16 +370,16 @@ def _last_lines(text: String, n: Int) -> List[String]:
     # Walked back from the end: this runs every frame while the child
     # does, and splitting the whole capture (up to 256 KB) to show a
     # handful of lines was most of that frame.
-    var b = text.as_bytes()
+    var bytes = text.as_bytes()
     var newest_first = List[String]()
-    var end = len(b)
+    var end = len(bytes)
     while end > 0 and len(newest_first) < n:
         var start = end
-        while start > 0 and b[start - 1] != 0x0A:
+        while start > 0 and bytes[start - 1] != 0x0A:
             start -= 1
         # Strip trailing CR / spaces / tabs.
         var t = String(
-            String(StringSpan(unsafe_from_utf8=b[start:end])).rstrip(),
+            String(StringSpan(unsafe_from_utf8=bytes[start:end])).rstrip(),
         )
         if len(t.as_bytes()) > 0:
             newest_first.append(t^)

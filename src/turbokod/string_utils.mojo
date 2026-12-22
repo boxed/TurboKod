@@ -62,11 +62,11 @@ def append_in_place(mut s: String, t: String):
 def utf8_prefix(s: String, max_bytes: Int) -> String:
     """The longest prefix of ``s`` of at most ``max_bytes`` bytes that ends
     on a codepoint boundary — a byte cap that can't split a character."""
-    var b = s.as_bytes()
-    if len(b) <= max_bytes:
+    var bytes = s.as_bytes()
+    if len(bytes) <= max_bytes:
         return s
     var end = max(0, max_bytes)
-    while end > 0 and (b[end] & 0xC0) == 0x80:
+    while end > 0 and (bytes[end] & 0xC0) == 0x80:
         end -= 1
     return byte_slice(s, 0, end)
 
@@ -74,9 +74,9 @@ def utf8_prefix(s: String, max_bytes: Int) -> String:
 def utf8_floor(s: String, col: Int) -> Int:
     """``col`` moved back to the start of the codepoint it falls inside
     (clamped to ``[0, len(s)]``), so a slice there can't split one."""
-    var b = s.as_bytes()
-    var c = min(max(col, 0), len(b))
-    while c > 0 and c < len(b) and (b[c] & 0xC0) == 0x80:
+    var bytes = s.as_bytes()
+    var c = min(max(col, 0), len(bytes))
+    while c > 0 and c < len(bytes) and (bytes[c] & 0xC0) == 0x80:
         c -= 1
     return c
 
@@ -84,24 +84,24 @@ def utf8_floor(s: String, col: Int) -> Int:
 def utf8_suffix(s: String, max_bytes: Int) -> String:
     """The longest suffix of ``s`` of at most ``max_bytes`` bytes that
     starts on a codepoint boundary."""
-    var b = s.as_bytes()
-    var n = len(b)
+    var bytes = s.as_bytes()
+    var n = len(bytes)
     if n <= max_bytes:
         return s
     var start = n - max(0, max_bytes)
-    while start < n and (b[start] & 0xC0) == 0x80:
+    while start < n and (bytes[start] & 0xC0) == 0x80:
         start += 1
     return byte_slice(s, start, n)
 
 
 def starts_with(s: String, prefix: String) -> Bool:
     """``True`` iff ``s`` begins with ``prefix`` byte-for-byte."""
-    var sb = s.as_bytes()
-    var pb = prefix.as_bytes()
-    if len(pb) > len(sb):
+    var s_bytes = s.as_bytes()
+    var prefix_bytes = prefix.as_bytes()
+    if len(prefix_bytes) > len(s_bytes):
         return False
-    for offset in range(len(pb)):
-        if sb[offset] != pb[offset]:
+    for offset in range(len(prefix_bytes)):
+        if s_bytes[offset] != prefix_bytes[offset]:
             return False
     return True
 
@@ -133,15 +133,15 @@ def split_lines(text: String) -> List[String]:
     empty final line" convention used by the diff renderer and most of
     the editor surface."""
     var out = List[String]()
-    var b = text.as_bytes()
+    var bytes = text.as_bytes()
     var start = 0
     var offset = 0
-    while offset < len(b):
-        if b[offset] == 0x0A:
-            out.append(String(StringSpan(unsafe_from_utf8=b[start:offset])))
+    while offset < len(bytes):
+        if bytes[offset] == 0x0A:
+            out.append(String(StringSpan(unsafe_from_utf8=bytes[start:offset])))
             start = offset + 1
         offset += 1
-    out.append(String(StringSpan(unsafe_from_utf8=b[start:len(b)])))
+    out.append(String(StringSpan(unsafe_from_utf8=bytes[start:len(bytes)])))
     return out^
 
 
@@ -151,14 +151,14 @@ def split_lines_no_trailing(text: String) -> List[String]:
     ``ls``-style) where every record is newline-terminated and a phantom
     blank entry at the end is undesirable."""
     var out = List[String]()
-    var b = text.as_bytes()
+    var bytes = text.as_bytes()
     var s = 0
-    for offset in range(len(b)):
-        if b[offset] == 0x0A:
-            out.append(String(StringSpan(unsafe_from_utf8=b[s:offset])))
+    for offset in range(len(bytes)):
+        if bytes[offset] == 0x0A:
+            out.append(String(StringSpan(unsafe_from_utf8=bytes[s:offset])))
             s = offset + 1
-    if s < len(b):
-        out.append(String(StringSpan(unsafe_from_utf8=b[s:len(b)])))
+    if s < len(bytes):
+        out.append(String(StringSpan(unsafe_from_utf8=bytes[s:len(bytes)])))
     return out^
 
 
@@ -173,22 +173,22 @@ def string_list(*items: String) -> List[String]:
 def strip_trailing_newlines(s: String) -> String:
     """``s`` without any trailing ``\\r`` / ``\\n`` — for turning a line of
     captured output into one log / status line."""
-    var b = s.as_bytes()
-    var end = len(b)
-    while end > 0 and (b[end - 1] == 0x0A or b[end - 1] == 0x0D):
+    var bytes = s.as_bytes()
+    var end = len(bytes)
+    while end > 0 and (bytes[end - 1] == 0x0A or bytes[end - 1] == 0x0D):
         end -= 1
-    return s if end == len(b) else byte_slice(s, 0, end)
+    return s if end == len(bytes) else byte_slice(s, 0, end)
 
 
 def split_whitespace(s: String) -> List[String]:
     """Split on runs of ASCII whitespace (space, tab, CR, LF), dropping
     empty pieces — ``"  a b\t c "`` → ``["a", "b", "c"]``."""
-    var b = s.as_bytes()
+    var bytes = s.as_bytes()
     var out = List[String]()
     var start = -1
-    for offset in range(len(b) + 1):
-        var ws = offset == len(b) or b[offset] == 0x20 or b[offset] == 0x09 \
-            or b[offset] == 0x0A or b[offset] == 0x0D
+    for offset in range(len(bytes) + 1):
+        var ws = offset == len(bytes) or bytes[offset] == 0x20 or bytes[offset] == 0x09 \
+            or bytes[offset] == 0x0A or bytes[offset] == 0x0D
         if ws:
             if start >= 0:
                 out.append(byte_slice(s, start, offset))
@@ -208,12 +208,12 @@ def split_args(text: String) -> List[String]:
     second flag's value must reach the child as one argv entry.
     """
     var out = List[String]()
-    var b = text.as_bytes()
-    var n = len(b)
+    var bytes = text.as_bytes()
+    var n = len(bytes)
     var offset = 0
     while offset < n:
         # Skip leading whitespace between tokens.
-        while offset < n and (b[offset] == 0x20 or b[offset] == 0x09):
+        while offset < n and (bytes[offset] == 0x20 or bytes[offset] == 0x09):
             offset += 1
         if offset >= n:
             break
@@ -221,22 +221,22 @@ def split_args(text: String) -> List[String]:
         var token = List[UInt8]()
         var has_content = False
         while offset < n:
-            var c = b[offset]
+            var c = bytes[offset]
             if c == 0x20 or c == 0x09:
                 break
             if c == 0x22:  # double quote
                 offset += 1
                 has_content = True
-                while offset < n and b[offset] != 0x22:
+                while offset < n and bytes[offset] != 0x22:
                     # Inside ``"…"`` only ``\"`` and ``\\`` are escapes;
                     # leave other backslashes literal so a Windows path
                     # like ``"C:\\Users\\…"`` isn't mangled.
-                    if b[offset] == 0x5C and offset + 1 < n \
-                            and (b[offset + 1] == 0x22 or b[offset + 1] == 0x5C):
-                        token.append(b[offset + 1])
+                    if bytes[offset] == 0x5C and offset + 1 < n \
+                            and (bytes[offset + 1] == 0x22 or bytes[offset + 1] == 0x5C):
+                        token.append(bytes[offset + 1])
                         offset += 2
                         continue
-                    token.append(b[offset])
+                    token.append(bytes[offset])
                     offset += 1
                 if offset < n:  # consume closing quote
                     offset += 1
@@ -244,8 +244,8 @@ def split_args(text: String) -> List[String]:
             if c == 0x27:  # single quote
                 offset += 1
                 has_content = True
-                while offset < n and b[offset] != 0x27:
-                    token.append(b[offset])
+                while offset < n and bytes[offset] != 0x27:
+                    token.append(bytes[offset])
                     offset += 1
                 if offset < n:
                     offset += 1
@@ -281,11 +281,11 @@ def _shell_quote(s: String) -> String:
     so they don't need their own handling. Empty input is rendered as
     ``""`` so it survives a re-split as a real (empty) token rather
     than getting dropped."""
-    var b = s.as_bytes()
-    if len(b) == 0:
+    var bytes = s.as_bytes()
+    if len(bytes) == 0:
         return String("\"\"")
     var needs_quote = False
-    for ref c in b:
+    for ref c in bytes:
         if c == 0x20 or c == 0x09 or c == 0x22 or c == 0x27 \
                 or c == 0x5C:
             needs_quote = True
@@ -294,7 +294,7 @@ def _shell_quote(s: String) -> String:
         return s
     var buf = List[UInt8]()
     buf.append(0x22)  # opening "
-    for ref c in b:
+    for ref c in bytes:
         if c == 0x22 or c == 0x5C:
             buf.append(0x5C)
         buf.append(c)
@@ -309,9 +309,9 @@ def shell_escape_path(path: String) -> String:
     drag-to-insert. Only the ASCII metacharacters are escaped; multi-byte
     UTF-8 bytes (>= 0x80) pass through untouched."""
     var specials = String(" \t\n\\'\"`$()[]{}<>|;&#*?!~").as_bytes()
-    var b = path.as_bytes()
+    var bytes = path.as_bytes()
     var out = List[UInt8]()
-    for ref byte in b:
+    for ref byte in bytes:
         var special = False
         for ref current_byte in specials:
             if current_byte == byte:
@@ -342,10 +342,10 @@ def shell_single_quote(s: String) -> String:
     """Wrap ``s`` in single quotes for ``/bin/sh``, turning each embedded
     ``'`` into the standard ``'\\''`` close/escape/reopen sequence. Works on
     raw bytes so multibyte UTF-8 passes through intact."""
-    var b = s.as_bytes()
+    var bytes = s.as_bytes()
     var out = List[UInt8]()
     out.append(0x27)
-    for ref byte in b:
+    for ref byte in bytes:
         if byte == 0x27:
             out.append(0x27)
             out.append(0x5C)
@@ -465,12 +465,12 @@ def display_columns(s: String) -> Int:
 
     ASCII text — nearly every label and line — is one cell a byte and
     is recognized 32 bytes at a time (``_one_cell_run``)."""
-    var b = s.as_bytes()
-    var n = len(b)
+    var bytes = s.as_bytes()
+    var n = len(bytes)
     var offset = 0
     var cols = 0
     while offset < n:
-        var run = _one_cell_run(b, offset, n, False)
+        var run = _one_cell_run(bytes, offset, n, False)
         cols += run - offset
         offset = run
         if offset >= n:
@@ -492,8 +492,8 @@ def truncate_to_columns(s: String, max_cols: Int) -> String:
     ``""`` for ``max_cols <= 0`` and ``s`` unchanged when it already fits."""
     if max_cols <= 0:
         return String("")
-    var b = s.as_bytes()
-    var n = len(b)
+    var bytes = s.as_bytes()
+    var n = len(bytes)
     var cols = 0
     var offset = 0
     while offset < n:
@@ -505,7 +505,7 @@ def truncate_to_columns(s: String, max_cols: Int) -> String:
         offset += info[1]
     if offset >= n:
         return s
-    return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=b.unsafe_ptr(), length=offset)))
+    return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr(), length=offset)))
 
 
 def tail_to_columns(s: String, max_cols: Int) -> String:
@@ -519,8 +519,8 @@ def tail_to_columns(s: String, max_cols: Int) -> String:
     and ``s`` unchanged when it already fits."""
     if max_cols <= 0:
         return String("")
-    var b = s.as_bytes()
-    var n = len(b)
+    var bytes = s.as_bytes()
+    var n = len(bytes)
     var total = display_columns(s)
     if total <= max_cols:
         return s
@@ -529,7 +529,7 @@ def tail_to_columns(s: String, max_cols: Int) -> String:
         var info = codepoint_at(s, offset)
         total -= char_width(info[0])
         offset += info[1]
-    return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=b.unsafe_ptr().unsafe_offset(offset), length=n - offset)))
+    return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(offset), length=n - offset)))
 
 
 def same_text(a: String, b: String) -> Bool:
@@ -538,11 +538,11 @@ def same_text(a: String, b: String) -> Bool:
     Two heap strings at the same address with the same length *are* the
     same bytes: a copy holding a reference keeps the buffer from being
     freed or written in place."""
-    var ab = a.as_bytes()
-    var bb = b.as_bytes()
-    if len(ab) != len(bb):
+    var a_bytes = a.as_bytes()
+    var b_bytes = b.as_bytes()
+    if len(a_bytes) != len(b_bytes):
         return False
-    if ab.unsafe_ptr() == bb.unsafe_ptr():
+    if a_bytes.unsafe_ptr() == b_bytes.unsafe_ptr():
         return True
     return a == b
 
@@ -592,11 +592,11 @@ def codepoint_at(s: String, col: Int) -> Tuple[Int, Int]:
     Returns ``(codepoint, byte_size)``. Past-EOL or truncated UTF-8
     returns ``(0, 1)`` so callers can advance one byte and try again
     rather than looping forever on malformed input."""
-    var b = s.as_bytes()
-    var n = len(b)
+    var bytes = s.as_bytes()
+    var n = len(bytes)
     if col < 0 or col >= n:
         return (0, 1)
-    var c = Int(b[col])
+    var c = Int(bytes[col])
     if c < 0x80:
         return (c, 1)
     var size = 1
@@ -612,22 +612,22 @@ def codepoint_at(s: String, col: Int) -> Tuple[Int, Int]:
     # as the lead byte alone (advance 1) rather than masking garbage and
     # swallowing the following valid bytes, which would skew the cell↔byte map.
     for byte_index in range(1, size):
-        if (Int(b[col + byte_index]) & 0xC0) != 0x80:
+        if (Int(bytes[col + byte_index]) & 0xC0) != 0x80:
             return (c, 1)
     if size == 2:
-        return (((c & 0x1F) << 6) | (Int(b[col + 1]) & 0x3F), 2)
+        return (((c & 0x1F) << 6) | (Int(bytes[col + 1]) & 0x3F), 2)
     if size == 3:
         return (
             ((c & 0x0F) << 12)
-            | ((Int(b[col + 1]) & 0x3F) << 6)
-            | (Int(b[col + 2]) & 0x3F),
+            | ((Int(bytes[col + 1]) & 0x3F) << 6)
+            | (Int(bytes[col + 2]) & 0x3F),
             3,
         )
     return (
         ((c & 0x07) << 18)
-        | ((Int(b[col + 1]) & 0x3F) << 12)
-        | ((Int(b[col + 2]) & 0x3F) << 6)
-        | (Int(b[col + 3]) & 0x3F),
+        | ((Int(bytes[col + 1]) & 0x3F) << 12)
+        | ((Int(bytes[col + 2]) & 0x3F) << 6)
+        | (Int(bytes[col + 3]) & 0x3F),
         4,
     )
 
@@ -809,14 +809,14 @@ def prev_codepoint_start(s: String, col: Int) -> Int:
     instead of indexing out of bounds, which aborts the process."""
     if col <= 0:
         return 0
-    var b = s.as_bytes()
-    var n = len(b)
+    var bytes = s.as_bytes()
+    var n = len(bytes)
     if n == 0:
         return 0
     var c = col - 1
     if c > n - 1:
         c = n - 1
-    while c > 0 and (Int(b[c]) & 0xC0) == 0x80:
+    while c > 0 and (Int(bytes[c]) & 0xC0) == 0x80:
         c -= 1
     return c
 
@@ -1071,12 +1071,12 @@ def parse_int_prefix(s: String, start: Int, stop: Int) -> Int:
     ``stop``). Returns ``-1`` when ``start`` is already past a non-digit
     so callers can distinguish "no number" from "number that happens to
     be 0"."""
-    var b = s.as_bytes()
+    var bytes = s.as_bytes()
     var offset = start
     var n = 0
     var saw = False
-    while offset < stop and offset < len(b):
-        var c = Int(b[offset])
+    while offset < stop and offset < len(bytes):
+        var c = Int(bytes[offset])
         if c < 0x30 or c > 0x39:
             break
         n = n * 10 + (c - 0x30)
@@ -1098,9 +1098,9 @@ def percent_encode_uri_path(s: String) -> String:
     byte — becomes ``%XX`` with uppercase hex, which is what spec-compliant
     servers and language servers expect.
     """
-    var b = s.as_bytes()
+    var bytes = s.as_bytes()
     var out = List[UInt8]()
-    for ref byte in b:
+    for ref byte in bytes:
         var c = Int(byte)
         var unreserved = (0x41 <= c and c <= 0x5A) \
             or (0x61 <= c and c <= 0x7A) \
@@ -1124,10 +1124,10 @@ def split_open_arg(arg: String) -> Tuple[String, Int]:
     native wrapper and a second ``tk`` invocation append ``\\x1f<line>``
     when forwarding a ``turbokod://open?...&line=N`` URL; plain paths come
     through unchanged."""
-    var b = arg.as_bytes()
-    for offset in range(len(b)):
-        if b[offset] == 0x1F:
-            var line = parse_int_prefix(arg, offset + 1, len(b))
+    var bytes = arg.as_bytes()
+    for offset in range(len(bytes)):
+        if bytes[offset] == 0x1F:
+            var line = parse_int_prefix(arg, offset + 1, len(bytes))
             return (byte_slice(arg, 0, offset), line if line > 0 else 0)
     return (arg, 0)
 
@@ -1199,7 +1199,7 @@ def fnv_str(h: UInt64, s: String) -> UInt64:
     """``h`` with ``s``'s bytes, then its length, mixed in (the length
     keeps ``"ab", "c"`` apart from ``"a", "bc"``)."""
     var out = h
-    var b = s.as_bytes()
-    for ref byte in b:
+    var bytes = s.as_bytes()
+    for ref byte in bytes:
         out = (out ^ UInt64(byte)) * UInt64(0x100000001B3)
-    return fnv_int(out, len(b))
+    return fnv_int(out, len(bytes))

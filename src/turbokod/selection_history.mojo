@@ -71,10 +71,10 @@ def _patch_attr(line: String) -> Attr:
             or starts_with(line, String("rename ")) \
             or starts_with(line, String("similarity ")):
         return Attr(YELLOW, EDITOR_BG)
-    var b = line.as_bytes()
-    if len(b) > 0 and b[0] == 0x2B:  # '+'
+    var bytes = line.as_bytes()
+    if len(bytes) > 0 and bytes[0] == 0x2B:  # '+'
         return Attr(GREEN, EDITOR_BG)
-    if len(b) > 0 and b[0] == 0x2D:  # '-'
+    if len(bytes) > 0 and bytes[0] == 0x2D:  # '-'
         return Attr(LIGHT_RED, EDITOR_BG)
     return Attr(EDITOR_FG, EDITOR_BG)
 

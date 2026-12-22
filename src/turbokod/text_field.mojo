@@ -272,8 +272,8 @@ struct TextField(Copyable, Movable):
         if not self.has_selection():
             return String("")
         var rng = self._sel_range()
-        var b = self.text.as_bytes()
-        return String(StringSpan(unsafe_from_utf8=b[rng[0]:rng[1]]))
+        var bytes = self.text.as_bytes()
+        return String(StringSpan(unsafe_from_utf8=bytes[rng[0]:rng[1]]))
 
     def select_all(mut self):
         self.anchor = 0
@@ -795,9 +795,9 @@ def _sanitize_single_line(text: String) -> String:
     bytes >= 0x20 and UTF-8 continuation bytes (>= 0x80) are
     preserved so a paste of e.g. ``café`` survives.
     """
-    var b = text.as_bytes()
+    var bytes = text.as_bytes()
     var out = List[UInt8]()
-    for ref byte in b:
+    for ref byte in bytes:
         if byte < 0x20 or byte == 0x7F:
             continue
         out.append(byte)
@@ -810,8 +810,8 @@ def _splice(text: String, start: Int, end: Int, replacement: String) -> String:
     """Return ``text`` with bytes ``[start, end)`` replaced by
     ``replacement``. Boundary-clamped so callers don't have to
     pre-validate."""
-    var b = text.as_bytes()
-    var n = len(b)
+    var text_bytes = text.as_bytes()
+    var n = len(text_bytes)
     var s = start
     var e = end
     if s < 0:
@@ -820,14 +820,14 @@ def _splice(text: String, start: Int, end: Int, replacement: String) -> String:
         e = n
     if s > e:
         s = e
-    var rb = replacement.as_bytes()
+    var replacement_bytes = replacement.as_bytes()
     var out = List[UInt8]()
     for offset in range(s):
-        out.append(b[offset])
-    for ref byte in rb:
+        out.append(text_bytes[offset])
+    for ref byte in replacement_bytes:
         out.append(byte)
     for offset in range(e, n):
-        out.append(b[offset])
+        out.append(text_bytes[offset])
     if len(out) == 0:
         return String("")
     return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=out.unsafe_ptr(), length=len(out))))

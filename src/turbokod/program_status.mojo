@@ -168,28 +168,28 @@ def disarm_text(s: String) -> String:
     bidi embeddings / overrides / isolates (U+202A–202E, U+2066–2069), the
     zero-width and direction marks (U+200B–200F) and U+FEFF. Ghostty has
     already refused control characters."""
-    var b = s.as_bytes()
-    var out = List[UInt8](capacity=len(b))
+    var bytes = s.as_bytes()
+    var out = List[UInt8](capacity=len(bytes))
     var offset = 0
-    var n = len(b)
+    var n = len(bytes)
     var changed = False
     while offset < n:
-        if offset + 2 < n and b[offset] == 0xE2 and b[offset + 1] == 0x80 \
-                and ((b[offset + 2] >= 0x8B and b[offset + 2] <= 0x8F)
-                     or (b[offset + 2] >= 0xAA and b[offset + 2] <= 0xAE)):
+        if offset + 2 < n and bytes[offset] == 0xE2 and bytes[offset + 1] == 0x80 \
+                and ((bytes[offset + 2] >= 0x8B and bytes[offset + 2] <= 0x8F)
+                     or (bytes[offset + 2] >= 0xAA and bytes[offset + 2] <= 0xAE)):
             offset += 3
             changed = True
             continue
-        if offset + 2 < n and b[offset] == 0xE2 and b[offset + 1] == 0x81 \
-                and b[offset + 2] >= 0xA6 and b[offset + 2] <= 0xA9:
+        if offset + 2 < n and bytes[offset] == 0xE2 and bytes[offset + 1] == 0x81 \
+                and bytes[offset + 2] >= 0xA6 and bytes[offset + 2] <= 0xA9:
             offset += 3
             changed = True
             continue
-        if offset + 2 < n and b[offset] == 0xEF and b[offset + 1] == 0xBB and b[offset + 2] == 0xBF:
+        if offset + 2 < n and bytes[offset] == 0xEF and bytes[offset + 1] == 0xBB and bytes[offset + 2] == 0xBF:
             offset += 3
             changed = True
             continue
-        out.append(b[offset])
+        out.append(bytes[offset])
         offset += 1
     if not changed:
         return s

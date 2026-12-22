@@ -376,13 +376,13 @@ def eq_ci(a: String, b: String) -> Bool:
 
 def starts_with_ci(name: String, prefix: String) -> Bool:
     """``name`` begins with ``prefix``, ignoring ASCII case."""
-    var nb = name.as_bytes()
-    var pb = prefix.as_bytes()
-    var n = len(pb)
-    if n > len(nb):
+    var name_bytes = name.as_bytes()
+    var prefix_bytes = prefix.as_bytes()
+    var n = len(prefix_bytes)
+    if n > len(name_bytes):
         return False
-    var pa = nb.unsafe_ptr()
-    var pp = pb.unsafe_ptr()
+    var pa = name_bytes.unsafe_ptr()
+    var pp = prefix_bytes.unsafe_ptr()
     var diff = SIMD[DType.uint8, FOLD_W](0)
     var offset = 0
     while offset + FOLD_W <= n:

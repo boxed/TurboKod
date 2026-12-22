@@ -197,12 +197,12 @@ def test_speller_add_user_word_persists_and_check_word_passes() raises:
     # On-disk: the file exists and contains the word.
     var content = read_file(path)
     var lines = List[String]()
-    var b = content.as_bytes()
+    var bytes = content.as_bytes()
     var start = 0
     var offset = 0
-    while offset < len(b):
-        if b[offset] == 0x0A:
-            lines.append(String(StringSpan(unsafe_from_utf8=b[start:offset])))
+    while offset < len(bytes):
+        if bytes[offset] == 0x0A:
+            lines.append(String(StringSpan(unsafe_from_utf8=bytes[start:offset])))
             start = offset + 1
         offset += 1
     var saw = False

@@ -189,10 +189,10 @@ struct LineTable(Copyable, Movable):
     def __init__(out self, var text: String):
         var starts = List[Int]()
         starts.append(0)
-        var b = text.as_bytes()
-        var n = len(b)
+        var bytes = text.as_bytes()
+        var n = len(bytes)
         for offset in range(n):
-            if b[offset] == UInt8(0x0A):
+            if bytes[offset] == UInt8(0x0A):
                 starts.append(offset + 1)
         self.text = text^
         self.starts = starts^
@@ -207,11 +207,11 @@ struct LineTable(Copyable, Movable):
         if row < 0 or row >= len(self.starts):
             return (0, 0)
         var start = self.starts[row]
-        var b = self.text.as_bytes()
-        var end = len(b)
+        var bytes = self.text.as_bytes()
+        var end = len(bytes)
         if row + 1 < len(self.starts):
             end = self.starts[row + 1] - 1  # drop the '\n'
-        if end > start and b[end - 1] == UInt8(0x0D):
+        if end > start and bytes[end - 1] == UInt8(0x0D):
             end -= 1  # drop a CRLF '\r'
         if end < start:
             end = start

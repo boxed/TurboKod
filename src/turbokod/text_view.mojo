@@ -1236,8 +1236,8 @@ struct TextLog(Copyable, Movable):
         var parsed = parse_sgr(text, resolved)
         var clean = parsed[0]
         ref runs = parsed[1]
-        var b = clean.as_bytes()
-        if len(b) == 0:
+        var bytes = clean.as_bytes()
+        if len(bytes) == 0:
             # An all-escape chunk (e.g. a lone ``\\x1b[2K``) cleans to
             # nothing — append no row and leave the open-line state alone.
             return
@@ -1254,9 +1254,9 @@ struct TextLog(Copyable, Movable):
             continue_open = False
         var first = True
         var start = 0
-        for offset in range(len(b)):
-            if b[offset] == 0x0A:  # '\n'
-                var seg = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=b.unsafe_ptr().unsafe_offset(start), length=offset - start)))
+        for offset in range(len(bytes)):
+            if bytes[offset] == 0x0A:  # '\n'
+                var seg = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(start), length=offset - start)))
                 var seg_runs = _slice_runs(runs, start, offset)
                 if first and continue_open:
                     self._extend_last(seg^, seg_runs^)
@@ -1264,9 +1264,9 @@ struct TextLog(Copyable, Movable):
                     self._push_line(seg^, resolved, seg_runs^)
                 first = False
                 start = offset + 1
-        if start < len(b):
-            var seg = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=b.unsafe_ptr().unsafe_offset(start), length=len(b) - start)))
-            var seg_runs = _slice_runs(runs, start, len(b))
+        if start < len(bytes):
+            var seg = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=bytes.unsafe_ptr().unsafe_offset(start), length=len(bytes) - start)))
+            var seg_runs = _slice_runs(runs, start, len(bytes))
             if first and continue_open:
                 self._extend_last(seg^, seg_runs^)
             else:
@@ -1274,7 +1274,7 @@ struct TextLog(Copyable, Movable):
         # Line stays "open" only for a streaming chunk that didn't end
         # on a newline; anything else closes the current row so a later
         # streaming append starts fresh rather than gluing onto it.
-        self._last_line_open = streaming and b[len(b) - 1] != 0x0A
+        self._last_line_open = streaming and bytes[len(bytes) - 1] != 0x0A
 
     def _extend_last(mut self, var seg: String, var runs: List[ColorRun]):
         """Glue ``seg`` onto the last (open) line in place, keeping the

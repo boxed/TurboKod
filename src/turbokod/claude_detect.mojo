@@ -116,8 +116,8 @@ def detect_claude_state(lines: List[String]) -> ClaudeState:
         rows_lc.append(fold_ascii(lines[line_index]))
     var joined_bytes = List[UInt8]()
     for ref row in rows_lc:
-        var rb = row.as_bytes()
-        for ref byte in rb:
+        var bytes = row.as_bytes()
+        for ref byte in bytes:
             joined_bytes.append(byte)
     var joined = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=joined_bytes.unsafe_ptr(), length=len(joined_bytes))))
 
@@ -308,8 +308,8 @@ def _join_lines(lines: List[String]) -> String:
     for line_index in range(len(lines)):
         if line_index > 0:
             out.append(UInt8(0x0A))
-        var rb = lines[line_index].as_bytes()
-        for ref byte in rb:
+        var bytes = lines[line_index].as_bytes()
+        for ref byte in bytes:
             out.append(byte)
     return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=out.unsafe_ptr(), length=len(out))))
 
@@ -363,18 +363,18 @@ def _row_starts_with_glyph_space(row_lc: String, glyph: String) -> Bool:
     Spinner glyphs are multibyte UTF-8 (``✻`` is three bytes, ``·`` is
     two), so the check works at the byte level — matching the same
     pattern the rest of the detector uses."""
-    var b = row_lc.as_bytes()
-    var gb = glyph.as_bytes()
-    var n = len(b)
-    var gl = len(gb)
+    var row_lc_bytes = row_lc.as_bytes()
+    var glyph_bytes = glyph.as_bytes()
+    var n = len(row_lc_bytes)
+    var gl = len(glyph_bytes)
     var offset = 0
-    while offset < n and b[offset] == UInt8(0x20):
+    while offset < n and row_lc_bytes[offset] == UInt8(0x20):
         offset += 1
     if offset + gl + 1 > n:
         return False
     for byte_offset in range(gl):
-        if b[offset + byte_offset] != gb[byte_offset]:
+        if row_lc_bytes[offset + byte_offset] != glyph_bytes[byte_offset]:
             return False
-    return b[offset + gl] == UInt8(0x20)
+    return row_lc_bytes[offset + gl] == UInt8(0x20)
 
 

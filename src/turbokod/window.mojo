@@ -493,9 +493,9 @@ def dock_spec_edge(spec: String) -> UInt8:
 def dock_spec_home(spec: String) -> UInt8:
     """The docked edge a ``dock_spec`` falls back to."""
     if spec.startswith("float:"):
-        var b = spec.as_bytes()
+        var bytes = spec.as_bytes()
         var home = edge_from_name(String(StringSpan(
-            unsafe_from_utf8=b[6:len(b)],
+            unsafe_from_utf8=bytes[6:len(bytes)],
         )))
         return home
     if spec.startswith("float"):

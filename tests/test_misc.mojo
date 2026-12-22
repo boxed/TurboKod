@@ -971,14 +971,14 @@ def test_discard_line_round_trip_against_real_git() raises:
     assert_equal(len(per_file), 1)
     # Find the ``+NEW2`` line index in the per-file diff.
     var lines = List[String]()
-    var b = per_file[0].diff.as_bytes()
+    var bytes = per_file[0].diff.as_bytes()
     var s = 0
-    for offset in range(len(b)):
-        if b[offset] == 0x0A:
-            lines.append(String(StringSpan(unsafe_from_utf8=b[s:offset])))
+    for offset in range(len(bytes)):
+        if bytes[offset] == 0x0A:
+            lines.append(String(StringSpan(unsafe_from_utf8=bytes[s:offset])))
             s = offset + 1
-    if s < len(b):
-        lines.append(String(StringSpan(unsafe_from_utf8=b[s:len(b)])))
+    if s < len(bytes):
+        lines.append(String(StringSpan(unsafe_from_utf8=bytes[s:len(bytes)])))
     var target_index = -1
     for line_index in range(len(lines)):
         if lines[line_index] == String("+NEW2"):

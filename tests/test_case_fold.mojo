@@ -41,9 +41,9 @@ from support import _ensure_dir, _rm_rf, _temp_path, setup_test_env
 
 
 def _ref_fold(s: String) -> String:
-    var b = s.as_bytes()
+    var bytes = s.as_bytes()
     var out = List[UInt8]()
-    for ref byte in b:
+    for ref byte in bytes:
         var c = Int(byte)
         if 0x41 <= c and c <= 0x5A:
             c += 0x20
@@ -52,22 +52,22 @@ def _ref_fold(s: String) -> String:
 
 
 def _ref_find_ci(haystack: String, needle: String, start: Int) -> Int:
-    var hb = haystack.as_bytes()
-    var nb = needle.as_bytes()
-    if len(nb) == 0:
+    var haystack_bytes = haystack.as_bytes()
+    var needle_bytes = needle.as_bytes()
+    if len(needle_bytes) == 0:
         # An empty needle matches at ``start`` — but only if ``start`` is
         # a position that exists. The pre-``case_fold`` helper returned
         # ``start`` even past the end; nothing relied on it (query parts
         # are never empty) and the clamped answer is the defensible one.
-        return start if start <= len(hb) else -1
+        return start if start <= len(haystack_bytes) else -1
     if start < 0:
         return -1
     var offset = start
-    while offset + len(nb) <= len(hb):
+    while offset + len(needle_bytes) <= len(haystack_bytes):
         var ok = True
-        for byte_offset in range(len(nb)):
-            var a = Int(hb[offset + byte_offset])
-            var c = Int(nb[byte_offset])
+        for byte_offset in range(len(needle_bytes)):
+            var a = Int(haystack_bytes[offset + byte_offset])
+            var c = Int(needle_bytes[byte_offset])
             if 0x41 <= a and a <= 0x5A: a += 0x20
             if 0x41 <= c and c <= 0x5A: c += 0x20
             if a != c:

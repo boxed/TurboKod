@@ -2248,23 +2248,23 @@ struct DapManager(Copyable, Movable):
         )
         if not starts_with(text, prefix):
             return False
-        var b = text.as_bytes()
+        var bytes = text.as_bytes()
         var p = len(prefix.as_bytes())
         var nl = -1
         var offset = p
-        while offset < len(b):
-            if b[offset] == 0x0A:
+        while offset < len(bytes):
+            if bytes[offset] == 0x0A:
                 nl = offset
                 break
             offset += 1
         var condition: String
         var traceback: String
         if nl < 0:
-            condition = String(StringSpan(unsafe_from_utf8=b[p:]))
+            condition = String(StringSpan(unsafe_from_utf8=bytes[p:]))
             traceback = String("")
         else:
-            condition = String(StringSpan(unsafe_from_utf8=b[p:nl]))
-            traceback = String(StringSpan(unsafe_from_utf8=b[nl + 1:]))
+            condition = String(StringSpan(unsafe_from_utf8=bytes[p:nl]))
+            traceback = String(StringSpan(unsafe_from_utf8=bytes[nl + 1:]))
         var short_error = _last_nonempty_line(traceback)
         if len(short_error.as_bytes()) == 0:
             short_error = String("evaluation failed")
@@ -2576,18 +2576,18 @@ def _last_nonempty_line(text: String) -> String:
     blank lines. Used to reduce a Python traceback string down to its
     final ``ExceptionType: message`` summary, which is what the
     condition-error dialog can fit on its single error row."""
-    var b = text.as_bytes()
-    if len(b) == 0:
+    var bytes = text.as_bytes()
+    if len(bytes) == 0:
         return String("")
-    var end = len(b)
-    while end > 0 and b[end - 1] == 0x0A:
+    var end = len(bytes)
+    while end > 0 and bytes[end - 1] == 0x0A:
         end -= 1
     if end == 0:
         return String("")
     var start = end
-    while start > 0 and b[start - 1] != 0x0A:
+    while start > 0 and bytes[start - 1] != 0x0A:
         start -= 1
-    return String(StringSpan(unsafe_from_utf8=b[start:end]))
+    return String(StringSpan(unsafe_from_utf8=bytes[start:end]))
 
 
 def _default_exception_filters() -> List[String]:
@@ -2680,10 +2680,10 @@ def _is_key_name(name: String) -> Bool:
     ``-2``, ``(1, 2)``, ``None``/``True``/``False``) rather than one of the
     adapter's synthetic rows (debugpy's ``len()``, ``special variables``,
     ``function variables``, …) or an attribute name."""
-    var b = name.as_bytes()
-    if len(b) == 0:
+    var bytes = name.as_bytes()
+    if len(bytes) == 0:
         return False
-    var c = b[0]
+    var c = bytes[0]
     if c == 0x27 or c == 0x22 or c == 0x28 or c == 0x2D:   # ' " ( -
         return True
     if c >= 0x30 and c <= 0x39:
@@ -2694,10 +2694,10 @@ def _is_key_name(name: String) -> Bool:
 
 def _is_index_name(name: String) -> Bool:
     """A list element's child name (``0``, ``12``) — not ``len()`` etc."""
-    var b = name.as_bytes()
-    if len(b) == 0:
+    var bytes = name.as_bytes()
+    if len(bytes) == 0:
         return False
-    for ref byte in b:
+    for ref byte in bytes:
         if byte < 0x30 or byte > 0x39:
             return False
     return True

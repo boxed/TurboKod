@@ -1853,10 +1853,10 @@ def test_run_session_lifecycle() raises:
     assert_false(s.is_running())
     # Captured output had the printf payload — covers the drain path
     # at least once (the kernel may deliver before or after exit).
-    var cb = captured.as_bytes()
+    var bytes = captured.as_bytes()
     var has_hi = False
-    for offset in range(len(cb)):
-        if offset + 1 < len(cb) and cb[offset] == 0x68 and cb[offset + 1] == 0x69:
+    for offset in range(len(bytes)):
+        if offset + 1 < len(bytes) and bytes[offset] == 0x68 and bytes[offset + 1] == 0x69:
             has_hi = True
             break
     assert_true(has_hi)

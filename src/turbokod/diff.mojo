@@ -321,15 +321,15 @@ def _codepoints_with_offsets(s: String) -> Tuple[List[String], List[Int]]:
     offsets (length ``len(cps) + 1``; the last entry is the total byte count)."""
     var cps = List[String]()
     var offs = List[Int]()
-    var b = s.as_bytes()
-    var n = len(b)
+    var bytes = s.as_bytes()
+    var n = len(bytes)
     var offset = 0
     while offset < n:
         offs.append(offset)
         var byte_offset = offset + 1
-        while byte_offset < n and (Int(b[byte_offset]) & 0xC0) == 0x80:
+        while byte_offset < n and (Int(bytes[byte_offset]) & 0xC0) == 0x80:
             byte_offset += 1
-        cps.append(String(StringSpan(unsafe_from_utf8=b[offset:byte_offset])))
+        cps.append(String(StringSpan(unsafe_from_utf8=bytes[offset:byte_offset])))
         offset = byte_offset
     offs.append(n)
     return (cps^, offs^)
@@ -379,8 +379,8 @@ def _lstrip_ws(s: String) -> String:
     a deep indent would otherwise floor every same-depth pair's score near 0.5
     (8 shared spaces over a ~16-char line), which is enough to mis-pair
     unrelated lines in a restructured block."""
-    var b = s.as_bytes()
-    return String(StringSpan(unsafe_from_utf8=b[leading_indent_bytes(s):len(b)]))
+    var bytes = s.as_bytes()
+    return String(StringSpan(unsafe_from_utf8=bytes[leading_indent_bytes(s):len(bytes)]))
 
 
 def _line_similarity(a: String, b: String) -> Float64:
@@ -752,16 +752,16 @@ def unified_diff(
 def whitespace_key(line: String) -> String:
     """``line`` without its leading and trailing spaces, tabs and ``\\r`` —
     what two lines must share to differ in whitespace only."""
-    var b = line.as_bytes()
+    var bytes = line.as_bytes()
     var s = 0
-    var e = len(b)
-    while s < e and (b[s] == 0x20 or b[s] == 0x09):
+    var e = len(bytes)
+    while s < e and (bytes[s] == 0x20 or bytes[s] == 0x09):
         s += 1
-    while e > s and (b[e - 1] == 0x20 or b[e - 1] == 0x09 or b[e - 1] == 0x0D):
+    while e > s and (bytes[e - 1] == 0x20 or bytes[e - 1] == 0x09 or bytes[e - 1] == 0x0D):
         e -= 1
-    if s == 0 and e == len(b):
+    if s == 0 and e == len(bytes):
         return line
-    return String(StringSpan(unsafe_from_utf8=b[s:e]))
+    return String(StringSpan(unsafe_from_utf8=bytes[s:e]))
 
 
 def is_whitespace_change(old: String, new: String) -> Bool:
@@ -773,10 +773,10 @@ def is_whitespace_change(old: String, new: String) -> Bool:
 def _is_body_line(line: String) -> Bool:
     """A line that belongs to a hunk's body: `` ``, ``+``, ``-`` or ``\\``
     first, or empty (a context blank that lost its leading space)."""
-    var b = line.as_bytes()
-    if len(b) == 0:
+    var bytes = line.as_bytes()
+    if len(bytes) == 0:
         return True
-    var c = Int(b[0])
+    var c = Int(bytes[0])
     return c == 0x20 or c == 0x2B or c == 0x2D or c == 0x5C
 
 
@@ -803,15 +803,15 @@ def _realign_hunk(body: List[String], mut out: List[String]):
     var new_open = List[Bool]()
     var last = 0x20
     for ref body_line in body:
-        var b = body_line.as_bytes()
-        var c = Int(b[0]) if len(b) > 0 else 0x20
+        var bytes = body_line.as_bytes()
+        var c = Int(bytes[0]) if len(bytes) > 0 else 0x20
         if c == 0x5C:
             if last != 0x2B and len(old_open) > 0:
                 old_open[len(old_open) - 1] = True
             if last != 0x2D and len(new_open) > 0:
                 new_open[len(new_open) - 1] = True
             continue
-        var text = String(StringSpan(unsafe_from_utf8=b[1:])) if len(b) > 0 \
+        var text = String(StringSpan(unsafe_from_utf8=bytes[1:])) if len(bytes) > 0 \
             else String("")
         if c != 0x2B:
             old_lines.append(text)
@@ -886,8 +886,8 @@ def realign_whitespace_changes(diff: String) -> String:
     var changed = False
     var line_index = 0
     while line_index < len(lines):
-        var b = lines[line_index].as_bytes()
-        if not (len(b) >= 2 and b[0] == 0x40 and b[1] == 0x40):
+        var bytes = lines[line_index].as_bytes()
+        if not (len(bytes) >= 2 and bytes[0] == 0x40 and bytes[1] == 0x40):
             out.append(lines[line_index])
             line_index += 1
             continue

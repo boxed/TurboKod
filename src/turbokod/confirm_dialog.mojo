@@ -122,9 +122,9 @@ struct ConfirmDialog(Movable):
                 String(" ") + label + String(" "), 0, 0, hotkey_col=1,
             ))
             var key = UInt32(0)
-            var b = label.as_bytes()
-            if len(b) > 0:
-                key = _lower_ascii(UInt32(b[0]))
+            var bytes = label.as_bytes()
+            if len(bytes) > 0:
+                key = _lower_ascii(UInt32(bytes[0]))
             self._keys.append(key)
         self._focus = FocusGroup(len(labels))
         self._focus.focus_force(default_index)

@@ -17,14 +17,14 @@ from .string_utils import shell_single_quote
 
 def _starts_with_http(url: String) -> Bool:
     """True iff ``url`` begins with ``http://`` or ``https://``."""
-    var b = url.as_bytes()
-    var n = len(b)
-    if n < 7 or b[0] != 0x68 or b[1] != 0x74 or b[2] != 0x74 or b[3] != 0x70:
+    var bytes = url.as_bytes()
+    var n = len(bytes)
+    if n < 7 or bytes[0] != 0x68 or bytes[1] != 0x74 or bytes[2] != 0x74 or bytes[3] != 0x70:
         return False
-    if b[4] == 0x3A and b[5] == 0x2F and b[6] == 0x2F:
+    if bytes[4] == 0x3A and bytes[5] == 0x2F and bytes[6] == 0x2F:
         return True   # http://
-    if n >= 8 and b[4] == 0x73 and b[5] == 0x3A and b[6] == 0x2F \
-            and b[7] == 0x2F:
+    if n >= 8 and bytes[4] == 0x73 and bytes[5] == 0x3A and bytes[6] == 0x2F \
+            and bytes[7] == 0x2F:
         return True   # https://
     return False
 

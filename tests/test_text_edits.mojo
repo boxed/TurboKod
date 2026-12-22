@@ -258,11 +258,11 @@ def _random_text(mut seed: Int) -> String:
 
 
 def _offset(text: String, row: Int, col: Int) -> Int:
-    var b = text.as_bytes()
+    var bytes = text.as_bytes()
     var r = 0
     var offset = 0
     while r < row:
-        if b[offset] == 0x0A:
+        if bytes[offset] == 0x0A:
             r += 1
         offset += 1
     return offset + col

@@ -72,8 +72,8 @@ def seed_priority(path: String, is_definition: Bool) -> Int:
         bucket = SEED_DEF_IN_PROSE if is_definition \
             else SEED_MENTION_IN_PROSE
     var depth = 0
-    var b = path.as_bytes()
-    for ref byte in b:
+    var bytes = path.as_bytes()
+    for ref byte in bytes:
         if byte == 0x2F:
             depth += 1
     if depth >= (1 << _DEPTH_BITS):
@@ -171,11 +171,11 @@ def is_definition_keyword(word: Span[UInt8, _]) -> Bool:
 
 
 def _eq(word: Span[UInt8, _], lit: StringSpan) -> Bool:
-    var lb = lit.as_bytes()
-    if len(word) != len(lb):
+    var bytes = lit.as_bytes()
+    if len(word) != len(bytes):
         return False
-    for offset in range(len(lb)):
-        if word[offset] != lb[offset]:
+    for offset in range(len(bytes)):
+        if word[offset] != bytes[offset]:
             return False
     return True
 
@@ -200,17 +200,17 @@ def file_kind(path: String) -> Int:
     ``x__tests.py``, ``x_test.go``, ``x.spec.ts``, ``FooTests.swift``).
     """
     var name = basename(path)
-    var nb = name.as_bytes()
-    if len(nb) == 0:
+    var bytes = name.as_bytes()
+    if len(bytes) == 0:
         return _KIND_PROSE
     var dot = -1
-    for offset in range(len(nb)):
-        if nb[offset] == 0x2E:
+    for offset in range(len(bytes)):
+        if bytes[offset] == 0x2E:
             dot = offset
     if dot <= 0:
         # Dotfile or no extension at all.
         return _KIND_PROSE
-    var ext = String(StringSpan(unsafe_from_utf8=nb[dot + 1:len(nb)]))
+    var ext = String(StringSpan(unsafe_from_utf8=bytes[dot + 1:len(bytes)]))
     if _is_prose_extension(fold_ascii(ext)):
         return _KIND_PROSE
     if _looks_like_test_path(path, name):
@@ -219,47 +219,47 @@ def file_kind(path: String) -> Int:
 
 
 def _is_prose_extension(ext: String) -> Bool:
-    var e = ext.as_bytes()
-    var n = len(e)
+    var bytes = ext.as_bytes()
+    var n = len(bytes)
     if n == 2:
-        return _eq(e, "md") or _eq(e, "po")
+        return _eq(bytes, "md") or _eq(bytes, "po")
     if n == 3:
-        return _eq(e, "rst") or _eq(e, "txt") or _eq(e, "mdx") \
-            or _eq(e, "org") or _eq(e, "tex") or _eq(e, "htm") \
-            or _eq(e, "xml") or _eq(e, "yml") or _eq(e, "ini") \
-            or _eq(e, "cfg") or _eq(e, "csv") or _eq(e, "tsv") \
-            or _eq(e, "log") or _eq(e, "pot") or _eq(e, "svg") \
-            or _eq(e, "bib")
+        return _eq(bytes, "rst") or _eq(bytes, "txt") or _eq(bytes, "mdx") \
+            or _eq(bytes, "org") or _eq(bytes, "tex") or _eq(bytes, "htm") \
+            or _eq(bytes, "xml") or _eq(bytes, "yml") or _eq(bytes, "ini") \
+            or _eq(bytes, "cfg") or _eq(bytes, "csv") or _eq(bytes, "tsv") \
+            or _eq(bytes, "log") or _eq(bytes, "pot") or _eq(bytes, "svg") \
+            or _eq(bytes, "bib")
     if n == 4:
-        return _eq(e, "text") or _eq(e, "adoc") or _eq(e, "html") \
-            or _eq(e, "json") or _eq(e, "yaml") or _eq(e, "toml") \
-            or _eq(e, "lock") or _eq(e, "conf")
+        return _eq(bytes, "text") or _eq(bytes, "adoc") or _eq(bytes, "html") \
+            or _eq(bytes, "json") or _eq(bytes, "yaml") or _eq(bytes, "toml") \
+            or _eq(bytes, "lock") or _eq(bytes, "conf")
     if n == 8:
-        return _eq(e, "markdown") or _eq(e, "asciidoc")
+        return _eq(bytes, "markdown") or _eq(bytes, "asciidoc")
     return False
 
 
 def _looks_like_test_path(path: String, name: String) -> Bool:
     # Directory segments: ``tests/``, ``test/``, ``__tests__/``,
     # ``spec/``, ``testing/``. The basename is excluded from this scan.
-    var pb = path.as_bytes()
+    var path_bytes = path.as_bytes()
     var seg_start = 0
     var last_slash = -1
-    for offset in range(len(pb)):
-        if pb[offset] == 0x2F:
+    for offset in range(len(path_bytes)):
+        if path_bytes[offset] == 0x2F:
             last_slash = offset
-    for offset in range(len(pb)):
-        if pb[offset] == 0x2F:
+    for offset in range(len(path_bytes)):
+        if path_bytes[offset] == 0x2F:
             if offset > seg_start and offset <= last_slash \
-                    and _is_test_dir_segment(pb[seg_start:offset]):
+                    and _is_test_dir_segment(path_bytes[seg_start:offset]):
                 return True
             seg_start = offset + 1
-    var nb = name.as_bytes()
+    var name_bytes = name.as_bytes()
     var dot = -1
-    for offset in range(len(nb)):
-        if nb[offset] == 0x2E:
+    for offset in range(len(name_bytes)):
+        if name_bytes[offset] == 0x2E:
             dot = offset
-    var stem = nb[0:dot] if dot > 0 else nb
+    var stem = name_bytes[0:dot] if dot > 0 else name_bytes
     if _starts(stem, "test_") or _eq(stem, "test") or _eq(stem, "tests") \
             or _eq(stem, "conftest"):
         return True
@@ -278,22 +278,22 @@ def _is_test_dir_segment(seg: Span[UInt8, _]) -> Bool:
 
 
 def _starts(b: Span[UInt8, _], lit: StringSpan) -> Bool:
-    var lb = lit.as_bytes()
-    if len(b) < len(lb):
+    var bytes = lit.as_bytes()
+    if len(b) < len(bytes):
         return False
-    for offset in range(len(lb)):
-        if b[offset] != lb[offset]:
+    for offset in range(len(bytes)):
+        if b[offset] != bytes[offset]:
             return False
     return True
 
 
 def _ends(b: Span[UInt8, _], lit: StringSpan) -> Bool:
-    var lb = lit.as_bytes()
-    if len(b) < len(lb):
+    var bytes = lit.as_bytes()
+    if len(b) < len(bytes):
         return False
-    var off = len(b) - len(lb)
-    for offset in range(len(lb)):
-        if b[off + offset] != lb[offset]:
+    var off = len(b) - len(bytes)
+    for offset in range(len(bytes)):
+        if b[off + offset] != bytes[offset]:
             return False
     return True
 
