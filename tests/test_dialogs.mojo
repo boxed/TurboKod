@@ -1853,20 +1853,20 @@ def test_color_convert_roundtrips() raises:
     samples.append((255, 255, 255))
     samples.append((18, 52, 86))
     samples.append((127, 200, 9))
-    for ref c in samples:
-        var s = rgb255_to_srgb(c[0], c[1], c[2])
+    for ref sample in samples:
+        var s = rgb255_to_srgb(sample[0], sample[1], sample[2])
         var ok = srgb_to_oklab(s[0], s[1], s[2])
         var ok_srgb = oklab_to_srgb(ok[0], ok[1], ok[2])
         var ok_back = srgb_to_rgb255(ok_srgb[0], ok_srgb[1], ok_srgb[2])
-        assert_equal(ok_back[0], c[0])
-        assert_equal(ok_back[1], c[1])
-        assert_equal(ok_back[2], c[2])
+        assert_equal(ok_back[0], sample[0])
+        assert_equal(ok_back[1], sample[1])
+        assert_equal(ok_back[2], sample[2])
         var hsl = srgb_to_hsl(s[0], s[1], s[2])
         var hsl_srgb = hsl_to_srgb(hsl[0], hsl[1], hsl[2])
         var hsl_back = srgb_to_rgb255(hsl_srgb[0], hsl_srgb[1], hsl_srgb[2])
-        assert_equal(hsl_back[0], c[0])
-        assert_equal(hsl_back[1], c[1])
-        assert_equal(hsl_back[2], c[2])
+        assert_equal(hsl_back[0], sample[0])
+        assert_equal(hsl_back[1], sample[1])
+        assert_equal(hsl_back[2], sample[2])
 
 
 def test_color_convert_formatting() raises:
@@ -2026,9 +2026,9 @@ def test_find_doc_entry_case_insensitive_when_no_exact() raises:
 
 def _doc_entries(*names: String) -> List[DocEntry]:
     var out = List[DocEntry]()
-    for n in names:
+    for name in names:
         out.append(DocEntry(
-            String(n), String("lib/") + String(n), String(""), String("Fns"),
+            String(name), String("lib/") + String(name), String(""), String("Fns"),
         ))
     return out^
 

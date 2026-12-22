@@ -336,8 +336,8 @@ def tk_ios_doc_paint(
             var cp = 0
             if cell.width > 0:
                 cp = 32
-                for c in cell.glyph.codepoints():
-                    cp = Int(c)
+                for codepoint in cell.glyph.codepoints():
+                    cp = Int(codepoint)
                     break
             var a = cell.attr
             var fg = a.fg_rgb if (a.color_mode & FG_TRUECOLOR) != 0 \

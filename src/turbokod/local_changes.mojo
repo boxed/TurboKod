@@ -582,9 +582,9 @@ struct RightPanel(Movable):
     def link_at(self, row: Int, cell: Int) -> String:
         """URL of the link covering cell column ``cell`` of ``row``, or an
         empty string when the position isn't on a link."""
-        for ref l in self.links:
-            if l.row == row and cell >= l.cell_start and cell < l.cell_end:
-                return l.url
+        for ref link in self.links:
+            if link.row == row and cell >= link.cell_start and cell < link.cell_end:
+                return link.url
         return String("")
 
 
@@ -1093,11 +1093,11 @@ def _underline_row_links(
     screen row ``y`` starting at column ``body_x`` (exclusive right edge
     ``x_max``). Attr-only writes, so the glyphs the row already painted
     stay put and only their color + underline change."""
-    for ref l in panel.links:
-        if l.row != row:
+    for ref link in panel.links:
+        if link.row != row:
             continue
-        var x0 = body_x + l.cell_start
-        var x1 = body_x + l.cell_end
+        var x0 = body_x + link.cell_start
+        var x1 = body_x + link.cell_end
         if x0 < body_x:
             x0 = body_x
         if x1 > x_max:
@@ -2109,9 +2109,9 @@ struct LocalChanges(Movable):
         worktree code and path per entry. Equal fingerprints mean the
         worktree/index state the modal renders is unchanged."""
         var fingerprint = String("")
-        for ref s in statuses:
-            fingerprint += String(Int(s.staged)) + "," + String(Int(s.worktree))
-            fingerprint += ":" + s.path + "\n"
+        for ref status in statuses:
+            fingerprint += String(Int(status.staged)) + "," + String(Int(status.worktree))
+            fingerprint += ":" + status.path + "\n"
         return fingerprint^
 
     def _poll_external_change(mut self):
@@ -3563,10 +3563,10 @@ struct LocalChanges(Movable):
         # so the name column doesn't shift sideways as the pane scrolls.
         var gutter_w = 1
         if now > 0:
-            for ref b in self.branches:
-                if b.is_current or b.committer_unix <= 0:
+            for ref branch in self.branches:
+                if branch.is_current or branch.committer_unix <= 0:
                     continue
-                var width = display_columns(format_age(now - b.committer_unix))
+                var width = display_columns(format_age(now - branch.committer_unix))
                 if width > gutter_w:
                     gutter_w = width
         # Gutter spans ``[left + 1, left + 1 + gutter_w)``, then one space,
@@ -5147,8 +5147,8 @@ struct LocalChanges(Movable):
         )
 
     def _has_local_branch(self, name: String) -> Bool:
-        for ref b in self.branches:
-            if not b.is_remote() and b.name == name:
+        for ref branch in self.branches:
+            if not branch.is_remote() and branch.name == name:
                 return True
         return False
 

@@ -41,8 +41,8 @@ def _check(a: List[String], b: List[String]) raises -> Int:
 
 def _lines(spec: String) -> List[String]:
     var out = List[String]()
-    for c in spec.codepoint_slices():
-        out.append(String(c))
+    for character in spec.codepoint_slices():
+        out.append(String(character))
     return out^
 
 

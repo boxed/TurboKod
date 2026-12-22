@@ -185,8 +185,8 @@ def run_display_line(
     for e in env:
         out += e + String(" ")
     out += program
-    for a in args:
-        out += String(" ") + a
+    for arg in args:
+        out += String(" ") + arg
     return out^
 
 

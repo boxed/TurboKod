@@ -47,25 +47,25 @@ def test_rst_grammar_paints_each_construct() raises:
     var saw_list_op = False
     var saw_field_ident = False
 
-    for ref h in highlights:
-        var a = h.attr
-        if h.row == 1 and a == highlight_keyword_attr():
+    for ref highlight in highlights:
+        var a = highlight.attr
+        if highlight.row == 1 and a == highlight_keyword_attr():
             saw_heading = True
-        if h.row == 3 and a == highlight_ident_attr():
+        if highlight.row == 3 and a == highlight_ident_attr():
             saw_directive_ident = True
-        if h.row == 5 and a == highlight_comment_attr():
+        if highlight.row == 5 and a == highlight_comment_attr():
             saw_comment = True
-        if h.row == 7 and a == highlight_string_attr():
+        if highlight.row == 7 and a == highlight_string_attr():
             saw_literal = True
-        if h.row == 8 and a == highlight_ident_attr():
+        if highlight.row == 8 and a == highlight_ident_attr():
             saw_italic_ident = True
-        if h.row == 8 and a == highlight_keyword_attr():
+        if highlight.row == 8 and a == highlight_keyword_attr():
             saw_bold_keyword = True
-        if h.row == 8 and a == highlight_string_attr():
+        if highlight.row == 8 and a == highlight_string_attr():
             saw_role_string = True
-        if h.row == 10 and a == highlight_operator_attr():
+        if highlight.row == 10 and a == highlight_operator_attr():
             saw_list_op = True
-        if h.row == 11 and a == highlight_ident_attr():
+        if highlight.row == 11 and a == highlight_ident_attr():
             saw_field_ident = True
 
     if not saw_heading:

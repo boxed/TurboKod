@@ -147,10 +147,10 @@ def _name_part(s: String) -> String:
     ``[A-Za-z0-9_-]`` becomes ``-``."""
     var out = List[UInt8]()
     var bytes = s.as_bytes()
-    for ref c in bytes:
-        var ok = (c >= 0x30 and c <= 0x39) or (c >= 0x41 and c <= 0x5A) \
-            or (c >= 0x61 and c <= 0x7A) or c == 0x5F or c == 0x2D
-        out.append(c if ok else UInt8(0x2D))
+    for ref byte in bytes:
+        var ok = (byte >= 0x30 and byte <= 0x39) or (byte >= 0x41 and byte <= 0x5A) \
+            or (byte >= 0x61 and byte <= 0x7A) or byte == 0x5F or byte == 0x2D
+        out.append(byte if ok else UInt8(0x2D))
     if len(out) == 0:
         return String("x")
     return String(StringSpan(unsafe_from_utf8=Span(out)))

@@ -158,8 +158,8 @@ def task_slug(title: String) -> String:
     or trailing ``-`` / ``.`` / ``/``. Empty when nothing usable is left."""
     var out = List[UInt8]()
     var gap = False
-    for c in title.as_bytes():
-        var b = c
+    for byte in title.as_bytes():
+        var b = byte
         if 0x41 <= b and b <= 0x5A:
             b += 0x20
         var keep = (0x61 <= b and b <= 0x7A) or (0x30 <= b and b <= 0x39) \

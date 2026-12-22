@@ -143,12 +143,12 @@ def test_intellij_language_injection_html_in_python_string() raises:
     # The body sits between cols 12 and 22 on row 1 (after the
     # opening ``"`` and before the closing ``"``).
     var saw_op_inside_body = False
-    for ref h in highlights:
-        if h.row != 1:
+    for ref highlight in highlights:
+        if highlight.row != 1:
             continue
-        if h.col_start < 12 or h.col_end > 23:
+        if highlight.col_start < 12 or highlight.col_end > 23:
             continue
-        if h.attr == highlight_operator_attr():
+        if highlight.attr == highlight_operator_attr():
             saw_op_inside_body = True
     assert_true(saw_op_inside_body)
 
@@ -170,12 +170,12 @@ def test_intellij_language_injection_inline_marker() raises:
     # multiple non-string highlights — without injection the body
     # would be a single string-attr run.
     var non_string_in_body = 0
-    for ref h in highlights:
-        if h.row != 0:
+    for ref highlight in highlights:
+        if highlight.row != 0:
             continue
-        if h.col_start < 35 or h.col_end > 55:
+        if highlight.col_start < 35 or highlight.col_end > 55:
             continue
-        if h.attr != highlight_string_attr():
+        if highlight.attr != highlight_string_attr():
             non_string_in_body += 1
     assert_true(non_string_in_body > 0)
 
@@ -196,13 +196,13 @@ def test_intellij_language_injection_unknown_language_no_op() raises:
     # cols, and no operator-attr highlight does.
     var saw_string_on_row1 = False
     var saw_op_inside_body = False
-    for ref h in highlights:
-        if h.row != 1:
+    for ref highlight in highlights:
+        if highlight.row != 1:
             continue
-        if h.attr == highlight_string_attr():
+        if highlight.attr == highlight_string_attr():
             saw_string_on_row1 = True
-        if h.col_start >= 8 and h.col_end <= 18 \
-                and h.attr == highlight_operator_attr():
+        if highlight.col_start >= 8 and highlight.col_end <= 18 \
+                and highlight.attr == highlight_operator_attr():
             saw_op_inside_body = True
     assert_true(saw_string_on_row1)
     assert_true(not saw_op_inside_body)
@@ -225,8 +225,8 @@ def test_intellij_language_injection_triple_quoted_python() raises:
     # highlights: tag punctuation, attribute name, etc. — and at
     # least one operator-attr from ``<`` / ``>`` / ``=``.
     var saw_op_on_row2 = False
-    for ref h in highlights:
-        if h.row == 2 and h.attr == highlight_operator_attr():
+    for ref highlight in highlights:
+        if highlight.row == 2 and highlight.attr == highlight_operator_attr():
             saw_op_on_row2 = True
     assert_true(saw_op_on_row2)
 

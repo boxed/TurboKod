@@ -40,8 +40,8 @@ def _checksum(highlights: HighlightList) -> UInt64:
             hl.row, hl.col_start, hl.col_end, Int(hl.attr.fg),
             Int(hl.attr.bg), Int(hl.attr.style),
         ]
-        for w in words:
-            h = (h ^ UInt64(w)) * 0x100000001B3
+        for word in words:
+            h = (h ^ UInt64(word)) * 0x100000001B3
     return h
 
 

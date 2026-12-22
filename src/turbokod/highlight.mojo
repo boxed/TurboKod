@@ -145,11 +145,11 @@ struct HighlightList(Copyable, Movable, Sized):
         var remap = List[UInt16](capacity=len(other.attrs))
         for ref attr in other.attrs:
             remap.append(self._attr_id(attr))
-        for ref p in other.items:
-            if Int(p.row) >= lo_row and Int(p.row) < hi_row:
+        for ref item in other.items:
+            if Int(item.row) >= lo_row and Int(item.row) < hi_row:
                 self.items.append(_PackedHighlight(
-                    Int32(Int(p.row) + row_shift), p.col_start, p.width,
-                    remap[Int(p.attr)],
+                    Int32(Int(item.row) + row_shift), item.col_start, item.width,
+                    remap[Int(item.attr)],
                 ))
 
     def clear(mut self):
@@ -294,16 +294,16 @@ def bundled_grammar_languages() -> List[String]:
     unbundled languages (elm, django-html) come from
     ``built_in_downloadable_grammars`` and are merged in by the picker."""
     var out = List[String]()
-    for g in _bundled_grammars():
-        out.append(g.language)
+    for grammar in _bundled_grammars():
+        out.append(grammar.language)
     return out^
 
 
 def _bundled_grammar_path_for_language(language: String) -> String:
     """The bundled grammar JSON path for ``language_id``, or ``""`` when
     no grammar with that id is shipped in-tree."""
-    for g in _bundled_grammars():
-        if g.language == language:
+    for grammar in _bundled_grammars():
+        if grammar.language == language:
             return _bundled_grammar_json(language)
     return String("")
 
@@ -329,9 +329,9 @@ def _grammar_path_for_ext(ext: String) -> String:
     empty if the registry doesn't know this extension or the file isn't
     on disk yet, in which case the highlighter degrades to its generic
     per-language fallback."""
-    for g in _bundled_grammars():
-        if ext in g.exts:
-            return _bundled_grammar_json(g.language)
+    for grammar in _bundled_grammars():
+        if ext in grammar.exts:
+            return _bundled_grammar_json(grammar.language)
     return user_grammar_path_for_ext(ext)
 
 

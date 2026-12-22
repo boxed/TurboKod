@@ -114,16 +114,16 @@ def breakdown(root: String, files: List[String]):
     var t_read = 0
     var t_hl = 0
     var bytes_hl = 0
-    for ref p in files:
+    for ref file in files:
         var t0 = monotonic_ms()
-        var after = fetch_blob_text(root, String(""), p)
-        var head = fetch_blob_text(root, String("HEAD"), p)
+        var after = fetch_blob_text(root, String(""), file)
+        var head = fetch_blob_text(root, String("HEAD"), file)
         var t1 = monotonic_ms()
         t_blob += t1 - t0
         t0 = monotonic_ms()
         var work: String
         try:
-            work = read_file(join_path(root, p))
+            work = read_file(join_path(root, file))
         except:
             work = String("")
         t1 = monotonic_ms()
@@ -136,7 +136,7 @@ def breakdown(root: String, files: List[String]):
             var lines = split_lines_no_trailing(side)
             var cache = HighlightCache()
             _ = highlight_for_extension_cached(
-                extension_of(p), lines, registry, cache,
+                extension_of(file), lines, registry, cache,
             )
             bytes_hl += len(side.as_bytes())
         t1 = monotonic_ms()

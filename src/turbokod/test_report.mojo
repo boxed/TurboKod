@@ -302,9 +302,9 @@ struct TestReport(Copyable, Movable):
     def feed(mut self, bytes: Span[UInt8, _]):
         """Take the next bytes of the report: every complete line is an
         event, and an incomplete last one waits for the rest."""
-        for ref b in bytes:
-            if b != 0x0A:
-                self._partial.append(b)
+        for ref byte in bytes:
+            if byte != 0x0A:
+                self._partial.append(byte)
                 continue
             if len(self._partial) > 0:
                 var line = String(StringSpan(

@@ -109,11 +109,11 @@ struct GitignoreMatcher(Copyable, Movable):
         ``rel_path`` should use ``/`` separators and not start with ``/``.
         """
         var result = False
-        for ref p in self.patterns:
-            if p.dir_only and not is_dir:
+        for ref pattern in self.patterns:
+            if pattern.dir_only and not is_dir:
                 continue
-            if _gitignore_path_match(p, rel_path):
-                result = not p.negate
+            if _gitignore_path_match(pattern, rel_path):
+                result = not pattern.negate
         return result
 
 

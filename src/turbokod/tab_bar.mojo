@@ -206,9 +206,9 @@ struct TabBar(Movable):
             return -1
         if pos.y < rect.a.y or pos.y >= rect.b.y:
             return -1
-        for ref h in self._hits:
-            if h.start_x <= pos.x and pos.x < h.end_x:
-                return h.index
+        for ref hit in self._hits:
+            if hit.start_x <= pos.x and pos.x < hit.end_x:
+                return hit.index
         return -1
 
     def handle_mouse(mut self, event: Event, rect: Rect) -> Int:

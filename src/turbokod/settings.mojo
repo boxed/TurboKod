@@ -94,9 +94,9 @@ def _digits(text: String, max_len: Int) -> String:
     keeps of a paste or a stray character."""
     var bytes = text.as_bytes()
     var out = String("")
-    for ref b in bytes:
-        if b >= UInt8(0x30) and b <= UInt8(0x39) and len(out.as_bytes()) < max_len:
-            out += chr(Int(b))
+    for ref byte in bytes:
+        if byte >= UInt8(0x30) and byte <= UInt8(0x39) and len(out.as_bytes()) < max_len:
+            out += chr(Int(byte))
     return out^
 
 

@@ -47,8 +47,8 @@ def _text(buffer: TextBuffer) -> String:
 
 def _editor(text: String, *rows: Int) -> Editor:
     var editor = Editor(text)
-    for r in rows:
-        editor.buffer.set_mark(r, True)
+    for row in rows:
+        editor.buffer.set_mark(row, True)
     return editor^
 
 

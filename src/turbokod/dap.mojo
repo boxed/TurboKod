@@ -177,32 +177,32 @@ def classify_dap_message(var value: JsonValue) -> DapIncoming:
         # One pass over the members; ``body`` / ``arguments`` move out of
         # the envelope (it's ours): a stackTrace or variables response
         # must not be cloned per hop.
-        for ref m in value.obj_v:
-            if m.key == "seq":
-                if m.value.is_int():
-                    seq = m.value.int_v
-            elif m.key == "type":
-                if m.value.is_string():
-                    type_str = m.value.str_v
-            elif m.key == "command":
-                if m.value.is_string():
-                    command_opt = Optional[String](m.value.str_v)
-            elif m.key == "event":
-                if m.value.is_string():
-                    event_opt = Optional[String](m.value.str_v)
-            elif m.key == "request_seq":
-                if m.value.is_int():
-                    request_seq_opt = Optional[Int](m.value.int_v)
-            elif m.key == "success":
-                if m.value.is_bool():
-                    success_opt = Optional[Bool](m.value.bool_v)
-            elif m.key == "message":
-                if m.value.is_string():
-                    message_opt = Optional[String](m.value.str_v)
-            elif m.key == "body":
-                body_opt = Optional[JsonValue](take_json(m.value))
-            elif m.key == "arguments":
-                arguments_opt = Optional[JsonValue](take_json(m.value))
+        for ref member in value.obj_v:
+            if member.key == "seq":
+                if member.value.is_int():
+                    seq = member.value.int_v
+            elif member.key == "type":
+                if member.value.is_string():
+                    type_str = member.value.str_v
+            elif member.key == "command":
+                if member.value.is_string():
+                    command_opt = Optional[String](member.value.str_v)
+            elif member.key == "event":
+                if member.value.is_string():
+                    event_opt = Optional[String](member.value.str_v)
+            elif member.key == "request_seq":
+                if member.value.is_int():
+                    request_seq_opt = Optional[Int](member.value.int_v)
+            elif member.key == "success":
+                if member.value.is_bool():
+                    success_opt = Optional[Bool](member.value.bool_v)
+            elif member.key == "message":
+                if member.value.is_string():
+                    message_opt = Optional[String](member.value.str_v)
+            elif member.key == "body":
+                body_opt = Optional[JsonValue](take_json(member.value))
+            elif member.key == "arguments":
+                arguments_opt = Optional[JsonValue](take_json(member.value))
     var kind: DapMsgKind
     if type_str == String("event"):
         kind = DAP_EVENT

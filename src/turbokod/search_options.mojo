@@ -57,8 +57,8 @@ def regex_escape_literal(needle: String) -> String:
     *not* regex — we still need a regex to express the boundary or
     ``(?i)`` flag, so the literal needle is escaped first."""
     var out = List[UInt8]()
-    for b in needle.as_bytes():
-        var c = Int(b)
+    for byte in needle.as_bytes():
+        var c = Int(byte)
         # Every metachar libonig recognizes in the default syntax, the
         # backslash for the escape itself, and ``/`` (harmless escaped,
         # and a delimiter in some grammar contexts).
@@ -67,7 +67,7 @@ def regex_escape_literal(needle: String) -> String:
                 or c == 0x29 or c == 0x5B or c == 0x5D or c == 0x7B \
                 or c == 0x7D or c == 0x7C or c == 0x2F:
             out.append(0x5C)
-        out.append(b)
+        out.append(byte)
     return String(StringSpan(unsafe_from_utf8=Span(out)))
 
 

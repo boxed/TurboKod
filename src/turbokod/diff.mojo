@@ -1129,24 +1129,24 @@ def diff3_merge(
     var conflicts = 0
     var first_conflict_row = -1
 
-    for r in regions:
-        if r.kind == CHUNK_BASE:
-            _append_range(out_lines, base, r.b_lo, r.b_hi)
-        elif r.kind == CHUNK_THEIRS:
-            _append_range(out_lines, theirs, r.t_lo, r.t_hi)
-        elif r.kind == CHUNK_OURS:
-            _append_range(out_lines, ours, r.o_lo, r.o_hi)
+    for region in regions:
+        if region.kind == CHUNK_BASE:
+            _append_range(out_lines, base, region.b_lo, region.b_hi)
+        elif region.kind == CHUNK_THEIRS:
+            _append_range(out_lines, theirs, region.t_lo, region.t_hi)
+        elif region.kind == CHUNK_OURS:
+            _append_range(out_lines, ours, region.o_lo, region.o_hi)
         else:
             if first_conflict_row < 0:
                 first_conflict_row = len(out_lines)
             conflicts += 1
             out_lines.append(String("<<<<<<< ") + ours_label)
-            _append_range(out_lines, ours, r.o_lo, r.o_hi)
+            _append_range(out_lines, ours, region.o_lo, region.o_hi)
             out_lines.append(String("======="))
-            _append_range(out_lines, theirs, r.t_lo, r.t_hi)
+            _append_range(out_lines, theirs, region.t_lo, region.t_hi)
             out_lines.append(String(">>>>>>> ") + theirs_label)
-        if r.anchor_line >= 0:
-            out_lines.append(base[r.anchor_line])
+        if region.anchor_line >= 0:
+            out_lines.append(base[region.anchor_line])
     return MergeResult(out_lines^, conflicts, first_conflict_row)
 
 
@@ -1174,13 +1174,13 @@ def diff3_regions(
     # STABLE region whenever a conflict interrupts it or at the end.
     var pending = List[String]()
 
-    for r in regions:
-        if r.kind == CHUNK_BASE:
-            _append_range(pending, base, r.b_lo, r.b_hi)
-        elif r.kind == CHUNK_THEIRS:
-            _append_range(pending, theirs, r.t_lo, r.t_hi)
-        elif r.kind == CHUNK_OURS:
-            _append_range(pending, ours, r.o_lo, r.o_hi)
+    for region in regions:
+        if region.kind == CHUNK_BASE:
+            _append_range(pending, base, region.b_lo, region.b_hi)
+        elif region.kind == CHUNK_THEIRS:
+            _append_range(pending, theirs, region.t_lo, region.t_hi)
+        elif region.kind == CHUNK_OURS:
+            _append_range(pending, ours, region.o_lo, region.o_hi)
         else:
             # Genuine conflict — flush the pending stable run first so
             # region order matches document order.
@@ -1188,17 +1188,17 @@ def diff3_regions(
                 out.append(MergeRegion.stable(pending^))
                 pending = List[String]()
             var ours_slice = List[String]()
-            _append_range(ours_slice, ours, r.o_lo, r.o_hi)
+            _append_range(ours_slice, ours, region.o_lo, region.o_hi)
             var theirs_slice = List[String]()
-            _append_range(theirs_slice, theirs, r.t_lo, r.t_hi)
+            _append_range(theirs_slice, theirs, region.t_lo, region.t_hi)
             var base_slice = List[String]()
-            _append_range(base_slice, base, r.b_lo, r.b_hi)
+            _append_range(base_slice, base, region.b_lo, region.b_hi)
             out.append(MergeRegion.conflict(
                 ours_slice^, theirs_slice^, base_slice^,
             ))
         # The anchor line itself is agreed text.
-        if r.anchor_line >= 0:
-            pending.append(base[r.anchor_line])
+        if region.anchor_line >= 0:
+            pending.append(base[region.anchor_line])
     if len(pending) > 0:
         out.append(MergeRegion.stable(pending^))
     return out^

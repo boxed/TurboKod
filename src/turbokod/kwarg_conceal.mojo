@@ -42,8 +42,8 @@ def _is_space_byte(b: Int) -> Bool:
 
 def _in_spans(pos: Int, spans: List[Tuple[Int, Int]]) -> Bool:
     """True when ``pos`` falls inside any half-open ``[lo, hi)`` span."""
-    for s in spans:
-        if pos >= s[0] and pos < s[1]:
+    for span in spans:
+        if pos >= span[0] and pos < span[1]:
             return True
     return False
 

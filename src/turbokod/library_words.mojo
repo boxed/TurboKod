@@ -115,13 +115,13 @@ struct LibraryNegatives(Movable):
                 _parse_into(read_file(path), merged)
             except:
                 pass
-        for e in self._days.items():
-            if e.value >= merged.get(e.key, -1):
-                merged[e.key] = e.value
+        for item in self._days.items():
+            if item.value >= merged.get(item.key, -1):
+                merged[item.key] = item.value
         var today = _today()
         var out = String("")
-        for e in merged.items():
-            if today - e.value < NEGATIVE_TTL_DAYS:
-                out += e.key + String("\t") + String(e.value) + String("\n")
+        for item in merged.items():
+            if today - item.value < NEGATIVE_TTL_DAYS:
+                out += item.key + String("\t") + String(item.value) + String("\n")
         make_parent_dirs(path)
         _ = write_file(path, out)

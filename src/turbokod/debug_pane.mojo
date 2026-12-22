@@ -467,11 +467,11 @@ struct DebugPane(Copyable, Movable):
         out.append(PaneRow(
             PANE_ROW_HEADER, locals_label^, 0, 0, False, String(""),
         ))
-        for ref v in locals:
+        for ref local in locals:
             out.append(PaneRow(
                 PANE_ROW_VARIABLE,
-                _format_variable(v.name, v.value),
-                v.variables_reference, 0, False, v.type_name,
+                _format_variable(local.name, local.value),
+                local.variables_reference, 0, False, local.type_name,
             ))
         if len(watch_lines) > 0:
             out.append(PaneRow(PANE_ROW_BLANK, String(""), 0, 0, False, String("")))
@@ -506,12 +506,12 @@ struct DebugPane(Copyable, Movable):
         for row_index in range(len(self.rows)):
             out.append(self.rows[row_index])
             if row_index == parent_row:
-                for ref v in children:
+                for ref child in children:
                     out.append(PaneRow(
                         PANE_ROW_VARIABLE,
-                        _format_variable(v.name, v.value),
-                        v.variables_reference, child_depth, False,
-                        v.type_name,
+                        _format_variable(child.name, child.value),
+                        child.variables_reference, child_depth, False,
+                        child.type_name,
                     ))
         self.rows = out^
 

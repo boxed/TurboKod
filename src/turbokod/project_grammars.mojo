@@ -94,12 +94,12 @@ def write_grammar_overrides(
     Returns False when there's no project root or the write fails."""
     var exts = json_object()
     var seen = List[String]()
-    for ref o in overrides:
-        if len(o.ext.as_bytes()) == 0 or len(o.language_id.as_bytes()) == 0 \
-                or o.ext in seen:
+    for ref override in overrides:
+        if len(override.ext.as_bytes()) == 0 or len(override.language_id.as_bytes()) == 0 \
+                or override.ext in seen:
             continue
-        seen.append(o.ext)
-        exts.put(o.ext, json_str(o.language_id))
+        seen.append(override.ext)
+        exts.put(override.ext, json_str(override.language_id))
     var root = json_object()
     root.put(String("extensions"), exts)
     return write_project_config_json(project_root, _GRAMMARS_FILE, root)

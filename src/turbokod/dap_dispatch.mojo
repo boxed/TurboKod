@@ -865,13 +865,13 @@ struct DapManager(Copyable, Movable):
 
     def _pick_argv(self, spec: DebuggerSpec) -> List[String]:
         """Return the first candidate whose argv[0] resolves on $PATH."""
-        for ref c in spec.candidates:
-            if len(c.argv) == 0:
+        for ref candidate in spec.candidates:
+            if len(candidate.argv) == 0:
                 continue
-            if len(which(c.argv[0]).as_bytes()) == 0:
+            if len(which(candidate.argv[0]).as_bytes()) == 0:
                 continue
             var out = List[String]()
-            for ref argument in c.argv:
+            for ref argument in candidate.argv:
                 out.append(argument)
             return out^
         return List[String]()
@@ -999,8 +999,8 @@ struct DapManager(Copyable, Movable):
         # back to "armed iff no wait-for". Without this a BP that was
         # armed by its trigger in run N would stay live in run N+1
         # before the trigger re-fires.
-        for ref b in fresh._breakpoints:
-            b.armed = len(b.wait_for.as_bytes()) == 0
+        for ref breakpoint in fresh._breakpoints:
+            breakpoint.armed = len(breakpoint.wait_for.as_bytes()) == 0
         self = fresh^
 
     # --- breakpoints -----------------------------------------------------
@@ -1088,12 +1088,12 @@ struct DapManager(Copyable, Movable):
         """
         var key = path + String(":") + String(line + 1)
         var changed_paths = List[String]()
-        for ref b in self._breakpoints:
-            if b.wait_for != key or b.armed:
+        for ref breakpoint in self._breakpoints:
+            if breakpoint.wait_for != key or breakpoint.armed:
                 continue
-            b.armed = True
-            if b.path not in changed_paths:
-                changed_paths.append(b.path)
+            breakpoint.armed = True
+            if breakpoint.path not in changed_paths:
+                changed_paths.append(breakpoint.path)
         for ref changed_path in changed_paths:
             self._push_breakpoints_for_path(changed_path)
 
@@ -1115,9 +1115,9 @@ struct DapManager(Copyable, Movable):
         Includes disabled breakpoints — the gutter still draws them
         (in gray) so the user knows they're parked there."""
         var out = List[Int]()
-        for ref b in self._breakpoints:
-            if b.path == path:
-                out.append(b.line)
+        for ref breakpoint in self._breakpoints:
+            if breakpoint.path == path:
+                out.append(breakpoint.line)
         return out^
 
     def fill_breakpoints_info(
@@ -1132,23 +1132,23 @@ struct DapManager(Copyable, Movable):
         lines.clear()
         enabled.clear()
         conditional.clear()
-        for ref b in self._breakpoints:
-            if b.path == path:
-                lines.append(b.line)
-                enabled.append(b.enabled)
-                conditional.append(len(b.condition.as_bytes()) > 0)
+        for ref breakpoint in self._breakpoints:
+            if breakpoint.path == path:
+                lines.append(breakpoint.line)
+                enabled.append(breakpoint.enabled)
+                conditional.append(len(breakpoint.condition.as_bytes()) > 0)
 
     def breakpoints_fingerprint(self) -> UInt64:
         """A hash of the whole breakpoint set, computed without
         allocating — the per-frame "has it changed since the last save?"
         check."""
         var h = fnv_start()
-        for ref b in self._breakpoints:
-            h = fnv_str(h, b.path)
-            h = fnv_int(h, b.line)
-            h = fnv_str(h, b.condition)
-            h = fnv_int(h, 1 if b.enabled else 0)
-            h = fnv_str(h, b.wait_for)
+        for ref breakpoint in self._breakpoints:
+            h = fnv_str(h, breakpoint.path)
+            h = fnv_int(h, breakpoint.line)
+            h = fnv_str(h, breakpoint.condition)
+            h = fnv_int(h, 1 if breakpoint.enabled else 0)
+            h = fnv_str(h, breakpoint.wait_for)
         return h
 
     def breakpoint_count(self) -> Int:
@@ -1160,8 +1160,8 @@ struct DapManager(Copyable, Movable):
     def stored_breakpoints(self) -> List[StoredBreakpoint]:
         """The breakpoint set as ``breakpoint_store`` persists it."""
         var out = List[StoredBreakpoint]()
-        for ref b in self._breakpoints:
-            out.append(b.stored())
+        for ref breakpoint in self._breakpoints:
+            out.append(breakpoint.stored())
         return out^
 
     def restore_breakpoints(mut self, stored: List[StoredBreakpoint]):
@@ -1254,8 +1254,8 @@ struct DapManager(Copyable, Movable):
         # order, so the response demux can map ``breakpoints[i]`` back
         # to a ``(path, line)`` pair.
         var sent_lines = List[Int]()
-        for ref b in self._breakpoints:
-            if b.path != path:
+        for ref breakpoint in self._breakpoints:
+            if breakpoint.path != path:
                 continue
             # Disabled BPs stay in the local list (so the user keeps
             # their condition + the gutter still shows a faint dot)
@@ -1265,7 +1265,7 @@ struct DapManager(Copyable, Movable):
             # disabled BP still fires: skipping here leaves
             # ``have_oneshot_match`` False, so the oneshot branch below
             # emits it.
-            if not b.enabled:
+            if not breakpoint.enabled:
                 continue
             # Wait-for trigger gating: a BP that's enabled but waiting
             # on another BP is held back until ``arm_dependents`` flips
@@ -1274,11 +1274,11 @@ struct DapManager(Copyable, Movable):
             # exception still applies — the user explicitly asked to
             # stop on this line, dependency or not.
             var is_oneshot = self._oneshot_bp_path == path \
-                and b.line == self._oneshot_bp_line
-            if not b.armed and not is_oneshot:
+                and breakpoint.line == self._oneshot_bp_line
+            if not breakpoint.armed and not is_oneshot:
                 continue
-            bps.append(_bp_json(b))
-            sent_lines.append(b.line)
+            bps.append(_bp_json(breakpoint))
+            sent_lines.append(breakpoint.line)
             if is_oneshot:
                 have_oneshot_match = True
         # "Run to cursor" oneshot: stitch into this path's BP list iff

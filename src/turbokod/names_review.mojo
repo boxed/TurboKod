@@ -215,11 +215,11 @@ struct NamesReview(Movable, UIDialog):
         columns.append(String("Kind"))
         columns.append(String("File"))
         var rows = List[List[String]]()
-        for ref n in self.names:
+        for ref name in self.names:
             var r = List[String]()
-            r.append(n.name)
-            r.append(n.what)
-            r.append(self.paths[n.file] + String(":") + String(n.row + 1))
+            r.append(name.name)
+            r.append(name.what)
+            r.append(self.paths[name.file] + String(":") + String(name.row + 1))
             rows.append(r^)
         var body = List[UINode]()
         body.append(ui_table(

@@ -469,22 +469,22 @@ def test_highlight_for_extension_recognizes_mojo() raises:
     var saw_string = False
     var saw_comment = False
     var saw_number = False
-    for ref h in highlights:
-        var kind_attr = h.attr
-        if h.row == 0 and h.col_start == 0 and h.col_end == 2 \
+    for ref highlight in highlights:
+        var kind_attr = highlight.attr
+        if highlight.row == 0 and highlight.col_start == 0 and highlight.col_end == 2 \
                 and kind_attr == highlight_keyword_attr():
             saw_keyword_fn = True
-        if h.row == 0 and kind_attr == highlight_keyword_attr() \
-                and h.col_start == 10 and h.col_end == 16:
+        if highlight.row == 0 and kind_attr == highlight_keyword_attr() \
+                and highlight.col_start == 10 and highlight.col_end == 16:
             saw_keyword_raises = True
-        if h.row == 1 and h.col_start == 4 and h.col_end == 7 \
+        if highlight.row == 1 and highlight.col_start == 4 and highlight.col_end == 7 \
                 and kind_attr == highlight_keyword_attr():
             saw_keyword_var = True
-        if h.row == 1 and kind_attr == highlight_string_attr():
+        if highlight.row == 1 and kind_attr == highlight_string_attr():
             saw_string = True
-        if h.row == 1 and kind_attr == highlight_comment_attr():
+        if highlight.row == 1 and kind_attr == highlight_comment_attr():
             saw_comment = True
-        if h.row == 2 and kind_attr == highlight_number_attr():
+        if highlight.row == 2 and kind_attr == highlight_number_attr():
             saw_number = True
     assert_true(saw_keyword_fn)
     assert_true(saw_keyword_var)
@@ -592,15 +592,15 @@ def test_highlight_generic_zig_keywords_strings_comments() raises:
     var saw_string = False
     var saw_comment = False
     var saw_number = False
-    for ref h in highlights:
-        if h.row == 1 and h.col_start == 4 and h.col_end == 7 \
-                and h.attr == highlight_keyword_attr():
+    for ref highlight in highlights:
+        if highlight.row == 1 and highlight.col_start == 4 and highlight.col_end == 7 \
+                and highlight.attr == highlight_keyword_attr():
             saw_var_kw = True
-        if h.row == 1 and h.attr == highlight_string_attr():
+        if highlight.row == 1 and highlight.attr == highlight_string_attr():
             saw_string = True
-        if h.row == 1 and h.attr == highlight_comment_attr():
+        if highlight.row == 1 and highlight.attr == highlight_comment_attr():
             saw_comment = True
-        if h.row == 2 and h.attr == highlight_number_attr():
+        if highlight.row == 2 and highlight.attr == highlight_number_attr():
             saw_number = True
     assert_true(saw_var_kw)
     assert_true(saw_string)
@@ -1198,16 +1198,16 @@ def test_textmate_capture_patterns_run_inside_group() raises:
     # plus an escape-character highlight at col 2..4 for the ``\n``.
     var saw_outer_string = False
     var saw_escape = False
-    for ref h in highlights:
-        if h.col_start == 0 and h.col_end == 6 \
-                and h.attr == highlight_string_attr():
+    for ref highlight in highlights:
+        if highlight.col_start == 0 and highlight.col_end == 6 \
+                and highlight.attr == highlight_string_attr():
             saw_outer_string = True
         # ``constant.character.*`` maps to string_attr in our scope
         # mapping. The escape's col range (col 2..4 = ``\n``) lies
         # *inside* the outer string's range; the test only cares
         # that the escape's specific Highlight got emitted.
-        if h.col_start == 2 and h.col_end == 4 \
-                and h.attr == highlight_string_attr():
+        if highlight.col_start == 2 and highlight.col_end == 4 \
+                and highlight.attr == highlight_string_attr():
             saw_escape = True
     assert_true(saw_outer_string)
     assert_true(saw_escape)
@@ -1300,13 +1300,13 @@ def test_textmate_while_rule_keeps_scope_open_per_line() raises:
     var saw_kw_in_quote_0 = False
     var saw_kw_in_quote_1 = False
     var saw_kw_outside = False
-    for ref h in highlights:
-        if h.attr == highlight_keyword_attr():
-            if h.row == 0:
+    for ref highlight in highlights:
+        if highlight.attr == highlight_keyword_attr():
+            if highlight.row == 0:
                 saw_kw_in_quote_0 = True
-            elif h.row == 1:
+            elif highlight.row == 1:
                 saw_kw_in_quote_1 = True
-            elif h.row == 2:
+            elif highlight.row == 2:
                 saw_kw_outside = True
     assert_true(saw_kw_in_quote_0)
     assert_true(saw_kw_in_quote_1)
@@ -1347,8 +1347,8 @@ def test_textmate_end_backreferences_begin_capture() raises:
     # open here and ``WORD`` would be swallowed by ``meta.tag.test``,
     # which has no inner patterns.)
     var saw_kw_row1 = False
-    for ref h in highlights:
-        if h.row == 1 and h.attr == highlight_keyword_attr():
+    for ref highlight in highlights:
+        if highlight.row == 1 and highlight.attr == highlight_keyword_attr():
             saw_kw_row1 = True
     assert_true(saw_kw_row1)
 
@@ -1392,14 +1392,14 @@ def test_textmate_captures_overlay_on_match() raises:
     var highlights = tokenize_with_grammar(grammar, lines).to_list()
     var keyword_at_0_2 = False
     var ident_at_3_8 = False
-    for ref h in highlights:
-        if h.row == 0 and h.col_start == 0 and h.col_end == 2 \
-                and h.attr == highlight_keyword_attr():
+    for ref highlight in highlights:
+        if highlight.row == 0 and highlight.col_start == 0 and highlight.col_end == 2 \
+                and highlight.attr == highlight_keyword_attr():
             keyword_at_0_2 = True
         # ``entity.name.function`` maps to ident_attr in our scope
         # mapping; the function-name span is bytes 3..8.
-        if h.row == 0 and h.col_start == 3 and h.col_end == 8 \
-                and h.attr == highlight_ident_attr():
+        if highlight.row == 0 and highlight.col_start == 3 and highlight.col_end == 8 \
+                and highlight.attr == highlight_ident_attr():
             ident_at_3_8 = True
     assert_true(keyword_at_0_2)
     assert_true(ident_at_3_8)
@@ -1439,9 +1439,9 @@ def test_textmate_eol_closes_frame_with_newline_end_pattern() raises:
     lines.append(String("let x"))
     var highlights = tokenize_with_grammar(grammar, lines).to_list()
     var saw_let_keyword = False
-    for ref h in highlights:
-        if h.row == 1 and h.col_start == 0 and h.col_end == 3 \
-                and h.attr == highlight_keyword_attr():
+    for ref highlight in highlights:
+        if highlight.row == 1 and highlight.col_start == 0 and highlight.col_end == 3 \
+                and highlight.attr == highlight_keyword_attr():
             saw_let_keyword = True
     assert_true(saw_let_keyword)
 
@@ -1507,20 +1507,20 @@ def test_textmate_all_bundled_grammars_load() raises:
     probes.append((String("diff"),       String("-removed line")))
     probes.append((String("rst"),        String(".. note:: hi")))
     var checked = 0
-    for g in _bundled_grammars():
-        if len(g.exts) == 0:
+    for grammar in _bundled_grammars():
+        if len(grammar.exts) == 0:
             continue    # bundled but mapped to no extension (markdown)
         var sample = String("")
         for ref probe in probes:
-            if probe[0] == g.language:
+            if probe[0] == grammar.language:
                 sample = probe[1]
         if len(sample.as_bytes()) == 0:
-            raise Error("no probe for bundled grammar: " + g.language)
+            raise Error("no probe for bundled grammar: " + grammar.language)
         var lines = List[String]()
         lines.append(sample)
-        var highlights = _grammar_highlights(g.exts[0], lines)
+        var highlights = _grammar_highlights(grammar.exts[0], lines)
         if len(highlights) == 0:
-            print("no highlights produced by grammar: " + g.language)
+            print("no highlights produced by grammar: " + grammar.language)
         assert_true(len(highlights) > 0)
         checked += 1
     assert_equal(checked, len(probes))
@@ -1589,15 +1589,15 @@ def test_textmate_css_declaration_values_are_tokenized() raises:
     var saw_string_body = False
     # The block comment body on row 0.
     var saw_comment = False
-    for ref h in highlights:
-        if h.row == 2 and h.col_start <= 9 and h.col_end > 9:
-            if h.attr == highlight_number_attr():
+    for ref highlight in highlights:
+        if highlight.row == 2 and highlight.col_start <= 9 and highlight.col_end > 9:
+            if highlight.attr == highlight_number_attr():
                 saw_number = True
-        if h.row == 3 and h.col_start <= 13 and h.col_end > 13:
-            if h.attr == highlight_string_attr():
+        if highlight.row == 3 and highlight.col_start <= 13 and highlight.col_end > 13:
+            if highlight.attr == highlight_string_attr():
                 saw_string_body = True
-        if h.row == 0 and h.col_start <= 4 and h.col_end > 4:
-            if h.attr == highlight_comment_attr():
+        if highlight.row == 0 and highlight.col_start <= 4 and highlight.col_end > 4:
+            if highlight.attr == highlight_comment_attr():
                 saw_comment = True
     assert_true(saw_number)
     assert_true(saw_string_body)
@@ -2174,22 +2174,22 @@ def test_markdown_highlights_headings_code_and_emphasis() raises:
     var saw_fence_body = False
     var saw_list_marker = False
     var saw_link_url = False
-    for ref h in highlights:
-        if h.row == 0 and h.attr.fg == SYN_KEYWORD \
-                and (h.attr.style & STYLE_BOLD) != 0:
+    for ref highlight in highlights:
+        if highlight.row == 0 and highlight.attr.fg == SYN_KEYWORD \
+                and (highlight.attr.style & STYLE_BOLD) != 0:
             saw_heading = True
-        if h.row == 1 and h.col_start == 5 and (h.attr.style & STYLE_BOLD) != 0:
+        if highlight.row == 1 and highlight.col_start == 5 and (highlight.attr.style & STYLE_BOLD) != 0:
             saw_bold = True
-        if h.row == 1 and h.attr == highlight_string_attr() and h.col_start > 12:
+        if highlight.row == 1 and highlight.attr == highlight_string_attr() and highlight.col_start > 12:
             saw_inline_code = True
         # Row 3 ("x = 1") is inside the fence → whole-line code color.
-        if h.row == 3 and h.col_start == 0 and h.col_end == 5 \
-                and h.attr == highlight_string_attr():
+        if highlight.row == 3 and highlight.col_start == 0 and highlight.col_end == 5 \
+                and highlight.attr == highlight_string_attr():
             saw_fence_body = True
-        if h.row == 5 and h.col_start == 0 and h.col_end == 1 \
-                and h.attr == highlight_operator_attr():
+        if highlight.row == 5 and highlight.col_start == 0 and highlight.col_end == 1 \
+                and highlight.attr == highlight_operator_attr():
             saw_list_marker = True
-        if h.row == 6 and h.attr == highlight_string_attr():
+        if highlight.row == 6 and highlight.attr == highlight_string_attr():
             saw_link_url = True
     assert_true(saw_heading)
     assert_true(saw_bold)
@@ -2214,14 +2214,14 @@ def test_markdown_fenced_code_uses_embedded_grammar() raises:
     var highlights = highlight_for_extension(String("md"), lines)
     var saw_def_keyword = False
     var saw_number = False
-    for ref h in highlights:
+    for ref highlight in highlights:
         # ``def`` on row 2: keyword color from the Python grammar.
-        if h.row == 2 and h.col_start == 0 and h.col_end == 3 \
-                and h.attr == highlight_keyword_attr():
+        if highlight.row == 2 and highlight.col_start == 0 and highlight.col_end == 3 \
+                and highlight.attr == highlight_keyword_attr():
             saw_def_keyword = True
         # The ``1`` on row 3: number color, proving the body was
         # tokenized as Python rather than painted as flat code.
-        if h.row == 3 and h.attr == highlight_number_attr():
+        if highlight.row == 3 and highlight.attr == highlight_number_attr():
             saw_number = True
     assert_true(saw_def_keyword)
     assert_true(saw_number)

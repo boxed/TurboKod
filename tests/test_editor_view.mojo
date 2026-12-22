@@ -437,8 +437,8 @@ def test_text_view_wrap_lines_keeps_string_whole() raises:
     assert_equal(rows[1].byte_start, 4)
     assert_equal(rows[1].byte_end, 12)
     # No segment boundary lands strictly inside the quoted span [4, 12).
-    for r in rows:
-        assert_true(r.byte_start <= 4 or r.byte_start >= 12)
+    for row in rows:
+        assert_true(row.byte_start <= 4 or row.byte_start >= 12)
 
 
 def test_text_view_selection_extracts_text() raises:

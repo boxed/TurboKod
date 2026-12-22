@@ -237,11 +237,11 @@ struct ProjectSettings(Movable, UIDialog):
     def grammars_value(self) -> List[GrammarOverride]:
         """Override list for the host. Half-filled rows dropped."""
         var out = List[GrammarOverride]()
-        for ref e in self.grammars:
-            if len(e.ext.as_bytes()) == 0 \
-                    or len(e.language_id.as_bytes()) == 0:
+        for ref grammar in self.grammars:
+            if len(grammar.ext.as_bytes()) == 0 \
+                    or len(grammar.language_id.as_bytes()) == 0:
                 continue
-            out.append(GrammarOverride(e.ext, e.language_id))
+            out.append(GrammarOverride(grammar.ext, grammar.language_id))
         return out^
 
     # --- declarative UI -------------------------------------------------
@@ -287,8 +287,8 @@ struct ProjectSettings(Movable, UIDialog):
 
     def _targets_ui(self) -> UINode:
         var rows = List[List[String]]()
-        for ref t in self.targets.targets:
-            rows.append([t.name, t.program])
+        for ref target in self.targets.targets:
+            rows.append([target.name, target.program])
         var on = self.selected_target >= 0 and self.selected_target < len(self.targets.targets)
         var buttons = List[UINode]()
         buttons.append(ui_button(String("target_add"), String("Add")))

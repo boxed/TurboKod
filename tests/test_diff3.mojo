@@ -15,8 +15,8 @@ from turbokod.merge_view import (
 
 def _l(*items: String) -> List[String]:
     var out = List[String]()
-    for s in items:
-        out.append(s)
+    for item in items:
+        out.append(item)
     return out^
 
 
@@ -138,8 +138,8 @@ def _press(mut mv: MergeView, key: UInt32, mods: UInt8 = MOD_NONE) raises:
 
 
 def _type(mut mv: MergeView, text: String) raises:
-    for c in text.codepoint_slices():
-        _press(mv, UInt32(ord(c)))
+    for character in text.codepoint_slices():
+        _press(mv, UInt32(ord(character)))
 
 
 def _shown(mut mv: MergeView) -> String:

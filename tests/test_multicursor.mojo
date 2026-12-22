@@ -636,8 +636,8 @@ def test_paste_broadcasts_to_every_caret() raises:
     assert_equal(editor.buffer.line(1), String("aXYbc"))
     assert_equal(editor.buffer.line(2), String("aXYbc"))
     assert_equal(editor.caret_count(), 3)
-    for c in editor.selections:
-        assert_equal(c.col, 3)
+    for selection in editor.selections:
+        assert_equal(selection.col, 3)
 
 
 def test_paste_two_carets_same_row_shifts_correctly() raises:

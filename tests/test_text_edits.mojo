@@ -326,8 +326,8 @@ def test_every_caret_moves_with_the_text() raises:
     assert_equal(len(editor.selections), 3)
     assert_equal(editor.selections[2].row, 2)
     assert_equal(editor.selections[2].col, 1)
-    for c in editor.selections:
-        assert_true(c.row < editor.buffer.line_count())
+    for selection in editor.selections:
+        assert_true(selection.row < editor.buffer.line_count())
 
 
 def main() raises:

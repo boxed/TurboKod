@@ -3551,9 +3551,9 @@ struct Desktop(Movable):
         whatever edge it docks to; empty while it's hidden, floating, or
         rolled up into a side strip."""
         var slots = self._dock_slots(screen)
-        for ref s in slots:
-            if s.kind == kind and s.index == index:
-                return s.rect
+        for ref slot in slots:
+            if slot.kind == kind and slot.index == index:
+                return slot.rect
         return Rect.empty()
 
     def debug_pane_rect(self, screen: Rect) -> Rect:
@@ -3591,9 +3591,9 @@ struct Desktop(Movable):
         var panels = self._visible_panels()
         for e in range(EDGE_COUNT):
             var docks = List[PanelDock]()
-            for ref p in panels:
-                if Int(p.edge) == e:
-                    docks.append(self._panel_dock(p.kind, p.index).copy())
+            for ref panel in panels:
+                if Int(panel.edge) == e:
+                    docks.append(self._panel_dock(panel.kind, panel.index).copy())
             if len(docks) == 0:
                 continue
             coalesce_dock_states(docks)
@@ -3632,10 +3632,10 @@ struct Desktop(Movable):
                 dock, self._dock_layout(screen).bottom_avail,
             )
         var panels = self._visible_panels()
-        for ref p in panels:
-            if p.edge != edge:
+        for ref panel in panels:
+            if panel.edge != edge:
                 continue
-            ref other = self._panel_dock(p.kind, p.index)
+            ref other = self._panel_dock(panel.kind, panel.index)
             if not other.is_maximized():
                 height -= other.effective_height(screen, chrome)
         return max(height, DOCK_MIN_HEIGHT)
@@ -4020,8 +4020,8 @@ struct Desktop(Movable):
         floating panel opens. See docs/floating-panels.md."""
         var n = 0
         var panels = self._visible_panels()
-        for ref p in panels:
-            if p.edge == EDGE_FLOAT:
+        for ref panel in panels:
+            if panel.edge == EDGE_FLOAT:
                 n += 1
         return n
 
@@ -4076,8 +4076,8 @@ struct Desktop(Movable):
                 EDGE_BOTTOM,
             ))
         var layout = self._dock_layout(screen)
-        for e in [EDGE_TOP, EDGE_LEFT, EDGE_RIGHT]:
-            var es = self._edge_slots(e, layout.area(e), screen)
+        for edge in [EDGE_TOP, EDGE_LEFT, EDGE_RIGHT]:
+            var es = self._edge_slots(edge, layout.area(edge), screen)
             for ref s in es:
                 slots.append(s)
         return slots^
@@ -4093,9 +4093,9 @@ struct Desktop(Movable):
         """The ``terminal_panes`` index of the terminal under ``pos`` on
         one surface (see ``_surface_slots``), or -1."""
         var slots = self._surface_slots(screen, panels)
-        for ref s in slots:
-            if s.kind == PANEL_KIND_TERMINAL and s.rect.contains(pos):
-                return s.index
+        for ref slot in slots:
+            if slot.kind == PANEL_KIND_TERMINAL and slot.rect.contains(pos):
+                return slot.index
         return -1
 
     def _panel_window_slots(self, screen: Rect) -> List[PanelSlot]:
@@ -4136,12 +4136,12 @@ struct Desktop(Movable):
         var heights = List[Int]()
         var minimized = List[Bool]()
         var panels = self._visible_panels()
-        for ref p in panels:
-            if p.edge != edge:
+        for ref panel in panels:
+            if panel.edge != edge:
                 continue
-            ref dock = self._panel_dock(p.kind, p.index)
-            kinds.append(p.kind)
-            indexes.append(p.index)
+            ref dock = self._panel_dock(panel.kind, panel.index)
+            kinds.append(panel.kind)
+            indexes.append(panel.index)
             heights.append(self._dock_height(dock, screen, 0))
             minimized.append(dock.is_minimized())
         var length = len(kinds)
@@ -4192,24 +4192,24 @@ struct Desktop(Movable):
         back (``_reveal_panel``). Tabs that don't fit are left off."""
         var out = List[PanelSlot]()
         var layout = self._dock_layout(screen)
-        for e in [EDGE_LEFT, EDGE_RIGHT]:
-            var strip = layout.left if e == EDGE_LEFT else layout.right
-            var is_strip = layout.left_strip if e == EDGE_LEFT \
+        for edge in [EDGE_LEFT, EDGE_RIGHT]:
+            var strip = layout.left if edge == EDGE_LEFT else layout.right
+            var is_strip = layout.left_strip if edge == EDGE_LEFT \
                 else layout.right_strip
             if not is_strip or strip.is_empty():
                 continue
             var y = strip.a.y
             var panels = self._visible_panels()
-            for ref p in panels:
-                if p.edge != e:
+            for ref panel in panels:
+                if panel.edge != edge:
                     continue
-                var rows = display_columns(self._panel_title(p.kind, p.index)) + 2
+                var rows = display_columns(self._panel_title(panel.kind, panel.index)) + 2
                 rows = max(3, min(rows, 24))
                 var bottom = min(y + rows, strip.b.y)
                 if bottom - y < 3:
                     break
                 out.append(PanelSlot(
-                    p.kind, p.index, Rect(strip.a.x, y, strip.b.x, bottom), e,
+                    panel.kind, panel.index, Rect(strip.a.x, y, strip.b.x, bottom), edge,
                 ))
                 y = bottom + 1
         return out^
@@ -4264,8 +4264,8 @@ struct Desktop(Movable):
                 canvas, layout.right, String(" "), Attr(PANE_FG, PANE_BG),
             )
         var tabs = self._strip_tabs(screen)
-        for ref t in tabs:
-            self._paint_strip_tab(canvas, t)
+        for ref tab in tabs:
+            self._paint_strip_tab(canvas, tab)
 
     def _paint_strip_tab(self, mut canvas: Canvas, t: PanelSlot):
         """One vertical tab of a side strip: its panel's title running
@@ -4339,23 +4339,23 @@ struct Desktop(Movable):
                 self._persist_config()
             return True
         var layout = self._dock_layout(screen)
-        for e in [EDGE_TOP, EDGE_LEFT, EDGE_RIGHT]:
-            var area = layout.area(e)
+        for edge in [EDGE_TOP, EDGE_LEFT, EDGE_RIGHT]:
+            var area = layout.area(edge)
             if area.is_empty():
                 continue
-            var es = self._edge_slots(e, area, screen)
+            var es = self._edge_slots(edge, area, screen)
             if self._panels_drive_resize(event, es, area):
                 return True
         if not event.pressed or event.motion:
             return False
         var tabs = self._strip_tabs(screen)
-        for ref t in tabs:
-            if not t.rect.contains(event.pos):
+        for ref tab in tabs:
+            if not tab.rect.contains(event.pos):
                 continue
             if event.button == MOUSE_BUTTON_LEFT:
-                self._reveal_panel(t.kind, t.index, focus=True)
+                self._reveal_panel(tab.kind, tab.index, focus=True)
             elif event.button == MOUSE_BUTTON_RIGHT:
-                self._open_dock_menu(t.kind, t.index, event.pos)
+                self._open_dock_menu(tab.kind, tab.index, event.pos)
             return True
         # A press anywhere else in a strip is the strip's, not the
         # workspace's behind it.
@@ -4375,13 +4375,13 @@ struct Desktop(Movable):
         if event.button != MOUSE_BUTTON_RIGHT or not event.pressed \
                 or event.motion:
             return False
-        for ref s in slots:
-            if s.rect.is_empty():
+        for ref slot in slots:
+            if slot.rect.is_empty():
                 continue
-            ref dock = self._panel_dock(s.kind, s.index)
-            if s.rect.contains(event.pos) \
-                    and event.pos.y < s.rect.a.y + dock.header_rows():
-                self._open_dock_menu(s.kind, s.index, event.pos, on_panels)
+            ref dock = self._panel_dock(slot.kind, slot.index)
+            if slot.rect.contains(event.pos) \
+                    and event.pos.y < slot.rect.a.y + dock.header_rows():
+                self._open_dock_menu(slot.kind, slot.index, event.pos, on_panels)
                 return True
         return False
 
@@ -4585,13 +4585,13 @@ struct Desktop(Movable):
         panels.append((PANEL_KIND_FIND_RESULTS, 0))
         panels.append((PANEL_KIND_TASKS, 0))
         panels.append((PANEL_KIND_TEST, 0))
-        for p in panels:
-            ref dock = self._panel_dock(p[0], p[1])
+        for panel in panels:
+            ref dock = self._panel_dock(panel[0], panel[1])
             if on:
                 dock.set_edge(EDGE_FLOAT)
             elif dock.edge == EDGE_FLOAT:
                 dock.set_edge(dock.home_edge)
-            self._record_dock_default(p[0], p[1])
+            self._record_dock_default(panel[0], panel[1])
 
     def close_floating_panels(mut self):
         """The floating panels' window was closed: every panel in it
@@ -4599,9 +4599,9 @@ struct Desktop(Movable):
         act on). Their kinds keep floating, so the next one opened brings
         the window back."""
         var panels = self._visible_panels()
-        for ref p in panels:
-            if p.edge == EDGE_FLOAT:
-                self._panel_dock(p.kind, p.index).request_close()
+        for ref panel in panels:
+            if panel.edge == EDGE_FLOAT:
+                self._panel_dock(panel.kind, panel.index).request_close()
         self.panels_window_key = False
 
     def take_panels_float_request(mut self) -> Bool:
@@ -4689,10 +4689,10 @@ struct Desktop(Movable):
         if kt.kind == KEYS_DROPPED:
             return
         var panels = self._visible_panels()
-        for ref p in panels:
-            if dock_kind_of_panel(p.kind) == kt.kind and p.index == kt.index:
+        for ref panel in panels:
+            if dock_kind_of_panel(panel.kind) == kt.kind and panel.index == kt.index:
                 continue
-            ref dock = self._panel_dock(p.kind, p.index)
+            ref dock = self._panel_dock(panel.kind, panel.index)
             if dock.auto_hide and not dock.resizing:
                 _ = dock.auto_hide_now()
 
@@ -4769,9 +4769,9 @@ struct Desktop(Movable):
                 Point(hx, hy), hint, Attr(EDITOR_FG, EDITOR_BG), screen.b.x,
             )
             return
-        for ref s in slots:
-            if not s.rect.is_empty():
-                self._paint_slot(canvas, s)
+        for ref slot in slots:
+            if not slot.rect.is_empty():
+                self._paint_slot(canvas, slot)
         self._paint_attention_flashes(canvas, screen, True)
         if self.popup_on_panels() and not self.host_draws_dialogs():
             self.tab_context_menu.paint(canvas, screen)
@@ -4945,13 +4945,13 @@ struct Desktop(Movable):
             # Except on an auto-hidden panel, which is nothing but that
             # header row: the press brings it back, as focusing it any
             # other way does.
-            for ref s in slots:
-                ref d = self._panel_dock(s.kind, s.index)
+            for ref slot in slots:
+                ref d = self._panel_dock(slot.kind, slot.index)
                 if d.hidden_from != PANEL_STATE_NONE \
-                        and s.rect.contains(event.pos) \
-                        and event.pos.y < s.rect.a.y + d.header_rows() \
+                        and slot.rect.contains(event.pos) \
+                        and event.pos.y < slot.rect.a.y + d.header_rows() \
                         and not d.chrome_hits.on_any(event.pos):
-                    self._focus_dock(dock_kind_of_panel(s.kind), s.index)
+                    self._focus_dock(dock_kind_of_panel(slot.kind), slot.index)
                     return True
             var upper = self._panel_splitter_upper(slots, event.pos)
             if upper >= 0:
@@ -5184,10 +5184,10 @@ struct Desktop(Movable):
             return Optional[String]()
         # A selection drag in flight is its pane's, over whichever panel
         # the pointer is now.
-        for ref s in slots:
-            if not s.rect.is_empty() and self._panel_selecting(s.kind, s.index) \
+        for ref slot in slots:
+            if not slot.rect.is_empty() and self._panel_selecting(slot.kind, slot.index) \
                     and self._panel_slot_handle_mouse(
-                        s.kind, s.index, event, s.rect,
+                        slot.kind, slot.index, event, slot.rect,
                     ):
                 return Optional[String]()
         for ref s in slots:
@@ -5246,9 +5246,9 @@ struct Desktop(Movable):
         panel-stack splitter (or an in-flight resize drag), which shows the
         vertical resize cursor exactly like the docked path."""
         var slots = self._panel_window_slots(screen)
-        for ref s in slots:
-            if not s.rect.is_empty() \
-                    and self._panel_dock(s.kind, s.index).resizing:
+        for ref slot in slots:
+            if not slot.rect.is_empty() \
+                    and self._panel_dock(slot.kind, slot.index).resizing:
                 return String("ns-resize")
         if self._panel_splitter_upper(slots, pos) >= 0:
             return String("ns-resize")
@@ -5272,11 +5272,11 @@ struct Desktop(Movable):
             if len(shape.as_bytes()) > 0:
                 return shape
         var layout = self._dock_layout(screen)
-        for e in [EDGE_TOP, EDGE_LEFT, EDGE_RIGHT]:
-            var area = layout.area(e)
+        for edge in [EDGE_TOP, EDGE_LEFT, EDGE_RIGHT]:
+            var area = layout.area(edge)
             if area.is_empty():
                 continue
-            var es = self._edge_slots(e, area, screen)
+            var es = self._edge_slots(edge, area, screen)
             for ref s in es:
                 if not s.rect.is_empty() \
                         and self._panel_dock(s.kind, s.index).resizing:
@@ -5360,10 +5360,10 @@ struct Desktop(Movable):
         # the resize shape so it doesn't flicker as the pointer moves
         # across the workspace.
         var slots = self._dock_slots(screen)
-        for ref s in slots:
-            ref dock = self._panel_dock(s.kind, s.index)
-            if s.edge == EDGE_BOTTOM and (
-                dock.is_resizing() or dock.is_on_resize_edge(pos, s.rect)
+        for ref slot in slots:
+            ref dock = self._panel_dock(slot.kind, slot.index)
+            if slot.edge == EDGE_BOTTOM and (
+                dock.is_resizing() or dock.is_on_resize_edge(pos, slot.rect)
             ):
                 return String("ns-resize")
         var edge_shape = self._dock_edges_shape(pos, screen)
@@ -6462,11 +6462,11 @@ struct Desktop(Movable):
             # (see `paint_panels`); the main surface paints the docked ones,
             # the dividers of the docked edges and the side strips.
             var slots = self._dock_slots(screen)
-            for ref s in slots:
+            for ref slot in slots:
                 # A panel rolled up into a side strip shows only its tab.
-                if s.rect.is_empty() and self._panel_visible(s.kind, s.index):
+                if slot.rect.is_empty() and self._panel_visible(slot.kind, slot.index):
                     continue
-                self._paint_slot(canvas, s)
+                self._paint_slot(canvas, slot)
             self._paint_dock_edges(canvas, screen)
             self._paint_attention_flashes(canvas, screen, False)
             # Swift/AppKit host owns the menu — see `host_owns_menu`. Skip
@@ -8555,15 +8555,15 @@ struct Desktop(Movable):
         # path is genuinely closed and gets a didClose (deduped so a
         # file open in two windows notifies once).
         var notified = List[String]()
-        for ref p in closing_paths:
+        for ref closing_path in closing_paths:
             var seen = False
             for s in range(len(notified)):
-                if notified[s] == p:
+                if notified[s] == closing_path:
                     seen = True
                     break
             if not seen:
-                notified.append(p)
-                self._lsp_notify_closed_if_last(p)
+                notified.append(closing_path)
+                self._lsp_notify_closed_if_last(closing_path)
 
     def _is_document_window(self, index: Int) -> Bool:
         """A "document" for cap-counting purposes is a file-backed editor
@@ -9287,21 +9287,21 @@ struct Desktop(Movable):
         """Everything ``_snapshot_drafts`` reads, with each buffer's text
         stood in for by its edit count."""
         var key = String("")
-        for ref w in self.windows.windows:
-            if not w.is_editor or len(w.editor.file_path.as_bytes()) != 0 \
-                    or not w.editor.dirty:
+        for ref window in self.windows.windows:
+            if not window.is_editor or len(window.editor.file_path.as_bytes()) != 0 \
+                    or not window.editor.dirty:
                 continue
-            key += w.title + "\0" + String(w.editor.change_count) + " " \
-                + String(w.editor.buffer.line_count()) + " " \
-                + String(w.rect.a.x) + " " + String(w.rect.a.y) + " " \
-                + String(w.rect.b.x) + " " + String(w.rect.b.y) + " " \
-                + String(w.is_maximized) + " " \
-                + String(w._restore_rect.a.x) + " " + String(w._restore_rect.a.y) + " " \
-                + String(w._restore_rect.b.x) + " " + String(w._restore_rect.b.y) + " " \
-                + String(w.editor.selections[0].row) + " " \
-                + String(w.editor.selections[0].col) + " " \
-                + String(w.editor.scroll_x) + " " + String(w.editor.scroll_y) + " " \
-                + String(w._last_focus_ms) + "\n"
+            key += window.title + "\0" + String(window.editor.change_count) + " " \
+                + String(window.editor.buffer.line_count()) + " " \
+                + String(window.rect.a.x) + " " + String(window.rect.a.y) + " " \
+                + String(window.rect.b.x) + " " + String(window.rect.b.y) + " " \
+                + String(window.is_maximized) + " " \
+                + String(window._restore_rect.a.x) + " " + String(window._restore_rect.a.y) + " " \
+                + String(window._restore_rect.b.x) + " " + String(window._restore_rect.b.y) + " " \
+                + String(window.editor.selections[0].row) + " " \
+                + String(window.editor.selections[0].col) + " " \
+                + String(window.editor.scroll_x) + " " + String(window.editor.scroll_y) + " " \
+                + String(window._last_focus_ms) + "\n"
         return key^
 
     def _restore_drafts(mut self, screen: Rect):
@@ -9333,13 +9333,13 @@ struct Desktop(Movable):
         var winner_ms = 0
         if 0 <= winner and winner < len(self.windows.windows):
             winner_ms = self.windows.windows[winner]._last_focus_ms
-        for ref d in drafts:
+        for ref draft in drafts:
             # A file's edits go back into its window; if it can't be
             # opened, they come back as an untitled buffer rather than not
-            if len(d.path.as_bytes()) > 0 and self._restore_file_draft(d, screen):
+            if len(draft.path.as_bytes()) > 0 and self._restore_file_draft(draft, screen):
                 continue
-            var seq = d.seq
-            if len(d.path.as_bytes()) > 0:
+            var seq = draft.seq
+            if len(draft.path.as_bytes()) > 0:
                 seq = self._untitled_count + 1
             if seq < 1:
                 seq = 1
@@ -9349,24 +9349,24 @@ struct Desktop(Movable):
             if seq > self._untitled_count:
                 self._untitled_count = seq
             var window = Window.editor_window(
-                title^, _clip_rect_to_workspace(d.window.rect, workspace),
-                d.content,
+                title^, _clip_rect_to_workspace(draft.window.rect, workspace),
+                draft.content,
             )
-            window._last_focus_ms = d.window.last_focus_ms
+            window._last_focus_ms = draft.window.last_focus_ms
             # Unsaved by definition: keep the UI showing a dirty buffer
             # even though the bytes live in drafts.json.
             window.editor.dirty = True
-            _apply_session_view(window.editor, d.window)
+            _apply_session_view(window.editor, draft.window)
             self.windows.add(window^)
             var index = len(self.windows.windows) - 1
-            self._place_session_window(index, d.window, workspace)
+            self._place_session_window(index, draft.window, workspace)
             # This draft wins focus if it was more recently focused than
             # the current leader — or if there was no session focus at
             # all (file-less project), so a draft-only restore still lands
             # on a focused window rather than ``-1``.
-            if winner < 0 or d.window.last_focus_ms > winner_ms:
+            if winner < 0 or draft.window.last_focus_ms > winner_ms:
                 winner = index
-                winner_ms = d.window.last_focus_ms
+                winner_ms = draft.window.last_focus_ms
         # Focus (and raise to top of z-order) the overall most-recently-
         # focused window. ``focus_by_index`` is a no-op for an out-of-
         # range index, so a ``-1`` winner is harmless.
@@ -9976,18 +9976,18 @@ struct Desktop(Movable):
             var press = event.button == MOUSE_BUTTON_LEFT \
                 and event.pressed and not event.motion
             var slots = self._dock_slots(screen)
-            for ref s in slots:
-                ref dock = self._panel_dock(s.kind, s.index)
+            for ref slot in slots:
+                ref dock = self._panel_dock(slot.kind, slot.index)
                 # A selection drag in a pty pane is that pane's too,
                 # wherever the pointer went: past its top edge is how the
                 # selection scrolls on. Only the bottom stack's panes size
                 # themselves by their header.
-                var bottom = s.edge == EDGE_BOTTOM
+                var bottom = slot.edge == EDGE_BOTTOM
                 if (bottom and dock.is_resizing()) or (
-                    bottom and press and dock.is_on_resize_edge(event.pos, s.rect)
-                ) or (not press and self._panel_selecting(s.kind, s.index)):
+                    bottom and press and dock.is_on_resize_edge(event.pos, slot.rect)
+                ) or (not press and self._panel_selecting(slot.kind, slot.index)):
                     if self._panel_slot_handle_mouse(
-                        s.kind, s.index, event, s.rect, allow_resize=bottom,
+                        slot.kind, slot.index, event, slot.rect, allow_resize=bottom,
                     ):
                         return Optional[String]()
             # The docked edges: their dividers against the workspace, the
@@ -10088,10 +10088,10 @@ struct Desktop(Movable):
         # When floating, the panels are hit-tested by `handle_panels_event`
         # against the separate window's grid — never on this surface.
         var pane_slots = self._surface_slots(screen, False)
-        for ref s in pane_slots:
+        for ref pane_slot in pane_slots:
             if self._panel_slot_handle_mouse(
-                s.kind, s.index, event, s.rect,
-                allow_resize=s.edge == EDGE_BOTTOM,
+                pane_slot.kind, pane_slot.index, event, pane_slot.rect,
+                allow_resize=pane_slot.edge == EDGE_BOTTOM,
             ):
                 return Optional[String]()
         if self.file_tree.handle_mouse(event, screen):
@@ -11902,28 +11902,28 @@ struct Desktop(Movable):
         """The picker dialog's edits and actions, through the same methods
         each picker's own keys used."""
         var screen = self._last_screen
-        for ref e in events:
-            if not e.is_action:
-                if e.key == String("results"):
-                    self.picker_select(ui_list_row(e.value), ui_list_anchor(e.value))
-                elif e.key == String("results@top"):
-                    self._picker_window.view_at(ui_int(e.value, 0))
-                elif e.key == String("context@top"):
-                    self._picker_code_window.view_at(ui_int(e.value, 0))
-                elif e.key == String("case") or e.key == String("word") \
-                        or e.key == String("regex"):
-                    self.picker_option(e.key, ui_bool(e.value))
+        for ref event in events:
+            if not event.is_action:
+                if event.key == String("results"):
+                    self.picker_select(ui_list_row(event.value), ui_list_anchor(event.value))
+                elif event.key == String("results@top"):
+                    self._picker_window.view_at(ui_int(event.value, 0))
+                elif event.key == String("context@top"):
+                    self._picker_code_window.view_at(ui_int(event.value, 0))
+                elif event.key == String("case") or event.key == String("word") \
+                        or event.key == String("regex"):
+                    self.picker_option(event.key, ui_bool(event.value))
                 else:
-                    self.picker_set(e.key, e.value)
+                    self.picker_set(event.key, event.value)
                 continue
-            if e.key == String("cancel"):
+            if event.key == String("cancel"):
                 self.picker_close()
                 return Optional[String]()
             try:
-                if e.key == String("open"):
+                if event.key == String("open"):
                     var selection = self._picker_selection()
                     return self.picker_activate(selection[0], selection[1], screen)
-                self.picker_action(e.key, screen)
+                self.picker_action(event.key, screen)
             except:
                 pass
         return Optional[String]()
@@ -13737,11 +13737,11 @@ struct Desktop(Movable):
         var want_any = String("/") + r
         var files = walk_project_files(self.project.value())
         var fallback = String("")
-        for ref f in files:
-            if f.endswith(want_t) or f.endswith(want_j):
-                return f
-            if len(fallback.as_bytes()) == 0 and f.endswith(want_any):
-                fallback = f
+        for ref file in files:
+            if file.endswith(want_t) or file.endswith(want_j):
+                return file
+            if len(fallback.as_bytes()) == 0 and file.endswith(want_any):
+                fallback = file
         return fallback
 
     def _open_document_link(mut self, target: String, screen: Rect):
@@ -14524,12 +14524,12 @@ struct Desktop(Movable):
         var out = List[AttentionFlash]()
         var now = monotonic_ms()
         var slots = self._surface_slots(screen, panels)
-        for ref s in slots:
-            if s.rect.is_empty():
+        for ref slot in slots:
+            if slot.rect.is_empty():
                 continue
-            var age = self._panel_dock(s.kind, s.index).flash_age(now)
+            var age = self._panel_dock(slot.kind, slot.index).flash_age(now)
             if age >= 0:
-                out.append(AttentionFlash(s.kind, s.index, s.rect, age))
+                out.append(AttentionFlash(slot.kind, slot.index, slot.rect, age))
         return out^
 
     def _paint_attention_flashes(
@@ -14541,9 +14541,9 @@ struct Desktop(Movable):
         if self.host_pane_headers():
             return
         var flashes = self.attention_flashes(screen, panels)
-        for ref f in flashes:
+        for ref flash in flashes:
             paint_attention_outline(
-                canvas, f.rect, f.age_ms, self.active_theme.palette,
+                canvas, flash.rect, flash.age_ms, self.active_theme.palette,
             )
 
     def consume_panel_focus_request(mut self) -> Bool:
@@ -16915,12 +16915,12 @@ struct Desktop(Movable):
             rel_entries.append(project_relative(root, canon))
             abs_entries.append(canon)
         # Pool 2: persisted ``config.recent_files`` not already covered above.
-        for ref p in self.config.recent_files:
-            if p == focused_canon or p in seen:
+        for ref recent_file in self.config.recent_files:
+            if recent_file == focused_canon or recent_file in seen:
                 continue
-            seen.append(p)
-            rel_entries.append(project_relative(root, p))
-            abs_entries.append(p)
+            seen.append(recent_file)
+            rel_entries.append(project_relative(root, recent_file))
+            abs_entries.append(recent_file)
         if len(rel_entries) == 0:
             return
         self._close_pickers()
@@ -17439,8 +17439,8 @@ struct Desktop(Movable):
         # ``'`` in it ended the quote (``Dan's notes.md`` broke the command;
         # a name made for it ran whatever followed)
         var expanded = List[String]()
-        for a in act.args:
-            expanded.append(_expand_save_placeholders(a, saved_path))
+        for arg in act.args:
+            expanded.append(_expand_save_placeholders(arg, saved_path))
         var cmd = String("cd ") + shell_single_quote(cwd) + String(" && ") \
             + shell_command(act.program, expanded)
         var argv = List[String]()
@@ -18992,10 +18992,10 @@ struct Desktop(Movable):
         # finds the picked one by its row's index into this list.
         var titles = List[String]()
         var keep = List[CodeAction]()
-        for ref a in actions:
-            if len(a.file_edits) > 0 or len(a.command.as_bytes()) > 0:
-                titles.append(a.title)
-                keep.append(a.copy())
+        for ref action in actions:
+            if len(action.file_edits) > 0 or len(action.command.as_bytes()) > 0:
+                titles.append(action.title)
+                keep.append(action.copy())
         self.diagnostic_menu.set_items(diagnostic_menu_items(titles, False))
         self._diagnostic_menu_actions = keep^
 
@@ -19430,9 +19430,9 @@ struct Desktop(Movable):
         if info.ok and info.is_dir():
             return False
         var kept = List[String]()
-        for ref e in self.config.recent_projects:
-            if e != path and project_of(e) != path:
-                kept.append(e)
+        for ref recent_project in self.config.recent_projects:
+            if recent_project != path and project_of(recent_project) != path:
+                kept.append(recent_project)
         if len(kept) != len(self.config.recent_projects):
             self.config.recent_projects = kept^
             self._persist_config()

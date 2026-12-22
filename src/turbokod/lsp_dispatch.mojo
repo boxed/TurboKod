@@ -2573,8 +2573,8 @@ struct LspManager(Copyable, Movable):
 
     def library_probes_inflight_tagged(self, tag: Int) -> Int:
         var n = 0
-        for ref p in self._libprobes:
-            if p.tag == tag:
+        for ref probe in self._libprobes:
+            if probe.tag == tag:
                 n += 1
         return n
 
@@ -2784,10 +2784,10 @@ struct LspManager(Copyable, Movable):
         var kept = List[WorkspaceSymbolItem]()
         for ref item in items:
             var owner = String("")
-            for ref r in root_paths:
-                if (item.path == r or item.path.startswith(r + String("/"))) \
-                        and len(r.as_bytes()) > len(owner.as_bytes()):
-                    owner = r
+            for ref root_path in root_paths:
+                if (item.path == root_path or item.path.startswith(root_path + String("/"))) \
+                        and len(root_path.as_bytes()) > len(owner.as_bytes()):
+                    owner = root_path
             if len(owner.as_bytes()) == 0 or owner == own:
                 kept.append(item)
         return kept^
@@ -3313,9 +3313,9 @@ struct LspManager(Copyable, Movable):
         var more = prov.object_get(String("moreTriggerCharacter"))
         if more and more.value().is_array():
             var arr = more.value().copy()
-            for ref c in arr.arr_v:
-                if c.is_string():
-                    out = out + c.as_str()
+            for ref element in arr.arr_v:
+                if element.is_string():
+                    out = out + element.as_str()
         return out^
 
     def request_on_type_formatting(
@@ -4268,11 +4268,11 @@ struct LspManager(Copyable, Movable):
                 var cp_edits = List[TextEditEntry]()
                 if msg.result and msg.result.value().is_array():
                     ref arr = msg.result.value()
-                    for ref e in arr.arr_v:
-                        var li = e.object_index(String("label"))
-                        if li < 0 or not e.obj_v[li].value.is_string():
+                    for ref element in arr.arr_v:
+                        var li = element.object_index(String("label"))
+                        if li < 0 or not element.obj_v[li].value.is_string():
                             continue
-                        var label = e.obj_v[li].value.as_str()
+                        var label = element.obj_v[li].value.as_str()
                         cp_labels.append(label)
                         # Rewrite the color literal's range with the chosen
                         # form. (We use the label as the new text — for color
@@ -4538,9 +4538,9 @@ struct LspManager(Copyable, Movable):
         var version_opt = params.object_get(String("version"))
         if version_opt and version_opt.value().is_int():
             pub_version = version_opt.value().as_int()
-            for ref d in self._docs:
-                if d.path == path:
-                    var latest = d.version
+            for ref doc in self._docs:
+                if doc.path == path:
+                    var latest = doc.version
                     if pub_version < latest:
                         if self._logging():
                             _lsp_debug_write(
@@ -6162,17 +6162,17 @@ def _parse_code_lens(value: JsonValue) -> List[TextEditEntry]:
     var out = List[TextEditEntry]()
     if not value.is_array():
         return out^
-    for ref e in value.arr_v:
-        var ri = e.object_index(String("range"))
+    for ref element in value.arr_v:
+        var ri = element.object_index(String("range"))
         if ri < 0:
             continue
-        var row = _start_pos_of(e.obj_v[ri].value)[0]
+        var row = _start_pos_of(element.obj_v[ri].value)[0]
         if row < 0:
             continue
-        var ci = e.object_index(String("command"))
+        var ci = element.object_index(String("command"))
         if ci < 0:
             continue
-        var title = json_get_string(e.obj_v[ci].value, String("title"))
+        var title = json_get_string(element.obj_v[ci].value, String("title"))
         if len(title.as_bytes()) == 0:
             continue
         out.append(TextEditEntry(row, 0, row, 0, String("‹") + title + String("›")))
@@ -6188,19 +6188,19 @@ def _parse_inline_value_exprs(value: JsonValue) -> List[TextEditEntry]:
     var out = List[TextEditEntry]()
     if not value.is_array():
         return out^
-    for ref e in value.arr_v:
-        if not e.is_object():
+    for ref element in value.arr_v:
+        if not element.is_object():
             continue
-        var t_opt = e.object_get(String("text"))
+        var t_opt = element.object_get(String("text"))
         if t_opt and t_opt.value().is_string():
             continue  # InlineValueText — already rendered directly
-        var vn_opt = e.object_get(String("variableName"))
+        var vn_opt = element.object_get(String("variableName"))
         var expr = vn_opt.value().as_str() \
             if vn_opt and vn_opt.value().is_string() \
-            else json_get_string(e, String("expression"))
+            else json_get_string(element, String("expression"))
         if len(expr.as_bytes()) == 0:
             continue
-        var rng_opt = e.object_get(String("range"))
+        var rng_opt = element.object_get(String("range"))
         if not rng_opt or not rng_opt.value().is_object():
             continue
         var sp = _start_pos_of(rng_opt.value())
@@ -6218,9 +6218,9 @@ def _parse_folding_ranges(value: JsonValue) -> List[TextEditEntry]:
     var out = List[TextEditEntry]()
     if not value.is_array():
         return out^
-    for ref e in value.arr_v:
-        var start_line = json_get_int(e, String("startLine"), -1)
-        var end_line = json_get_int(e, String("endLine"), -1)
+    for ref element in value.arr_v:
+        var start_line = json_get_int(element, String("startLine"), -1)
+        var end_line = json_get_int(element, String("endLine"), -1)
         if start_line < 0 or end_line <= start_line:
             continue  # not a multi-line region
         out.append(TextEditEntry(start_line, 0, end_line, 0, String("")))
@@ -6235,16 +6235,16 @@ def _parse_inline_values(value: JsonValue) -> List[TextEditEntry]:
     var out = List[TextEditEntry]()
     if not value.is_array():
         return out^
-    for ref e in value.arr_v:
-        if not e.is_object():
+    for ref element in value.arr_v:
+        if not element.is_object():
             continue
-        var t_opt = e.object_get(String("text"))
+        var t_opt = element.object_get(String("text"))
         if not t_opt or not t_opt.value().is_string():
             continue  # not an InlineValueText
         var txt = t_opt.value().as_str()
         if len(txt.as_bytes()) == 0:
             continue
-        var rng_opt = e.object_get(String("range"))
+        var rng_opt = element.object_get(String("range"))
         if not rng_opt or not rng_opt.value().is_object():
             continue
         var sp = _start_pos_of(rng_opt.value())
@@ -6307,14 +6307,14 @@ def _parse_monikers(value: JsonValue) -> String:
     if not value.is_array():
         return String("")
     var out = String("")
-    for ref e in value.arr_v:
-        if not e.is_object():
+    for ref element in value.arr_v:
+        if not element.is_object():
             continue
-        var id_opt = e.object_get(String("identifier"))
+        var id_opt = element.object_get(String("identifier"))
         if not id_opt or not id_opt.value().is_string():
             continue
         var ident = id_opt.value().as_str()
-        var scheme = json_get_string(e, String("scheme"))
+        var scheme = json_get_string(element, String("scheme"))
         var entry = (scheme + String(":") + ident) if len(
             scheme.as_bytes()
         ) > 0 else ident
@@ -6368,19 +6368,19 @@ def _parse_document_links_full(value: JsonValue) -> DocumentLinkParse:
     var out = DocumentLinkParse()
     if not value.is_array():
         return out^
-    for ref e in value.arr_v:
-        if not e.is_object():
+    for ref element in value.arr_v:
+        if not element.is_object():
             continue
-        var rng_opt = e.object_get(String("range"))
+        var rng_opt = element.object_get(String("range"))
         if not rng_opt:
             continue
         var r = _parse_range(rng_opt.value())
         guard case .some(t) = r else:
             continue
-        var target = _document_link_target_of(e)
+        var target = _document_link_target_of(element)
         if len(target.as_bytes()) == 0:
             out.unresolved_slots.append(len(out.links))
-            out.unresolved_raw.append(e.copy())
+            out.unresolved_raw.append(element.copy())
         out.links.append(TextEditEntry(t[0], t[1], t[2], t[3], target))
     return out^
 
@@ -6434,11 +6434,11 @@ def _collect_unresolved_lenses(value: JsonValue) -> List[JsonValue]:
     var out = List[JsonValue]()
     if not value.is_array():
         return out^
-    for ref e in value.arr_v:
-        if not e.is_object() or not e.object_has(String("range")):
+    for ref element in value.arr_v:
+        if not element.is_object() or not element.object_has(String("range")):
             continue
-        if len(_codelens_title_of(e).as_bytes()) == 0:
-            out.append(e.copy())
+        if len(_codelens_title_of(element).as_bytes()) == 0:
+            out.append(element.copy())
     return out^
 
 
@@ -6498,12 +6498,12 @@ def _parse_document_colors(value: JsonValue) -> List[Highlight]:
     var out = List[Highlight]()
     if not value.is_array():
         return out^
-    for ref e in value.arr_v:
-        var ci = e.object_index(String("color"))
-        var rni = e.object_index(String("range"))
-        if ci < 0 or not e.obj_v[ci].value.is_object() or rni < 0:
+    for ref element in value.arr_v:
+        var ci = element.object_index(String("color"))
+        var rni = element.object_index(String("range"))
+        if ci < 0 or not element.obj_v[ci].value.is_object() or rni < 0:
             continue
-        ref col = e.obj_v[ci].value
+        ref col = element.obj_v[ci].value
         var ri = col.object_index(String("red"))
         var gi = col.object_index(String("green"))
         var bi = col.object_index(String("blue"))
@@ -6516,7 +6516,7 @@ def _parse_document_colors(value: JsonValue) -> List[Highlight]:
         # Contrast foreground: dark text on light swatches, light on dark.
         var lum = (r * 299 + g * 587 + b * 114) // 1000
         var fg = BLACK if lum > 140 else WHITE
-        var span = _parse_range(e.obj_v[rni].value)
+        var span = _parse_range(element.obj_v[rni].value)
         if not span:
             continue
         # Single-row swatch (color literals don't span lines).
@@ -6559,15 +6559,15 @@ def _parse_hierarchy_result(value: JsonValue) -> List[FileLocation]:
     var out = List[FileLocation]()
     if not value.is_array():
         return out^
-    for ref e in value.arr_v:
-        if not e.is_object():
+    for ref element in value.arr_v:
+        if not element.is_object():
             continue
-        var item = e.copy()
-        var from_opt = e.object_get(String("from"))
+        var item = element.copy()
+        var from_opt = element.object_get(String("from"))
         if from_opt and from_opt.value().is_object():
             item = from_opt.value().copy()
         else:
-            var to_opt = e.object_get(String("to"))
+            var to_opt = element.object_get(String("to"))
             if to_opt and to_opt.value().is_object():
                 item = to_opt.value().copy()
         var loc = _hierarchy_item_location(item)
@@ -6644,11 +6644,11 @@ def _parse_document_highlights(value: JsonValue) -> List[TextEditEntry]:
     var out = List[TextEditEntry]()
     if not value.is_array():
         return out^
-    for ref e in value.arr_v:
-        var ri = e.object_index(String("range"))
+    for ref element in value.arr_v:
+        var ri = element.object_index(String("range"))
         if ri < 0:
             continue
-        var r = _parse_range(e.obj_v[ri].value)
+        var r = _parse_range(element.obj_v[ri].value)
         guard case .some(t) = r else:
             continue
         out.append(TextEditEntry(t[0], t[1], t[2], t[3], String("")))

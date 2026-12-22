@@ -1009,18 +1009,18 @@ def classify_message(var value: JsonValue) -> LspIncoming:
     if value.is_object():
         # Each field moves straight out of the envelope's member: a whole
         # completion or diagnostics payload must not be cloned per message.
-        for ref m in value.obj_v:
-            if m.key == String("id"):
-                id_opt = Optional[JsonValue](take_json(m.value))
-            elif m.key == String("method"):
-                if m.value.is_string():
-                    method_opt = Optional[String](m.value.as_str())
-            elif m.key == String("params"):
-                params_opt = Optional[JsonValue](take_json(m.value))
-            elif m.key == String("result"):
-                result_opt = Optional[JsonValue](take_json(m.value))
-            elif m.key == String("error"):
-                error_opt = Optional[JsonValue](take_json(m.value))
+        for ref member in value.obj_v:
+            if member.key == String("id"):
+                id_opt = Optional[JsonValue](take_json(member.value))
+            elif member.key == String("method"):
+                if member.value.is_string():
+                    method_opt = Optional[String](member.value.as_str())
+            elif member.key == String("params"):
+                params_opt = Optional[JsonValue](take_json(member.value))
+            elif member.key == String("result"):
+                result_opt = Optional[JsonValue](take_json(member.value))
+            elif member.key == String("error"):
+                error_opt = Optional[JsonValue](take_json(member.value))
     var kind: LspMsgKind
     if Bool(method_opt) and Bool(id_opt):
         kind = LSP_REQUEST

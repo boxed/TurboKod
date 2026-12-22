@@ -417,11 +417,11 @@ struct ReviewMode(Movable):
             self.picker_ref.append(String(""))
             self.picker_pushed.append(True)
         var commits = fetch_git_commits(self.root, _COMMIT_LIMIT)
-        for ref c in commits:
-            self.picker_labels.append(c.short_sha + String("  ") + c.subject)
+        for ref commit in commits:
+            self.picker_labels.append(commit.short_sha + String("  ") + commit.subject)
             self.picker_kind.append(_SRC_COMMIT)
-            self.picker_ref.append(c.short_sha)
-            self.picker_pushed.append(c.is_pushed)
+            self.picker_ref.append(commit.short_sha)
+            self.picker_pushed.append(commit.is_pushed)
         self._tab_labels = List[List[String]]()
         self._tab_kind = List[List[Int]]()
         self._tab_ref = List[List[String]]()
@@ -663,8 +663,8 @@ struct ReviewMode(Movable):
     def paths(self) -> List[String]:
         """Every changed file's repo-relative path, in order."""
         var out = List[String]()
-        for ref f in self.files:
-            out.append(f.path)
+        for ref file in self.files:
+            out.append(file.path)
         return out^
 
     def file_count(self) -> Int:

@@ -2696,9 +2696,9 @@ def _spell_rows(editor: Editor) -> String:
     var out = String("")
     for r in range(len(editor.spell_lines)):
         out += String("1") if editor.spell_lines[r] else String("0")
-    for ref h in editor.spell_highlights:
-        out += String(" ") + String(h.row) + String(":") + String(h.col_start) \
-            + String("-") + String(h.col_end)
+    for ref spell_highlight in editor.spell_highlights:
+        out += String(" ") + String(spell_highlight.row) + String(":") + String(spell_highlight.col_start) \
+            + String("-") + String(spell_highlight.col_end)
     return out^
 
 

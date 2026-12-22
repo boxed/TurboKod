@@ -404,13 +404,13 @@ def test_code_action_edits_find_the_file_however_its_uri_is_encoded() raises:
     assert_true(write_file(path, String("x\n")))
     var editor = Editor.from_file(path)
     var uri = String("file://")
-    for c in path.codepoint_slices():
-        if c == " ":
+    for character in path.codepoint_slices():
+        if character == " ":
             uri += "%20"
-        elif c == "é":
+        elif character == "é":
             uri += "%c3%a9"
         else:
-            uri += c
+            uri += character
     var edits = List[TextEditEntry]()
     edits.append(TextEditEntry(0, 0, 0, 0, String("y")))
     var file_edits = List[CodeActionFileEdit]()

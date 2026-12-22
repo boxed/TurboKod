@@ -1134,16 +1134,16 @@ def _row_is_expanded(
     one half of the highlighted bracket pair. Keyword-arg compression skips
     these rows so the line you're editing always shows what's actually there
     and cursor / selection / click math never touches a compressed row."""
-    for c in carets:
-        if c.row == buf_row:
+    for caret in carets:
+        if caret.row == buf_row:
             return True
-        if not (c.row == c.anchor_row and c.col == c.anchor_col):
-            var lo = c.row if c.row < c.anchor_row else c.anchor_row
-            var hi = c.row if c.row > c.anchor_row else c.anchor_row
+        if not (caret.row == caret.anchor_row and caret.col == caret.anchor_col):
+            var lo = caret.row if caret.row < caret.anchor_row else caret.anchor_row
+            var hi = caret.row if caret.row > caret.anchor_row else caret.anchor_row
             if buf_row >= lo and buf_row <= hi:
                 return True
-    for r in bracket_rows:
-        if r == buf_row:
+    for bracket_row in bracket_rows:
+        if bracket_row == buf_row:
             return True
     return False
 
@@ -2772,8 +2772,8 @@ struct Editor(Copyable, Movable):
     def _is_row_hidden(self, row: Int) -> Bool:
         """True iff ``row`` is inside a collapsed region (start < row <=
         end). The start line itself stays visible."""
-        for ref s in self.folded_starts:
-            if s < row and row <= self._fold_end_for_start(s):
+        for ref folded_start in self.folded_starts:
+            if folded_start < row and row <= self._fold_end_for_start(folded_start):
                 return True
         return False
 
@@ -2918,9 +2918,9 @@ struct Editor(Copyable, Movable):
         """Return the documentColor swatch covering ``(row, col)`` (its
         range + the color in ``attr.bg_rgb``), or None. Used by the host to
         offer colorPresentation (change color format) at the cursor."""
-        for ref h in self.color_highlights:
-            if h.row == row and col >= h.col_start and col < h.col_end:
-                return Optional[Highlight](h)
+        for ref color_highlight in self.color_highlights:
+            if color_highlight.row == row and col >= color_highlight.col_start and col < color_highlight.col_end:
+                return Optional[Highlight](color_highlight)
         return Optional[Highlight]()
 
     def set_document_links(mut self, var links: List[TextEditEntry]):
@@ -3007,10 +3007,10 @@ struct Editor(Copyable, Movable):
         if len(diagnostics) == 0:
             self.clear_save_notice()
         var kept = List[Diagnostic]()
-        for ref d in self.diagnostics:
-            if d.code == ON_SAVE_DIAGNOSTIC_CODE and d.source == source:
+        for ref diagnostic in self.diagnostics:
+            if diagnostic.code == ON_SAVE_DIAGNOSTIC_CODE and diagnostic.source == source:
                 continue
-            kept.append(d)
+            kept.append(diagnostic)
         for ref diagnostic in diagnostics:
             kept.append(diagnostic)
         var per_row = self._diagnostic_row_index(kept)
@@ -3554,20 +3554,20 @@ struct Editor(Copyable, Movable):
         multi-caret fast path or to collapse extras first."""
         var carets = self._all_carets_asc()
         var any_acts = op == _RUN_INSERT
-        for ref c in carets:
-            if c.row != c.anchor_row:
+        for ref caret in carets:
+            if caret.row != caret.anchor_row:
                 # Cross-row selection — fall back.
                 return False
-            if c.col != c.anchor_col:
+            if caret.col != caret.anchor_col:
                 # Same-row selection: the selection is what's edited.
                 any_acts = True
                 continue
             # A bare caret that can't backspace/delete (col 0 / end of
             # row, e.g. a short row in a block selection) is skipped by
             # ``_multi_edit_inline`` rather than aborting the whole edit.
-            if op == _RUN_BACKSPACE and c.col > 0:
+            if op == _RUN_BACKSPACE and caret.col > 0:
                 any_acts = True
-            elif op == _RUN_DELETE and c.col < self.buffer.line_length(c.row):
+            elif op == _RUN_DELETE and caret.col < self.buffer.line_length(caret.row):
                 any_acts = True
         return any_acts
 
@@ -3579,8 +3579,8 @@ struct Editor(Copyable, Movable):
         a selection means a plain inline delete instead, which the
         ``_all_carets_inline_safe`` fast path already covers."""
         var carets = self._all_carets_asc()
-        for ref c in carets:
-            if c.col != 0 or c.anchor_col != 0 or c.row != c.anchor_row:
+        for ref caret in carets:
+            if caret.col != 0 or caret.anchor_col != 0 or caret.row != caret.anchor_row:
                 return False
         return True
 
@@ -4273,8 +4273,8 @@ struct Editor(Copyable, Movable):
         # pre-edit ``end_line`` that ``_apply_edits_description`` tracks is enough.
         var hl_high = -1
         var finer = List[TextEditEntry]()
-        for e in edits:
-            for f in self._finer_edits(e):
+        for edit in edits:
+            for f in self._finer_edits(edit):
                 finer.append(f)
         self._apply_edits_description(finer^, hl_low, hl_high)
         # A caret inside a range taken out stays where it was: back into
@@ -8317,8 +8317,8 @@ struct Editor(Copyable, Movable):
         """True when at least one caret — primary or extra — has a non-empty
         selection. ``has_selection`` only asks about the primary, which is
         the wrong question for a multi-caret op."""
-        for c in self.selections:
-            if c.row != c.anchor_row or c.col != c.anchor_col:
+        for selection in self.selections:
+            if selection.row != selection.anchor_row or selection.col != selection.anchor_col:
                 return True
         return False
 

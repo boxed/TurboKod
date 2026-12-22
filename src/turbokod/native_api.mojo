@@ -1243,12 +1243,12 @@ def tk_desktop_attention_flashes(
     if len(flashes) == 0:
         return 0
     var array = json_array()
-    for ref f in flashes:
+    for ref flash in flashes:
         var object = json_object()
-        object.put(String("kind"), json_int(f.kind))
-        object.put(String("index"), json_int(f.index))
-        _put_rect(object, f.rect)
-        object.put(String("age"), json_int(f.age_ms))
+        object.put(String("kind"), json_int(flash.kind))
+        object.put(String("index"), json_int(flash.index))
+        _put_rect(object, flash.rect)
+        object.put(String("age"), json_int(flash.age_ms))
         array.append(object)
     return _write_out(encode_json(array), out_ptr, cap)
 
@@ -1993,11 +1993,11 @@ def tk_desktop_status_layout(handle: Int, out_ptr: Int, cap: Int) abi("C") -> In
         return 0
     ref sb = desktop.status_bar
     var targets = json_array()
-    for ref t in sb._tab_hits:
+    for ref tab_hit in sb._tab_hits:
         var array = json_array()
-        array.append(json_int(t.start_x))
-        array.append(json_int(t.end_x))
-        array.append(json_bool(t.index == sb.active_tab))
+        array.append(json_int(tab_hit.start_x))
+        array.append(json_int(tab_hit.end_x))
+        array.append(json_bool(tab_hit.index == sb.active_tab))
         targets.append(array)
     var git = _json_span(sb._git_start_x, sb._git_end_x)
     var msg = _json_span(sb._message_start_x, sb._message_end_x)
@@ -2127,13 +2127,13 @@ def tk_desktop_history(handle: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     object.put(String("title"), json_str(hs.title))
     object.put(String("selected"), json_int(hs.list.selected))
     var es = json_array()
-    for ref e in hs.entries:
+    for ref entry in hs.entries:
         var array = json_array()
-        array.append(json_str(e.short_sha))
-        array.append(json_str(e.author))
-        array.append(json_str(e.date))
-        array.append(json_str(e.subject))
-        array.append(json_bool(e.is_pushed))
+        array.append(json_str(entry.short_sha))
+        array.append(json_str(entry.author))
+        array.append(json_str(entry.date))
+        array.append(json_str(entry.subject))
+        array.append(json_bool(entry.is_pushed))
         es.append(array)
     object.put(String("entries"), es)
     return _write_out(encode_json(object), out_ptr, cap)
@@ -2176,14 +2176,14 @@ def _tree_json(ref tree: FileTree, screen: Rect) -> String:
     object.put(String("selected"), json_int(tree.selected))
     object.put(String("focused"), json_bool(tree.focused))
     var es = json_array()
-    for ref e in tree.entries:
+    for ref entry in tree.entries:
         var row = json_array()
-        row.append(json_str(e.name))
-        row.append(json_int(e.depth))
-        row.append(json_bool(e.is_dir))
-        row.append(json_bool(e.is_expanded))
-        row.append(json_bool(tree.is_modified(e.path)))
-        row.append(json_str(e.path))
+        row.append(json_str(entry.name))
+        row.append(json_int(entry.depth))
+        row.append(json_bool(entry.is_dir))
+        row.append(json_bool(entry.is_expanded))
+        row.append(json_bool(tree.is_modified(entry.path)))
+        row.append(json_str(entry.path))
         es.append(row)
     object.put(String("entries"), es)
     return encode_json(object)
@@ -2485,9 +2485,9 @@ def _write_panes(
     ref desktop: Desktop, slots: List[PanelSlot], out_ptr: Int, cap: Int,
 ) -> Int:
     var array = json_array()
-    for ref s in slots:
-        if not s.rect.is_empty():
-            array.append(_pane_slot_json(desktop, s))
+    for ref slot in slots:
+        if not slot.rect.is_empty():
+            array.append(_pane_slot_json(desktop, slot))
     if array.array_len() == 0:
         return 0
     return _write_out(encode_json(array), out_ptr, cap)
@@ -2577,9 +2577,9 @@ def tk_desktop_debug_inspect(
     var pane_bottom = desktop.debug_pane_rect(Rect(0, 0, cols, rows)).b.y
     if panels != 0:
         var slots = desktop._panel_window_slots(Rect(0, 0, cols, rows))
-        for ref s in slots:
-            if s.kind == PANEL_KIND_DEBUG:
-                pane_bottom = s.rect.b.y
+        for ref slot in slots:
+            if slot.kind == PANEL_KIND_DEBUG:
+                pane_bottom = slot.rect.b.y
     var object = json_object()
     _put_rect(object, r)
     object.put(String("output"), json_bool(r.b.y < pane_bottom))
@@ -2853,29 +2853,29 @@ def _git_state_json(mut desktop: Desktop) -> String:
     var now = wall_clock_ms() // 1000
     var current = String("")
     var branches = json_array()
-    for ref b in g.branches:
-        if b.is_current:
-            current = b.name
+    for ref branch in g.branches:
+        if branch.is_current:
+            current = branch.name
         var r = json_object()
-        r.put(String("name"), json_str(b.name))
-        r.put(String("current"), json_bool(b.is_current))
-        r.put(String("remote"), json_bool(b.is_remote()))
-        r.put(String("subject"), json_str(b.subject))
+        r.put(String("name"), json_str(branch.name))
+        r.put(String("current"), json_bool(branch.is_current))
+        r.put(String("remote"), json_bool(branch.is_remote()))
+        r.put(String("subject"), json_str(branch.subject))
         r.put(String("age"), json_str(
-            format_age(now - b.committer_unix) if now > 0 else String("")
+            format_age(now - branch.committer_unix) if now > 0 else String("")
         ))
         branches.append(r)
     object.put(String("branches"), branches)
     object.put(String("branch"), json_str(current))
     var commits = json_array()
-    for ref c in g.commits:
+    for ref commit in g.commits:
         var r = json_object()
-        r.put(String("sha"), json_str(c.short_sha))
-        r.put(String("subject"), json_str(c.subject))
-        r.put(String("author"), json_str(c.author))
-        r.put(String("date"), json_str(c.date))
-        r.put(String("pushed"), json_bool(c.is_pushed))
-        r.put(String("tags"), json_str(c.tags))
+        r.put(String("sha"), json_str(commit.short_sha))
+        r.put(String("subject"), json_str(commit.subject))
+        r.put(String("author"), json_str(commit.author))
+        r.put(String("date"), json_str(commit.date))
+        r.put(String("pushed"), json_bool(commit.is_pushed))
+        r.put(String("tags"), json_str(commit.tags))
         commits.append(r)
     object.put(String("commits"), commits)
     object.put(String("sel_file"), json_int(g.selected_file))
@@ -2927,12 +2927,12 @@ def _panel_json(ref desktop: Desktop, ref panel: RightPanel, pane: Int) -> JsonV
         rows.append(array)
     object.put(String("rows"), rows)
     var spans = json_array()
-    for ref h in panel.highlights:
+    for ref highlight in panel.highlights:
         var sp = json_array()
-        sp.append(json_int(h.row))
-        sp.append(json_int(h.col_start))
-        sp.append(json_int(h.col_end))
-        sp.append(json_int(_attr_rgb(desktop, h.attr, True)))
+        sp.append(json_int(highlight.row))
+        sp.append(json_int(highlight.col_start))
+        sp.append(json_int(highlight.col_end))
+        sp.append(json_int(_attr_rgb(desktop, highlight.attr, True)))
         spans.append(sp)
     object.put(String("spans"), spans)
     return object^
@@ -3186,10 +3186,10 @@ def tk_desktop_ui_event(handle: Int, ptr: Int, n: Int) abi("C") -> Int32:
         var a = o.object_get(String("events"))
         if a:
             var arr = a.value().copy()
-            for ref e in arr.arr_v:
+            for ref element in arr.arr_v:
                 evs.append(UIEvent(
-                    e.array_at(0).as_bool(), e.array_at(1).as_str(),
-                    e.array_at(2).as_str(),
+                    element.array_at(0).as_bool(), element.array_at(1).as_str(),
+                    element.array_at(2).as_str(),
                 ))
         return _action_code(desktop.ui_apply(name, evs))
     except:
@@ -3226,10 +3226,10 @@ def tk_desktop_pane_ui_event(handle: Int, tag: Int, ptr: Int, n: Int) abi("C"):
     try:
         var a = parse_json(string_from_address(ptr, n))
         var evs = List[UIEvent]()
-        for ref e in a.arr_v:
+        for ref element in a.arr_v:
             evs.append(UIEvent(
-                e.array_at(0).as_bool(), e.array_at(1).as_str(),
-                e.array_at(2).as_str(),
+                element.array_at(0).as_bool(), element.array_at(1).as_str(),
+                element.array_at(2).as_str(),
             ))
         _desk(handle)[].pane_ui_apply(tag, evs)
     except:

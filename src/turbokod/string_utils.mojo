@@ -285,9 +285,9 @@ def _shell_quote(s: String) -> String:
     if len(bytes) == 0:
         return String("\"\"")
     var needs_quote = False
-    for ref c in bytes:
-        if c == 0x20 or c == 0x09 or c == 0x22 or c == 0x27 \
-                or c == 0x5C:
+    for ref byte in bytes:
+        if byte == 0x20 or byte == 0x09 or byte == 0x22 or byte == 0x27 \
+                or byte == 0x5C:
             needs_quote = True
             break
     if not needs_quote:
@@ -361,8 +361,8 @@ def shell_command(program: String, args: List[String]) -> String:
     """``program`` and ``args`` as one ``/bin/sh`` command line, each
     single-quoted."""
     var out = shell_single_quote(program)
-    for a in args:
-        out += String(" ") + shell_single_quote(a)
+    for arg in args:
+        out += String(" ") + shell_single_quote(arg)
     return out^
 
 
@@ -374,12 +374,12 @@ def escape_drop_paths(paths: String) -> String:
     entries are skipped; an all-blank input yields the empty string."""
     var out = String("")
     var lines = split_lines_no_trailing(paths)
-    for ref p in lines:
-        if len(p.as_bytes()) == 0:
+    for ref line in lines:
+        if len(line.as_bytes()) == 0:
             continue
         if len(out.as_bytes()) > 0:
             out += " "
-        out += shell_escape_path(p)
+        out += shell_escape_path(line)
     if len(out.as_bytes()) > 0:
         out += " "
     return out
@@ -1178,8 +1178,8 @@ def fnv32(s: String) -> UInt32:
     """32-bit FNV-1a of ``s``'s bytes — for bucketing a short key (a
     word, an author's name)."""
     var h = UInt32(2166136261)
-    for c in s.as_bytes():
-        h = (h ^ UInt32(c)) * UInt32(16777619)
+    for byte in s.as_bytes():
+        h = (h ^ UInt32(byte)) * UInt32(16777619)
     return h
 
 

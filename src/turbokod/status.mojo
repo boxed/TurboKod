@@ -444,9 +444,9 @@ struct StatusBar(Movable):
         on row before calling — we do."""
         if pos.y != container_bounds.b.y - 1:
             return -1
-        for ref h in self._tab_hits:
-            if h.start_x <= pos.x and pos.x < h.end_x:
-                return h.index
+        for ref tab_hit in self._tab_hits:
+            if tab_hit.start_x <= pos.x and pos.x < tab_hit.end_x:
+                return tab_hit.index
         return -1
 
     def handle_mouse(mut self, event: Event, container_bounds: Rect) -> Int:

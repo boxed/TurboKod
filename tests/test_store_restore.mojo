@@ -186,10 +186,10 @@ def test_kept_edits_of_a_file_since_deleted_come_back_untitled() raises:
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
     var d = _reopen(root)
     var found = False
-    for w in d.windows.windows:
-        if w.is_editor and w.editor.text_snapshot() == String("Xone\n"):
+    for window in d.windows.windows:
+        if window.is_editor and window.editor.text_snapshot() == String("Xone\n"):
             found = True
-            assert_equal(len(w.editor.file_path.as_bytes()), 0)
+            assert_equal(len(window.editor.file_path.as_bytes()), 0)
     assert_equal(found, True)
     _ = external_call["system", Int32]((String("rm -rf '") + root + String("'\0")).unsafe_ptr())
 

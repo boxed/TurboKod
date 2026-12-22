@@ -75,8 +75,8 @@ def project_tabs(summaries: List[TaskSummary], own: Int) -> List[ProjectTab]:
     """The tabs, in the order their first member was opened. ``own`` is
     the asking Desktop's owner id: its tab is ``current`` and shows it."""
     var tabs = List[ProjectTab]()
-    for ref s in summaries:
-        var key = summary_tab_key(s)
+    for ref summary in summaries:
+        var key = summary_tab_key(summary)
         var at = -1
         for tab_index in range(len(tabs)):
             if tabs[tab_index].key == key:
@@ -84,32 +84,32 @@ def project_tabs(summaries: List[TaskSummary], own: Int) -> List[ProjectTab]:
                 break
         if at < 0:
             tabs.append(ProjectTab(
-                key, String(""), _show_path(s), False, False, -1,
+                key, String(""), _show_path(summary), False, False, -1,
             ))
             at = len(tabs) - 1
-        if _wants_user(s):
+        if _wants_user(summary):
             tabs[at].attention = True
-        if s.owner == own:
+        if summary.owner == own:
             tabs[at].current = True
-            tabs[at].show_path = _show_path(s)
-            tabs[at]._seq = s.focus_seq
-        elif not tabs[at].current and s.focus_seq > tabs[at]._seq:
-            tabs[at].show_path = _show_path(s)
-            tabs[at]._seq = s.focus_seq
+            tabs[at].show_path = _show_path(summary)
+            tabs[at]._seq = summary.focus_seq
+        elif not tabs[at].current and summary.focus_seq > tabs[at]._seq:
+            tabs[at].show_path = _show_path(summary)
+            tabs[at]._seq = summary.focus_seq
     # Titles: the repository's (or project's) folder, then the task on
     # show when it isn't the main checkout; a window with no project goes
     # by its focused file.
-    for ref t in tabs:
-        if t.key.startswith(NO_PROJECT_PREFIX):
+    for ref tab in tabs:
+        if tab.key.startswith(NO_PROJECT_PREFIX):
             var label = String("Untitled")
             for ref summary in summaries:
-                if _show_path(summary) == t.key:
+                if _show_path(summary) == tab.key:
                     if len(summary.label.as_bytes()) > 0:
                         label = summary.label
                     break
-            t.title = label
+            tab.title = label
         else:
-            t.title = basename(t.key)
+            tab.title = basename(tab.key)
     # Two folders of one name: tell them apart by their parents.
     var dup = List[Bool]()
     for current_tab_index in range(len(tabs)):

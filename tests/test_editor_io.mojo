@@ -135,9 +135,9 @@ def test_a_reload_that_shortens_the_file_keeps_every_caret_in_it() raises:
     editor.selections.append(Caret(5, 1, 1, 5, 1))
     assert_true(write_file(path, String("a\n")))
     assert_equal(editor.check_for_external_change(), EXT_CHANGE_RELOADED)
-    for c in editor.selections:
-        assert_true(c.row < editor.buffer.line_count())
-        assert_true(c.anchor_row < editor.buffer.line_count())
+    for selection in editor.selections:
+        assert_true(selection.row < editor.buffer.line_count())
+        assert_true(selection.anchor_row < editor.buffer.line_count())
     _ = editor.handle_key(Event.key_event(UInt32(ord("x"))), _VIEW)
     assert_equal(editor.buffer.line(0), String("ax"))
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())

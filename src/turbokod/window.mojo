@@ -321,11 +321,11 @@ def hit_title_command(
     when ``pos`` falls on no command. Mirror of ``hit_close_button``
     — kept as a free function so callers don't need a struct method
     just to do the contains-check on a list of rects."""
-    for ref h in hits:
-        if pos.y == h.y \
-                and pos.x >= h.x_start \
-                and pos.x < h.x_end:
-            return h.id
+    for ref hit in hits:
+        if pos.y == hit.y \
+                and pos.x >= hit.x_start \
+                and pos.x < hit.x_end:
+            return hit.id
     return String("")
 
 
@@ -402,13 +402,13 @@ def dock_order_edges(spec: String) -> List[UInt8]:
                 seen = True
         if not seen:
             out.append(e)
-    for e in [EDGE_LEFT, EDGE_RIGHT, EDGE_TOP, EDGE_BOTTOM]:
+    for edge in [EDGE_LEFT, EDGE_RIGHT, EDGE_TOP, EDGE_BOTTOM]:
         var seen = False
         for x in out:
-            if x == e:
+            if x == edge:
                 seen = True
         if not seen:
-            out.append(e)
+            out.append(edge)
     return out^
 
 
@@ -2389,21 +2389,21 @@ struct WindowManager(Movable):
         self._has_last_workspace = True
 
     def _apply_tabbed(mut self, workspace: Rect):
-        for ref w in self.windows:
-            w.scroll_gutter = self.scroll_gutter if self.tabbed else 0
-            w.grid_bar = self.grid_bar and self.tabbed
+        for ref window in self.windows:
+            window.scroll_gutter = self.scroll_gutter if self.tabbed else 0
+            window.grid_bar = self.grid_bar and self.tabbed
             if self.tabbed:
-                if not w.frameless:
-                    w.frameless = True
-                    w._tab_maximized = not w.is_maximized
-                    if not w.is_maximized:
-                        w.toggle_maximize(workspace)
-                w.rect = workspace
-            elif w.frameless:
-                w.frameless = False
-                if w._tab_maximized and w.is_maximized:
-                    w.toggle_maximize(workspace)
-                w._tab_maximized = False
+                if not window.frameless:
+                    window.frameless = True
+                    window._tab_maximized = not window.is_maximized
+                    if not window.is_maximized:
+                        window.toggle_maximize(workspace)
+                window.rect = workspace
+            elif window.frameless:
+                window.frameless = False
+                if window._tab_maximized and window.is_maximized:
+                    window.toggle_maximize(workspace)
+                window._tab_maximized = False
 
     def note_workspace(mut self, workspace: Rect):
         """Reset the workspace + every window's baseline without touching

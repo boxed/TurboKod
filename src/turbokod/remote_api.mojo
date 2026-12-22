@@ -215,20 +215,20 @@ def _terminals(mut desktop: Desktop) -> JsonValue:
     var root = desktop.project.value()
     var out = json_array()
     var sessions = tmux_project_sessions(root)
-    for ref s in sessions:
+    for ref session in sessions:
         var object = json_object()
-        object.put(String("session"), json_str(s.name))
+        object.put(String("session"), json_str(session.name))
         object.put(String("kind"), json_str(
-            tmux_kind(s.startup_command, s.run_target, s.tests),
+            tmux_kind(session.startup_command, session.run_target, session.tests),
         ))
-        object.put(String("command"), json_str(s.startup_command))
-        object.put(String("run_target"), json_str(s.run_target))
-        object.put(String("tests"), json_bool(s.tests))
+        object.put(String("command"), json_str(session.startup_command))
+        object.put(String("run_target"), json_str(session.run_target))
+        object.put(String("tests"), json_bool(session.tests))
         var claude = TaskClaude.none
         var shown = False
         var unseen = 0
         for ref pane in desktop.terminal_panes:
-            if pane.tmux_session == s.name:
+            if pane.tmux_session == session.name:
                 shown = pane.visible
                 claude = pane.task_claude()
                 unseen = pane.dock.attention_unseen
@@ -566,9 +566,9 @@ def _read(mut desktop: Desktop, path_arg: String) raises -> JsonValue:
     """A file's text: the open buffer when an editor has it (unsaved
     changes included), else the file on disk."""
     var path = _resolve(desktop.project.value(), path_arg)
-    for ref w in desktop.windows.windows:
-        if w.is_editor and w.editor.file_path == path:
-            return _text_json(w.editor, desktop, path, True)
+    for ref window in desktop.windows.windows:
+        if window.is_editor and window.editor.file_path == path:
+            return _text_json(window.editor, desktop, path, True)
     var info = stat_file(path)
     if not info.ok or not info.is_file():
         raise Error("no such file: " + path)

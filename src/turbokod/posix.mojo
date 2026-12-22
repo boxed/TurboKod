@@ -553,15 +553,15 @@ def _parse_dotted_ipv4(host: String) -> Tuple[UInt32, Bool]:
     var parts = List[Int]()
     var current = 0
     var have_digit = False
-    for ref c in bytes:
-        if c == 0x2E:    # '.'
+    for ref byte in bytes:
+        if byte == 0x2E:    # '.'
             if not have_digit:
                 return (UInt32(0), False)
             parts.append(current)
             current = 0
             have_digit = False
-        elif c >= 0x30 and c <= 0x39:
-            current = current * 10 + Int(c - 0x30)
+        elif byte >= 0x30 and byte <= 0x39:
+            current = current * 10 + Int(byte - 0x30)
             if current > 255:
                 return (UInt32(0), False)
             have_digit = True
@@ -928,14 +928,14 @@ def prepend_user_bin_dirs_to_path() -> Int:
     var path = getenv_value(String("PATH"))
     var prefix = String("")
     var added = 0
-    for ref d in dirs:
-        if not _path_exists(d):
+    for ref dir in dirs:
+        if not _path_exists(dir):
             continue
-        if _path_has_entry(path, d):
+        if _path_has_entry(path, dir):
             continue
         if len(prefix.as_bytes()) > 0:
             prefix += String(":")
-        prefix += d
+        prefix += dir
         added += 1
     if added == 0:
         return 0

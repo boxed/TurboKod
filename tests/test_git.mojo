@@ -4251,12 +4251,12 @@ def test_diff_panel_highlights_land_below_a_leading_hint_row() raises:
         panel, diff, String("x.py"), String(""), after, 40, reg,
     )
     var saw_import = False
-    for h in panel.highlights:
-        var line = panel.lines[h.row]
-        assert_true(h.col_end <= len(line.as_bytes()))
-        if line == String("import os") and h.col_start == 0:
+    for highlight in panel.highlights:
+        var line = panel.lines[highlight.row]
+        assert_true(highlight.col_end <= len(line.as_bytes()))
+        if line == String("import os") and highlight.col_start == 0:
             saw_import = True
-            assert_equal(h.col_end, 6)
+            assert_equal(highlight.col_end, 6)
     assert_true(saw_import)
     reg.release()
 
@@ -4297,10 +4297,10 @@ def test_diff_panel_context_rows_take_after_side_colors() raises:
     var row = _panel_row_with(panel, String("a = 1"), _LINE_CONTEXT)
     assert_true(row >= 0)
     var n = 0
-    for h in panel.highlights:
-        if h.row == row:
+    for highlight in panel.highlights:
+        if highlight.row == row:
             n += 1
-            assert_true(h.attr == highlight_string_attr())
+            assert_true(highlight.attr == highlight_string_attr())
     assert_true(n > 0)
     reg.release()
 
@@ -4328,10 +4328,10 @@ def test_diff_panel_highlights_a_file_too_big_to_tokenize_whole() raises:
     var rem_row = _panel_row_with(panel, before_lines[5000], _LINE_REM)
     var add_hls = 0
     var rem_hls = 0
-    for h in panel.highlights:
-        if h.row == add_row:
+    for highlight in panel.highlights:
+        if highlight.row == add_row:
             add_hls += 1
-        if h.row == rem_row:
+        if highlight.row == rem_row:
             rem_hls += 1
     assert_true(add_hls > 0)
     assert_true(rem_hls > 0)
@@ -4362,13 +4362,13 @@ def test_commit_info_diff_is_syntax_highlighted() raises:
     var context_hls = 0
     var rem_hls = 0
     var add_hls = 0
-    for h in local_changes.info.highlights:
-        assert_true(h.col_end <= len(local_changes.info.lines[h.row].as_bytes()))
-        if h.row == context_row:
+    for highlight in local_changes.info.highlights:
+        assert_true(highlight.col_end <= len(local_changes.info.lines[highlight.row].as_bytes()))
+        if highlight.row == context_row:
             context_hls += 1
-        if h.row == rem_row:
+        if highlight.row == rem_row:
             rem_hls += 1
-        if h.row == add_row:
+        if highlight.row == add_row:
             add_hls += 1
     assert_true(context_hls > 0)
     assert_true(rem_hls > 0)

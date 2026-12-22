@@ -123,16 +123,16 @@ def _slice_runs(runs: List[ColorRun], lo: Int, hi: Int) -> List[ColorRun]:
     to split a whole-chunk run list into per-line run lists when ``append``
     breaks the chunk on newlines."""
     var out = List[ColorRun]()
-    for r in runs:
-        var s = r.start
-        var e = r.end
+    for run in runs:
+        var s = run.start
+        var e = run.end
         if e <= lo or s >= hi:
             continue
         if s < lo:
             s = lo
         if e > hi:
             e = hi
-        out.append(ColorRun(s - lo, e - lo, r.attr))
+        out.append(ColorRun(s - lo, e - lo, run.attr))
     return out^
 
 
@@ -1284,9 +1284,9 @@ struct TextLog(Copyable, Movable):
         line up with the glued-on text."""
         var index = len(self.lines) - 1
         var base_len = len(self.lines[index].as_bytes())
-        for r in runs:
+        for run in runs:
             self.line_runs[index].append(
-                ColorRun(r.start + base_len, r.end + base_len, r.attr)
+                ColorRun(run.start + base_len, run.end + base_len, run.attr)
             )
         # Appended in place: ``lines[index] + seg`` copied the whole line
         # per chunk, quadratic in a long streamed line (pytest's dots).

@@ -101,8 +101,8 @@ def _v(*args: UInt32) -> List[UInt32]:
     """Pack a variadic of RGB literals into a List (``THEME_SLOT_COUNT``
     values expected — ``_build`` reads exactly that many)."""
     var out = List[UInt32]()
-    for a in args:
-        out.append(a)
+    for arg in args:
+        out.append(arg)
     return out^
 
 
