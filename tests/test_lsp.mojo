@@ -309,17 +309,17 @@ def test_lsp_framer_backlog_compacts_and_keeps_order() raises:
     # comes out intact and in order, and the buffer ends drained.
     var p = LspProcess()
     var body = String("x") * 1000
-    for k in range(200):
-        var msg = String(k) + body
+    for number in range(200):
+        var msg = String(number) + body
         var framed = String("Content-Length: ") + String(len(msg.as_bytes())) \
             + String("\r\n\r\n") + msg
         var fb = framed.as_bytes()
         for ref byte in fb:
             p._read_buffer.append(byte)
-    for k in range(200):
+    for number in range(200):
         var got = p._extract_one_message()
         assert_true(Bool(got))
-        assert_equal(got.value(), String(k) + body)
+        assert_equal(got.value(), String(number) + body)
         assert_true(p._read_head <= len(p._read_buffer))
     assert_false(Bool(p._extract_one_message()))
     assert_equal(len(p._read_buffer), 0)
@@ -2255,8 +2255,7 @@ def test_ty_offers_quickfix_for_missing_any_import() raises:
         if not file_edits_v or not file_edits_v.value().is_array():
             continue
         var file_edits = file_edits_v.value().copy()
-        for j in range(file_edits.array_len()):
-            var te = file_edits.array_at(j)
+        for ref te in file_edits.arr_v:
             var new_text_v = te.object_get(String("newText"))
             if not new_text_v:
                 continue

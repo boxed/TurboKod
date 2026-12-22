@@ -249,8 +249,8 @@ def _random_text(mut seed: Int) -> String:
     """A few short lines from a small alphabet, so lines repeat."""
     var out = String("")
     var n = _rand(seed, 6)
-    for k in range(n + 1):
-        if k:
+    for line_index in range(n + 1):
+        if line_index:
             out += "\n"
         for _ in range(_rand(seed, 3)):
             out += String(chr(97 + _rand(seed, 3)))

@@ -143,9 +143,9 @@ def _folder_changes(msgs: List[JsonValue], key: String) -> List[String]:
             String("event"),
         ).value().copy()
         var lst = ev.object_get(key).value().copy()
-        for k in range(lst.array_len()):
+        for ref element in lst.arr_v:
             out.append(
-                lst.array_at(k).object_get(String("uri")).value().as_str(),
+                element.object_get(String("uri")).value().as_str(),
             )
     return out^
 
@@ -344,8 +344,8 @@ def test_workspace_symbols_leave_out_other_windows_projects() raises:
         var got = a.take_workspace_symbols() if which_one == 0 \
             else b.take_workspace_symbols()
         var names = List[String]()
-        for k in range(len(got)):
-            names.append(got[k].name)
+        for ref got_item in got:
+            names.append(got_item.name)
         assert_equal(len(names), 2)
         assert_equal(
             names[0], String("InFolderA") if which_one == 0 else String("InFolderB"),

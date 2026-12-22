@@ -123,10 +123,10 @@ def test_tmux_panes_reattach() raises:
         saved.append(getenv_value(v))
         _ = setenv_value(v, String(""))
     var bare = tmux_project_sessions(canonical)
-    var k = 0
+    var saved_item_index = 0
     for v in [String("LC_ALL"), String("LC_CTYPE"), String("LANG")]:
-        _ = setenv_value(v, saved[k])
-        k += 1
+        _ = setenv_value(v, saved[saved_item_index])
+        saved_item_index += 1
     assert_equal(len(bare), 1)
     assert_equal(bare[0].name, name)
 

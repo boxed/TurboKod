@@ -151,13 +151,13 @@ def test_in_a_big_rewrite_only_lines_like_an_old_one_are_modified() raises:
     var head = String("")
     var buffer = String("")
     var expected = String("")
-    for j in range(1000):
+    for line_index in range(1000):
         var start = _word(seed)
         var end = _word(seed)
         head += start + " = " + end + "\n"
         buffer += start + " := " + end + "\n"
         expected += "~"
-        if j % 2 == 0:
+        if line_index % 2 == 0:
             buffer += _word(seed) + "\n"
             expected += "+"
     assert_equal(_marks(head, buffer), expected + ".")

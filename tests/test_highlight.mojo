@@ -1874,8 +1874,8 @@ def test_html_to_text_basics() raises:
     var found = False
     for offset in range(len(b) - len(mb) + 1):
         var ok = True
-        for k in range(len(mb)):
-            if b[offset + k] != mb[k]:
+        for byte_offset in range(len(mb)):
+            if b[offset + byte_offset] != mb[byte_offset]:
                 ok = False
                 break
         if ok:
@@ -1888,8 +1888,8 @@ def test_html_to_text_basics() raises:
     var amp_found = False
     for offset in range(len(b) - len(ab) + 1):
         var ok = True
-        for k in range(len(ab)):
-            if b[offset + k] != ab[k]:
+        for byte_offset in range(len(ab)):
+            if b[offset + byte_offset] != ab[byte_offset]:
                 ok = False
                 break
         if ok:
@@ -1903,8 +1903,8 @@ def test_html_to_text_basics() raises:
     var blank_found = False
     for offset in range(len(b) - len(blb) + 1):
         var ok = True
-        for k in range(len(blb)):
-            if b[offset + k] != blb[k]:
+        for byte_offset in range(len(blb)):
+            if b[offset + byte_offset] != blb[byte_offset]:
                 ok = False
                 break
         if ok:
@@ -1927,8 +1927,8 @@ def test_html_to_text_headings_become_hashes() raises:
     var found = False
     for offset in range(len(b) - len(wb) + 1):
         var ok = True
-        for k in range(len(wb)):
-            if b[offset + k] != wb[k]:
+        for byte_offset in range(len(wb)):
+            if b[offset + byte_offset] != wb[byte_offset]:
                 ok = False
                 break
         if ok:
@@ -1953,8 +1953,8 @@ def test_html_to_text_lists_and_inline() raises:
     var link_found = False
     for offset in range(len(b) - len(lmb) + 1):
         var ok = True
-        for k in range(len(lmb)):
-            if b[offset + k] != lmb[k]:
+        for byte_offset in range(len(lmb)):
+            if b[offset + byte_offset] != lmb[byte_offset]:
                 ok = False
                 break
         if ok:
@@ -1967,8 +1967,8 @@ def test_html_to_text_lists_and_inline() raises:
     var code_found = False
     for offset in range(len(b) - len(cmb) + 1):
         var ok = True
-        for k in range(len(cmb)):
-            if b[offset + k] != cmb[k]:
+        for byte_offset in range(len(cmb)):
+            if b[offset + byte_offset] != cmb[byte_offset]:
                 ok = False
                 break
         if ok:
@@ -1981,8 +1981,8 @@ def test_html_to_text_lists_and_inline() raises:
     var ul_found = False
     for offset in range(len(b) - len(umb) + 1):
         var ok = True
-        for k in range(len(umb)):
-            if b[offset + k] != umb[k]:
+        for byte_offset in range(len(umb)):
+            if b[offset + byte_offset] != umb[byte_offset]:
                 ok = False
                 break
         if ok:
@@ -1995,8 +1995,8 @@ def test_html_to_text_lists_and_inline() raises:
     var ol_found = False
     for offset in range(len(b) - len(omb) + 1):
         var ok = True
-        for k in range(len(omb)):
-            if b[offset + k] != omb[k]:
+        for byte_offset in range(len(omb)):
+            if b[offset + byte_offset] != omb[byte_offset]:
                 ok = False
                 break
         if ok:
@@ -2017,8 +2017,8 @@ def test_html_to_text_pre_uses_fence() raises:
     var found = False
     for offset in range(len(b) - len(wb) + 1):
         var ok = True
-        for k in range(len(wb)):
-            if b[offset + k] != wb[k]:
+        for byte_offset in range(len(wb)):
+            if b[offset + byte_offset] != wb[byte_offset]:
                 ok = False
                 break
         if ok:
@@ -2046,8 +2046,8 @@ def test_html_to_text_preserves_pre() raises:
     var found = False
     for offset in range(len(b) - len(mb) + 1):
         var ok = True
-        for k in range(len(mb)):
-            if b[offset + k] != mb[k]:
+        for byte_offset in range(len(mb)):
+            if b[offset + byte_offset] != mb[byte_offset]:
                 ok = False
                 break
         if ok:
@@ -2070,8 +2070,8 @@ def test_html_to_text_strips_script_and_style() raises:
     var leaked = False
     for offset in range(len(b) - len(bb) + 1):
         var ok = True
-        for k in range(len(bb)):
-            if b[offset + k] != bb[k]:
+        for byte_offset in range(len(bb)):
+            if b[offset + byte_offset] != bb[byte_offset]:
                 ok = False
                 break
         if ok:
@@ -2111,8 +2111,8 @@ def test_html_to_text_table_renders_as_gfm_table() raises:
     var found = False
     for offset in range(len(b) - len(wb) + 1):
         var ok = True
-        for k in range(len(wb)):
-            if b[offset + k] != wb[k]:
+        for byte_offset in range(len(wb)):
+            if b[offset + byte_offset] != wb[byte_offset]:
                 ok = False
                 break
         if ok:
@@ -2143,8 +2143,8 @@ def test_html_to_text_table_escapes_pipes_in_cells() raises:
     var found = False
     for offset in range(len(b) - len(wb) + 1):
         var ok = True
-        for k in range(len(wb)):
-            if b[offset + k] != wb[k]:
+        for byte_offset in range(len(wb)):
+            if b[offset + byte_offset] != wb[byte_offset]:
                 ok = False
                 break
         if ok:

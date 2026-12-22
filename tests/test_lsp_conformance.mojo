@@ -1408,8 +1408,8 @@ def _go_silent(mut d: Desktop, i: Int, ms: Int) raises:
     sent in that silence."""
     assert_true(d.lsp_managers[i].request_workspace_symbols(String("quiet")))
     d.lsp_managers[i]._last_rx_ms -= ms
-    for k in range(len(d.lsp_managers[i]._awaited)):
-        d.lsp_managers[i]._awaited[k].sent_ms -= ms
+    for ref request in d.lsp_managers[i]._awaited:
+        request.sent_ms -= ms
 
 
 def _until_ready_at(mut d: Desktop, i: Int) raises:
@@ -1447,8 +1447,8 @@ def test_a_server_silent_for_a_minute_is_restarted_then_stopped() raises:
 
     # Over a minute: a new process in the same slot, the old one closing.
     d.lsp_managers[0]._last_rx_ms -= 2_000
-    for k in range(len(d.lsp_managers[0]._awaited)):
-        d.lsp_managers[0]._awaited[k].sent_ms -= 2_000
+    for ref request in d.lsp_managers[0]._awaited:
+        request.sent_ms -= 2_000
     d.lsp_tick(_SCREEN)
     assert_equal(len(d.lsp_managers), 1)
     assert_equal(d.lsp_managers[0].language_id(), String("python"))

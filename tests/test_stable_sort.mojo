@@ -14,9 +14,9 @@ def test_ties_keep_their_order() raises:
     var order = sorted_indices(
         len(keys), lambda (a, b) {keys}: keys[a] < keys[b]
     )
-    for k in range(1, len(order)):
-        var a = order[k - 1]
-        var b = order[k]
+    for ordered_index in range(1, len(order)):
+        var a = order[ordered_index - 1]
+        var b = order[ordered_index]
         assert_equal(keys[a] <= keys[b], True)
         if keys[a] == keys[b]:
             assert_equal(a < b, True)

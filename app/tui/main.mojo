@@ -383,12 +383,12 @@ def main() raises:
             if handle_index != desks.shown_index and _tk_take_attention(desks.handles[handle_index]) > 0:
                 app.terminal.bell()
         _drain_task_requests(desks, focused, cols, rows)
-        var k = 0
-        while k < len(desks.closing):
-            if _tk_close_poll(desks.closing[k]) != 0:
-                _tk_free(desks.closing.pop(k))
+        var closing_index = 0
+        while closing_index < len(desks.closing):
+            if _tk_close_poll(desks.closing[closing_index]) != 0:
+                _tk_free(desks.closing.pop(closing_index))
             else:
-                k += 1
+                closing_index += 1
         if desks.shown_handle() != h:
             h = desks.shown_handle()
             _push_palette(h, app)

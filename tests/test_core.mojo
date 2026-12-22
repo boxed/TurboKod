@@ -2159,9 +2159,9 @@ def test_doc_registry_lookup() raises:
     for spec_index in range(len(specs)):
         assert_equal(catalog_by_language(specs, specs[spec_index].language_id), spec_index)
         assert_true(len(specs[spec_index].file_types) > 0)
-        for k in range(len(specs[spec_index].file_types)):
+        for ref file_type in specs[spec_index].file_types:
             assert_equal(
-                catalog_by_extension(specs, specs[spec_index].file_types[k]), spec_index,
+                catalog_by_extension(specs, file_type), spec_index,
             )
     var py_idx = catalog_by_extension(specs, String("py"))
     assert_equal(specs[py_idx].language_id, String("python"))

@@ -329,7 +329,7 @@ def tk_ios_doc_paint(
     var canvas = Canvas(w, h)
     d.ed.paint(canvas, Rect(0, 0, w, h), False)
     var out = Pointer[UInt32, MutUnsafeUntrackedOrigin](unsafe_from_address=out_ptr)
-    var k = 0
+    var slot = 0
     for y in range(skip, h):
         for x in range(w):
             ref cell = canvas.cells[y * w + x]
@@ -344,9 +344,9 @@ def tk_ios_doc_paint(
                 else _rgb(palette, a.fg)
             var bg = a.bg_rgb if (a.color_mode & BG_TRUECOLOR) != 0 \
                 else _rgb(palette, a.bg)
-            out[unsafe_offset=k] = UInt32(cp)
-            out[unsafe_offset=k + 1] = fg
-            out[unsafe_offset=k + 2] = bg
-            out[unsafe_offset=k + 3] = UInt32(a.style) | (UInt32(cell.width) << 8)
-            k += 4
+            out[unsafe_offset=slot] = UInt32(cp)
+            out[unsafe_offset=slot + 1] = fg
+            out[unsafe_offset=slot + 2] = bg
+            out[unsafe_offset=slot + 3] = UInt32(a.style) | (UInt32(cell.width) << 8)
+            slot += 4
     return rows

@@ -3080,10 +3080,10 @@ def test_undo_history_shares_one_budget_across_editors() raises:
         d.windows.windows[w]._last_focus_ms = 100 + w
         d.windows.windows[w].editor.buffer.lines = lines.copy()
         # Twenty steps that each rewrite the whole 100 KB buffer.
-        for k in range(20):
+        for round_number in range(20):
             d.windows.windows[w].editor._push_undo()
             d.windows.windows[w].editor.buffer.lines = \
-                other.copy() if k % 2 == 0 else lines.copy()
+                other.copy() if round_number % 2 == 0 else lines.copy()
     d.windows.focus_by_index(2)
     var per_editor = d.windows.windows[0].editor.undo_bytes()
     assert_true(per_editor > 2000000)
@@ -3111,9 +3111,9 @@ def test_undo_history_shares_one_budget_across_editors() raises:
     # A redo stack is shed too, from the far end.
     var ed = Editor(String(""))
     ed.buffer.lines = lines.copy()
-    for k in range(20):
+    for round_number in range(20):
         ed._push_undo()
-        ed.buffer.lines = other.copy() if k % 2 == 0 else lines.copy()
+        ed.buffer.lines = other.copy() if round_number % 2 == 0 else lines.copy()
     for _ in range(20):
         assert_true(ed.undo())
     assert_equal(len(ed._redo_stack), 20)

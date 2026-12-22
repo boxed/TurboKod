@@ -206,8 +206,8 @@ def test_speller_add_user_word_persists_and_check_word_passes() raises:
             start = offset + 1
         offset += 1
     var saw = False
-    for k in range(len(lines)):
-        if lines[k] == String("turbokod"):
+    for ref line in lines:
+        if line == String("turbokod"):
             saw = True
             break
     assert_true(saw)
@@ -705,8 +705,8 @@ def test_project_spell_scan_counts_across_many_files() raises:
     for number in range(24):
         var p = root + String("/f") + String(number) + String(".py")
         var body = String("")
-        for k in range(number + 1):
-            body += String("# zorbly line ") + String(k) + String(" quuxed\n")
+        for item_number in range(number + 1):
+            body += String("# zorbly line ") + String(item_number) + String(" quuxed\n")
         _ = write_file(p, body)
         files.append(p)
     var speller = _fixture_speller()

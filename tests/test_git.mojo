@@ -208,29 +208,29 @@ def _diff_editor(before: List[String], after: List[String]) -> Editor:
     for _ in range(len(drows)):
         anchor.append(0)
     var nxt = n_after
-    for j in range(len(drows) - 1, -1, -1):
-        if drows[j].kind == DIFF_ROW_REMOVED:
-            if partner[j] >= 0:
-                anchor[j] = drows[partner[j]].after_row
+    for display_row_index in range(len(drows) - 1, -1, -1):
+        if drows[display_row_index].kind == DIFF_ROW_REMOVED:
+            if partner[display_row_index] >= 0:
+                anchor[display_row_index] = drows[partner[display_row_index]].after_row
             else:
-                anchor[j] = nxt
+                anchor[display_row_index] = nxt
         else:
-            nxt = drows[j].after_row
-            anchor[j] = drows[j].after_row
-    for j in range(len(drows)):
-        if drows[j].kind == DIFF_ROW_REMOVED:
+            nxt = drows[display_row_index].after_row
+            anchor[display_row_index] = drows[display_row_index].after_row
+    for display_row_index in range(len(drows)):
+        if drows[display_row_index].kind == DIFF_ROW_REMOVED:
             var pi = len(ph_text)
-            ph_text.append(drows[j].text)
+            ph_text.append(drows[display_row_index].text)
             ph_hl.append(List[Highlight]())
-            ph_emph.append(emph[j].copy())
-            var a = anchor[j]
+            ph_emph.append(emph[display_row_index].copy())
+            var a = anchor[display_row_index]
             if a < 0:
                 a = 0
             if a > n_after:
                 a = n_after
             buckets[a].append(pi)
-        elif drows[j].after_row >= 0 and drows[j].after_row < n_after:
-            emph_by_row[drows[j].after_row] = emph[j].copy()
+        elif drows[display_row_index].after_row >= 0 and drows[display_row_index].after_row < n_after:
+            emph_by_row[drows[display_row_index].after_row] = emph[display_row_index].copy()
     ed.diff_active = True
     ed.diff_phantom_text = ph_text^
     ed.diff_phantom_hl = ph_hl^
@@ -2006,9 +2006,9 @@ def test_diff_row_partner_big_run_pairs_reindented_lines() raises:
     assert_true(n_rem * len(after) > 400)
     var partner = diff_row_partner(rows)
     # The re-indented ``logger.error(...)`` block pairs line for line.
-    for k in range(13):
-        assert_equal(partner[14 + k], n_rem + 8 + k)
-        assert_equal(partner[n_rem + 8 + k], 14 + k)
+    for row in range(13):
+        assert_equal(partner[14 + row], n_rem + 8 + row)
+        assert_equal(partner[n_rem + 8 + row], 14 + row)
     assert_equal(partner[29], n_rem + 21)       # reported += 1
     # So does the re-indented ``if``, and within the gap above it the
     # ``.filter(...)`` line by similarity.
@@ -3780,8 +3780,8 @@ def test_rebase_preserves_current_branch_shas() raises:
     assert_equal(len(main_after), 3)
     for ref before_line in main_before:
         var kept = False
-        for j in range(len(main_after)):
-            if main_after[j] == before_line:
+        for ref after_line in main_after:
+            if after_line == before_line:
                 kept = True
         assert_true(kept)
     # feature-x's work arrived, and as one line — no merge commit.

@@ -111,8 +111,8 @@ def find_bytes(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> Int:
         return -1
     for offset in range(start, h - n + 1):
         var hit = True
-        for k in range(n):
-            if hb[offset + k] != nb[k]:
+        for byte_offset in range(n):
+            if hb[offset + byte_offset] != nb[byte_offset]:
                 hit = False
                 break
         if hit:
@@ -131,9 +131,9 @@ def find_ci_branchy(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> Int:
         return -1
     for offset in range(start, h - n + 1):
         var hit = True
-        for k in range(n):
-            var a = Int(hb[offset + k])
-            var c = Int(nb[k])
+        for byte_offset in range(n):
+            var a = Int(hb[offset + byte_offset])
+            var c = Int(nb[byte_offset])
             if 0x41 <= a and a <= 0x5A: a += 0x20
             if 0x41 <= c and c <= 0x5A: c += 0x20
             if a != c:
@@ -163,12 +163,12 @@ def find_simd(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> Int:
         var v1 = p.unsafe_offset(offset + n - 1).unsafe_load[width=_W]()
         var m = v0.eq(first) & v1.eq(last)
         if m.reduce_or():
-            for k in range(_W):
-                if m[k]:
-                    var at = offset + k
+            for lane in range(_W):
+                if m[lane]:
+                    var at = offset + lane
                     var ok = True
-                    for j in range(1, n - 1):
-                        if p[unsafe_offset=at + j] != nb[j]:
+                    for byte_offset in range(1, n - 1):
+                        if p[unsafe_offset=at + byte_offset] != nb[byte_offset]:
                             ok = False
                             break
                     if ok:
@@ -177,8 +177,8 @@ def find_simd(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> Int:
     while offset <= last_i:
         if p[unsafe_offset=offset] == nb[0]:
             var ok = True
-            for j in range(1, n):
-                if p[unsafe_offset=offset + j] != nb[j]:
+            for byte_offset in range(1, n):
+                if p[unsafe_offset=offset + byte_offset] != nb[byte_offset]:
                     ok = False
                     break
             if ok:
@@ -455,8 +455,8 @@ def main() raises:
         starts.append(len(flat))
         var buf = List[UInt8](capacity=len(candidate.as_bytes()))
         sink += Int(fold_simd_into(candidate.as_bytes(), buf))
-        for j in range(len(buf)):
-            flat.append(buf[j])
+        for ref byte in buf:
+            flat.append(byte)
         flat.append(0)
     starts.append(len(flat))
     t1 = monotonic_ms()

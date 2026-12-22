@@ -1091,10 +1091,10 @@ def test_smart_wrap_lines_html_attribute_on_its_own_line() raises:
 def _assert_spell_matches_full_pass(ed: Editor, speller: Speller) raises:
     var full = misspelled_spans(ed.buffer.lines, speller)
     assert_equal(len(ed.spell_highlights), len(full))
-    for k in range(len(full)):
-        assert_equal(ed.spell_highlights[k].row, full[k][0])
-        assert_equal(ed.spell_highlights[k].col_start, full[k][1])
-        assert_equal(ed.spell_highlights[k].col_end, full[k][2])
+    for full_item_index in range(len(full)):
+        assert_equal(ed.spell_highlights[full_item_index].row, full[full_item_index][0])
+        assert_equal(ed.spell_highlights[full_item_index].col_start, full[full_item_index][1])
+        assert_equal(ed.spell_highlights[full_item_index].col_end, full[full_item_index][2])
 
 
 def test_editor_spell_incremental_matches_full_pass() raises:

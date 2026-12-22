@@ -80,9 +80,9 @@ def main() raises:
             sum = _checksum(hls)
             states = len(cache.stacks.stacks)
             deepest = 0
-            for k in range(states):
-                if len(cache.stacks.stacks[k]) > deepest:
-                    deepest = len(cache.stacks.stacks[k])
+            for stack_index in range(states):
+                if len(cache.stacks.stacks[stack_index]) > deepest:
+                    deepest = len(cache.stacks.stacks[stack_index])
         if dump:
             var cache = HighlightCache()
             var hls = HighlightList()

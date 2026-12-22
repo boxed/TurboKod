@@ -2474,9 +2474,9 @@ def test_undo_history_is_capped_by_bytes_not_just_entries() raises:
     for line_index in range(ed.buffer.line_count()):
         per_snapshot += len(ed.buffer.lines[line_index].as_bytes()) + 1
     assert_true(per_snapshot > 1000000)
-    for k in range(200):
+    for round_number in range(200):
         ed._push_undo()
-        ed.buffer.lines = other.copy() if k % 2 == 0 else lines.copy()
+        ed.buffer.lines = other.copy() if round_number % 2 == 0 else lines.copy()
     var total = 0
     for ref snapshot in ed._undo_stack:
         total += snapshot.byte_size
@@ -2508,18 +2508,18 @@ def test_undo_history_costs_the_rows_edited_not_the_file() raises:
     for line_index in range(ed.buffer.line_count()):
         per_snapshot += len(ed.buffer.lines[line_index].as_bytes()) + 1
     var states = List[String]()
-    for k in range(50):
+    for number in range(50):
         states.append(ed.text_snapshot())
         ed._push_undo()
-        if k % 5 == 3:
+        if number % 5 == 3:
             var added = List[String]()
-            added.append(String("added ") + String(k))
-            added.append(String("and ") + String(k))
-            ed.buffer.insert_rows(k * 7, added^)
-        elif k % 5 == 4:
-            ed.buffer.delete_rows(k * 11, 3)
+            added.append(String("added ") + String(number))
+            added.append(String("and ") + String(number))
+            ed.buffer.insert_rows(number * 7, added^)
+        elif number % 5 == 4:
+            ed.buffer.delete_rows(number * 11, 3)
         else:
-            ed.buffer.lines[k * 13] = String("edit ") + String(k)
+            ed.buffer.lines[number * 13] = String("edit ") + String(number)
     states.append(ed.text_snapshot())
     assert_equal(len(ed._undo_stack), 50)
     var total = 0
@@ -2529,14 +2529,14 @@ def test_undo_history_costs_the_rows_edited_not_the_file() raises:
     assert_false(ed._undo_stack[49].is_delta)
     assert_true(ed._undo_stack[48].is_delta)
     # Back to the start, one state at a time...
-    for k in range(50):
+    for undone in range(50):
         assert_true(ed.undo())
-        assert_true(ed.text_snapshot() == states[49 - k])
+        assert_true(ed.text_snapshot() == states[49 - undone])
     assert_false(ed.undo())
     # ...and forward again.
-    for k in range(50):
+    for state_index in range(50):
         assert_true(ed.redo())
-        assert_true(ed.text_snapshot() == states[k + 1])
+        assert_true(ed.text_snapshot() == states[state_index + 1])
     assert_false(ed.redo())
     # Part way back, then a new edit: the remaining history still holds.
     for _ in range(20):
@@ -2566,9 +2566,9 @@ def test_undo_history_keeps_a_floor_of_entries_for_huge_files() raises:
     var ed = Editor(String(""))
     ed.buffer.lines = lines.copy()
     # Every step rewrites the whole buffer, so every entry is its size.
-    for k in range(_UNDO_STACK_MIN_ENTRIES + 3):
+    for round_number in range(_UNDO_STACK_MIN_ENTRIES + 3):
         ed._push_undo()
-        ed.buffer.lines = other.copy() if k % 2 == 0 else lines.copy()
+        ed.buffer.lines = other.copy() if round_number % 2 == 0 else lines.copy()
     assert_equal(len(ed._undo_stack), _UNDO_STACK_MIN_ENTRIES)
 
 
@@ -2696,8 +2696,7 @@ def _spell_rows(ed: Editor) -> String:
     var out = String("")
     for r in range(len(ed.spell_lines)):
         out += String("1") if ed.spell_lines[r] else String("0")
-    for k in range(len(ed.spell_highlights)):
-        ref h = ed.spell_highlights[k]
+    for ref h in ed.spell_highlights:
         out += String(" ") + String(h.row) + String(":") + String(h.col_start) \
             + String("-") + String(h.col_end)
     return out^

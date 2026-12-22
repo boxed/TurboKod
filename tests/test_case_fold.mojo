@@ -65,9 +65,9 @@ def _ref_find_ci(haystack: String, needle: String, start: Int) -> Int:
     var offset = start
     while offset + len(nb) <= len(hb):
         var ok = True
-        for j in range(len(nb)):
-            var a = Int(hb[offset + j])
-            var c = Int(nb[j])
+        for byte_offset in range(len(nb)):
+            var a = Int(hb[offset + byte_offset])
+            var c = Int(nb[byte_offset])
             if 0x41 <= a and a <= 0x5A: a += 0x20
             if 0x41 <= c and c <= 0x5A: c += 0x20
             if a != c:
@@ -271,13 +271,13 @@ def test_eq_ci_and_starts_with_ci_agree_with_reference() raises:
     pairs.append(String("the_quick_brown_fox_jumps_over_the_lazy_dog"))
     pairs.append(String("the_quick_brown_fox_jumps_over_the_lazy_doh"))
     for ref pair in pairs:
-        for j in range(len(pairs)):
+        for ref current_pair in pairs:
             assert_equal(
-                eq_ci(pair, pairs[j]),
-                _ref_fold(pair) == _ref_fold(pairs[j]),
+                eq_ci(pair, current_pair),
+                _ref_fold(pair) == _ref_fold(current_pair),
             )
             var a = pair
-            var b = pairs[j]
+            var b = current_pair
             var want = len(b.as_bytes()) <= len(a.as_bytes())
             if want:
                 var head = String(StringSpan(
@@ -362,8 +362,8 @@ def test_line_searcher_matches_libonig_exactly() raises:
                 String("(?i)") + needles[n], line,
             )
             assert_equal(len(got), len(want))
-            for k in range(len(got)):
-                assert_equal(got[k], want[k])
+            for got_item_index in range(len(got)):
+                assert_equal(got[got_item_index], want[got_item_index])
 
 
 def test_line_searcher_honors_case_sensitive_and_word_and_regex() raises:

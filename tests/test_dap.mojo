@@ -1191,8 +1191,8 @@ def test_debug_pane_plain_output_has_no_link_styling() raises:
         if x < 0:
             continue
         found += 1
-        for k in range(len(String("just some output").as_bytes())):
-            var cell = c.get(x + k, y)
+        for column in range(len(String("just some output").as_bytes())):
+            var cell = c.get(x + column, y)
             assert_equal(cell.attr.fg, WHITE)
             assert_true((cell.attr.style & STYLE_UNDERLINE) == 0)
     assert_equal(found, 1)

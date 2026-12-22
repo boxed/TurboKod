@@ -145,8 +145,8 @@ def test_width_of_long_lines_matches_a_codepoint_walk() raises:
     var odd = [String("\t"), String("—"), String("🚀"), String("ä")]
     for length in range(0, 100):
         var plain = String("")
-        for k in range(length):
-            plain += String(chr(0x61 + k % 26))
+        for letter in range(length):
+            plain += String(chr(0x61 + letter % 26))
         assert_equal(text_cells(plain), length)
         assert_equal(display_columns(plain), length)
         for at in range(0, length + 1, 3):

@@ -15,8 +15,8 @@ def _sections(text: String) -> String:
         if s > 0:
             out += "|"
         out += f.sections[s].pattern + ":"
-        for k in range(len(f.sections[s].keys)):
-            out += " " + f.sections[s].keys[k] + "=" + f.sections[s].values[k]
+        for key_index in range(len(f.sections[s].keys)):
+            out += " " + f.sections[s].keys[key_index] + "=" + f.sections[s].values[key_index]
     return out^
 
 
@@ -84,8 +84,8 @@ def test_unset_takes_a_setting_back() raises:
         "indent_style", "indent_size", "tab_width", "end_of_line", "charset",
         "trim_trailing_whitespace", "insert_final_newline", "max_line_length",
     ]
-    for k in keys:
-        c._set(k, " UNSET ")
+    for key in keys:
+        c._set(key, " UNSET ")
     var d = EditorConfig()
     assert_equal(c.indent_style, d.indent_style)
     assert_equal(c.indent_size, d.indent_size)
@@ -103,10 +103,10 @@ def test_values_that_mean_nothing_leave_the_setting_alone() raises:
         "end_of_line", "lf", "trim_trailing_whitespace", "true",
         "insert_final_newline", "true", "max_line_length", "100",
     )
-    for k in ["indent_style", "indent_size", "tab_width", "end_of_line",
-              "trim_trailing_whitespace", "insert_final_newline", "max_line_length"]:
-        c._set(String(k), "bogus")
-        c._set(String(k), "0")
+    for key in ["indent_style", "indent_size", "tab_width", "end_of_line",
+                "trim_trailing_whitespace", "insert_final_newline", "max_line_length"]:
+        c._set(String(key), "bogus")
+        c._set(String(key), "0")
     assert_equal(c.indent_style, "space")
     assert_equal(c.indent_size, 2)
     assert_equal(c.tab_width, 8)

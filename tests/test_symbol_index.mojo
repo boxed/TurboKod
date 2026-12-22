@@ -56,9 +56,9 @@ def _scratch_project(var files: List[Tuple[String, String]]) raises -> String:
         var body = file[1]
         var rb = rel.as_bytes()
         var last_slash = -1
-        for k in range(len(rb)):
-            if rb[k] == 0x2F:
-                last_slash = k
+        for offset in range(len(rb)):
+            if rb[offset] == 0x2F:
+                last_slash = offset
         if last_slash > 0:
             _ensure_dir(root + String("/") + String(
                 StringSpan(unsafe_from_utf8=rb[0:last_slash]),
@@ -136,8 +136,8 @@ def _reference_search(
             var found = False
             for at in range(n - len(nb) + 1):
                 var same = True
-                for k in range(len(nb)):
-                    if b[start + at + k] != nb[k]:
+                for byte_offset in range(len(nb)):
+                    if b[start + at + byte_offset] != nb[byte_offset]:
                         same = False
                         break
                 if same:
@@ -147,8 +147,8 @@ def _reference_search(
                 continue
             var name = String(StringSpan(unsafe_from_utf8=b[start:offset]))
             var dup = False
-            for k in range(len(out)):
-                if out[k] == name:
+            for ref known_name in out:
+                if known_name == name:
                     dup = True
                     break
             if not dup:
@@ -297,8 +297,8 @@ def test_search_matches_a_reference_scan() raises:
         assert_equal(len(got), len(want))
         for ref expected in want:
             var present = False
-            for k in range(len(got)):
-                if got[k] == expected:
+            for ref got_item in got:
+                if got_item == expected:
                     present = True
                     break
             assert_true(present)
@@ -703,8 +703,8 @@ def _is_definition(line: String, name: String) -> Bool:
     var at = -1
     for offset in range(len(lb) - len(nb) + 1):
         var same = True
-        for k in range(len(nb)):
-            if lb[offset + k] != nb[k]:
+        for byte_offset in range(len(nb)):
+            if lb[offset + byte_offset] != nb[byte_offset]:
                 same = False
                 break
         if same:

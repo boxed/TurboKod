@@ -1116,9 +1116,9 @@ def test_native_project_settings_edit_through_the_sections_and_sync() raises:
     _ = d.ui_apply(name, [ui_act(String("grammar_add")), ui_set(String("grammar_extension"), String("tmpl"))])
     var opts = grammar_options()
     var html = 0
-    for k in range(len(opts)):
-        if opts[k] == String("html"):
-            html = k
+    for option_index in range(len(opts)):
+        if opts[option_index] == String("html"):
+            html = option_index
     _ = d.ui_apply(name, [ui_set(String("grammar_language"), String(html))])
     # Add opens the action editor on top; its Save lands in the library.
     _ = d.ui_apply(name, [ui_act(String("on_save_add"))])
@@ -1133,14 +1133,14 @@ def test_native_project_settings_edit_through_the_sections_and_sync() raises:
     _ = d.ui_apply(name, [ui_act(String("close"))])   # syncs, then closes
     assert_false(d.project_settings.active)
     var found = False
-    for k in range(len(d.targets.targets)):
-        if d.targets.targets[k].name == String("app"):
+    for ref target in d.targets.targets:
+        if target.name == String("app"):
             found = True
-            assert_equal(len(d.targets.targets[k].args), 2)
+            assert_equal(len(target.args), 2)
     assert_true(found)
     var mapped = False
-    for k in range(len(d.grammar_registry.overrides)):
-        if d.grammar_registry.overrides[k].ext == String("tmpl"):
+    for ref override in d.grammar_registry.overrides:
+        if override.ext == String("tmpl"):
             mapped = True
     assert_true(mapped)
     assert_true(len(d.project_on_save) >= 1)

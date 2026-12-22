@@ -1869,8 +1869,8 @@ def test_floating_panels_window_has_a_turbo_vision_frame() raises:
 def _menu_actions(d: Desktop) -> List[String]:
     var out = List[String]()
     for ref menu in d.menu_bar.menus:
-        for j in range(len(menu.items)):
-            out.append(menu.items[j].action)
+        for ref item in menu.items:
+            out.append(item.action)
     return out^
 
 
