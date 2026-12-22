@@ -121,7 +121,7 @@ struct SaveAsDialog(Movable):
     var selected_path: String     # populated on submit
     var _focus: FocusGroup        # 2 slots: input + listing
     var browser: DirBrowser       # dirs-only listing
-    var _dlg: DraggableDialog
+    var _dialog: DraggableDialog
     """Auto-center placement + title-bar move-by-drag. Reset on every
     ``open`` so a freshly-invoked dialog starts centered."""
     var _save_button: ShadowButton
@@ -147,7 +147,7 @@ struct SaveAsDialog(Movable):
         self._focus = FocusGroup(2)
         self._focus.focus_force(_SLOT_INPUT)
         self.browser = DirBrowser(True)
-        self._dlg = DraggableDialog()
+        self._dialog = DraggableDialog()
         self._save_button = ShadowButton(_SAVE_BUTTON_LABEL, 0, 0)
 
     def open(mut self, var start_path: String):
@@ -169,7 +169,7 @@ struct SaveAsDialog(Movable):
         self.selected_path = String("")
         self._focus.focus_force(_SLOT_INPUT)
         self.browser.open(dir^)
-        self._dlg.reset()
+        self._dialog.reset()
         self._save_button = ShadowButton(_SAVE_BUTTON_LABEL, 0, 0)
 
     def set_project(mut self, project: Optional[String]):
@@ -187,7 +187,7 @@ struct SaveAsDialog(Movable):
         self.selected_path = String("")
         self._focus.focus_force(_SLOT_INPUT)
         self.browser = DirBrowser(True)
-        self._dlg.reset()
+        self._dialog.reset()
         self._save_button = ShadowButton(_SAVE_BUTTON_LABEL, 0, 0)
 
     # --- painting ----------------------------------------------------------
@@ -201,7 +201,7 @@ struct SaveAsDialog(Movable):
         var bg = Attr(BLACK, LIGHT_GRAY)
         var border = Attr(BORDER_FOCUS, LIGHT_GRAY)
         var dir_attr = Attr(BLUE, LIGHT_GRAY)
-        var rect = self._dlg.rect(container_bounds, _DIALOG_W, _DIALOG_H)
+        var rect = self._dialog.rect(container_bounds, _DIALOG_W, _DIALOG_H)
         var layout = _build_layout(rect)
         # Drop shadow first — see ``FileDialog.paint`` for the rationale.
         paint_drop_shadow(canvas, rect)
@@ -326,7 +326,7 @@ struct SaveAsDialog(Movable):
         if not self.active:
             return False
         return _build_layout(
-            self._dlg.rect(container_bounds, _DIALOG_W, _DIALOG_H),
+            self._dialog.rect(container_bounds, _DIALOG_W, _DIALOG_H),
         ).input_rect.contains(pos)
 
     def handle_mouse(mut self, event: Event, container_bounds: Rect) -> Bool:
@@ -334,21 +334,21 @@ struct SaveAsDialog(Movable):
             return False
         if event.kind != EVENT_MOUSE:
             return True
-        var rect = self._dlg.rect(container_bounds, _DIALOG_W, _DIALOG_H)
+        var rect = self._dialog.rect(container_bounds, _DIALOG_W, _DIALOG_H)
         var layout = _build_layout(rect)
         # Title-bar drag: a press on the title row begins a move,
         # motion repositions, release ends. Resolved before any
         # input/listing dispatch so a click that *starts* on the title
         # can never also activate widgets the cursor crosses while
         # moving.
-        if self._dlg.handle_drag_continue(event):
+        if self._dialog.handle_drag_continue(event):
             return True
         # Close button [■] dismisses the dialog. Resolved before the
         # title-bar drag so a click on the glyph doesn't begin a move.
         if close_button_clicked(rect, event):
             self.close()
             return True
-        if self._dlg.handle_drag_start(event, rect):
+        if self._dialog.handle_drag_start(event, rect):
             return True
         # Save button — same press/drag/release state machine as the
         # jump buttons. Routed before the input-strip click handler

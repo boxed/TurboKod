@@ -6196,7 +6196,7 @@ extension AppController {
                                              check("regex", "Regular expression")]],
             ["k": "hstack", "n": 1, "f": Platinum.RIGHT, "kids": buttons],
         ]]
-        let dlg = PlatinumDialog(name: "find", view: v, asWindow: true) { [weak self, weak v] events in
+        let dialog = PlatinumDialog(name: "find", view: v, asWindow: true) { [weak self, weak v] events in
             guard let self = self, let v = v else { return }
             for e in events {
                 let key = e.count > 1 ? e[1] as? String ?? "" : ""
@@ -6221,9 +6221,9 @@ extension AppController {
                 v.redraw()
             }
         }
-        _ = dlg.update(["k": "dialog", "text": replacing ? "Replace" : "Find", "key": "done", "kids": [body]])
-        chrome(id).platinumFind = dlg
-        dlg.present(in: win)
+        _ = dialog.update(["k": "dialog", "text": replacing ? "Replace" : "Find", "key": "done", "kids": [body]])
+        chrome(id).platinumFind = dialog
+        dialog.present(in: win)
     }
 
     /// Show, refresh or retract `v`'s git view: the native window, or the
@@ -7793,12 +7793,12 @@ final class LookCard: NSView {
         P.fill(NSRect(x: sb.minX, y: sb.minY + 22, width: 10, height: 10), P.lavender)
         P.outline(NSRect(x: sb.minX, y: sb.minY + 22, width: 10, height: 10), .black)
         // A movable modal dialog with its default button.
-        let dlg = NSRect(x: r.midX - r.width * 0.28, y: r.midY - 10, width: r.width * 0.56, height: 50)
-        P.fill(dlg, P.face)
-        P.outline(dlg, .black)
-        P.bevel(dlg.insetBy(dx: 1, dy: 1), P.light, P.shadow)
-        P.fill(NSRect(x: dlg.minX + 12, y: dlg.minY + 12, width: dlg.width * 0.6, height: 3), .black)
-        let ok = NSRect(x: dlg.maxX - 46, y: dlg.maxY - 20, width: 36, height: 12)
+        let dialog = NSRect(x: r.midX - r.width * 0.28, y: r.midY - 10, width: r.width * 0.56, height: 50)
+        P.fill(dialog, P.face)
+        P.outline(dialog, .black)
+        P.bevel(dialog.insetBy(dx: 1, dy: 1), P.light, P.shadow)
+        P.fill(NSRect(x: dialog.minX + 12, y: dialog.minY + 12, width: dialog.width * 0.6, height: 3), .black)
+        let ok = NSRect(x: dialog.maxX - 46, y: dialog.maxY - 20, width: 36, height: 12)
         NSGraphicsContext.current?.shouldAntialias = false
         NSColor.black.setStroke()
         let ring = NSBezierPath(roundedRect: ok.insetBy(dx: -2.5, dy: -2.5), xRadius: 4, yRadius: 4)
@@ -7829,14 +7829,14 @@ final class LookCard: NSView {
         }
         codeLines(win.insetBy(dx: 6, dy: 6), colors: [yellow, cyan, .white, cyan], step: 11, height: 4)
         // A gray dialog with its black drop shadow.
-        let dlg = NSRect(x: r.midX - r.width * 0.28, y: r.midY - 18, width: r.width * 0.56, height: 46)
-        fill(.black, dlg.offsetBy(dx: 6, dy: 5))
-        fill(gray, dlg)
+        let dialog = NSRect(x: r.midX - r.width * 0.28, y: r.midY - 18, width: r.width * 0.56, height: 46)
+        fill(.black, dialog.offsetBy(dx: 6, dy: 5))
+        fill(gray, dialog)
         NSColor.white.setStroke()
-        NSBezierPath(rect: dlg.insetBy(dx: 3.5, dy: 3.5)).stroke()
-        fill(.black, NSRect(x: dlg.minX + 12, y: dlg.minY + 12, width: dlg.width * 0.6, height: 4))
+        NSBezierPath(rect: dialog.insetBy(dx: 3.5, dy: 3.5)).stroke()
+        fill(.black, NSRect(x: dialog.minX + 12, y: dialog.minY + 12, width: dialog.width * 0.6, height: 4))
         fill(NSColor(srgbRed: 0, green: 0.67, blue: 0, alpha: 1),
-             NSRect(x: dlg.midX - 20, y: dlg.maxY - 17, width: 40, height: 9))
+             NSRect(x: dialog.midX - 20, y: dialog.maxY - 17, width: 40, height: 9))
         fill(.black, NSRect(x: r.minX, y: r.maxY - 10, width: r.width, height: 10))
         fill(gray, NSRect(x: r.minX, y: r.maxY - 10, width: r.width, height: 10))
     }
@@ -13775,7 +13775,7 @@ enum Platinum {
 /// One node of a projected `UINode` tree, laid out in points by its parent:
 /// `fit` is the size it asks for, `place` gives it its rect.
 class PNode: NSView {
-    weak var dlg: PlatinumDialog?
+    weak var dialog: PlatinumDialog?
     var node: [String: Any] = [:]
     var kids: [PNode] = []
     override var isFlipped: Bool { true }
@@ -13816,7 +13816,7 @@ class PNode: NSView {
         for (kidIndex, k) in kids.enumerated() where kidIndex < ks.count { k.apply(ks[kidIndex]) }
     }
 
-    static func build(_ n: [String: Any], _ dlg: PlatinumDialog) -> PNode {
+    static func build(_ n: [String: Any], _ dialog: PlatinumDialog) -> PNode {
         let out: PNode
         switch n["k"] as? String ?? "" {
         case "vstack": out = PStack(vertical: true)
@@ -13837,7 +13837,7 @@ class PNode: NSView {
         case "list": out = PListView()
         default: out = PSpacer()
         }
-        out.dlg = dlg
+        out.dialog = dialog
         out.node = n
         let kidNodes: [[String: Any]]
         if (n["k"] as? String) == "row" {
@@ -13847,13 +13847,13 @@ class PNode: NSView {
         }
         if let f = out as? PForm {
             for r in kidNodes {
-                let c = build((r["kids"] as? [[String: Any]])?.first ?? [:], dlg)
+                let c = build((r["kids"] as? [[String: Any]])?.first ?? [:], dialog)
                 f.kids.append(c)
                 f.addSubview(c)
             }
         } else {
             for k in kidNodes {
-                let c = build(k, dlg)
+                let c = build(k, dialog)
                 out.kids.append(c)
                 out.addSubview(c)
             }
@@ -14121,7 +14121,7 @@ final class PButton: PNode {
     }
 
     func press() {
-        if let f = onPress { f() } else { dlg?.act(key) }
+        if let f = onPress { f() } else { dialog?.act(key) }
     }
 
     /// Return / Esc / a hotkey: show the press, then run it.
@@ -14164,7 +14164,7 @@ final class PCheck: PNode {
             var n = node
             n["n"] = on ? 0 : 1
             node = n
-            dlg?.set(key, on ? "1" : "0")
+            dialog?.set(key, on ? "1" : "0")
         }
     }
 }
@@ -14197,7 +14197,7 @@ final class PPopup: PNode {
             var n = node
             n["n"] = i
             node = n
-            dlg?.set(key, "\(i)")
+            dialog?.set(key, "\(i)")
         }
     }
 }
@@ -14222,12 +14222,12 @@ final class PText: PNode {
         field.cell?.isScrollable = true
         field.cell?.wraps = false
         field.identifier = NSUserInterfaceItemIdentifier(key)
-        field.delegate = dlg
+        field.delegate = dialog
         addSubview(field)
         if has(UIFlag.BROWSE) {
             let b = PButton()
             b.node = ["k": "button", "text": "Browse…"]
-            b.dlg = dlg
+            b.dialog = dialog
             b.onPress = { [weak self] in self?.pickFile() }
             addSubview(b)
             browse = b
@@ -14291,7 +14291,7 @@ final class PText: PNode {
         p.beginSheetModal(for: win) { [weak self] r in
             if r == .OK, let url = p.url {
                 self?.field.stringValue = url.path
-                self?.dlg?.set(k, url.path)
+                self?.dialog?.set(k, url.path)
             }
         }
     }
@@ -14348,7 +14348,7 @@ final class PPreview: PNode {
     }
     override func apply(_ n: [String: Any]) {
         node = n
-        let pal = themePalette(dlg?.handle ?? 0)
+        let pal = themePalette(dialog?.handle ?? 0)
         preview.render(palette: pal, font: CodePreview.font(
             label: n["text"] as? String ?? "", size: n["n"] as? Int ?? 0,
             builtins: n["opts"] as? [String] ?? []))
@@ -14442,7 +14442,7 @@ final class PTabs: PNode {
         n["n"] = i
         apply(n)
         place(frame)
-        dlg?.set(key, "\(i)")
+        dialog?.set(key, "\(i)")
     }
 }
 
@@ -14595,9 +14595,9 @@ final class PList: PNode {
         guard enabled, p.y >= rowsTop else { return }
         let r = top + Int((p.y - rowsTop) / Self.rowH)
         guard r < rows.count else { return }
-        if checkable && p.x < inner.minX + 22 { dlg?.act("toggle:\(r)"); return }
+        if checkable && p.x < inner.minX + 22 { dialog?.act("toggle:\(r)"); return }
         choose(r)
-        if event.clickCount == 2 && !activate.isEmpty { dlg?.act(activate) }
+        if event.clickCount == 2 && !activate.isEmpty { dialog?.act(activate) }
     }
 
     private func choose(_ r: Int) {
@@ -14606,7 +14606,7 @@ final class PList: PNode {
             var n = node
             n["n"] = r
             node = n
-            dlg?.set(key, "\(r)")
+            dialog?.set(key, "\(r)")
         }
         reveal(r)
         needsDisplay = true
@@ -14629,8 +14629,8 @@ final class PList: PNode {
         case 119: choose(rows.count - 1)
         case 116: choose(max(0, selected - visible))
         case 121: choose(min(rows.count - 1, selected + visible))
-        case 36 where !activate.isEmpty, 76 where !activate.isEmpty: dlg?.act(activate)
-        case 49 where checkable && selected >= 0: dlg?.act("toggle:\(selected)")
+        case 36 where !activate.isEmpty, 76 where !activate.isEmpty: dialog?.act(activate)
+        case 49 where checkable && selected >= 0: dialog?.act("toggle:\(selected)")
         default:
             // Typing a letter jumps to the first row whose first text column
             // starts with it, as in the grid.
@@ -14670,24 +14670,24 @@ final class PListView: PNode {
         list.multi = has(UIFlag.MULTI)
         list.onChoose = { [weak self] r in
             guard let self = self, !self.code else { return }
-            self.dlg?.set(self.key, "\(r)")
+            self.dialog?.set(self.key, "\(r)")
         }
         list.onSelection = { [weak self] a, r, picked in
             guard let self = self else { return }
-            self.dlg?.set(self.key, ListSelection.encode(anchor: a, row: r, rows: picked))
+            self.dialog?.set(self.key, ListSelection.encode(anchor: a, row: r, rows: picked))
         }
         list.onActivate = { [weak self] _ in
             guard let self = self, let a = self.node["value"] as? String, !a.isEmpty else { return }
-            self.dlg?.act(a)
+            self.dialog?.act(a)
         }
         list.onClick = { [weak self] _ in
             guard let self = self, self.has(UIFlag.CLICK),
                   let a = self.node["value"] as? String, !a.isEmpty else { return }
-            self.dlg?.act(a)
+            self.dialog?.act(a)
         }
         list.onScroll = { [weak self] t in
             guard let self = self else { return }
-            self.dlg?.set(self.key + "@top", "\(t)")
+            self.dialog?.set(self.key + "@top", "\(t)")
         }
     }
 
@@ -14717,7 +14717,7 @@ final class PListView: PNode {
 
     override func apply(_ n: [String: Any]) {
         node = n
-        let pal = themePalette(dlg?.handle ?? 0)
+        let pal = themePalette(dialog?.handle ?? 0)
         func color(_ v: Int) -> NSColor? {
             if v >= UITone.tag { return UITone.platinum(v - UITone.tag) }
             if v >= 1 << 24 { return .rgb(v & 0xFFFFFF) }
@@ -16605,12 +16605,12 @@ final class PTextArea: PNode, NSTextViewDelegate {
 
     override func activeChanged() { text.textColor = live ? .black : Platinum.disabled }
 
-    func textDidChange(_ notification: Notification) { dlg?.set(key, text.string) }
+    func textDidChange(_ notification: Notification) { dialog?.set(key, text.string) }
 
     /// Esc cancels the alert (a text view would offer completions).
     func textView(_ textView: NSTextView, doCommandBy sel: Selector) -> Bool {
         if sel == #selector(NSResponder.cancelOperation(_:)) || sel == #selector(NSResponder.complete(_:)) {
-            dlg?.cancel()
+            dialog?.cancel()
             return true
         }
         return false

@@ -1691,75 +1691,75 @@ def test_dir_browser_long_name_does_not_overflow_listing() raises:
 
 
 def test_file_dialog_lists_and_navigates() raises:
-    var dlg = FileDialog()
-    dlg.open(String("examples"))
-    assert_true(dlg.active)
+    var dialog = FileDialog()
+    dialog.open(String("examples"))
+    assert_true(dialog.active)
     # Should have at least ".." and a few example files.
-    assert_true(len(dlg.browser.entries) >= 2)
-    assert_equal(dlg.browser.entries[0], String(".."))
+    assert_true(len(dialog.browser.entries) >= 2)
+    assert_equal(dialog.browser.entries[0], String(".."))
     # Navigate to second entry; arrow event-driven.
-    _ = dlg.handle_key(Event.key_event(KEY_DOWN))
-    assert_equal(dlg.browser.selected, 1)
-    _ = dlg.handle_key(Event.key_event(KEY_UP))
-    assert_equal(dlg.browser.selected, 0)
+    _ = dialog.handle_key(Event.key_event(KEY_DOWN))
+    assert_equal(dialog.browser.selected, 1)
+    _ = dialog.handle_key(Event.key_event(KEY_UP))
+    assert_equal(dialog.browser.selected, 0)
 
 
 def test_file_dialog_selects_a_file() raises:
-    var dlg = FileDialog()
-    dlg.open(String("examples"))
+    var dialog = FileDialog()
+    dialog.open(String("examples"))
     # Find hello.mojo in the listing and step to it.
     var target = -1
-    for entry_index in range(len(dlg.browser.entries)):
-        if dlg.browser.entries[entry_index] == String("hello.mojo"):
+    for entry_index in range(len(dialog.browser.entries)):
+        if dialog.browser.entries[entry_index] == String("hello.mojo"):
             target = entry_index
             break
     assert_true(target > 0)
-    while dlg.browser.selected < target:
-        _ = dlg.handle_key(Event.key_event(KEY_DOWN))
-    _ = dlg.handle_key(Event.key_event(KEY_ENTER))
-    assert_true(dlg.submitted)
-    assert_equal(dlg.selected_path, String("examples/hello.mojo"))
+    while dialog.browser.selected < target:
+        _ = dialog.handle_key(Event.key_event(KEY_DOWN))
+    _ = dialog.handle_key(Event.key_event(KEY_ENTER))
+    assert_true(dialog.submitted)
+    assert_equal(dialog.selected_path, String("examples/hello.mojo"))
 
 
 def test_file_dialog_mouse_click_selects() raises:
-    var dlg = FileDialog()
-    dlg.open(String("examples"))
+    var dialog = FileDialog()
+    dialog.open(String("examples"))
     var screen = Rect(0, 0, 80, 24)
     # Geometry: width=60, height=18, x=10, y=3 → list_top=6.
     # Clicking row 7 (in-screen) maps to entry index = 0 + (7 - 6) = 1.
-    _ = dlg.handle_mouse(
+    _ = dialog.handle_mouse(
         Event.mouse_event(Point(20, 7), MOUSE_BUTTON_LEFT, True, False),
         screen,
     )
-    assert_equal(dlg.browser.selected, 1)
-    assert_false(dlg.submitted)
+    assert_equal(dialog.browser.selected, 1)
+    assert_false(dialog.submitted)
 
 
 def test_file_dialog_double_click_opens() raises:
-    var dlg = FileDialog()
-    dlg.open(String("examples"))
+    var dialog = FileDialog()
+    dialog.open(String("examples"))
     # Find hello.mojo, then click it twice.
     var target = -1
-    for entry_index in range(len(dlg.browser.entries)):
-        if dlg.browser.entries[entry_index] == String("hello.mojo"):
+    for entry_index in range(len(dialog.browser.entries)):
+        if dialog.browser.entries[entry_index] == String("hello.mojo"):
             target = entry_index
             break
     assert_true(target > 0)
     var screen = Rect(0, 0, 80, 24)
     var list_top = 6
-    var visible_y = list_top + (target - dlg.browser.scroll)
-    _ = dlg.handle_mouse(
+    var visible_y = list_top + (target - dialog.browser.scroll)
+    _ = dialog.handle_mouse(
         Event.mouse_event(Point(20, visible_y), MOUSE_BUTTON_LEFT, True, False),
         screen,
     )
-    assert_equal(dlg.browser.selected, target)
-    assert_false(dlg.submitted)
-    _ = dlg.handle_mouse(
+    assert_equal(dialog.browser.selected, target)
+    assert_false(dialog.submitted)
+    _ = dialog.handle_mouse(
         Event.mouse_event(Point(20, visible_y), MOUSE_BUTTON_LEFT, True, False),
         screen,
     )
-    assert_true(dlg.submitted)
-    assert_equal(dlg.selected_path, String("examples/hello.mojo"))
+    assert_true(dialog.submitted)
+    assert_equal(dialog.selected_path, String("examples/hello.mojo"))
 
 
 def test_file_dialog_wheel_scrolls() raises:
@@ -1769,21 +1769,21 @@ def test_file_dialog_wheel_scrolls() raises:
     _ = capture_command([String("mkdir"), String("-p"), dir])
     for number in range(30):
         assert_true(write_file(dir + "/f" + String(number) + ".txt", String("")))
-    var dlg = FileDialog()
-    dlg.open(dir)
+    var dialog = FileDialog()
+    dialog.open(dir)
     var screen = Rect(0, 0, 80, 24)
-    assert_equal(dlg.browser.scroll, 0)
+    assert_equal(dialog.browser.scroll, 0)
     var down = Event.mouse_event(Point(20, 10), MOUSE_WHEEL_DOWN, True, False)
-    assert_true(dlg.handle_mouse(down, screen))
-    assert_equal(dlg.browser.scroll, 3)
-    _ = dlg.handle_mouse(down, screen)
-    assert_equal(dlg.browser.scroll, 6)
+    assert_true(dialog.handle_mouse(down, screen))
+    assert_equal(dialog.browser.scroll, 3)
+    _ = dialog.handle_mouse(down, screen)
+    assert_equal(dialog.browser.scroll, 6)
     var up = Event.mouse_event(Point(20, 10), MOUSE_WHEEL_UP, True, False)
-    _ = dlg.handle_mouse(up, screen)
-    assert_equal(dlg.browser.scroll, 3)
-    _ = dlg.handle_mouse(up, screen)
-    _ = dlg.handle_mouse(up, screen)
-    assert_equal(dlg.browser.scroll, 0)              # clamped at the top
+    _ = dialog.handle_mouse(up, screen)
+    assert_equal(dialog.browser.scroll, 3)
+    _ = dialog.handle_mouse(up, screen)
+    _ = dialog.handle_mouse(up, screen)
+    assert_equal(dialog.browser.scroll, 0)              # clamped at the top
     _ = capture_command([String("rm"), String("-rf"), dir])
 
 
@@ -1792,39 +1792,39 @@ def test_file_dialog_directory_mode_picks_current_dir() raises:
     up the right-aligned " Open Project " button. Clicking that
     button submits ``browser.dir`` (not a clicked entry), so the host
     can route the picked path through ``open_project``."""
-    var dlg = FileDialog()
-    dlg.open_directory(String("."))
-    assert_true(dlg.active)
-    assert_true(dlg.dirs_only)
-    assert_equal(dlg.title, String(" Open Project "))
-    assert_equal(dlg.browser.dir, String("."))
+    var dialog = FileDialog()
+    dialog.open_directory(String("."))
+    assert_true(dialog.active)
+    assert_true(dialog.dirs_only)
+    assert_equal(dialog.title, String(" Open Project "))
+    assert_equal(dialog.browser.dir, String("."))
     # The repo root has plain files; the dirs-only filter should
     # leave only directories (plus ``..``) in the listing.
     var saw_real_entry = False
-    for entry_index in range(len(dlg.browser.entries)):
-        if dlg.browser.entries[entry_index] == String(".."):
+    for entry_index in range(len(dialog.browser.entries)):
+        if dialog.browser.entries[entry_index] == String(".."):
             continue
         saw_real_entry = True
-        assert_true(dlg.browser.entry_is_dir[entry_index])
+        assert_true(dialog.browser.entry_is_dir[entry_index])
     assert_true(saw_real_entry)
     # Geometry: width=60, height=18, dialog at x=10 / y=3 (centered in
     # 80×24). Buttons row at y=18; " Open Project " is 14-wide, so the
     # button face starts at x = (b.x - 1) - 14 = 55.
     var screen = Rect(0, 0, 80, 24)
     # Press on the button face — captures the click.
-    _ = dlg.handle_mouse(
+    _ = dialog.handle_mouse(
         Event.mouse_event(Point(56, 18), MOUSE_BUTTON_LEFT, True, False),
         screen,
     )
-    assert_false(dlg.submitted)
+    assert_false(dialog.submitted)
     # Release inside the same button fires it; ``selected_path`` must
     # be the *current dir*, not whatever happened to be highlighted.
-    _ = dlg.handle_mouse(
+    _ = dialog.handle_mouse(
         Event.mouse_event(Point(56, 18), MOUSE_BUTTON_LEFT, False, False),
         screen,
     )
-    assert_true(dlg.submitted)
-    assert_equal(dlg.selected_path, String("."))
+    assert_true(dialog.submitted)
+    assert_equal(dialog.selected_path, String("."))
 
 
 def test_file_dialog_directory_mode_enter_does_not_submit() raises:
@@ -1832,16 +1832,16 @@ def test_file_dialog_directory_mode_enter_does_not_submit() raises:
     directory descends rather than submitting. Submission goes
     exclusively through the Open button — otherwise the user could
     never browse past their starting directory."""
-    var dlg = FileDialog()
-    dlg.open_directory(String("."))
+    var dialog = FileDialog()
+    dialog.open_directory(String("."))
     # Step the selection off ``..`` and onto the first real directory,
     # then press Enter. The dialog should descend (browser.dir
     # changes) without flipping ``submitted``.
-    _ = dlg.handle_key(Event.key_event(KEY_DOWN))
-    var initial_dir = dlg.browser.dir
-    _ = dlg.handle_key(Event.key_event(KEY_ENTER))
-    assert_false(dlg.submitted)
-    assert_true(dlg.browser.dir != initial_dir)
+    _ = dialog.handle_key(Event.key_event(KEY_DOWN))
+    var initial_dir = dialog.browser.dir
+    _ = dialog.handle_key(Event.key_event(KEY_ENTER))
+    assert_false(dialog.submitted)
+    assert_true(dialog.browser.dir != initial_dir)
 
 
 def test_color_convert_roundtrips() raises:

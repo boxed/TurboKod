@@ -978,78 +978,78 @@ def test_save_as_dialog_seeds_from_existing_path() raises:
     """``open(start_path)`` splits the path: directory feeds the listing,
     basename pre-fills the filename input, focus starts on the input.
     Listing must be dirs-only (the user is picking a folder)."""
-    var dlg = SaveAsDialog()
+    var dialog = SaveAsDialog()
     # Use ``./hello.mojo`` so the listing draws from the repo root —
     # which actually has subdirectories — making the dirs-only filter
     # observable. (The ``examples/`` directory has no subdirs, so a
     # filter test rooted there would pass vacuously.)
-    dlg.open(String("./hello.mojo"))
-    assert_true(dlg.active)
-    assert_equal(dlg.filename.text, String("hello.mojo"))
-    assert_equal(dlg.browser.dir, String("."))
+    dialog.open(String("./hello.mojo"))
+    assert_true(dialog.active)
+    assert_equal(dialog.filename.text, String("hello.mojo"))
+    assert_equal(dialog.browser.dir, String("."))
     # The repo root has plain files (CLAUDE.md, run.sh, pixi.toml, …).
     # If the filter were broken, the listing would include them; we
     # require every entry to be a directory.
     var saw_real_entry = False
-    for entry_index in range(len(dlg.browser.entries)):
-        if dlg.browser.entries[entry_index] == String(".."):
+    for entry_index in range(len(dialog.browser.entries)):
+        if dialog.browser.entries[entry_index] == String(".."):
             continue
         saw_real_entry = True
-        assert_true(dlg.browser.entry_is_dir[entry_index])
+        assert_true(dialog.browser.entry_is_dir[entry_index])
     assert_true(saw_real_entry)
 
 
 def test_save_as_dialog_typing_updates_filename() raises:
-    var dlg = SaveAsDialog()
-    dlg.open(String(""))
-    assert_equal(dlg.filename.text, String(""))
-    _ = dlg.handle_key(Event.key_event(UInt32(ord("a"))))
-    _ = dlg.handle_key(Event.key_event(UInt32(ord("b"))))
-    _ = dlg.handle_key(Event.key_event(UInt32(ord(".")), MOD_NONE))
-    _ = dlg.handle_key(Event.key_event(UInt32(ord("t"))))
-    _ = dlg.handle_key(Event.key_event(UInt32(ord("x"))))
-    _ = dlg.handle_key(Event.key_event(UInt32(ord("t"))))
-    assert_equal(dlg.filename.text, String("ab.txt"))
+    var dialog = SaveAsDialog()
+    dialog.open(String(""))
+    assert_equal(dialog.filename.text, String(""))
+    _ = dialog.handle_key(Event.key_event(UInt32(ord("a"))))
+    _ = dialog.handle_key(Event.key_event(UInt32(ord("b"))))
+    _ = dialog.handle_key(Event.key_event(UInt32(ord(".")), MOD_NONE))
+    _ = dialog.handle_key(Event.key_event(UInt32(ord("t"))))
+    _ = dialog.handle_key(Event.key_event(UInt32(ord("x"))))
+    _ = dialog.handle_key(Event.key_event(UInt32(ord("t"))))
+    assert_equal(dialog.filename.text, String("ab.txt"))
     # Backspace deletes from the input while focus stays there.
-    _ = dlg.handle_key(Event.key_event(KEY_BACKSPACE))
-    assert_equal(dlg.filename.text, String("ab.tx"))
+    _ = dialog.handle_key(Event.key_event(KEY_BACKSPACE))
+    assert_equal(dialog.filename.text, String("ab.tx"))
 
 
 def test_save_as_dialog_enter_submits_joined_path() raises:
-    var dlg = SaveAsDialog()
-    dlg.open(String("examples/hello.mojo"))
-    _ = dlg.handle_key(Event.key_event(KEY_ENTER))
-    assert_true(dlg.submitted)
-    assert_equal(dlg.selected_path, String("examples/hello.mojo"))
+    var dialog = SaveAsDialog()
+    dialog.open(String("examples/hello.mojo"))
+    _ = dialog.handle_key(Event.key_event(KEY_ENTER))
+    assert_true(dialog.submitted)
+    assert_equal(dialog.selected_path, String("examples/hello.mojo"))
 
 
 def test_save_as_dialog_tab_focus_then_listing_navigation() raises:
     """Tab moves focus to the listing; Enter on the listing descends
     rather than submitting, since the user is still picking a folder."""
-    var dlg = SaveAsDialog()
-    dlg.open(String("examples/hello.mojo"))
-    _ = dlg.handle_key(Event.key_event(KEY_TAB))
+    var dialog = SaveAsDialog()
+    dialog.open(String("examples/hello.mojo"))
+    _ = dialog.handle_key(Event.key_event(KEY_TAB))
     # Up to ``..``, then Enter to ascend.
-    _ = dlg.handle_key(Event.key_event(KEY_UP))
-    assert_equal(dlg.browser.selected, 0)
-    assert_equal(dlg.browser.entries[0], String(".."))
-    _ = dlg.handle_key(Event.key_event(KEY_ENTER))
-    assert_false(dlg.submitted)
+    _ = dialog.handle_key(Event.key_event(KEY_UP))
+    assert_equal(dialog.browser.selected, 0)
+    assert_equal(dialog.browser.entries[0], String(".."))
+    _ = dialog.handle_key(Event.key_event(KEY_ENTER))
+    assert_false(dialog.submitted)
     # Tab back, then Enter — should submit at the new (parent) directory.
-    _ = dlg.handle_key(Event.key_event(KEY_TAB))
-    _ = dlg.handle_key(Event.key_event(KEY_ENTER))
-    assert_true(dlg.submitted)
+    _ = dialog.handle_key(Event.key_event(KEY_TAB))
+    _ = dialog.handle_key(Event.key_event(KEY_ENTER))
+    assert_true(dialog.submitted)
     # ``..`` from "examples" lands on the project root (the cwd, made
     # absolute by the ascend); the path joins the new dir with the
     # unchanged filename.
-    assert_equal(dlg.selected_path, realpath(String(".")) + String("/hello.mojo"))
+    assert_equal(dialog.selected_path, realpath(String(".")) + String("/hello.mojo"))
 
 
 def test_save_as_dialog_empty_filename_blocks_submit() raises:
-    var dlg = SaveAsDialog()
-    dlg.open(String(""))
-    _ = dlg.handle_key(Event.key_event(KEY_ENTER))
-    assert_false(dlg.submitted)
+    var dialog = SaveAsDialog()
+    dialog.open(String(""))
+    _ = dialog.handle_key(Event.key_event(KEY_ENTER))
+    assert_false(dialog.submitted)
 
 
 def test_editor_sticky_col_down_through_short_line() raises:

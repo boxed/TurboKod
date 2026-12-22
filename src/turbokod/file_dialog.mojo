@@ -81,7 +81,7 @@ struct FileDialog(Movable):
     var submitted: Bool
     var selected_path: String
     var browser: DirBrowser
-    var _dlg: DraggableDialog
+    var _dialog: DraggableDialog
     """Auto-center placement + title-bar move-by-drag. Reset on every
     ``open`` so a freshly-opened dialog starts centered even if the
     previous run was dragged elsewhere."""
@@ -112,7 +112,7 @@ struct FileDialog(Movable):
         self.submitted = False
         self.selected_path = String("")
         self.browser = DirBrowser(False)
-        self._dlg = DraggableDialog()
+        self._dialog = DraggableDialog()
         self.dirs_only = False
         self.title = String(" Open File ")
         self._open_button = ShadowButton(String(" Open Project "), 0, 0)
@@ -125,7 +125,7 @@ struct FileDialog(Movable):
         self.title = String(" Open File ")
         self.browser = DirBrowser(False)
         self.browser.open(start_dir^)
-        self._dlg.reset()
+        self._dialog.reset()
 
     def open_directory(
         mut self,
@@ -148,7 +148,7 @@ struct FileDialog(Movable):
         self.title = title^
         self.browser = DirBrowser(True)
         self.browser.open(start_dir^)
-        self._dlg.reset()
+        self._dialog.reset()
         self._open_button = ShadowButton(button_label^, 0, 0)
 
     def set_project(mut self, project: Optional[String]):
@@ -165,7 +165,7 @@ struct FileDialog(Movable):
         self.dirs_only = False
         self.title = String(" Open File ")
         self.browser = DirBrowser(False)
-        self._dlg.reset()
+        self._dialog.reset()
         self._open_button = ShadowButton(String(" Open Project "), 0, 0)
 
     # --- painting ----------------------------------------------------------
@@ -180,7 +180,7 @@ struct FileDialog(Movable):
         var bg = Attr(BLACK, LIGHT_GRAY)
         var border = Attr(BORDER_FOCUS, LIGHT_GRAY)
         var dir_attr = Attr(BLUE, LIGHT_GRAY)
-        var rect = self._dlg.rect(container_bounds, _DIALOG_W, _DIALOG_H)
+        var rect = self._dialog.rect(container_bounds, _DIALOG_W, _DIALOG_H)
         var layout = _build_layout(rect)
         # Drop shadow first — it darkens cells *outside* ``rect`` so
         # whatever workspace content sits behind the dialog reads as
@@ -280,13 +280,13 @@ struct FileDialog(Movable):
             return False
         if event.kind != EVENT_MOUSE:
             return True
-        var rect = self._dlg.rect(container_bounds, _DIALOG_W, _DIALOG_H)
+        var rect = self._dialog.rect(container_bounds, _DIALOG_W, _DIALOG_H)
         var layout = _build_layout(rect)
         # --- title-bar drag: start / continue / end ---------------
         # Resolved before any other mouse handling so a click that
         # *starts* on the title row never also triggers list / button
         # behavior even if the cursor crosses into them mid-drag.
-        if self._dlg.handle_drag_continue(event):
+        if self._dialog.handle_drag_continue(event):
             return True
         # Close button [■] dismisses the dialog. Checked before the
         # title-bar drag-start below so a click on the close glyph
@@ -294,7 +294,7 @@ struct FileDialog(Movable):
         if close_button_clicked(rect, event):
             self.close()
             return True
-        if self._dlg.handle_drag_start(event, rect):
+        if self._dialog.handle_drag_start(event, rect):
             return True
         # Directory-pick mode's submit button shares the buttons row.
         # Route the event through it before the jump-button strip so a

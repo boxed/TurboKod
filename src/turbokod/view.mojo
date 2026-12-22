@@ -369,11 +369,11 @@ struct DraggableDialog(ImplicitlyCopyable, Movable):
     != EVENT_MOUSE: return True`` guard):
 
     ```
-    var rect = self._dlg.rect(container_bounds, WIDTH, HEIGHT)
-    if self._dlg.handle_drag_continue(event):
+    var rect = self._dialog.rect(container_bounds, WIDTH, HEIGHT)
+    if self._dialog.handle_drag_continue(event):
         return True
     if <close-button hit>: ...        # checked between continue and start
-    if self._dlg.handle_drag_start(event, rect):
+    if self._dialog.handle_drag_start(event, rect):
         return True
     # ... normal list/button routing ...
     ```

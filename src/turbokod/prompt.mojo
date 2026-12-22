@@ -641,8 +641,8 @@ struct Prompt(Movable):
         # Checked before any other routing so a click on the chrome
         # glyph always dismisses the modal regardless of which field
         # currently owns focus.
-        var dlg_rect = self._layout(container_bounds)
-        if close_button_clicked(dlg_rect, event):
+        var dialog_rect = self._layout(container_bounds)
+        if close_button_clicked(dialog_rect, event):
             self.close()
             return True
         if self.show_options:
