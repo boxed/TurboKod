@@ -2399,7 +2399,7 @@ def test_session_round_trip() raises:
     _ = external_call["mkdir", Int32](
         (root + String("\0")).unsafe_ptr(), Int32(0o755),
     )
-    var s = Session()
+    var session = Session()
     var w0 = SessionWindow()
     w0.path = String("src/turbokod/desktop.mojo")
     w0.window.rect = Rect(5, 3, 75, 28)
@@ -2410,7 +2410,7 @@ def test_session_round_trip() raises:
     w0.window.scroll_x = 0
     w0.window.scroll_y = 30
     w0.window.last_focus_ms = 1_700_000_000_123
-    s.windows.append(w0^)
+    session.windows.append(w0^)
     var w1 = SessionWindow()
     w1.path = String("/abs/somewhere/else.txt")
     w1.window.rect = Rect(0, 0, 40, 20)
@@ -2420,11 +2420,11 @@ def test_session_round_trip() raises:
     w1.window.cursor_col = 12
     w1.window.scroll_x = 5
     w1.window.scroll_y = 0
-    s.windows.append(w1^)
-    s.z_order.append(1)
-    s.z_order.append(0)
-    s.focused = 0
-    assert_true(save_session(root, s))
+    session.windows.append(w1^)
+    session.z_order.append(1)
+    session.z_order.append(0)
+    session.focused = 0
+    assert_true(save_session(root, session))
     var loaded = load_session(root)
     assert_equal(len(loaded.windows), 2)
     assert_equal(loaded.windows[0].path, String("src/turbokod/desktop.mojo"))
@@ -2464,14 +2464,14 @@ def test_session_per_user_path() raises:
     # A predictable directory name; ``setenv`` copies, unlike ``putenv``.
     var old_user = getenv_value(String("USER"))
     _ = setenv_value(String("USER"), String("carol_test"))
-    var s = Session()
+    var session = Session()
     var w = SessionWindow()
     w.path = String("main.py")
     w.window.rect = Rect(0, 1, 40, 20)
     w.window.restore_rect = Rect(0, 1, 40, 20)
-    s.windows.append(w^)
-    s.focused = 0
-    assert_true(save_session(root, s))
+    session.windows.append(w^)
+    session.focused = 0
+    assert_true(save_session(root, session))
     var expected = root + String(
         "/.turbokod/per_user/carol_test/session.json"
     )
@@ -2617,7 +2617,7 @@ def test_desktop_restores_session_from_disk() raises:
     assert_true(write_file(file_path, String("alpha\nbeta\ngamma\ndelta\n")))
     # Author a session that places the file at a non-default rect with
     # cursor on row 2 col 3.
-    var s = Session()
+    var session = Session()
     var sw = SessionWindow()
     sw.path = String("foo.txt")
     sw.window.rect = Rect(4, 2, 50, 18)
@@ -2627,10 +2627,10 @@ def test_desktop_restores_session_from_disk() raises:
     sw.window.cursor_col = 3
     sw.window.scroll_x = 0
     sw.window.scroll_y = 0
-    s.windows.append(sw^)
-    s.z_order.append(0)
-    s.focused = 0
-    assert_true(save_session(root, s))
+    session.windows.append(sw^)
+    session.z_order.append(0)
+    session.focused = 0
+    assert_true(save_session(root, session))
     var desktop = Desktop()
     desktop.open_project(root)
     assert_true(desktop.project)
@@ -2713,17 +2713,17 @@ def test_desktop_resize_reapplies_clipped_session_rect() raises:
     )
     var file_path = root + String("/foo.txt")
     assert_true(write_file(file_path, String("a\nb\nc\n")))
-    var s = Session()
+    var session = Session()
     var sw = SessionWindow()
     sw.path = String("foo.txt")
     # Saved rect (20, 8, 75, 24) — fits a 100x30 screen, NOT a 80x24 one.
     sw.window.rect = Rect(20, 8, 75, 24)
     sw.window.maximized = False
     sw.window.restore_rect = Rect(20, 8, 75, 24)
-    s.windows.append(sw^)
-    s.z_order.append(0)
-    s.focused = 0
-    assert_true(save_session(root, s))
+    session.windows.append(sw^)
+    session.z_order.append(0)
+    session.focused = 0
+    assert_true(save_session(root, session))
     var desktop = Desktop()
     desktop.open_project(root)
     # Pin the tab bar off: this test is about session-rect refitting, and
@@ -2791,7 +2791,7 @@ def test_desktop_restores_non_maximized_rect_not_restore_rect() raises:
     )
     var file_path = root + String("/moved.txt")
     assert_true(write_file(file_path, String("one\ntwo\n")))
-    var s = Session()
+    var session = Session()
     var sw = SessionWindow()
     sw.path = String("moved.txt")
     # User dragged the window to (20, 8, 80, 28); the stale
@@ -2803,10 +2803,10 @@ def test_desktop_restores_non_maximized_rect_not_restore_rect() raises:
     sw.window.cursor_col = 0
     sw.window.scroll_x = 0
     sw.window.scroll_y = 0
-    s.windows.append(sw^)
-    s.z_order.append(0)
-    s.focused = 0
-    assert_true(save_session(root, s))
+    session.windows.append(sw^)
+    session.z_order.append(0)
+    session.focused = 0
+    assert_true(save_session(root, session))
     var desktop = Desktop()
     desktop.open_project(root)
     desktop._pending_restore = False
@@ -2897,23 +2897,23 @@ def test_desktop_restores_multiple_windows_at_distinct_positions() raises:
     )
     assert_true(write_file(root + String("/foo.txt"), String("a\nb\nc\n")))
     assert_true(write_file(root + String("/bar.txt"), String("x\ny\nz\nw\n")))
-    var s = Session()
+    var session = Session()
     var w0 = SessionWindow()
     w0.path = String("foo.txt")
     w0.window.rect = Rect(2, 1, 30, 12)
     w0.window.restore_rect = Rect(2, 1, 30, 12)
-    s.windows.append(w0^)
+    session.windows.append(w0^)
     var w1 = SessionWindow()
     w1.path = String("bar.txt")
     w1.window.rect = Rect(40, 5, 75, 25)
     w1.window.restore_rect = Rect(40, 5, 75, 25)
     w1.window.cursor_row = 1
     w1.window.cursor_col = 2
-    s.windows.append(w1^)
-    s.z_order.append(0)
-    s.z_order.append(1)
-    s.focused = 1
-    assert_true(save_session(root, s))
+    session.windows.append(w1^)
+    session.z_order.append(0)
+    session.z_order.append(1)
+    session.focused = 1
+    assert_true(save_session(root, session))
     var desktop = Desktop()
     desktop.open_project(root)
     var screen = Rect(0, 0, 80, 30)
@@ -2963,7 +2963,7 @@ def test_desktop_restores_maximized_window_keeps_per_window_restore_rect() raise
         (root + String("\0")).unsafe_ptr(), Int32(0o755),
     )
     assert_true(write_file(root + String("/m.txt"), String("m\n")))
-    var s = Session()
+    var session = Session()
     var sw = SessionWindow()
     sw.path = String("m.txt")
     # Saved state: window is maximized to a 100×30 workspace, but the
@@ -2971,9 +2971,9 @@ def test_desktop_restores_maximized_window_keeps_per_window_restore_rect() raise
     sw.window.rect = Rect(0, 1, 100, 28)
     sw.window.maximized = True
     sw.window.restore_rect = Rect(8, 4, 40, 18)
-    s.windows.append(sw^)
-    s.focused = 0
-    assert_true(save_session(root, s))
+    session.windows.append(sw^)
+    session.focused = 0
+    assert_true(save_session(root, session))
     var desktop = Desktop()
     desktop.open_project(root)
     var screen = Rect(0, 0, 100, 30)

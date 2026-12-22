@@ -897,28 +897,28 @@ def test_restore_caps_to_most_recently_focused() raises:
     # Hand-author a session with three windows of distinct recency.
     # ``a`` is the focused (least-recent) one — it must survive the cap;
     # ``b`` is most-recent; ``c`` is in between and gets dropped at cap=2.
-    var s = Session()
+    var session = Session()
     var wa = SessionWindow()
     wa.path = String("a.txt")
     wa.window.rect = Rect(2, 1, 30, 12)
     wa.window.restore_rect = Rect(2, 1, 30, 12)
     wa.window.last_focus_ms = 100
-    s.windows.append(wa^)
+    session.windows.append(wa^)
     var wb = SessionWindow()
     wb.path = String("b.txt")
     wb.window.rect = Rect(32, 1, 60, 12)
     wb.window.restore_rect = Rect(32, 1, 60, 12)
     wb.window.last_focus_ms = 300
-    s.windows.append(wb^)
+    session.windows.append(wb^)
     var wc = SessionWindow()
     wc.path = String("c.txt")
     wc.window.rect = Rect(2, 14, 30, 25)
     wc.window.restore_rect = Rect(2, 14, 30, 25)
     wc.window.last_focus_ms = 200
-    s.windows.append(wc^)
-    s.z_order.append(0); s.z_order.append(2); s.z_order.append(1)
-    s.focused = 0
-    assert_true(save_session(root, s))
+    session.windows.append(wc^)
+    session.z_order.append(0); session.z_order.append(2); session.z_order.append(1)
+    session.focused = 0
+    assert_true(save_session(root, session))
 
     var screen = Rect(0, 0, 80, 30)
     var canvas = Canvas(80, 30)
