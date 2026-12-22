@@ -3160,9 +3160,9 @@ struct Editor(Copyable, Movable):
             self._hl_clean_tail = below
         self._buffer_changed(r)
 
-    def _buffer_changed(mut self, r: Int):
+    def _buffer_changed(mut self, row: Int):
         """What follows any change to the buffer, whichever rows it was
-        (``r`` the first, for the diagnostics): the highlights and every
+        (``row`` the first, for the diagnostics): the highlights and every
         cache keyed on the text are stale."""
         self._highlights_dirty = True
         # A buffer edit can change wrap counts, so the smooth-scroll
@@ -3186,7 +3186,7 @@ struct Editor(Copyable, Movable):
         # ``_adjust_diagnostics`` for the exact semantics.
         var current_lines = self.buffer.line_count()
         var line_delta = current_lines - self._last_known_line_count
-        self._adjust_diagnostics(r, line_delta)
+        self._adjust_diagnostics(row, line_delta)
         self._last_known_line_count = current_lines
 
     def _buffer_edited(mut self, row: Int, max_row: Int = -1):
@@ -4518,10 +4518,10 @@ struct Editor(Copyable, Movable):
             new_count, block.head_lines.copy(), deletion,
         ))
 
-    def _is_change_chunk_start(self, r: Int) -> Bool:
-        """Row ``r`` is changed and the row above it isn't."""
-        return self.git_change_lines[r] != GIT_CHANGE_NONE \
-            and (r == 0 or self.git_change_lines[r - 1] == GIT_CHANGE_NONE)
+    def _is_change_chunk_start(self, row: Int) -> Bool:
+        """Row ``row`` is changed and the row above it isn't."""
+        return self.git_change_lines[row] != GIT_CHANGE_NONE \
+            and (row == 0 or self.git_change_lines[row - 1] == GIT_CHANGE_NONE)
 
     def _find_change_chunk_start(self, from_row: Int, direction: Int) -> Int:
         """Buffer row of the start of the next (``direction > 0``) or
@@ -8324,7 +8324,7 @@ struct Editor(Copyable, Movable):
 
 
     def _remap_past_edit(
-        self, r: Int, c: Int,
+        self, row: Int, c: Int,
         from_row: Int, from_col: Int, to_row: Int, to_col: Int,
     ) -> Tuple[Int, Int]:
         """Where ``(r, c)`` — a position in the *pre-edit* buffer at or after
@@ -8336,9 +8336,9 @@ struct Editor(Copyable, Movable):
         the row the edit ended on. One such pair therefore captures the
         cumulative effect of *every* edit before it, which is what lets
         ``_multi_paste`` walk carets top-down carrying a single mapping."""
-        if r == from_row:
+        if row == from_row:
             return (to_row, to_col + (c - from_col))
-        return (r + (to_row - from_row), c)
+        return (row + (to_row - from_row), c)
 
     def _multi_paste(mut self, text: String, line_mode: Bool):
         """Paste at every caret. Two shapes, matching Sublime Text:

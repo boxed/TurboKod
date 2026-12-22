@@ -161,7 +161,7 @@ struct GridSelection(Copyable, Movable):
     def has_selection(self) -> Bool:
         return self.selection_active
 
-    def cell_in_selection(self, r: Int, c: Int) -> Bool:
+    def cell_in_selection(self, row: Int, c: Int) -> Bool:
         if not (self.selection_active or self.selection_dragging):
             return False
         var sr0 = self.selection_anchor_r
@@ -172,13 +172,13 @@ struct GridSelection(Copyable, Movable):
         if sr1 < sr0 or (sr1 == sr0 and sc1 < sc0):
             var tmpr = sr0; sr0 = sr1; sr1 = tmpr
             var tmpc = sc0; sc0 = sc1; sc1 = tmpc
-        if r < sr0 or r > sr1:
+        if row < sr0 or row > sr1:
             return False
         if sr0 == sr1:
             return c >= sc0 and c < sc1
-        if r == sr0:
+        if row == sr0:
             return c >= sc0
-        if r == sr1:
+        if row == sr1:
             return c < sc1
         return True
 
@@ -439,13 +439,13 @@ struct GridSelection(Copyable, Movable):
         self._dc_anchor_lo = bounds[0]
         self._dc_anchor_hi = bounds[1]
 
-    def _extend_word_drag(mut self, vt: Vt, r: Int, c: Int):
+    def _extend_word_drag(mut self, vt: Vt, row: Int, c: Int):
         """Word-snapped extend: the double-clicked word stays anchored;
         the moving end snaps to whichever word the pointer is over."""
-        var bounds = self._word_bounds_at(vt, r, c)
+        var bounds = self._word_bounds_at(vt, row, c)
         var span = word_drag_span(
             self._dc_anchor_r, self._dc_anchor_lo, self._dc_anchor_hi,
-            r, bounds[0], bounds[1],
+            row, bounds[0], bounds[1],
         )
         self.selection_anchor_r = span[0]
         self.selection_anchor_c = span[1]
@@ -470,19 +470,19 @@ struct GridSelection(Copyable, Movable):
         self._drag_line = True
         self._tc_anchor_r = r
 
-    def _extend_line_drag(mut self, vt: Vt, r: Int):
+    def _extend_line_drag(mut self, vt: Vt, row: Int):
         """Line-snapped extend: whole rows from the triple-clicked anchor
         row to the row under the pointer."""
         var ar = self._tc_anchor_r
-        if r >= ar:
+        if row >= ar:
             self.selection_anchor_r = ar
             self.selection_anchor_c = 0
-            self.selection_focus_r = r
+            self.selection_focus_r = row
             self.selection_focus_c = vt.cols()
         else:
             self.selection_anchor_r = ar
             self.selection_anchor_c = vt.cols()
-            self.selection_focus_r = r
+            self.selection_focus_r = row
             self.selection_focus_c = 0
         self.selection_active = True
 

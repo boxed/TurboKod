@@ -185,14 +185,14 @@ struct VtGrid(ImplicitlyCopyable, Movable):
     var cols: Int
     var rows: Int
 
-    def cell(self, r: Int, c: Int) -> Cell:
+    def cell(self, row: Int, c: Int) -> Cell:
         """The cell at ``(r, c)``. A wide glyph is a ``width=2`` cell
         followed by an empty ``width=0`` continuation, the same shape
         ``Canvas.put_text`` produces. Out of range is a blank cell."""
-        if r < 0 or r >= self.rows or c < 0 or c >= self.cols or self._words == 0:
+        if row < 0 or row >= self.rows or c < 0 or c >= self.cols or self._words == 0:
             return Cell(String(" "), Attr(), 1)
         var w = Pointer[UInt32, MutUnsafeUntrackedOrigin](unsafe_from_address=self._words)
-        var base = (r * self.cols + c) * _CELL_WORDS
+        var base = (row * self.cols + c) * _CELL_WORDS
         var flags = w[unsafe_offset=base + 4]
         var attr = _attr_from(
             w[unsafe_offset=base + 2], w[unsafe_offset=base + 3], flags,
@@ -210,17 +210,17 @@ struct VtGrid(ImplicitlyCopyable, Movable):
         var glyph = string_from_address(self._text + Int(w[unsafe_offset=base]), n)
         return Cell(glyph, attr, 2 if wide == _WIDE_WIDE else 1)
 
-    def row_text(self, r: Int, c0: Int = 0, c1: Int = -1) -> String:
-        """Glyphs of row ``r`` over columns ``[c0, c1)`` (``c1 < 0``: to the
+    def row_text(self, row: Int, c0: Int = 0, c1: Int = -1) -> String:
+        """Glyphs of row ``row`` over columns ``[c0, c1)`` (``c1 < 0``: to the
         right edge), trailing spaces trimmed — the grid is padded to full
         width but callers want the visible text."""
-        if r < 0 or r >= self.rows or self._words == 0:
+        if row < 0 or row >= self.rows or self._words == 0:
             return String("")
         var end_c = self.cols if c1 < 0 else min(c1, self.cols)
         var w = Pointer[UInt32, MutUnsafeUntrackedOrigin](unsafe_from_address=self._words)
         var out = List[UInt8]()
         for c in range(max(c0, 0), end_c):
-            var base = (r * self.cols + c) * _CELL_WORDS
+            var base = (row * self.cols + c) * _CELL_WORDS
             var wide = Int((w[unsafe_offset=base + 4] >> 12) & 0x3)
             if wide == _WIDE_SPACER_TAIL:
                 continue
@@ -421,20 +421,20 @@ struct Vt(ImplicitlyCopyable, Movable):
         )
         return VtGrid(words, out[0], out[1], out[2])
 
-    def view_cell_at(self, r: Int, c: Int) -> Cell:
-        """The cell the user sees at view-row ``r`` (scrolled back or not)."""
-        return self.grid().cell(r, c)
+    def view_cell_at(self, row: Int, c: Int) -> Cell:
+        """The cell the user sees at view-row ``row`` (scrolled back or not)."""
+        return self.grid().cell(row, c)
 
-    def cell_at(self, r: Int, c: Int) -> Cell:
+    def cell_at(self, row: Int, c: Int) -> Cell:
         """The cell at ``(r, c)`` on the live screen, ignoring scrolling."""
-        return self.grid(view=False).cell(r, c)
+        return self.grid(view=False).cell(row, c)
 
     def row_text(
-        self, r: Int, c0: Int = 0, c1: Int = -1, view: Bool = True,
+        self, row: Int, c0: Int = 0, c1: Int = -1, view: Bool = True,
     ) -> String:
-        """Glyphs of row ``r`` over ``[c0, c1)``, trailing spaces trimmed —
+        """Glyphs of row ``row`` over ``[c0, c1)``, trailing spaces trimmed —
         of the view (``view``) or of the live screen."""
-        return self.grid(view).row_text(r, c0, c1)
+        return self.grid(view).row_text(row, c0, c1)
 
     def tail_rows(self, n: Int) -> List[String]:
         """The bottom ``n`` rows of the live screen as strings (trailing
