@@ -149,8 +149,8 @@ struct CodeScreen: View {
     /// The next (`by` 1) or previous (-1) tab.
     private func step(_ by: Int) {
         let t = tabs
-        guard let f = file, let i = t.firstIndex(of: f.path) else { return }
-        let n = i + by
+        guard let f = file, let index = t.firstIndex(of: f.path) else { return }
+        let n = index + by
         if t.indices.contains(n) { show(t[n]) }
     }
 

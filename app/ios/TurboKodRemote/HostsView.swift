@@ -85,8 +85,8 @@ struct HostEditView: View {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save") {
-                    if let i = store.hosts.firstIndex(where: { $0.id == host.id }) {
-                        store.hosts[i] = host
+                    if let index = store.hosts.firstIndex(where: { $0.id == host.id }) {
+                        store.hosts[index] = host
                     } else {
                         store.hosts.append(host)
                     }

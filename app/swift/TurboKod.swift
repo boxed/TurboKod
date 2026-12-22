@@ -4721,7 +4721,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     /// The frontmost project window on screen.
     func frontProjectView() -> CellView? {
         for w in NSApp.orderedWindows where w.isVisible {
-            if let i = windows.firstIndex(of: w), views[i].handle != 0 { return views[i] }
+            if let index = windows.firstIndex(of: w), views[index].handle != 0 { return views[index] }
         }
         return nil
     }
@@ -4780,9 +4780,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     }
 
     /// A click on one of `v`'s project tabs (native or Platinum).
-    func selectProjectTab(_ view: CellView, _ i: Int) {
+    func selectProjectTab(_ view: CellView, _ index: Int) {
         guard view.handle != 0 else { return }
-        tk_desktop_project_tab_select(view.handle, Int64(i))
+        tk_desktop_project_tab_select(view.handle, Int64(index))
         _ = drainTaskRequests()
     }
 
@@ -6308,18 +6308,18 @@ extension AppController {
     }
 
     /// A click on one of `v`'s tabs (native or Platinum).
-    func selectTab(_ view: CellView, _ i: Int) {
+    func selectTab(_ view: CellView, _ index: Int) {
         guard view.handle != 0 else { return }
-        let code = tk_desktop_tab_select(view.handle, Int64(i), Int64(view.cols()), Int64(view.rows()))
+        let code = tk_desktop_tab_select(view.handle, Int64(index), Int64(view.cols()), Int64(view.rows()))
         handleHostAction(code, sourceHandle: view.handle, view: view)
         view.window?.makeFirstResponder(view)
         view.redraw()
     }
 
     /// A tab's close button.
-    func closeTab(_ view: CellView, _ i: Int) {
+    func closeTab(_ view: CellView, _ index: Int) {
         guard view.handle != 0 else { return }
-        tk_desktop_tab_close(view.handle, Int64(i))
+        tk_desktop_tab_close(view.handle, Int64(index))
         view.redraw()
     }
 
@@ -7138,17 +7138,17 @@ final class TabStripView: NSView {
         }
     }
 
-    private func naturalWidth(_ i: Int) -> CGFloat {
-        max(Self.minTabW, titleWidth(tabs[i].title, selected: true) + Self.closeSlot + 2 * Self.pad)
+    private func naturalWidth(_ index: Int) -> CGFloat {
+        max(Self.minTabW, titleWidth(tabs[index].title, selected: true) + Self.closeSlot + 2 * Self.pad)
     }
 
-    private func tabRect(_ i: Int) -> NSRect {
+    private func tabRect(_ index: Int) -> NSRect {
         layoutTabs()
-        return i < frames.count ? frames[i] : .zero
+        return index < frames.count ? frames[index] : .zero
     }
 
-    private func closeRect(_ i: Int) -> NSRect {
-        let rect = tabRect(i)
+    private func closeRect(_ index: Int) -> NSRect {
+        let rect = tabRect(index)
         return NSRect(x: rect.minX + 5, y: rect.midY - Self.closeSize / 2,
                       width: Self.closeSize, height: Self.closeSize)
     }
@@ -7211,9 +7211,9 @@ final class TabStripView: NSView {
         }
     }
 
-    private func drawCloseOrDot(_ i: Int, selected: Bool) {
-        let c = closeRect(i)
-        if i == hover {
+    private func drawCloseOrDot(_ index: Int, selected: Bool) {
+        let c = closeRect(index)
+        if index == hover {
             if hoverClose {
                 NSColor.labelColor.withAlphaComponent(0.1).setFill()
                 NSBezierPath(roundedRect: c, xRadius: 4, yRadius: 4).fill()
@@ -7232,7 +7232,7 @@ final class TabStripView: NSView {
                             from: .zero, operation: .sourceOver, fraction: 1,
                             respectFlipped: true, hints: nil)
             }
-        } else if tabs[i].dirty {
+        } else if tabs[index].dirty {
             (selected ? NSColor.labelColor : NSColor.secondaryLabelColor).setFill()
             NSBezierPath(ovalIn: NSRect(x: c.midX - 3.5, y: c.midY - 3.5, width: 7, height: 7)).fill()
         }
@@ -7261,23 +7261,23 @@ final class TabStripView: NSView {
 
     override func mouseDown(with e: NSEvent) {
         let p = local(e)
-        let i = index(at: p)
-        guard i >= 0 else { return }
-        if closeRect(i).contains(p) { onClose?(i) } else { onSelect?(i) }
+        let index = index(at: p)
+        guard index >= 0 else { return }
+        if closeRect(index).contains(p) { onClose?(index) } else { onSelect?(index) }
     }
 
     override func otherMouseDown(with e: NSEvent) {
         // Middle click closes, as in every browser.
-        let i = index(at: local(e))
-        if i >= 0 && e.buttonNumber == 2 { onClose?(i) }
+        let index = index(at: local(e))
+        if index >= 0 && e.buttonNumber == 2 { onClose?(index) }
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
-        let i = index(at: local(event))
-        guard i >= 0 else { return nil }
+        let index = index(at: local(event))
+        guard index >= 0 else { return nil }
         let menu = NSMenu()
-        menu.addItem(TabMenuItem("Close Tab") { [weak self] in self?.onClose?(i) })
-        let path = tabs[i].path
+        menu.addItem(TabMenuItem("Close Tab") { [weak self] in self?.onClose?(index) })
+        let path = tabs[index].path
         if !path.isEmpty {
             menu.addItem(.separator())
             menu.addItem(TabMenuItem("Copy Path") {
@@ -9616,8 +9616,8 @@ final class CodePreview: NSTextView {
     /// it: the built-in rows are the bundled VGA fonts (16pt default) and
     /// Chicago (12pt), anything else a system monospace family (13pt).
     static func font(label: String, size: Int, builtins: [String]) -> NSFont {
-        if let i = builtins.firstIndex(of: label) {
-            if i == 1 { return chicagoFont(size: CGFloat(size)) ?? .systemFont(ofSize: 12) }
+        if let index = builtins.firstIndex(of: label) {
+            if index == 1 { return chicagoFont(size: CGFloat(size)) ?? .systemFont(ofSize: 12) }
             return loadCellFont(size: CGFloat(size > 0 ? size : 16))
         }
         let s = CGFloat(size > 0 ? size : 13)
@@ -10031,12 +10031,12 @@ final class MergeController: NSObject, NSTextViewDelegate {
         }
     }
 
-    private func choose(_ i: Int, _ choice: Int) {
+    private func choose(_ index: Int, _ choice: Int) {
         guard let h = view?.handle, h != 0 else { return }
-        let lines = choice == 4 ? editViews[i].string.components(separatedBy: "\n") : []
+        let lines = choice == 4 ? editViews[index].string.components(separatedBy: "\n") : []
         let json = (try? JSONSerialization.data(withJSONObject: lines))
             .flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
-        withUTF8Arg(json) { p, l in tk_desktop_merge_choose(h, Int64(i), Int64(choice), p, l) }
+        withUTF8Arg(json) { p, l in tk_desktop_merge_choose(h, Int64(index), Int64(choice), p, l) }
         note.stringValue = ""
         lastData = Data()
     }
@@ -10051,8 +10051,8 @@ final class MergeController: NSObject, NSTextViewDelegate {
 
     func textDidChange(_ notification: Notification) {
         guard let tv = notification.object as? NSTextView,
-              let i = editViews.firstIndex(where: { $0 === tv }) else { return }
-        choose(i, 4)
+              let index = editViews.firstIndex(where: { $0 === tv }) else { return }
+        choose(index, 4)
     }
 
     private func finish(_ apply: Bool) {
@@ -13673,8 +13673,8 @@ enum Platinum {
         func row(_ y: CGFloat, _ from: Int, _ to: Int, _ color: NSColor) {
             if to >= from { fill(NSRect(x: x0 + CGFloat(from), y: y, width: CGFloat(to - from + 1), height: 1), color) }
         }
-        func col(_ i: Int, _ y: CGFloat, _ h: CGFloat, _ color: NSColor) {
-            if h > 0 { fill(NSRect(x: x0 + CGFloat(i), y: y, width: 1, height: h), color) }
+        func col(_ index: Int, _ y: CGFloat, _ h: CGFloat, _ color: NSColor) {
+            if h > 0 { fill(NSRect(x: x0 + CGFloat(index), y: y, width: 1, height: h), color) }
         }
         fill(sb, .black)
         let inner = Int(w) - 2   // 14
@@ -13967,9 +13967,9 @@ final class PForm: PNode {
     private var rows: [[String: Any]] {
         (node["k"] as? String) == "row" ? [node] : node["kids"] as? [[String: Any]] ?? []
     }
-    private func label(_ i: Int) -> String {
-        guard i < rows.count else { return "" }
-        let t = rows[i]["text"] as? String ?? ""
+    private func label(_ index: Int) -> String {
+        guard index < rows.count else { return "" }
+        let t = rows[index]["text"] as? String ?? ""
         return t.isEmpty ? "" : t + ":"
     }
     private var labelW: CGFloat { kids.indices.map { Platinum.width(label($0)) }.max() ?? 0 }
@@ -13990,16 +13990,16 @@ final class PForm: PNode {
     }
 
     /// A checkbox labeling itself, with no form label.
-    private func bareCheck(_ i: Int) -> Bool { kids[i] is PCheck && label(i).isEmpty }
+    private func bareCheck(_ index: Int) -> Bool { kids[index] is PCheck && label(index).isEmpty }
 
     /// Above row `i`: the form's gap, except within a run of bare
     /// checkboxes, whose 18-point rows abut (HIG 3-22) — as the grid keeps
     /// such a run together (`_form_gap`).
-    private func gapAbove(_ i: Int) -> CGFloat {
-        i == 0 ? 0 : bareCheck(i - 1) && bareCheck(i) ? 0 : gap
+    private func gapAbove(_ index: Int) -> CGFloat {
+        index == 0 ? 0 : bareCheck(index - 1) && bareCheck(index) ? 0 : gap
     }
 
-    private func rowHeight(_ i: Int, _ f: NSSize) -> CGFloat { bareCheck(i) ? f.height : max(f.height, Self.row) }
+    private func rowHeight(_ index: Int, _ f: NSSize) -> CGFloat { bareCheck(index) ? f.height : max(f.height, Self.row) }
 
     override func fit() -> NSSize {
         let fs = kids.map { $0.fit() }
@@ -14437,12 +14437,12 @@ final class PTabs: PNode {
 
     override func mouseDown(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
-        guard let i = tabRects.firstIndex(where: { $0.contains(p) }), i != selected else { return }
+        guard let index = tabRects.firstIndex(where: { $0.contains(p) }), index != selected else { return }
         var n = node
-        n["n"] = i
+        n["n"] = index
         apply(n)
         place(frame)
-        dialog?.set(key, "\(i)")
+        dialog?.set(key, "\(index)")
     }
 }
 
@@ -16101,13 +16101,13 @@ final class PlatinumTabStrip: NSView {
         if scroll.scroll(e, width: bounds.width) { needsDisplay = true }
     }
 
-    private func tabRect(_ i: Int) -> NSRect {
+    private func tabRect(_ index: Int) -> NSRect {
         layoutTabs()
-        return i < frames.count ? frames[i] : .zero
+        return index < frames.count ? frames[index] : .zero
     }
 
-    private func closeBox(_ i: Int) -> NSRect {
-        let rect = tabRect(i)
+    private func closeBox(_ index: Int) -> NSRect {
+        let rect = tabRect(index)
         // Clear of the tab's slanted side.
         return NSRect(x: rect.minX + 12, y: rect.minY + 7, width: 10, height: 10)
     }
@@ -16124,22 +16124,22 @@ final class PlatinumTabStrip: NSView {
         if focused >= 0 && focused < tabs.count { drawTab(focused, active) }
     }
 
-    private func drawTab(_ i: Int, _ active: Bool) {
-        let sel = i == focused
-        let t = tabRect(i)
+    private func drawTab(_ index: Int, _ active: Bool) {
+        let sel = index == focused
+        let t = tabRect(index)
         let label = Platinum.tab(t, selected: sel, tabH: Self.tabH, back: Self.unselectedBack)
-        let c = closeBox(i)
+        let c = closeBox(index)
         if sel && active {
             Platinum.fill(c, closePressed ? Platinum.shadow : Platinum.face)
             Platinum.outline(c, Platinum.dark)
             Platinum.bevel(c.insetBy(dx: 1, dy: 1), closePressed ? Platinum.dark : Platinum.light,
                            closePressed ? Platinum.mid : Platinum.shadow)
         }
-        if tabs[i].dirty {
+        if tabs[index].dirty {
             Platinum.fill(NSRect(x: c.midX - 2, y: c.midY - 2, width: 4, height: 4), .black)
         }
         let text = NSRect(x: c.maxX + 4, y: label.minY, width: label.maxX - c.maxX - 12, height: label.height)
-        Platinum.text(tabs[i].title, in: text, color: active ? .black : Platinum.disabled)
+        Platinum.text(tabs[index].title, in: text, color: active ? .black : Platinum.disabled)
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -17469,11 +17469,11 @@ final class PlatinumMenuView: NSView {
         return NSSize(width: 22 + tw + (sw > 0 ? 24 + sw : 0) + 16 + shadow, height: h + 4 + shadow)
     }
 
-    func rowRect(_ i: Int) -> NSRect {
+    func rowRect(_ index: Int) -> NSRect {
         var y: CGFloat = 2
-        for above in items[..<i] { y += above.separator ? Self.sepH : Self.itemH }
+        for above in items[..<index] { y += above.separator ? Self.sepH : Self.itemH }
         return NSRect(x: 1, y: y, width: bounds.width - Self.shadow - 2,
-                      height: items[i].separator ? Self.sepH : Self.itemH)
+                      height: items[index].separator ? Self.sepH : Self.itemH)
     }
 
     func item(at p: NSPoint) -> Int? {
@@ -17558,13 +17558,13 @@ enum PlatinumMenuSession {
         var current = start
         var panel: PlatinumMenuPanel? = nil
         var sticky = false
-        func open(_ i: Int) {
+        func open(_ index: Int) {
             panel?.orderOut(nil)
-            let p = PlatinumMenuPanel(items: menus[i])
-            p.show(topLeft: origin(i, p.frame.size))
+            let p = PlatinumMenuPanel(items: menus[index])
+            p.show(topLeft: origin(index, p.frame.size))
             panel = p
-            current = i
-            highlight(i)
+            current = index
+            highlight(index)
         }
         func title(at p: NSPoint) -> Int? { titles.firstIndex { $0.contains(p) } }
         func move(_ d: Int) {
