@@ -7,7 +7,7 @@ struct TurboKodRemoteApp: App {
     @StateObject private var hosts = HostStore()
 
     var body: some Scene {
-        WindowGroup { RootView().environmentObject(hosts) }
+        WindowGroup { RootView(hosts: hosts.hosts).environmentObject(hosts) }
     }
 }
 
@@ -19,7 +19,7 @@ final class TappedProject: ObservableObject {
 
 struct RootView: View {
     @EnvironmentObject private var hosts: HostStore
-    @State private var path = NavigationPath()
+    @State private var path: NavigationPath
     /// A file handed off from a Mac, shown over everything.
     @State private var handoff: HandoffRequest?
     /// A tapped notification's destination, likewise.
@@ -27,9 +27,12 @@ struct RootView: View {
     /// A project tapped on the widget: this window's, not every one's.
     @StateObject private var tapped: TappedProject
 
-    /// `tapped`: one already tapped (tests).
+    /// `hosts`: the saved Macs as the app starts. With only one, start on
+    /// its screen, the list a step back; later changes to them don't
+    /// navigate. `tapped`: one already tapped (tests).
     @MainActor
-    init(tapped: TappedProject? = nil) {
+    init(hosts: [MacHost], tapped: TappedProject? = nil) {
+        _path = State(initialValue: hosts.count == 1 ? NavigationPath(hosts) : NavigationPath())
         _tapped = StateObject(wrappedValue: tapped ?? TappedProject())
     }
 
