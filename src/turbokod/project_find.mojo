@@ -48,8 +48,8 @@ comptime _DEBOUNCE_MS: Int = 300
 # while ESC and keystrokes wait their turn behind paint.
 comptime _MATCH_TEXT_CAP: Int = 1024     # truncate rg's matched-line text
 comptime _ROW_HIGHLIGHT_CAP: Int = 2048  # skip syntax overlay above this
-comptime _CTX_LINE_CAP: Int = 4096       # skip context tokenize above this
-comptime _CTX_FILE_CAP: Int = 4 * 1024 * 1024   # 4 MB total ctx file
+comptime _CONTEXT_LINE_CAP: Int = 4096       # skip context tokenize above this
+comptime _CONTEXT_FILE_CAP: Int = 4 * 1024 * 1024   # 4 MB total ctx file
 # Hard cap on the result list. A query like ``a`` over a large tree can
 # yield hundreds of thousands of hits; carrying them all is pointless
 # (no user pages past a few hundred) and the per-row paint cost adds up.
@@ -405,7 +405,7 @@ struct ProjectFind(Movable):
         # the right surface for those anyway — the user can hit Enter
         # to open the file in a real editor window.
         var info = stat_file(path)
-        if info.ok and Int(info.size) > _CTX_FILE_CAP:
+        if info.ok and Int(info.size) > _CONTEXT_FILE_CAP:
             return
         var text: String
         try:
@@ -423,7 +423,7 @@ struct ProjectFind(Movable):
         """Tokenize the loaded context file once, using the shared
         registry. No-op when the file is empty or already tokenized.
 
-        Skips the tokenizer when any line is over ``_CTX_LINE_CAP``:
+        Skips the tokenizer when any line is over ``_CONTEXT_LINE_CAP``:
         that's the minified-bundle signature (one giant line), and
         running the TextMate grammar over it is what was hanging the
         UI thread on Cmd+F-into-minified-JS. The context panel still
@@ -433,14 +433,14 @@ struct ProjectFind(Movable):
         if len(self._context_highlights) > 0:
             return
         for ref context_line in self._context_lines:
-            if len(context_line.as_bytes()) > _CTX_LINE_CAP:
+            if len(context_line.as_bytes()) > _CONTEXT_LINE_CAP:
                 return
         # Kept in the compact form: a preview of a 4 MB file was 14 MB of
         # 40-byte ``Highlight``s for as long as the dialog showed it.
-        var ctx_cache = HighlightCache()
+        var context_cache = HighlightCache()
         sync_highlights(
             extension_of(self._context_path), self._context_lines, 0,
-            registry, ctx_cache, self._context_highlights,
+            registry, context_cache, self._context_highlights,
         )
 
     def submit(mut self):

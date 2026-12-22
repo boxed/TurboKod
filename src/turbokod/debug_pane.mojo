@@ -722,13 +722,13 @@ struct DebugPane(Copyable, Movable):
     def set_container_keys(mut self, expr: String, var names: List[String]):
         """Take the keys (adapter child names, i.e. key reprs) of ``expr``.
         Dropped unless the cursor is still in a key position on it."""
-        var ctx = self._key_context()
-        if not ctx or ctx.value()[0] != expr:
+        var context = self._key_context()
+        if not context or context.value()[0] != expr:
             return
         self._keys_for = expr
         self._key_names = names^
-        self._completion_anchor = ctx.value()[1]
-        self._refresh_key_items(ctx.value()[2])
+        self._completion_anchor = context.value()[1]
+        self._refresh_key_items(context.value()[2])
 
     def _refresh_key_items(mut self, quote: UInt8):
         """Rebuild the popup from the cached keys for the quote the user
@@ -806,16 +806,16 @@ struct DebugPane(Copyable, Movable):
     def _update_completion_mode(mut self):
         """After an edit: in a key position, filter the cached keys (or ask
         for them); otherwise plain name completion as before."""
-        var ctx = self._key_context()
-        if ctx:
+        var context = self._key_context()
+        if context:
             self.pending_completion = False   # a name answer is moot now
-            self._completion_anchor = ctx.value()[1]
-            if ctx.value()[0] != self._keys_for:
+            self._completion_anchor = context.value()[1]
+            if context.value()[0] != self._keys_for:
                 self._close_completions()
-                self._completion_anchor = ctx.value()[1]
-                self.pending_keys_expr = ctx.value()[0]
+                self._completion_anchor = context.value()[1]
+                self.pending_keys_expr = context.value()[0]
             else:
-                self._refresh_key_items(ctx.value()[2])
+                self._refresh_key_items(context.value()[2])
             return
         self.pending_keys_expr = String("")   # left the key position
         if self._completion_anchor >= 0:
@@ -1527,10 +1527,10 @@ struct DebugPane(Copyable, Movable):
                 return True
             if event.key == KEY_TAB and event.mods == 0:
                 # Tab with no popup up asks for completions explicitly.
-                var ctx = self._key_context()
-                if ctx:
-                    self._completion_anchor = ctx.value()[1]
-                    self.pending_keys_expr = ctx.value()[0]
+                var context = self._key_context()
+                if context:
+                    self._completion_anchor = context.value()[1]
+                    self.pending_keys_expr = context.value()[0]
                 else:
                     self.pending_completion = True
                 return True

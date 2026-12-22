@@ -738,9 +738,9 @@ def test_editor_alt_enter_on_diagnostic_stamps_menu_request() raises:
     var consumed2 = ed2.handle_key(event, view)
     assert_true(consumed2)
     assert_false(Bool(ed2.consume_diagnostic_menu_request()))
-    var ctx_opt = ed2.consume_context_menu_request()
-    assert_true(Bool(ctx_opt))
-    assert_equal(ctx_opt.value().word, String(""))
+    var context_opt = ed2.consume_context_menu_request()
+    assert_true(Bool(context_opt))
+    assert_equal(context_opt.value().word, String(""))
 
 
 def test_editor_alt_enter_on_identifier_stamps_context_menu_request() raises:

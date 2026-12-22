@@ -30,8 +30,8 @@ from turbokod.events import (
 )
 from turbokod.terminal_pane import TerminalPane
 from turbokod.context_menu import (
-    CTX_MENU_ACTION_COPY_LOCATION, CTX_MENU_ACTION_DEFINITION,
-    CTX_MENU_ACTION_REFERENCES,
+    CONTEXT_MENU_ACTION_COPY_LOCATION, CONTEXT_MENU_ACTION_DEFINITION,
+    CONTEXT_MENU_ACTION_REFERENCES,
 )
 from turbokod.anchored_menu import AnchoredMenu, NativeMenuItem
 from turbokod.geometry import Point, Rect
@@ -1204,20 +1204,20 @@ def test_context_menu_separators_divide_groups_and_are_skipped() raises:
     var items = List[NativeMenuItem]()
     items.append(NativeMenuItem.separator())
     items.append(NativeMenuItem(
-        String("Go to Definition"), CTX_MENU_ACTION_DEFINITION, True,
+        String("Go to Definition"), CONTEXT_MENU_ACTION_DEFINITION, True,
     ))
     items.append(NativeMenuItem.separator())
     items.append(NativeMenuItem.separator())
     items.append(NativeMenuItem(
-        String("Find References"), CTX_MENU_ACTION_REFERENCES, True,
+        String("Find References"), CONTEXT_MENU_ACTION_REFERENCES, True,
     ))
     items.append(NativeMenuItem.separator())
     var menu = AnchoredMenu()
     menu.open(Point(0, 0), items^)
     assert_equal(len(menu.items), 3)
-    assert_equal(menu.items[0].code, CTX_MENU_ACTION_DEFINITION)
+    assert_equal(menu.items[0].code, CONTEXT_MENU_ACTION_DEFINITION)
     assert_true(menu.items[1].is_separator())
-    assert_equal(menu.items[2].code, CTX_MENU_ACTION_REFERENCES)
+    assert_equal(menu.items[2].code, CONTEXT_MENU_ACTION_REFERENCES)
     assert_true(menu.native_items()[1].is_separator())
     _ = menu.handle_key(Event.key_event(KEY_DOWN))
     assert_equal(menu.selected, 2)
@@ -1255,10 +1255,10 @@ def test_alt_enter_menu_has_line_and_location_groups() raises:
     desktop.windows.windows[0].editor.move_to(0, 2, False)
     _ = desktop.handle_event(Event.key_event(KEY_ENTER, MOD_ALT), _SCREEN)
     items = desktop.native_popup_items()
-    assert_equal(items[0].code, CTX_MENU_ACTION_DEFINITION)
+    assert_equal(items[0].code, CONTEXT_MENU_ACTION_DEFINITION)
     var has_copy = False
     for ref item in items:
-        if item.code == CTX_MENU_ACTION_COPY_LOCATION:
+        if item.code == CONTEXT_MENU_ACTION_COPY_LOCATION:
             has_copy = True
     assert_true(has_copy)
     _ = desktop.native_popup_choose(0)

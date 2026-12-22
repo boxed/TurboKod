@@ -97,20 +97,20 @@ from .diagnostic_menu import (
     DIAGNOSTIC_MENU_ACTION_COPY, DIAGNOSTIC_MENU_ACTION_FIX_BASE, diagnostic_menu_items,
 )
 from .context_menu import (
-    CTX_MENU_ACTION_CALLEES, CTX_MENU_ACTION_CALLERS,
-    CTX_MENU_ACTION_COPY_LOCATION, CTX_MENU_ACTION_EDIT_BREAKPOINT,
-    CTX_MENU_ACTION_TOGGLE_BLAME, CTX_MENU_ACTION_TOGGLE_BOOKMARK,
-    CTX_MENU_ACTION_TOGGLE_BREAKPOINT,
-    CTX_MENU_ACTION_COLOR_PICKER,
-    CTX_MENU_ACTION_COLOR_PRESENTATION,
-    CTX_MENU_ACTION_DECLARATION, CTX_MENU_ACTION_INLINE_COMPLETION,
-    CTX_MENU_ACTION_LINKED_EDIT, CTX_MENU_ACTION_TOGGLE_FOLD,
-    CTX_MENU_ACTION_DEFINITION,
-    CTX_MENU_ACTION_IMPLEMENTATION, CTX_MENU_ACTION_MONIKER,
-    CTX_MENU_ACTION_REFERENCES,
-    CTX_MENU_ACTION_RENAME, CTX_MENU_ACTION_SUBTYPES,
-    CTX_MENU_ACTION_SUPERTYPES,
-    CTX_MENU_ACTION_TYPE_DEFINITION, CTX_MENU_ACTION_SEND_TO_CLAUDE,
+    CONTEXT_MENU_ACTION_CALLEES, CONTEXT_MENU_ACTION_CALLERS,
+    CONTEXT_MENU_ACTION_COPY_LOCATION, CONTEXT_MENU_ACTION_EDIT_BREAKPOINT,
+    CONTEXT_MENU_ACTION_TOGGLE_BLAME, CONTEXT_MENU_ACTION_TOGGLE_BOOKMARK,
+    CONTEXT_MENU_ACTION_TOGGLE_BREAKPOINT,
+    CONTEXT_MENU_ACTION_COLOR_PICKER,
+    CONTEXT_MENU_ACTION_COLOR_PRESENTATION,
+    CONTEXT_MENU_ACTION_DECLARATION, CONTEXT_MENU_ACTION_INLINE_COMPLETION,
+    CONTEXT_MENU_ACTION_LINKED_EDIT, CONTEXT_MENU_ACTION_TOGGLE_FOLD,
+    CONTEXT_MENU_ACTION_DEFINITION,
+    CONTEXT_MENU_ACTION_IMPLEMENTATION, CONTEXT_MENU_ACTION_MONIKER,
+    CONTEXT_MENU_ACTION_REFERENCES,
+    CONTEXT_MENU_ACTION_RENAME, CONTEXT_MENU_ACTION_SUBTYPES,
+    CONTEXT_MENU_ACTION_SUPERTYPES,
+    CONTEXT_MENU_ACTION_TYPE_DEFINITION, CONTEXT_MENU_ACTION_SEND_TO_CLAUDE,
 )
 from .lsp import LspProcess
 from .lsp_status_menu import (
@@ -1328,7 +1328,7 @@ struct Desktop(Movable):
     # dialog, if open, is a real showMessageRequest, not a color picker).
     var _color_presentation_manager_index: Int
     # The editor window the colorPresentation request was issued on. Latched
-    # separately from ``_ctx_menu_editor_index`` because the context-menu submit
+    # separately from ``_context_menu_editor_index`` because the context-menu submit
     # handler clears that the moment it dispatches, but the colorPresentation
     # round-trip is async — we need the window index to still be valid when the
     # picker resolves later.
@@ -1679,10 +1679,10 @@ struct Desktop(Movable):
     # and the click context it was opened with, mirroring the diagnostic
     # menu's split of widget UI state vs. host routing state.
     var editor_context_menu: AnchoredMenu
-    var _ctx_menu_editor_index: Int
-    var _ctx_menu_row: Int
-    var _ctx_menu_col: Int
-    var _ctx_menu_word: String
+    var _context_menu_editor_index: Int
+    var _context_menu_row: Int
+    var _context_menu_col: Int
+    var _context_menu_word: String
     # Right-click on a tab / window title opens this file-actions popup
     # (Rename / Delete). Reuses the generic AnchoredMenu widget — the
     # action ints are interpreted by ``_on_tab_context_menu_submit`` rather
@@ -2410,10 +2410,10 @@ struct Desktop(Movable):
         self._diagnostic_menu_editor_index = -1
         self._diagnostic_menu_actions = List[CodeAction]()
         self.editor_context_menu = AnchoredMenu()
-        self._ctx_menu_editor_index = -1
-        self._ctx_menu_row = 0
-        self._ctx_menu_col = 0
-        self._ctx_menu_word = String("")
+        self._context_menu_editor_index = -1
+        self._context_menu_row = 0
+        self._context_menu_col = 0
+        self._context_menu_word = String("")
         self.tab_context_menu = AnchoredMenu()
         self._file_op_path = String("")
         self._file_op_is_dir = False
@@ -19649,16 +19649,16 @@ struct Desktop(Movable):
         var req_opt = self.windows.windows[index].editor.consume_gutter_menu()
         guard case .some(req) = req_opt else:
             return
-        self._ctx_menu_editor_index = index
-        self._ctx_menu_row = req.row
-        self._ctx_menu_col = 0
-        self._ctx_menu_word = String("")
+        self._context_menu_editor_index = index
+        self._context_menu_row = req.row
+        self._context_menu_col = 0
+        self._context_menu_word = String("")
         var items = List[NativeMenuItem]()
         items.append(NativeMenuItem(
             String("Hide Blame")
             if self.windows.windows[index].editor.blame_visible
             else String("Show Blame"),
-            CTX_MENU_ACTION_TOGGLE_BLAME, True,
+            CONTEXT_MENU_ACTION_TOGGLE_BLAME, True,
         ))
         items.append(NativeMenuItem.separator())
         self._append_line_actions(index, req.row, items)
@@ -19680,15 +19680,15 @@ struct Desktop(Movable):
         ref editor = self.windows.windows[index].editor
         var has_path = len(editor.file_path.as_bytes()) > 0
         if editor.has_foldable_at(row):
-            items.append(NativeMenuItem(String("Toggle Fold"), CTX_MENU_ACTION_TOGGLE_FOLD, True))
-        items.append(NativeMenuItem(String("Toggle Bookmark"), CTX_MENU_ACTION_TOGGLE_BOOKMARK, True))
+            items.append(NativeMenuItem(String("Toggle Fold"), CONTEXT_MENU_ACTION_TOGGLE_FOLD, True))
+        items.append(NativeMenuItem(String("Toggle Bookmark"), CONTEXT_MENU_ACTION_TOGGLE_BOOKMARK, True))
         if has_path:
-            items.append(NativeMenuItem(String("Toggle Breakpoint"), CTX_MENU_ACTION_TOGGLE_BREAKPOINT, True))
+            items.append(NativeMenuItem(String("Toggle Breakpoint"), CONTEXT_MENU_ACTION_TOGGLE_BREAKPOINT, True))
             if self.dap.has_breakpoint(editor.file_path, row):
-                items.append(NativeMenuItem(String("Edit Breakpoint…"), CTX_MENU_ACTION_EDIT_BREAKPOINT, True))
+                items.append(NativeMenuItem(String("Edit Breakpoint…"), CONTEXT_MENU_ACTION_EDIT_BREAKPOINT, True))
             items.append(NativeMenuItem.separator())
-            items.append(NativeMenuItem(String("Copy Location"), CTX_MENU_ACTION_COPY_LOCATION, True))
-            items.append(NativeMenuItem(String("Send Location to Claude"), CTX_MENU_ACTION_SEND_TO_CLAUDE, True))
+            items.append(NativeMenuItem(String("Copy Location"), CONTEXT_MENU_ACTION_COPY_LOCATION, True))
+            items.append(NativeMenuItem(String("Send Location to Claude"), CONTEXT_MENU_ACTION_SEND_TO_CLAUDE, True))
 
     def _location_label(self, path: String) -> String:
         """``path`` as Copy Location / Send Location show it: relative to
@@ -19747,27 +19747,27 @@ struct Desktop(Movable):
         mut self, act: Int, index: Int, row: Int, anchor: Point,
     ):
         """Run a gutter-menu row on editor ``index`` / buffer ``row``."""
-        if act == CTX_MENU_ACTION_TOGGLE_BLAME:
+        if act == CONTEXT_MENU_ACTION_TOGGLE_BLAME:
             self._toggle_blame(index)
             return
-        if act == CTX_MENU_ACTION_TOGGLE_BOOKMARK:
+        if act == CONTEXT_MENU_ACTION_TOGGLE_BOOKMARK:
             self.windows.windows[index].editor.toggle_bookmark_at(row)
             return
         var path = self.windows.windows[index].editor.file_path
         if len(path.as_bytes()) == 0:
             return
-        if act == CTX_MENU_ACTION_COPY_LOCATION:
+        if act == CONTEXT_MENU_ACTION_COPY_LOCATION:
             var loc = self._location_label(path) + String(":") \
                 + String(row + 1)
             clipboard_copy(loc)
             self._say(String("Copied ") + loc)
-        elif act == CTX_MENU_ACTION_SEND_TO_CLAUDE:
+        elif act == CONTEXT_MENU_ACTION_SEND_TO_CLAUDE:
             var loc = self._claude_location(index, row)
             self._send_to_claude(loc)
             self._say(String("Sent ") + loc + String(" to Claude"))
-        elif act == CTX_MENU_ACTION_TOGGLE_BREAKPOINT:
+        elif act == CONTEXT_MENU_ACTION_TOGGLE_BREAKPOINT:
             self.dap.toggle_breakpoint(path, row)
-        elif act == CTX_MENU_ACTION_EDIT_BREAKPOINT:
+        elif act == CONTEXT_MENU_ACTION_EDIT_BREAKPOINT:
             self.windows.windows[index].editor.pending_breakpoint_dialog = \
                 Optional[GutterMenuRequest](
                     GutterMenuRequest(row, anchor.x, anchor.y),
@@ -19785,10 +19785,10 @@ struct Desktop(Movable):
             .editor.consume_context_menu_request()
         guard case .some(req) = req_opt else:
             return
-        self._ctx_menu_editor_index = index
-        self._ctx_menu_row = req.row
-        self._ctx_menu_col = req.col
-        self._ctx_menu_word = req.word
+        self._context_menu_editor_index = index
+        self._context_menu_row = req.row
+        self._context_menu_col = req.col
+        self._context_menu_word = req.word
         # Build the row set in groups — navigate, find, edit, then the
         # line and location rows — gating the providers on what the
         # server advertises. Definition / References / Rename always show
@@ -19800,36 +19800,36 @@ struct Desktop(Movable):
         var on_word = len(req.word.as_bytes()) > 0
         var items = List[NativeMenuItem]()
         if on_word:
-            items.append(NativeMenuItem(String("Go to Definition"), CTX_MENU_ACTION_DEFINITION, True))
+            items.append(NativeMenuItem(String("Go to Definition"), CONTEXT_MENU_ACTION_DEFINITION, True))
             if self._lsp_supports(lsp_index, String("typeDefinitionProvider")):
-                items.append(NativeMenuItem(String("Go to Type Definition"), CTX_MENU_ACTION_TYPE_DEFINITION, True))
+                items.append(NativeMenuItem(String("Go to Type Definition"), CONTEXT_MENU_ACTION_TYPE_DEFINITION, True))
             if self._lsp_supports(lsp_index, String("implementationProvider")):
-                items.append(NativeMenuItem(String("Go to Implementation"), CTX_MENU_ACTION_IMPLEMENTATION, True))
+                items.append(NativeMenuItem(String("Go to Implementation"), CONTEXT_MENU_ACTION_IMPLEMENTATION, True))
             if self._lsp_supports(lsp_index, String("declarationProvider")):
-                items.append(NativeMenuItem(String("Go to Declaration"), CTX_MENU_ACTION_DECLARATION, True))
+                items.append(NativeMenuItem(String("Go to Declaration"), CONTEXT_MENU_ACTION_DECLARATION, True))
             items.append(NativeMenuItem.separator())
-            items.append(NativeMenuItem(String("Find References"), CTX_MENU_ACTION_REFERENCES, True))
+            items.append(NativeMenuItem(String("Find References"), CONTEXT_MENU_ACTION_REFERENCES, True))
             if self._lsp_supports(lsp_index, String("callHierarchyProvider")):
-                items.append(NativeMenuItem(String("Find Callers"), CTX_MENU_ACTION_CALLERS, True))
-                items.append(NativeMenuItem(String("Find Callees"), CTX_MENU_ACTION_CALLEES, True))
+                items.append(NativeMenuItem(String("Find Callers"), CONTEXT_MENU_ACTION_CALLERS, True))
+                items.append(NativeMenuItem(String("Find Callees"), CONTEXT_MENU_ACTION_CALLEES, True))
             if self._lsp_supports(lsp_index, String("typeHierarchyProvider")):
-                items.append(NativeMenuItem(String("Find Supertypes"), CTX_MENU_ACTION_SUPERTYPES, True))
-                items.append(NativeMenuItem(String("Find Subtypes"), CTX_MENU_ACTION_SUBTYPES, True))
+                items.append(NativeMenuItem(String("Find Supertypes"), CONTEXT_MENU_ACTION_SUPERTYPES, True))
+                items.append(NativeMenuItem(String("Find Subtypes"), CONTEXT_MENU_ACTION_SUBTYPES, True))
             if self._lsp_supports(lsp_index, String("monikerProvider")):
-                items.append(NativeMenuItem(String("Show Moniker"), CTX_MENU_ACTION_MONIKER, True))
+                items.append(NativeMenuItem(String("Show Moniker"), CONTEXT_MENU_ACTION_MONIKER, True))
             items.append(NativeMenuItem.separator())
-            items.append(NativeMenuItem(String("Rename Symbol…"), CTX_MENU_ACTION_RENAME, True))
+            items.append(NativeMenuItem(String("Rename Symbol…"), CONTEXT_MENU_ACTION_RENAME, True))
             if self._lsp_supports(lsp_index, String("linkedEditingRangeProvider")):
-                items.append(NativeMenuItem(String("Linked Edit"), CTX_MENU_ACTION_LINKED_EDIT, True))
+                items.append(NativeMenuItem(String("Linked Edit"), CONTEXT_MENU_ACTION_LINKED_EDIT, True))
         if self._lsp_supports(lsp_index, String("inlineCompletionProvider")):
-            items.append(NativeMenuItem(String("Inline Suggestion"), CTX_MENU_ACTION_INLINE_COMPLETION, True))
+            items.append(NativeMenuItem(String("Inline Suggestion"), CONTEXT_MENU_ACTION_INLINE_COMPLETION, True))
         # Color-format conversion: only when the cursor sits on a
         # documentColor swatch and the server provides colors.
         if self._lsp_supports(lsp_index, String("colorProvider")) and self.windows.windows[index].editor.color_at(
             req.row, req.col,
         ):
-            items.append(NativeMenuItem(String("Change Color Format…"), CTX_MENU_ACTION_COLOR_PRESENTATION, True))
-            items.append(NativeMenuItem(String("Color Picker…"), CTX_MENU_ACTION_COLOR_PICKER, True))
+            items.append(NativeMenuItem(String("Change Color Format…"), CONTEXT_MENU_ACTION_COLOR_PRESENTATION, True))
+            items.append(NativeMenuItem(String("Color Picker…"), CONTEXT_MENU_ACTION_COLOR_PICKER, True))
         items.append(NativeMenuItem.separator())
         self._append_line_actions(index, req.row, items)
         self.editor_context_menu.open(
@@ -19855,41 +19855,41 @@ struct Desktop(Movable):
         the go-to family + Find References reuse the same machinery the
         Cmd+click path drives."""
         var act = self.editor_context_menu.action
-        var index = self._ctx_menu_editor_index
-        var row = self._ctx_menu_row
-        var col = self._ctx_menu_col
-        var word = self._ctx_menu_word
+        var index = self._context_menu_editor_index
+        var row = self._context_menu_row
+        var col = self._context_menu_col
+        var word = self._context_menu_word
         var anchor = Point(
             self.editor_context_menu.anchor_x, self.editor_context_menu.anchor_y,
         )
         self.editor_context_menu.close()
-        self._ctx_menu_editor_index = -1
-        self._ctx_menu_word = String("")
+        self._context_menu_editor_index = -1
+        self._context_menu_word = String("")
         if not self._is_editor_at(index):
             return
-        if act >= CTX_MENU_ACTION_TOGGLE_BLAME \
-                and act <= CTX_MENU_ACTION_SEND_TO_CLAUDE:
+        if act >= CONTEXT_MENU_ACTION_TOGGLE_BLAME \
+                and act <= CONTEXT_MENU_ACTION_SEND_TO_CLAUDE:
             self._on_gutter_menu_action(act, index, row, anchor)
             return
-        if act == CTX_MENU_ACTION_RENAME:
+        if act == CONTEXT_MENU_ACTION_RENAME:
             self._begin_rename_at(index, row, col, word^)
             return
-        if act == CTX_MENU_ACTION_DEFINITION:
+        if act == CONTEXT_MENU_ACTION_DEFINITION:
             # Same payload Cmd+click produces; lsp_tick consumes it.
             self.windows.windows[index].editor.pending_definition = \
                 Optional[DefinitionRequest](DefinitionRequest(row, col, word^))
             return
-        if act == CTX_MENU_ACTION_TYPE_DEFINITION \
-                or act == CTX_MENU_ACTION_IMPLEMENTATION \
-                or act == CTX_MENU_ACTION_DECLARATION:
+        if act == CONTEXT_MENU_ACTION_TYPE_DEFINITION \
+                or act == CONTEXT_MENU_ACTION_IMPLEMENTATION \
+                or act == CONTEXT_MENU_ACTION_DECLARATION:
             var method = String("textDocument/typeDefinition")
-            if act == CTX_MENU_ACTION_IMPLEMENTATION:
+            if act == CONTEXT_MENU_ACTION_IMPLEMENTATION:
                 method = String("textDocument/implementation")
-            elif act == CTX_MENU_ACTION_DECLARATION:
+            elif act == CONTEXT_MENU_ACTION_DECLARATION:
                 method = String("textDocument/declaration")
             self._dispatch_navigation(method, index, row, col, word^)
             return
-        if act == CTX_MENU_ACTION_REFERENCES:
+        if act == CONTEXT_MENU_ACTION_REFERENCES:
             var path = self.windows.windows[index].editor.file_path
             if len(path.as_bytes()) == 0:
                 return
@@ -19902,23 +19902,23 @@ struct Desktop(Movable):
                 path, row, col, word^, text^,
             )
             return
-        if act == CTX_MENU_ACTION_CALLERS or act == CTX_MENU_ACTION_SUPERTYPES \
-                or act == CTX_MENU_ACTION_CALLEES \
-                or act == CTX_MENU_ACTION_SUBTYPES:
+        if act == CONTEXT_MENU_ACTION_CALLERS or act == CONTEXT_MENU_ACTION_SUPERTYPES \
+                or act == CONTEXT_MENU_ACTION_CALLEES \
+                or act == CONTEXT_MENU_ACTION_SUBTYPES:
             var lsp_index = self._ready_lsp_for_window(index)
             if lsp_index < 0:
                 return
             var path = self.windows.windows[index].editor.file_path
             var text = self.windows.windows[index].editor.lsp_text()
-            if act == CTX_MENU_ACTION_CALLERS:
+            if act == CONTEXT_MENU_ACTION_CALLERS:
                 _ = self.lsp_managers[lsp_index].request_call_hierarchy(
                     path, row, col, word^, text^,
                 )
-            elif act == CTX_MENU_ACTION_CALLEES:
+            elif act == CONTEXT_MENU_ACTION_CALLEES:
                 _ = self.lsp_managers[lsp_index].request_call_hierarchy_outgoing(
                     path, row, col, word^, text^,
                 )
-            elif act == CTX_MENU_ACTION_SUPERTYPES:
+            elif act == CONTEXT_MENU_ACTION_SUPERTYPES:
                 _ = self.lsp_managers[lsp_index].request_type_hierarchy(
                     path, row, col, word^, text^,
                 )
@@ -19927,19 +19927,19 @@ struct Desktop(Movable):
                     path, row, col, word^, text^,
                 )
             return
-        if act == CTX_MENU_ACTION_MONIKER \
-                or act == CTX_MENU_ACTION_INLINE_COMPLETION \
-                or act == CTX_MENU_ACTION_LINKED_EDIT:
+        if act == CONTEXT_MENU_ACTION_MONIKER \
+                or act == CONTEXT_MENU_ACTION_INLINE_COMPLETION \
+                or act == CONTEXT_MENU_ACTION_LINKED_EDIT:
             var lsp_index = self._ready_lsp_for_window(index)
             if lsp_index < 0:
                 return
             var path = self.windows.windows[index].editor.file_path
             var text = self.windows.windows[index].editor.lsp_text()
-            if act == CTX_MENU_ACTION_MONIKER:
+            if act == CONTEXT_MENU_ACTION_MONIKER:
                 _ = self.lsp_managers[lsp_index].request_moniker(
                     path, row, col, text^,
                 )
-            elif act == CTX_MENU_ACTION_INLINE_COMPLETION:
+            elif act == CONTEXT_MENU_ACTION_INLINE_COMPLETION:
                 _ = self.lsp_managers[lsp_index].request_inline_completion(
                     path, row, col, text^,
                 )
@@ -19948,7 +19948,7 @@ struct Desktop(Movable):
                     path, row, col, text^,
                 )
             return
-        if act == CTX_MENU_ACTION_COLOR_PRESENTATION:
+        if act == CONTEXT_MENU_ACTION_COLOR_PRESENTATION:
             var lsp_index = self._ready_lsp_for_window(index)
             if lsp_index < 0:
                 return
@@ -19961,7 +19961,7 @@ struct Desktop(Movable):
             var g = Int((rgb >> 8) & 0xFF)
             var b = Int(rgb & 0xFF)
             var text = self.windows.windows[index].editor.lsp_text()
-            # Remember the target editor — ``_ctx_menu_editor_index`` is already
+            # Remember the target editor — ``_context_menu_editor_index`` is already
             # cleared by the time the async response opens the picker.
             self._color_presentation_editor_index = index
             _ = self.lsp_managers[lsp_index].request_color_presentation(
@@ -19969,7 +19969,7 @@ struct Desktop(Movable):
                 text^,
             )
             return
-        if act == CTX_MENU_ACTION_COLOR_PICKER:
+        if act == CONTEXT_MENU_ACTION_COLOR_PICKER:
             # Fully client-side: seed the picker from the swatch color and
             # remember its range so apply can rewrite the literal in place.
             var sw_opt = self.windows.windows[index].editor.color_at(row, col)
@@ -19981,7 +19981,7 @@ struct Desktop(Movable):
             self._color_picker_col_start = sw.col_start
             self._color_picker_col_end = sw.col_end
             return
-        if act == CTX_MENU_ACTION_TOGGLE_FOLD:
+        if act == CONTEXT_MENU_ACTION_TOGGLE_FOLD:
             self.windows.windows[index].editor.toggle_fold_at(row)
             self.windows.windows[index].editor.reveal_cursor(
                 self.windows.windows[index].editor_view(),

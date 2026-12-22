@@ -2673,9 +2673,9 @@ struct LspManager(Copyable, Movable):
             )
         self._send_open_or_change(path, text^)
         var params = self._position_params(path, line, character)
-        var ctx = json_object()
-        ctx.put(String("includeDeclaration"), json_bool(True))
-        params.put(String("context"), ctx)
+        var context = json_object()
+        context.put(String("includeDeclaration"), json_bool(True))
+        params.put(String("context"), context)
         var sent = self._request_replacing(
             self._references.id.copy(), String("textDocument/references"), params)
         if not self._references.start(sent):
@@ -2851,9 +2851,9 @@ struct LspManager(Copyable, Movable):
         # ``CompletionContext.triggerKind`` 1 = Invoked (manual / Ctrl+Space).
         # Most servers ignore the field but pyright/pylsp use it to suppress
         # auto-import suggestions when the user explicitly invoked.
-        var ctx = json_object()
-        ctx.put(String("triggerKind"), json_int(1))
-        params.put(String("context"), ctx)
+        var context = json_object()
+        context.put(String("triggerKind"), json_int(1))
+        params.put(String("context"), context)
         # If a previous completion is still in flight, tell the server
         # to stop computing it via ``$/cancelRequest``. Without this
         # the server keeps a worker pinned on a stale prefix and our
@@ -3055,7 +3055,7 @@ struct LspManager(Copyable, Movable):
             diagnostic.start_row, diagnostic.start_col, diagnostic.end_row, diagnostic.end_col,
         )
         params.put(String("range"), rng)
-        var ctx = json_object()
+        var context = json_object()
         var diagnostic_obj = json_object()
         var d_rng = _lsp_range(
             diagnostic.start_row, diagnostic.start_col, diagnostic.end_row, diagnostic.end_col,
@@ -3073,8 +3073,8 @@ struct LspManager(Copyable, Movable):
             diagnostic_obj.put(String("code"), json_str(diagnostic.code))
         var diagnostics_arr = json_array()
         diagnostics_arr.append(diagnostic_obj)
-        ctx.put(String("diagnostics"), diagnostics_arr)
-        params.put(String("context"), ctx)
+        context.put(String("diagnostics"), diagnostics_arr)
+        params.put(String("context"), context)
         var sent = self._request_replacing(
             self._code_actions.id.copy(),
             String("textDocument/codeAction"), params,
@@ -3433,9 +3433,9 @@ struct LspManager(Copyable, Movable):
         if not self._sync_for_request(path, text^):
             return False
         var params = self._position_params(path, line, character)
-        var ctx = json_object()
-        ctx.put(String("triggerKind"), json_int(1))  # Invoked
-        params.put(String("context"), ctx)
+        var context = json_object()
+        context.put(String("triggerKind"), json_int(1))  # Invoked
+        params.put(String("context"), context)
         var sent = self._request_replacing(
             self._inline_completion.id.copy(),
             String("textDocument/inlineCompletion"), params,
@@ -3496,11 +3496,11 @@ struct LspManager(Copyable, Movable):
         var params = self._doc_params(path)
         var rng = _lsp_range(start_line, 0, end_line, 0)
         params.put(String("range"), rng)
-        var ctx = json_object()
-        ctx.put(String("frameId"), json_int(frame_id))
+        var context = json_object()
+        context.put(String("frameId"), json_int(frame_id))
         var stopped = _lsp_range(stopped_line, 0, stopped_line, 0)
-        ctx.put(String("stoppedLocation"), stopped)
-        params.put(String("context"), ctx)
+        context.put(String("stoppedLocation"), stopped)
+        params.put(String("context"), context)
         if not self._inlineval.start(
             self._request_replacing(
                 self._inlineval.id.copy(), String("textDocument/inlineValue"), params),

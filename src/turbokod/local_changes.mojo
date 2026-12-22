@@ -342,7 +342,7 @@ comptime _HL_WINDOW_CONTEXT: Int = 60
 comptime _LINE_BLANK:     Int = 0
 comptime _LINE_FILEHDR:   Int = 1
 comptime _LINE_INFO:      Int = 2
-comptime _LINE_CTX:       Int = 3
+comptime _LINE_CONTEXT:       Int = 3
 comptime _LINE_ADD:       Int = 4
 comptime _LINE_REM:       Int = 5
 comptime _LINE_NONEWLINE: Int = 6
@@ -1414,7 +1414,7 @@ def _populate_diff_panel(
     var seen_hunk = False
     # Context rows map to the before side only when there's no after
     # text to color them from — see the docstring.
-    var ctx_uses_before = (
+    var context_uses_before = (
         len(after_text.as_bytes()) == 0 and not sides_from_diff
     )
     var skip_next = False
@@ -1521,7 +1521,7 @@ def _populate_diff_panel(
         if c0 == 0x20:
             var jump = new_line if new_line > 0 else 0
             var text = _strip_first_byte_to_string(ln)
-            _emit_row(panel, text, _LINE_CTX, src_line_index, file_path, jump)
+            _emit_row(panel, text, _LINE_CONTEXT, src_line_index, file_path, jump)
             if sides_from_diff:
                 syn_after.append(text)
                 syn_before.append(text)
@@ -1532,7 +1532,7 @@ def _populate_diff_panel(
                     new_line - 1 if new_line > 0 else -1,
                 )
                 display_to_before_row.append(
-                    old_line - 1 if old_line > 0 and ctx_uses_before else -1,
+                    old_line - 1 if old_line > 0 and context_uses_before else -1,
                 )
             if new_line > 0:
                 new_line += 1
@@ -2759,7 +2759,7 @@ struct LocalChanges(Movable):
         var selection_inactive = Attr(BLACK, LIGHT_GRAY)
         var section_attr = Attr(WHITE, DARK_GRAY)
         var splitter_attr = Attr(EDITOR_FG, EDITOR_BG)
-        var ctx_attr    = Attr(EDITOR_FG, EDITOR_BG)
+        var context_attr    = Attr(EDITOR_FG, EDITOR_BG)
         var header_attr = Attr(BORDER_FOCUS, EDITOR_BG)
         # The modal always covers the full screen — it intercepts every
         # input event, so a windowed mode wouldn't gain any interactive
@@ -2843,7 +2843,7 @@ struct LocalChanges(Movable):
         self._paint_right_side(
             canvas, bounds,
             section_attr, splitter_attr,
-            ctx_attr, header_attr,
+            context_attr, header_attr,
         )
         for pane in range(len(self._bars)):
             var body = self._pane_body(pane, bounds)
@@ -3727,7 +3727,7 @@ struct LocalChanges(Movable):
     def _paint_right_side(
         mut self, mut canvas: Canvas, container_bounds: Rect,
         section_attr: Attr, splitter_attr: Attr,
-        ctx_attr: Attr, header_attr: Attr,
+        context_attr: Attr, header_attr: Attr,
     ):
         var top = self._list_top(container_bounds)
         var bottom = self._list_bottom(container_bounds)
@@ -3751,7 +3751,7 @@ struct LocalChanges(Movable):
                 String("Unstaged"), _PANE_RIGHT_UNSTAGED,
                 self.unstaged,
                 section_attr,
-                ctx_attr, header_attr,
+                context_attr, header_attr,
             )
             self._unstaged_split.paint(canvas, splitter_attr)
             self._paint_panel_with_header(
@@ -3760,7 +3760,7 @@ struct LocalChanges(Movable):
                 String("Staged"), _PANE_RIGHT_STAGED,
                 self.staged,
                 section_attr,
-                ctx_attr, header_attr,
+                context_attr, header_attr,
             )
             return
         # Branch / commit info — single panel filling the right side.
@@ -3775,7 +3775,7 @@ struct LocalChanges(Movable):
             info_title, _PANE_RIGHT_INFO,
             self.info,
             section_attr,
-            ctx_attr, header_attr,
+            context_attr, header_attr,
         )
 
     def _paint_panel_with_header(
@@ -3784,7 +3784,7 @@ struct LocalChanges(Movable):
         title: String, pane: Int,
         panel: RightPanel,
         section_attr: Attr,
-        ctx_attr: Attr, header_attr: Attr,
+        context_attr: Attr, header_attr: Attr,
     ):
         # Bind every write to ``area`` via a Painter — a long diff line
         # or an over-wide title can't bleed into the neighbor panel,
@@ -3809,14 +3809,14 @@ struct LocalChanges(Movable):
         )
         self._paint_panel_body(
             canvas, body_rect, pane, panel,
-            ctx_attr, header_attr,
+            context_attr, header_attr,
         )
 
     def _paint_panel_body(
         self, mut canvas: Canvas,
         area: Rect,
         pane: Int, panel: RightPanel,
-        ctx_attr: Attr, header_attr: Attr,
+        context_attr: Attr, header_attr: Attr,
     ):
         if area.is_empty() or len(panel.lines) == 0:
             return
@@ -3871,9 +3871,9 @@ struct LocalChanges(Movable):
             var gutter_attr: Attr
             var has_gutter: Bool
             if k == _LINE_BLANK:
-                line_attr = ctx_attr
+                line_attr = context_attr
                 gutter_glyph = String(" ")
-                gutter_attr = ctx_attr
+                gutter_attr = context_attr
                 has_gutter = False
             elif k == _LINE_FILEHDR:
                 line_attr = header_attr
@@ -3881,9 +3881,9 @@ struct LocalChanges(Movable):
                 gutter_attr = header_attr
                 has_gutter = False
             elif k == _LINE_INFO:
-                line_attr = ctx_attr
+                line_attr = context_attr
                 gutter_glyph = String(" ")
-                gutter_attr = ctx_attr
+                gutter_attr = context_attr
                 has_gutter = False
             elif k == _LINE_ADD:
                 line_attr = body_bg
@@ -3901,11 +3901,11 @@ struct LocalChanges(Movable):
                 gutter_attr = reindent_gutter_attr
                 has_gutter = True
             elif k == _LINE_NONEWLINE:
-                line_attr = ctx_attr
+                line_attr = context_attr
                 gutter_glyph = String(" ")
-                gutter_attr = ctx_attr
+                gutter_attr = context_attr
                 has_gutter = False
-            else:    # _LINE_CTX
+            else:    # _LINE_CONTEXT
                 line_attr = body_bg
                 gutter_glyph = String(" ")
                 gutter_attr = body_bg

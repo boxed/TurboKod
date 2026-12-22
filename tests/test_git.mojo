@@ -41,7 +41,7 @@ from turbokod.git_changes import (
 )
 from turbokod.local_changes import (
     LocalChanges, RightPanel, build_minimal_patch, _emit_info,
-    _populate_diff_panel, _LINE_CTX, _BURST_GAP_MS, _SETTLE_MS,
+    _populate_diff_panel, _LINE_CONTEXT, _BURST_GAP_MS, _SETTLE_MS,
     _GITOP_BRANCH_DELETE, _GITOP_CHECKOUT,
     _GITOP_MERGE, _GITOP_NONE, _GITOP_PULL, _GITOP_PUSH, _GITOP_REBASE,
     _OVERLAY_DELETE_BRANCH_CONFIRM, _OVERLAY_DELETE_REMOTE_TYPED,
@@ -4276,7 +4276,7 @@ def test_diff_panel_keeps_removed_sql_comment_rows() raises:
     )
     assert_true(_panel_row_with(panel, String("-- note"), _LINE_REM) >= 0)
     assert_true(_panel_row_with(panel, String("++new"), _LINE_ADD) >= 0)
-    assert_true(_panel_row_with(panel, String("select 1;"), _LINE_CTX) >= 0)
+    assert_true(_panel_row_with(panel, String("select 1;"), _LINE_CONTEXT) >= 0)
     reg.release()
 
 
@@ -4294,7 +4294,7 @@ def test_diff_panel_context_rows_take_after_side_colors() raises:
     _populate_diff_panel(
         panel, diff, String("x.py"), before, after, 40, reg,
     )
-    var row = _panel_row_with(panel, String("a = 1"), _LINE_CTX)
+    var row = _panel_row_with(panel, String("a = 1"), _LINE_CONTEXT)
     assert_true(row >= 0)
     var n = 0
     for h in panel.highlights:
@@ -4355,22 +4355,22 @@ def test_commit_info_diff_is_syntax_highlighted() raises:
         String(""),
         registry,
     )
-    var ctx_row = _panel_row_with(local_changes.info, String("import os"), _LINE_CTX)
+    var context_row = _panel_row_with(local_changes.info, String("import os"), _LINE_CONTEXT)
     var rem_row = _panel_row_with(local_changes.info, String("x = 1"), _LINE_REM)
     var add_row = _panel_row_with(local_changes.info, String("def f(): pass"), _LINE_ADD)
-    assert_true(ctx_row >= 0 and rem_row >= 0 and add_row >= 0)
-    var ctx_hls = 0
+    assert_true(context_row >= 0 and rem_row >= 0 and add_row >= 0)
+    var context_hls = 0
     var rem_hls = 0
     var add_hls = 0
     for h in local_changes.info.highlights:
         assert_true(h.col_end <= len(local_changes.info.lines[h.row].as_bytes()))
-        if h.row == ctx_row:
-            ctx_hls += 1
+        if h.row == context_row:
+            context_hls += 1
         if h.row == rem_row:
             rem_hls += 1
         if h.row == add_row:
             add_hls += 1
-    assert_true(ctx_hls > 0)
+    assert_true(context_hls > 0)
     assert_true(rem_hls > 0)
     assert_true(add_hls > 0)
     registry.release()

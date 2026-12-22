@@ -11,7 +11,7 @@ from turbokod.git_changes import (
 from turbokod.diff import realign_whitespace_changes
 from turbokod.highlight import GrammarRegistry
 from turbokod.local_changes import (
-    RightPanel, _LINE_ADD, _LINE_CTX, _LINE_REINDENT, _populate_diff_panel,
+    RightPanel, _LINE_ADD, _LINE_CONTEXT, _LINE_REINDENT, _populate_diff_panel,
     build_minimal_patch,
 )
 from turbokod.lsp import capture_command
@@ -319,8 +319,8 @@ def test_a_reindented_line_is_one_row() raises:
         "        c = 3|        d = 4||        e = 5|",
     )
     var want: List[Int] = [
-        _LINE_CTX, _LINE_ADD, _LINE_REINDENT, _LINE_REINDENT, _LINE_CTX,
-        _LINE_REINDENT, _LINE_REINDENT, _LINE_CTX, _LINE_REINDENT,
+        _LINE_CONTEXT, _LINE_ADD, _LINE_REINDENT, _LINE_REINDENT, _LINE_CONTEXT,
+        _LINE_REINDENT, _LINE_REINDENT, _LINE_CONTEXT, _LINE_REINDENT,
     ]
     assert_equal(len(kinds), len(want))
     for expected_index in range(len(want)):
