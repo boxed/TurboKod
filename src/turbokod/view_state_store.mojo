@@ -90,7 +90,7 @@ def encode_view_states(
     """Serialize ``views`` to the on-disk JSON form. Pure function —
     used both for the actual write and for change detection."""
     var root = json_object()
-    var arr = json_array()
+    var array = json_array()
     for ref view in views:
         var v = json_object()
         var rel = project_relative(project_root, view.path)
@@ -103,8 +103,8 @@ def encode_view_states(
             String("scroll"),
             json_int_pair(view.scroll_x, view.scroll_y),
         )
-        arr.append(v)
-    root.put(String("views"), arr)
+        array.append(v)
+    root.put(String("views"), array)
     return encode_json(root) + String("\n")
 
 

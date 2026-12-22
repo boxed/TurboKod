@@ -289,10 +289,10 @@ def write_all_targets(
         active_name = targets.targets[targets.active].name
     var root = json_object()
     root.put(String("active"), json_str(active_name))
-    var arr = json_array()
+    var array = json_array()
     for ref target in targets.targets:
-        arr.append(_encode_target(target))
-    root.put(String("targets"), arr)
+        array.append(_encode_target(target))
+    root.put(String("targets"), array)
     return write_project_config_json(project_root, TARGETS_FILE, root)
 
 

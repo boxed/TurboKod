@@ -1242,15 +1242,15 @@ def tk_desktop_attention_flashes(
     var flashes = desktop.attention_flashes(Rect(0, 0, cols, rows), panels != 0)
     if len(flashes) == 0:
         return 0
-    var a = json_array()
+    var array = json_array()
     for ref f in flashes:
         var object = json_object()
         object.put(String("kind"), json_int(f.kind))
         object.put(String("index"), json_int(f.index))
         _put_rect(object, f.rect)
         object.put(String("age"), json_int(f.age_ms))
-        a.append(object)
-    return _write_out(encode_json(a), out_ptr, cap)
+        array.append(object)
+    return _write_out(encode_json(array), out_ptr, cap)
 
 
 @export
@@ -1781,10 +1781,10 @@ def _write_out(text: String, out_ptr: Int, cap: Int) -> Int:
 
 def _json_span(a: Int, b: Int) -> JsonValue:
     """``[a, b]``: a span of cells as the host reads it."""
-    var r = json_array()
-    r.append(json_int(a))
-    r.append(json_int(b))
-    return r^
+    var array = json_array()
+    array.append(json_int(a))
+    array.append(json_int(b))
+    return array^
 
 
 @export
@@ -1994,11 +1994,11 @@ def tk_desktop_status_layout(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     ref sb = desktop.status_bar
     var targets = json_array()
     for ref t in sb._tab_hits:
-        var r = json_array()
-        r.append(json_int(t.start_x))
-        r.append(json_int(t.end_x))
-        r.append(json_bool(t.index == sb.active_tab))
-        targets.append(r)
+        var array = json_array()
+        array.append(json_int(t.start_x))
+        array.append(json_int(t.end_x))
+        array.append(json_bool(t.index == sb.active_tab))
+        targets.append(array)
     var git = _json_span(sb._git_start_x, sb._git_end_x)
     var msg = _json_span(sb._message_start_x, sb._message_end_x)
     var object = json_object()
@@ -2128,13 +2128,13 @@ def tk_desktop_history(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     object.put(String("selected"), json_int(hs.list.selected))
     var es = json_array()
     for ref e in hs.entries:
-        var r = json_array()
-        r.append(json_str(e.short_sha))
-        r.append(json_str(e.author))
-        r.append(json_str(e.date))
-        r.append(json_str(e.subject))
-        r.append(json_bool(e.is_pushed))
-        es.append(r)
+        var array = json_array()
+        array.append(json_str(e.short_sha))
+        array.append(json_str(e.author))
+        array.append(json_str(e.date))
+        array.append(json_str(e.subject))
+        array.append(json_bool(e.is_pushed))
+        es.append(array)
     object.put(String("entries"), es)
     return _write_out(encode_json(object), out_ptr, cap)
 
@@ -2299,7 +2299,7 @@ def tk_desktop_host_items(
     if h == 0 or surface < 0 or surface >= HOST_SURFACES:
         return 0
     ref desktop = _desk(h)[]
-    var arr = json_array()
+    var array = json_array()
     for ref it in desktop.host_items[surface]:
         var object = json_object()
         object.put(String("kind"), json_str(it.kind.name()))
@@ -2316,10 +2316,10 @@ def tk_desktop_host_items(
         object.put(String("fg"), json_int(_attr_rgb(desktop, it.attr, True)))
         object.put(String("bg"), json_int(_attr_rgb(desktop, it.attr, False)))
         object.put(String("tag"), json_int(it.tag))
-        arr.append(object)
-    if arr.array_len() == 0:
+        array.append(object)
+    if array.array_len() == 0:
         return 0
-    return _write_out(encode_json(arr), out_ptr, cap)
+    return _write_out(encode_json(array), out_ptr, cap)
 
 
 def _put_rect(mut object: JsonValue, r: Rect):
@@ -2484,13 +2484,13 @@ def _pane_slot_json(ref desktop: Desktop, s: PanelSlot) -> JsonValue:
 def _write_panes(
     ref d: Desktop, slots: List[PanelSlot], out_ptr: Int, cap: Int,
 ) -> Int:
-    var a = json_array()
+    var array = json_array()
     for ref s in slots:
         if not s.rect.is_empty():
-            a.append(_pane_slot_json(d, s))
-    if a.array_len() == 0:
+            array.append(_pane_slot_json(d, s))
+    if array.array_len() == 0:
         return 0
-    return _write_out(encode_json(a), out_ptr, cap)
+    return _write_out(encode_json(array), out_ptr, cap)
 
 
 @export
@@ -2890,13 +2890,13 @@ def _git_state_json(mut desktop: Desktop) -> String:
     var hints = json_array()
     var hl = g.hints()
     for ref highlight in hl:
-        var r = json_array()
-        r.append(json_str(highlight.keys))
-        r.append(json_str(highlight.label))
-        r.append(json_int(Int(highlight.key)))
-        r.append(json_int(Int(highlight.mods)))
-        r.append(json_bool(highlight.button))
-        hints.append(r)
+        var array = json_array()
+        array.append(json_str(highlight.keys))
+        array.append(json_str(highlight.label))
+        array.append(json_int(Int(highlight.key)))
+        array.append(json_int(Int(highlight.mods)))
+        array.append(json_bool(highlight.button))
+        hints.append(array)
     object.put(String("hints"), hints)
     object.put(String("status"), json_str(g.status_message))
     var ov = json_object()
@@ -2921,10 +2921,10 @@ def _panel_json(ref desktop: Desktop, ref p: RightPanel, pane: Int) -> JsonValue
     object.put(String("cursor"), json_int(p.cursor))
     var rows = json_array()
     for line_index in range(len(p.lines)):
-        var r = json_array()
-        r.append(json_int(p.kind[line_index]))
-        r.append(json_str(p.lines[line_index]))
-        rows.append(r)
+        var array = json_array()
+        array.append(json_int(p.kind[line_index]))
+        array.append(json_str(p.lines[line_index]))
+        rows.append(array)
     object.put(String("rows"), rows)
     var spans = json_array()
     for ref h in p.highlights:

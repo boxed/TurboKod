@@ -2776,11 +2776,11 @@ def _debugpy_condition_property_args() -> JsonValue:
 
 def _exception_breakpoints_args(filters: List[String]) -> JsonValue:
     """``setExceptionBreakpoints`` arguments for ``filters``."""
-    var arr = json_array()
+    var array = json_array()
     for ref filter in filters:
-        arr.append(json_str(filter))
+        array.append(json_str(filter))
     var args = json_object()
-    args.put(String("filters"), arr)
+    args.put(String("filters"), array)
     return args^
 
 

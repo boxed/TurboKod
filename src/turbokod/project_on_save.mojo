@@ -81,10 +81,10 @@ def write_project_on_save(
     linger. Rows with an empty ``program`` are dropped (the section can
     hold half-filled state mid-edit). Returns False when there's no
     project root or the write fails."""
-    var arr = json_array()
+    var array = json_array()
     for ref act in actions:
         if len(act.program.as_bytes()) > 0:
-            arr.append(act.to_json())
+            array.append(act.to_json())
     var root = json_object()
-    root.put(String("actions"), arr)
+    root.put(String("actions"), array)
     return write_project_config_json(project_root, _ON_SAVE_FILE, root)

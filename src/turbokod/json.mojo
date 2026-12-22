@@ -241,19 +241,19 @@ def json_object() -> JsonValue:
 
 
 def json_int_pair(a: Int, b: Int) -> JsonValue:
-    var arr = json_array()
-    arr.append(json_int(a))
-    arr.append(json_int(b))
-    return arr^
+    var array = json_array()
+    array.append(json_int(a))
+    array.append(json_int(b))
+    return array^
 
 
 def json_int_quad(a: Int, b: Int, c: Int, d: Int) -> JsonValue:
-    var arr = json_array()
-    arr.append(json_int(a))
-    arr.append(json_int(b))
-    arr.append(json_int(c))
-    arr.append(json_int(d))
-    return arr^
+    var array = json_array()
+    array.append(json_int(a))
+    array.append(json_int(b))
+    array.append(json_int(c))
+    array.append(json_int(d))
+    return array^
 
 
 def read_int_pair(
@@ -334,10 +334,10 @@ def json_get_string_array(obj: JsonValue, key: String) -> List[String]:
 def json_string_array(items: Span[String, _]) -> JsonValue:
     """``items`` as a JSON array of strings — the inverse of
     ``json_get_string_array``."""
-    var arr = json_array()
+    var array = json_array()
     for ref item in items:
-        arr.append_owned(json_str(item))
-    return arr^
+        array.append_owned(json_str(item))
+    return array^
 
 
 # --- encoder ---------------------------------------------------------------
@@ -631,15 +631,15 @@ def _parse_object(text: String, mut pos: Int) raises -> JsonValue:
 def _parse_array(text: String, mut pos: Int) raises -> JsonValue:
     var bytes = text.as_bytes()
     var p = pos + 1
-    var arr = json_array()
+    var array = json_array()
     p = _skip_ws(text, p)
     if p < len(bytes) and bytes[p] == 0x5D:
         pos = p + 1
-        return arr^
+        return array^
     while True:
         p = _skip_ws(text, p)
         var v = _parse_value(text, p)
-        arr.append_owned(v^)
+        array.append_owned(v^)
         p = _skip_ws(text, p)
         if p >= len(bytes):
             raise _json_error("unterminated array", text, p)
@@ -648,7 +648,7 @@ def _parse_array(text: String, mut pos: Int) raises -> JsonValue:
             continue
         if bytes[p] == 0x5D:
             pos = p + 1
-            return arr^
+            return array^
         raise _json_error("expected ',' or ']' in array", text, p)
 
 

@@ -128,10 +128,10 @@ def encode_drafts(drafts: List[StoredDraft]) -> String:
     Desktop caches the previous encoding and only writes when the new
     one differs)."""
     var root = json_object()
-    var arr = json_array()
+    var array = json_array()
     for ref draft in drafts:
-        arr.append(_encode_draft(draft))
-    root.put(String("drafts"), arr)
+        array.append(_encode_draft(draft))
+    root.put(String("drafts"), array)
     return encode_json(root) + String("\n")
 
 

@@ -212,10 +212,10 @@ def encode_session(session: Session) -> String:
     for ref shown_window in session.z_order:
         z.append(json_int(shown_window))
     root.put(String("z_order"), z)
-    var arr = json_array()
+    var array = json_array()
     for ref window in session.windows:
-        arr.append(_encode_session_window(window))
-    root.put(String("windows"), arr)
+        array.append(_encode_session_window(window))
+    root.put(String("windows"), array)
     return encode_json(root) + String("\n")
 
 

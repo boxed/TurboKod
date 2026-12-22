@@ -105,7 +105,7 @@ def encode_breakpoints(
     """Serialize ``breakpoints`` to the on-disk JSON form. Pure function
     — used both for the actual write and for change detection."""
     var root = json_object()
-    var arr = json_array()
+    var array = json_array()
     for ref breakpoint in breakpoints:
         var bp = json_object()
         var rel = project_relative(project_root, breakpoint.path)
@@ -121,8 +121,8 @@ def encode_breakpoints(
             bp.put(
                 String("wait_for"), json_str(breakpoint.wait_for),
             )
-        arr.append(bp)
-    root.put(String("breakpoints"), arr)
+        array.append(bp)
+    root.put(String("breakpoints"), array)
     return encode_json(root) + String("\n")
 
 

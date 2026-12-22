@@ -269,9 +269,9 @@ def load_json_array(path: String, key: String) -> JsonValue:
         for ref member in root.obj_v:
             if member.key == key:
                 if member.value.is_array():
-                    var arr = json_array()
-                    swap(arr, member.value)
-                    return arr^
+                    var array = json_array()
+                    swap(array, member.value)
+                    return array^
                 break
     return json_array()
 

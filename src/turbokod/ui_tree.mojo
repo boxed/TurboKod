@@ -599,17 +599,17 @@ def ui_to_json(node: UINode) -> JsonValue:
     if len(node.placeholder.as_bytes()) > 0:
         object.put(String("ph"), json_str(node.placeholder))
     if len(node.options) > 0:
-        var a = json_array()
+        var array = json_array()
         for ref option in node.options:
-            a.append(json_str(option))
-        object.put(String("opts"), a)
+            array.append(json_str(option))
+        object.put(String("opts"), array)
     if len(node.rows) > 0:
         var rs = json_array()
         for ref row in node.rows:
-            var r = json_array()
+            var array = json_array()
             for ref cell_text in row:
-                r.append(json_str(cell_text))
-            rs.append(r)
+                array.append(json_str(cell_text))
+            rs.append(array)
         object.put(String("rows"), rs)
     if node.number != 0:
         object.put(String("n"), json_int(node.number))
