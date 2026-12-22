@@ -7307,13 +7307,13 @@ struct Desktop(Movable):
         """``_lsp_for_path``, but ``-1`` unless that server is ready and —
         when ``capability`` names a ``ServerCapabilities`` key — supports
         it. The gate every request site wants before it sends."""
-        var li = self._lsp_for_path(path)
-        if li < 0 or not self.lsp_managers[li].is_ready():
+        var lsp_index = self._lsp_for_path(path)
+        if lsp_index < 0 or not self.lsp_managers[lsp_index].is_ready():
             return -1
         if len(capability.as_bytes()) > 0 \
-                and not self.lsp_managers[li].server_supports(capability):
+                and not self.lsp_managers[lsp_index].server_supports(capability):
             return -1
-        return li
+        return lsp_index
 
     def _lsp_notify_closed_if_last(mut self, path: String):
         """Send ``textDocument/didClose`` for ``path`` to its language
@@ -7326,9 +7326,9 @@ struct Desktop(Movable):
             return
         if self._find_editor_window_exact(path) >= 0:
             return
-        var li = self._lsp_for_path(path)
-        if li >= 0:
-            self.lsp_managers[li].notify_closed(path)
+        var lsp_index = self._lsp_for_path(path)
+        if lsp_index >= 0:
+            self.lsp_managers[lsp_index].notify_closed(path)
 
     def _default_window_rect(self, workspace: Rect) -> Rect:
         var w80 = (workspace.width() * 80) // 100
@@ -12663,9 +12663,9 @@ struct Desktop(Movable):
             if self.windows.windows[index].editor.consume_completion_cancel():
                 var path = self.windows.windows[index].editor.file_path
                 if len(path.as_bytes()) > 0:
-                    var li = self._lsp_for_path(path)
-                    if li >= 0:
-                        self.lsp_managers[li].cancel_completion()
+                    var lsp_index = self._lsp_for_path(path)
+                    if lsp_index >= 0:
+                        self.lsp_managers[lsp_index].cancel_completion()
             var comp_opt = self.windows.windows[index].editor \
                 .consume_completion_request(monotonic_ms())
             if comp_opt:
@@ -13025,29 +13025,29 @@ struct Desktop(Movable):
             var path = self.windows.windows[w].editor.file_path
             if len(path.as_bytes()) == 0:
                 continue
-            var li = self._lsp_for_path(path)
-            if li < 0:
+            var lsp_index = self._lsp_for_path(path)
+            if lsp_index < 0:
                 continue
             var did_change = False
-            if self.lsp_managers[li].is_ready() \
+            if self.lsp_managers[lsp_index].is_ready() \
                     and self.windows.windows[w] \
                         .editor.consume_lsp_dirty(monotonic_ms()):
                 var text = self.windows.windows[w].editor.lsp_text()
-                self.lsp_managers[li].notify_changed(path, text^)
+                self.lsp_managers[lsp_index].notify_changed(path, text^)
                 did_change = True
             # Pull-diagnostics model (LSP 3.17): a server that advertises
             # diagnosticProvider never pushes publishDiagnostics, so we
             # request a report — once on first sight of the buffer, then
             # after every settled edit (the didChange just above).
-            if self.lsp_managers[li].is_ready() \
-                    and self.lsp_managers[li].supports_pull_diagnostics() \
+            if self.lsp_managers[lsp_index].is_ready() \
+                    and self.lsp_managers[lsp_index].supports_pull_diagnostics() \
                     and (did_change
-                         or not self.lsp_managers[li].has_pulled(path)):
-                _ = self.lsp_managers[li].request_pull_diagnostics(path)
-            if not self.lsp_managers[li].has_unconsumed_diagnostics_for(path):
+                         or not self.lsp_managers[lsp_index].has_pulled(path)):
+                _ = self.lsp_managers[lsp_index].request_pull_diagnostics(path)
+            if not self.lsp_managers[lsp_index].has_unconsumed_diagnostics_for(path):
                 continue
             self.windows.windows[w].editor.set_diagnostics(
-                self.lsp_managers[li].take_diagnostics_for(path),
+                self.lsp_managers[lsp_index].take_diagnostics_for(path),
             )
         # Drive the background LSP-install runner from the same per-frame
         # tick. When the install completes we either flash a status-bar
@@ -13180,8 +13180,8 @@ struct Desktop(Movable):
         var path = self._editor_path_at(window_index)
         if len(path.as_bytes()) == 0:
             return
-        var li = self._ready_lsp_for_path(path)
-        if li < 0:
+        var lsp_index = self._ready_lsp_for_path(path)
+        if lsp_index < 0:
             return
         # A server-driven ``workspace/*/refresh`` invalidates the answers we
         # already have, so drop the debounce key and re-request even though
@@ -13189,29 +13189,29 @@ struct Desktop(Movable):
         # there until the line count happens to change — which for a
         # rust-analyzer build finishing, or a dependency resolving, can be
         # never.
-        if self.lsp_managers[li].take_document_refresh():
+        if self.lsp_managers[lsp_index].take_document_refresh():
             self._document_features_key = 0
         var lc = self.windows.windows[window_index].editor.buffer.line_count()
         var key = fnv_int(fnv_str(fnv_start(), path), lc)
         if key == self._document_features_key:
             return
         self._document_features_key = key
-        if self.config.lsp_inlay_hints and self.lsp_managers[li] \
+        if self.config.lsp_inlay_hints and self.lsp_managers[lsp_index] \
                 .server_supports(String("inlayHintProvider")):
             var t1 = self.windows.windows[window_index].editor.lsp_text()
-            _ = self.lsp_managers[li].request_inlay_hints(path, 0, lc, t1^)
-        if self.config.lsp_code_lens and self.lsp_managers[li] \
+            _ = self.lsp_managers[lsp_index].request_inlay_hints(path, 0, lc, t1^)
+        if self.config.lsp_code_lens and self.lsp_managers[lsp_index] \
                 .server_supports(String("codeLensProvider")):
             var t2 = self.windows.windows[window_index].editor.lsp_text()
-            _ = self.lsp_managers[li].request_code_lens(path, t2^)
-        if self.config.lsp_document_colors and self.lsp_managers[li] \
+            _ = self.lsp_managers[lsp_index].request_code_lens(path, t2^)
+        if self.config.lsp_document_colors and self.lsp_managers[lsp_index] \
                 .server_supports(String("colorProvider")):
             var t4 = self.windows.windows[window_index].editor.lsp_text()
-            _ = self.lsp_managers[li].request_document_colors(path, t4^)
-        if self.config.lsp_document_links and self.lsp_managers[li] \
+            _ = self.lsp_managers[lsp_index].request_document_colors(path, t4^)
+        if self.config.lsp_document_links and self.lsp_managers[lsp_index] \
                 .server_supports(String("documentLinkProvider")):
             var t5 = self.windows.windows[window_index].editor.lsp_text()
-            _ = self.lsp_managers[li].request_document_links(path, t5^)
+            _ = self.lsp_managers[lsp_index].request_document_links(path, t5^)
 
     def _maybe_request_selection_range(mut self, window_index: Int):
         """Request ``selectionRange`` at the cursor (debounced by position)
@@ -13226,12 +13226,12 @@ struct Desktop(Movable):
         var key = fnv_int(fnv_int(fnv_str(fnv_start(), path), row), col)
         if key == self._selection_range_position:
             return
-        var li = self._ready_lsp_for_path(path, String("selectionRangeProvider"))
-        if li < 0:
+        var lsp_index = self._ready_lsp_for_path(path, String("selectionRangeProvider"))
+        if lsp_index < 0:
             return
         self._selection_range_position = key
         var text = self.windows.windows[window_index].editor.lsp_text()
-        _ = self.lsp_managers[li].request_selection_range(path, row, col, text^)
+        _ = self.lsp_managers[lsp_index].request_selection_range(path, row, col, text^)
 
     def _maybe_probe_library_word(mut self, window_index: Int):
         """Ask the language server where one flagged word of the focused
@@ -13248,8 +13248,8 @@ struct Desktop(Movable):
         var path = self._editor_path_at(window_index)
         if len(path.as_bytes()) == 0:
             return
-        var li = self._ready_lsp_for_path(path, String("definitionProvider"))
-        if li < 0 or self.lsp_managers[li].library_probes_inflight_tagged(
+        var lsp_index = self._ready_lsp_for_path(path, String("definitionProvider"))
+        if lsp_index < 0 or self.lsp_managers[lsp_index].library_probes_inflight_tagged(
             _LIBPROBE_EDITOR,
         ) > 0:
             return
@@ -13288,7 +13288,7 @@ struct Desktop(Movable):
             if at in self._libprobe_seen:
                 continue
             var text = editor.lsp_text()
-            if not self.lsp_managers[li].request_library_probe(
+            if not self.lsp_managers[lsp_index].request_library_probe(
                 path, h.row, h.col_start, word^, text^, _LIBPROBE_EDITOR,
                 _LIBPROBE_EDITOR_LIMIT,
             ):
@@ -13440,8 +13440,8 @@ struct Desktop(Movable):
         var path = self._editor_path_at(window_index)
         if len(path.as_bytes()) == 0:
             return
-        var li = self._ready_lsp_for_path(path, String("foldingRangeProvider"))
-        if li < 0:
+        var lsp_index = self._ready_lsp_for_path(path, String("foldingRangeProvider"))
+        if lsp_index < 0:
             return
         var lc = self.windows.windows[window_index].editor.buffer.line_count()
         var key = fnv_int(fnv_str(fnv_start(), path), lc)
@@ -13449,7 +13449,7 @@ struct Desktop(Movable):
             return
         self._fold_key = key
         var text = self.windows.windows[window_index].editor.lsp_text()
-        _ = self.lsp_managers[li].request_folding_ranges(path, text^)
+        _ = self.lsp_managers[lsp_index].request_folding_ranges(path, text^)
 
     def _dispatch_signature_help(mut self, window_index: Int, request: HoverRequest):
         """Forward a signature-help request (stamped on ``(`` / ``,``) when
@@ -13462,11 +13462,11 @@ struct Desktop(Movable):
         var path = self.windows.windows[window_index].editor.file_path
         if len(path.as_bytes()) == 0:
             return
-        var li = self._ready_lsp_for_path(path, String("signatureHelpProvider"))
-        if li < 0:
+        var lsp_index = self._ready_lsp_for_path(path, String("signatureHelpProvider"))
+        if lsp_index < 0:
             return
         var text = self.windows.windows[window_index].editor.lsp_text()
-        _ = self.lsp_managers[li].request_signature_help(
+        _ = self.lsp_managers[lsp_index].request_signature_help(
             path, request.row, request.col, text^,
         )
 
@@ -13484,10 +13484,10 @@ struct Desktop(Movable):
         var path = self.windows.windows[window_index].editor.file_path
         if len(path.as_bytes()) == 0:
             return
-        var li = self._ready_lsp_for_path(path)
-        if li < 0:
+        var lsp_index = self._ready_lsp_for_path(path)
+        if lsp_index < 0:
             return
-        var triggers = self.lsp_managers[li].on_type_trigger_chars()
+        var triggers = self.lsp_managers[lsp_index].on_type_trigger_chars()
         if len(triggers.as_bytes()) == 0:
             return
         var ch = self.windows.windows[window_index].editor.on_type_char()
@@ -13507,7 +13507,7 @@ struct Desktop(Movable):
         var text = self.windows.windows[window_index].editor.lsp_text()
         var opts = self.windows.windows[window_index].editor.editorconfig \
             .formatting_options()
-        _ = self.lsp_managers[li].request_on_type_formatting(
+        _ = self.lsp_managers[lsp_index].request_on_type_formatting(
             path, request.row, request.col, ch, text^, opts[0], opts[1],
         )
 
@@ -13519,15 +13519,15 @@ struct Desktop(Movable):
         end-of-line annotations."""
         if len(path.as_bytes()) == 0:
             return
-        var li = self._ready_lsp_for_path(path, String("inlineValueProvider"))
-        if li < 0:
+        var lsp_index = self._ready_lsp_for_path(path, String("inlineValueProvider"))
+        if lsp_index < 0:
             return
         var w = self._find_window_for_path(path)
         if w < 0:
             return
         var lc = self.windows.windows[w].editor.buffer.line_count()
         var text = self.windows.windows[w].editor.lsp_text()
-        _ = self.lsp_managers[li].request_inline_values(
+        _ = self.lsp_managers[lsp_index].request_inline_values(
             path, 0, lc, stopped_line, frame_id, text^,
         )
 
@@ -13575,12 +13575,12 @@ struct Desktop(Movable):
         var key = fnv_int(fnv_int(fnv_str(fnv_start(), path), row), col)
         if key == self._doc_hl_pos:
             return
-        var li = self._ready_lsp_for_path(path, String("documentHighlightProvider"))
-        if li < 0:
+        var lsp_index = self._ready_lsp_for_path(path, String("documentHighlightProvider"))
+        if lsp_index < 0:
             return
         self._doc_hl_pos = key
         var text = self.windows.windows[window_index].editor.lsp_text()
-        _ = self.lsp_managers[li].request_document_highlight(
+        _ = self.lsp_managers[lsp_index].request_document_highlight(
             path, row, col, text^,
         )
 
@@ -13615,11 +13615,11 @@ struct Desktop(Movable):
                 and self._pending_resolve_path == path \
                 and self._pending_resolve_label == item.label:
             return
-        var li = self._lsp_for_path(path)
-        if li < 0 or not self.lsp_managers[li].is_ready() \
-                or not self.lsp_managers[li].server_supports_completion_resolve():
+        var lsp_index = self._lsp_for_path(path)
+        if lsp_index < 0 or not self.lsp_managers[lsp_index].is_ready() \
+                or not self.lsp_managers[lsp_index].server_supports_completion_resolve():
             return
-        if self.lsp_managers[li].request_resolve_completion(item):
+        if self.lsp_managers[lsp_index].request_resolve_completion(item):
             self._pending_resolve_path = path
             self._pending_resolve_index = hl
             self._pending_resolve_label = item.label
@@ -17293,12 +17293,12 @@ struct Desktop(Movable):
         if self.config.lsp_format_on_save \
                 and self._format_then_save_path != path \
                 and not self.windows.windows[index].editor.read_only:
-            var li = self._ready_lsp_for_path(path, String("documentFormattingProvider"))
-            if li >= 0:
+            var lsp_index = self._ready_lsp_for_path(path, String("documentFormattingProvider"))
+            if lsp_index >= 0:
                 var text = self.windows.windows[index].editor.lsp_text()
                 var opts = self.windows.windows[index].editor.editorconfig \
                     .formatting_options()
-                if self.lsp_managers[li].request_formatting(
+                if self.lsp_managers[lsp_index].request_formatting(
                     path, text^, opts[0], opts[1],
                 ):
                     self._format_then_save_path = path
@@ -17355,10 +17355,10 @@ struct Desktop(Movable):
             # save-triggered passes (extra diagnostics, build) that never
             # fire on didChange alone. Shared by the normal save and the
             # format-on-save drain, so both paths notify.
-            var li = self._lsp_for_path(saved_path)
-            if li >= 0:
+            var lsp_index = self._lsp_for_path(saved_path)
+            if lsp_index >= 0:
                 var snap = self.windows.windows[index].editor.lsp_text()
-                self.lsp_managers[li].notify_saved(saved_path, snap^)
+                self.lsp_managers[lsp_index].notify_saved(saved_path, snap^)
             # Tell *every* running server that watches files about the
             # on-disk change (type 2 = Changed). This reaches servers other
             # than the saved file's own — e.g. a build/config file a
@@ -18948,11 +18948,11 @@ struct Desktop(Movable):
         if req.diag.code == ON_SAVE_DIAGNOSTIC_CODE:
             return
         var path = self.windows.windows[index].editor.file_path
-        var li = self._ready_lsp_for_path(path)
-        if li < 0:
+        var lsp_index = self._ready_lsp_for_path(path)
+        if lsp_index < 0:
             return
         var text = self.windows.windows[index].editor.text_snapshot()
-        var ok = self.lsp_managers[li].request_code_actions(
+        var ok = self.lsp_managers[lsp_index].request_code_actions(
             path, req.diag, text^,
         )
         if ok:
@@ -18976,16 +18976,16 @@ struct Desktop(Movable):
         var path = self.windows.windows[
             self._diagnostic_menu_editor_index
         ].editor.file_path
-        var li = self._lsp_for_path(path)
-        if li < 0:
+        var lsp_index = self._lsp_for_path(path)
+        if lsp_index < 0:
             return
-        if not self.lsp_managers[li].has_pending_code_actions():
+        if not self.lsp_managers[lsp_index].has_pending_code_actions():
             return
-        if self.lsp_managers[li].pending_code_action_path() != path:
+        if self.lsp_managers[lsp_index].pending_code_action_path() != path:
             # Response is for a different editor's request; let that
             # editor's open menu (if any) consume it.
             return
-        var actions = self.lsp_managers[li].take_code_actions()
+        var actions = self.lsp_managers[lsp_index].take_code_actions()
         # Keep actions we can act on: a direct WorkspaceEdit, or a Command
         # we can run via workspace/executeCommand (the server pushes the
         # resulting edit back via workspace/applyEdit). The submit handler
@@ -19796,36 +19796,36 @@ struct Desktop(Movable):
         # than a missing row); the rarer providers only when supported.
         # Off a word only the rows that don't need a symbol remain.
         var path = self.windows.windows[index].editor.file_path
-        var li = self._lsp_for_path(path)
+        var lsp_index = self._lsp_for_path(path)
         var on_word = len(req.word.as_bytes()) > 0
         var items = List[NativeMenuItem]()
         if on_word:
             items.append(NativeMenuItem(String("Go to Definition"), CTX_MENU_ACTION_DEFINITION, True))
-            if self._lsp_supports(li, String("typeDefinitionProvider")):
+            if self._lsp_supports(lsp_index, String("typeDefinitionProvider")):
                 items.append(NativeMenuItem(String("Go to Type Definition"), CTX_MENU_ACTION_TYPE_DEFINITION, True))
-            if self._lsp_supports(li, String("implementationProvider")):
+            if self._lsp_supports(lsp_index, String("implementationProvider")):
                 items.append(NativeMenuItem(String("Go to Implementation"), CTX_MENU_ACTION_IMPLEMENTATION, True))
-            if self._lsp_supports(li, String("declarationProvider")):
+            if self._lsp_supports(lsp_index, String("declarationProvider")):
                 items.append(NativeMenuItem(String("Go to Declaration"), CTX_MENU_ACTION_DECLARATION, True))
             items.append(NativeMenuItem.separator())
             items.append(NativeMenuItem(String("Find References"), CTX_MENU_ACTION_REFERENCES, True))
-            if self._lsp_supports(li, String("callHierarchyProvider")):
+            if self._lsp_supports(lsp_index, String("callHierarchyProvider")):
                 items.append(NativeMenuItem(String("Find Callers"), CTX_MENU_ACTION_CALLERS, True))
                 items.append(NativeMenuItem(String("Find Callees"), CTX_MENU_ACTION_CALLEES, True))
-            if self._lsp_supports(li, String("typeHierarchyProvider")):
+            if self._lsp_supports(lsp_index, String("typeHierarchyProvider")):
                 items.append(NativeMenuItem(String("Find Supertypes"), CTX_MENU_ACTION_SUPERTYPES, True))
                 items.append(NativeMenuItem(String("Find Subtypes"), CTX_MENU_ACTION_SUBTYPES, True))
-            if self._lsp_supports(li, String("monikerProvider")):
+            if self._lsp_supports(lsp_index, String("monikerProvider")):
                 items.append(NativeMenuItem(String("Show Moniker"), CTX_MENU_ACTION_MONIKER, True))
             items.append(NativeMenuItem.separator())
             items.append(NativeMenuItem(String("Rename Symbol…"), CTX_MENU_ACTION_RENAME, True))
-            if self._lsp_supports(li, String("linkedEditingRangeProvider")):
+            if self._lsp_supports(lsp_index, String("linkedEditingRangeProvider")):
                 items.append(NativeMenuItem(String("Linked Edit"), CTX_MENU_ACTION_LINKED_EDIT, True))
-        if self._lsp_supports(li, String("inlineCompletionProvider")):
+        if self._lsp_supports(lsp_index, String("inlineCompletionProvider")):
             items.append(NativeMenuItem(String("Inline Suggestion"), CTX_MENU_ACTION_INLINE_COMPLETION, True))
         # Color-format conversion: only when the cursor sits on a
         # documentColor swatch and the server provides colors.
-        if self._lsp_supports(li, String("colorProvider")) and self.windows.windows[index].editor.color_at(
+        if self._lsp_supports(lsp_index, String("colorProvider")) and self.windows.windows[index].editor.color_at(
             req.row, req.col,
         ):
             items.append(NativeMenuItem(String("Change Color Format…"), CTX_MENU_ACTION_COLOR_PRESENTATION, True))
@@ -20028,8 +20028,8 @@ struct Desktop(Movable):
         var path = self.windows.windows[index].editor.file_path
         if len(path.as_bytes()) == 0:
             return
-        var li = self._ready_lsp_for_path(path, String("documentFormattingProvider"))
-        if li < 0:
+        var lsp_index = self._ready_lsp_for_path(path, String("documentFormattingProvider"))
+        if lsp_index < 0:
             self._say_error(
                 String("Formatting not available for this file type"),
             )
@@ -20037,7 +20037,7 @@ struct Desktop(Movable):
         var text = self.windows.windows[index].editor.lsp_text()
         var opts = self.windows.windows[index].editor.editorconfig \
             .formatting_options()
-        _ = self.lsp_managers[li].request_formatting(
+        _ = self.lsp_managers[lsp_index].request_formatting(
             path, text^, opts[0], opts[1],
         )
 
@@ -20054,8 +20054,8 @@ struct Desktop(Movable):
         var path = self.windows.windows[index].editor.file_path
         if len(path.as_bytes()) == 0:
             return
-        var li = self._ready_lsp_for_path(path, String("documentRangeFormattingProvider"))
-        if li < 0:
+        var lsp_index = self._ready_lsp_for_path(path, String("documentRangeFormattingProvider"))
+        if lsp_index < 0:
             self._say_error(String("Range formatting not available"))
             return
         # Normalize the selection so start precedes end.
@@ -20071,7 +20071,7 @@ struct Desktop(Movable):
         var text = self.windows.windows[index].editor.lsp_text()
         var opts = self.windows.windows[index].editor.editorconfig \
             .formatting_options()
-        _ = self.lsp_managers[li].request_range_formatting(
+        _ = self.lsp_managers[lsp_index].request_range_formatting(
             path, sr, sc, er, ec, text^, opts[0], opts[1],
         )
 
