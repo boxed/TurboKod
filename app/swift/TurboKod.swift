@@ -7400,9 +7400,9 @@ func captureWindowPNG(_ win: NSWindow, to path: String) {
         for c in w.childWindows ?? [] where c.isVisible {
             guard let sv = c.contentView as? RetroShadowView else { continue }
             NSGraphicsContext.saveGraphicsState()
-            let t = NSAffineTransform()
-            t.translateX(by: c.frame.minX - win.frame.minX, yBy: c.frame.minY - win.frame.minY)
-            t.concat()
+            let transform = NSAffineTransform()
+            transform.translateX(by: c.frame.minX - win.frame.minX, yBy: c.frame.minY - win.frame.minY)
+            transform.concat()
             sv.draw(sv.bounds)
             NSGraphicsContext.restoreGraphicsState()
         }
@@ -11283,9 +11283,9 @@ final class PlatinumHostScrollBar: HostItemBase {
         // light top-left / dark bottom-right of every bevel.
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }
-        let t = NSAffineTransform()
-        t.transformStruct = NSAffineTransformStruct(m11: 0, m12: 1, m21: 1, m22: 0, tX: 0, tY: 0)
-        t.concat()
+        let transform = NSAffineTransform()
+        transform.transformStruct = NSAffineTransformStruct(m11: 0, m12: 1, m21: 1, m22: 0, tX: 0, tY: 0)
+        transform.concat()
         Self.vertical(NSRect(x: 0, y: 0, width: bounds.height, height: bounds.width),
                       box: CELL_W * 2, knob: knob, active: active)
     }
@@ -11438,10 +11438,10 @@ final class DockTab: HostItemBase {
         // The title along the tab: rotate about its center, then lay the
         // text out across the tab's length.
         NSGraphicsContext.saveGraphicsState()
-        let t = NSAffineTransform()
-        t.translateX(by: r.midX, yBy: r.midY)
-        t.rotate(byDegrees: left ? -90 : 90)
-        t.concat()
+        let transform = NSAffineTransform()
+        transform.translateX(by: r.midX, yBy: r.midY)
+        transform.rotate(byDegrees: left ? -90 : 90)
+        transform.concat()
         let along = NSRect(x: -r.height / 2 + 6, y: -r.width / 2, width: r.height - 12, height: r.width)
         if platinum {
             Platinum.text(label, in: along, center: true)
