@@ -259,7 +259,7 @@ enum CellPainter {
 
     /// A glyph the cell font hasn't got, from the font the system picks for
     /// it, smoothed, centered in its cell(s) and made smaller to fit them.
-    private static func drawFallback(_ context: CGContext, _ c: DrawCell, font: UIFont, at p: CGPoint, size: CGSize) {
+    private static func drawFallback(_ context: CGContext, _ c: DrawCell, font: UIFont, at point: CGPoint, size: CGSize) {
         guard let u = Unicode.Scalar(c.scalar) else { return }
         let w = CGFloat(max(c.width, 1)) * size.width
         // In one cell, a symbol's text form: not the emoji some have.
@@ -276,7 +276,7 @@ enum CellPainter {
         context.setAllowsAntialiasing(true)
         UIGraphicsPushContext(context)
         // On the cell font's baseline, so a symbol lines up with the text.
-        s.draw(at: CGPoint(x: p.x + (w - width) / 2, y: p.y + font.ascender - f.ascender),
+        s.draw(at: CGPoint(x: point.x + (w - width) / 2, y: point.y + font.ascender - f.ascender),
                withAttributes: [.font: f, .foregroundColor: color])
         UIGraphicsPopContext()
         context.restoreGState()

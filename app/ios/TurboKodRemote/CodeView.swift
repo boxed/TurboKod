@@ -386,10 +386,10 @@ final class CodeGridView: UIScrollView {
         }
     }
 
-    private func showMenu(at p: CGPoint) {
+    private func showMenu(at point: CGPoint) {
         guard doc?.selection != nil else { return }
         becomeFirstResponder()
-        editMenu.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: p))
+        editMenu.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: point))
     }
 
     override var canBecomeFirstResponder: Bool { true }

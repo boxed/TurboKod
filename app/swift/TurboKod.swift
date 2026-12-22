@@ -2175,35 +2175,35 @@ final class CellView: NSView {
         }
     }
 
-    override func mouseDown(with e: NSEvent) {
-        if let f = onChromeMouse, f(e) { return }
-        sendMouse(e, button: 1, pressed: 1, motion: 0)
+    override func mouseDown(with event: NSEvent) {
+        if let f = onChromeMouse, f(event) { return }
+        sendMouse(event, button: 1, pressed: 1, motion: 0)
     }
-    override func mouseDragged(with e: NSEvent) { sendMouse(e, button: 1, pressed: 1, motion: 1) }
-    override func mouseUp(with e: NSEvent) { sendMouse(e, button: 1, pressed: 0, motion: 0) }
-    override func rightMouseDown(with e: NSEvent) { sendMouse(e, button: 3, pressed: 1, motion: 0) }
-    override func rightMouseUp(with e: NSEvent) { sendMouse(e, button: 3, pressed: 0, motion: 0) }
-    override func mouseMoved(with e: NSEvent) { sendMouse(e, button: 0, pressed: 0, motion: 1, passive: true) }
-    override func scrollWheel(with e: NSEvent) {
+    override func mouseDragged(with event: NSEvent) { sendMouse(event, button: 1, pressed: 1, motion: 1) }
+    override func mouseUp(with event: NSEvent) { sendMouse(event, button: 1, pressed: 0, motion: 0) }
+    override func rightMouseDown(with event: NSEvent) { sendMouse(event, button: 3, pressed: 1, motion: 0) }
+    override func rightMouseUp(with event: NSEvent) { sendMouse(event, button: 3, pressed: 0, motion: 0) }
+    override func mouseMoved(with event: NSEvent) { sendMouse(event, button: 0, pressed: 0, motion: 1, passive: true) }
+    override func scrollWheel(with event: NSEvent) {
         // Scripted capture runs ignore live input (matches sendMouse).
         if isCapturing || surface == .frame { return }
-        let dx = e.scrollingDeltaX
-        let dy = e.scrollingDeltaY
+        let dx = event.scrollingDeltaX
+        let dy = event.scrollingDeltaY
         // Shift+scroll is horizontal. A scroll event's own modifierFlags may
         // not carry Shift (depending on device / momentum), so also ask for
         // the keyboard's live state. Not a Shift tracked from flagsChanged:
         // that only reaches the key view, so a Shift released after focus
         // moved elsewhere stayed "down" forever and turned every wheel turn
         // in the window into a sideways scroll.
-        let shift = e.modifierFlags.contains(.shift)
+        let shift = event.modifierFlags.contains(.shift)
             || NSEvent.modifierFlags.contains(.shift)
         if isScrollDebug {
-            FileHandle.standardError.write("DBGSCROLL dx=\(dx) dy=\(dy) shift=\(shift) precise=\(e.hasPreciseScrollingDeltas) phase=\(e.phase.rawValue) mom=\(e.momentumPhase.rawValue)\n".data(using: .utf8)!)
+            FileHandle.standardError.write("DBGSCROLL dx=\(dx) dy=\(dy) shift=\(shift) precise=\(event.hasPreciseScrollingDeltas) phase=\(event.phase.rawValue) mom=\(event.momentumPhase.rawValue)\n".data(using: .utf8)!)
         }
         // A zero-delta event still matters at gesture/momentum end — that's
         // when an out-of-range smooth scroll starts its rubber-band spring.
-        if dx == 0 && dy == 0 && e.phase != .ended && e.phase != .cancelled
-            && e.momentumPhase != .ended { return }
+        if dx == 0 && dy == 0 && event.phase != .ended && event.phase != .cancelled
+            && event.momentumPhase != .ended { return }
 
         // Horizontal scroll: an explicit horizontal swipe, or Shift+wheel (the
         // GUI convention — macOS reports the held-Shift scroll on either axis
@@ -2213,7 +2213,7 @@ final class CellView: NSView {
             // With Shift held the intended magnitude is the wheel's natural
             // axis (dy) unless macOS already swapped it onto dx.
             let amount = abs(dx) > abs(dy) ? dx : dy
-            if amount != 0 { horizontalScroll(e, delta: amount) }
+            if amount != 0 { horizontalScroll(event, delta: amount) }
             return
         }
 
@@ -2223,13 +2223,13 @@ final class CellView: NSView {
         // falls back to discrete notch scrolling, which the core routes by
         // pointer position.
         if surface == .main, let r = focusedSmoothRegion() {
-            let point = convert(e.locationInWindow, from: nil)
+            let point = convert(event.locationInWindow, from: nil)
             let col = Int(max(0, point.x) / CELL_W), row = Int(max(0, point.y) / CELL_H)
             if col >= r.x && col < r.x + r.w && row >= r.y && row < r.y + r.h {
-                if e.hasPreciseScrollingDeltas {
-                    smoothScroll(e, region: r)      // trackpad: continuous 1:1
+                if event.hasPreciseScrollingDeltas {
+                    smoothScroll(event, region: r)      // trackpad: continuous 1:1
                 } else {
-                    wheelScroll(e, region: r)        // mouse wheel: eased notches
+                    wheelScroll(event, region: r)        // mouse wheel: eased notches
                 }
                 return
             }
@@ -2237,7 +2237,7 @@ final class CellView: NSView {
         // End any in-flight smooth gesture cleanly before handing off so the
         // next precise event over the editor re-seeds from the core.
         smoothActive = false
-        legacyNotchScroll(e)
+        legacyNotchScroll(event)
     }
 
     /// Load the continuous scroll position + clamp for region `r` from the
@@ -2958,8 +2958,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
 
     /// Whether `w` is one of `v`'s project's windows: its own, or its
     /// floating tool panels'.
-    private func isProjectWindow(_ window: NSWindow, of v: CellView) -> Bool {
-        window === v.window || window === panels[ObjectIdentifier(v)]?.window
+    private func isProjectWindow(_ window: NSWindow, of view: CellView) -> Bool {
+        window === view.window || window === panels[ObjectIdentifier(view)]?.window
     }
 
     /// A window became key: if it's a project's, the user is now looking at
@@ -3779,7 +3779,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     /// Desktop only knows its own project; this is the only channel for the
     /// rest. Cheap enough to do every frame — the core compares the list and
     /// early-outs when it hasn't moved.
-    private func pushOpenProjects(to h: Int64) {
+    private func pushOpenProjects(to handle: Int64) {
         // The push itself has to happen every frame (`h` follows the key
         // window), but canonicalizing is a filesystem resolution per
         // window — so only redo it when the raw project list moves.
@@ -3790,7 +3790,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                                      .joined(separator: "\n")
         }
         withUTF8Arg(openProjectsPayload) { ptr, len in
-            tk_desktop_set_open_projects(h, ptr, len)
+            tk_desktop_set_open_projects(handle, ptr, len)
         }
     }
 
@@ -4799,18 +4799,18 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
 
     /// Show / hide / refresh `v`'s project tab strip in the macOS-style
     /// look: a titlebar accessory over the file tabs. True when it changed.
-    func pollProjectStrip(_ v: CellView) -> Bool {
-        guard let window = v.window else { return false }
-        let id = ObjectIdentifier(v)
-        let data = tk_desktop_native_ui(v.handle) != 0
-            ? readCoreData(&projectTabsBuf, { tk_desktop_project_tabs(v.handle, $0, $1) }) : nil
+    func pollProjectStrip(_ view: CellView) -> Bool {
+        guard let window = view.window else { return false }
+        let id = ObjectIdentifier(view)
+        let data = tk_desktop_native_ui(view.handle) != 0
+            ? readCoreData(&projectTabsBuf, { tk_desktop_project_tabs(view.handle, $0, $1) }) : nil
         if chromes[id]?.projectStrip == nil {
             guard data != nil else { return false }
             let strip = TabStripView(frame: NSRect(x: 0, y: 0, width: 400, height: TabStripView.height))
             let acc = NSTitlebarAccessoryViewController()
             acc.layoutAttribute = .bottom
             acc.view = strip
-            strip.onSelect = { [weak self, weak v] i in if let v = v { self?.selectProjectTab(v, i) } }
+            strip.onSelect = { [weak self, weak view] i in if let view { self?.selectProjectTab(view, i) } }
             strip.onClose = { [weak self, weak strip] i in
                 guard let strip = strip, i < strip.tabs.count else { return }
                 self?.closeProjectTab(strip.tabs[i].path)
@@ -4858,9 +4858,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     /// Push the system font-family list onto a Desktop so its Settings ▸
     /// Font pickers are populated. First call pays the FontCatalog scan;
     /// the result is a cached static, so later calls are cheap.
-    func applyFontOptions(to h: Int64) {
+    func applyFontOptions(to handle: Int64) {
         let families = FontCatalog.families.joined(separator: "\n")
-        withUTF8Arg(families) { ptr, len in tk_desktop_set_font_options(h, ptr, len) }
+        withUTF8Arg(families) { ptr, len in tk_desktop_set_font_options(handle, ptr, len) }
     }
 
     /// Run once, right after the first frame is on screen. This is where the
@@ -5025,7 +5025,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         for url in urls { openFile(target, url.path) }
     }
 
-    func openProjectPanel(_ v: CellView?) {
+    func openProjectPanel(_ view: CellView?) {
         guard let url = runOpenPanel(directories: true)?.first else { return }
         // Already open: bring that window forward, as Project ▸ <recent>
         // does. Two windows on one project write over each other's
@@ -5045,8 +5045,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         // list). Open it in a fresh window instead, matching how
         // Project ▸ <recent> behaves. An empty/file-only window
         // adopts the project directly.
-        if let v = v, v.project == nil {
-            openProject(v, url.path)
+        if let view, view.project == nil {
+            openProject(view, url.path)
         } else {
             openProject(newWindow(frame: loadProjectFrame(url.path)), url.path)
         }
@@ -5724,9 +5724,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     /// The view's window is going: take down everything laid over it. The
     /// chrome is keyed by `ObjectIdentifier`, so one left behind would be
     /// inherited by the next view allocated at that address.
-    private func dropOverlays(for v: CellView) {
-        chromes.removeValue(forKey: ObjectIdentifier(v))?.close()
-        v.stopAnimations()
+    private func dropOverlays(for view: CellView) {
+        chromes.removeValue(forKey: ObjectIdentifier(view))?.close()
+        view.stopAnimations()
     }
 
     private func closeDialogWindow(_ surface: CellSurface, for mainView: CellView,
@@ -6114,10 +6114,10 @@ extension AppController {
     /// Show the find bar (the Platinum find window in the Mac OS 9 look)
     /// when the core asked for Find / Replace; hide it when its look is
     /// switched off.
-    func pollFindBar(_ v: CellView) -> Bool {
-        let id = ObjectIdentifier(v)
-        let native = tk_desktop_native_ui(v.handle) != 0
-        let platinum = tk_desktop_platinum_ui(v.handle) != 0
+    func pollFindBar(_ view: CellView) -> Bool {
+        let id = ObjectIdentifier(view)
+        let native = tk_desktop_native_ui(view.handle) != 0
+        let platinum = tk_desktop_platinum_ui(view.handle) != 0
         var changed = false
         if !platinum, let f = chromes[id]?.take(\.platinumFind) {
             f.dismiss()
@@ -6128,12 +6128,12 @@ extension AppController {
             changed = true
         }
         guard native || platinum,
-              let data = readCoreData(&scratchBuffer, { tk_desktop_take_find_request(v.handle, $0, $1) }),
+              let data = readCoreData(&scratchBuffer, { tk_desktop_take_find_request(view.handle, $0, $1) }),
               let req = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-              let window = v.window
+              let window = view.window
         else { return changed }
         if platinum {
-            showPlatinumFind(req, for: v, in: window)
+            showPlatinumFind(req, for: view, in: window)
             return true
         }
         if chromes[id]?.findBar == nil {
@@ -6141,15 +6141,15 @@ extension AppController {
             let acc = NSTitlebarAccessoryViewController()
             acc.layoutAttribute = .bottom
             acc.view = bar
-            bar.onOp = { [weak v] json in
-                guard let v = v, v.handle != 0 else { return }
-                withUTF8Arg(json) { p, l in tk_desktop_find(v.handle, p, l) }
-                v.redraw()
+            bar.onOp = { [weak view] json in
+                guard let view, view.handle != 0 else { return }
+                withUTF8Arg(json) { p, l in tk_desktop_find(view.handle, p, l) }
+                view.redraw()
             }
-            bar.onClose = { [weak v] in
-                guard let v = v else { return }
-                if let fb = self.chromes[ObjectIdentifier(v)]?.findBar { fb.accessory.isHidden = true }
-                v.window?.makeFirstResponder(v)
+            bar.onClose = { [weak view] in
+                guard let view else { return }
+                if let fb = self.chromes[ObjectIdentifier(view)]?.findBar { fb.accessory.isHidden = true }
+                view.window?.makeFirstResponder(view)
             }
             window.addTitlebarAccessoryViewController(acc)
             chrome(id).findBar = (acc, bar)
@@ -6164,8 +6164,8 @@ extension AppController {
     /// project window that stays open while stepping through matches, its
     /// buttons the find bar's `tk_desktop_find` ops. A new request reopens
     /// it seeded afresh, as the find bar re-seeds.
-    private func showPlatinumFind(_ req: [String: Any], for v: CellView, in window: NSWindow) {
-        let id = ObjectIdentifier(v)
+    private func showPlatinumFind(_ req: [String: Any], for view: CellView, in window: NSWindow) {
+        let id = ObjectIdentifier(view)
         var values = chromes[id]?.platinumFindValues ?? [:]
         let seed = req["seed"] as? String ?? ""
         if !seed.isEmpty { values["find"] = seed }
@@ -6196,8 +6196,8 @@ extension AppController {
                                              check("regex", "Regular expression")]],
             ["k": "hstack", "n": 1, "f": Platinum.RIGHT, "kids": buttons],
         ]]
-        let dialog = PlatinumDialog(name: "find", view: v, asWindow: true) { [weak self, weak v] events in
-            guard let self = self, let v = v else { return }
+        let dialog = PlatinumDialog(name: "find", view: view, asWindow: true) { [weak self, weak view] events in
+            guard let self = self, let view else { return }
             for e in events {
                 let key = e.count > 1 ? e[1] as? String ?? "" : ""
                 guard e.first as? Bool == true else {
@@ -6206,8 +6206,8 @@ extension AppController {
                 }
                 if key == "done" {
                     self.chromes[id]?.take(\.platinumFind)?.dismiss()
-                    v.window?.makeKeyAndOrderFront(nil)
-                    v.window?.makeFirstResponder(v)
+                    view.window?.makeKeyAndOrderFront(nil)
+                    view.window?.makeFirstResponder(view)
                     return
                 }
                 let vals = self.chromes[id]?.platinumFindValues ?? [:]
@@ -6215,10 +6215,10 @@ extension AppController {
                     "op": key, "find": vals["find"] ?? "", "replace": vals["replace"] ?? "",
                     "case": vals["case"] == "1", "word": vals["word"] == "1", "regex": vals["regex"] == "1",
                 ]
-                guard v.handle != 0, let d = try? JSONSerialization.data(withJSONObject: o),
+                guard view.handle != 0, let d = try? JSONSerialization.data(withJSONObject: o),
                       let json = String(data: d, encoding: .utf8) else { return }
-                withUTF8Arg(json) { p, l in tk_desktop_find(v.handle, p, l) }
-                v.redraw()
+                withUTF8Arg(json) { p, l in tk_desktop_find(view.handle, p, l) }
+                view.redraw()
             }
         }
         _ = dialog.update(["k": "dialog", "text": replacing ? "Replace" : "Find", "key": "done", "kids": [body]])
@@ -6275,9 +6275,9 @@ extension AppController {
 
     /// Pop the core's anchored popup up as an NSMenu, or refresh the one
     /// that's open (quick fixes land while it's tracking).
-    func pollPopup(_ v: CellView) -> Bool {
-        let id = ObjectIdentifier(v)
-        let data = readCoreData(&scratchBuffer, { tk_desktop_popup(v.handle, $0, $1) })
+    func pollPopup(_ view: CellView) -> Bool {
+        let id = ObjectIdentifier(view)
+        let data = readCoreData(&scratchBuffer, { tk_desktop_popup(view.handle, $0, $1) })
         if let open = chromes[id]?.popup {
             if let data = data { open.refresh(data) }
             return false
@@ -6286,7 +6286,7 @@ extension AppController {
         // A dock menu opened from the floating panels' window is anchored
         // in that window's cells: pop it up over that view, not this one.
         let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-        let host = o?["surface"] as? String == "panels" ? (panels[id]?.view ?? v) : v
+        let host = o?["surface"] as? String == "panels" ? (panels[id]?.view ?? view) : view
         guard let window = host.window, window.isVisible, window.attachedSheet == nil
         else { return false }
         let pm = PopupMenu(view: host)
@@ -6294,15 +6294,15 @@ extension AppController {
         pm.refresh(data)
         // Pop up outside the timer callback: NSMenu tracking is a nested
         // run loop, and the tick has to keep running (common modes) under it.
-        DispatchQueue.main.async { [weak self, weak v, weak host] in
-            guard let self = self, let v = v else { return }
+        DispatchQueue.main.async { [weak self, weak view, weak host] in
+            guard let self = self, let view else { return }
             let code = pm.track()
             self.chromes[id]?.popup = nil
-            guard v.handle != 0 else { return }
-            let act = tk_desktop_popup_choose(v.handle, Int64(code))
-            self.handleHostAction(act, sourceHandle: v.handle, view: v)
-            v.redraw()
-            if let host = host, host !== v { host.redraw() }
+            guard view.handle != 0 else { return }
+            let act = tk_desktop_popup_choose(view.handle, Int64(code))
+            self.handleHostAction(act, sourceHandle: view.handle, view: view)
+            view.redraw()
+            if let host = host, host !== view { host.redraw() }
         }
         return true
     }
@@ -6326,23 +6326,23 @@ extension AppController {
     /// Put `v`'s window into the Mac OS 9 look's frame or back into the
     /// system's as the look changes, and keep its title and tabs current.
     /// True when anything changed.
-    func pollPlatinumChrome(_ v: CellView) -> Bool {
-        guard let window = v.window as? MainWindow else { return false }
-        let id = ObjectIdentifier(v)
-        let on = tk_desktop_platinum_ui(v.handle) != 0
+    func pollPlatinumChrome(_ view: CellView) -> Bool {
+        guard let window = view.window as? MainWindow else { return false }
+        let id = ObjectIdentifier(view)
+        let on = tk_desktop_platinum_ui(view.handle) != 0
         if let pf = chromes[id]?.platinumFrame {
             if !on {
                 chromes[id]?.platinumFrame = nil
-                removeLookFrame(window, pf, cell: v, at: pf.restingFrame ?? window.frame)
+                removeLookFrame(window, pf, cell: view, at: pf.restingFrame ?? window.frame)
                 return true
             }
             pf.retroShadow?.ensureAttached()
             pf.title = window.title
-            let data = readCoreData(&tabsBuf, { tk_desktop_tabs(v.handle, $0, $1) })
+            let data = readCoreData(&tabsBuf, { tk_desktop_tabs(view.handle, $0, $1) })
             var changed = data.map { pf.tabs.update(from: $0) } ?? false
             // No payload means "no strip" (e.g. during review).
             if pf.showTabs(data != nil && !pf.tabs.tabs.isEmpty) { changed = true }
-            let projects = readCoreData(&projectTabsBuf, { tk_desktop_project_tabs(v.handle, $0, $1) })
+            let projects = readCoreData(&projectTabsBuf, { tk_desktop_project_tabs(view.handle, $0, $1) })
             if let p = projects, pf.projectTabs.update(from: p) { changed = true }
             if pf.showProjectTabs(projects != nil && !pf.projectTabs.tabs.isEmpty) { changed = true }
             return changed
@@ -6350,22 +6350,22 @@ extension AppController {
         // Wait for the Turbo Vision frame to come off first.
         guard on, chromes[id]?.tvFrame == nil else { return false }
         let frame = window.frame
-        let pf = PlatinumMainFrame(cell: v)
+        let pf = PlatinumMainFrame(cell: view)
         pf.title = window.title
         pf.onClose = { [weak window] in window?.performClose(nil) }
         pf.onZoom = { [weak window] in window?.performZoom(nil) }
         pf.onCollapse = { [weak pf] in pf?.toggleShade() }
-        pf.tabs.onSelect = { [weak self, weak v] i in if let v = v { self?.selectTab(v, i) } }
-        pf.tabs.onClose = { [weak self, weak v] i in if let v = v { self?.closeTab(v, i) } }
-        pf.projectTabs.onSelect = { [weak self, weak v] i in if let v = v { self?.selectProjectTab(v, i) } }
+        pf.tabs.onSelect = { [weak self, weak view] i in if let view { self?.selectTab(view, i) } }
+        pf.tabs.onClose = { [weak self, weak view] i in if let view { self?.closeTab(view, i) } }
+        pf.projectTabs.onSelect = { [weak self, weak view] i in if let view { self?.selectProjectTab(view, i) } }
         pf.projectTabs.onClose = { [weak self, weak pf] i in
             guard let pf = pf, i < pf.projectTabs.tabs.count else { return }
             self?.closeProjectTab(pf.projectTabs.tabs[i].path)
         }
-        installLookFrame(window, pf, cell: v, at: frame, background: Platinum.face,
+        installLookFrame(window, pf, cell: view, at: frame, background: Platinum.face,
                          shadow: Platinum.castShadow(under:))
         chrome(id).platinumFrame = pf
-        _ = pollPlatinumChrome(v)
+        _ = pollPlatinumChrome(view)
         return true
     }
 
@@ -6544,24 +6544,24 @@ extension AppController {
     }
 
     /// Show / hide / refresh `v`'s native tab strip. True when it changed.
-    func pollTabStrip(_ v: CellView) -> Bool {
-        guard let window = v.window else { return false }
-        let id = ObjectIdentifier(v)
-        let on = tk_desktop_native_ui(v.handle) != 0
+    func pollTabStrip(_ view: CellView) -> Bool {
+        guard let window = view.window else { return false }
+        let id = ObjectIdentifier(view)
+        let on = tk_desktop_native_ui(view.handle) != 0
         if chromes[id]?.tabStrip == nil {
             guard on else { return false }
             let strip = TabStripView(frame: NSRect(x: 0, y: 0, width: 400, height: TabStripView.height))
             let acc = NSTitlebarAccessoryViewController()
             acc.layoutAttribute = .bottom
             acc.view = strip
-            strip.onSelect = { [weak self, weak v] i in if let v = v { self?.selectTab(v, i) } }
-            strip.onClose = { [weak self, weak v] i in if let v = v { self?.closeTab(v, i) } }
+            strip.onSelect = { [weak self, weak view] i in if let view { self?.selectTab(view, i) } }
+            strip.onClose = { [weak self, weak view] i in if let view { self?.closeTab(view, i) } }
             window.addTitlebarAccessoryViewController(acc)
             chrome(id).tabStrip = (acc, strip)
         }
         guard let entry = chromes[id]?.tabStrip else { return false }
         var changed = false
-        let data = on ? readCoreData(&tabsBuf, { tk_desktop_tabs(v.handle, $0, $1) }) : nil
+        let data = on ? readCoreData(&tabsBuf, { tk_desktop_tabs(view.handle, $0, $1) }) : nil
         if let data = data { changed = entry.strip.update(from: data) }
         // No payload means "no strip" (e.g. during review), not "unchanged".
         let hidden = !on || data == nil || entry.strip.tabs.isEmpty
@@ -6636,7 +6636,7 @@ extension AppController {
     /// first). Level 0 is a sheet on `v`'s window — or, `asWindow`, a window
     /// of its own; every level above is a sheet on the one below it.
     private func reconcile(_ live: inout [DeclarativeSurface], _ stack: [[String: Any]],
-                           for v: CellView, asWindow: Bool, look: String) -> Bool {
+                           for view: CellView, asWindow: Bool, look: String) -> Bool {
         var changed = false
         // Retire every level from the first whose dialog changed, top down.
         var keep = 0
@@ -6656,24 +6656,24 @@ extension AppController {
                 continue
             }
             let dc: DeclarativeSurface = look == "platinum"
-                ? PlatinumDialog(name: name, view: v, asWindow: asWindow && level == 0)
-                : DeclarativeController(name: name, view: v, asWindow: asWindow && level == 0)
-            dc.onAction = { [weak self, weak v] code in
-                guard let self = self, let v = v, v.handle != 0 else { return }
-                self.handleHostAction(code, sourceHandle: v.handle, view: v)
+                ? PlatinumDialog(name: name, view: view, asWindow: asWindow && level == 0)
+                : DeclarativeController(name: name, view: view, asWindow: asWindow && level == 0)
+            dc.onAction = { [weak self, weak view] code in
+                guard let self = self, let view, view.handle != 0 else { return }
+                self.handleHostAction(code, sourceHandle: view.handle, view: view)
             }
             if name == "picker", isCapturing,
                let q = ProcessInfo.processInfo.environment["TK_CAPTURE_PICKER_QUERY"] {
                 // Scripted screenshots: show real results, and then
                 // (TK_CAPTURE_PICKER_ACT) run an action on them, once the
                 // search has had a moment ("send_to_panel").
-                _ = sendUIEvents(v.handle, name, [[false, "query", q]])
+                _ = sendUIEvents(view.handle, name, [[false, "query", q]])
                 if let act = ProcessInfo.processInfo.environment["TK_CAPTURE_PICKER_ACT"] {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak v] in
-                        guard let v = v, v.handle != 0 else { return }
-                        self.handleHostAction(sendUIEvents(v.handle, name, [[true, act, ""]]),
-                                              sourceHandle: v.handle, view: v)
-                        v.invalidateFrame()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak view] in
+                        guard let view, view.handle != 0 else { return }
+                        self.handleHostAction(sendUIEvents(view.handle, name, [[true, act, ""]]),
+                                              sourceHandle: view.handle, view: view)
+                        view.invalidateFrame()
                     }
                 }
             }
@@ -6682,7 +6682,7 @@ extension AppController {
                 dc.show()
             } else {
                 // A dialog opened by another goes on top of that one's sheet.
-                guard let window = level == 0 ? v.window : live[level - 1].window,
+                guard let window = level == 0 ? view.window : live[level - 1].window,
                       window.isVisible, window.attachedSheet == nil else { break }
                 _ = dc.update(tree)
                 dc.present(in: window)
@@ -6754,7 +6754,7 @@ extension AppController {
 
     /// The Mac OS 9 look's confirm: a Platinum alert, the core's buttons
     /// right-aligned in its own order, each answering to its first letter.
-    private func showPlatinumConfirm(_ d: [String: Any], for v: CellView, in window: NSWindow) {
+    private func showPlatinumConfirm(_ d: [String: Any], for view: CellView, in window: NSWindow) {
         let labels = d["buttons"] as? [String] ?? []
         guard !labels.isEmpty else { return }
         let def = min(max(d["default"] as? Int ?? 0, 0), labels.count - 1)
@@ -6769,26 +6769,26 @@ extension AppController {
         let tree = Platinum.alertTree(icon: destructive >= 0 ? "caution" : "note",
                                       message: d["message"] as? String ?? "", buttons: buttons,
                                       cancelKey: labels.firstIndex(of: "Cancel").map { "\($0)" } ?? "")
-        showPlatinumAlert(tree, for: v, in: window, name: "confirm") { key, _ in
-            tk_desktop_native_confirm_answer(v.handle, Int64(Int(key) ?? -1))
+        showPlatinumAlert(tree, for: view, in: window, name: "confirm") { key, _ in
+            tk_desktop_native_confirm_answer(view.handle, Int64(Int(key) ?? -1))
         }
     }
 
     /// Show a host-built Platinum alert for `v`. `answer` gets the pressed
     /// button's key and the fields' values by key, runs the core's answer
     /// and returns its host action.
-    private func showPlatinumAlert(_ tree: [String: Any], for v: CellView, in window: NSWindow,
+    private func showPlatinumAlert(_ tree: [String: Any], for view: CellView, in window: NSWindow,
                                    titled: Bool = false, name: String = "alert",
                                    answer: @escaping (String, [String: String]) -> Int32) {
-        let id = ObjectIdentifier(v)
-        let alert = PlatinumDialog(name: name, view: v, titled: titled,
-                                   onEvents: Platinum.alertEvents { [weak self, weak v] key, values in
-            guard let self = self, let v = v else { return }
+        let id = ObjectIdentifier(view)
+        let alert = PlatinumDialog(name: name, view: view, titled: titled,
+                                   onEvents: Platinum.alertEvents { [weak self, weak view] key, values in
+            guard let self = self, let view else { return }
             self.chromes[id]?.take(\.platinumAlert)?.dismiss()
-            guard v.handle != 0 else { return }
+            guard view.handle != 0 else { return }
             let code = answer(key, values)
-            self.handleHostAction(code, sourceHandle: v.handle, view: v)
-            v.redraw()
+            self.handleHostAction(code, sourceHandle: view.handle, view: view)
+            view.redraw()
         })
         _ = alert.update(tree)
         chrome(id).platinumAlert = alert
@@ -6797,7 +6797,7 @@ extension AppController {
 
     /// A one-field prompt (Go to Line, Rename, …) as a Platinum dialog: the
     /// field under its label, Cancel and the action named for what it does.
-    private func showPlatinumPrompt(_ d: [String: Any], for v: CellView, in window: NSWindow) {
+    private func showPlatinumPrompt(_ d: [String: Any], for view: CellView, in window: NSWindow) {
         var label = (d["label"] as? String ?? "").trimmingCharacters(in: .whitespaces)
         if label.hasSuffix(":") { label.removeLast() }
         let text = d["text"] as? String ?? ""
@@ -6806,17 +6806,17 @@ extension AppController {
             buttons: [["k": "button", "key": "cancel", "text": "Cancel", "f": UIFlag.CANCEL],
                       ["k": "button", "key": "ok", "text": d["action"] as? String ?? "OK", "f": UIFlag.DEFAULT]],
             cancelKey: "cancel")
-        showPlatinumAlert(tree, for: v, in: window) {
+        showPlatinumAlert(tree, for: view, in: window) {
             key, values in
             withUTF8Arg(values["text"] ?? text) { p, l in
-                tk_desktop_native_prompt_answer(v.handle, p, l, key == "ok" ? 1 : 0)
+                tk_desktop_native_prompt_answer(view.handle, p, l, key == "ok" ? 1 : 0)
             }
         }
     }
 
     /// A language server's list of actions (or a color's presentations) as
     /// a Platinum alert: one button per action, plus Dismiss.
-    private func showPlatinumChoice(_ d: [String: Any], for v: CellView, in window: NSWindow) {
+    private func showPlatinumChoice(_ d: [String: Any], for view: CellView, in window: NSWindow) {
         let actions = d["actions"] as? [String] ?? []
         var buttons: [[String: Any]] = [["k": "button", "key": "-1", "text": actions.isEmpty ? "OK" : "Dismiss",
                                          "f": actions.isEmpty ? UIFlag.DEFAULT : UIFlag.CANCEL]]
@@ -6826,14 +6826,14 @@ extension AppController {
         }
         let tree = Platinum.alertTree(icon: "note", message: d["message"] as? String ?? "",
                                       buttons: buttons, cancelKey: "-1")
-        showPlatinumAlert(tree, for: v, in: window) {
+        showPlatinumAlert(tree, for: view, in: window) {
             key, _ in
-            tk_desktop_native_choice_answer(v.handle, Int64(Int(key) ?? -1))
+            tk_desktop_native_choice_answer(view.handle, Int64(Int(key) ?? -1))
             return 0
         }
     }
 
-    private func showConfirmSheet(_ d: [String: Any], for v: CellView, in window: NSWindow) {
+    private func showConfirmSheet(_ d: [String: Any], for view: CellView, in window: NSWindow) {
         let labels = d["buttons"] as? [String] ?? []
         guard !labels.isEmpty else { return }
         let def = min(max(d["default"] as? Int ?? 0, 0), labels.count - 1)
@@ -6860,16 +6860,16 @@ extension AppController {
                 b.keyEquivalentModifierMask = .command
             }
         }
-        chrome(ObjectIdentifier(v)).nativeSheet = alert.window
-        alert.beginSheetModal(for: window) { [weak self, weak v] response in
-            guard let self = self, let v = v, response != .abort else { return }
+        chrome(ObjectIdentifier(view)).nativeSheet = alert.window
+        alert.beginSheetModal(for: window) { [weak self, weak view] response in
+            guard let self = self, let view, response != .abort else { return }
             let pos = response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
             let choice = pos >= 0 && pos < order.count ? order[pos] : -1
-            self.finishNativeSheet(v) { tk_desktop_native_confirm_answer(v.handle, Int64(choice)) }
+            self.finishNativeSheet(view) { tk_desktop_native_confirm_answer(view.handle, Int64(choice)) }
         }
     }
 
-    private func showPromptSheet(_ d: [String: Any], for v: CellView, in window: NSWindow) {
+    private func showPromptSheet(_ d: [String: Any], for view: CellView, in window: NSWindow) {
         let alert = NSAlert()
         var label = (d["label"] as? String ?? "").trimmingCharacters(in: .whitespaces)
         if label.hasSuffix(":") { label.removeLast() }
@@ -6882,14 +6882,14 @@ extension AppController {
         field.cell?.isScrollable = true
         alert.accessoryView = field
         alert.window.initialFirstResponder = field
-        chrome(ObjectIdentifier(v)).nativeSheet = alert.window
-        alert.beginSheetModal(for: window) { [weak self, weak v] response in
-            guard let self = self, let v = v, response != .abort else { return }
+        chrome(ObjectIdentifier(view)).nativeSheet = alert.window
+        alert.beginSheetModal(for: window) { [weak self, weak view] response in
+            guard let self = self, let view, response != .abort else { return }
             let ok = response == .alertFirstButtonReturn
             let text = field.stringValue
-            self.finishNativeSheet(v) {
+            self.finishNativeSheet(view) {
                 withUTF8Arg(text) { ptr, len in
-                    tk_desktop_native_prompt_answer(v.handle, ptr, len, ok ? 1 : 0)
+                    tk_desktop_native_prompt_answer(view.handle, ptr, len, ok ? 1 : 0)
                 }
             }
         }
@@ -6897,24 +6897,24 @@ extension AppController {
 
     /// A list of named actions from a language server (or the color
     /// presentations of a color): one button per action, plus Dismiss.
-    private func showChoiceSheet(_ d: [String: Any], for v: CellView, in window: NSWindow) {
+    private func showChoiceSheet(_ d: [String: Any], for view: CellView, in window: NSWindow) {
         let actions = d["actions"] as? [String] ?? []
         let alert = NSAlert()
         alert.messageText = d["message"] as? String ?? ""
         for a in actions { alert.addButton(withTitle: a) }
         alert.addButton(withTitle: actions.isEmpty ? "OK" : "Dismiss").keyEquivalent = "\u{1b}"
-        chrome(ObjectIdentifier(v)).nativeSheet = alert.window
-        alert.beginSheetModal(for: window) { [weak self, weak v] response in
-            guard let self = self, let v = v, response != .abort else { return }
+        chrome(ObjectIdentifier(view)).nativeSheet = alert.window
+        alert.beginSheetModal(for: window) { [weak self, weak view] response in
+            guard let self = self, let view, response != .abort else { return }
             let i = response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
             let index = i >= 0 && i < actions.count ? i : -1
-            self.finishNativeSheet(v) { tk_desktop_native_choice_answer(v.handle, Int64(index)); return 0 }
+            self.finishNativeSheet(view) { tk_desktop_native_choice_answer(view.handle, Int64(index)); return 0 }
         }
     }
 
     /// The color under the swatch: a system color well (it opens the macOS
     /// color panel) and the notation to write it back in.
-    private func showColorSheet(_ d: [String: Any], for v: CellView, in window: NSWindow) {
+    private func showColorSheet(_ d: [String: Any], for view: CellView, in window: NSWindow) {
         let rgb = d["rgb"] as? Int ?? 0
         let well = NSColorWell(frame: NSRect(x: 0, y: 34, width: 280, height: 44))
         if #available(macOS 13.0, *) { well.colorWellStyle = .expanded }
@@ -6931,9 +6931,9 @@ extension AppController {
         alert.accessoryView = box
         alert.addButton(withTitle: "Apply")
         alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
-        chrome(ObjectIdentifier(v)).nativeSheet = alert.window
-        alert.beginSheetModal(for: window) { [weak self, weak v] response in
-            guard let self = self, let v = v, response != .abort else { return }
+        chrome(ObjectIdentifier(view)).nativeSheet = alert.window
+        alert.beginSheetModal(for: window) { [weak self, weak view] response in
+            guard let self = self, let view, response != .abort else { return }
             NSColorPanel.shared.orderOut(nil)
             let c = well.color.usingColorSpace(.sRGB) ?? well.color
             let packed = (Int((c.redComponent * 255).rounded()) << 16)
@@ -6941,14 +6941,14 @@ extension AppController {
                 | Int((c.blueComponent * 255).rounded())
             let ok = response == .alertFirstButtonReturn
             let mode = format.indexOfSelectedItem
-            self.finishNativeSheet(v) {
-                tk_desktop_native_color_answer(v.handle, Int64(packed), Int64(mode), ok ? 1 : 0)
+            self.finishNativeSheet(view) {
+                tk_desktop_native_color_answer(view.handle, Int64(packed), Int64(mode), ok ? 1 : 0)
                 return 0
             }
         }
     }
 
-    private func showSavePanel(_ d: [String: Any], for v: CellView, in window: NSWindow) {
+    private func showSavePanel(_ d: [String: Any], for view: CellView, in window: NSWindow) {
         let panel = NSSavePanel()
         panel.canCreateDirectories = true
         let dir = d["dir"] as? String ?? ""
@@ -6956,13 +6956,13 @@ extension AppController {
             panel.directoryURL = URL(fileURLWithPath: dir, isDirectory: true)
         }
         panel.nameFieldStringValue = d["name"] as? String ?? ""
-        chrome(ObjectIdentifier(v)).nativeSheet = panel
-        panel.beginSheetModal(for: window) { [weak self, weak v] response in
-            guard let self = self, let v = v, response != .abort else { return }
+        chrome(ObjectIdentifier(view)).nativeSheet = panel
+        panel.beginSheetModal(for: window) { [weak self, weak view] response in
+            guard let self = self, let view, response != .abort else { return }
             let path = response == .OK ? (panel.url?.path ?? "") : ""
-            self.finishNativeSheet(v) {
+            self.finishNativeSheet(view) {
                 withUTF8Arg(path) { ptr, len in
-                    tk_desktop_native_save_as_answer(v.handle, ptr, len)
+                    tk_desktop_native_save_as_answer(view.handle, ptr, len)
                 }
                 return 0
             }
@@ -7129,11 +7129,11 @@ final class TabStripView: NSView {
         return point
     }
 
-    override func scrollWheel(with e: NSEvent) {
+    override func scrollWheel(with event: NSEvent) {
         layoutTabs()
-        guard scroll.overflows(bounds.width) else { return super.scrollWheel(with: e) }
-        if scroll.scroll(e, width: bounds.width) {
-            setHover(local(e))
+        guard scroll.overflows(bounds.width) else { return super.scrollWheel(with: event) }
+        if scroll.scroll(event, width: bounds.width) {
+            setHover(local(event))
             needsDisplay = true
         }
     }
@@ -7153,8 +7153,8 @@ final class TabStripView: NSView {
                       width: Self.closeSize, height: Self.closeSize)
     }
 
-    private func index(at p: NSPoint) -> Int {
-        for tabIndex in tabs.indices where tabRect(tabIndex).contains(p) { return tabIndex }
+    private func index(at point: NSPoint) -> Int {
+        for tabIndex in tabs.indices where tabRect(tabIndex).contains(point) { return tabIndex }
         return -1
     }
 
@@ -7256,20 +7256,20 @@ final class TabStripView: NSView {
         }
     }
 
-    override func mouseMoved(with e: NSEvent) { setHover(local(e)) }
-    override func mouseExited(with e: NSEvent) { setHover(nil) }
+    override func mouseMoved(with event: NSEvent) { setHover(local(event)) }
+    override func mouseExited(with event: NSEvent) { setHover(nil) }
 
-    override func mouseDown(with e: NSEvent) {
-        let p = local(e)
+    override func mouseDown(with event: NSEvent) {
+        let p = local(event)
         let index = index(at: p)
         guard index >= 0 else { return }
         if closeRect(index).contains(p) { onClose?(index) } else { onSelect?(index) }
     }
 
-    override func otherMouseDown(with e: NSEvent) {
+    override func otherMouseDown(with event: NSEvent) {
         // Middle click closes, as in every browser.
-        let index = index(at: local(e))
-        if index >= 0 && e.buttonNumber == 2 { onClose?(index) }
+        let index = index(at: local(event))
+        if index >= 0 && event.buttonNumber == 2 { onClose?(index) }
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
@@ -7947,9 +7947,9 @@ private enum GitLine {
 /// A table that reports Space / Return / Delete / Esc instead of beeping.
 final class GitTable: NSTableView {
     var onKey: ((String) -> Bool)?
-    override func keyDown(with e: NSEvent) {
+    override func keyDown(with event: NSEvent) {
         let key: String
-        switch e.keyCode {
+        switch event.keyCode {
         case 49: key = "space"
         case 36, 76: key = "enter"
         case 51, 117: key = "delete"
@@ -7957,18 +7957,18 @@ final class GitTable: NSTableView {
         default: key = ""
         }
         if !key.isEmpty, onKey?(key) == true { return }
-        super.keyDown(with: e)
+        super.keyDown(with: event)
     }
 }
 
 /// The diff view: Space acts on the line under the cursor.
 final class GitDiffView: NSTextView {
     var onKey: ((String) -> Bool)?
-    override func keyDown(with e: NSEvent) {
-        let key = e.keyCode == 49 ? "space" : e.keyCode == 53 ? "esc"
-              : (e.keyCode == 36 || e.keyCode == 76) ? "enter" : ""
+    override func keyDown(with event: NSEvent) {
+        let key = event.keyCode == 49 ? "space" : event.keyCode == 53 ? "esc"
+              : (event.keyCode == 36 || event.keyCode == 76) ? "enter" : ""
         if !key.isEmpty, onKey?(key) == true { return }
-        super.keyDown(with: e)
+        super.keyDown(with: event)
     }
 }
 
@@ -9316,16 +9316,16 @@ final class FindBar: NSView, NSSearchFieldDelegate {
 
 final class FileTreeTable: NSTableView {
     var onKey: ((String) -> Bool)?
-    override func keyDown(with e: NSEvent) {
+    override func keyDown(with event: NSEvent) {
         let key: String
-        switch e.keyCode {
+        switch event.keyCode {
         case 36, 76: key = "enter"
         case 123: key = "left"
         case 124: key = "right"
         default: key = ""
         }
         if !key.isEmpty, onKey?(key) == true { return }
-        super.keyDown(with: e)
+        super.keyDown(with: event)
     }
 }
 
@@ -11708,11 +11708,11 @@ final class PlatinumPaneHeader: PaneHeaderBase {
     }
 
     /// The control under `p`: its `pressed` index and rect.
-    private func control(at p: NSPoint) -> (Int, NSRect)? {
-        for (boxIndex, (_, r, _)) in boxes.enumerated() where r.insetBy(dx: -2, dy: -2).contains(p) {
+    private func control(at point: NSPoint) -> (Int, NSRect)? {
+        for (boxIndex, (_, r, _)) in boxes.enumerated() where r.insetBy(dx: -2, dy: -2).contains(point) {
             return (boxIndex, r.insetBy(dx: -2, dy: -2))
         }
-        for (buttonIndex, r) in buttonRects.enumerated() where r.maxX < zoomBox.minX - 6 && r.contains(p) {
+        for (buttonIndex, r) in buttonRects.enumerated() where r.maxX < zoomBox.minX - 6 && r.contains(point) {
             return (10 + buttonIndex, r)
         }
         return nil
@@ -12156,8 +12156,8 @@ final class EditorScroller: NSView {
                                        owner: self, userInfo: nil))
     }
 
-    override func mouseEntered(with e: NSEvent) { hovering = true; needsDisplay = true }
-    override func mouseExited(with e: NSEvent) { hovering = false; needsDisplay = true }
+    override func mouseEntered(with event: NSEvent) { hovering = true; needsDisplay = true }
+    override func mouseExited(with event: NSEvent) { hovering = false; needsDisplay = true }
 
     private func scroll(toKnobTop y: CGFloat) {
         guard let view = cellView, view.handle != 0 else { return }
@@ -12169,8 +12169,8 @@ final class EditorScroller: NSView {
         view.redraw()
     }
 
-    override func mouseDown(with e: NSEvent) {
-        let point = convert(e.locationInWindow, from: nil)
+    override func mouseDown(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
         let k = knob
         if k.insetBy(dx: -4, dy: 0).contains(point) {
             dragOffset = point.y - k.minY
@@ -12181,12 +12181,12 @@ final class EditorScroller: NSView {
         }
     }
 
-    override func mouseDragged(with e: NSEvent) {
+    override func mouseDragged(with event: NSEvent) {
         guard let off = dragOffset else { return }
-        scroll(toKnobTop: convert(e.locationInWindow, from: nil).y - off)
+        scroll(toKnobTop: convert(event.locationInWindow, from: nil).y - off)
     }
 
-    override func mouseUp(with e: NSEvent) {
+    override func mouseUp(with event: NSEvent) {
         dragOffset = nil
         needsDisplay = true
     }
@@ -12813,11 +12813,11 @@ enum ListSelection {
 /// core, where the pane has its own keys — the grid's routing.
 final class PaneTable: NSTableView {
     var forward: ((NSEvent) -> Void)?
-    override func keyDown(with e: NSEvent) {
-        switch e.keyCode {
-        case 115, 116, 119, 121, 123, 124, 125, 126: super.keyDown(with: e)
+    override func keyDown(with event: NSEvent) {
+        switch event.keyCode {
+        case 115, 116, 119, 121, 123, 124, 125, 126: super.keyDown(with: event)
         default:
-            if let f = forward, !e.modifierFlags.contains(.command) { f(e) } else { super.keyDown(with: e) }
+            if let f = forward, !event.modifierFlags.contains(.command) { f(event) } else { super.keyDown(with: event) }
         }
     }
 }
@@ -13354,13 +13354,13 @@ enum Platinum {
     /// Draw one line of text, unantialiased, from a whole-point origin;
     /// vertically centered in `r`, cut off with "…" past its right edge.
     /// Every Platinum view is flipped, which the text matrix undoes.
-    static func text(_ text: String, in r: NSRect, font: NSFont = system, color: NSColor = .black,
+    static func text(_ text: String, in rect: NSRect, font: NSFont = system, color: NSColor = .black,
                      center: Bool = false) {
-        guard let cg = NSGraphicsContext.current?.cgContext, r.width > 0 else { return }
-        let t = fitting(text, r.width, font)
+        guard let cg = NSGraphicsContext.current?.cgContext, rect.width > 0 else { return }
+        let t = fitting(text, rect.width, font)
         let (runs, w) = layout(t, font)
-        let x = center ? floor(r.minX + (r.width - w) / 2) : floor(r.minX)
-        let base = baseline(in: r, font)
+        let x = center ? floor(rect.minX + (rect.width - w) / 2) : floor(rect.minX)
+        let base = baseline(in: rect, font)
         cg.saveGState()
         cg.setShouldAntialias(false)
         // The text matrix maps the glyph positions too, so the baseline goes
@@ -13375,8 +13375,8 @@ enum Platinum {
     }
 
     /// Where `text` puts the baseline of a line centered in `r`.
-    static func baseline(in r: NSRect, _ font: NSFont = system) -> CGFloat {
-        floor(r.minY + (r.height - lineHeight(font)) / 2) + ceil(font.ascender)
+    static func baseline(in rect: NSRect, _ font: NSFont = system) -> CGFloat {
+        floor(rect.minY + (rect.height - lineHeight(font)) / 2) + ceil(font.ascender)
     }
 
     /// The blank points before a capital M's ink in the system font. The
@@ -13442,11 +13442,11 @@ enum Platinum {
         }
     }
 
-    static func triangle(in r: NSRect, down: Bool, color: NSColor = .black) {
+    static func triangle(in rect: NSRect, down: Bool, color: NSColor = .black) {
         let context = NSGraphicsContext.current
         let was = context?.shouldAntialias ?? true
         context?.shouldAntialias = false
-        let cx = floor(r.midX), cy = floor(r.midY)
+        let cx = floor(rect.midX), cy = floor(rect.midY)
         let path = NSBezierPath()
         if down {
             path.move(to: NSPoint(x: cx - 4, y: cy - 2)); path.line(to: NSPoint(x: cx + 4, y: cy - 2))
@@ -15843,7 +15843,7 @@ final class TVRingStrip: NSView {
         grid.draw(dirtyRect)
         context.restoreGState()
     }
-    override func mouseDown(with e: NSEvent) { onMouse?(e) }
+    override func mouseDown(with event: NSEvent) { onMouse?(event) }
 }
 
 /// The proxy icon over its two cells of the frame's title row. Clicks go
@@ -16095,10 +16095,10 @@ final class PlatinumTabStrip: NSView {
         return point
     }
 
-    override func scrollWheel(with e: NSEvent) {
+    override func scrollWheel(with event: NSEvent) {
         layoutTabs()
-        guard scroll.overflows(bounds.width) else { return super.scrollWheel(with: e) }
-        if scroll.scroll(e, width: bounds.width) { needsDisplay = true }
+        guard scroll.overflows(bounds.width) else { return super.scrollWheel(with: event) }
+        if scroll.scroll(event, width: bounds.width) { needsDisplay = true }
     }
 
     private func tabRect(_ index: Int) -> NSRect {
@@ -16814,9 +16814,9 @@ final class PlatinumRows: NSView {
         Platinum.scrollBar(sbRect, thumb: maxTop > 0 ? thumbRect : nil, pressed: pressedPart, active: active)
     }
 
-    private func row(at p: NSPoint) -> Int? {
-        guard p.y >= inner.minY, p.x < sbRect.minX else { return nil }
-        let r = top + Int((p.y - inner.minY) / rowH)
+    private func row(at point: NSPoint) -> Int? {
+        guard point.y >= inner.minY, point.x < sbRect.minX else { return nil }
+        let r = top + Int((point.y - inner.minY) / rowH)
         return r < rows.count ? r : nil
     }
 
@@ -17366,9 +17366,9 @@ final class PlatinumGitView: GitViewBase, GitSurface {
 
     // MARK: contextual menus
 
-    private func popUp(_ items: [MenuItem], at e: NSEvent) {
-        guard !items.isEmpty, let w = e.window else { return }
-        let p = w.convertPoint(toScreen: e.locationInWindow)
+    private func popUp(_ items: [MenuItem], at event: NSEvent) {
+        guard !items.isEmpty, let w = event.window else { return }
+        let p = w.convertPoint(toScreen: event.locationInWindow)
         let pm = items.map { PMItem(title: $0.0, separator: $0.0.isEmpty) }
         if let i = PlatinumMenuSession.popUp(pm, selected: 0, over: NSRect(x: p.x, y: p.y - 18, width: 1, height: 18)),
            i >= 0, i < items.count {
@@ -17476,8 +17476,8 @@ final class PlatinumMenuView: NSView {
                       height: items[index].separator ? Self.sepH : Self.itemH)
     }
 
-    func item(at p: NSPoint) -> Int? {
-        for itemIndex in items.indices where rowRect(itemIndex).contains(p) {
+    func item(at point: NSPoint) -> Int? {
+        for itemIndex in items.indices where rowRect(itemIndex).contains(point) {
             return items[itemIndex].separator || !items[itemIndex].enabled ? nil : itemIndex
         }
         return nil
@@ -17566,7 +17566,7 @@ enum PlatinumMenuSession {
             current = index
             highlight(index)
         }
-        func title(at p: NSPoint) -> Int? { titles.firstIndex { $0.contains(p) } }
+        func title(at point: NSPoint) -> Int? { titles.firstIndex { $0.contains(point) } }
         func move(_ d: Int) {
             guard let pv = panel?.menuView else { return }
             let n = pv.items.count
@@ -17766,7 +17766,7 @@ enum PlatinumButtonArt {
 
     /// Paint a grid with its top-left at `p` (a flipped view), one fill per
     /// run of equal pixels.
-    static func paint(_ g: [[Int]], at p: NSPoint) {
+    static func paint(_ g: [[Int]], at point: NSPoint) {
         for (y, row) in g.enumerated() {
             var x = 0
             while x < row.count {
@@ -17774,7 +17774,7 @@ enum PlatinumButtonArt {
                 var e = x + 1
                 while e < row.count && row[e] == v { e += 1 }
                 if v != T {
-                    Platinum.fill(NSRect(x: p.x + CGFloat(x), y: p.y + CGFloat(y), width: CGFloat(e - x), height: 1),
+                    Platinum.fill(NSRect(x: point.x + CGFloat(x), y: point.y + CGFloat(y), width: CGFloat(e - x), height: 1),
                                   Platinum.gray(v))
                 }
                 x = e
