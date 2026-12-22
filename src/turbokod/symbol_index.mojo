@@ -143,13 +143,13 @@ bothers rewriting it."""
 comptime _RESERVE_MAX_FILES = 50000
 
 
-def _starts_with_digit(b: Span[UInt8, _]) -> Bool:
-    if len(b) == 0:
+def _starts_with_digit(bytes: Span[UInt8, _]) -> Bool:
+    if len(bytes) == 0:
         return False
-    return 0x30 <= Int(b[0]) and Int(b[0]) <= 0x39
+    return 0x30 <= Int(bytes[0]) and Int(bytes[0]) <= 0x39
 
 
-def _hash_bytes(b: Span[UInt8, _]) -> UInt64:
+def _hash_bytes(bytes: Span[UInt8, _]) -> UInt64:
     """FNV-1a. Used for both of this module's lookup tables.
 
     Both tables replaced linear scans that were quietly quadratic: the
@@ -159,7 +159,7 @@ def _hash_bytes(b: Span[UInt8, _]) -> UInt64:
     O(unique^2 * len) in a re-scan of the growing segment, which a
     single large generated file could stretch into seconds."""
     var h = UInt64(0xCBF29CE484222325)
-    for ref byte in b:
+    for ref byte in bytes:
         h = (h ^ UInt64(byte)) * UInt64(0x100000001B3)
     return h
 
@@ -530,8 +530,8 @@ struct SymbolIndex(Movable):
                 - Int(self.segments[sid].blob_start)
         self.file_segment[fid] = Int32(-1)
 
-    def _add_segment(mut self, fid: Int, b: Span[UInt8, _]):
-        """Tokenize ``b`` and append its unique identifiers as a fresh
+    def _add_segment(mut self, fid: Int, bytes: Span[UInt8, _]):
+        """Tokenize ``bytes`` and append its unique identifiers as a fresh
         segment owned by ``fid``."""
         var seg_id = len(self.segments)
         var blob_start = len(self.blob)
@@ -540,7 +540,7 @@ struct SymbolIndex(Movable):
         # Holds ``entry ordinal + 1``. Sized from the byte count because
         # no distinct-identifier estimate is available up front, and one
         # identifier per four bytes is a safe over-estimate for source.
-        var slot_cap = _slot_capacity_for(len(b) // 4 + 1)
+        var slot_cap = _slot_capacity_for(len(bytes) // 4 + 1)
         var slots = List[Int32](capacity=slot_cap)
         for _ in range(slot_cap):
             slots.append(Int32(0))
@@ -553,9 +553,9 @@ struct SymbolIndex(Movable):
         # minified file.
         var line_end = -1
         var offset = 0
-        var length = len(b)
+        var length = len(bytes)
         while offset < length:
-            var c = b[offset]
+            var c = bytes[offset]
             if c == 0x0A:
                 line += 1
                 offset += 1
@@ -566,9 +566,9 @@ struct SymbolIndex(Movable):
                 offset += 1
                 continue
             var start = offset
-            while offset < length and is_ascii_ident_byte(b[offset]):
+            while offset < length and is_ascii_ident_byte(bytes[offset]):
                 offset += 1
-            var span = b[start:offset]
+            var span = bytes[start:offset]
             if len(span) < SYMBOL_MIN_LEN or len(span) > SYMBOL_MAX_LEN:
                 continue
             # A token that opens with a digit is a number or a hex
@@ -583,13 +583,13 @@ struct SymbolIndex(Movable):
             # case, ``a.b``, ``f(x)``, ``x, y`` — skips the scan-back.
             var is_def = False
             if start == line_start \
-                    or b[start - 1] == 0x20 or b[start - 1] == 0x09:
+                    or bytes[start - 1] == 0x20 or bytes[start - 1] == 0x09:
                 if line_end < 0:
                     line_end = offset
-                    while line_end < length and b[line_end] != 0x0A:
+                    while line_end < length and bytes[line_end] != 0x0A:
                         line_end += 1
                 is_def = is_definition_site(
-                    b[line_start:line_end], start - line_start,
+                    bytes[line_start:line_end], start - line_start,
                     offset - line_start,
                 )
             var h = Int(_hash_bytes(span)) & mask

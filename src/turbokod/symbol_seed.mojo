@@ -277,23 +277,23 @@ def _is_test_dir_segment(seg: Span[UInt8, _]) -> Bool:
         or _eq(seg, "spec") or _eq(seg, "specs") or _eq(seg, "testing")
 
 
-def _starts(b: Span[UInt8, _], lit: StringSpan) -> Bool:
-    var bytes = lit.as_bytes()
-    if len(b) < len(bytes):
+def _starts(bytes: Span[UInt8, _], lit: StringSpan) -> Bool:
+    var literal = lit.as_bytes()
+    if len(bytes) < len(literal):
         return False
-    for offset in range(len(bytes)):
-        if b[offset] != bytes[offset]:
+    for offset in range(len(literal)):
+        if bytes[offset] != literal[offset]:
             return False
     return True
 
 
-def _ends(b: Span[UInt8, _], lit: StringSpan) -> Bool:
-    var bytes = lit.as_bytes()
-    if len(b) < len(bytes):
+def _ends(bytes: Span[UInt8, _], lit: StringSpan) -> Bool:
+    var literal = lit.as_bytes()
+    if len(bytes) < len(literal):
         return False
-    var off = len(b) - len(bytes)
-    for offset in range(len(bytes)):
-        if b[off + offset] != bytes[offset]:
+    var off = len(bytes) - len(literal)
+    for offset in range(len(literal)):
+        if bytes[off + offset] != literal[offset]:
             return False
     return True
 

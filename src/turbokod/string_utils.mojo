@@ -567,16 +567,16 @@ def scan_decimal(bytes: Span[UInt8, _], mut p: Int) -> Int:
     return v if p > start else -1
 
 
-def parse_uint_range(b: Span[UInt8, _], start: Int, end: Int) -> Int:
-    """Parse ``b[start:end]`` as a non-negative decimal; ``-1`` when the
+def parse_uint_range(bytes: Span[UInt8, _], start: Int, end: Int) -> Int:
+    """Parse ``bytes[start:end]`` as a non-negative decimal; ``-1`` when the
     range is empty or holds a non-digit."""
     if end <= start:
         return -1
     var n = 0
     for offset in range(start, end):
-        if not is_ascii_digit(b[offset]):
+        if not is_ascii_digit(bytes[offset]):
             return -1
-        n = n * 10 + Int(b[offset] - 0x30)
+        n = n * 10 + Int(bytes[offset] - 0x30)
     return n
 
 
@@ -826,16 +826,16 @@ comptime _SIMD_WIDTH: Int = 32
 
 
 def _one_cell_run(
-    b: Span[UInt8, _], lo: Int, hi: Int, tabs_expand: Bool,
+    bytes: Span[UInt8, _], lo: Int, hi: Int, tabs_expand: Bool,
 ) -> Int:
-    """The first index in ``b[lo:hi]`` whose byte is not exactly one cell
+    """The first index in ``bytes[lo:hi]`` whose byte is not exactly one cell
     — not ASCII, or (with ``tabs_expand``) a tab — or ``hi``. Checked 32
     bytes at a time, so the caller's per-codepoint loop only handles the
     bytes that need it. Most text needs none: measuring every line of a
     19k-line file took 555 us a byte at a time and takes 180 this way
     (1160 us to 173 for ``display_columns``, which decoded every
     codepoint)."""
-    var p = b.unsafe_ptr()
+    var p = bytes.unsafe_ptr()
     var high = SIMD[DType.uint8, _SIMD_WIDTH](0x80)
     var tab = SIMD[DType.uint8, _SIMD_WIDTH](0x09)
     var offset = lo

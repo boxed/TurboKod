@@ -31,36 +31,36 @@ comptime _W = 32
 # ---------------------------------------------------------------- folds
 
 
-def fold_branchy_into(b: Span[UInt8, _], mut out: List[UInt8]):
+def fold_branchy_into(bytes: Span[UInt8, _], mut out: List[UInt8]):
     """The idiom case_fold.mojo replaced in quick_open / type_ahead /
     find_symbol / editorconfig: per-byte compare-and-branch."""
-    for ref byte in b:
+    for ref byte in bytes:
         var c = Int(byte)
         if 0x41 <= c and c <= 0x5A:
             c += 0x20
         out.append(UInt8(c))
 
 
-def fold_branchy_stop_early(b: Span[UInt8, _], mut out: List[UInt8]) -> Int:
+def fold_branchy_stop_early(bytes: Span[UInt8, _], mut out: List[UInt8]) -> Int:
     """Branchy *and* bails at the first non-ASCII byte -- the shape the
     blog post measured at 3.1 GiB/s. Returns where it stopped."""
-    for offset in range(len(b)):
-        if b[offset] >= 0x80:
+    for offset in range(len(bytes)):
+        if bytes[offset] >= 0x80:
             return offset
-        var c = Int(b[offset])
+        var c = Int(bytes[offset])
         if 0x41 <= c and c <= 0x5A:
             c += 0x20
         out.append(UInt8(c))
-    return len(b)
+    return len(bytes)
 
 
-def fold_branchless_into(b: Span[UInt8, _], mut out: List[UInt8]) -> UInt8:
+def fold_branchless_into(bytes: Span[UInt8, _], mut out: List[UInt8]) -> UInt8:
     """Scalar branchless: OR every byte into an accumulator, set bit 5
     unconditionally from a wrapping range test. Returns the high-bit
     accumulator (``& 0x80 != 0`` -> the input had non-ASCII)."""
-    var length = len(b)
+    var length = len(bytes)
     out.resize(length, 0)
-    var src = b.unsafe_ptr()
+    var src = bytes.unsafe_ptr()
     var dst = out.unsafe_ptr()
     var acc = UInt8(0)
     for offset in range(length):
@@ -71,11 +71,11 @@ def fold_branchless_into(b: Span[UInt8, _], mut out: List[UInt8]) -> UInt8:
     return acc
 
 
-def fold_simd_into(b: Span[UInt8, _], mut out: List[UInt8]) -> UInt8:
+def fold_simd_into(bytes: Span[UInt8, _], mut out: List[UInt8]) -> UInt8:
     """Explicit SIMD, 32 bytes per iteration, same branchless formula."""
-    var length = len(b)
+    var length = len(bytes)
     out.resize(length, 0)
-    var src = b.unsafe_ptr()
+    var src = bytes.unsafe_ptr()
     var dst = out.unsafe_ptr()
     var acc_v = SIMD[DType.uint8, _W](0)
     var offset = 0
@@ -187,9 +187,9 @@ def find_simd(hb: Span[UInt8, _], nb: Span[UInt8, _], start: Int) -> Int:
     return -1
 
 
-def count_newlines(b: Span[UInt8, _], upto: Int) -> Int:
+def count_newlines(bytes: Span[UInt8, _], upto: Int) -> Int:
     """Line number of a byte offset: SIMD popcount of ``\\n``."""
-    var p = b.unsafe_ptr()
+    var p = bytes.unsafe_ptr()
     var acc = SIMD[DType.uint8, _W](0)
     var offset = 0
     var total = 0

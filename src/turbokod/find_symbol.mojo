@@ -868,48 +868,48 @@ def enclosing_container(text: String, line: Int) -> String:
     return out^
 
 
-def _line_indent(b: Span[UInt8, _], start: Int) -> Int:
+def _line_indent(bytes: Span[UInt8, _], start: Int) -> Int:
     var offset = start
-    while offset < len(b) and (b[offset] == 0x20 or b[offset] == 0x09):
+    while offset < len(bytes) and (bytes[offset] == 0x20 or bytes[offset] == 0x09):
         offset += 1
     return offset - start
 
 
-def _container_opener_name(b: Span[UInt8, _], start: Int) -> String:
+def _container_opener_name(bytes: Span[UInt8, _], start: Int) -> String:
     """If the line at ``start`` opens a class-like scope, its name.
 
     Leading modifiers (``pub``, ``export``, ``abstract``, …) are
     skipped; generic parameters between the keyword and the name
     (``impl<T> Foo``) too."""
     var p = start
-    var length = len(b)
+    var length = len(bytes)
     while True:
         var w0 = p
-        while p < length and is_ascii_ident_byte(b[p]):
+        while p < length and is_ascii_ident_byte(bytes[p]):
             p += 1
         if p == w0:
             return String("")
-        var word = String(StringSpan(unsafe_from_utf8=b[w0:p]))
-        while p < length and (b[p] == 0x20 or b[p] == 0x09):
+        var word = String(StringSpan(unsafe_from_utf8=bytes[w0:p]))
+        while p < length and (bytes[p] == 0x20 or bytes[p] == 0x09):
             p += 1
         if _is_container_keyword(word):
-            if p < length and b[p] == 0x3C:   # '<' — skip generics
+            if p < length and bytes[p] == 0x3C:   # '<' — skip generics
                 var depth = 0
-                while p < length and b[p] != 0x0A:
-                    if b[p] == 0x3C:
+                while p < length and bytes[p] != 0x0A:
+                    if bytes[p] == 0x3C:
                         depth += 1
-                    elif b[p] == 0x3E:
+                    elif bytes[p] == 0x3E:
                         depth -= 1
                         if depth == 0:
                             p += 1
                             break
                     p += 1
-                while p < length and (b[p] == 0x20 or b[p] == 0x09):
+                while p < length and (bytes[p] == 0x20 or bytes[p] == 0x09):
                     p += 1
             var s = p
-            while p < length and is_ascii_ident_byte(b[p]):
+            while p < length and is_ascii_ident_byte(bytes[p]):
                 p += 1
-            return String(StringSpan(unsafe_from_utf8=b[s:p]))
+            return String(StringSpan(unsafe_from_utf8=bytes[s:p]))
         if not _is_container_modifier(word):
             return String("")
 
@@ -1015,7 +1015,7 @@ def container_members_matching(
     return out^
 
 
-def _member_name_span(b: Span[UInt8, _], start: Int, end: Int) -> Tuple[Int, Int]:
+def _member_name_span(bytes: Span[UInt8, _], start: Int, end: Int) -> Tuple[Int, Int]:
     """Byte span of the member a class-body line declares, or ``(0, 0)``.
 
     Skips leading definition keywords and modifiers (``def``,
@@ -1027,23 +1027,23 @@ def _member_name_span(b: Span[UInt8, _], start: Int, end: Int) -> Tuple[Int, Int
     var p = start
     while True:
         var w0 = p
-        if p >= end or (b[p] >= 0x30 and b[p] <= 0x39):
+        if p >= end or (bytes[p] >= 0x30 and bytes[p] <= 0x39):
             return (0, 0)
-        while p < end and is_ascii_ident_byte(b[p]):
+        while p < end and is_ascii_ident_byte(bytes[p]):
             p += 1
         if p == w0:
             return (0, 0)
         var w1 = p
-        while p < end and (b[p] == 0x20 or b[p] == 0x09):
+        while p < end and (bytes[p] == 0x20 or bytes[p] == 0x09):
             p += 1
         var follows_name = p < end and (
-            (b[p] == 0x3D and (p + 1 >= end or b[p + 1] != 0x3D))
-            or b[p] == 0x3A or b[p] == 0x28
+            (bytes[p] == 0x3D and (p + 1 >= end or bytes[p + 1] != 0x3D))
+            or bytes[p] == 0x3A or bytes[p] == 0x28
         )
         if follows_name:
             return (w0, w1)
-        var word = String(StringSpan(unsafe_from_utf8=b[w0:w1]))
-        if not (is_definition_keyword(b[w0:w1])
+        var word = String(StringSpan(unsafe_from_utf8=bytes[w0:w1]))
+        if not (is_definition_keyword(bytes[w0:w1])
                 or _is_container_keyword(word)
                 or _is_container_modifier(word)
                 or word == "async" or word == "override"

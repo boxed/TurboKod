@@ -16,10 +16,10 @@ from std.collections.list import List
 comptime _MIN_SLOTS = 64
 
 
-def _hash(w: Span[UInt8, _]) -> UInt32:
+def _hash(bytes: Span[UInt8, _]) -> UInt32:
     """32-bit FNV-1a."""
     var h = UInt32(2166136261)
-    for ref byte in w:
+    for ref byte in bytes:
         h = (h ^ UInt32(byte)) * UInt32(16777619)
     return h
 
@@ -76,49 +76,49 @@ struct WordSet(Copyable, Movable):
             off = end + 1
         self.slots = slots^
 
-    def _equals(self, off: Int, w: Span[UInt8, _]) -> Bool:
-        var length = len(w)
+    def _equals(self, off: Int, bytes: Span[UInt8, _]) -> Bool:
+        var length = len(bytes)
         if off + length >= len(self.blob) or self.blob[off + length] != 0:
             return False
         for offset in range(length):
-            if self.blob[off + offset] != w[offset]:
+            if self.blob[off + offset] != bytes[offset]:
                 return False
         return True
 
-    def _slot_of(self, w: Span[UInt8, _]) -> Int:
-        """The slot holding ``w``, or the empty one it would go in. Needs a
+    def _slot_of(self, bytes: Span[UInt8, _]) -> Int:
+        """The slot holding ``bytes``, or the empty one it would go in. Needs a
         table (``len(slots) > 0``)."""
         var mask = len(self.slots) - 1
-        var s = Int(_hash(w)) & mask
+        var s = Int(_hash(bytes)) & mask
         while True:
             var off = Int(self.slots[s])
-            if off == 0 or self._equals(off, w):
+            if off == 0 or self._equals(off, bytes):
                 return s
             s = (s + 1) & mask
 
-    def has(self, w: Span[UInt8, _]) -> Bool:
-        if self.count == 0 or len(w) == 0:
+    def has(self, bytes: Span[UInt8, _]) -> Bool:
+        if self.count == 0 or len(bytes) == 0:
             return False
-        return self.slots[self._slot_of(w)] != 0
+        return self.slots[self._slot_of(bytes)] != 0
 
-    def add(mut self, w: Span[UInt8, _]) -> Bool:
-        """Add ``w``; False if it was already there, or can't be stored (an
+    def add(mut self, bytes: Span[UInt8, _]) -> Bool:
+        """Add ``bytes``; False if it was already there, or can't be stored (an
         empty word, or one with a NUL in it)."""
-        var length = len(w)
+        var length = len(bytes)
         if length == 0:
             return False
         for offset in range(length):
-            if w[offset] == 0:
+            if bytes[offset] == 0:
                 return False
         if (self.count + 1) * 4 > len(self.slots) * 3:
             self._rehash(max(len(self.slots) * 2, _MIN_SLOTS))
-        var s = self._slot_of(w)
+        var s = self._slot_of(bytes)
         if self.slots[s] != 0:
             return False
         if len(self.blob) == 0:
             self.blob.append(0)
         self.slots[s] = UInt32(len(self.blob))
-        self.blob.extend(w)
+        self.blob.extend(bytes)
         self.blob.append(0)
         self.count += 1
         return True

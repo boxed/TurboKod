@@ -794,17 +794,17 @@ def _byte_to_string(b: UInt8) -> String:
     return chr(Int(b))
 
 
-def _first_char_len(b: Span[UInt8, _]) -> Int:
-    """Byte length of the first UTF-8 codepoint in ``b`` (0 when empty),
+def _first_char_len(bytes: Span[UInt8, _]) -> Int:
+    """Byte length of the first UTF-8 codepoint in ``bytes`` (0 when empty),
     capped to the bytes actually present."""
-    if len(b) == 0:
+    if len(bytes) == 0:
         return 0
-    var c = Int(b[0])
+    var c = Int(bytes[0])
     var n = 1
     if c >= 0xF0:    n = 4
     elif c >= 0xE0:  n = 3
     elif c >= 0xC0:  n = 2
-    return min(n, len(b))
+    return min(n, len(bytes))
 
 
 def _take_first_char(text: String) -> String:
@@ -1106,13 +1106,13 @@ def _underline_row_links(
             painter.set_attr(canvas, x, y, attr)
 
 
-def _scan_uint(b: Span[UInt8, _], mut offset: Int) -> Int:
-    """Read the decimal digits at ``b[offset:]``, advancing ``offset`` past
+def _scan_uint(bytes: Span[UInt8, _], mut offset: Int) -> Int:
+    """Read the decimal digits at ``bytes[offset:]``, advancing ``offset`` past
     them; ``-1`` when there are none."""
     var start = offset
-    while offset < len(b) and is_ascii_digit(b[offset]):
+    while offset < len(bytes) and is_ascii_digit(bytes[offset]):
         offset += 1
-    return parse_uint_range(b, start, offset)
+    return parse_uint_range(bytes, start, offset)
 
 
 def _parse_hunk_starts(line: String, mut old_start: Int, mut new_start: Int):

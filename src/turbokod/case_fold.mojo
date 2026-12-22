@@ -115,16 +115,16 @@ def _fold_vec(v: SIMD[DType.uint8, FOLD_W]) -> SIMD[DType.uint8, FOLD_W]:
     return v | (is_upper.cast[DType.uint8]() << 5)
 
 
-def is_ascii(b: Span[UInt8, _]) -> Bool:
-    """True when every byte of ``b`` is < 0x80.
+def is_ascii(bytes: Span[UInt8, _]) -> Bool:
+    """True when every byte of ``bytes`` is < 0x80.
 
     The "don't stop early" shape: OR everything into an accumulator and
     test the high bit once at the end, so the loop has no data-dependent
     exit and vectorizes. A ``return False`` on the first high byte would
     look like a win and cost ~40x on the (common) all-ASCII input this is
     a gate for."""
-    var length = len(b)
-    var p = b.unsafe_ptr()
+    var length = len(bytes)
+    var p = bytes.unsafe_ptr()
     var acc_v = SIMD[DType.uint8, FOLD_W](0)
     var offset = 0
     while offset + FOLD_W <= length:
@@ -137,16 +137,16 @@ def is_ascii(b: Span[UInt8, _]) -> Bool:
     return (acc & 0x80) == 0
 
 
-def fold_ascii_into(b: Span[UInt8, _], mut out: List[UInt8]) -> Bool:
-    """ASCII-fold ``b`` into ``out`` (resized to ``len(b)``), returning
+def fold_ascii_into(bytes: Span[UInt8, _], mut out: List[UInt8]) -> Bool:
+    """ASCII-fold ``bytes`` into ``out`` (resized to ``len(b)``), returning
     whether the input was pure ASCII. Same length in, same length out.
 
     Used where a folded copy genuinely is the product (sort keys, config
     tokens). The search functions below don't need it — they fold in
     register."""
-    var length = len(b)
+    var length = len(bytes)
     out.resize(length, 0)
-    var src = b.unsafe_ptr()
+    var src = bytes.unsafe_ptr()
     var dst = out.unsafe_ptr()
     var acc_v = SIMD[DType.uint8, FOLD_W](0)
     var offset = 0

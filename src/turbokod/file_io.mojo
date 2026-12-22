@@ -627,11 +627,11 @@ def sort_directory_listing(
     permute(is_dirs, order)
 
 
-def looks_binary(b: Span[UInt8, _], sniff: Int) -> Bool:
+def looks_binary(bytes: Span[UInt8, _], sniff: Int) -> Bool:
     """A NUL byte in the first ``sniff`` bytes: binary, as far as text
     tools here are concerned."""
-    for offset in range(min(len(b), sniff)):
-        if b[offset] == 0:
+    for offset in range(min(len(bytes), sniff)):
+        if bytes[offset] == 0:
             return True
     return False
 

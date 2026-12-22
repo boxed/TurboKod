@@ -247,12 +247,12 @@ struct Speller(Movable):
         else:
             self._own.add(w)
 
-    def _base_add_bytes(mut self, w: Span[UInt8, _]):
+    def _base_add_bytes(mut self, bytes: Span[UInt8, _]):
         """``_base_add`` for normalized bytes that aren't a ``String`` yet."""
         if self.shared != 0:
-            _ = spell_base_at(self.shared)[].words.add(w)
+            _ = spell_base_at(self.shared)[].words.add(bytes)
         else:
-            _ = self._own.words.add(w)
+            _ = self._own.words.add(bytes)
 
     def _base_reserve(mut self, bytes: Int, words: Int):
         if self.shared != 0:
