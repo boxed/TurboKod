@@ -74,20 +74,20 @@ def test_help_hotkeys_opens_readonly_reference() raises:
     """Help ▸ Keyboard Shortcuts opens a single read-only window whose
     body documents the editor-level chords that have no menu item.
     Dispatching again refocuses rather than stacking duplicates."""
-    var d = Desktop()
+    var desktop = Desktop()
     var screen = Rect(0, 0, 120, 40)
-    var before = len(d.windows.windows)
-    _ = d.dispatch_action(HELP_HOTKEYS, screen)
-    assert_equal(len(d.windows.windows), before + 1)
-    var index = len(d.windows.windows) - 1
-    assert_equal(d.windows.windows[index].title, String("Keyboard Shortcuts"))
-    assert_true(d.windows.windows[index].editor.read_only)
-    assert_true(not d.windows.windows[index].editor.line_numbers)
+    var before = len(desktop.windows.windows)
+    _ = desktop.dispatch_action(HELP_HOTKEYS, screen)
+    assert_equal(len(desktop.windows.windows), before + 1)
+    var index = len(desktop.windows.windows) - 1
+    assert_equal(desktop.windows.windows[index].title, String("Keyboard Shortcuts"))
+    assert_true(desktop.windows.windows[index].editor.read_only)
+    assert_true(not desktop.windows.windows[index].editor.line_numbers)
     # Body joins to one string; check both a registry-backed binding and
     # an editor-only chord that no menu surfaces.
     var body = String("")
-    for r in range(d.windows.windows[index].editor.buffer.line_count()):
-        body = body + d.windows.windows[index].editor.buffer.line(r) + String("\n")
+    for r in range(desktop.windows.windows[index].editor.buffer.line_count()):
+        body = body + desktop.windows.windows[index].editor.buffer.line(r) + String("\n")
     assert_true(String("Grow selection") in body)
     assert_true(String("Cmd+Up") in body)
     assert_true(String("Save") in body)
@@ -97,8 +97,8 @@ def test_help_hotkeys_opens_readonly_reference() raises:
     assert_true(String("F2 / Shift+F6") in body)
     assert_true(String("Rename symbol") in body)
     # Second dispatch must not open a duplicate.
-    _ = d.dispatch_action(HELP_HOTKEYS, screen)
-    assert_equal(len(d.windows.windows), before + 1)
+    _ = desktop.dispatch_action(HELP_HOTKEYS, screen)
+    assert_equal(len(desktop.windows.windows), before + 1)
 
 
 def test_prev_codepoint_start_tolerates_past_eol_columns() raises:
@@ -429,22 +429,22 @@ def test_dispatch_paste_targets_focused_terminal_pane() raises:
     text is empty, so the selection is simply deleted)."""
     var path = _temp_path(String("_dpaste.txt"))
     assert_true(write_file(path, String("hello\n")))
-    var d = Desktop()
-    d.windows.add(Window.from_file(String("dpaste.txt"), Rect(0, 1, 40, 12), path))
+    var desktop = Desktop()
+    desktop.windows.add(Window.from_file(String("dpaste.txt"), Rect(0, 1, 40, 12), path))
     # Select "hello" so a stray editor paste would visibly mutate the buffer.
-    d.windows.windows[0].editor.move_to(0, 0, False)
-    d.windows.windows[0].editor.move_to(0, 5, True)
-    assert_true(d.windows.windows[0].editor.has_selection())
+    desktop.windows.windows[0].editor.move_to(0, 0, False)
+    desktop.windows.windows[0].editor.move_to(0, 5, True)
+    assert_true(desktop.windows.windows[0].editor.has_selection())
     # A focused terminal pane (no pty child needed — routing is what's
     # under test; the pty write is a no-op when the child isn't alive).
     var pane = TerminalPane()
     pane.visible = True
     pane.focused = True
-    d.terminal_panes.append(pane^)
-    var maybe = d.dispatch_action(EDITOR_PASTE, _SCREEN)
+    desktop.terminal_panes.append(pane^)
+    var maybe = desktop.dispatch_action(EDITOR_PASTE, _SCREEN)
     assert_false(Bool(maybe))
-    assert_equal(d.windows.windows[0].editor.buffer.line(0), String("hello"))
-    assert_true(d.windows.windows[0].editor.has_selection())
+    assert_equal(desktop.windows.windows[0].editor.buffer.line(0), String("hello"))
+    assert_true(desktop.windows.windows[0].editor.has_selection())
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
@@ -457,23 +457,23 @@ def test_app_focus_out_saves_all_dirty_windows_by_default() raises:
     var path_b = _temp_path(String("_app_fo_b.txt"))
     assert_true(write_file(path_a, String("aaa\n")))
     assert_true(write_file(path_b, String("bbb\n")))
-    var d = Desktop()
+    var desktop = Desktop()
     # Sanity-check the default is on.
-    assert_true(d.config.auto_save)
-    d.windows.add(Window.from_file(String("a"), Rect(0, 1, 40, 12), path_a))
-    d.windows.add(Window.from_file(String("b"), Rect(40, 1, 80, 12), path_b))
+    assert_true(desktop.config.auto_save)
+    desktop.windows.add(Window.from_file(String("a"), Rect(0, 1, 40, 12), path_a))
+    desktop.windows.add(Window.from_file(String("b"), Rect(40, 1, 80, 12), path_b))
     # Make both dirty.
     for window_index in range(2):
-        _ = d.windows.windows[window_index].editor.handle_key(
+        _ = desktop.windows.windows[window_index].editor.handle_key(
             Event.key_event(KEY_END), Rect(0, 1, 40, 12),
         )
-        _ = d.windows.windows[window_index].editor.handle_key(
+        _ = desktop.windows.windows[window_index].editor.handle_key(
             Event.key_event(UInt32(ord("!"))), Rect(0, 1, 40, 12),
         )
-        assert_true(d.windows.windows[window_index].editor.dirty)
-    _ = d.handle_event(Event.focus_event(False), _SCREEN)
-    assert_false(d.windows.windows[0].editor.dirty)
-    assert_false(d.windows.windows[1].editor.dirty)
+        assert_true(desktop.windows.windows[window_index].editor.dirty)
+    _ = desktop.handle_event(Event.focus_event(False), _SCREEN)
+    assert_false(desktop.windows.windows[0].editor.dirty)
+    assert_false(desktop.windows.windows[1].editor.dirty)
     assert_equal(read_file(path_a), String("aaa!\n"))
     assert_equal(read_file(path_b), String("bbb!\n"))
     _ = external_call["unlink", Int32]((path_a + String("\0")).unsafe_ptr())
@@ -529,34 +529,34 @@ def test_alt_letter_opens_menu_by_mnemonic() raises:
     """Alt+<letter> opens the first visible menu whose label starts with
     that letter (case-insensitive). The leading letter is what the menu
     bar paints in red as the mnemonic hint."""
-    var d = Desktop()
+    var desktop = Desktop()
     var file_items = List[MenuItem]()
     file_items.append(MenuItem(String("New"), String("noop")))
-    d.menu_bar.add(Menu(String("File"), file_items^))
+    desktop.menu_bar.add(Menu(String("File"), file_items^))
     var edit_items = List[MenuItem]()
     edit_items.append(MenuItem(String("Find..."), EDITOR_FIND))
-    d.menu_bar.add(Menu(String("Edit"), edit_items^))
+    desktop.menu_bar.add(Menu(String("Edit"), edit_items^))
     # Alt+F opens File.
-    _ = d.handle_event(Event.key_event(UInt32(ord("f")), MOD_ALT), _SCREEN)
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("f")), MOD_ALT), _SCREEN)
     var file_index = -1
     var edit_index = -1
-    for menu_index in range(len(d.menu_bar.menus)):
-        if d.menu_bar.menus[menu_index].label == String("File"):
+    for menu_index in range(len(desktop.menu_bar.menus)):
+        if desktop.menu_bar.menus[menu_index].label == String("File"):
             file_index = menu_index
-        elif d.menu_bar.menus[menu_index].label == String("Edit"):
+        elif desktop.menu_bar.menus[menu_index].label == String("Edit"):
             edit_index = menu_index
-    assert_equal(d.menu_bar.open_index, file_index)
+    assert_equal(desktop.menu_bar.open_index, file_index)
     # Alt+E switches to Edit.
-    _ = d.handle_event(Event.key_event(UInt32(ord("e")), MOD_ALT), _SCREEN)
-    assert_equal(d.menu_bar.open_index, edit_index)
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("e")), MOD_ALT), _SCREEN)
+    assert_equal(desktop.menu_bar.open_index, edit_index)
     # Uppercase works too.
-    d.menu_bar.close()
-    _ = d.handle_event(Event.key_event(UInt32(ord("F")), MOD_ALT), _SCREEN)
-    assert_equal(d.menu_bar.open_index, file_index)
+    desktop.menu_bar.close()
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("F")), MOD_ALT), _SCREEN)
+    assert_equal(desktop.menu_bar.open_index, file_index)
     # No matching letter → no-op (menu stays closed).
-    d.menu_bar.close()
-    _ = d.handle_event(Event.key_event(UInt32(ord("z")), MOD_ALT), _SCREEN)
-    assert_false(d.menu_bar.is_open())
+    desktop.menu_bar.close()
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("z")), MOD_ALT), _SCREEN)
+    assert_false(desktop.menu_bar.is_open())
 
 
 def test_detached_settings_clipboard_chord_does_not_recurse() raises:
@@ -575,27 +575,27 @@ def test_detached_settings_clipboard_chord_does_not_recurse() raises:
     suite's clipboard is a sink, so what was cut isn't checked, and ⌘V
     pastes nothing; it must still be taken as a paste, not typed as "v".)
     """
-    var d = Desktop()
-    d.set_settings_detached(True)
-    d.settings.open(TurbokodConfig())
-    assert_true(d.settings.active)
-    d.settings.language_editor.open(
+    var desktop = Desktop()
+    desktop.set_settings_detached(True)
+    desktop.settings.open(TurbokodConfig())
+    assert_true(desktop.settings.active)
+    desktop.settings.language_editor.open(
         String("lang"), List[String](), List[String](), False,
     )
     var canvas = Canvas(_SCREEN.b.x, _SCREEN.b.y)
     # Laying the dialog out focuses its first field, the language id,
     # with all of its text selected.
-    d.paint_settings(canvas, _SCREEN)
-    assert_equal(d.settings.language_editor.language_id, String("lang"))
+    desktop.paint_settings(canvas, _SCREEN)
+    assert_equal(desktop.settings.language_editor.language_id, String("lang"))
     # Pre-fix this recursed to a stack overflow; post-fix it returns, the
     # chord going to the Settings window's top dialog.
-    var maybe = d.dispatch_action(EDITOR_CUT, _SCREEN)
+    var maybe = desktop.dispatch_action(EDITOR_CUT, _SCREEN)
     assert_false(Bool(maybe))
-    assert_true(d.settings.language_editor.active)
-    assert_equal(d.settings.language_editor.language_id, String(""))
-    var maybe2 = d.dispatch_action(EDITOR_PASTE, _SCREEN)
+    assert_true(desktop.settings.language_editor.active)
+    assert_equal(desktop.settings.language_editor.language_id, String(""))
+    var maybe2 = desktop.dispatch_action(EDITOR_PASTE, _SCREEN)
     assert_false(Bool(maybe2))
-    assert_equal(d.settings.language_editor.language_id, String(""))
+    assert_equal(desktop.settings.language_editor.language_id, String(""))
 
 
 def test_is_printable_ascii_gates_search_keys() raises:
@@ -922,17 +922,17 @@ def test_restore_caps_to_most_recently_focused() raises:
 
     var screen = Rect(0, 0, 80, 30)
     var canvas = Canvas(80, 30)
-    var d = Desktop()
-    d.open_project(root)
-    d.config.max_open_windows = 2
-    assert_true(d._pending_restore)
-    d.paint(canvas, screen)
+    var desktop = Desktop()
+    desktop.open_project(root)
+    desktop.config.max_open_windows = 2
+    assert_true(desktop._pending_restore)
+    desktop.paint(canvas, screen)
     # Only two documents reopened: focused ``a`` (always kept) and the
     # most-recently-focused ``b``; ``c`` is dropped.
-    assert_equal(len(_document_names(d)), 2)
-    assert_true(_docs_contains(d, String("a.txt")))
-    assert_true(_docs_contains(d, String("b.txt")))
-    assert_false(_docs_contains(d, String("c.txt")))
+    assert_equal(len(_document_names(desktop)), 2)
+    assert_true(_docs_contains(desktop, String("a.txt")))
+    assert_true(_docs_contains(desktop, String("b.txt")))
+    assert_false(_docs_contains(desktop, String("c.txt")))
     _ = external_call["system", Int32](cleanup.unsafe_ptr())
 
 
@@ -1174,16 +1174,16 @@ def test_picking_a_deleted_project_drops_it_from_the_recents() raises:
     """A recent project deleted since the Project menu was built isn't
     opened when picked: it leaves the recents (so the menu), and the
     status bar says why."""
-    var d = Desktop()
-    d.host_owns_menu = True
+    var desktop = Desktop()
+    desktop.host_owns_menu = True
     var gone = _temp_path(String("gone-project"))
     var kept = _temp_path(String("kept-project"))
-    d.config.recent_projects = [gone, kept]
-    var r = d.dispatch_action(PROJECT_OPEN_RECENT_PREFIX + gone, _SCREEN)
+    desktop.config.recent_projects = [gone, kept]
+    var r = desktop.dispatch_action(PROJECT_OPEN_RECENT_PREFIX + gone, _SCREEN)
     assert_false(Bool(r))
-    assert_equal(d.config.recent_projects, [kept])
-    assert_equal(d.status_bar.message, gone + String(" no longer exists"))
-    d.shutdown()
+    assert_equal(desktop.config.recent_projects, [kept])
+    assert_equal(desktop.status_bar.message, gone + String(" no longer exists"))
+    desktop.shutdown()
 
 
 def _flip_json(v: JsonValue) -> JsonValue:

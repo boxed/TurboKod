@@ -74,11 +74,11 @@ def test_hotkeys_page_is_generated_from_registry() raises:
     each documented hotkey's help string is present in the rendered text,
     and the registry carries ``doc_only`` rows (editor-handled chords the
     hotkey table must not dispatch), Cmd+Up among them."""
-    var d = Desktop()
-    var text = d._hotkeys_help_text()
+    var desktop = Desktop()
+    var text = desktop._hotkeys_help_text()
     var documented = 0
     var doc_only_seen = 0
-    for ref hotkey in d._hotkeys:
+    for ref hotkey in desktop._hotkeys:
         if hotkey.doc_only:
             doc_only_seen += 1
         if len(hotkey.help.as_bytes()) == 0:
@@ -95,7 +95,7 @@ def test_hotkeys_page_is_generated_from_registry() raises:
     # the hotkey loop (returns the unhandled forwarding path, not a
     # smart-select). We assert the table contains it as doc_only.
     var found_cmd_up_doc_only = False
-    for ref hotkey in d._hotkeys:
+    for ref hotkey in desktop._hotkeys:
         if hotkey.key == KEY_UP \
                 and hotkey.mods == MOD_META \
                 and hotkey.doc_only:
@@ -109,7 +109,7 @@ def test_hotkey_gate_registers_editor_chords() raises:
     classifies chords correctly and that every chord the editor acts on —
     including the formerly-undocumented Ctrl+Shift+Up/Down git navigation — is
     registered, while ordinary typing is never gated."""
-    var d = Desktop()
+    var desktop = Desktop()
     # Gated: Ctrl/Alt/Cmd chords, navigation+Shift, and function keys.
     assert_true(
         Desktop._is_gated_combo(Event.key_event(KEY_UP, MOD_CTRL | MOD_SHIFT))
@@ -137,16 +137,16 @@ def test_hotkey_gate_registers_editor_chords() raises:
     )
     # Every editor chord the gate must pass is registered — including the
     # git-change navigation that had no registry row before.
-    assert_true(d._combo_registered(KEY_UP, MOD_CTRL | MOD_SHIFT))
-    assert_true(d._combo_registered(KEY_DOWN, MOD_CTRL | MOD_SHIFT))
-    assert_true(d._combo_registered(KEY_UP, MOD_META))
-    assert_true(d._combo_registered(KEY_LEFT, MOD_SHIFT))
-    assert_true(d._combo_registered(KEY_LEFT, MOD_ALT))
-    assert_true(d._combo_registered(UInt32(ord("z")), MOD_META | MOD_ALT))
+    assert_true(desktop._combo_registered(KEY_UP, MOD_CTRL | MOD_SHIFT))
+    assert_true(desktop._combo_registered(KEY_DOWN, MOD_CTRL | MOD_SHIFT))
+    assert_true(desktop._combo_registered(KEY_UP, MOD_META))
+    assert_true(desktop._combo_registered(KEY_LEFT, MOD_SHIFT))
+    assert_true(desktop._combo_registered(KEY_LEFT, MOD_ALT))
+    assert_true(desktop._combo_registered(UInt32(ord("z")), MOD_META | MOD_ALT))
     # An arbitrary chord nobody bound is NOT registered — the gate swallows it.
-    assert_true(not d._combo_registered(UInt32(ord("b")), MOD_META))
+    assert_true(not desktop._combo_registered(UInt32(ord("b")), MOD_META))
     # The git-change navigation now appears on the Keyboard Shortcuts page.
-    assert_true(String("Previous change") in d._hotkeys_help_text())
+    assert_true(String("Previous change") in desktop._hotkeys_help_text())
 
 
 def test_tab_cell_byte_converters_match_put_text() raises:
@@ -299,22 +299,22 @@ def test_menu_layout_pins_file_edit_window_help() raises:
 def test_panel_rects_give_way_to_file_tree() raises:
     """Bottom-docked panes must not paint over the file tree: their
     rects stop at the tree's column on whichever side it's docked."""
-    var d = Desktop()
+    var desktop = Desktop()
     var screen = Rect(0, 0, 100, 30)
-    d.detect_project_from(String("examples/hello.mojo"))
-    d.debug_pane.visible = True
-    d.test_pane.visible = True
+    desktop.detect_project_from(String("examples/hello.mojo"))
+    desktop.debug_pane.visible = True
+    desktop.test_pane.visible = True
     # No tree: full width.
-    assert_equal(d.debug_pane_rect(screen).a.x, 0)
-    assert_equal(d.debug_pane_rect(screen).b.x, 100)
-    d._cycle_file_tree()    # tree on, docked right
-    assert_equal(d.debug_pane_rect(screen).a.x, 0)
-    assert_equal(d.debug_pane_rect(screen).b.x, 100 - FILE_TREE_WIDTH)
-    assert_equal(d.test_pane_rect(screen).b.x, 100 - FILE_TREE_WIDTH)
-    d._cycle_file_tree()    # docked left
-    assert_equal(d.debug_pane_rect(screen).a.x, FILE_TREE_WIDTH)
-    assert_equal(d.debug_pane_rect(screen).b.x, 100)
-    assert_equal(d.test_pane_rect(screen).a.x, FILE_TREE_WIDTH)
+    assert_equal(desktop.debug_pane_rect(screen).a.x, 0)
+    assert_equal(desktop.debug_pane_rect(screen).b.x, 100)
+    desktop._cycle_file_tree()    # tree on, docked right
+    assert_equal(desktop.debug_pane_rect(screen).a.x, 0)
+    assert_equal(desktop.debug_pane_rect(screen).b.x, 100 - FILE_TREE_WIDTH)
+    assert_equal(desktop.test_pane_rect(screen).b.x, 100 - FILE_TREE_WIDTH)
+    desktop._cycle_file_tree()    # docked left
+    assert_equal(desktop.debug_pane_rect(screen).a.x, FILE_TREE_WIDTH)
+    assert_equal(desktop.debug_pane_rect(screen).b.x, 100)
+    assert_equal(desktop.test_pane_rect(screen).a.x, FILE_TREE_WIDTH)
 
 
 def test_focus_loss_save_opt_out_when_auto_save_off() raises:
@@ -326,29 +326,29 @@ def test_focus_loss_save_opt_out_when_auto_save_off() raises:
     var path_b = _temp_path(String("_optout_b.txt"))
     assert_true(write_file(path_a, String("aaa\n")))
     assert_true(write_file(path_b, String("bbb\n")))
-    var d = Desktop()
-    d.config.auto_save = False
+    var desktop = Desktop()
+    desktop.config.auto_save = False
     var canvas = Canvas(_SCREEN.width(), _SCREEN.height())
-    d.windows.add(Window.from_file(String("a"), Rect(0, 1, 40, 12), path_a))
-    d.windows.add(Window.from_file(String("b"), Rect(40, 1, 80, 12), path_b))
-    d.paint(canvas, _SCREEN)
+    desktop.windows.add(Window.from_file(String("a"), Rect(0, 1, 40, 12), path_a))
+    desktop.windows.add(Window.from_file(String("b"), Rect(40, 1, 80, 12), path_b))
+    desktop.paint(canvas, _SCREEN)
     # Dirty A.
-    d.windows.focus_by_index(0)
-    _ = d.windows.windows[0].editor.handle_key(
+    desktop.windows.focus_by_index(0)
+    _ = desktop.windows.windows[0].editor.handle_key(
         Event.key_event(KEY_END), Rect(0, 1, 40, 12),
     )
-    _ = d.windows.windows[0].editor.handle_key(
+    _ = desktop.windows.windows[0].editor.handle_key(
         Event.key_event(UInt32(ord("!"))), Rect(0, 1, 40, 12),
     )
-    d.paint(canvas, _SCREEN)
+    desktop.paint(canvas, _SCREEN)
     # Window-to-window focus switch — Manual: must NOT save.
-    d.windows.focus_by_index(1)
-    d.paint(canvas, _SCREEN)
-    assert_true(d.windows.windows[0].editor.dirty)
+    desktop.windows.focus_by_index(1)
+    desktop.paint(canvas, _SCREEN)
+    assert_true(desktop.windows.windows[0].editor.dirty)
     assert_equal(read_file(path_a), String("aaa\n"))
     # App-level focus-out — Manual: must NOT save either.
-    _ = d.handle_event(Event.focus_event(False), _SCREEN)
-    assert_true(d.windows.windows[0].editor.dirty)
+    _ = desktop.handle_event(Event.focus_event(False), _SCREEN)
+    assert_true(desktop.windows.windows[0].editor.dirty)
     assert_equal(read_file(path_a), String("aaa\n"))
     _ = external_call["unlink", Int32]((path_a + String("\0")).unsafe_ptr())
     _ = external_call["unlink", Int32]((path_b + String("\0")).unsafe_ptr())
@@ -366,21 +366,21 @@ def test_ctrl_n_focuses_window_by_number() raises:
     The digits 0/2/4/5/6 ALSO have Cmd+ (MOD_META) bindings on the debug
     actions; those stay distinct from Ctrl+ since MOD_META and MOD_CTRL
     are separate modifier bits."""
-    var d = Desktop()
-    d.windows.add(Window(String("a"), Rect(0, 1, 20, 5), List[String]()))
-    d.windows.add(Window(String("b"), Rect(0, 1, 20, 5), List[String]()))
-    d.windows.add(Window(String("c"), Rect(0, 1, 20, 5), List[String]()))
-    assert_equal(d.windows.windows[d.windows.focused].title, String("c"))
-    _ = d.handle_event(Event.key_event(UInt32(ord("1")), MOD_CTRL), _SCREEN)
-    assert_equal(d.windows.focused, 0)
-    assert_equal(d.windows.windows[0].title, String("a"))
+    var desktop = Desktop()
+    desktop.windows.add(Window(String("a"), Rect(0, 1, 20, 5), List[String]()))
+    desktop.windows.add(Window(String("b"), Rect(0, 1, 20, 5), List[String]()))
+    desktop.windows.add(Window(String("c"), Rect(0, 1, 20, 5), List[String]()))
+    assert_equal(desktop.windows.windows[desktop.windows.focused].title, String("c"))
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("1")), MOD_CTRL), _SCREEN)
+    assert_equal(desktop.windows.focused, 0)
+    assert_equal(desktop.windows.windows[0].title, String("a"))
     # The list order MUST NOT change just because focus changed.
-    assert_equal(d.windows.windows[1].title, String("b"))
-    assert_equal(d.windows.windows[2].title, String("c"))
+    assert_equal(desktop.windows.windows[1].title, String("b"))
+    assert_equal(desktop.windows.windows[2].title, String("c"))
     # Ctrl+2 focuses index 1 (still "b" thanks to stable list order).
-    _ = d.handle_event(Event.key_event(UInt32(ord("2")), MOD_CTRL), _SCREEN)
-    assert_equal(d.windows.focused, 1)
-    assert_equal(d.windows.windows[d.windows.focused].title, String("b"))
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("2")), MOD_CTRL), _SCREEN)
+    assert_equal(desktop.windows.focused, 1)
+    assert_equal(desktop.windows.windows[desktop.windows.focused].title, String("b"))
 
 
 def test_focus_changes_keep_window_list_order_stable() raises:
@@ -403,39 +403,39 @@ def test_focus_changes_keep_window_list_order_stable() raises:
 
 
 def test_cmd_w_closes_focused_window() raises:
-    var d = Desktop()
-    d.windows.add(Window.editor_window(
+    var desktop = Desktop()
+    desktop.windows.add(Window.editor_window(
         String("first"), Rect(0, 1, 40, 12), String("hello\n"),
     ))
-    d.windows.add(Window.editor_window(
+    desktop.windows.add(Window.editor_window(
         String("second"), Rect(0, 1, 40, 12), String("world\n"),
     ))
-    assert_equal(len(d.windows.windows), 2)
+    assert_equal(len(desktop.windows.windows), 2)
     var ev = Event.key_event(UInt32(ord("w")), MOD_META)
-    var maybe = d.handle_event(ev, _SCREEN)
+    var maybe = desktop.handle_event(ev, _SCREEN)
     assert_false(Bool(maybe))
-    assert_equal(len(d.windows.windows), 1)
-    assert_equal(d.windows.windows[0].title, String("first"))
+    assert_equal(len(desktop.windows.windows), 1)
+    assert_equal(desktop.windows.windows[0].title, String("first"))
 
 
 def test_menu_items_get_shortcut_text_after_refresh() raises:
     """Once Desktop's _refresh_shortcuts runs, every menu item that maps to
     a registered hotkey has the matching shortcut string stamped onto it."""
-    var d = Desktop()
+    var desktop = Desktop()
     var items = List[MenuItem]()
     items.append(MenuItem(String("Save"),  EDITOR_SAVE))
     items.append(MenuItem(String("Quit"),  APP_QUIT_ACTION))
     items.append(MenuItem(String("Close"), WINDOW_CLOSE))
     items.append(MenuItem(String("New"),   String("noop")))
-    d.menu_bar.add(Menu(String("File"), items^))
-    d._refresh_shortcuts()
+    desktop.menu_bar.add(Menu(String("File"), items^))
+    desktop._refresh_shortcuts()
     var file_index = -1
-    for menu_index in range(len(d.menu_bar.menus)):
-        if d.menu_bar.menus[menu_index].label == String("File"):
+    for menu_index in range(len(desktop.menu_bar.menus)):
+        if desktop.menu_bar.menus[menu_index].label == String("File"):
             file_index = menu_index
             break
     assert_true(file_index >= 0)
-    var fm = d.menu_bar.menus[file_index].copy()
+    var fm = desktop.menu_bar.menus[file_index].copy()
     assert_equal(fm.items[0].shortcut, String("Cmd+S"))
     assert_equal(fm.items[1].shortcut, String("Cmd+Q"))
     assert_equal(fm.items[2].shortcut, String("Cmd+W"))
@@ -450,24 +450,24 @@ def test_cmd_s_via_modify_other_keys_triggers_save_hotkey() raises:
     window/panel focus."""
     var path = _temp_path(String("_cmd_s_mok.txt"))
     assert_true(write_file(path, String("hello\n")))
-    var d = Desktop()
-    d.windows.add(Window.from_file(String("cmd_s.txt"), Rect(0, 1, 40, 12), path))
-    _ = d.windows.windows[0].editor.handle_key(
+    var desktop = Desktop()
+    desktop.windows.add(Window.from_file(String("cmd_s.txt"), Rect(0, 1, 40, 12), path))
+    _ = desktop.windows.windows[0].editor.handle_key(
         Event.key_event(KEY_END), Rect(0, 1, 40, 12),
     )
-    _ = d.windows.windows[0].editor.handle_key(
+    _ = desktop.windows.windows[0].editor.handle_key(
         Event.key_event(UInt32(ord("!"))), Rect(0, 1, 40, 12),
     )
-    assert_true(d.windows.windows[0].editor.dirty)
+    assert_true(desktop.windows.windows[0].editor.dirty)
     var parsed = parse_input(String("\x1b[27;9;115~"))
     assert_true(parsed[0].kind == EVENT_KEY)
     assert_equal(Int(parsed[0].key), Int(ord("s")))
     assert_equal(Int(parsed[0].mods), Int(MOD_META))
-    var maybe = d.handle_event(parsed[0], _SCREEN)
+    var maybe = desktop.handle_event(parsed[0], _SCREEN)
     assert_false(Bool(maybe))
     # The chord saved the focused editor (an unbound one is swallowed too,
     # so only the file shows the binding fired).
-    assert_false(d.windows.windows[0].editor.dirty)
+    assert_false(desktop.windows.windows[0].editor.dirty)
     assert_equal(read_file(path), String("hello!\n"))
 
 
@@ -476,18 +476,18 @@ def test_cmd_q_via_modify_other_keys_triggers_quit_action() raises:
     parses to ``(ord('q'), MOD_META)`` and matches the default Cmd+Q
     hotkey. The Desktop returns APP_QUIT_ACTION; nothing is inserted
     into the focused editor."""
-    var d = Desktop()
-    d.windows.add(Window.editor_window(
+    var desktop = Desktop()
+    desktop.windows.add(Window.editor_window(
         String("buf"), Rect(0, 1, 40, 12), String("hello\n"),
     ))
     # ESC[27;9;113~ — modifyOtherKeys=2 form for Cmd+Q (mod = 1 + 8).
     var parsed = parse_input(String("\x1b[27;9;113~"))
     assert_true(parsed[0].kind == EVENT_KEY)
-    var maybe = d.handle_event(parsed[0], _SCREEN)
+    var maybe = desktop.handle_event(parsed[0], _SCREEN)
     assert_true(Bool(maybe))
     assert_equal(maybe.value(), APP_QUIT_ACTION)
     # And the buffer is untouched — none of the trailing bytes leaked.
-    assert_equal(d.windows.windows[0].editor.buffer.line(0), String("hello"))
+    assert_equal(desktop.windows.windows[0].editor.buffer.line(0), String("hello"))
 
 
 def test_ctrl_key_helper() raises:
@@ -505,47 +505,47 @@ def test_menu_keyboard_nav_arrows_and_enter() raises:
     """Up/Down step the dropdown selection (skipping separators), Left/Right
     rotate to the next visible menu, Enter triggers the selected item's
     action."""
-    var d = Desktop()
+    var desktop = Desktop()
     var file_items = List[MenuItem]()
     file_items.append(MenuItem(String("New"),  String("noop")))
     file_items.append(MenuItem.separator())
     file_items.append(MenuItem(String("Quit"), APP_QUIT_ACTION))
-    d.menu_bar.add(Menu(String("File"), file_items^))
+    desktop.menu_bar.add(Menu(String("File"), file_items^))
     var edit_items = List[MenuItem]()
     edit_items.append(MenuItem(String("Find..."), EDITOR_FIND))
-    d.menu_bar.add(Menu(String("Edit"), edit_items^))
+    desktop.menu_bar.add(Menu(String("Edit"), edit_items^))
     # Open File via mnemonic; selection lands on the first non-separator.
-    _ = d.handle_event(Event.key_event(UInt32(ord("f")), MOD_ALT), _SCREEN)
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("f")), MOD_ALT), _SCREEN)
     var file_index = -1
     var edit_index = -1
-    for menu_index in range(len(d.menu_bar.menus)):
-        if d.menu_bar.menus[menu_index].label == String("File"):
+    for menu_index in range(len(desktop.menu_bar.menus)):
+        if desktop.menu_bar.menus[menu_index].label == String("File"):
             file_index = menu_index
-        elif d.menu_bar.menus[menu_index].label == String("Edit"):
+        elif desktop.menu_bar.menus[menu_index].label == String("Edit"):
             edit_index = menu_index
-    assert_equal(d.menu_bar.open_index, file_index)
-    assert_equal(d.menu_bar.selected_item, 0)   # New
+    assert_equal(desktop.menu_bar.open_index, file_index)
+    assert_equal(desktop.menu_bar.selected_item, 0)   # New
     # Down skips the separator at index 1 → lands on Quit (index 2).
-    _ = d.handle_event(Event.key_event(KEY_DOWN), _SCREEN)
-    assert_equal(d.menu_bar.selected_item, 2)
+    _ = desktop.handle_event(Event.key_event(KEY_DOWN), _SCREEN)
+    assert_equal(desktop.menu_bar.selected_item, 2)
     # Down wraps back to New (skipping the separator the long way).
-    _ = d.handle_event(Event.key_event(KEY_DOWN), _SCREEN)
-    assert_equal(d.menu_bar.selected_item, 0)
+    _ = desktop.handle_event(Event.key_event(KEY_DOWN), _SCREEN)
+    assert_equal(desktop.menu_bar.selected_item, 0)
     # Right rotates to the Edit menu; selection resets.
-    _ = d.handle_event(Event.key_event(KEY_RIGHT), _SCREEN)
-    assert_equal(d.menu_bar.open_index, edit_index)
-    assert_equal(d.menu_bar.selected_item, 0)
+    _ = desktop.handle_event(Event.key_event(KEY_RIGHT), _SCREEN)
+    assert_equal(desktop.menu_bar.open_index, edit_index)
+    assert_equal(desktop.menu_bar.selected_item, 0)
     # Left rotates back.
-    _ = d.handle_event(Event.key_event(KEY_LEFT), _SCREEN)
-    assert_equal(d.menu_bar.open_index, file_index)
+    _ = desktop.handle_event(Event.key_event(KEY_LEFT), _SCREEN)
+    assert_equal(desktop.menu_bar.open_index, file_index)
     # Down to Quit, then Enter — the framework dispatches APP_QUIT_ACTION
     # back to the caller.
-    _ = d.handle_event(Event.key_event(KEY_DOWN), _SCREEN)
-    var maybe = d.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
+    _ = desktop.handle_event(Event.key_event(KEY_DOWN), _SCREEN)
+    var maybe = desktop.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
     assert_true(Bool(maybe))
     assert_equal(maybe.value(), APP_QUIT_ACTION)
     # Activating an item closes the menu.
-    assert_false(d.menu_bar.is_open())
+    assert_false(desktop.menu_bar.is_open())
 
 
 def test_esc_prefix_opens_menu_by_mnemonic() raises:
@@ -553,70 +553,70 @@ def test_esc_prefix_opens_menu_by_mnemonic() raises:
     the matching menu. Lets users on macOS terminals (where Option+F is
     intercepted by the OS) still reach the mnemonic without reconfiguring
     their terminal."""
-    var d = Desktop()
+    var desktop = Desktop()
     var file_items = List[MenuItem]()
     file_items.append(MenuItem(String("New"), String("noop")))
-    d.menu_bar.add(Menu(String("File"), file_items^))
+    desktop.menu_bar.add(Menu(String("File"), file_items^))
     # First press: ESC alone. No menu opens; no action bubbles up.
-    var maybe1 = d.handle_event(Event.key_event(KEY_ESC), _SCREEN)
+    var maybe1 = desktop.handle_event(Event.key_event(KEY_ESC), _SCREEN)
     assert_false(Bool(maybe1))
-    assert_false(d.menu_bar.is_open())
+    assert_false(desktop.menu_bar.is_open())
     # Second press: F. The framework picks it up as a mnemonic.
-    var maybe2 = d.handle_event(
+    var maybe2 = desktop.handle_event(
         Event.key_event(UInt32(ord("f"))), _SCREEN,
     )
     assert_false(Bool(maybe2))
-    assert_true(d.menu_bar.is_open())
+    assert_true(desktop.menu_bar.is_open())
     var file_index = -1
-    for menu_index in range(len(d.menu_bar.menus)):
-        if d.menu_bar.menus[menu_index].label == String("File"):
+    for menu_index in range(len(desktop.menu_bar.menus)):
+        if desktop.menu_bar.menus[menu_index].label == String("File"):
             file_index = menu_index
-    assert_equal(d.menu_bar.open_index, file_index)
+    assert_equal(desktop.menu_bar.open_index, file_index)
 
 
 def test_esc_prefix_disarms_after_one_keystroke() raises:
     """A non-letter (or unmatched letter) following ESC must disarm the
     prefix; the third keystroke is plain again."""
-    var d = Desktop()
+    var desktop = Desktop()
     var file_items = List[MenuItem]()
     file_items.append(MenuItem(String("New"), String("noop")))
-    d.menu_bar.add(Menu(String("File"), file_items^))
-    d.windows.add(Window.editor_window(
+    desktop.menu_bar.add(Menu(String("File"), file_items^))
+    desktop.windows.add(Window.editor_window(
         String("buf"), Rect(0, 1, 40, 12), String(""),
     ))
-    _ = d.handle_event(Event.key_event(KEY_ESC), _SCREEN)
+    _ = desktop.handle_event(Event.key_event(KEY_ESC), _SCREEN)
     # No menu starts with 'z' — the keystroke disarms but doesn't open.
-    _ = d.handle_event(Event.key_event(UInt32(ord("z"))), _SCREEN)
-    assert_false(d.menu_bar.is_open())
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("z"))), _SCREEN)
+    assert_false(desktop.menu_bar.is_open())
     # Now type 'f' — it should reach the editor as plain typing, not the
     # mnemonic, because the previous keystroke disarmed the prefix.
-    _ = d.handle_event(Event.key_event(UInt32(ord("f"))), _SCREEN)
-    assert_false(d.menu_bar.is_open())
-    assert_equal(d.windows.windows[0].editor.buffer.line(0), String("zf"))
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("f"))), _SCREEN)
+    assert_false(desktop.menu_bar.is_open())
+    assert_equal(desktop.windows.windows[0].editor.buffer.line(0), String("zf"))
 
 
 def test_hotkey_overrides_default_when_registered_later() raises:
     """Registrations are scanned newest-first, so a later-registered binding
     for the same key/mods pair wins."""
-    var d = Desktop()
+    var desktop = Desktop()
     # Bind Cmd+Q to a custom app action; the default (APP_QUIT_ACTION)
     # should no longer fire.
-    d.register_hotkey(UInt32(ord("q")), MOD_META, String("custom:thing"))
+    desktop.register_hotkey(UInt32(ord("q")), MOD_META, String("custom:thing"))
     var ev = Event.key_event(UInt32(ord("q")), MOD_META)
-    var maybe = d.handle_event(ev, _SCREEN)
+    var maybe = desktop.handle_event(ev, _SCREEN)
     assert_true(Bool(maybe))
     assert_equal(maybe.value(), String("custom:thing"))
 
 
 def test_hotkey_does_not_fire_while_prompt_active() raises:
     """Prompt modal keys must reach the prompt, not the hotkey table."""
-    var d = Desktop()
-    d.prompt.open(String("Find: "))
+    var desktop = Desktop()
+    desktop.prompt.open(String("Find: "))
     # Without the modal-prompt guard, Cmd+Q here would return APP_QUIT.
     var ev = Event.key_event(UInt32(ord("q")), MOD_META)
-    var maybe = d.handle_event(ev, _SCREEN)
+    var maybe = desktop.handle_event(ev, _SCREEN)
     assert_false(Bool(maybe))
-    assert_true(d.prompt.active)
+    assert_true(desktop.prompt.active)
 
 
 def test_menu_open_dropdown_type_to_jump() raises:
@@ -642,31 +642,31 @@ def test_cmd_o_bubbles_file_open() raises:
     """Cmd+O always bubbles ``EDITOR_OPEN`` up to the host so the
     framework's ``FileDialog`` can be used; the project-aware Quick
     Open picker is on Cmd+Shift+O."""
-    var d = Desktop()
-    d.detect_project_from(String("examples/hello.mojo"))
+    var desktop = Desktop()
+    desktop.detect_project_from(String("examples/hello.mojo"))
     var ev = Event.key_event(UInt32(ord("o")), MOD_META)
-    var maybe = d.handle_event(ev, _SCREEN)
+    var maybe = desktop.handle_event(ev, _SCREEN)
     assert_true(Bool(maybe))
     assert_equal(maybe.value(), EDITOR_OPEN)
-    assert_false(d.quick_open.active)
+    assert_false(desktop.quick_open.active)
 
 
 def test_cmd_shift_o_opens_quick_open_when_project_active() raises:
-    var d = Desktop()
-    d.detect_project_from(String("examples/hello.mojo"))
+    var desktop = Desktop()
+    desktop.detect_project_from(String("examples/hello.mojo"))
     var ev = Event.key_event(UInt32(ord("o")), MOD_META | MOD_SHIFT)
-    var maybe = d.handle_event(ev, _SCREEN)
+    var maybe = desktop.handle_event(ev, _SCREEN)
     assert_false(Bool(maybe))
-    assert_true(d.quick_open.active)
+    assert_true(desktop.quick_open.active)
 
 
 def test_cmd_shift_o_bubbles_when_no_project() raises:
-    var d = Desktop()
+    var desktop = Desktop()
     var ev = Event.key_event(UInt32(ord("o")), MOD_META | MOD_SHIFT)
-    var maybe = d.handle_event(ev, _SCREEN)
+    var maybe = desktop.handle_event(ev, _SCREEN)
     assert_true(Bool(maybe))
     assert_equal(maybe.value(), EDITOR_QUICK_OPEN)
-    assert_false(d.quick_open.active)
+    assert_false(desktop.quick_open.active)
 
 
 def test_painter_clips_text_at_right_edge() raises:
@@ -880,44 +880,44 @@ def test_paint_editor_region_does_not_mutate_minimap_spell_state() raises:
     for number in range(1, 80):
         content += "x = " + String(number) + "\n"
     assert_true(write_file(path, content))
-    var d = Desktop()
+    var desktop = Desktop()
     var screen = Rect(0, 0, 120, 40)
     var canvas = Canvas(120, 40)
-    d.open_file_at(path, 0, 0, screen)
+    desktop.open_file_at(path, 0, 0, screen)
     # Deterministic dictionary (don't depend on /usr/share/dict): "flarbnik"
     # is absent so it's flagged; "this"/"here" are present so they aren't.
     var dict = List[String]()
     dict.append(String("this"))
     dict.append(String("here"))
-    d.speller.load_words(dict)
-    d.paint(canvas, screen)
-    d.paint(canvas, screen)
+    desktop.speller.load_words(dict)
+    desktop.paint(canvas, screen)
+    desktop.paint(canvas, screen)
     var win = -1
-    for window_index in range(len(d.windows.windows)):
-        if d.windows.windows[window_index].is_editor:
+    for window_index in range(len(desktop.windows.windows)):
+        if desktop.windows.windows[window_index].is_editor:
             win = window_index
     assert_true(win >= 0)
-    assert_true(_has_spell_mark(d.windows.windows[win].editor))  # mark present
+    assert_true(_has_spell_mark(desktop.windows.windows[win].editor))  # mark present
 
     # Simulate "Add to dictionary": the word becomes known + spell invalidated.
     dict.append(String("flarbnik"))
-    d.speller.load_words(dict)
-    d.windows.windows[win].editor.invalidate_spell()
+    desktop.speller.load_words(dict)
+    desktop.windows.windows[win].editor.invalidate_spell()
     # Still marked until a main paint re-derives it — the gutter on screen
     # still shows the mark at this point, which is fine.
-    assert_true(_has_spell_mark(d.windows.windows[win].editor))
+    assert_true(_has_spell_mark(desktop.windows.windows[win].editor))
 
     # The body-only composite render must leave ``spell_lines`` untouched, or
     # the gutter (kept from the prior main frame) and the freshly-composited
     # body would disagree.
     var body = Canvas(120, 50)
-    d.paint_editor_region(win, body, 120, 50, True)
-    assert_true(_has_spell_mark(d.windows.windows[win].editor))
+    desktop.paint_editor_region(win, body, 120, 50, True)
+    assert_true(_has_spell_mark(desktop.windows.windows[win].editor))
 
     # The next main paint (which repaints the gutter) clears it — both clear
     # on the same frame.
-    d.paint(canvas, screen)
-    assert_false(_has_spell_mark(d.windows.windows[win].editor))
+    desktop.paint(canvas, screen)
+    assert_false(_has_spell_mark(desktop.windows.windows[win].editor))
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
@@ -1075,42 +1075,42 @@ def test_terminal_selection_drag_leaves_the_pane_and_scrolls() raises:
     """A selection drag that started in a terminal stays that terminal's
     once the pointer is over the editor above it: the pane scrolls back a
     step a tick and the selection grows past what the view held."""
-    var d = Desktop()
+    var desktop = Desktop()
     var screen = Rect(0, 0, 100, 40)
-    d.terminal_panes.append(TerminalPane())
+    desktop.terminal_panes.append(TerminalPane())
     # Shown, with no shell behind it: the test feeds the emulator.
-    d.terminal_panes[0].visible = True
+    desktop.terminal_panes[0].visible = True
     var canvas = Canvas(100, 40)
-    d.paint(canvas, screen)
+    desktop.paint(canvas, screen)
     var text = String("")
     for number in range(100):
         text += String("line ") + String(number) + String("\r\n")
-    d.terminal_panes[0].vt.feed_string(text)
-    d.paint(canvas, screen)
-    var rect = d.terminal_pane_rect(screen, 0)
-    var rows = d.terminal_panes[0].vt.rows()
+    desktop.terminal_panes[0].vt.feed_string(text)
+    desktop.paint(canvas, screen)
+    var rect = desktop.terminal_pane_rect(screen, 0)
+    var rows = desktop.terminal_panes[0].vt.rows()
     assert_true(rect.a.y > 6)
-    _ = d.handle_event(
+    _ = desktop.handle_event(
         Event.mouse_event(Point(0, rect.b.y - 2), MOUSE_BUTTON_LEFT, True, False),
         screen,
     )
-    assert_true(d.terminal_panes[0].sel.sel_dragging)
+    assert_true(desktop.terminal_panes[0].sel.sel_dragging)
     # Up into the editor area, four rows above the pane's first text row.
-    _ = d.handle_event(
+    _ = desktop.handle_event(
         Event.mouse_event(Point(0, rect.a.y - 3), MOUSE_BUTTON_LEFT, True, True),
         screen,
     )
     for _ in range(3):
-        d.terminal_panes[0].sel._edge_ms = 0
-        d.terminal_tick()
-    assert_equal(d.terminal_panes[0].vt.view_offset(), 12)
-    _ = d.handle_event(
+        desktop.terminal_panes[0].sel._edge_ms = 0
+        desktop.terminal_tick()
+    assert_equal(desktop.terminal_panes[0].vt.view_offset(), 12)
+    _ = desktop.handle_event(
         Event.mouse_event(Point(0, rect.a.y - 3), MOUSE_BUTTON_LEFT, False, False),
         screen,
     )
-    assert_false(d.terminal_panes[0].sel.sel_dragging)
-    assert_true(d.terminal_panes[0].has_selection())
-    var bytes = d.terminal_panes[0].selected_text().as_bytes()
+    assert_false(desktop.terminal_panes[0].sel.sel_dragging)
+    assert_true(desktop.terminal_panes[0].has_selection())
+    var bytes = desktop.terminal_panes[0].selected_text().as_bytes()
     var lines = 0
     for ref byte in bytes:
         if byte == 0x0A:
@@ -1123,20 +1123,20 @@ def test_maximized_bottom_pane_keeps_the_others_as_headers() raises:
     minimize in place — still on screen, above and below it — and come
     back at their own state once it's restored. A pane restored while
     another is maximized ends the maximize."""
-    var d = Desktop()
+    var desktop = Desktop()
     var screen = Rect(0, 0, 100, 40)
-    d.terminal_panes.append(TerminalPane())
-    d.terminal_panes.append(TerminalPane())
-    d.terminal_panes.append(TerminalPane())
-    d.terminal_panes[2].dock.set_state(PANEL_STATE_MINIMIZED)
-    d.terminal_panes[1].dock.set_state(PANEL_STATE_MAXIMIZED)
+    desktop.terminal_panes.append(TerminalPane())
+    desktop.terminal_panes.append(TerminalPane())
+    desktop.terminal_panes.append(TerminalPane())
+    desktop.terminal_panes[2].dock.set_state(PANEL_STATE_MINIMIZED)
+    desktop.terminal_panes[1].dock.set_state(PANEL_STATE_MAXIMIZED)
     var canvas = Canvas(100, 40)
-    d.paint(canvas, screen)
-    assert_equal(Int(d.terminal_panes[0].dock.state), Int(PANEL_STATE_MINIMIZED))
-    assert_equal(Int(d.terminal_panes[2].dock.state), Int(PANEL_STATE_MINIMIZED))
-    var top = d.terminal_pane_rect(screen, 0)
-    var mid = d.terminal_pane_rect(screen, 1)
-    var bot = d.terminal_pane_rect(screen, 2)
+    desktop.paint(canvas, screen)
+    assert_equal(Int(desktop.terminal_panes[0].dock.state), Int(PANEL_STATE_MINIMIZED))
+    assert_equal(Int(desktop.terminal_panes[2].dock.state), Int(PANEL_STATE_MINIMIZED))
+    var top = desktop.terminal_pane_rect(screen, 0)
+    var mid = desktop.terminal_pane_rect(screen, 1)
+    var bot = desktop.terminal_pane_rect(screen, 2)
     assert_equal(top.height(), 1)
     assert_equal(bot.height(), 1)
     assert_equal(top.a.y, 1)
@@ -1144,28 +1144,28 @@ def test_maximized_bottom_pane_keeps_the_others_as_headers() raises:
     assert_equal(bot.a.y, mid.b.y)
     assert_true(mid.height() > 20)
     # Restore the maximized one: pane 0 was normal, pane 2 minimized.
-    d.terminal_panes[1].dock.set_state(PANEL_STATE_NORMAL)
-    d.paint(canvas, screen)
-    assert_equal(Int(d.terminal_panes[0].dock.state), Int(PANEL_STATE_NORMAL))
-    assert_equal(Int(d.terminal_panes[2].dock.state), Int(PANEL_STATE_MINIMIZED))
+    desktop.terminal_panes[1].dock.set_state(PANEL_STATE_NORMAL)
+    desktop.paint(canvas, screen)
+    assert_equal(Int(desktop.terminal_panes[0].dock.state), Int(PANEL_STATE_NORMAL))
+    assert_equal(Int(desktop.terminal_panes[2].dock.state), Int(PANEL_STATE_MINIMIZED))
     # Maximize again, then restore pane 0 instead: the maximize ends.
-    d.terminal_panes[1].dock.set_state(PANEL_STATE_MAXIMIZED)
-    d.paint(canvas, screen)
-    d.terminal_panes[0].dock.set_state(PANEL_STATE_NORMAL)
-    d.paint(canvas, screen)
-    assert_equal(Int(d.terminal_panes[0].dock.state), Int(PANEL_STATE_NORMAL))
-    assert_equal(Int(d.terminal_panes[1].dock.state), Int(PANEL_STATE_NORMAL))
+    desktop.terminal_panes[1].dock.set_state(PANEL_STATE_MAXIMIZED)
+    desktop.paint(canvas, screen)
+    desktop.terminal_panes[0].dock.set_state(PANEL_STATE_NORMAL)
+    desktop.paint(canvas, screen)
+    assert_equal(Int(desktop.terminal_panes[0].dock.state), Int(PANEL_STATE_NORMAL))
+    assert_equal(Int(desktop.terminal_panes[1].dock.state), Int(PANEL_STATE_NORMAL))
     # Maximizing a second pane while one is maximized hands it over.
-    d.terminal_panes[1].dock.set_state(PANEL_STATE_MAXIMIZED)
-    d.paint(canvas, screen)
-    d.terminal_panes[0].dock.set_state(PANEL_STATE_MAXIMIZED)
-    d.paint(canvas, screen)
-    assert_equal(Int(d.terminal_panes[0].dock.state), Int(PANEL_STATE_MAXIMIZED))
-    assert_equal(Int(d.terminal_panes[1].dock.state), Int(PANEL_STATE_MINIMIZED))
-    d.terminal_panes[0].dock.set_state(PANEL_STATE_NORMAL)
-    d.paint(canvas, screen)
-    assert_equal(Int(d.terminal_panes[1].dock.state), Int(PANEL_STATE_NORMAL))
-    d.shutdown()
+    desktop.terminal_panes[1].dock.set_state(PANEL_STATE_MAXIMIZED)
+    desktop.paint(canvas, screen)
+    desktop.terminal_panes[0].dock.set_state(PANEL_STATE_MAXIMIZED)
+    desktop.paint(canvas, screen)
+    assert_equal(Int(desktop.terminal_panes[0].dock.state), Int(PANEL_STATE_MAXIMIZED))
+    assert_equal(Int(desktop.terminal_panes[1].dock.state), Int(PANEL_STATE_MINIMIZED))
+    desktop.terminal_panes[0].dock.set_state(PANEL_STATE_NORMAL)
+    desktop.paint(canvas, screen)
+    assert_equal(Int(desktop.terminal_panes[1].dock.state), Int(PANEL_STATE_NORMAL))
+    desktop.shutdown()
 
 
 def test_docked_panel_stack_max_collapses_others() raises:
@@ -1243,50 +1243,50 @@ def test_floating_panel_splitter_drag_resizes_upper_pane() raises:
     one. The lower panel absorbs the remainder, so the docked path's
     bottom-anchored `height = bottom - cursor` math would leave the
     upper pane untouched — this is the regression that bug fixed."""
-    var d = Desktop()
+    var desktop = Desktop()
     # Two non-terminal panels (no pty needed): debug on top, test below.
-    d.debug_pane.visible = True
-    d.test_pane.visible = True
-    d.float_all_panels(True)
+    desktop.debug_pane.visible = True
+    desktop.test_pane.visible = True
+    desktop.float_all_panels(True)
     var screen = Rect(0, 0, 80, 40)
     # Default preferred_height is 14, so the debug slot is rows [0,14)
     # and the test slot (last) absorbs [14,40). The splitter is row 14.
-    assert_equal(d.debug_pane.dock.preferred_height, 14)
-    assert_equal(d.test_pane.dock.preferred_height, 14)
+    assert_equal(desktop.debug_pane.dock.preferred_height, 14)
+    assert_equal(desktop.test_pane.dock.preferred_height, 14)
     # The splitter row shows the vertical-resize cursor.
     assert_equal(
-        d.pointer_shape_panels(Point(5, 14), screen), String("ns-resize"),
+        desktop.pointer_shape_panels(Point(5, 14), screen), String("ns-resize"),
     )
     # Press on the splitter (x=5 avoids the right-edge chrome buttons),
     # drag down to row 22, release.
-    _ = d.handle_panels_event(
+    _ = desktop.handle_panels_event(
         Event.mouse_event(Point(5, 14), MOUSE_BUTTON_LEFT, True, False),
         screen,
     )
-    _ = d.handle_panels_event(
+    _ = desktop.handle_panels_event(
         Event.mouse_event(Point(5, 22), MOUSE_BUTTON_LEFT, True, True),
         screen,
     )
-    _ = d.handle_panels_event(
+    _ = desktop.handle_panels_event(
         Event.mouse_event(Point(5, 22), MOUSE_BUTTON_LEFT, False, False),
         screen,
     )
     # Upper (debug) pane grew to the cursor row; lower (test) pane,
     # which only absorbs the remainder, kept its preferred height.
-    assert_equal(d.debug_pane.dock.preferred_height, 22)
-    assert_equal(d.test_pane.dock.preferred_height, 14)
-    assert_false(d.debug_pane.dock.is_resizing())
+    assert_equal(desktop.debug_pane.dock.preferred_height, 22)
+    assert_equal(desktop.test_pane.dock.preferred_height, 14)
+    assert_false(desktop.debug_pane.dock.is_resizing())
 
 
-def _double_click_panels(mut d: Desktop, p: Point, screen: Rect) raises:
+def _double_click_panels(mut desktop: Desktop, p: Point, screen: Rect) raises:
     for n in range(1, 3):
-        _ = d.handle_panels_event(
+        _ = desktop.handle_panels_event(
             Event.mouse_event(
                 p, MOUSE_BUTTON_LEFT, True, False, click_count=UInt8(n),
             ),
             screen,
         )
-        _ = d.handle_panels_event(
+        _ = desktop.handle_panels_event(
             Event.mouse_event(p, MOUSE_BUTTON_LEFT, False, False), screen,
         )
 
@@ -1295,44 +1295,44 @@ def test_double_click_on_a_panel_header_toggles_minimized() raises:
     """A double click on a pane's header rolls it up to the header and
     back — in the floating window too, where that row is also the
     splitter with the pane above, which must not resize."""
-    var d = Desktop()
-    d.debug_pane.visible = True
-    d.test_pane.visible = True
-    d.float_all_panels(True)
+    var desktop = Desktop()
+    desktop.debug_pane.visible = True
+    desktop.test_pane.visible = True
+    desktop.float_all_panels(True)
     var screen = Rect(0, 0, 80, 40)
-    _double_click_panels(d, Point(60, 14), screen)
-    assert_equal(Int(d.test_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
-    assert_equal(Int(d.debug_pane.dock.state), Int(PANEL_STATE_NORMAL))
-    assert_equal(d.debug_pane.dock.preferred_height, 14)
-    assert_false(d.debug_pane.dock.is_resizing())
+    _double_click_panels(desktop, Point(60, 14), screen)
+    assert_equal(Int(desktop.test_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
+    assert_equal(Int(desktop.debug_pane.dock.state), Int(PANEL_STATE_NORMAL))
+    assert_equal(desktop.debug_pane.dock.preferred_height, 14)
+    assert_false(desktop.debug_pane.dock.is_resizing())
     # Minimized, its header is the window's last row.
-    _double_click_panels(d, Point(60, 39), screen)
-    assert_equal(Int(d.test_pane.dock.state), Int(PANEL_STATE_NORMAL))
+    _double_click_panels(desktop, Point(60, 39), screen)
+    assert_equal(Int(desktop.test_pane.dock.state), Int(PANEL_STATE_NORMAL))
     # The top pane's header has no splitter.
-    _double_click_panels(d, Point(60, 0), screen)
-    assert_equal(Int(d.debug_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
+    _double_click_panels(desktop, Point(60, 0), screen)
+    assert_equal(Int(desktop.debug_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
 
 
 def test_floating_panel_top_border_does_not_self_resize() raises:
     """A press on the *first* panel's top border (the window's top row,
     no splitter above it) must not start a resize — only focus. The
     docked path would have started a bottom-anchored drag here."""
-    var d = Desktop()
-    d.debug_pane.visible = True
-    d.test_pane.visible = True
-    d.float_all_panels(True)
+    var desktop = Desktop()
+    desktop.debug_pane.visible = True
+    desktop.test_pane.visible = True
+    desktop.float_all_panels(True)
     var screen = Rect(0, 0, 80, 40)
-    _ = d.handle_panels_event(
+    _ = desktop.handle_panels_event(
         Event.mouse_event(Point(5, 0), MOUSE_BUTTON_LEFT, True, False),
         screen,
     )
-    assert_false(d.debug_pane.dock.is_resizing())
+    assert_false(desktop.debug_pane.dock.is_resizing())
     # A subsequent drag therefore changes nothing.
-    _ = d.handle_panels_event(
+    _ = desktop.handle_panels_event(
         Event.mouse_event(Point(5, 8), MOUSE_BUTTON_LEFT, True, True),
         screen,
     )
-    assert_equal(d.debug_pane.dock.preferred_height, 14)
+    assert_equal(desktop.debug_pane.dock.preferred_height, 14)
 
 
 def test_floating_panel_title_command_click_beats_splitter() raises:
@@ -1343,70 +1343,70 @@ def test_floating_panel_title_command_click_beats_splitter() raises:
     command strip the same way. This was a real regression: the run
     pane's Stop/Restart/Clear were dead whenever another panel sat
     above it in the floating stack."""
-    var d = Desktop()
-    d.float_all_panels(True)
+    var desktop = Desktop()
+    desktop.float_all_panels(True)
     var screen = Rect(0, 0, 80, 40)
     # Post-run hold on both panes keeps them visible through dap_tick
     # and builds their command strips (Restart/Re-run + Clear).
-    d._run_output_held = True
-    d._test_output_held = True
-    d.dap_tick(screen)
+    desktop._run_output_held = True
+    desktop._test_output_held = True
+    desktop.dap_tick(screen)
     # Paint the floating stack so the title rows latch their hit rects.
     var canvas = Canvas(80, 40)
     canvas.clear(default_attr())
-    d.paint_panels(canvas, screen)
+    desktop.paint_panels(canvas, screen)
     # The test pane is the lower panel; its title row is the splitter
     # row for the debug pane above.
-    assert_true(len(d.test_pane.dock.last_cmd_hits) > 0)
-    var hit = d.test_pane.dock.last_cmd_hits[0].copy()
+    assert_true(len(desktop.test_pane.dock.last_cmd_hits) > 0)
+    var hit = desktop.test_pane.dock.last_cmd_hits[0].copy()
     var pos = Point((hit.x_start + hit.x_end) // 2, hit.y)
-    _ = d.handle_panels_event(
+    _ = desktop.handle_panels_event(
         Event.mouse_event(pos, MOUSE_BUTTON_LEFT, True, False), screen,
     )
     # The button latched its command; no splitter drag started.
-    assert_false(d.debug_pane.dock.is_resizing())
-    assert_equal(d.test_pane.dock.pending_command_id, hit.id)
-    _ = d.handle_panels_event(
+    assert_false(desktop.debug_pane.dock.is_resizing())
+    assert_equal(desktop.test_pane.dock.pending_command_id, hit.id)
+    _ = desktop.handle_panels_event(
         Event.mouse_event(pos, MOUSE_BUTTON_LEFT, False, False), screen,
     )
     # A press on the same row but *off* the buttons still starts the
     # splitter drag for the pane above.
-    var last = d.test_pane.dock.last_cmd_hits[
-        len(d.test_pane.dock.last_cmd_hits) - 1
+    var last = desktop.test_pane.dock.last_cmd_hits[
+        len(desktop.test_pane.dock.last_cmd_hits) - 1
     ].copy()
-    _ = d.handle_panels_event(
+    _ = desktop.handle_panels_event(
         Event.mouse_event(
             Point(last.x_end + 2, last.y), MOUSE_BUTTON_LEFT, True, False,
         ),
         screen,
     )
-    assert_true(d.debug_pane.dock.is_resizing())
+    assert_true(desktop.debug_pane.dock.is_resizing())
 
 
 def test_floating_debug_console_takes_focus_and_typing() raises:
     """Floating panels: a click on the paused debug pane's ``>>>`` line
     focuses the pane, and keys sent to the panel window type into the
     console field."""
-    var d = Desktop()
-    d.float_all_panels(True)
-    d.debug_pane.visible = True
-    d.debug_pane.set_mode(PANE_MODE_DEBUG)
-    d.debug_pane.repl_enabled = True
+    var desktop = Desktop()
+    desktop.float_all_panels(True)
+    desktop.debug_pane.visible = True
+    desktop.debug_pane.set_mode(PANE_MODE_DEBUG)
+    desktop.debug_pane.repl_enabled = True
     var screen = Rect(0, 0, 80, 30)
     var canvas = Canvas(80, 30)
     canvas.clear(default_attr())
-    d.paint_panels(canvas, screen)
-    assert_true(d.debug_pane._last_repl_y >= 0)
-    var p = Point(d.debug_pane._last_repl_x0 + 1, d.debug_pane._last_repl_y)
-    _ = d.handle_panels_event(
+    desktop.paint_panels(canvas, screen)
+    assert_true(desktop.debug_pane._last_repl_y >= 0)
+    var p = Point(desktop.debug_pane._last_repl_x0 + 1, desktop.debug_pane._last_repl_y)
+    _ = desktop.handle_panels_event(
         Event.mouse_event(p, MOUSE_BUTTON_LEFT, True, False), screen,
     )
-    _ = d.handle_panels_event(
+    _ = desktop.handle_panels_event(
         Event.mouse_event(p, MOUSE_BUTTON_LEFT, False, False), screen,
     )
-    assert_true(d.debug_pane.focused)
-    _ = d.handle_panels_event(Event.key_event(UInt32(ord("x"))), screen)
-    assert_equal(d.debug_pane.repl_input.text, String("x"))
+    assert_true(desktop.debug_pane.focused)
+    _ = desktop.handle_panels_event(Event.key_event(UInt32(ord("x"))), screen)
+    assert_equal(desktop.debug_pane.repl_input.text, String("x"))
 
 
 def test_floating_panel_minimize_bottom_keeps_one_row() raises:
@@ -1414,13 +1414,13 @@ def test_floating_panel_minimize_bottom_keeps_one_row() raises:
     it to its single header row — the upper panel becomes the absorber and
     takes the freed rows. Regression: the old layout let the last panel
     absorb the remainder unconditionally, so minimizing it did nothing."""
-    var d = Desktop()
-    d.debug_pane.visible = True   # top
-    d.test_pane.visible = True    # bottom
-    d.float_all_panels(True)
+    var desktop = Desktop()
+    desktop.debug_pane.visible = True   # top
+    desktop.test_pane.visible = True    # bottom
+    desktop.float_all_panels(True)
     var screen = Rect(0, 0, 80, 40)
-    d.test_pane.dock.set_state(PANEL_STATE_MINIMIZED)
-    var slots = d._panel_window_slots(screen)
+    desktop.test_pane.dock.set_state(PANEL_STATE_MINIMIZED)
+    var slots = desktop._panel_window_slots(screen)
     assert_equal(len(slots), 2)
     # Bottom (test) pane collapses to one row; top (debug) absorbs the rest.
     assert_equal(slots[1].rect.a.y, 39)
@@ -1432,13 +1432,13 @@ def test_floating_panel_minimize_bottom_keeps_one_row() raises:
 def test_floating_panel_minimize_top_keeps_one_row() raises:
     """Minimizing the *top* panel collapses it to one row and the bottom
     panel (the absorber) takes the rest — the symmetric case."""
-    var d = Desktop()
-    d.debug_pane.visible = True   # top
-    d.test_pane.visible = True    # bottom
-    d.float_all_panels(True)
+    var desktop = Desktop()
+    desktop.debug_pane.visible = True   # top
+    desktop.test_pane.visible = True    # bottom
+    desktop.float_all_panels(True)
     var screen = Rect(0, 0, 80, 40)
-    d.debug_pane.dock.set_state(PANEL_STATE_MINIMIZED)
-    var slots = d._panel_window_slots(screen)
+    desktop.debug_pane.dock.set_state(PANEL_STATE_MINIMIZED)
+    var slots = desktop._panel_window_slots(screen)
     assert_equal(len(slots), 2)
     assert_equal(slots[0].rect.a.y, 0)
     assert_equal(slots[0].rect.b.y, 1)
@@ -1463,226 +1463,226 @@ def test_docked_panel_header_drag_opens_and_rolls_up() raises:
     it up opens the pane at that height — and a pane dragged down past
     its minimum rolls up again, in the same drag or a later one, keeping
     the height it had for the restore."""
-    var d = Desktop()
-    d.debug_pane.visible = True
+    var desktop = Desktop()
+    desktop.debug_pane.visible = True
     var screen = Rect(0, 0, 80, 40)
-    var bottom = d.debug_pane_rect(screen).b.y
-    d.debug_pane.dock.set_state(PANEL_STATE_MINIMIZED)
-    assert_equal(d.debug_pane_rect(screen).a.y, bottom - 1)
+    var bottom = desktop.debug_pane_rect(screen).b.y
+    desktop.debug_pane.dock.set_state(PANEL_STATE_MINIMIZED)
+    assert_equal(desktop.debug_pane_rect(screen).a.y, bottom - 1)
     assert_equal(
-        d.pointer_shape_at(Point(5, bottom - 1), screen), String("ns-resize"),
+        desktop.pointer_shape_at(Point(5, bottom - 1), screen), String("ns-resize"),
     )
     # A plain click leaves it rolled up.
-    _ = d.handle_event(_press(Point(5, bottom - 1)), screen)
-    _ = d.handle_event(_release(Point(5, bottom - 1)), screen)
-    assert_equal(Int(d.debug_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
-    assert_false(d.debug_pane.dock.is_resizing())
+    _ = desktop.handle_event(_press(Point(5, bottom - 1)), screen)
+    _ = desktop.handle_event(_release(Point(5, bottom - 1)), screen)
+    assert_equal(Int(desktop.debug_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
+    assert_false(desktop.debug_pane.dock.is_resizing())
     # Drag the header up: the pane opens under the pointer.
-    _ = d.handle_event(_press(Point(5, bottom - 1)), screen)
-    _ = d.handle_event(_drag_to(Point(5, bottom - 10)), screen)
-    assert_equal(Int(d.debug_pane.dock.state), Int(PANEL_STATE_NORMAL))
-    assert_equal(d.debug_pane.dock.preferred_height, 10)
-    assert_equal(d.debug_pane_rect(screen).a.y, bottom - 10)
+    _ = desktop.handle_event(_press(Point(5, bottom - 1)), screen)
+    _ = desktop.handle_event(_drag_to(Point(5, bottom - 10)), screen)
+    assert_equal(Int(desktop.debug_pane.dock.state), Int(PANEL_STATE_NORMAL))
+    assert_equal(desktop.debug_pane.dock.preferred_height, 10)
+    assert_equal(desktop.debug_pane_rect(screen).a.y, bottom - 10)
     # Back down, still holding: nearer the header than the minimum, it
     # rolls up; nearer the minimum, it is the minimum.
-    _ = d.handle_event(_drag_to(Point(5, bottom - 2)), screen)
-    assert_equal(Int(d.debug_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
-    assert_equal(d.debug_pane.dock.preferred_height, 14)
-    _ = d.handle_event(_drag_to(Point(5, bottom - 3)), screen)
-    assert_equal(Int(d.debug_pane.dock.state), Int(PANEL_STATE_NORMAL))
-    assert_equal(d.debug_pane.dock.preferred_height, DOCK_MIN_HEIGHT)
-    _ = d.handle_event(_drag_to(Point(5, bottom - 8)), screen)
-    _ = d.handle_event(_release(Point(5, bottom - 8)), screen)
-    assert_false(d.debug_pane.dock.is_resizing())
-    assert_equal(Int(d.debug_pane.dock.state), Int(PANEL_STATE_NORMAL))
-    assert_equal(d.debug_pane.dock.preferred_height, 8)
+    _ = desktop.handle_event(_drag_to(Point(5, bottom - 2)), screen)
+    assert_equal(Int(desktop.debug_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
+    assert_equal(desktop.debug_pane.dock.preferred_height, 14)
+    _ = desktop.handle_event(_drag_to(Point(5, bottom - 3)), screen)
+    assert_equal(Int(desktop.debug_pane.dock.state), Int(PANEL_STATE_NORMAL))
+    assert_equal(desktop.debug_pane.dock.preferred_height, DOCK_MIN_HEIGHT)
+    _ = desktop.handle_event(_drag_to(Point(5, bottom - 8)), screen)
+    _ = desktop.handle_event(_release(Point(5, bottom - 8)), screen)
+    assert_false(desktop.debug_pane.dock.is_resizing())
+    assert_equal(Int(desktop.debug_pane.dock.state), Int(PANEL_STATE_NORMAL))
+    assert_equal(desktop.debug_pane.dock.preferred_height, 8)
     # A new drag down to the bottom rolls it up; restoring it brings
     # back the 8 rows, not the minimum the drag passed through.
-    _ = d.handle_event(_press(Point(5, bottom - 8)), screen)
-    _ = d.handle_event(_drag_to(Point(5, bottom - 4)), screen)
-    _ = d.handle_event(_drag_to(Point(5, bottom - 1)), screen)
-    _ = d.handle_event(_release(Point(5, bottom - 1)), screen)
-    assert_equal(Int(d.debug_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
-    assert_equal(d.debug_pane_rect(screen).a.y, bottom - 1)
-    assert_equal(d.debug_pane.dock.preferred_height, 8)
+    _ = desktop.handle_event(_press(Point(5, bottom - 8)), screen)
+    _ = desktop.handle_event(_drag_to(Point(5, bottom - 4)), screen)
+    _ = desktop.handle_event(_drag_to(Point(5, bottom - 1)), screen)
+    _ = desktop.handle_event(_release(Point(5, bottom - 1)), screen)
+    assert_equal(Int(desktop.debug_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
+    assert_equal(desktop.debug_pane_rect(screen).a.y, bottom - 1)
+    assert_equal(desktop.debug_pane.dock.preferred_height, 8)
 
 
 def test_docked_maximized_panel_drags_smaller() raises:
     """Docked: a maximized pane's header drags it down to a height of
     its own. A press that doesn't move leaves it maximized."""
-    var d = Desktop()
-    d.debug_pane.visible = True
+    var desktop = Desktop()
+    desktop.debug_pane.visible = True
     var screen = Rect(0, 0, 80, 40)
-    d.debug_pane.dock.set_state(PANEL_STATE_MAXIMIZED)
-    var top = d.debug_pane_rect(screen).a.y
-    var bottom = d.debug_pane_rect(screen).b.y
+    desktop.debug_pane.dock.set_state(PANEL_STATE_MAXIMIZED)
+    var top = desktop.debug_pane_rect(screen).a.y
+    var bottom = desktop.debug_pane_rect(screen).b.y
     assert_equal(
-        d.pointer_shape_at(Point(5, top), screen), String("ns-resize"),
+        desktop.pointer_shape_at(Point(5, top), screen), String("ns-resize"),
     )
-    _ = d.handle_event(_press(Point(5, top)), screen)
-    _ = d.handle_event(_drag_to(Point(5, top)), screen)
-    _ = d.handle_event(_release(Point(5, top)), screen)
-    assert_equal(Int(d.debug_pane.dock.state), Int(PANEL_STATE_MAXIMIZED))
-    _ = d.handle_event(_press(Point(5, top)), screen)
-    _ = d.handle_event(_drag_to(Point(5, top + 10)), screen)
-    assert_equal(Int(d.debug_pane.dock.state), Int(PANEL_STATE_NORMAL))
-    assert_equal(d.debug_pane.dock.preferred_height, bottom - top - 10)
-    assert_equal(d.debug_pane_rect(screen).a.y, top + 10)
-    assert_equal(d.debug_pane_rect(screen).b.y, bottom)
-    _ = d.handle_event(_release(Point(5, top + 10)), screen)
-    assert_false(d.debug_pane.dock.is_resizing())
+    _ = desktop.handle_event(_press(Point(5, top)), screen)
+    _ = desktop.handle_event(_drag_to(Point(5, top)), screen)
+    _ = desktop.handle_event(_release(Point(5, top)), screen)
+    assert_equal(Int(desktop.debug_pane.dock.state), Int(PANEL_STATE_MAXIMIZED))
+    _ = desktop.handle_event(_press(Point(5, top)), screen)
+    _ = desktop.handle_event(_drag_to(Point(5, top + 10)), screen)
+    assert_equal(Int(desktop.debug_pane.dock.state), Int(PANEL_STATE_NORMAL))
+    assert_equal(desktop.debug_pane.dock.preferred_height, bottom - top - 10)
+    assert_equal(desktop.debug_pane_rect(screen).a.y, top + 10)
+    assert_equal(desktop.debug_pane_rect(screen).b.y, bottom)
+    _ = desktop.handle_event(_release(Point(5, top + 10)), screen)
+    assert_false(desktop.debug_pane.dock.is_resizing())
 
 
 def test_dragging_a_maximized_panel_smaller_leaves_the_others_rolled_up() raises:
     """The panes that yielded to a maximized one come back when it is
     restored, but not when it is dragged smaller: a pane reopening below
     it would move the edge out from under the pointer."""
-    var d = Desktop()
-    d.debug_pane.visible = True   # above
-    d.test_pane.visible = True    # below
+    var desktop = Desktop()
+    desktop.debug_pane.visible = True   # above
+    desktop.test_pane.visible = True    # below
     var screen = Rect(0, 0, 80, 40)
-    d.debug_pane.dock.set_state(PANEL_STATE_MAXIMIZED)
-    d._coalesce_dock_states()
-    assert_equal(Int(d.test_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
-    var top = d.debug_pane_rect(screen).a.y
-    var bottom = d.debug_pane_rect(screen).b.y
-    _ = d.handle_event(_press(Point(5, top)), screen)
-    _ = d.handle_event(_drag_to(Point(5, top + 8)), screen)
-    d._coalesce_dock_states()
-    assert_equal(Int(d.debug_pane.dock.state), Int(PANEL_STATE_NORMAL))
-    assert_equal(Int(d.test_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
-    assert_equal(d.debug_pane_rect(screen).a.y, top + 8)
-    assert_equal(d.debug_pane_rect(screen).b.y, bottom)
-    _ = d.handle_event(_release(Point(5, top + 8)), screen)
-    d._coalesce_dock_states()
-    assert_equal(Int(d.test_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
+    desktop.debug_pane.dock.set_state(PANEL_STATE_MAXIMIZED)
+    desktop._coalesce_dock_states()
+    assert_equal(Int(desktop.test_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
+    var top = desktop.debug_pane_rect(screen).a.y
+    var bottom = desktop.debug_pane_rect(screen).b.y
+    _ = desktop.handle_event(_press(Point(5, top)), screen)
+    _ = desktop.handle_event(_drag_to(Point(5, top + 8)), screen)
+    desktop._coalesce_dock_states()
+    assert_equal(Int(desktop.debug_pane.dock.state), Int(PANEL_STATE_NORMAL))
+    assert_equal(Int(desktop.test_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
+    assert_equal(desktop.debug_pane_rect(screen).a.y, top + 8)
+    assert_equal(desktop.debug_pane_rect(screen).b.y, bottom)
+    _ = desktop.handle_event(_release(Point(5, top + 8)), screen)
+    desktop._coalesce_dock_states()
+    assert_equal(Int(desktop.test_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
     # The button still brings them back.
-    d.debug_pane.dock.set_state(PANEL_STATE_MAXIMIZED)
-    d.test_pane.dock.set_state(PANEL_STATE_NORMAL)
-    d._coalesce_dock_states()
-    assert_equal(Int(d.test_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
-    d.debug_pane.dock.set_state(PANEL_STATE_NORMAL)
-    d._coalesce_dock_states()
-    assert_equal(Int(d.test_pane.dock.state), Int(PANEL_STATE_NORMAL))
+    desktop.debug_pane.dock.set_state(PANEL_STATE_MAXIMIZED)
+    desktop.test_pane.dock.set_state(PANEL_STATE_NORMAL)
+    desktop._coalesce_dock_states()
+    assert_equal(Int(desktop.test_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
+    desktop.debug_pane.dock.set_state(PANEL_STATE_NORMAL)
+    desktop._coalesce_dock_states()
+    assert_equal(Int(desktop.test_pane.dock.state), Int(PANEL_STATE_NORMAL))
 
 
 def test_dragging_a_panel_open_beside_a_maximized_one_keeps_the_maximize() raises:
     """Docked: the pane rolled up under a maximized one drags open to see
     more of it, and that is all that changes — the maximized pane stays
     maximized and fills what is left, rather than restoring."""
-    var d = Desktop()
-    d.debug_pane.visible = True   # above, maximized
-    d.test_pane.visible = True    # below, yielding
+    var desktop = Desktop()
+    desktop.debug_pane.visible = True   # above, maximized
+    desktop.test_pane.visible = True    # below, yielding
     var screen = Rect(0, 0, 80, 40)
-    d.debug_pane.dock.set_state(PANEL_STATE_MAXIMIZED)
-    d._coalesce_dock_states()
-    var top = d.debug_pane_rect(screen).a.y
-    var bottom = d.test_pane_rect(screen).b.y
-    assert_equal(d.test_pane_rect(screen).a.y, bottom - 1)
+    desktop.debug_pane.dock.set_state(PANEL_STATE_MAXIMIZED)
+    desktop._coalesce_dock_states()
+    var top = desktop.debug_pane_rect(screen).a.y
+    var bottom = desktop.test_pane_rect(screen).b.y
+    assert_equal(desktop.test_pane_rect(screen).a.y, bottom - 1)
     # The whole drag inside one frame: nothing may depend on a frame
     # seeing it in flight.
-    _ = d.handle_event(_press(Point(5, bottom - 1)), screen)
-    _ = d.handle_event(_drag_to(Point(5, bottom - 10)), screen)
-    _ = d.handle_event(_release(Point(5, bottom - 10)), screen)
-    d._coalesce_dock_states()
-    d._coalesce_dock_states()
-    assert_equal(Int(d.debug_pane.dock.state), Int(PANEL_STATE_MAXIMIZED))
-    assert_equal(Int(d.test_pane.dock.state), Int(PANEL_STATE_NORMAL))
-    assert_equal(d.test_pane.dock.preferred_height, 10)
-    assert_equal(d.test_pane_rect(screen).a.y, bottom - 10)
-    assert_equal(d.debug_pane_rect(screen).a.y, top)
-    assert_equal(d.debug_pane_rect(screen).b.y, bottom - 10)
+    _ = desktop.handle_event(_press(Point(5, bottom - 1)), screen)
+    _ = desktop.handle_event(_drag_to(Point(5, bottom - 10)), screen)
+    _ = desktop.handle_event(_release(Point(5, bottom - 10)), screen)
+    desktop._coalesce_dock_states()
+    desktop._coalesce_dock_states()
+    assert_equal(Int(desktop.debug_pane.dock.state), Int(PANEL_STATE_MAXIMIZED))
+    assert_equal(Int(desktop.test_pane.dock.state), Int(PANEL_STATE_NORMAL))
+    assert_equal(desktop.test_pane.dock.preferred_height, 10)
+    assert_equal(desktop.test_pane_rect(screen).a.y, bottom - 10)
+    assert_equal(desktop.debug_pane_rect(screen).a.y, top)
+    assert_equal(desktop.debug_pane_rect(screen).b.y, bottom - 10)
     # Resized again beside it, still maximized.
-    _ = d.handle_event(_press(Point(5, bottom - 10)), screen)
-    _ = d.handle_event(_drag_to(Point(5, bottom - 16)), screen)
-    _ = d.handle_event(_release(Point(5, bottom - 16)), screen)
-    d._coalesce_dock_states()
-    assert_equal(Int(d.debug_pane.dock.state), Int(PANEL_STATE_MAXIMIZED))
-    assert_equal(d.test_pane.dock.preferred_height, 16)
+    _ = desktop.handle_event(_press(Point(5, bottom - 10)), screen)
+    _ = desktop.handle_event(_drag_to(Point(5, bottom - 16)), screen)
+    _ = desktop.handle_event(_release(Point(5, bottom - 16)), screen)
+    desktop._coalesce_dock_states()
+    assert_equal(Int(desktop.debug_pane.dock.state), Int(PANEL_STATE_MAXIMIZED))
+    assert_equal(desktop.test_pane.dock.preferred_height, 16)
     # Restoring the maximized pane leaves the other at its height, and
     # maximizing again rolls it up as before.
-    d.debug_pane.dock.set_state(PANEL_STATE_NORMAL)
-    d._coalesce_dock_states()
-    assert_equal(Int(d.test_pane.dock.state), Int(PANEL_STATE_NORMAL))
-    assert_equal(d.test_pane.dock.preferred_height, 16)
-    d.debug_pane.dock.set_state(PANEL_STATE_MAXIMIZED)
-    d._coalesce_dock_states()
-    assert_equal(Int(d.test_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
+    desktop.debug_pane.dock.set_state(PANEL_STATE_NORMAL)
+    desktop._coalesce_dock_states()
+    assert_equal(Int(desktop.test_pane.dock.state), Int(PANEL_STATE_NORMAL))
+    assert_equal(desktop.test_pane.dock.preferred_height, 16)
+    desktop.debug_pane.dock.set_state(PANEL_STATE_MAXIMIZED)
+    desktop._coalesce_dock_states()
+    assert_equal(Int(desktop.test_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
     # Opened and rolled up again in one drag, it is yielding as it was:
     # restoring the maximized pane brings it back.
-    _ = d.handle_event(_press(Point(5, bottom - 1)), screen)
-    _ = d.handle_event(_drag_to(Point(5, bottom - 9)), screen)
-    d._coalesce_dock_states()
-    _ = d.handle_event(_drag_to(Point(5, bottom - 1)), screen)
-    _ = d.handle_event(_release(Point(5, bottom - 1)), screen)
-    d._coalesce_dock_states()
-    assert_equal(Int(d.debug_pane.dock.state), Int(PANEL_STATE_MAXIMIZED))
-    assert_equal(Int(d.test_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
-    d.debug_pane.dock.set_state(PANEL_STATE_NORMAL)
-    d._coalesce_dock_states()
-    assert_equal(Int(d.test_pane.dock.state), Int(PANEL_STATE_NORMAL))
-    assert_equal(d.test_pane.dock.preferred_height, 16)
+    _ = desktop.handle_event(_press(Point(5, bottom - 1)), screen)
+    _ = desktop.handle_event(_drag_to(Point(5, bottom - 9)), screen)
+    desktop._coalesce_dock_states()
+    _ = desktop.handle_event(_drag_to(Point(5, bottom - 1)), screen)
+    _ = desktop.handle_event(_release(Point(5, bottom - 1)), screen)
+    desktop._coalesce_dock_states()
+    assert_equal(Int(desktop.debug_pane.dock.state), Int(PANEL_STATE_MAXIMIZED))
+    assert_equal(Int(desktop.test_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
+    desktop.debug_pane.dock.set_state(PANEL_STATE_NORMAL)
+    desktop._coalesce_dock_states()
+    assert_equal(Int(desktop.test_pane.dock.state), Int(PANEL_STATE_NORMAL))
+    assert_equal(desktop.test_pane.dock.preferred_height, 16)
 
 
 def test_floating_panel_drags_open_under_a_maximized_one() raises:
     """Floating window: the splitter under a maximized panel sizes the
     panel below it. The maximized one stays maximized and fills the
     rest; a press that doesn't move changes nothing."""
-    var d = Desktop()
-    d.debug_pane.visible = True   # top
-    d.test_pane.visible = True    # bottom
-    d.float_all_panels(True)
+    var desktop = Desktop()
+    desktop.debug_pane.visible = True   # top
+    desktop.test_pane.visible = True    # bottom
+    desktop.float_all_panels(True)
     var screen = Rect(0, 0, 80, 40)
-    d.debug_pane.dock.set_state(PANEL_STATE_MAXIMIZED)
-    d._coalesce_dock_states()
-    var slots = d._panel_window_slots(screen)
+    desktop.debug_pane.dock.set_state(PANEL_STATE_MAXIMIZED)
+    desktop._coalesce_dock_states()
+    var slots = desktop._panel_window_slots(screen)
     assert_equal(slots[1].rect.a.y, 39)
     assert_equal(
-        d.pointer_shape_panels(Point(5, 39), screen), String("ns-resize"),
+        desktop.pointer_shape_panels(Point(5, 39), screen), String("ns-resize"),
     )
-    _ = d.handle_panels_event(_press(Point(5, 39)), screen)
-    _ = d.handle_panels_event(_drag_to(Point(5, 39)), screen)
-    assert_equal(Int(d.debug_pane.dock.state), Int(PANEL_STATE_MAXIMIZED))
-    assert_equal(Int(d.test_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
-    _ = d.handle_panels_event(_drag_to(Point(5, 25)), screen)
-    _ = d.handle_panels_event(_release(Point(5, 25)), screen)
-    d._coalesce_dock_states()
-    assert_equal(Int(d.debug_pane.dock.state), Int(PANEL_STATE_MAXIMIZED))
-    assert_equal(Int(d.test_pane.dock.state), Int(PANEL_STATE_NORMAL))
-    assert_equal(d.test_pane.dock.preferred_height, 15)
-    slots = d._panel_window_slots(screen)
+    _ = desktop.handle_panels_event(_press(Point(5, 39)), screen)
+    _ = desktop.handle_panels_event(_drag_to(Point(5, 39)), screen)
+    assert_equal(Int(desktop.debug_pane.dock.state), Int(PANEL_STATE_MAXIMIZED))
+    assert_equal(Int(desktop.test_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
+    _ = desktop.handle_panels_event(_drag_to(Point(5, 25)), screen)
+    _ = desktop.handle_panels_event(_release(Point(5, 25)), screen)
+    desktop._coalesce_dock_states()
+    assert_equal(Int(desktop.debug_pane.dock.state), Int(PANEL_STATE_MAXIMIZED))
+    assert_equal(Int(desktop.test_pane.dock.state), Int(PANEL_STATE_NORMAL))
+    assert_equal(desktop.test_pane.dock.preferred_height, 15)
+    slots = desktop._panel_window_slots(screen)
     assert_equal(slots[0].rect.a.y, 0)
     assert_equal(slots[0].rect.b.y, 25)
     assert_equal(slots[1].rect.a.y, 25)
     assert_equal(slots[1].rect.b.y, 40)
     # And back down to rolled up.
-    _ = d.handle_panels_event(_press(Point(5, 25)), screen)
-    _ = d.handle_panels_event(_drag_to(Point(5, 39)), screen)
-    _ = d.handle_panels_event(_release(Point(5, 39)), screen)
-    d._coalesce_dock_states()
-    assert_equal(Int(d.debug_pane.dock.state), Int(PANEL_STATE_MAXIMIZED))
-    assert_equal(Int(d.test_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
-    slots = d._panel_window_slots(screen)
+    _ = desktop.handle_panels_event(_press(Point(5, 25)), screen)
+    _ = desktop.handle_panels_event(_drag_to(Point(5, 39)), screen)
+    _ = desktop.handle_panels_event(_release(Point(5, 39)), screen)
+    desktop._coalesce_dock_states()
+    assert_equal(Int(desktop.debug_pane.dock.state), Int(PANEL_STATE_MAXIMIZED))
+    assert_equal(Int(desktop.test_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
+    slots = desktop._panel_window_slots(screen)
     assert_equal(slots[0].rect.b.y, 39)
 
 
 def test_floating_panel_above_a_maximized_one_drags_open() raises:
     """Floating window: a rolled-up panel above the maximized one opens
     by its bottom edge, and the maximized panel fills what is left."""
-    var d = Desktop()
-    d.debug_pane.visible = True   # top
-    d.test_pane.visible = True    # bottom, maximized
-    d.float_all_panels(True)
+    var desktop = Desktop()
+    desktop.debug_pane.visible = True   # top
+    desktop.test_pane.visible = True    # bottom, maximized
+    desktop.float_all_panels(True)
     var screen = Rect(0, 0, 80, 40)
-    d.test_pane.dock.set_state(PANEL_STATE_MAXIMIZED)
-    d._coalesce_dock_states()
-    _ = d.handle_panels_event(_press(Point(5, 1)), screen)
-    _ = d.handle_panels_event(_drag_to(Point(5, 12)), screen)
-    _ = d.handle_panels_event(_release(Point(5, 12)), screen)
-    d._coalesce_dock_states()
-    assert_equal(Int(d.test_pane.dock.state), Int(PANEL_STATE_MAXIMIZED))
-    assert_equal(Int(d.debug_pane.dock.state), Int(PANEL_STATE_NORMAL))
-    var slots = d._panel_window_slots(screen)
+    desktop.test_pane.dock.set_state(PANEL_STATE_MAXIMIZED)
+    desktop._coalesce_dock_states()
+    _ = desktop.handle_panels_event(_press(Point(5, 1)), screen)
+    _ = desktop.handle_panels_event(_drag_to(Point(5, 12)), screen)
+    _ = desktop.handle_panels_event(_release(Point(5, 12)), screen)
+    desktop._coalesce_dock_states()
+    assert_equal(Int(desktop.test_pane.dock.state), Int(PANEL_STATE_MAXIMIZED))
+    assert_equal(Int(desktop.debug_pane.dock.state), Int(PANEL_STATE_NORMAL))
+    var slots = desktop._panel_window_slots(screen)
     assert_equal(slots[0].rect.b.y, 12)
     assert_equal(slots[1].rect.a.y, 12)
     assert_equal(slots[1].rect.b.y, 40)
@@ -1692,70 +1692,70 @@ def test_floating_rolled_up_bottom_panel_drags_open() raises:
     """Floating window: the rolled-up panel at the bottom opens when its
     header is dragged up — it takes the rows under the pointer, the panel
     above the rest — and rolls up again when dragged back down."""
-    var d = Desktop()
-    d.debug_pane.visible = True   # top
-    d.test_pane.visible = True    # bottom
-    d.float_all_panels(True)
+    var desktop = Desktop()
+    desktop.debug_pane.visible = True   # top
+    desktop.test_pane.visible = True    # bottom
+    desktop.float_all_panels(True)
     var screen = Rect(0, 0, 80, 40)
-    d.test_pane.dock.set_state(PANEL_STATE_MINIMIZED)
+    desktop.test_pane.dock.set_state(PANEL_STATE_MINIMIZED)
     assert_equal(
-        d.pointer_shape_panels(Point(5, 39), screen), String("ns-resize"),
+        desktop.pointer_shape_panels(Point(5, 39), screen), String("ns-resize"),
     )
-    _ = d.handle_panels_event(_press(Point(5, 39)), screen)
-    _ = d.handle_panels_event(_drag_to(Point(5, 39)), screen)
-    assert_equal(Int(d.test_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
-    _ = d.handle_panels_event(_drag_to(Point(5, 20)), screen)
-    assert_equal(Int(d.test_pane.dock.state), Int(PANEL_STATE_NORMAL))
-    assert_equal(Int(d.debug_pane.dock.state), Int(PANEL_STATE_NORMAL))
-    var slots = d._panel_window_slots(screen)
+    _ = desktop.handle_panels_event(_press(Point(5, 39)), screen)
+    _ = desktop.handle_panels_event(_drag_to(Point(5, 39)), screen)
+    assert_equal(Int(desktop.test_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
+    _ = desktop.handle_panels_event(_drag_to(Point(5, 20)), screen)
+    assert_equal(Int(desktop.test_pane.dock.state), Int(PANEL_STATE_NORMAL))
+    assert_equal(Int(desktop.debug_pane.dock.state), Int(PANEL_STATE_NORMAL))
+    var slots = desktop._panel_window_slots(screen)
     assert_equal(slots[0].rect.b.y, 20)
     assert_equal(slots[1].rect.a.y, 20)
     assert_equal(slots[1].rect.b.y, 40)
     # Too little room left for it: rolled up, the upper panel fills.
-    _ = d.handle_panels_event(_drag_to(Point(5, 38)), screen)
-    assert_equal(Int(d.test_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
-    slots = d._panel_window_slots(screen)
+    _ = desktop.handle_panels_event(_drag_to(Point(5, 38)), screen)
+    assert_equal(Int(desktop.test_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
+    slots = desktop._panel_window_slots(screen)
     assert_equal(slots[0].rect.b.y, 39)
     # Room for the minimum is the minimum.
-    _ = d.handle_panels_event(_drag_to(Point(5, 37)), screen)
-    assert_equal(Int(d.test_pane.dock.state), Int(PANEL_STATE_NORMAL))
-    slots = d._panel_window_slots(screen)
+    _ = desktop.handle_panels_event(_drag_to(Point(5, 37)), screen)
+    assert_equal(Int(desktop.test_pane.dock.state), Int(PANEL_STATE_NORMAL))
+    slots = desktop._panel_window_slots(screen)
     assert_equal(slots[1].rect.a.y, 40 - DOCK_MIN_HEIGHT)
-    _ = d.handle_panels_event(_release(Point(5, 37)), screen)
-    assert_false(d.debug_pane.dock.is_resizing())
+    _ = desktop.handle_panels_event(_release(Point(5, 37)), screen)
+    assert_false(desktop.debug_pane.dock.is_resizing())
 
 
 def test_floating_splitter_rolls_the_upper_panel_up_and_opens_it() raises:
     """Floating window: dragging a splitter up to the upper panel's
     header rolls that panel up, and dragging the bottom edge of a
     rolled-up panel down opens it."""
-    var d = Desktop()
-    d.debug_pane.visible = True   # top
-    d.test_pane.visible = True    # bottom
-    d.float_all_panels(True)
+    var desktop = Desktop()
+    desktop.debug_pane.visible = True   # top
+    desktop.test_pane.visible = True    # bottom
+    desktop.float_all_panels(True)
     var screen = Rect(0, 0, 80, 40)
-    _ = d.handle_panels_event(_press(Point(5, 14)), screen)
-    _ = d.handle_panels_event(_drag_to(Point(5, 1)), screen)
-    assert_equal(Int(d.debug_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
-    assert_equal(d.debug_pane.dock.preferred_height, 14)
-    assert_equal(Int(d.test_pane.dock.state), Int(PANEL_STATE_NORMAL))
-    var slots = d._panel_window_slots(screen)
+    _ = desktop.handle_panels_event(_press(Point(5, 14)), screen)
+    _ = desktop.handle_panels_event(_drag_to(Point(5, 1)), screen)
+    assert_equal(Int(desktop.debug_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
+    assert_equal(desktop.debug_pane.dock.preferred_height, 14)
+    assert_equal(Int(desktop.test_pane.dock.state), Int(PANEL_STATE_NORMAL))
+    var slots = desktop._panel_window_slots(screen)
     assert_equal(slots[1].rect.a.y, 1)
-    _ = d.handle_panels_event(_drag_to(Point(5, 6)), screen)
-    assert_equal(Int(d.debug_pane.dock.state), Int(PANEL_STATE_NORMAL))
-    assert_equal(d.debug_pane.dock.preferred_height, 6)
-    _ = d.handle_panels_event(_drag_to(Point(5, 0)), screen)
-    _ = d.handle_panels_event(_release(Point(5, 0)), screen)
-    assert_equal(Int(d.debug_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
+    _ = desktop.handle_panels_event(_drag_to(Point(5, 6)), screen)
+    assert_equal(Int(desktop.debug_pane.dock.state), Int(PANEL_STATE_NORMAL))
+    assert_equal(desktop.debug_pane.dock.preferred_height, 6)
+    _ = desktop.handle_panels_event(_drag_to(Point(5, 0)), screen)
+    _ = desktop.handle_panels_event(_release(Point(5, 0)), screen)
+    assert_equal(Int(desktop.debug_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
     # A new drag, from the rolled-up panel's bottom edge.
     assert_equal(
-        d.pointer_shape_panels(Point(5, 1), screen), String("ns-resize"),
+        desktop.pointer_shape_panels(Point(5, 1), screen), String("ns-resize"),
     )
-    _ = d.handle_panels_event(_press(Point(5, 1)), screen)
-    _ = d.handle_panels_event(_drag_to(Point(5, 10)), screen)
-    _ = d.handle_panels_event(_release(Point(5, 10)), screen)
-    assert_equal(Int(d.debug_pane.dock.state), Int(PANEL_STATE_NORMAL))
-    assert_equal(d.debug_pane.dock.preferred_height, 10)
+    _ = desktop.handle_panels_event(_press(Point(5, 1)), screen)
+    _ = desktop.handle_panels_event(_drag_to(Point(5, 10)), screen)
+    _ = desktop.handle_panels_event(_release(Point(5, 10)), screen)
+    assert_equal(Int(desktop.debug_pane.dock.state), Int(PANEL_STATE_NORMAL))
+    assert_equal(desktop.debug_pane.dock.preferred_height, 10)
 
 
 def test_floating_splitter_drag_passes_through_rolled_up_panels() raises:
@@ -1763,22 +1763,22 @@ def test_floating_splitter_drag_passes_through_rolled_up_panels() raises:
     dragging the bottom one's header up opens it, the rolled-up panel
     above it rides along, and the open panel at the top gives up the
     rows — the splitter stays under the pointer."""
-    var d = Desktop()
-    d.debug_pane.visible = True          # top
-    d.find_results_pane.visible = True   # middle
-    d.test_pane.visible = True           # bottom
-    d.float_all_panels(True)
+    var desktop = Desktop()
+    desktop.debug_pane.visible = True          # top
+    desktop.find_results_pane.visible = True   # middle
+    desktop.test_pane.visible = True           # bottom
+    desktop.float_all_panels(True)
     var screen = Rect(0, 0, 80, 40)
-    d.find_results_pane.dock.set_state(PANEL_STATE_MINIMIZED)
-    d.test_pane.dock.set_state(PANEL_STATE_MINIMIZED)
-    _ = d.handle_panels_event(_press(Point(5, 39)), screen)
-    _ = d.handle_panels_event(_drag_to(Point(5, 30)), screen)
-    _ = d.handle_panels_event(_release(Point(5, 30)), screen)
-    assert_equal(Int(d.test_pane.dock.state), Int(PANEL_STATE_NORMAL))
+    desktop.find_results_pane.dock.set_state(PANEL_STATE_MINIMIZED)
+    desktop.test_pane.dock.set_state(PANEL_STATE_MINIMIZED)
+    _ = desktop.handle_panels_event(_press(Point(5, 39)), screen)
+    _ = desktop.handle_panels_event(_drag_to(Point(5, 30)), screen)
+    _ = desktop.handle_panels_event(_release(Point(5, 30)), screen)
+    assert_equal(Int(desktop.test_pane.dock.state), Int(PANEL_STATE_NORMAL))
     assert_equal(
-        Int(d.find_results_pane.dock.state), Int(PANEL_STATE_MINIMIZED),
+        Int(desktop.find_results_pane.dock.state), Int(PANEL_STATE_MINIMIZED),
     )
-    var slots = d._panel_window_slots(screen)
+    var slots = desktop._panel_window_slots(screen)
     assert_equal(slots[0].rect.b.y, 29)
     assert_equal(slots[1].rect.a.y, 29)
     assert_equal(slots[2].rect.a.y, 30)
@@ -1798,19 +1798,19 @@ def test_floating_panels_window_has_a_turbo_vision_frame() raises:
     panel stack — close box, title and zoom box on its top row — and
     lays the stack out inside it. The terminal frontends and the other
     looks get the whole window."""
-    var d = Desktop()
-    d.debug_pane.visible = True   # top
-    d.test_pane.visible = True    # bottom
-    d.float_all_panels(True)
+    var desktop = Desktop()
+    desktop.debug_pane.visible = True   # top
+    desktop.test_pane.visible = True    # bottom
+    desktop.float_all_panels(True)
     var screen = Rect(0, 0, 80, 40)
-    assert_false(d.panels_framed(screen))
-    var slots = d._panel_window_slots(screen)
+    assert_false(desktop.panels_framed(screen))
+    var slots = desktop._panel_window_slots(screen)
     assert_equal(slots[0].rect.a.x, 0)
     assert_equal(slots[1].rect.b.y, 40)
-    d.host_owns_menu = True
-    assert_true(d.tv_frame())
-    assert_true(d.panels_framed(screen))
-    slots = d._panel_window_slots(screen)
+    desktop.host_owns_menu = True
+    assert_true(desktop.tv_frame())
+    assert_true(desktop.panels_framed(screen))
+    slots = desktop._panel_window_slots(screen)
     assert_equal(slots[0].rect.a.x, 1)
     assert_equal(slots[0].rect.b.x, 79)
     assert_equal(slots[0].rect.a.y, 1)
@@ -1819,7 +1819,7 @@ def test_floating_panels_window_has_a_turbo_vision_frame() raises:
     assert_equal(slots[1].rect.b.y, 39)
     var canvas = Canvas(80, 40)
     canvas.clear(default_attr())
-    d.paint_panels(canvas, screen)
+    desktop.paint_panels(canvas, screen)
     assert_equal(canvas.get(0, 0).glyph, String("┌"))
     assert_equal(canvas.get(79, 0).glyph, String("┐"))
     assert_equal(canvas.get(0, 39).glyph, String("└"))
@@ -1834,55 +1834,55 @@ def test_floating_panels_window_has_a_turbo_vision_frame() raises:
     assert_equal(Int(canvas.get(40, 39).attr.bg), Int(PANE_BG))
     assert_equal(Int(canvas.get(2, 0).attr.bg), Int(PANE_BG))
     # Double lines while the window is key.
-    d.panels_host_focused = True
-    d.paint_panels(canvas, screen)
+    desktop.panels_host_focused = True
+    desktop.paint_panels(canvas, screen)
     assert_equal(canvas.get(0, 0).glyph, String("╔"))
     assert_equal(canvas.get(79, 20).glyph, String("║"))
     # The sides resize the window; the splitter inside still drags, in
     # the stack's own rows.
     assert_equal(
-        d.pointer_shape_panels(Point(0, 20), screen), String("ew-resize"),
+        desktop.pointer_shape_panels(Point(0, 20), screen), String("ew-resize"),
     )
     assert_equal(
-        d.pointer_shape_panels(Point(79, 20), screen), String("ew-resize"),
+        desktop.pointer_shape_panels(Point(79, 20), screen), String("ew-resize"),
     )
     assert_equal(
-        d.pointer_shape_panels(Point(5, 15), screen), String("ns-resize"),
+        desktop.pointer_shape_panels(Point(5, 15), screen), String("ns-resize"),
     )
-    _ = d.handle_panels_event(_press(Point(5, 15)), screen)
-    _ = d.handle_panels_event(_drag_to(Point(5, 21)), screen)
-    _ = d.handle_panels_event(_release(Point(5, 21)), screen)
-    assert_equal(d.debug_pane.dock.preferred_height, 20)
+    _ = desktop.handle_panels_event(_press(Point(5, 15)), screen)
+    _ = desktop.handle_panels_event(_drag_to(Point(5, 21)), screen)
+    _ = desktop.handle_panels_event(_release(Point(5, 21)), screen)
+    assert_equal(desktop.debug_pane.dock.preferred_height, 20)
     # The bottom panel rolls up onto the row above the frame's border.
-    _ = d.handle_panels_event(_press(Point(5, 21)), screen)
-    _ = d.handle_panels_event(_drag_to(Point(5, 38)), screen)
-    _ = d.handle_panels_event(_release(Point(5, 38)), screen)
-    assert_equal(Int(d.test_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
-    slots = d._panel_window_slots(screen)
+    _ = desktop.handle_panels_event(_press(Point(5, 21)), screen)
+    _ = desktop.handle_panels_event(_drag_to(Point(5, 38)), screen)
+    _ = desktop.handle_panels_event(_release(Point(5, 38)), screen)
+    assert_equal(Int(desktop.test_pane.dock.state), Int(PANEL_STATE_MINIMIZED))
+    slots = desktop._panel_window_slots(screen)
     assert_equal(slots[0].rect.b.y, 38)
     assert_equal(slots[1].rect.a.y, 38)
     assert_equal(slots[1].rect.b.y, 39)
     # A window too small for a frame gets none.
-    assert_false(d.panels_framed(Rect(0, 0, 10, 4)))
+    assert_false(desktop.panels_framed(Rect(0, 0, 10, 4)))
 
 
-def _menu_actions(d: Desktop) -> List[String]:
+def _menu_actions(desktop: Desktop) -> List[String]:
     var out = List[String]()
-    for ref menu in d.menu_bar.menus:
+    for ref menu in desktop.menu_bar.menus:
         for ref item in menu.items:
             out.append(item.action)
     return out^
 
 
-def _menu_labels(d: Desktop) -> List[String]:
+def _menu_labels(desktop: Desktop) -> List[String]:
     var out = List[String]()
-    for ref menu in d.menu_bar.menus:
+    for ref menu in desktop.menu_bar.menus:
         out.append(menu.label)
     return out^
 
 
-def _menu_visible(d: Desktop, label: String) -> Bool:
-    for ref menu in d.menu_bar.menus:
+def _menu_visible(desktop: Desktop, label: String) -> Bool:
+    for ref menu in desktop.menu_bar.menus:
         if menu.label == label:
             return menu.visible
     return False
@@ -1892,24 +1892,24 @@ def test_edit_menu_shows_for_a_focused_terminal_with_no_editor() raises:
     """With no file open, Edit is hidden — unless a terminal pane has the
     keyboard: the native host mirrors only visible menus, so without Edit
     Cmd+V in the terminal typed a "v" instead of pasting."""
-    var d = Desktop()
-    build_menus(d, native=True)
-    refresh_menu_visibility(d)
-    assert_false(_menu_visible(d, String("Edit")))
+    var desktop = Desktop()
+    build_menus(desktop, native=True)
+    refresh_menu_visibility(desktop)
+    assert_false(_menu_visible(desktop, String("Edit")))
     var pane = TerminalPane()
     pane.visible = True
-    d.terminal_panes.append(pane^)
-    d.terminal_panes[0].focused = True
-    refresh_menu_visibility(d)
-    assert_true(_menu_visible(d, String("Edit")))
-    d.shutdown()
+    desktop.terminal_panes.append(pane^)
+    desktop.terminal_panes[0].focused = True
+    refresh_menu_visibility(desktop)
+    assert_true(_menu_visible(desktop, String("Edit")))
+    desktop.shutdown()
 
 
-def _item_checked(d: Desktop, action: String) -> Bool:
-    for m in range(len(d.menu_bar.menus)):
-        for it in range(len(d.menu_bar.menus[m].items)):
-            if d.menu_bar.menus[m].items[it].action == action:
-                return d.menu_bar.menus[m].items[it].checked
+def _item_checked(desktop: Desktop, action: String) -> Bool:
+    for m in range(len(desktop.menu_bar.menus)):
+        for it in range(len(desktop.menu_bar.menus[m].items)):
+            if desktop.menu_bar.menus[m].items[it].action == action:
+                return desktop.menu_bar.menus[m].items[it].checked
     return False
 
 
@@ -1917,63 +1917,63 @@ def test_view_menu_checkmarks_follow_the_config_across_frames() raises:
     """The View menu's checkmarks are written only when what they show
     changes — but they still have to land on menus built after the first
     frame, and follow every later toggle."""
-    var d = Desktop()
+    var desktop = Desktop()
     var c = Canvas(100, 30)
-    d.config.line_numbers = True
-    d.paint(c, _SCREEN)
-    build_menus(d, native=False)
-    d.paint(c, _SCREEN)
-    assert_true(_item_checked(d, EDITOR_TOGGLE_LINE_NUMBERS))
-    d.config.line_numbers = False
-    d.paint(c, _SCREEN)
-    assert_false(_item_checked(d, EDITOR_TOGGLE_LINE_NUMBERS))
-    d.config.line_numbers = True
-    d.paint(c, _SCREEN)
-    assert_true(_item_checked(d, EDITOR_TOGGLE_LINE_NUMBERS))
+    desktop.config.line_numbers = True
+    desktop.paint(c, _SCREEN)
+    build_menus(desktop, native=False)
+    desktop.paint(c, _SCREEN)
+    assert_true(_item_checked(desktop, EDITOR_TOGGLE_LINE_NUMBERS))
+    desktop.config.line_numbers = False
+    desktop.paint(c, _SCREEN)
+    assert_false(_item_checked(desktop, EDITOR_TOGGLE_LINE_NUMBERS))
+    desktop.config.line_numbers = True
+    desktop.paint(c, _SCREEN)
+    assert_true(_item_checked(desktop, EDITOR_TOGGLE_LINE_NUMBERS))
 
 
 def test_status_bar_target_tabs_follow_the_targets() raises:
-    var d = Desktop()
+    var desktop = Desktop()
     var c = Canvas(100, 30)
     var t = RunTarget()
     t.name = String("app")
-    d.targets.targets.append(t^)
-    d.targets.active = 0
-    d.paint(c, _SCREEN)
-    assert_equal(len(d.status_bar.tabs), 1)
-    assert_equal(d.status_bar.tabs[0].label, String("app"))
-    assert_equal(d.status_bar.active_tab, 0)
-    d.targets.targets[0].name = String("server")
+    desktop.targets.targets.append(t^)
+    desktop.targets.active = 0
+    desktop.paint(c, _SCREEN)
+    assert_equal(len(desktop.status_bar.tabs), 1)
+    assert_equal(desktop.status_bar.tabs[0].label, String("app"))
+    assert_equal(desktop.status_bar.active_tab, 0)
+    desktop.targets.targets[0].name = String("server")
     var t2 = RunTarget()
     t2.name = String("tests")
-    d.targets.targets.append(t2^)
-    d.targets.active = 1
-    d.paint(c, _SCREEN)
-    assert_equal(len(d.status_bar.tabs), 2)
-    assert_equal(d.status_bar.tabs[0].label, String("server"))
-    assert_equal(d.status_bar.tabs[1].label, String("tests"))
-    assert_equal(d.status_bar.active_tab, 1)
+    desktop.targets.targets.append(t2^)
+    desktop.targets.active = 1
+    desktop.paint(c, _SCREEN)
+    assert_equal(len(desktop.status_bar.tabs), 2)
+    assert_equal(desktop.status_bar.tabs[0].label, String("server"))
+    assert_equal(desktop.status_bar.tabs[1].label, String("tests"))
+    assert_equal(desktop.status_bar.active_tab, 1)
 
 
 def test_close_all_editor_windows_keeps_the_others_in_order() raises:
-    var d = Desktop()
-    d.windows.add(Window(String("one"), Rect(0, 1, 20, 8), List[String]()))
-    d.windows.add(Window.editor_window(
+    var desktop = Desktop()
+    desktop.windows.add(Window(String("one"), Rect(0, 1, 20, 8), List[String]()))
+    desktop.windows.add(Window.editor_window(
         String("ed"), Rect(5, 2, 30, 10), String("text"),
     ))
-    d.windows.add(Window(String("two"), Rect(10, 3, 40, 12), List[String]()))
-    d.windows.add(Window.editor_window(
+    desktop.windows.add(Window(String("two"), Rect(10, 3, 40, 12), List[String]()))
+    desktop.windows.add(Window.editor_window(
         String("ed2"), Rect(5, 2, 30, 10), String("more"),
     ))
-    d._close_all_editor_windows()
-    assert_equal(len(d.windows.windows), 2)
-    assert_equal(d.windows.windows[0].title, String("one"))
-    assert_equal(d.windows.windows[1].title, String("two"))
-    assert_equal(len(d.windows.z_order), 2)
-    assert_equal(d.windows.z_order[0], 0)
-    assert_equal(d.windows.z_order[1], 1)
+    desktop._close_all_editor_windows()
+    assert_equal(len(desktop.windows.windows), 2)
+    assert_equal(desktop.windows.windows[0].title, String("one"))
+    assert_equal(desktop.windows.windows[1].title, String("two"))
+    assert_equal(len(desktop.windows.z_order), 2)
+    assert_equal(desktop.windows.z_order[0], 0)
+    assert_equal(desktop.windows.z_order[1], 1)
     # The topmost survivor, "two", has the focus.
-    assert_equal(d.windows.focused, 1)
+    assert_equal(desktop.windows.focused, 1)
 
 
 def test_caret_blinks_only_where_no_modal_takes_the_keys() raises:
@@ -1982,35 +1982,35 @@ def test_caret_blinks_only_where_no_modal_takes_the_keys() raises:
     stops both, and so does an in-grid Find dialog (one in a window of
     its own, typed beside, stops only the caret, which this doesn't
     cover)."""
-    var d = Desktop()
-    d.host_focused = True
-    assert_true(d._editor_keyboard_live())
-    assert_false(d._modal_owns_input())
-    d.blame_popup.active = True
-    assert_false(d._editor_keyboard_live())
-    assert_true(d._modal_owns_input())
-    d.blame_popup.active = False
-    d.find_dialog.active = True
-    assert_false(d._editor_keyboard_live())
-    assert_true(d._modal_owns_input())
-    d.find_dialog.active = False
-    assert_true(d._editor_keyboard_live())
+    var desktop = Desktop()
+    desktop.host_focused = True
+    assert_true(desktop._editor_keyboard_live())
+    assert_false(desktop._modal_owns_input())
+    desktop.blame_popup.active = True
+    assert_false(desktop._editor_keyboard_live())
+    assert_true(desktop._modal_owns_input())
+    desktop.blame_popup.active = False
+    desktop.find_dialog.active = True
+    assert_false(desktop._editor_keyboard_live())
+    assert_true(desktop._modal_owns_input())
+    desktop.find_dialog.active = False
+    assert_true(desktop._editor_keyboard_live())
 
 
 def test_debug_pane_commands_follow_the_session_state() raises:
     """The debug pane's command strip is rebuilt on a state change, not
     every tick: idle it's just Clear; a held run output adds Restart."""
-    var d = Desktop()
-    d.dap_tick(_SCREEN)
-    assert_equal(len(d.debug_pane.dock.commands), 1)
-    assert_equal(d.debug_pane.dock.commands[0].id, DEBUG_CLEAR_OUTPUT)
-    d._run_output_held = True
-    d.dap_tick(_SCREEN)
-    assert_equal(len(d.debug_pane.dock.commands), 2)
-    assert_equal(d.debug_pane.dock.commands[0].id, DEBUG_START_OR_CONTINUE)
-    d._run_output_held = False
-    d.dap_tick(_SCREEN)
-    assert_equal(len(d.debug_pane.dock.commands), 1)
+    var desktop = Desktop()
+    desktop.dap_tick(_SCREEN)
+    assert_equal(len(desktop.debug_pane.dock.commands), 1)
+    assert_equal(desktop.debug_pane.dock.commands[0].id, DEBUG_CLEAR_OUTPUT)
+    desktop._run_output_held = True
+    desktop.dap_tick(_SCREEN)
+    assert_equal(len(desktop.debug_pane.dock.commands), 2)
+    assert_equal(desktop.debug_pane.dock.commands[0].id, DEBUG_START_OR_CONTINUE)
+    desktop._run_output_held = False
+    desktop.dap_tick(_SCREEN)
+    assert_equal(len(desktop.debug_pane.dock.commands), 1)
 
 
 def test_both_frontends_share_one_menu_definition() raises:
@@ -2053,15 +2053,15 @@ def test_opening_a_picker_over_another_hands_it_the_keyboard() raises:
     routing that would otherwise swallow it). ``handle_event`` routes
     input to the first active picker, so Quick Open used to stay open
     underneath and eat every keystroke meant for Find Symbol."""
-    var d = Desktop()
-    d.detect_project_from(String("examples/hello.mojo"))
-    _ = d.handle_event(Event.key_event(UInt32(ord("o")), MOD_META | MOD_SHIFT), _SCREEN)
-    assert_true(d.quick_open.active)
-    _ = d.dispatch_action(EDITOR_FIND_SYMBOL, _SCREEN)
-    assert_false(d.quick_open.active)
-    assert_true(d.find_symbol.active)
-    _ = d.handle_event(Event.key_event(UInt32(ord("x"))), _SCREEN)
-    assert_equal(d.find_symbol.query.text, String("x"))
+    var desktop = Desktop()
+    desktop.detect_project_from(String("examples/hello.mojo"))
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("o")), MOD_META | MOD_SHIFT), _SCREEN)
+    assert_true(desktop.quick_open.active)
+    _ = desktop.dispatch_action(EDITOR_FIND_SYMBOL, _SCREEN)
+    assert_false(desktop.quick_open.active)
+    assert_true(desktop.find_symbol.active)
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("x"))), _SCREEN)
+    assert_equal(desktop.find_symbol.query.text, String("x"))
 
 
 def test_a_one_off_status_message_holds_the_slot_for_a_while() raises:

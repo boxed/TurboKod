@@ -180,11 +180,11 @@ def test_desktop_names_review_changesets_names_and_context() raises:
     assert_true(write_file(
         path, String("x = 1\nlimit = 5\n\ndef grow(amount):\n    return x + amount\n"),
     ))
-    var d = Desktop()
-    d.project = Optional[String](dir)
-    _ = d.dispatch_action(String("git:review-names"), Rect(0, 0, 100, 30))
-    assert_equal(d.ui_surface(), String("names_review"))
-    var tree = d.ui_tree(String("names_review"))
+    var desktop = Desktop()
+    desktop.project = Optional[String](dir)
+    _ = desktop.dispatch_action(String("git:review-names"), Rect(0, 0, 100, 30))
+    assert_equal(desktop.ui_surface(), String("names_review"))
+    var tree = desktop.ui_tree(String("names_review"))
     ref changes = tree.children[0].children[0]
     assert_equal(len(changes.rows), 3)
     assert_equal(changes.rows[0][0], String("Unstaged changes"))
@@ -201,31 +201,31 @@ def test_desktop_names_review_changesets_names_and_context() raises:
     assert_equal(code.number, 3)
     # The grid projector draws it.
     var canvas = Canvas(100, 30)
-    d.paint(canvas, Rect(0, 0, 100, 30))
+    desktop.paint(canvas, Rect(0, 0, 100, 30))
     # Commit "two": its one new name.
     var events = List[UIEvent]()
     events.append(ui_set(String("changes"), String("1")))
-    _ = d.ui_apply(String("names_review"), events)
-    tree = d.ui_tree(String("names_review"))
+    _ = desktop.ui_apply(String("names_review"), events)
+    tree = desktop.ui_tree(String("names_review"))
     assert_equal(len(tree.children[0].children[1].rows), 1)
     assert_equal(tree.children[0].children[1].rows[0][0], String("limit"))
-    d.paint(canvas, Rect(0, 0, 100, 30))
+    desktop.paint(canvas, Rect(0, 0, 100, 30))
     # Back to the unstaged changes; open the parameter.
     events = List[UIEvent]()
     events.append(ui_set(String("changes"), String("0")))
     events.append(ui_set(String("names"), String("1")))
     events.append(ui_act(String("open")))
-    _ = d.ui_apply(String("names_review"), events)
-    assert_true(not d.names_review.active)
-    ref ed = d.windows.windows[d.windows.focused].editor
+    _ = desktop.ui_apply(String("names_review"), events)
+    assert_true(not desktop.names_review.active)
+    ref ed = desktop.windows.windows[desktop.windows.focused].editor
     assert_equal(ed.file_path, path)
     assert_equal(ed.selections[0].row, 3)
     assert_equal(ed.selections[0].col, 9)
     # Reopening resumes on the same changeset and name.
-    _ = d.dispatch_action(String("git:review-names"), Rect(0, 0, 100, 30))
-    assert_equal(d.names_review.change, 0)
-    assert_equal(d.names_review.selected, 1)
-    d.shutdown()
+    _ = desktop.dispatch_action(String("git:review-names"), Rect(0, 0, 100, 30))
+    assert_equal(desktop.names_review.change, 0)
+    assert_equal(desktop.names_review.selected, 1)
+    desktop.shutdown()
     _rm_rf(dir)
 
 

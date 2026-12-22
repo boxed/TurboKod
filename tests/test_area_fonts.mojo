@@ -83,20 +83,20 @@ def test_area_fonts_round_trip_and_default_to_the_font() raises:
     var back = _config_from_json(_config_to_json(cfg))
     assert_equal(back.area_fonts[Int(FONT_TERMINAL)], String(AREA_BUNDLED_FONT))
     assert_equal(back.area_fonts[Int(FONT_DEBUGGER)], String(""))
-    var d = Desktop()
-    d.config = back.copy()
-    assert_equal(d.area_font(Int(FONT_CODE)), String("Menlo"))   # the Font
-    assert_equal(d.area_font(Int(FONT_TERMINAL)), String(""))   # bundled VGA
-    assert_equal(d.area_font(Int(FONT_DEBUGGER)), String("Menlo"))
-    assert_equal(d.area_font_label(Int(FONT_TERMINAL)), default_font_label())
-    assert_equal(d.area_font_label(Int(FONT_DEBUGGER)), same_as_font_label())
-    var v = d.font_version
-    d.set_area_font(Int(FONT_DEBUGGER), chicago_font_label())
-    assert_equal(d.config.area_fonts[Int(FONT_DEBUGGER)], String(CHICAGO_FONT))
-    assert_true(d.font_version > v)
-    d.set_area_font(Int(FONT_DEBUGGER), same_as_font_label())
-    assert_equal(d.config.area_fonts[Int(FONT_DEBUGGER)], String(""))
-    d.shutdown()
+    var desktop = Desktop()
+    desktop.config = back.copy()
+    assert_equal(desktop.area_font(Int(FONT_CODE)), String("Menlo"))   # the Font
+    assert_equal(desktop.area_font(Int(FONT_TERMINAL)), String(""))   # bundled VGA
+    assert_equal(desktop.area_font(Int(FONT_DEBUGGER)), String("Menlo"))
+    assert_equal(desktop.area_font_label(Int(FONT_TERMINAL)), default_font_label())
+    assert_equal(desktop.area_font_label(Int(FONT_DEBUGGER)), same_as_font_label())
+    var v = desktop.font_version
+    desktop.set_area_font(Int(FONT_DEBUGGER), chicago_font_label())
+    assert_equal(desktop.config.area_fonts[Int(FONT_DEBUGGER)], String(CHICAGO_FONT))
+    assert_true(desktop.font_version > v)
+    desktop.set_area_font(Int(FONT_DEBUGGER), same_as_font_label())
+    assert_equal(desktop.config.area_fonts[Int(FONT_DEBUGGER)], String(""))
+    desktop.shutdown()
 
 
 def test_the_retired_classic_font_reads_as_the_vga_font() raises:
@@ -108,20 +108,20 @@ def test_the_retired_classic_font_reads_as_the_vga_font() raises:
 
 
 def test_turbo_vision_look_draws_its_ui_in_the_vga_font_at_its_ideal_size() raises:
-    var d = Desktop()
-    d.host_owns_menu = True             # the native app, Turbo Vision look
-    d.config.font = String("Menlo")
-    d.config.font_size = 20
-    d.config.area_fonts[Int(FONT_UI)] = String("Monaco")
-    assert_equal(d.cell_font(), String(""))
-    assert_equal(d.cell_font_size(), 0)
-    assert_equal(d.area_font(Int(FONT_UI)), String(""))
-    assert_equal(d.area_font(Int(FONT_CODE)), String("Menlo"))
-    d.config.native_ui = True           # the macOS look: the Font sets the cell
-    assert_equal(d.cell_font(), String("Menlo"))
-    assert_equal(d.cell_font_size(), 20)
-    assert_equal(d.area_font(Int(FONT_UI)), String("Monaco"))
-    d.shutdown()
+    var desktop = Desktop()
+    desktop.host_owns_menu = True             # the native app, Turbo Vision look
+    desktop.config.font = String("Menlo")
+    desktop.config.font_size = 20
+    desktop.config.area_fonts[Int(FONT_UI)] = String("Monaco")
+    assert_equal(desktop.cell_font(), String(""))
+    assert_equal(desktop.cell_font_size(), 0)
+    assert_equal(desktop.area_font(Int(FONT_UI)), String(""))
+    assert_equal(desktop.area_font(Int(FONT_CODE)), String("Menlo"))
+    desktop.config.native_ui = True           # the macOS look: the Font sets the cell
+    assert_equal(desktop.cell_font(), String("Menlo"))
+    assert_equal(desktop.cell_font_size(), 20)
+    assert_equal(desktop.area_font(Int(FONT_UI)), String("Monaco"))
+    desktop.shutdown()
 
 
 def test_settings_chooses_fonts_by_searching() raises:
@@ -277,15 +277,15 @@ def test_area_font_sizes_round_trip_clamped() raises:
     assert_equal(back.area_font_sizes[Int(FONT_TERMINAL)], 12)
     assert_equal(back.area_font_sizes[Int(FONT_DEBUGGER)], 6)
     assert_equal(back.area_font_sizes[Int(FONT_UI)], 0)
-    var d = Desktop()
-    d.config = back.copy()
-    assert_equal(d.area_font_size(Int(FONT_TERMINAL)), 12)
-    assert_equal(d.area_font_size(Int(FONT_CODE)), 0)
-    var v = d.font_version
-    d.set_area_font_size(Int(FONT_TERMINAL), 0)
-    assert_equal(d.config.area_font_sizes[Int(FONT_TERMINAL)], 0)
-    assert_true(d.font_version > v)
-    d.shutdown()
+    var desktop = Desktop()
+    desktop.config = back.copy()
+    assert_equal(desktop.area_font_size(Int(FONT_TERMINAL)), 12)
+    assert_equal(desktop.area_font_size(Int(FONT_CODE)), 0)
+    var v = desktop.font_version
+    desktop.set_area_font_size(Int(FONT_TERMINAL), 0)
+    assert_equal(desktop.config.area_font_sizes[Int(FONT_TERMINAL)], 0)
+    assert_true(desktop.font_version > v)
+    desktop.shutdown()
 
 
 def test_settings_steps_an_areas_font_size_from_the_fonts() raises:
@@ -324,31 +324,31 @@ def test_the_code_font_size_round_trips_under_its_own_key() raises:
 
 
 def test_the_code_has_a_size_of_its_own_only_in_the_turbo_vision_look() raises:
-    var d = Desktop()
-    d.config.area_font_sizes[Int(FONT_CODE)] = 12
-    assert_equal(d.area_font_size(Int(FONT_CODE)), 0)    # terminal frontend
-    d.host_owns_menu = True             # the native app, Turbo Vision look
-    assert_equal(d.area_font_size(Int(FONT_CODE)), 12)
-    d.config.native_ui = True           # the macOS look: the Font sets the cell
-    assert_equal(d.area_font_size(Int(FONT_CODE)), 0)
-    d.shutdown()
+    var desktop = Desktop()
+    desktop.config.area_font_sizes[Int(FONT_CODE)] = 12
+    assert_equal(desktop.area_font_size(Int(FONT_CODE)), 0)    # terminal frontend
+    desktop.host_owns_menu = True             # the native app, Turbo Vision look
+    assert_equal(desktop.area_font_size(Int(FONT_CODE)), 12)
+    desktop.config.native_ui = True           # the macOS look: the Font sets the cell
+    assert_equal(desktop.area_font_size(Int(FONT_CODE)), 0)
+    desktop.shutdown()
 
 
 def test_the_host_scale_reaches_every_editor_window() raises:
-    var d = Desktop()
-    d.windows.add(Window.editor_window(
+    var desktop = Desktop()
+    desktop.windows.add(Window.editor_window(
         String("a"), Rect(0, 0, 20, 6), String("x"),
     ))
-    d.set_area_scale(Int(FONT_CODE), 500, 750)
-    assert_equal(d.windows.windows[0].code_scale_x, 500)
-    assert_equal(d.windows.windows[0].code_scale_y, 750)
-    d.windows.add(Window.editor_window(
+    desktop.set_area_scale(Int(FONT_CODE), 500, 750)
+    assert_equal(desktop.windows.windows[0].code_scale_x, 500)
+    assert_equal(desktop.windows.windows[0].code_scale_y, 750)
+    desktop.windows.add(Window.editor_window(
         String("b"), Rect(0, 0, 20, 6), String("y"),
     ))
-    assert_equal(d.windows.windows[1].code_scale_x, 500)
-    d.set_area_scale(Int(FONT_TERMINAL), 900, 900)
-    assert_equal(d.windows.windows[1].code_scale_x, 500)
-    d.shutdown()
+    assert_equal(desktop.windows.windows[1].code_scale_x, 500)
+    desktop.set_area_scale(Int(FONT_TERMINAL), 900, 900)
+    assert_equal(desktop.windows.windows[1].code_scale_x, 500)
+    desktop.shutdown()
 
 
 def test_an_editor_lays_out_its_grid_in_the_code_fonts_cells() raises:

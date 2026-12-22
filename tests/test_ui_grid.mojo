@@ -107,62 +107,62 @@ def test_enter_in_a_field_runs_the_default_and_esc_cancels() raises:
 
 
 def _editor_desktop() -> Desktop:
-    var d = Desktop()
-    d.windows.add(Window.editor_window(String("buf"), Rect(0, 1, 60, 20), String("a\nb\nc\n")))
-    return d^
+    var desktop = Desktop()
+    desktop.windows.add(Window.editor_window(String("buf"), Rect(0, 1, 60, 20), String("a\nb\nc\n")))
+    return desktop^
 
 
 def test_fill_dialog_end_to_end_through_the_grid() raises:
-    var d = _editor_desktop()
-    d.fill_dialog.open(3)
+    var desktop = _editor_desktop()
+    desktop.fill_dialog.open(3)
     var canvas = Canvas(_SCREEN.b.x, _SCREEN.b.y)
     canvas.clear(default_attr())
-    d.paint(canvas, _SCREEN)
+    desktop.paint(canvas, _SCREEN)
     assert_true(_find(canvas, String("Fill 3 cursors"))[1] >= 0)
     assert_true(_find(canvas, String("Initial number:"))[1] >= 0)
     # Focus starts on the mode choice; Tab skips the disabled text field.
-    _ = d.handle_event(Event.key_event(KEY_TAB), _SCREEN)
-    assert_equal(d.ui_grids[len(d.ui_grids) - 1].focus_key, String("initial"))
-    _ = d.handle_event(Event.key_event(KEY_BACKSPACE), _SCREEN)
-    _ = d.handle_event(Event.key_event(UInt32(ord("5"))), _SCREEN)
-    assert_equal(d.fill_dialog.initial, String("5"))
-    _ = d.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
-    assert_false(d.fill_dialog.active)   # filled and closed
+    _ = desktop.handle_event(Event.key_event(KEY_TAB), _SCREEN)
+    assert_equal(desktop.ui_grids[len(desktop.ui_grids) - 1].focus_key, String("initial"))
+    _ = desktop.handle_event(Event.key_event(KEY_BACKSPACE), _SCREEN)
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("5"))), _SCREEN)
+    assert_equal(desktop.fill_dialog.initial, String("5"))
+    _ = desktop.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
+    assert_false(desktop.fill_dialog.active)   # filled and closed
 
 
 def test_fill_dialog_refuses_a_bad_number_with_a_message() raises:
-    var d = _editor_desktop()
-    d.fill_dialog.open(2)
+    var desktop = _editor_desktop()
+    desktop.fill_dialog.open(2)
     var canvas = Canvas(_SCREEN.b.x, _SCREEN.b.y)
     canvas.clear(default_attr())
-    d.paint(canvas, _SCREEN)
-    _ = d.handle_event(Event.key_event(KEY_TAB), _SCREEN)
-    _ = d.handle_event(Event.key_event(KEY_BACKSPACE), _SCREEN)
-    _ = d.handle_event(Event.key_event(UInt32(ord("x"))), _SCREEN)
-    _ = d.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
-    assert_true(d.fill_dialog.active)
+    desktop.paint(canvas, _SCREEN)
+    _ = desktop.handle_event(Event.key_event(KEY_TAB), _SCREEN)
+    _ = desktop.handle_event(Event.key_event(KEY_BACKSPACE), _SCREEN)
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("x"))), _SCREEN)
+    _ = desktop.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
+    assert_true(desktop.fill_dialog.active)
     canvas.clear(default_attr())
-    d.paint(canvas, _SCREEN)
+    desktop.paint(canvas, _SCREEN)
     assert_true(_find(canvas, String("whole number"))[1] >= 0)
 
 
 def test_breakpoint_dialog_end_to_end_through_the_grid() raises:
-    var d = Desktop()
-    d.breakpoint_dialog.open(
+    var desktop = Desktop()
+    desktop.breakpoint_dialog.open(
         String("/p/a.py"), 9, True, String(""), String(""),
         [String("/p/b.py:3")],
     )
     var canvas = Canvas(_SCREEN.b.x, _SCREEN.b.y)
     canvas.clear(default_attr())
-    d.paint(canvas, _SCREEN)
+    desktop.paint(canvas, _SCREEN)
     assert_true(_find(canvas, String("a.py:10"))[1] >= 0)
     # enabled → wait_for → condition.
-    _ = d.handle_event(Event.key_event(KEY_TAB), _SCREEN)
-    _ = d.handle_event(Event.key_event(KEY_TAB), _SCREEN)
-    assert_equal(d.ui_grids[len(d.ui_grids) - 1].focus_key, String("condition"))
-    _ = d.handle_event(Event.key_event(UInt32(ord("x"))), _SCREEN)
-    assert_equal(d.breakpoint_dialog.condition, String("x"))
-    assert_equal(d.breakpoint_dialog.result().condition, String("x"))
+    _ = desktop.handle_event(Event.key_event(KEY_TAB), _SCREEN)
+    _ = desktop.handle_event(Event.key_event(KEY_TAB), _SCREEN)
+    assert_equal(desktop.ui_grids[len(desktop.ui_grids) - 1].focus_key, String("condition"))
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("x"))), _SCREEN)
+    assert_equal(desktop.breakpoint_dialog.condition, String("x"))
+    assert_equal(desktop.breakpoint_dialog.result().condition, String("x"))
 
 
 

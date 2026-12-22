@@ -74,32 +74,32 @@ def test_bars_stay_cells_without_a_host_or_when_clipped() raises:
 
 
 def test_frame_canvas_hands_chrome_to_the_host_only_in_its_looks() raises:
-    var d = Desktop()
-    assert_false(d.frame_canvas(10, 10).host_draws_chrome)
+    var desktop = Desktop()
+    assert_false(desktop.frame_canvas(10, 10).host_draws_chrome)
     # The terminal frontends never own the menu, whatever the setting.
-    d.config.platinum_ui = True
-    assert_false(d.frame_canvas(10, 10).host_draws_chrome)
-    d.host_owns_menu = True
-    assert_true(d.frame_canvas(10, 10).host_draws_chrome)
-    d.config.platinum_ui = False
-    d.config.native_ui = True
-    assert_true(d.frame_canvas(10, 10).host_draws_chrome)
-    d.config.native_ui = False
-    assert_false(d.frame_canvas(10, 10).host_draws_chrome)
+    desktop.config.platinum_ui = True
+    assert_false(desktop.frame_canvas(10, 10).host_draws_chrome)
+    desktop.host_owns_menu = True
+    assert_true(desktop.frame_canvas(10, 10).host_draws_chrome)
+    desktop.config.platinum_ui = False
+    desktop.config.native_ui = True
+    assert_true(desktop.frame_canvas(10, 10).host_draws_chrome)
+    desktop.config.native_ui = False
+    assert_false(desktop.frame_canvas(10, 10).host_draws_chrome)
 
 
 def test_platinum_bars_are_two_cells_and_hit_across_both() raises:
     """A Platinum scroll bar is 16 points, two cells: ``ScrollBarArea``
     puts it two columns in, the host item is two cells wide, and a press
     on either column is the bar's."""
-    var d = Desktop()
-    d.host_owns_menu = True
-    d.config.platinum_ui = True
-    var c = d.frame_canvas(20, 12)
+    var desktop = Desktop()
+    desktop.host_owns_menu = True
+    desktop.config.platinum_ui = True
+    var c = desktop.frame_canvas(20, 12)
     assert_equal(c.scroll_bar_cells, 2)
-    d.config.platinum_ui = False
-    d.config.native_ui = True
-    assert_equal(d.frame_canvas(20, 12).scroll_bar_cells, 1)
+    desktop.config.platinum_ui = False
+    desktop.config.native_ui = True
+    assert_equal(desktop.frame_canvas(20, 12).scroll_bar_cells, 1)
     var area = ScrollBarArea()
     area.paint(c, Rect(0, 0, 20, 12), 100, 0, Attr(WHITE, BLACK))
     assert_equal(len(c.host_items), 1)
@@ -119,33 +119,33 @@ def test_a_reused_frame_canvas_starts_blank() raises:
     """The host surfaces' canvases are kept between frames: the next one
     must start exactly as a fresh canvas would — blank cells in the UI
     font, no host items, origin at the corner — and track the size."""
-    var d = Desktop()
-    d.host_owns_menu = True
-    d.config.native_ui = True
-    d.set_area_scale(Int(FONT_TERMINAL), 1500, 2000)
-    var c = d.take_frame_canvas(HOST_SURFACE_MAIN, 20, 6, True)
+    var desktop = Desktop()
+    desktop.host_owns_menu = True
+    desktop.config.native_ui = True
+    desktop.set_area_scale(Int(FONT_TERMINAL), 1500, 2000)
+    var c = desktop.take_frame_canvas(HOST_SURFACE_MAIN, 20, 6, True)
     assert_true(c.host_draws_chrome)
     assert_equal(c.scale_of(FONT_TERMINAL)[0], 1500)
     c.font = FONT_TERMINAL
     _ = c.put_text(Point(0, 0), String("dirty"), Attr(WHITE, BLUE), 20)
     VScrollbar(19, 1, 4, 100, 4, 0).paint(c, Painter(c.bounds()), Attr(WHITE, BLACK))
     assert_true(len(c.host_items) > 0)
-    d.return_frame_canvas(HOST_SURFACE_MAIN, c^)
-    d.config.native_ui = False
-    var again = d.take_frame_canvas(HOST_SURFACE_MAIN, 20, 6, True)
+    desktop.return_frame_canvas(HOST_SURFACE_MAIN, c^)
+    desktop.config.native_ui = False
+    var again = desktop.take_frame_canvas(HOST_SURFACE_MAIN, 20, 6, True)
     assert_equal(again.get(0, 0).glyph, String(" "))
     assert_true(again.get(0, 0).attr == default_attr())
     assert_equal(again.get(0, 0).font, FONT_UI)
     assert_equal(again.font, FONT_UI)
     assert_equal(len(again.host_items), 0)
     assert_false(again.host_draws_chrome)
-    d.return_frame_canvas(HOST_SURFACE_MAIN, again^)
-    var bigger = d.take_frame_canvas(HOST_SURFACE_MAIN, 30, 8, True)
+    desktop.return_frame_canvas(HOST_SURFACE_MAIN, again^)
+    var bigger = desktop.take_frame_canvas(HOST_SURFACE_MAIN, 30, 8, True)
     assert_equal(bigger.width, 30)
     assert_equal(bigger.height, 8)
     assert_equal(len(bigger.cells), 240)
     # A surface without area fonts keeps every scale at one.
-    var chrome = d.take_frame_canvas(HOST_SURFACE_SETTINGS, 10, 4, False)
+    var chrome = desktop.take_frame_canvas(HOST_SURFACE_SETTINGS, 10, 4, False)
     assert_equal(chrome.scale_of(FONT_TERMINAL)[0], SCALE_ONE)
 
 

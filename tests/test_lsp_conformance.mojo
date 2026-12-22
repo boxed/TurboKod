@@ -1256,43 +1256,43 @@ def test_find_symbol_settles_when_a_server_never_answers() raises:
     ))
     var m = LspManager()
     _start_mock(m, String("workspace_symbol_hangs.json"), dir, String(""))
-    var d = Desktop()
-    d.project = Optional[String](dir)
-    d.lsp_managers.append(m^)
-    d._open_find_symbol()
+    var desktop = Desktop()
+    desktop.project = Optional[String](dir)
+    desktop.lsp_managers.append(m^)
+    desktop._open_find_symbol()
     var frames = 0
-    while not d.symbol_index.is_ready() and frames < 200:
-        d._pump_find_symbol()
+    while not desktop.symbol_index.is_ready() and frames < 200:
+        desktop._pump_find_symbol()
         frames += 1
-    assert_true(d.symbol_index.is_ready())
-    d.find_symbol.query.set_text(String("hanging"))
-    d.find_symbol.query_dirty = True
-    d._pump_find_symbol()
-    assert_equal(d.find_symbol.entries[0].name, String("hanging_symbol"))
+    assert_true(desktop.symbol_index.is_ready())
+    desktop.find_symbol.query.set_text(String("hanging"))
+    desktop.find_symbol.query_dirty = True
+    desktop._pump_find_symbol()
+    assert_equal(desktop.find_symbol.entries[0].name, String("hanging_symbol"))
 
-    _ = d.picker_activate(0, 0, _SCREEN)
-    assert_equal(len(d._find_symbol_pending_lsps), 1)
+    _ = desktop.picker_activate(0, 0, _SCREEN)
+    assert_equal(len(desktop._find_symbol_pending_lsps), 1)
     # Waiting is right while the deadline hasn't passed.
     for _ in range(10):
-        d.lsp_tick(_SCREEN)
+        desktop.lsp_tick(_SCREEN)
         sleep_ms(5)
-    assert_true(d.find_symbol.active)
-    assert_equal(len(d._find_symbol_pending_lsps), 1)
+    assert_true(desktop.find_symbol.active)
+    assert_equal(len(desktop._find_symbol_pending_lsps), 1)
 
     # Past it (``_FIND_SYMBOL_LSP_TIMEOUT_MS``, brought forward so the
     # test doesn't sleep through it), the lookup settles.
-    d._find_symbol_deadline_ms = monotonic_ms()
-    d.lsp_tick(_SCREEN)
-    assert_false(d.find_symbol.active)
-    assert_equal(len(d._find_symbol_pending_lsps), 0)
-    var index = d._focused_editor_index()
+    desktop._find_symbol_deadline_ms = monotonic_ms()
+    desktop.lsp_tick(_SCREEN)
+    assert_false(desktop.find_symbol.active)
+    assert_equal(len(desktop._find_symbol_pending_lsps), 0)
+    var index = desktop._focused_editor_index()
     assert_true(index >= 0)
-    assert_true(d.windows.windows[index].editor.file_path.endswith("/mod.py"))
-    assert_equal(d.windows.windows[index].editor.selections[0].row, 1)
-    assert_equal(d.status_bar.message, String(
+    assert_true(desktop.windows.windows[index].editor.file_path.endswith("/mod.py"))
+    assert_equal(desktop.windows.windows[index].editor.selections[0].row, 1)
+    assert_equal(desktop.status_bar.message, String(
         "Find Symbol: LSP[python] didn't answer — used the text match",
     ))
-    d.shutdown()
+    desktop.shutdown()
     _rm_rf(dir)
 
 
@@ -1305,28 +1305,28 @@ def test_find_symbol_stops_waiting_on_a_server_that_failed() raises:
     ))
     var m = LspManager()
     _start_mock(m, String("workspace_symbol_hangs.json"), dir, String(""))
-    var d = Desktop()
-    d.project = Optional[String](dir)
-    d.lsp_managers.append(m^)
-    d._open_find_symbol()
+    var desktop = Desktop()
+    desktop.project = Optional[String](dir)
+    desktop.lsp_managers.append(m^)
+    desktop._open_find_symbol()
     var frames = 0
-    while not d.symbol_index.is_ready() and frames < 200:
-        d._pump_find_symbol()
+    while not desktop.symbol_index.is_ready() and frames < 200:
+        desktop._pump_find_symbol()
         frames += 1
-    d.find_symbol.query.set_text(String("failing"))
-    d.find_symbol.query_dirty = True
-    d._pump_find_symbol()
-    _ = d.picker_activate(0, 0, _SCREEN)
-    assert_equal(len(d._find_symbol_pending_lsps), 1)
+    desktop.find_symbol.query.set_text(String("failing"))
+    desktop.find_symbol.query_dirty = True
+    desktop._pump_find_symbol()
+    _ = desktop.picker_activate(0, 0, _SCREEN)
+    assert_equal(len(desktop._find_symbol_pending_lsps), 1)
 
-    d.lsp_managers[0].state = .failed
-    assert_true(d.lsp_managers[0].is_failed())
-    d.lsp_tick(_SCREEN)
-    assert_false(d.find_symbol.active)
-    var index = d._focused_editor_index()
+    desktop.lsp_managers[0].state = .failed
+    assert_true(desktop.lsp_managers[0].is_failed())
+    desktop.lsp_tick(_SCREEN)
+    assert_false(desktop.find_symbol.active)
+    var index = desktop._focused_editor_index()
     assert_true(index >= 0)
-    assert_true(d.windows.windows[index].editor.file_path.endswith("/mod.py"))
-    d.shutdown()
+    assert_true(desktop.windows.windows[index].editor.file_path.endswith("/mod.py"))
+    desktop.shutdown()
     _rm_rf(dir)
 
 
@@ -1363,64 +1363,64 @@ def test_a_silent_server_is_reported_as_not_responding() raises:
     assert_true(m.is_ready())
 
     # Find Symbol doesn't ask it: straight to the text match.
-    var d = Desktop()
-    d.project = Optional[String](dir)
-    d.lsp_managers.append(m^)
-    d._open_find_symbol()
+    var desktop = Desktop()
+    desktop.project = Optional[String](dir)
+    desktop.lsp_managers.append(m^)
+    desktop._open_find_symbol()
     var frames = 0
-    while not d.symbol_index.is_ready() and frames < 200:
-        d._pump_find_symbol()
+    while not desktop.symbol_index.is_ready() and frames < 200:
+        desktop._pump_find_symbol()
         frames += 1
-    d.find_symbol.query.set_text(String("quiet"))
-    d.find_symbol.query_dirty = True
-    d._pump_find_symbol()
-    _ = d.picker_activate(0, 0, _SCREEN)
-    assert_false(d.find_symbol.active)
-    assert_equal(len(d._find_symbol_pending_lsps), 0)
+    desktop.find_symbol.query.set_text(String("quiet"))
+    desktop.find_symbol.query_dirty = True
+    desktop._pump_find_symbol()
+    _ = desktop.picker_activate(0, 0, _SCREEN)
+    assert_false(desktop.find_symbol.active)
+    assert_equal(len(desktop._find_symbol_pending_lsps), 0)
     # ...and the status bar says so instead of "ready".
-    d.lsp_tick(_SCREEN)
+    desktop.lsp_tick(_SCREEN)
     assert_true(
-        d.status_bar.message.startswith("LSP[python]: not responding ("),
-        d.status_bar.message,
+        desktop.status_bar.message.startswith("LSP[python]: not responding ("),
+        desktop.status_bar.message,
     )
 
     # Anything from the server ends it, though workspace/symbol is still
     # unanswered: a request a server never answers is not silence.
-    assert_true(d.lsp_managers[0].request_hover(path, 0, 4, text))
+    assert_true(desktop.lsp_managers[0].request_hover(path, 0, 4, text))
     for _ in range(100):
-        d.lsp_tick(_SCREEN)
-        if not d.lsp_managers[0].is_unresponsive():
+        desktop.lsp_tick(_SCREEN)
+        if not desktop.lsp_managers[0].is_unresponsive():
             break
         sleep_ms(10)
-    assert_false(d.lsp_managers[0].is_unresponsive())
-    d.lsp_tick(_SCREEN)
+    assert_false(desktop.lsp_managers[0].is_unresponsive())
+    desktop.lsp_tick(_SCREEN)
     assert_false(
-        d.status_bar.message.startswith("LSP[python]: not responding"),
-        d.status_bar.message,
+        desktop.status_bar.message.startswith("LSP[python]: not responding"),
+        desktop.status_bar.message,
     )
-    d.shutdown()
+    desktop.shutdown()
     _rm_rf(dir)
 
 
-def _go_silent(mut d: Desktop, i: Int, ms: Int) raises:
+def _go_silent(mut desktop: Desktop, i: Int, ms: Int) raises:
     """Ask server ``i`` for something it never answers, then wind its clock
     back ``ms``: that long since it last said anything, with every request
     sent in that silence."""
-    assert_true(d.lsp_managers[i].request_workspace_symbols(String("quiet")))
-    d.lsp_managers[i]._last_rx_ms -= ms
-    for ref request in d.lsp_managers[i]._awaited:
+    assert_true(desktop.lsp_managers[i].request_workspace_symbols(String("quiet")))
+    desktop.lsp_managers[i]._last_rx_ms -= ms
+    for ref request in desktop.lsp_managers[i]._awaited:
         request.sent_ms -= ms
 
 
-def _until_ready_at(mut d: Desktop, i: Int) raises:
+def _until_ready_at(mut desktop: Desktop, i: Int) raises:
     for _ in range(300):
-        d.lsp_tick(_SCREEN)
-        if d.lsp_managers[i].is_ready():
+        desktop.lsp_tick(_SCREEN)
+        if desktop.lsp_managers[i].is_ready():
             return
         sleep_ms(10)
     raise Error(
         String("restarted server never became ready: ")
-        + d.lsp_managers[i].failure_reason,
+        + desktop.lsp_managers[i].failure_reason,
     )
 
 
@@ -1434,61 +1434,61 @@ def test_a_server_silent_for_a_minute_is_restarted_then_stopped() raises:
     )
     var m = LspManager()
     _start_mock(m, String("workspace_symbol_hangs.json"), dir, String(""))
-    var d = Desktop()
-    d.project = Optional[String](dir)
-    d.lsp_managers.append(m^)
-    var pid0 = d.lsp_managers[0].client.process.pid
+    var desktop = Desktop()
+    desktop.project = Optional[String](dir)
+    desktop.lsp_managers.append(m^)
+    var pid0 = desktop.lsp_managers[0].client.process.pid
 
     # Not yet a minute: left alone.
-    _go_silent(d, 0, 59_000)
-    d.lsp_tick(_SCREEN)
-    assert_equal(d.lsp_managers[0].client.process.pid, pid0)
-    assert_true(d.lsp_managers[0].is_ready())
+    _go_silent(desktop, 0, 59_000)
+    desktop.lsp_tick(_SCREEN)
+    assert_equal(desktop.lsp_managers[0].client.process.pid, pid0)
+    assert_true(desktop.lsp_managers[0].is_ready())
 
     # Over a minute: a new process in the same slot, the old one closing.
-    d.lsp_managers[0]._last_rx_ms -= 2_000
-    for ref request in d.lsp_managers[0]._awaited:
+    desktop.lsp_managers[0]._last_rx_ms -= 2_000
+    for ref request in desktop.lsp_managers[0]._awaited:
         request.sent_ms -= 2_000
-    d.lsp_tick(_SCREEN)
-    assert_equal(len(d.lsp_managers), 1)
-    assert_equal(d.lsp_managers[0].language_id(), String("python"))
-    assert_true(d.lsp_managers[0].client.process.pid != pid0)
-    assert_equal(len(d._closing_lsp), 1)
-    assert_true(String("python") in d._lsp_auto_restarted)
-    _until_ready_at(d, 0)
+    desktop.lsp_tick(_SCREEN)
+    assert_equal(len(desktop.lsp_managers), 1)
+    assert_equal(desktop.lsp_managers[0].language_id(), String("python"))
+    assert_true(desktop.lsp_managers[0].client.process.pid != pid0)
+    assert_equal(len(desktop._closing_lsp), 1)
+    assert_true(String("python") in desktop._lsp_auto_restarted)
+    _until_ready_at(desktop, 0)
     for _ in range(100):
-        d._drain_closing_lsp()
-        if len(d._closing_lsp) == 0:
+        desktop._drain_closing_lsp()
+        if len(desktop._closing_lsp) == 0:
             break
         sleep_ms(10)
-    assert_equal(len(d._closing_lsp), 0)
+    assert_equal(len(desktop._closing_lsp), 0)
 
     # It came back and worked for longer than the retry window: going
     # silent again earns another restart, not a stop.
-    d._lsp_auto_restarted[String("python")] -= 11 * 60_000
-    var pid1 = d.lsp_managers[0].client.process.pid
-    _go_silent(d, 0, 61_000)
-    d.lsp_tick(_SCREEN)
-    assert_false(d.lsp_managers[0].is_failed())
-    assert_true(d.lsp_managers[0].client.process.pid != pid1)
-    _until_ready_at(d, 0)
+    desktop._lsp_auto_restarted[String("python")] -= 11 * 60_000
+    var pid1 = desktop.lsp_managers[0].client.process.pid
+    _go_silent(desktop, 0, 61_000)
+    desktop.lsp_tick(_SCREEN)
+    assert_false(desktop.lsp_managers[0].is_failed())
+    assert_true(desktop.lsp_managers[0].client.process.pid != pid1)
+    _until_ready_at(desktop, 0)
 
     # Silent again right after that restart: stopped, and it stays stopped
     # — the placeholder holds the slot, so nothing spawns another.
-    _go_silent(d, 0, 61_000)
-    d.lsp_tick(_SCREEN)
-    assert_equal(len(d.lsp_managers), 1)
-    assert_true(d.lsp_managers[0].is_failed())
+    _go_silent(desktop, 0, 61_000)
+    desktop.lsp_tick(_SCREEN)
+    assert_equal(len(desktop.lsp_managers), 1)
+    assert_true(desktop.lsp_managers[0].is_failed())
     assert_true(
-        d.lsp_managers[0].failure_reason.startswith("stopped:"),
-        d.lsp_managers[0].failure_reason,
+        desktop.lsp_managers[0].failure_reason.startswith("stopped:"),
+        desktop.lsp_managers[0].failure_reason,
     )
-    assert_equal(d._ensure_lsp_for_extension(String("py")), 0)
+    assert_equal(desktop._ensure_lsp_for_extension(String("py")), 0)
     for _ in range(5):
-        d.lsp_tick(_SCREEN)
-    assert_equal(len(d.lsp_managers), 1)
-    assert_true(d.lsp_managers[0].is_failed())
-    d.shutdown()
+        desktop.lsp_tick(_SCREEN)
+    assert_equal(len(desktop.lsp_managers), 1)
+    assert_true(desktop.lsp_managers[0].is_failed())
+    desktop.shutdown()
     _rm_rf(dir)
 
 
@@ -1501,18 +1501,18 @@ def test_a_restarted_server_that_never_comes_up_is_stopped() raises:
     )
     var m = LspManager()
     _start_mock(m, String("workspace_symbol_hangs.json"), dir, String(""))
-    var d = Desktop()
-    d.project = Optional[String](dir)
-    d.lsp_managers.append(m^)
-    _go_silent(d, 0, 61_000)
-    d._lsp_watchdog()
-    assert_true(d.lsp_managers[0].is_initializing())
+    var desktop = Desktop()
+    desktop.project = Optional[String](dir)
+    desktop.lsp_managers.append(m^)
+    _go_silent(desktop, 0, 61_000)
+    desktop._lsp_watchdog()
+    assert_true(desktop.lsp_managers[0].is_initializing())
     # Starting for a minute since the restart.
-    d._lsp_auto_restarted[String("python")] -= 61_000
-    d._lsp_watchdog()
-    assert_true(d.lsp_managers[0].is_failed())
-    assert_equal(len(d._closing_lsp), 2)
-    d.shutdown()
+    desktop._lsp_auto_restarted[String("python")] -= 61_000
+    desktop._lsp_watchdog()
+    assert_true(desktop.lsp_managers[0].is_failed())
+    assert_equal(len(desktop._closing_lsp), 2)
+    desktop.shutdown()
     _rm_rf(dir)
 
 
@@ -1716,30 +1716,30 @@ def test_retiring_a_server_leaves_the_list_at_once_and_drains_later() raises:
     var m = LspManager()
     _start_mock(m, String("shutdown_ignored.json"), dir, String(""))
 
-    var d = Desktop()
-    d.lsp_managers.append(m^)
-    assert_equal(len(d.lsp_managers), 1)
+    var desktop = Desktop()
+    desktop.lsp_managers.append(m^)
+    assert_equal(len(desktop.lsp_managers), 1)
 
     var started = monotonic_ms()
-    d.retire_lsp_manager(0)
+    desktop.retire_lsp_manager(0)
     var retire_ms = monotonic_ms() - started
     # Gone from the live list instantly, and the call itself didn't wait:
     # this server ignores both shutdown and exit, so a blocking retire
     # would sit out the whole 500 ms grace budget.
-    assert_equal(len(d.lsp_managers), 0)
-    assert_equal(len(d._closing_lsp), 1)
+    assert_equal(len(desktop.lsp_managers), 0)
+    assert_equal(len(desktop._closing_lsp), 1)
     assert_true(retire_ms < 400)
 
     # The per-frame hook finishes it off without anyone blocking.
     var drained = False
     for _ in range(300):
-        d.process_external_changes(_SCREEN)
-        if len(d._closing_lsp) == 0:
+        desktop.process_external_changes(_SCREEN)
+        if len(desktop._closing_lsp) == 0:
             drained = True
             break
         sleep_ms(10)
     assert_true(drained)
-    d.shutdown()
+    desktop.shutdown()
 
 
 def test_close_project_retires_the_projects_language_servers() raises:
@@ -1752,27 +1752,27 @@ def test_close_project_retires_the_projects_language_servers() raises:
     var m = LspManager()
     _start_mock(m, String("shutdown_ignored.json"), dir, String(""))
 
-    var d = Desktop()
-    d.detect_project_from(String("examples/hello.mojo"))
-    d.lsp_managers.append(m^)
+    var desktop = Desktop()
+    desktop.detect_project_from(String("examples/hello.mojo"))
+    desktop.lsp_managers.append(m^)
 
-    d.close_project()
-    assert_equal(len(d.lsp_managers), 0)
-    assert_equal(len(d._closing_lsp), 1)
-    d.shutdown()
+    desktop.close_project()
+    assert_equal(len(desktop.lsp_managers), 0)
+    assert_equal(len(desktop._closing_lsp), 1)
+    desktop.shutdown()
 
 
 def test_retire_lsp_manager_ignores_an_out_of_range_index() raises:
     """Retiring an index that isn't there is a no-op, not a crash. The
     callers compute the index from a focused-editor lookup that can race a
     window close."""
-    var d = Desktop()
-    d.retire_lsp_manager(0)
-    d.retire_lsp_manager(-1)
-    d.retire_lsp_manager(7)
-    assert_equal(len(d.lsp_managers), 0)
-    assert_equal(len(d._closing_lsp), 0)
-    d.shutdown()
+    var desktop = Desktop()
+    desktop.retire_lsp_manager(0)
+    desktop.retire_lsp_manager(-1)
+    desktop.retire_lsp_manager(7)
+    assert_equal(len(desktop.lsp_managers), 0)
+    assert_equal(len(desktop._closing_lsp), 0)
+    desktop.shutdown()
 
 
 def main() raises:

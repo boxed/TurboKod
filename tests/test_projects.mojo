@@ -77,36 +77,36 @@ def test_quick_open_project_lists_subdirectories() raises:
     _ensure_dir(join_path(root, String("alpha")))
     _ensure_dir(join_path(root, String(".hidden")))
     _ = write_file(join_path(root, String("notes.txt")), String("x"))
-    var d = Desktop()
-    d.config.project_dirs.append(String("~/qop_projects"))
-    _ = d.dispatch_action(PROJECT_QUICK_OPEN, _SCREEN)
-    assert_true(d.quick_open.active)
-    assert_true(d.quick_open.picks_project)
-    assert_equal(len(d.quick_open.entries), 2)
-    assert_equal(d.quick_open.entries[0], String("~/qop_projects/alpha"))
-    assert_equal(d.quick_open.entries[1], String("~/qop_projects/beta"))
-    _ = d.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
-    assert_false(d.quick_open.active)
-    assert_true(d.project)
+    var desktop = Desktop()
+    desktop.config.project_dirs.append(String("~/qop_projects"))
+    _ = desktop.dispatch_action(PROJECT_QUICK_OPEN, _SCREEN)
+    assert_true(desktop.quick_open.active)
+    assert_true(desktop.quick_open.picks_project)
+    assert_equal(len(desktop.quick_open.entries), 2)
+    assert_equal(desktop.quick_open.entries[0], String("~/qop_projects/alpha"))
+    assert_equal(desktop.quick_open.entries[1], String("~/qop_projects/beta"))
+    _ = desktop.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
+    assert_false(desktop.quick_open.active)
+    assert_true(desktop.project)
     # ``open_project`` canonicalizes (``/tmp`` → ``/private/tmp``).
-    assert_true(d.project.value().endswith(String("/qop_projects/alpha")))
-    d.shutdown()
+    assert_true(desktop.project.value().endswith(String("/qop_projects/alpha")))
+    desktop.shutdown()
 
 
 def test_cmd_p_opens_quick_open_project() raises:
     var root = join_path(_test_home(), String("qop_hotkey"))
     _ensure_dir(join_path(root, String("one")))
-    var d = Desktop()
-    d.config.project_dirs.append(root)
-    _ = d.handle_event(Event.key_event(UInt32(ord("p")), MOD_META), _SCREEN)
-    assert_true(d.quick_open.active)
-    assert_true(d.quick_open.picks_project)
+    var desktop = Desktop()
+    desktop.config.project_dirs.append(root)
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("p")), MOD_META), _SCREEN)
+    assert_true(desktop.quick_open.active)
+    assert_true(desktop.quick_open.picks_project)
 
 
 def test_quick_open_project_without_folders_does_not_open() raises:
-    var d = Desktop()
-    _ = d.dispatch_action(PROJECT_QUICK_OPEN, _SCREEN)
-    assert_false(d.quick_open.active)
+    var desktop = Desktop()
+    _ = desktop.dispatch_action(PROJECT_QUICK_OPEN, _SCREEN)
+    assert_false(desktop.quick_open.active)
 
 
 def main() raises:

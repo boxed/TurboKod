@@ -285,16 +285,16 @@ def test_new_task_script_makes_worktree_and_runs_setup_hook() raises:
     _rm_rf(base)
 
 
-def _tick_until_idle(mut d: Desktop) raises:
-    """Tick ``d`` until its task runner is done (20 s at most)."""
+def _tick_until_idle(mut desktop: Desktop) raises:
+    """Tick ``desktop`` until its task runner is done (20 s at most)."""
     var screen = Rect(0, 0, 120, 40)
     var deadline = monotonic_ms() + 20000
-    d.tasks_tick(screen)
-    while d.task_runner.is_active():
+    desktop.tasks_tick(screen)
+    while desktop.task_runner.is_active():
         assert_true(monotonic_ms() < deadline)
         sleep_ms(10)
-        d.tasks_tick(screen)
-    d.tasks_tick(screen)
+        desktop.tasks_tick(screen)
+    desktop.tasks_tick(screen)
 
 
 def test_desktop_makes_switches_and_removes_a_task_in_place() raises:
@@ -308,74 +308,74 @@ def test_desktop_makes_switches_and_removes_a_task_in_place() raises:
     base = realpath_or_self(base)
     var main = join_path(base, String("app"))
     _make_repo(main)
-    var d = Desktop()
-    d.config.terminal_tmux = False
-    d.config.task_command = String("true")
-    d.open_project(main)
-    d.open_new_task_dialog()
-    assert_true(d.new_task_dialog.active)
-    d.new_task_dialog.ui_set(String("name"), String("Fix it"))
-    d.new_task_dialog.ui_set(String("prompt"), String("don't panic"))
-    d.new_task_dialog.ui_act(String("ok"))
-    assert_true(d.new_task_dialog.submitted)
-    d._on_new_task_submit()
-    assert_false(d.new_task_dialog.active)
-    _tick_until_idle(d)
+    var desktop = Desktop()
+    desktop.config.terminal_tmux = False
+    desktop.config.task_command = String("true")
+    desktop.open_project(main)
+    desktop.open_new_task_dialog()
+    assert_true(desktop.new_task_dialog.active)
+    desktop.new_task_dialog.ui_set(String("name"), String("Fix it"))
+    desktop.new_task_dialog.ui_set(String("prompt"), String("don't panic"))
+    desktop.new_task_dialog.ui_act(String("ok"))
+    assert_true(desktop.new_task_dialog.submitted)
+    desktop._on_new_task_submit()
+    assert_false(desktop.new_task_dialog.active)
+    _tick_until_idle(desktop)
     var path = join_path(base, String("app.tasks/fix-it"))
-    assert_equal(d.project.value(), path)
-    assert_equal(len(d.terminal_panes), 1)
+    assert_equal(desktop.project.value(), path)
+    assert_equal(len(desktop.terminal_panes), 1)
     assert_equal(
-        d.terminal_panes[0].startup_command, String("true 'don'\\''t panic'"),
+        desktop.terminal_panes[0].startup_command, String("true 'don'\\''t panic'"),
     )
-    assert_equal(d.task_group(), main)
+    assert_equal(desktop.task_group(), main)
     # The Project menu lists the repository, not the task, and the task
     # isn't recorded as a recent project.
-    var listed = d._project_menu_paths()
+    var listed = desktop._project_menu_paths()
     assert_true(main in listed)
     assert_false(path in listed)
-    assert_false(path in d.config.recent_projects)
+    assert_false(path in desktop.config.recent_projects)
     # The panel lists both, the task as the current one.
-    d.toggle_tasks_pane()
-    assert_true(d.tasks_pane.visible)
-    assert_equal(len(d.tasks_pane.rows), 2)
-    assert_true(d.tasks_pane.rows[0].is_main)
-    assert_false(d.tasks_pane.rows[0].current)
-    assert_equal(d.tasks_pane.rows[1].name, String("fix-it"))
-    assert_true(d.tasks_pane.rows[1].current)
-    assert_true(d.tasks_pane.rows[1].live)
+    desktop.toggle_tasks_pane()
+    assert_true(desktop.tasks_pane.visible)
+    assert_equal(len(desktop.tasks_pane.rows), 2)
+    assert_true(desktop.tasks_pane.rows[0].is_main)
+    assert_false(desktop.tasks_pane.rows[0].current)
+    assert_equal(desktop.tasks_pane.rows[1].name, String("fix-it"))
+    assert_true(desktop.tasks_pane.rows[1].current)
+    assert_true(desktop.tasks_pane.rows[1].live)
     # The native looks get the body through the pane-UI dispatch; a
     # scroll report leaves the focus alone, a selection takes it.
-    assert_true(Bool(d.pane_ui_tree(PANE_UI_TASKS)))
-    assert_false(Bool(d.pane_ui_tree(PANE_UI_TASKS + 99)))
-    d.tasks_pane.focused = False
+    assert_true(Bool(desktop.pane_ui_tree(PANE_UI_TASKS)))
+    assert_false(Bool(desktop.pane_ui_tree(PANE_UI_TASKS + 99)))
+    desktop.tasks_pane.focused = False
     var scrolled = List[UIEvent]()
     scrolled.append(UIEvent(False, String("tasks@top"), String("0")))
-    d.pane_ui_apply(PANE_UI_TASKS, scrolled)
-    assert_false(d.tasks_pane.focused)
+    desktop.pane_ui_apply(PANE_UI_TASKS, scrolled)
+    assert_false(desktop.tasks_pane.focused)
     var picked = List[UIEvent]()
     picked.append(UIEvent(False, String("tasks"), String("0")))
-    d.pane_ui_apply(PANE_UI_TASKS, picked)
-    assert_true(d.tasks_pane.focused)
-    assert_equal(d.tasks_pane.selected(), 0)
-    d.tasks_pane.ui_set(String("tasks"), String("1"))
+    desktop.pane_ui_apply(PANE_UI_TASKS, picked)
+    assert_true(desktop.tasks_pane.focused)
+    assert_equal(desktop.tasks_pane.selected(), 0)
+    desktop.tasks_pane.ui_set(String("tasks"), String("1"))
     # Making the same task again is refused before anything runs.
-    d.open_new_task_dialog()
-    d.new_task_dialog.ui_set(String("name"), String("fix it"))
-    d.new_task_dialog.ui_act(String("ok"))
-    assert_false(d.new_task_dialog.submitted)
-    assert_true(d.new_task_dialog.error.endswith(String("already exists.")))
-    d.new_task_dialog.ui_act(String("cancel"))
+    desktop.open_new_task_dialog()
+    desktop.new_task_dialog.ui_set(String("name"), String("fix it"))
+    desktop.new_task_dialog.ui_act(String("ok"))
+    assert_false(desktop.new_task_dialog.submitted)
+    assert_true(desktop.new_task_dialog.error.endswith(String("already exists.")))
+    desktop.new_task_dialog.ui_act(String("cancel"))
     # Removing the task on screen: confirm, then it goes back to main.
-    d.tasks_pane.request_remove_selected()
-    d.tasks_tick(Rect(0, 0, 120, 40))
-    assert_true(d.confirm_dialog.active)
-    d.confirm_dialog.confirmed = True
-    _ = d._on_confirm_submit()
-    assert_equal(d.project.value(), main)
-    _tick_until_idle(d)
+    desktop.tasks_pane.request_remove_selected()
+    desktop.tasks_tick(Rect(0, 0, 120, 40))
+    assert_true(desktop.confirm_dialog.active)
+    desktop.confirm_dialog.confirmed = True
+    _ = desktop._on_confirm_submit()
+    assert_equal(desktop.project.value(), main)
+    _tick_until_idle(desktop)
     assert_false(stat_file(path).ok)
     assert_equal(len(list_worktrees(main)), 1)
-    d.shutdown()
+    desktop.shutdown()
     _rm_rf(base)
 
 

@@ -97,75 +97,75 @@ def _popup_items_one() -> List[CompletionItem]:
 def test_desktop_take_attention_drains_panes_and_dap() raises:
     """``Desktop.take_attention_events`` sums + clears the Desktop
     counter (debugger stops) and every terminal pane's counter."""
-    var d = Desktop()
-    d.attention_events = 1                       # as bumped by dap_tick
-    d.terminal_panes.append(TerminalPane())
-    d.terminal_panes[0]._note_claude_state(CLAUDE_WORKING, 0)
-    d.terminal_panes[0]._note_claude_state(CLAUDE_WAITING, 0)
-    d.terminal_panes[0]._note_claude_state(CLAUDE_WAITING, 2000)
-    assert_equal(d.take_attention_events(), 2)
-    assert_equal(d.take_attention_events(), 0)   # drained
+    var desktop = Desktop()
+    desktop.attention_events = 1                       # as bumped by dap_tick
+    desktop.terminal_panes.append(TerminalPane())
+    desktop.terminal_panes[0]._note_claude_state(CLAUDE_WORKING, 0)
+    desktop.terminal_panes[0]._note_claude_state(CLAUDE_WAITING, 0)
+    desktop.terminal_panes[0]._note_claude_state(CLAUDE_WAITING, 2000)
+    assert_equal(desktop.take_attention_events(), 2)
+    assert_equal(desktop.take_attention_events(), 0)   # drained
 
 
 def test_attention_stays_unseen_until_seen_then_flashes_its_pane() raises:
     """A drained ping counts toward the badge until the user looks at its
     window; seeing it with ``flash`` outlines the pane it came from, and
     only that pane."""
-    var d = Desktop()
-    d.terminal_panes.append(TerminalPane())
-    d.terminal_panes.append(TerminalPane())
-    d.terminal_panes[1]._note_claude_state(CLAUDE_WORKING, 0)
-    d.terminal_panes[1]._note_claude_state(CLAUDE_WAITING, 0)
-    d.terminal_panes[1]._note_claude_state(CLAUDE_WAITING, 2000)
-    d.attention_events = 1                       # a debugger stop
-    assert_equal(d.take_attention_events(), 2)
-    assert_equal(d.attention_unseen(), 2)
-    assert_equal(d.take_attention_events(), 0)
-    assert_equal(d.attention_unseen(), 2)        # draining isn't seeing
+    var desktop = Desktop()
+    desktop.terminal_panes.append(TerminalPane())
+    desktop.terminal_panes.append(TerminalPane())
+    desktop.terminal_panes[1]._note_claude_state(CLAUDE_WORKING, 0)
+    desktop.terminal_panes[1]._note_claude_state(CLAUDE_WAITING, 0)
+    desktop.terminal_panes[1]._note_claude_state(CLAUDE_WAITING, 2000)
+    desktop.attention_events = 1                       # a debugger stop
+    assert_equal(desktop.take_attention_events(), 2)
+    assert_equal(desktop.attention_unseen(), 2)
+    assert_equal(desktop.take_attention_events(), 0)
+    assert_equal(desktop.attention_unseen(), 2)        # draining isn't seeing
     var screen = Rect(0, 0, 120, 40)
-    assert_equal(len(d.attention_flashes(screen, False)), 0)
-    d.mark_attention_seen(True)
-    assert_equal(d.attention_unseen(), 0)
-    var flashes = d.attention_flashes(screen, False)
+    assert_equal(len(desktop.attention_flashes(screen, False)), 0)
+    desktop.mark_attention_seen(True)
+    assert_equal(desktop.attention_unseen(), 0)
+    var flashes = desktop.attention_flashes(screen, False)
     # The debug pane isn't open, so only the terminal pane shows one.
     assert_equal(len(flashes), 1)
     assert_equal(flashes[0].index, 1)
-    assert_true(flashes[0].rect == d.terminal_pane_rect(screen, 1))
+    assert_true(flashes[0].rect == desktop.terminal_pane_rect(screen, 1))
     # The floating-panels surface doesn't show the docked panes' outline.
-    assert_equal(len(d.attention_flashes(screen, True)), 0)
+    assert_equal(len(desktop.attention_flashes(screen, True)), 0)
     # Past the fade it's gone.
-    d.terminal_panes[1].dock.flash_start_ms -= ATTENTION_FLASH_MS
-    assert_equal(len(d.attention_flashes(screen, False)), 0)
+    desktop.terminal_panes[1].dock.flash_start_ms -= ATTENTION_FLASH_MS
+    assert_equal(len(desktop.attention_flashes(screen, False)), 0)
 
 
 def test_attention_seen_while_looking_does_not_flash() raises:
     """A ping the user saw arrive (its window had the focus) is just seen:
     no outline."""
-    var d = Desktop()
-    d.terminal_panes.append(TerminalPane())
-    d.terminal_panes[0]._note_claude_state(CLAUDE_WORKING, 0)
-    d.terminal_panes[0]._note_claude_state(CLAUDE_WAITING, 0)
-    d.terminal_panes[0]._note_claude_state(CLAUDE_WAITING, 2000)
-    _ = d.take_attention_events()
-    d.mark_attention_seen(False)
-    assert_equal(d.attention_unseen(), 0)
-    d.mark_attention_seen(True)                  # nothing left to flash
-    assert_equal(len(d.attention_flashes(Rect(0, 0, 120, 40), False)), 0)
+    var desktop = Desktop()
+    desktop.terminal_panes.append(TerminalPane())
+    desktop.terminal_panes[0]._note_claude_state(CLAUDE_WORKING, 0)
+    desktop.terminal_panes[0]._note_claude_state(CLAUDE_WAITING, 0)
+    desktop.terminal_panes[0]._note_claude_state(CLAUDE_WAITING, 2000)
+    _ = desktop.take_attention_events()
+    desktop.mark_attention_seen(False)
+    assert_equal(desktop.attention_unseen(), 0)
+    desktop.mark_attention_seen(True)                  # nothing left to flash
+    assert_equal(len(desktop.attention_flashes(Rect(0, 0, 120, 40), False)), 0)
 
 
 def test_focus_in_sees_pings_with_an_outline() raises:
     """The terminal frontends' focus-in is the user coming back: unseen
     pings are seen and outlined; focus-out clears ``host_focused``."""
-    var d = Desktop()
+    var desktop = Desktop()
     var screen = Rect(0, 0, 120, 40)
-    d.terminal_panes.append(TerminalPane())
-    _ = d.handle_event(Event.focus_event(False), screen)
-    assert_false(d.host_focused)
-    d.terminal_panes[0].dock.attention_unseen = 1
-    _ = d.handle_event(Event.focus_event(True), screen)
-    assert_true(d.host_focused)
-    assert_equal(d.attention_unseen(), 0)
-    assert_equal(len(d.attention_flashes(screen, False)), 1)
+    desktop.terminal_panes.append(TerminalPane())
+    _ = desktop.handle_event(Event.focus_event(False), screen)
+    assert_false(desktop.host_focused)
+    desktop.terminal_panes[0].dock.attention_unseen = 1
+    _ = desktop.handle_event(Event.focus_event(True), screen)
+    assert_true(desktop.host_focused)
+    assert_equal(desktop.attention_unseen(), 0)
+    assert_equal(len(desktop.attention_flashes(screen, False)), 1)
 
 
 def test_attention_outline_retints_the_perimeter_and_fades() raises:
@@ -198,128 +198,128 @@ def test_open_file_at_golden_when_already_open() raises:
     for number in range(1, 3000):
         content += "\n" + String("L") + String(number)
     assert_true(write_file(path, content))
-    var d = Desktop()
+    var desktop = Desktop()
     var screen = Rect(0, 0, 120, 50)
     # Fresh open at a deep line.
-    d.open_file_at(path, 1500, 0, screen)
-    var index = len(d.windows.windows) - 1
-    assert_true(d.windows.windows[index].is_editor)
-    var h = d.windows.windows[index].interior().height()
+    desktop.open_file_at(path, 1500, 0, screen)
+    var index = len(desktop.windows.windows) - 1
+    assert_true(desktop.windows.windows[index].is_editor)
+    var h = desktop.windows.windows[index].interior().height()
     var above = ((h - 1) * 382) // 1000
     assert_equal(
-        d.windows.windows[index].editor.selections[0].row
-            - d.windows.windows[index].editor.scroll_y,
+        desktop.windows.windows[index].editor.selections[0].row
+            - desktop.windows.windows[index].editor.scroll_y,
         above,
     )                                            # fresh = golden
     # Jump again to a different deep line — now ALREADY open (same path).
-    d.open_file_at(path, 2500, 0, screen)
-    assert_equal(len(d.windows.windows), index + 1)   # no second window
+    desktop.open_file_at(path, 2500, 0, screen)
+    assert_equal(len(desktop.windows.windows), index + 1)   # no second window
     assert_equal(
-        d.windows.windows[index].editor.selections[0].row
-            - d.windows.windows[index].editor.scroll_y,
+        desktop.windows.windows[index].editor.selections[0].row
+            - desktop.windows.windows[index].editor.scroll_y,
         above,
     )                                            # already-open = golden too
     # ``_jump_to`` (goto-definition / references / nav) defaults to golden
     # for an already-open file too — the regression the user hit.
-    d._jump_to(FileLocation(path, 1000, 0), screen)
-    assert_equal(len(d.windows.windows), index + 1)
+    desktop._jump_to(FileLocation(path, 1000, 0), screen)
+    assert_equal(len(desktop.windows.windows), index + 1)
     assert_equal(
-        d.windows.windows[index].editor.selections[0].row
-            - d.windows.windows[index].editor.scroll_y,
+        desktop.windows.windows[index].editor.selections[0].row
+            - desktop.windows.windows[index].editor.scroll_y,
         above,
     )
     # …and the debugger opt-out (``golden=False``) does NOT golden-center:
     # a small step from the current line keeps minimal edge scroll.
-    d._jump_to(FileLocation(path, 1005, 0), screen, golden=False)
+    desktop._jump_to(FileLocation(path, 1005, 0), screen, golden=False)
     assert_equal(
-        d.windows.windows[index].editor.selections[0].row
-            - d.windows.windows[index].editor.scroll_y,
+        desktop.windows.windows[index].editor.selections[0].row
+            - desktop.windows.windows[index].editor.scroll_y,
         above + 5,                               # 5 rows below the golden row
     )
     # Regression: with soft/smart wrap ON (the myapp-project default), an
     # already-open jump still golden-centers rather than falling back to
     # minimal edge scroll. Short lines wrap to one visual row each, so the
     # buffer-row offset equals the visual-row offset = ``above``.
-    d.windows.windows[index].editor.wrap_mode = WRAP_SOFT
-    d._jump_to(FileLocation(path, 2000, 0), screen)
+    desktop.windows.windows[index].editor.wrap_mode = WRAP_SOFT
+    desktop._jump_to(FileLocation(path, 2000, 0), screen)
     assert_equal(
-        d.windows.windows[index].editor.selections[0].row
-            - d.windows.windows[index].editor.scroll_y,
+        desktop.windows.windows[index].editor.selections[0].row
+            - desktop.windows.windows[index].editor.scroll_y,
         above,
     )
 
 
 def test_desktop_project_lifecycle() raises:
-    var d = Desktop()
-    assert_false(d.project)
+    var desktop = Desktop()
+    assert_false(desktop.project)
     # The Project menu is created at construction time and is always
     # labeled "Project" — both in the no-project state and once a
     # project is loaded. Right-aligned so it lives on the far right
     # of the menu bar. The empty default config has no recents to
     # show, so the initial item list is empty.
-    var index = d._project_menu_index
+    var index = desktop._project_menu_index
     assert_true(index >= 0)
-    assert_true(d.menu_bar.menus[index].visible)
-    assert_true(d.menu_bar.menus[index].right_aligned)
-    assert_equal(d.menu_bar.menus[index].label, String("Project"))
-    assert_equal(len(d.menu_bar.menus[index].items), 0)
-    d.detect_project_from(String("examples/hello.mojo"))
-    assert_true(d.project)
-    assert_true(d.menu_bar.menus[index].visible)
+    assert_true(desktop.menu_bar.menus[index].visible)
+    assert_true(desktop.menu_bar.menus[index].right_aligned)
+    assert_equal(desktop.menu_bar.menus[index].label, String("Project"))
+    assert_equal(len(desktop.menu_bar.menus[index].items), 0)
+    desktop.detect_project_from(String("examples/hello.mojo"))
+    assert_true(desktop.project)
+    assert_true(desktop.menu_bar.menus[index].visible)
     # Label stays "Project" — the project name lives in the window
     # title bar, not the menu label.
-    assert_equal(d.menu_bar.menus[index].label, String("Project"))
+    assert_equal(desktop.menu_bar.menus[index].label, String("Project"))
     # Active-project items: Project Settings..., Spelling..., separator,
     # the project list (the active project included, checked), separator,
     # close. (The file-tree cycle lives in the host's View menu, not
     # here.) Separators carry no action.
     assert_equal(
-        d.menu_bar.menus[index].items[0].action, PROJECT_SETTINGS,
+        desktop.menu_bar.menus[index].items[0].action, PROJECT_SETTINGS,
     )
     assert_equal(
-        d.menu_bar.menus[index].items[1].label, String("Spelling..."),
+        desktop.menu_bar.menus[index].items[1].label, String("Spelling..."),
     )
-    assert_true(d.menu_bar.menus[index].items[2].is_separator)
-    var last = len(d.menu_bar.menus[index].items) - 1
+    assert_true(desktop.menu_bar.menus[index].items[2].is_separator)
+    var last = len(desktop.menu_bar.menus[index].items) - 1
     assert_equal(
-        d.menu_bar.menus[index].items[last].action, PROJECT_CLOSE_ACTION,
+        desktop.menu_bar.menus[index].items[last].action, PROJECT_CLOSE_ACTION,
     )
-    assert_true(d.menu_bar.menus[index].items[last - 1].is_separator)
+    assert_true(desktop.menu_bar.menus[index].items[last - 1].is_separator)
     # The active project is listed and checked rather than skipped —
     # that's what makes the menu say which project this window is.
     assert_equal(
-        d.menu_bar.menus[index].items[3].action,
-        PROJECT_OPEN_RECENT_PREFIX + d.project.value(),
+        desktop.menu_bar.menus[index].items[3].action,
+        PROJECT_OPEN_RECENT_PREFIX + desktop.project.value(),
     )
-    assert_true(d.menu_bar.menus[index].items[3].checkable)
-    assert_true(d.menu_bar.menus[index].items[3].checked)
+    assert_true(desktop.menu_bar.menus[index].items[3].checkable)
+    assert_true(desktop.menu_bar.menus[index].items[3].checked)
     assert_equal(
-        d.menu_bar.menus[index].items[3].label, basename(d.project.value()),
+        desktop.menu_bar.menus[index].items[3].label, basename(desktop.project.value()),
     )
     # Detection is sticky: a second call doesn't reset the project.
-    var first = d.project.value()
-    d.detect_project_from(String("src/turbokod/desktop.mojo"))
-    assert_equal(d.project.value(), first)
+    var first = desktop.project.value()
+    desktop.detect_project_from(String("src/turbokod/desktop.mojo"))
+    assert_equal(desktop.project.value(), first)
     # close_project clears project state but keeps the menu visible.
     # The label stays "Project" and the dropdown is just the project
     # list now — including the project we just closed, unchecked, so
     # it's one click to come back to it.
-    var was = d.project.value()
-    d.close_project()
-    assert_false(d.project)
-    assert_true(d.menu_bar.menus[index].visible)
-    assert_equal(d.menu_bar.menus[index].label, String("Project"))
-    assert_true(len(d.menu_bar.menus[index].items) >= 1)
+    var was = desktop.project.value()
+    desktop.close_project()
+    assert_false(desktop.project)
+    assert_true(desktop.menu_bar.menus[index].visible)
+    assert_equal(desktop.menu_bar.menus[index].label, String("Project"))
+    assert_true(len(desktop.menu_bar.menus[index].items) >= 1)
     assert_equal(
-        d.menu_bar.menus[index].items[0].action,
+        desktop.menu_bar.menus[index].items[0].action,
         PROJECT_OPEN_RECENT_PREFIX + was,
     )
-    assert_false(d.menu_bar.menus[index].items[0].checked)
+    assert_false(desktop.menu_bar.menus[index].items[0].checked)
     # After closing, detection works again.
-    d.detect_project_from(String("examples/hello.mojo"))
-    assert_true(d.project)
-    assert_true(d.menu_bar.menus[index].visible)
-    assert_equal(d.menu_bar.menus[index].label, String("Project"))
+    desktop.detect_project_from(String("examples/hello.mojo"))
+    assert_true(desktop.project)
+    assert_true(desktop.menu_bar.menus[index].visible)
+    assert_equal(desktop.menu_bar.menus[index].label, String("Project"))
 
 
 def test_recent_project_pick_routes_to_new_window_when_host_owns_menu() raises:
@@ -329,37 +329,37 @@ def test_recent_project_pick_routes_to_new_window_when_host_owns_menu() raises:
     and reads the path back. With ``host_owns_menu`` off (terminal) the
     same action falls back to swap-in-place — verified by the absence
     of a pending path after dispatch."""
-    var d = Desktop()
+    var desktop = Desktop()
     # Prime recents by detecting and then closing the current project.
-    d.detect_project_from(String("examples/hello.mojo"))
-    var primed = d.project.value()
-    d.close_project()
+    desktop.detect_project_from(String("examples/hello.mojo"))
+    var primed = desktop.project.value()
+    desktop.close_project()
     # The action carries the project root itself, not its slot in
     # ``config.recent_projects``.
     var action = PROJECT_OPEN_RECENT_PREFIX + primed
     # Host-owned: dispatch returns the host sentinel and stashes the path.
-    d.host_owns_menu = True
+    desktop.host_owns_menu = True
     var screen = Rect(0, 0, 80, 24)
-    var result = d.dispatch_action(action, screen)
+    var result = desktop.dispatch_action(action, screen)
     assert_true(result)
     assert_equal(result.value(), String("app.new_window"))
-    assert_true(d._pending_new_window_project)
-    assert_equal(d._pending_new_window_project.value(), primed)
-    assert_false(d.project)   # didn't open here — host will spawn the window
+    assert_true(desktop._pending_new_window_project)
+    assert_equal(desktop._pending_new_window_project.value(), primed)
+    assert_false(desktop.project)   # didn't open here — host will spawn the window
     # Terminal path: same action swaps in place, no pending path.
-    d._pending_new_window_project = Optional[String]()
-    d.host_owns_menu = False
-    var r2 = d.dispatch_action(action, screen)
+    desktop._pending_new_window_project = Optional[String]()
+    desktop.host_owns_menu = False
+    var r2 = desktop.dispatch_action(action, screen)
     assert_false(r2)
-    assert_false(d._pending_new_window_project)
-    assert_true(d.project)
-    assert_equal(d.project.value(), primed)
+    assert_false(desktop._pending_new_window_project)
+    assert_true(desktop.project)
+    assert_equal(desktop.project.value(), primed)
 
 
-def _project_menu_row(imm d: Desktop, path: String) -> Int:
+def _project_menu_row(imm desktop: Desktop, path: String) -> Int:
     """Index of the Project-menu row that opens ``path``, or -1."""
-    var index = d._project_menu_index
-    ref items = d.menu_bar.menus[index].items
+    var index = desktop._project_menu_index
+    ref items = desktop.menu_bar.menus[index].items
     for item_index in range(len(items)):
         if items[item_index].action == PROJECT_OPEN_RECENT_PREFIX + path:
             return item_index
@@ -372,9 +372,9 @@ def test_project_menu_marks_active_and_open_projects() raises:
     another window is labeled "(open)". Both used to be invisible — the
     active project was skipped outright, and a sibling window's project
     was indistinguishable from a plain recent."""
-    var d = Desktop()
-    d.detect_project_from(String("examples/hello.mojo"))
-    var root = d.project.value()
+    var desktop = Desktop()
+    desktop.detect_project_from(String("examples/hello.mojo"))
+    var root = desktop.project.value()
     # A second project, open in another host window. The host pushes the
     # full set (ours included) every frame; the recents entry is what our
     # ``_poll_config_file`` would have adopted from its config write.
@@ -382,40 +382,40 @@ def test_project_menu_marks_active_and_open_projects() raises:
     var open_now = List[String]()
     open_now.append(root)
     open_now.append(other)
-    d.set_open_projects(open_now^)
-    d.config.recent_projects.append(other)
+    desktop.set_open_projects(open_now^)
+    desktop.config.recent_projects.append(other)
     # No project change — the per-frame rebuild is what has to notice.
-    d._rebuild_project_menu()
-    var index = d._project_menu_index
-    var active_row = _project_menu_row(d, root)
-    var other_row = _project_menu_row(d, other)
+    desktop._rebuild_project_menu()
+    var index = desktop._project_menu_index
+    var active_row = _project_menu_row(desktop, root)
+    var other_row = _project_menu_row(desktop, other)
     assert_true(active_row >= 0)
     assert_true(other_row >= 0)
-    assert_true(d.menu_bar.menus[index].items[active_row].checked)
+    assert_true(desktop.menu_bar.menus[index].items[active_row].checked)
     assert_equal(
-        d.menu_bar.menus[index].items[active_row].label, basename(root),
+        desktop.menu_bar.menus[index].items[active_row].label, basename(root),
     )
     # Open elsewhere: marked, but not checked — only one project is *this*
     # window's. The mark lives in the check column, not the label, so a
     # project's name stays its name.
-    assert_false(d.menu_bar.menus[index].items[other_row].checked)
-    assert_equal(d.menu_bar.menus[index].items[other_row].mark, MENU_MARK_OPEN)
+    assert_false(desktop.menu_bar.menus[index].items[other_row].checked)
+    assert_equal(desktop.menu_bar.menus[index].items[other_row].mark, MENU_MARK_OPEN)
     assert_equal(
-        d.menu_bar.menus[index].items[other_row].label, basename(other),
+        desktop.menu_bar.menus[index].items[other_row].label, basename(other),
     )
     # ...and the active row carries no mark of its own — the checkmark is
     # the whole signal there.
     assert_equal(
-        d.menu_bar.menus[index].items[active_row].mark, MENU_MARK_NONE,
+        desktop.menu_bar.menus[index].items[active_row].mark, MENU_MARK_NONE,
     )
     # Picking the active project is a no-op rather than a close-and-reopen.
     var screen = Rect(0, 0, 80, 24)
-    var result = d.dispatch_action(
+    var result = desktop.dispatch_action(
         PROJECT_OPEN_RECENT_PREFIX + root, screen,
     )
     assert_false(result)
-    assert_true(d.project)
-    assert_equal(d.project.value(), root)
+    assert_true(desktop.project)
+    assert_equal(desktop.project.value(), root)
 
 
 def test_project_menu_pick_follows_its_label_after_recents_reorder() raises:
@@ -426,29 +426,29 @@ def test_project_menu_pick_follows_its_label_after_recents_reorder() raises:
     slots renumbered underneath an already-built menu and a click landed
     on a different project than the label named (often one that was
     already open, which looked like nothing happening)."""
-    var d = Desktop()
+    var desktop = Desktop()
     var a = realpath(String("examples"))
     var b = realpath(String("tests"))
-    d.config.recent_projects.append(a)
-    d.config.recent_projects.append(b)
-    d._rebuild_project_menu()
-    var row = _project_menu_row(d, a)
+    desktop.config.recent_projects.append(a)
+    desktop.config.recent_projects.append(b)
+    desktop._rebuild_project_menu()
+    var row = _project_menu_row(desktop, a)
     assert_true(row >= 0)
-    var index = d._project_menu_index
-    var action = d.menu_bar.menus[index].items[row].action.copy()
-    assert_equal(d.menu_bar.menus[index].items[row].label, basename(a))
+    var index = desktop._project_menu_index
+    var action = desktop.menu_bar.menus[index].items[row].action.copy()
+    assert_equal(desktop.menu_bar.menus[index].items[row].label, basename(a))
     # Another window opens `b`; our next poll adopts its promotion.
     var reordered = List[String]()
     reordered.append(b)
     reordered.append(a)
-    d.config.recent_projects = reordered^
+    desktop.config.recent_projects = reordered^
     # The pick built against the old order still opens what it said.
-    d.host_owns_menu = True
-    var result = d.dispatch_action(action, Rect(0, 0, 80, 24))
+    desktop.host_owns_menu = True
+    var result = desktop.dispatch_action(action, Rect(0, 0, 80, 24))
     assert_true(result)
     assert_equal(result.value(), String("app.new_window"))
-    assert_true(d._pending_new_window_project)
-    assert_equal(d._pending_new_window_project.value(), a)
+    assert_true(desktop._pending_new_window_project)
+    assert_equal(desktop._pending_new_window_project.value(), a)
 
 
 def test_project_menu_labels_disambiguate_shared_directory_names() raises:
@@ -472,33 +472,33 @@ def test_desktop_file_tree_cycle_shrinks_workspace() raises:
     """The View-menu file-tree item is a three-way cycle:
     hidden → docked right → docked left → hidden. The workspace gives
     up ``FILE_TREE_WIDTH`` columns on whichever side the tree occupies."""
-    var d = Desktop()
+    var desktop = Desktop()
     var screen = Rect(0, 0, 100, 30)
-    var ws_no_tree = d.workspace_rect(screen)
+    var ws_no_tree = desktop.workspace_rect(screen)
     assert_equal(ws_no_tree.a.x, 0)
     assert_equal(ws_no_tree.b.x, 100)
     # Detect project, then cycle the tree on via the menu action handler.
-    d.detect_project_from(String("examples/hello.mojo"))
-    d._cycle_file_tree()
-    assert_true(d.file_tree.visible)
-    assert_false(d.file_tree.dock_left)
-    var ws_right = d.workspace_rect(screen)
+    desktop.detect_project_from(String("examples/hello.mojo"))
+    desktop._cycle_file_tree()
+    assert_true(desktop.file_tree.visible)
+    assert_false(desktop.file_tree.dock_left)
+    var ws_right = desktop.workspace_rect(screen)
     assert_equal(ws_right.a.x, 0)
     assert_equal(ws_right.b.x, 100 - FILE_TREE_WIDTH)
-    assert_equal(d.file_tree.rect(screen).a.x, 100 - FILE_TREE_WIDTH)
+    assert_equal(desktop.file_tree.rect(screen).a.x, 100 - FILE_TREE_WIDTH)
     # Second step: same tree, docked on the left edge instead.
-    d._cycle_file_tree()
-    assert_true(d.file_tree.visible)
-    assert_true(d.file_tree.dock_left)
-    var ws_left = d.workspace_rect(screen)
+    desktop._cycle_file_tree()
+    assert_true(desktop.file_tree.visible)
+    assert_true(desktop.file_tree.dock_left)
+    var ws_left = desktop.workspace_rect(screen)
     assert_equal(ws_left.a.x, FILE_TREE_WIDTH)
     assert_equal(ws_left.b.x, 100)
-    assert_equal(d.file_tree.rect(screen).a.x, 0)
+    assert_equal(desktop.file_tree.rect(screen).a.x, 0)
     # Third step: hidden again, workspace back to full width.
-    d._cycle_file_tree()
-    assert_false(d.file_tree.visible)
-    assert_equal(d.workspace_rect(screen).a.x, 0)
-    assert_equal(d.workspace_rect(screen).b.x, 100)
+    desktop._cycle_file_tree()
+    assert_false(desktop.file_tree.visible)
+    assert_equal(desktop.workspace_rect(screen).a.x, 0)
+    assert_equal(desktop.workspace_rect(screen).b.x, 100)
 
 
 def test_window_min_size_enforced_at_construction() raises:
@@ -548,14 +548,14 @@ def test_window_manager_fit_into_moves_then_resizes() raises:
 def test_desktop_dispatch_editor_save_is_consumed_when_no_editor() raises:
     """Save with no editor focused should be a no-op intercepted by Desktop —
     the action does not bubble back to the caller."""
-    var d = Desktop()
-    var maybe = d.dispatch_action(EDITOR_SAVE, _SCREEN)
+    var desktop = Desktop()
+    var maybe = desktop.dispatch_action(EDITOR_SAVE, _SCREEN)
     assert_false(Bool(maybe))
 
 
 def test_desktop_dispatch_passes_through_unknown_actions() raises:
-    var d = Desktop()
-    var maybe = d.dispatch_action(String("focus:About"), _SCREEN)
+    var desktop = Desktop()
+    var maybe = desktop.dispatch_action(String("focus:About"), _SCREEN)
     assert_true(Bool(maybe))
     assert_equal(maybe.value(), String("focus:About"))
 
@@ -563,19 +563,19 @@ def test_desktop_dispatch_passes_through_unknown_actions() raises:
 def test_desktop_dispatch_editor_save_writes_focused_editor() raises:
     var path = _temp_path(String("_dsave.txt"))
     assert_true(write_file(path, String("hello\n")))
-    var d = Desktop()
-    d.windows.add(Window.from_file(String("dsave.txt"), Rect(0, 1, 40, 12), path))
+    var desktop = Desktop()
+    desktop.windows.add(Window.from_file(String("dsave.txt"), Rect(0, 1, 40, 12), path))
     # Mark dirty by appending a char.
-    _ = d.windows.windows[0].editor.handle_key(
+    _ = desktop.windows.windows[0].editor.handle_key(
         Event.key_event(KEY_END), Rect(0, 1, 40, 12),
     )
-    _ = d.windows.windows[0].editor.handle_key(
+    _ = desktop.windows.windows[0].editor.handle_key(
         Event.key_event(UInt32(ord("!"))), Rect(0, 1, 40, 12),
     )
-    assert_true(d.windows.windows[0].editor.dirty)
-    var maybe = d.dispatch_action(EDITOR_SAVE, _SCREEN)
+    assert_true(desktop.windows.windows[0].editor.dirty)
+    var maybe = desktop.dispatch_action(EDITOR_SAVE, _SCREEN)
     assert_false(Bool(maybe))
-    assert_false(d.windows.windows[0].editor.dirty)
+    assert_false(desktop.windows.windows[0].editor.dirty)
     assert_equal(read_file(path), String("hello!\n"))
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
@@ -586,20 +586,20 @@ def test_a_save_that_cant_write_says_so() raises:
     var path = dir + String("/f.txt")
     make_parent_dirs(path)
     assert_true(write_file(path, String("hello\n")))
-    var d = Desktop()
-    d.open_file(path, _SCREEN)
-    _ = d.handle_event(Event.key_event(UInt32(ord("x"))), _SCREEN)
+    var desktop = Desktop()
+    desktop.open_file(path, _SCREEN)
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("x"))), _SCREEN)
     assert_true(delete_path(path))
     _ = external_call["rmdir", Int32]((dir + String("\0")).unsafe_ptr())
-    _ = d.dispatch_action(EDITOR_SAVE, _SCREEN)
-    assert_true(d.windows.windows[0].editor.dirty)
-    assert_equal(d.status_bar.message, String("Can't save f.txt"))
+    _ = desktop.dispatch_action(EDITOR_SAVE, _SCREEN)
+    assert_true(desktop.windows.windows[0].editor.dirty)
+    assert_equal(desktop.status_bar.message, String("Can't save f.txt"))
     # nor did Save As
-    d.status_bar.set_message(String(""), default_attr())
-    d.save_as_dialog.open(dir + String("/g.txt"))
-    _ = d.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
-    assert_equal(d.status_bar.message, String("Can't save g.txt"))
-    assert_equal(d.windows.windows[0].editor.file_path, path)
+    desktop.status_bar.set_message(String(""), default_attr())
+    desktop.save_as_dialog.open(dir + String("/g.txt"))
+    _ = desktop.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
+    assert_equal(desktop.status_bar.message, String("Can't save g.txt"))
+    assert_equal(desktop.windows.windows[0].editor.file_path, path)
 
 
 def test_window_focus_change_saves_prior_window() raises:
@@ -611,27 +611,27 @@ def test_window_focus_change_saves_prior_window() raises:
     var path_b = _temp_path(String("_wfc_b.txt"))
     assert_true(write_file(path_a, String("aaa\n")))
     assert_true(write_file(path_b, String("bbb\n")))
-    var d = Desktop()
+    var desktop = Desktop()
     var canvas = Canvas(_SCREEN.width(), _SCREEN.height())
-    d.windows.add(Window.from_file(String("a"), Rect(0, 1, 40, 12), path_a))
-    d.windows.add(Window.from_file(String("b"), Rect(40, 1, 80, 12), path_b))
+    desktop.windows.add(Window.from_file(String("a"), Rect(0, 1, 40, 12), path_a))
+    desktop.windows.add(Window.from_file(String("b"), Rect(40, 1, 80, 12), path_b))
     # Seed the focus tracker with the current focused editor.
-    d.paint(canvas, _SCREEN)
+    desktop.paint(canvas, _SCREEN)
     # Make A dirty.
-    d.windows.focus_by_index(0)
-    _ = d.windows.windows[0].editor.handle_key(
+    desktop.windows.focus_by_index(0)
+    _ = desktop.windows.windows[0].editor.handle_key(
         Event.key_event(KEY_END), Rect(0, 1, 40, 12),
     )
-    _ = d.windows.windows[0].editor.handle_key(
+    _ = desktop.windows.windows[0].editor.handle_key(
         Event.key_event(UInt32(ord("!"))), Rect(0, 1, 40, 12),
     )
-    assert_true(d.windows.windows[0].editor.dirty)
+    assert_true(desktop.windows.windows[0].editor.dirty)
     # Run a paint to update the tracker against A.
-    d.paint(canvas, _SCREEN)
+    desktop.paint(canvas, _SCREEN)
     # Switch focus to B — next paint should save A.
-    d.windows.focus_by_index(1)
-    d.paint(canvas, _SCREEN)
-    assert_false(d.windows.windows[0].editor.dirty)
+    desktop.windows.focus_by_index(1)
+    desktop.paint(canvas, _SCREEN)
+    assert_false(desktop.windows.windows[0].editor.dirty)
     assert_equal(read_file(path_a), String("aaa!\n"))
     _ = external_call["unlink", Int32]((path_a + String("\0")).unsafe_ptr())
     _ = external_call["unlink", Int32]((path_b + String("\0")).unsafe_ptr())
@@ -645,25 +645,25 @@ def test_window_focus_change_via_dispatch_action_saves() raises:
     var path_b = _temp_path(String("_wfc_disp_b.txt"))
     assert_true(write_file(path_a, String("aaa\n")))
     assert_true(write_file(path_b, String("bbb\n")))
-    var d = Desktop()
+    var desktop = Desktop()
     var canvas = Canvas(_SCREEN.width(), _SCREEN.height())
-    d.windows.add(Window.from_file(String("a"), Rect(0, 1, 40, 12), path_a))
-    d.windows.add(Window.from_file(String("b"), Rect(40, 1, 80, 12), path_b))
-    d.paint(canvas, _SCREEN)
+    desktop.windows.add(Window.from_file(String("a"), Rect(0, 1, 40, 12), path_a))
+    desktop.windows.add(Window.from_file(String("b"), Rect(40, 1, 80, 12), path_b))
+    desktop.paint(canvas, _SCREEN)
     # Focus A and dirty it.
-    _ = d.dispatch_action(WINDOW_FOCUS_PREFIX + String(0), _SCREEN)
-    _ = d.windows.windows[0].editor.handle_key(
+    _ = desktop.dispatch_action(WINDOW_FOCUS_PREFIX + String(0), _SCREEN)
+    _ = desktop.windows.windows[0].editor.handle_key(
         Event.key_event(KEY_END), Rect(0, 1, 40, 12),
     )
-    _ = d.windows.windows[0].editor.handle_key(
+    _ = desktop.windows.windows[0].editor.handle_key(
         Event.key_event(UInt32(ord("!"))), Rect(0, 1, 40, 12),
     )
-    assert_true(d.windows.windows[0].editor.dirty)
-    d.paint(canvas, _SCREEN)
+    assert_true(desktop.windows.windows[0].editor.dirty)
+    desktop.paint(canvas, _SCREEN)
     # Now dispatch the tab-bar route to focus B.
-    _ = d.dispatch_action(WINDOW_FOCUS_PREFIX + String(1), _SCREEN)
-    d.paint(canvas, _SCREEN)
-    assert_false(d.windows.windows[0].editor.dirty)
+    _ = desktop.dispatch_action(WINDOW_FOCUS_PREFIX + String(1), _SCREEN)
+    desktop.paint(canvas, _SCREEN)
+    assert_false(desktop.windows.windows[0].editor.dirty)
     assert_equal(read_file(path_a), String("aaa!\n"))
     _ = external_call["unlink", Int32]((path_a + String("\0")).unsafe_ptr())
     _ = external_call["unlink", Int32]((path_b + String("\0")).unsafe_ptr())
@@ -674,178 +674,178 @@ def test_window_focus_change_skips_untitled_buffer() raises:
     saved — same skip rule as ``_autosave_all_dirty``."""
     var path_b = _temp_path(String("_wfc_unt_b.txt"))
     assert_true(write_file(path_b, String("bbb\n")))
-    var d = Desktop()
+    var desktop = Desktop()
     var canvas = Canvas(_SCREEN.width(), _SCREEN.height())
     # Window 0 is an untitled in-memory buffer (no file_path).
-    d.windows.add(Window.editor_window(
+    desktop.windows.add(Window.editor_window(
         String("untitled"), Rect(0, 1, 40, 12), String("scratch\n"),
     ))
-    d.windows.add(Window.from_file(String("b"), Rect(40, 1, 80, 12), path_b))
-    d.paint(canvas, _SCREEN)
-    d.windows.focus_by_index(0)
-    _ = d.windows.windows[0].editor.handle_key(
+    desktop.windows.add(Window.from_file(String("b"), Rect(40, 1, 80, 12), path_b))
+    desktop.paint(canvas, _SCREEN)
+    desktop.windows.focus_by_index(0)
+    _ = desktop.windows.windows[0].editor.handle_key(
         Event.key_event(KEY_END), Rect(0, 1, 40, 12),
     )
-    _ = d.windows.windows[0].editor.handle_key(
+    _ = desktop.windows.windows[0].editor.handle_key(
         Event.key_event(UInt32(ord("!"))), Rect(0, 1, 40, 12),
     )
-    assert_true(d.windows.windows[0].editor.dirty)
-    d.paint(canvas, _SCREEN)
-    d.windows.focus_by_index(1)
+    assert_true(desktop.windows.windows[0].editor.dirty)
+    desktop.paint(canvas, _SCREEN)
+    desktop.windows.focus_by_index(1)
     # Should not raise (untitled has no path; tracker skips it).
-    d.paint(canvas, _SCREEN)
+    desktop.paint(canvas, _SCREEN)
     # Still dirty — untitled buffers are never auto-saved.
-    assert_true(d.windows.windows[0].editor.dirty)
+    assert_true(desktop.windows.windows[0].editor.dirty)
     _ = external_call["unlink", Int32]((path_b + String("\0")).unsafe_ptr())
 
 
 def test_desktop_breakpoint_condition_prompt_keeps_a_path_with_a_pipe() raises:
-    var d = Desktop()
-    d.windows.add(Window.editor_window(
+    var desktop = Desktop()
+    desktop.windows.add(Window.editor_window(
         String("buf"), Rect(0, 1, 40, 12), String("a\nb\nc\n"),
     ))
     var path = String("/proj/odd|name.py")
-    d.windows.windows[0].editor.file_path = path
-    d.windows.windows[0].editor.move_to(2, 0, False)
-    d._debug_open_condition_prompt()
-    assert_true(d.prompt.active)
-    d.prompt.input.set_text(String("i > 0"))
-    d.prompt.submitted = True
-    _ = d._on_prompt_submit()
-    assert_equal(d.dap.breakpoint_condition(path, 2), String("i > 0"))
+    desktop.windows.windows[0].editor.file_path = path
+    desktop.windows.windows[0].editor.move_to(2, 0, False)
+    desktop._debug_open_condition_prompt()
+    assert_true(desktop.prompt.active)
+    desktop.prompt.input.set_text(String("i > 0"))
+    desktop.prompt.submitted = True
+    _ = desktop._on_prompt_submit()
+    assert_equal(desktop.dap.breakpoint_condition(path, 2), String("i > 0"))
 
 
 def test_desktop_replace_all_button_runs_global_replace() raises:
-    var d = Desktop()
-    d.windows.add(Window.editor_window(
+    var desktop = Desktop()
+    desktop.windows.add(Window.editor_window(
         String("buf"), Rect(0, 1, 40, 12), String("foo bar foo\n"),
     ))
     # Click "Replace..." — the prompt opens with two input strips.
-    _ = d.dispatch_action(EDITOR_REPLACE, _SCREEN)
-    assert_true(d.prompt.active)
-    assert_true(d.prompt.has_second)
+    _ = desktop.dispatch_action(EDITOR_REPLACE, _SCREEN)
+    assert_true(desktop.prompt.active)
+    assert_true(desktop.prompt.has_second)
     # Fill both fields and fire the Replace All button. Replace All
     # closes the dialog after running.
-    d.prompt.input.set_text(String("foo"))
-    d.prompt.second_input.set_text(String("BAR"))
-    d.prompt.submitted = True
-    d.prompt.submit_kind = SUBMIT_REPLACE_ALL
-    _ = d._on_prompt_submit()
-    assert_false(d.prompt.active)
-    assert_equal(d.windows.windows[0].editor.buffer.line(0), String("BAR bar BAR"))
+    desktop.prompt.input.set_text(String("foo"))
+    desktop.prompt.second_input.set_text(String("BAR"))
+    desktop.prompt.submitted = True
+    desktop.prompt.submit_kind = SUBMIT_REPLACE_ALL
+    _ = desktop._on_prompt_submit()
+    assert_false(desktop.prompt.active)
+    assert_equal(desktop.windows.windows[0].editor.buffer.line(0), String("BAR bar BAR"))
 
 
 def test_desktop_replace_button_replaces_current_match_then_advances() raises:
-    var d = Desktop()
-    d.windows.add(Window.editor_window(
+    var desktop = Desktop()
+    desktop.windows.add(Window.editor_window(
         String("buf"), Rect(0, 1, 40, 12), String("foo bar foo\n"),
     ))
     # Select the first "foo" so it counts as the current match.
-    d.windows.windows[0].editor.move_to(0, 0, False)
-    d.windows.windows[0].editor.move_to(0, 3, True)
-    _ = d.dispatch_action(EDITOR_REPLACE, _SCREEN)
-    d.prompt.input.set_text(String("foo"))
-    d.prompt.second_input.set_text(String("BAR"))
-    d.prompt.submitted = True
-    d.prompt.submit_kind = SUBMIT_REPLACE
-    _ = d._on_prompt_submit()
+    desktop.windows.windows[0].editor.move_to(0, 0, False)
+    desktop.windows.windows[0].editor.move_to(0, 3, True)
+    _ = desktop.dispatch_action(EDITOR_REPLACE, _SCREEN)
+    desktop.prompt.input.set_text(String("foo"))
+    desktop.prompt.second_input.set_text(String("BAR"))
+    desktop.prompt.submitted = True
+    desktop.prompt.submit_kind = SUBMIT_REPLACE
+    _ = desktop._on_prompt_submit()
     # First "foo" replaced; cursor advanced to the second "foo" (now
     # selected as the next match) and the dialog is still open so the
     # user can keep stepping.
-    assert_true(d.prompt.active)
-    assert_equal(d.windows.windows[0].editor.buffer.line(0), String("BAR bar foo"))
-    assert_equal(d.windows.windows[0].editor.selection_text(), String("foo"))
+    assert_true(desktop.prompt.active)
+    assert_equal(desktop.windows.windows[0].editor.buffer.line(0), String("BAR bar foo"))
+    assert_equal(desktop.windows.windows[0].editor.selection_text(), String("foo"))
 
 
 def test_desktop_find_next_button_just_advances() raises:
-    var d = Desktop()
-    d.windows.add(Window.editor_window(
+    var desktop = Desktop()
+    desktop.windows.add(Window.editor_window(
         String("buf"), Rect(0, 1, 40, 12), String("foo bar foo\n"),
     ))
-    _ = d.dispatch_action(EDITOR_REPLACE, _SCREEN)
-    d.prompt.input.set_text(String("foo"))
-    d.prompt.second_input.set_text(String("BAR"))
-    d.prompt.submitted = True
-    d.prompt.submit_kind = SUBMIT_FIND_NEXT
-    _ = d._on_prompt_submit()
+    _ = desktop.dispatch_action(EDITOR_REPLACE, _SCREEN)
+    desktop.prompt.input.set_text(String("foo"))
+    desktop.prompt.second_input.set_text(String("BAR"))
+    desktop.prompt.submitted = True
+    desktop.prompt.submit_kind = SUBMIT_FIND_NEXT
+    _ = desktop._on_prompt_submit()
     # Buffer untouched; cursor parked on the first "foo"; dialog open.
-    assert_true(d.prompt.active)
-    assert_equal(d.windows.windows[0].editor.buffer.line(0), String("foo bar foo"))
-    assert_equal(d.windows.windows[0].editor.selection_text(), String("foo"))
+    assert_true(desktop.prompt.active)
+    assert_equal(desktop.windows.windows[0].editor.buffer.line(0), String("foo bar foo"))
+    assert_equal(desktop.windows.windows[0].editor.selection_text(), String("foo"))
 
 
 def test_desktop_replace_seeds_find_from_selection() raises:
-    var d = Desktop()
-    d.windows.add(Window.editor_window(
+    var desktop = Desktop()
+    desktop.windows.add(Window.editor_window(
         String("buf"), Rect(0, 1, 40, 12), String("foo bar baz\n"),
     ))
     # Select "bar" in the editor.
-    d.windows.windows[0].editor.move_to(0, 4, False)
-    d.windows.windows[0].editor.move_to(0, 7, True)
-    _ = d.dispatch_action(EDITOR_REPLACE, _SCREEN)
-    assert_true(d.prompt.active)
-    assert_true(d.prompt.has_second)
+    desktop.windows.windows[0].editor.move_to(0, 4, False)
+    desktop.windows.windows[0].editor.move_to(0, 7, True)
+    _ = desktop.dispatch_action(EDITOR_REPLACE, _SCREEN)
+    assert_true(desktop.prompt.active)
+    assert_true(desktop.prompt.has_second)
     # Find prefilled with the selection, fully selected; cursor jumps
     # to the empty Replace field so the next keystroke types the
     # replacement rather than overwriting the seed.
-    assert_equal(d.prompt.input.text, String("bar"))
-    assert_true(d.prompt.input.has_selection())
-    assert_equal(d.prompt.second_input.text, String(""))
-    assert_true(d.prompt._focus.is_focused(1))
+    assert_equal(desktop.prompt.input.text, String("bar"))
+    assert_true(desktop.prompt.input.has_selection())
+    assert_equal(desktop.prompt.second_input.text, String(""))
+    assert_true(desktop.prompt._focus.is_focused(1))
 
 
 def test_desktop_find_seeds_from_editor_selection() raises:
-    var d = Desktop()
-    d.windows.add(Window.editor_window(
+    var desktop = Desktop()
+    desktop.windows.add(Window.editor_window(
         String("buf"), Rect(0, 1, 40, 12), String("foo bar baz\n"),
     ))
     # Select "bar" in the editor.
-    d.windows.windows[0].editor.move_to(0, 4, False)
-    d.windows.windows[0].editor.move_to(0, 7, True)
-    assert_equal(d.windows.windows[0].editor.selection_text(), String("bar"))
-    _ = d.dispatch_action(EDITOR_FIND, _SCREEN)
-    assert_true(d.prompt.active)
+    desktop.windows.windows[0].editor.move_to(0, 4, False)
+    desktop.windows.windows[0].editor.move_to(0, 7, True)
+    assert_equal(desktop.windows.windows[0].editor.selection_text(), String("bar"))
+    _ = desktop.dispatch_action(EDITOR_FIND, _SCREEN)
+    assert_true(desktop.prompt.active)
     # Prefilled with the selection, fully selected so a typed key replaces it.
-    assert_equal(d.prompt.input.text, String("bar"))
-    assert_true(d.prompt.input.has_selection())
-    assert_equal(d.prompt.input.selection_text(), String("bar"))
+    assert_equal(desktop.prompt.input.text, String("bar"))
+    assert_true(desktop.prompt.input.has_selection())
+    assert_equal(desktop.prompt.input.selection_text(), String("bar"))
 
 
 def test_desktop_find_skips_seed_for_multiline_selection() raises:
     # A find term must be single-line; a multi-line editor selection
     # is not a meaningful default for the prompt.
-    var d = Desktop()
-    d.windows.add(Window.editor_window(
+    var desktop = Desktop()
+    desktop.windows.add(Window.editor_window(
         String("buf"), Rect(0, 1, 40, 12), String("foo\nbar\nbaz\n"),
     ))
-    d.windows.windows[0].editor.move_to(0, 0, False)
-    d.windows.windows[0].editor.move_to(1, 3, True)
-    _ = d.dispatch_action(EDITOR_FIND, _SCREEN)
-    assert_true(d.prompt.active)
-    assert_equal(d.prompt.input.text, String(""))
+    desktop.windows.windows[0].editor.move_to(0, 0, False)
+    desktop.windows.windows[0].editor.move_to(1, 3, True)
+    _ = desktop.dispatch_action(EDITOR_FIND, _SCREEN)
+    assert_true(desktop.prompt.active)
+    assert_equal(desktop.prompt.input.text, String(""))
 
 
 def test_desktop_find_no_selection_no_prefill() raises:
-    var d = Desktop()
-    d.windows.add(Window.editor_window(
+    var desktop = Desktop()
+    desktop.windows.add(Window.editor_window(
         String("buf"), Rect(0, 1, 40, 12), String("foo bar baz\n"),
     ))
-    _ = d.dispatch_action(EDITOR_FIND, _SCREEN)
-    assert_true(d.prompt.active)
-    assert_equal(d.prompt.input.text, String(""))
+    _ = desktop.dispatch_action(EDITOR_FIND, _SCREEN)
+    assert_true(desktop.prompt.active)
+    assert_equal(desktop.prompt.input.text, String(""))
 
 
 def test_desktop_open_file_uses_80_percent_size() raises:
     var path = _temp_path(String("_open80.txt"))
     assert_true(write_file(path, String("hello\n")))
-    var d = Desktop()
-    d.open_file(path, _SCREEN)
-    var ws = d.workspace_rect(_SCREEN)
-    assert_equal(d.windows.windows[0].rect.width(), (ws.width() * 80) // 100)
-    assert_equal(d.windows.windows[0].rect.height(), (ws.height() * 80) // 100)
+    var desktop = Desktop()
+    desktop.open_file(path, _SCREEN)
+    var ws = desktop.workspace_rect(_SCREEN)
+    assert_equal(desktop.windows.windows[0].rect.width(), (ws.width() * 80) // 100)
+    assert_equal(desktop.windows.windows[0].rect.height(), (ws.height() * 80) // 100)
     # First open lands at the workspace origin (no cascade yet).
-    assert_equal(d.windows.windows[0].rect.a.x, ws.a.x)
-    assert_equal(d.windows.windows[0].rect.a.y, ws.a.y)
+    assert_equal(desktop.windows.windows[0].rect.a.x, ws.a.x)
+    assert_equal(desktop.windows.windows[0].rect.a.y, ws.a.y)
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
@@ -853,12 +853,12 @@ def test_a_file_that_cant_be_read_isnt_opened() raises:
     var path = _temp_path(String("_open_unreadable.txt"))
     assert_true(write_file(path, String("hello\n")))
     _ = external_call["chmod", Int32]((path + String("\0")).unsafe_ptr(), UInt16(0))
-    var d = Desktop()
+    var desktop = Desktop()
     with assert_raises():
-        d.open_file(path, _SCREEN)
-    assert_equal(len(d.windows.windows), 0)
-    assert_true(d.status_bar.message.startswith("Can't read "), d.status_bar.message)
-    assert_true(d.status_bar.message.endswith("_open_unreadable.txt"), d.status_bar.message)
+        desktop.open_file(path, _SCREEN)
+    assert_equal(len(desktop.windows.windows), 0)
+    assert_true(desktop.status_bar.message.startswith("Can't read "), desktop.status_bar.message)
+    assert_true(desktop.status_bar.message.endswith("_open_unreadable.txt"), desktop.status_bar.message)
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
@@ -869,17 +869,17 @@ def test_desktop_open_file_cascades_by_one() raises:
     assert_true(write_file(path_a, String("a\n")))
     assert_true(write_file(path_b, String("b\n")))
     assert_true(write_file(path_c, String("c\n")))
-    var d = Desktop()
-    d.open_file(path_a, _SCREEN)
-    d.open_file(path_b, _SCREEN)
-    d.open_file(path_c, _SCREEN)
-    var ws = d.workspace_rect(_SCREEN)
-    assert_equal(d.windows.windows[0].rect.a.x, ws.a.x + 0)
-    assert_equal(d.windows.windows[0].rect.a.y, ws.a.y + 0)
-    assert_equal(d.windows.windows[1].rect.a.x, ws.a.x + 1)
-    assert_equal(d.windows.windows[1].rect.a.y, ws.a.y + 1)
-    assert_equal(d.windows.windows[2].rect.a.x, ws.a.x + 2)
-    assert_equal(d.windows.windows[2].rect.a.y, ws.a.y + 2)
+    var desktop = Desktop()
+    desktop.open_file(path_a, _SCREEN)
+    desktop.open_file(path_b, _SCREEN)
+    desktop.open_file(path_c, _SCREEN)
+    var ws = desktop.workspace_rect(_SCREEN)
+    assert_equal(desktop.windows.windows[0].rect.a.x, ws.a.x + 0)
+    assert_equal(desktop.windows.windows[0].rect.a.y, ws.a.y + 0)
+    assert_equal(desktop.windows.windows[1].rect.a.x, ws.a.x + 1)
+    assert_equal(desktop.windows.windows[1].rect.a.y, ws.a.y + 1)
+    assert_equal(desktop.windows.windows[2].rect.a.x, ws.a.x + 2)
+    assert_equal(desktop.windows.windows[2].rect.a.y, ws.a.y + 2)
     _ = external_call["unlink", Int32]((path_a + String("\0")).unsafe_ptr())
     _ = external_call["unlink", Int32]((path_b + String("\0")).unsafe_ptr())
     _ = external_call["unlink", Int32]((path_c + String("\0")).unsafe_ptr())
@@ -892,15 +892,15 @@ def test_desktop_open_file_focuses_existing() raises:
     var path_b = _temp_path(String("_dedup_b.txt"))
     assert_true(write_file(path_a, String("a\n")))
     assert_true(write_file(path_b, String("b\n")))
-    var d = Desktop()
-    d.open_file(path_a, _SCREEN)
-    d.open_file(path_b, _SCREEN)
-    assert_equal(len(d.windows.windows), 2)
-    assert_equal(d.windows.focused, 1)
+    var desktop = Desktop()
+    desktop.open_file(path_a, _SCREEN)
+    desktop.open_file(path_b, _SCREEN)
+    assert_equal(len(desktop.windows.windows), 2)
+    assert_equal(desktop.windows.focused, 1)
     # Re-opening A should focus the existing window, not add a third.
-    d.open_file(path_a, _SCREEN)
-    assert_equal(len(d.windows.windows), 2)
-    assert_equal(d.windows.focused, 0)
+    desktop.open_file(path_a, _SCREEN)
+    assert_equal(len(desktop.windows.windows), 2)
+    assert_equal(desktop.windows.focused, 0)
     _ = external_call["unlink", Int32]((path_a + String("\0")).unsafe_ptr())
     _ = external_call["unlink", Int32]((path_b + String("\0")).unsafe_ptr())
 
@@ -910,21 +910,21 @@ def test_desktop_open_file_inherits_maximize_state() raises:
     var path_b = _temp_path(String("_maxinh_b.txt"))
     assert_true(write_file(path_a, String("m\n")))
     assert_true(write_file(path_b, String("n\n")))
-    var d = Desktop()
-    d.open_file(path_a, _SCREEN)
+    var desktop = Desktop()
+    desktop.open_file(path_a, _SCREEN)
     # Maximize the first window, then open a second (different) file.
-    d.windows.windows[0].toggle_maximize(d.workspace_rect(_SCREEN))
-    assert_true(d.windows.windows[0].is_maximized)
-    d.open_file(path_b, _SCREEN)
+    desktop.windows.windows[0].toggle_maximize(desktop.workspace_rect(_SCREEN))
+    assert_true(desktop.windows.windows[0].is_maximized)
+    desktop.open_file(path_b, _SCREEN)
     # The new window inherits maximized mode but its restore rect is the
     # 80% cascade slot (so toggling brings it back to the right size).
-    assert_true(d.windows.windows[1].is_maximized)
-    var ws = d.workspace_rect(_SCREEN)
-    assert_true(d.windows.windows[1].rect == ws)
+    assert_true(desktop.windows.windows[1].is_maximized)
+    var ws = desktop.workspace_rect(_SCREEN)
+    assert_true(desktop.windows.windows[1].rect == ws)
     assert_equal(
-        d.windows.windows[1]._restore_rect.width(), (ws.width() * 80) // 100,
+        desktop.windows.windows[1]._restore_rect.width(), (ws.width() * 80) // 100,
     )
-    assert_equal(d.windows.windows[1]._restore_rect.a.x, ws.a.x + 1)
+    assert_equal(desktop.windows.windows[1]._restore_rect.a.x, ws.a.x + 1)
     _ = external_call["unlink", Int32]((path_a + String("\0")).unsafe_ptr())
     _ = external_call["unlink", Int32]((path_b + String("\0")).unsafe_ptr())
 
@@ -932,28 +932,28 @@ def test_desktop_open_file_inherits_maximize_state() raises:
 def test_desktop_new_file_creates_untitled_editor_window() raises:
     """``new_file`` opens an empty editor with no backing path so Save
     falls through to Save As, and successive calls get unique titles."""
-    var d = Desktop()
-    d.new_file(_SCREEN)
-    assert_equal(len(d.windows.windows), 1)
-    assert_true(d.windows.windows[0].is_editor)
-    assert_equal(d.windows.windows[0].title, String("Untitled"))
-    assert_equal(d.windows.windows[0].editor.file_path, String(""))
-    assert_equal(d.windows.windows[0].editor.buffer.line_count(), 1)
-    assert_equal(d.windows.windows[0].editor.buffer.line(0), String(""))
-    d.new_file(_SCREEN)
-    assert_equal(len(d.windows.windows), 2)
-    assert_equal(d.windows.windows[1].title, String("Untitled 2"))
+    var desktop = Desktop()
+    desktop.new_file(_SCREEN)
+    assert_equal(len(desktop.windows.windows), 1)
+    assert_true(desktop.windows.windows[0].is_editor)
+    assert_equal(desktop.windows.windows[0].title, String("Untitled"))
+    assert_equal(desktop.windows.windows[0].editor.file_path, String(""))
+    assert_equal(desktop.windows.windows[0].editor.buffer.line_count(), 1)
+    assert_equal(desktop.windows.windows[0].editor.buffer.line(0), String(""))
+    desktop.new_file(_SCREEN)
+    assert_equal(len(desktop.windows.windows), 2)
+    assert_equal(desktop.windows.windows[1].title, String("Untitled 2"))
 
 
 def test_desktop_dispatch_editor_new_opens_window() raises:
     """The framework intercepts ``EDITOR_NEW`` so apps wired to the action
     don't need any extra handling for File → New."""
-    var d = Desktop()
-    var maybe = d.dispatch_action(EDITOR_NEW, _SCREEN)
+    var desktop = Desktop()
+    var maybe = desktop.dispatch_action(EDITOR_NEW, _SCREEN)
     assert_false(Bool(maybe))                    # framework consumed the action
-    assert_equal(len(d.windows.windows), 1)
-    assert_true(d.windows.windows[0].is_editor)
-    assert_equal(d.windows.windows[0].editor.file_path, String(""))
+    assert_equal(len(desktop.windows.windows), 1)
+    assert_true(desktop.windows.windows[0].is_editor)
+    assert_equal(desktop.windows.windows[0].editor.file_path, String(""))
 
 
 def test_desktop_save_as_updates_window_title() raises:
@@ -965,20 +965,20 @@ def test_desktop_save_as_updates_window_title() raises:
     new path."""
     var path_a = _temp_path(String("_saveas_untitled.txt"))
     var path_b = _temp_path(String("_saveas_renamed.txt"))
-    var d = Desktop()
-    d.new_file(_SCREEN)
-    assert_equal(d.windows.windows[0].title, String("Untitled"))
+    var desktop = Desktop()
+    desktop.new_file(_SCREEN)
+    assert_equal(desktop.windows.windows[0].title, String("Untitled"))
     # Untitled → first save under ``path_a``. Seed and submit the
     # dialog directly — same control flow ``EDITOR_SAVE_AS`` triggers.
-    d.save_as_dialog.open(path_a)
-    _ = d.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
-    assert_equal(d.windows.windows[0].editor.file_path, path_a)
-    assert_equal(d.windows.windows[0].title, basename(path_a))
+    desktop.save_as_dialog.open(path_a)
+    _ = desktop.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
+    assert_equal(desktop.windows.windows[0].editor.file_path, path_a)
+    assert_equal(desktop.windows.windows[0].title, basename(path_a))
     # Already-named buffer → save under a different name.
-    d.save_as_dialog.open(path_b)
-    _ = d.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
-    assert_equal(d.windows.windows[0].editor.file_path, path_b)
-    assert_equal(d.windows.windows[0].title, basename(path_b))
+    desktop.save_as_dialog.open(path_b)
+    _ = desktop.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
+    assert_equal(desktop.windows.windows[0].editor.file_path, path_b)
+    assert_equal(desktop.windows.windows[0].title, basename(path_b))
     _ = external_call["unlink", Int32]((path_a + String("\0")).unsafe_ptr())
     _ = external_call["unlink", Int32]((path_b + String("\0")).unsafe_ptr())
 
@@ -987,133 +987,133 @@ def test_save_as_asks_before_replacing_a_file() raises:
     # the dialog lists only folders: nothing showed the name was taken
     var path = _temp_path(String("_saveas_taken.txt"))
     assert_true(write_file(path, String("keep\n")))
-    var d = Desktop()
-    d.new_file(_SCREEN)
-    _ = d.handle_event(Event.key_event(UInt32(ord("x"))), _SCREEN)
-    d.save_as_dialog.open(path)
-    _ = d.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
-    assert_true(d.confirm_dialog.active)
+    var desktop = Desktop()
+    desktop.new_file(_SCREEN)
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("x"))), _SCREEN)
+    desktop.save_as_dialog.open(path)
+    _ = desktop.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
+    assert_true(desktop.confirm_dialog.active)
     # Enter takes the default, Cancel, which keeps the file
-    _ = d.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
-    assert_false(d.confirm_dialog.active)
+    _ = desktop.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
+    assert_false(desktop.confirm_dialog.active)
     assert_equal(read_file(path), String("keep\n"))
-    assert_equal(d.windows.windows[0].editor.file_path, String(""))
-    d.save_as_dialog.open(path)
-    _ = d.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
-    _ = d.handle_event(Event.key_event(UInt32(ord("r"))), _SCREEN)  # Replace
+    assert_equal(desktop.windows.windows[0].editor.file_path, String(""))
+    desktop.save_as_dialog.open(path)
+    _ = desktop.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("r"))), _SCREEN)  # Replace
     assert_equal(read_file(path), String("x"))
-    assert_equal(d.windows.windows[0].editor.file_path, path)
-    assert_equal(d.windows.windows[0].title, basename(path))
+    assert_equal(desktop.windows.windows[0].editor.file_path, path)
+    assert_equal(desktop.windows.windows[0].title, basename(path))
     # saving as the file it already is doesn't ask
-    _ = d.handle_event(Event.key_event(UInt32(ord("y"))), _SCREEN)
-    d.save_as_dialog.open(path)
-    _ = d.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
-    assert_false(d.confirm_dialog.active)
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("y"))), _SCREEN)
+    desktop.save_as_dialog.open(path)
+    _ = desktop.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
+    assert_false(desktop.confirm_dialog.active)
     assert_equal(read_file(path), String("xy"))
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
-def _open_dirty_file(mut d: Desktop, name: String, auto_save: Bool) raises -> String:
+def _open_dirty_file(mut desktop: Desktop, name: String, auto_save: Bool) raises -> String:
     var path = _temp_path(name)
     assert_true(write_file(path, String("old\n")))
-    d.config.auto_save = auto_save
-    d.open_file(path, _SCREEN)
-    _ = d.handle_event(Event.key_event(UInt32(ord("x"))), _SCREEN)
-    assert_true(d.windows.windows[0].editor.dirty)
+    desktop.config.auto_save = auto_save
+    desktop.open_file(path, _SCREEN)
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("x"))), _SCREEN)
+    assert_true(desktop.windows.windows[0].editor.dirty)
     return path^
 
 
 def test_closing_a_window_saves_its_edits_with_auto_save() raises:
-    var d = Desktop()
-    var path = _open_dirty_file(d, String("_close_autosave.txt"), True)
-    _ = d.handle_event(Event.key_event(UInt32(ord("w")), MOD_META), _SCREEN)
-    assert_equal(len(d.windows.windows), 0)
+    var desktop = Desktop()
+    var path = _open_dirty_file(desktop, String("_close_autosave.txt"), True)
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("w")), MOD_META), _SCREEN)
+    assert_equal(len(desktop.windows.windows), 0)
     assert_equal(read_file(path), String("xold\n"))
 
 
 def test_closing_a_window_with_unsaved_edits_asks_first() raises:
-    var d = Desktop()
-    var path = _open_dirty_file(d, String("_close_ask.txt"), False)
-    _ = d.handle_event(Event.key_event(UInt32(ord("w")), MOD_META), _SCREEN)
-    assert_true(d.confirm_dialog.active)
-    _ = d.handle_event(Event.key_event(KEY_ESC), _SCREEN)  # Cancel: keep it
-    assert_equal(len(d.windows.windows), 1)
-    assert_true(d.windows.windows[0].editor.dirty)
+    var desktop = Desktop()
+    var path = _open_dirty_file(desktop, String("_close_ask.txt"), False)
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("w")), MOD_META), _SCREEN)
+    assert_true(desktop.confirm_dialog.active)
+    _ = desktop.handle_event(Event.key_event(KEY_ESC), _SCREEN)  # Cancel: keep it
+    assert_equal(len(desktop.windows.windows), 1)
+    assert_true(desktop.windows.windows[0].editor.dirty)
     # the close button asks the same
-    var corner = d.windows.windows[0].rect.a
-    _ = d.handle_event(Event.mouse_event(
+    var corner = desktop.windows.windows[0].rect.a
+    _ = desktop.handle_event(Event.mouse_event(
         Point(corner.x + 2, corner.y), MOUSE_BUTTON_LEFT, pressed=True, motion=False,
     ), _SCREEN)
-    assert_true(d.confirm_dialog.active)
-    assert_equal(len(d.windows.windows), 1)
-    _ = d.handle_event(Event.key_event(UInt32(ord("d"))), _SCREEN)  # Delete
-    assert_equal(len(d.windows.windows), 0)
+    assert_true(desktop.confirm_dialog.active)
+    assert_equal(len(desktop.windows.windows), 1)
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("d"))), _SCREEN)  # Delete
+    assert_equal(len(desktop.windows.windows), 0)
     assert_equal(read_file(path), String("old\n"))
 
 
 def test_closing_a_window_with_unsaved_edits_can_save_them() raises:
-    var d = Desktop()
-    var path = _open_dirty_file(d, String("_close_save.txt"), False)
-    _ = d.handle_event(Event.key_event(UInt32(ord("w")), MOD_META), _SCREEN)
-    assert_true(d.confirm_dialog.active)
-    _ = d.handle_event(Event.key_event(KEY_ENTER), _SCREEN)  # the default: Save
-    assert_false(d.confirm_dialog.active)
-    assert_equal(len(d.windows.windows), 0)
+    var desktop = Desktop()
+    var path = _open_dirty_file(desktop, String("_close_save.txt"), False)
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("w")), MOD_META), _SCREEN)
+    assert_true(desktop.confirm_dialog.active)
+    _ = desktop.handle_event(Event.key_event(KEY_ENTER), _SCREEN)  # the default: Save
+    assert_false(desktop.confirm_dialog.active)
+    assert_equal(len(desktop.windows.windows), 0)
     assert_equal(read_file(path), String("xold\n"))
 
 
 def test_saving_an_untitled_buffer_on_close_goes_through_save_as() raises:
     var path = _temp_path(String("_close_untitled.txt"))
-    var d = Desktop()
-    d.new_file(_SCREEN)
-    _ = d.handle_event(Event.key_event(UInt32(ord("x"))), _SCREEN)
-    _ = d.handle_event(Event.key_event(UInt32(ord("w")), MOD_META), _SCREEN)
-    _ = d.handle_event(Event.key_event(UInt32(ord("s"))), _SCREEN)
-    assert_true(d.save_as_dialog.active)
-    assert_equal(len(d.windows.windows), 1)
+    var desktop = Desktop()
+    desktop.new_file(_SCREEN)
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("x"))), _SCREEN)
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("w")), MOD_META), _SCREEN)
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("s"))), _SCREEN)
+    assert_true(desktop.save_as_dialog.active)
+    assert_equal(len(desktop.windows.windows), 1)
     # cancelling the Save As keeps the window, and a later Save As doesn't close it
-    _ = d.handle_event(Event.key_event(KEY_ESC), _SCREEN)
-    assert_false(d.save_as_dialog.active)
-    assert_equal(len(d.windows.windows), 1)
-    _ = d.handle_event(Event.key_event(UInt32(ord("w")), MOD_META), _SCREEN)
-    _ = d.handle_event(Event.key_event(UInt32(ord("s"))), _SCREEN)
-    d.save_as_dialog.open(path)
-    _ = d.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
-    assert_equal(len(d.windows.windows), 0)
+    _ = desktop.handle_event(Event.key_event(KEY_ESC), _SCREEN)
+    assert_false(desktop.save_as_dialog.active)
+    assert_equal(len(desktop.windows.windows), 1)
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("w")), MOD_META), _SCREEN)
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("s"))), _SCREEN)
+    desktop.save_as_dialog.open(path)
+    _ = desktop.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
+    assert_equal(len(desktop.windows.windows), 0)
     assert_equal(read_file(path), String("x"))
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
 def test_closing_a_typed_untitled_buffer_asks_first() raises:
-    var d = Desktop()
-    d.new_file(_SCREEN)
-    _ = d.handle_event(Event.key_event(UInt32(ord("w")), MOD_META), _SCREEN)
-    assert_equal(len(d.windows.windows), 0)  # nothing typed: just closes
-    d.new_file(_SCREEN)
-    _ = d.handle_event(Event.key_event(UInt32(ord("x"))), _SCREEN)
-    _ = d.handle_event(Event.key_event(UInt32(ord("w")), MOD_META), _SCREEN)
-    assert_true(d.confirm_dialog.active)
+    var desktop = Desktop()
+    desktop.new_file(_SCREEN)
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("w")), MOD_META), _SCREEN)
+    assert_equal(len(desktop.windows.windows), 0)  # nothing typed: just closes
+    desktop.new_file(_SCREEN)
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("x"))), _SCREEN)
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("w")), MOD_META), _SCREEN)
+    assert_true(desktop.confirm_dialog.active)
 
 
 def test_close_all_leaves_unsaved_work_open() raises:
-    var d = Desktop()
-    var path = _open_dirty_file(d, String("_close_all.txt"), True)
-    d.new_file(_SCREEN)
-    _ = d.handle_event(Event.key_event(UInt32(ord("y"))), _SCREEN)
-    _ = d.dispatch_action(WINDOW_CLOSE_ALL, _SCREEN)
-    assert_equal(len(d.windows.windows), 1)
-    assert_equal(d.windows.windows[0].editor.file_path, String(""))
+    var desktop = Desktop()
+    var path = _open_dirty_file(desktop, String("_close_all.txt"), True)
+    desktop.new_file(_SCREEN)
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("y"))), _SCREEN)
+    _ = desktop.dispatch_action(WINDOW_CLOSE_ALL, _SCREEN)
+    assert_equal(len(desktop.windows.windows), 1)
+    assert_equal(desktop.windows.windows[0].editor.file_path, String(""))
     assert_equal(read_file(path), String("xold\n"))
 
 
 def test_quitting_saves_edits_with_auto_save() raises:
-    var d = Desktop()
-    var path = _open_dirty_file(d, String("_close_quit.txt"), True)
-    d.shutdown()
+    var desktop = Desktop()
+    var path = _open_dirty_file(desktop, String("_close_quit.txt"), True)
+    desktop.shutdown()
     assert_equal(read_file(path), String("xold\n"))
 
 
-def _park_rename(mut d: Desktop, path: String, asked_on: String, col: Int):
+def _park_rename(mut desktop: Desktop, path: String, asked_on: String, col: Int):
     var mgr = LspManager()
     var edits = List[TextEditEntry]()
     edits.append(TextEditEntry(0, col, 0, col + 3, String("bar")))
@@ -1122,53 +1122,53 @@ def _park_rename(mut d: Desktop, path: String, asked_on: String, col: Int):
     mgr._rename.path = path
     mgr._rename.text = asked_on
     mgr._rename.finish(file_edits^)
-    d.lsp_managers.append(mgr^)
+    desktop.lsp_managers.append(mgr^)
 
 
 def test_a_rename_answered_after_more_typing_is_dropped() raises:
     var path = _temp_path(String("_rename_stale.py"))
     assert_true(write_file(path, String("def foo(): pass\n")))
-    var d = Desktop()
-    d.open_file(path, _SCREEN)
-    _park_rename(d, path, String("def foo(): pass\n"), 4)
-    _ = d.handle_event(Event.key_event(UInt32(ord("#"))), _SCREEN)
-    d._drain_rename_edits(_SCREEN)
-    assert_equal(d.windows.windows[0].editor.buffer.line(0), String("#def foo(): pass"))
-    assert_true(d.status_bar.message.startswith("Not renamed"), d.status_bar.message)
+    var desktop = Desktop()
+    desktop.open_file(path, _SCREEN)
+    _park_rename(desktop, path, String("def foo(): pass\n"), 4)
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("#"))), _SCREEN)
+    desktop._drain_rename_edits(_SCREEN)
+    assert_equal(desktop.windows.windows[0].editor.buffer.line(0), String("#def foo(): pass"))
+    assert_true(desktop.status_bar.message.startswith("Not renamed"), desktop.status_bar.message)
     # unchanged, it's applied
-    _park_rename(d, path, d.windows.windows[0].editor.text_snapshot(), 5)
-    d._drain_rename_edits(_SCREEN)
-    assert_equal(d.windows.windows[0].editor.buffer.line(0), String("#def bar(): pass"))
+    _park_rename(desktop, path, desktop.windows.windows[0].editor.text_snapshot(), 5)
+    desktop._drain_rename_edits(_SCREEN)
+    assert_equal(desktop.windows.windows[0].editor.buffer.line(0), String("#def bar(): pass"))
 
 
 def test_on_type_formatting_answered_after_more_typing_is_dropped() raises:
     var path = _temp_path(String("_ontype_stale.c"))
     assert_true(write_file(path, String("x\n")))
-    var d = Desktop()
-    d.open_file(path, _SCREEN)
+    var desktop = Desktop()
+    desktop.open_file(path, _SCREEN)
     var mgr = LspManager()
     mgr._ontype.path = path
-    mgr._ontype.text = d.windows.windows[0].editor.text_snapshot()
+    mgr._ontype.text = desktop.windows.windows[0].editor.text_snapshot()
     mgr._ontype.value.append(TextEditEntry(0, 0, 0, 0, String("  ")))
     mgr._ontype.ready = True
-    d.lsp_managers.append(mgr^)
-    _ = d.handle_event(Event.key_event(UInt32(ord("y"))), _SCREEN)
-    d._drain_ontype()
-    assert_equal(d.windows.windows[0].editor.buffer.line(0), String("yx"))
-    var mi = len(d.lsp_managers) - 1  # opening a .c file may have added one
-    d.lsp_managers[mi]._ontype.text = d.windows.windows[0].editor.text_snapshot()
-    d.lsp_managers[mi]._ontype.value.append(TextEditEntry(0, 0, 0, 0, String("  ")))
-    d.lsp_managers[mi]._ontype.ready = True
-    d._drain_ontype()
-    assert_equal(d.windows.windows[0].editor.buffer.line(0), String("  yx"))
+    desktop.lsp_managers.append(mgr^)
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("y"))), _SCREEN)
+    desktop._drain_ontype()
+    assert_equal(desktop.windows.windows[0].editor.buffer.line(0), String("yx"))
+    var mi = len(desktop.lsp_managers) - 1  # opening a .c file may have added one
+    desktop.lsp_managers[mi]._ontype.text = desktop.windows.windows[0].editor.text_snapshot()
+    desktop.lsp_managers[mi]._ontype.value.append(TextEditEntry(0, 0, 0, 0, String("  ")))
+    desktop.lsp_managers[mi]._ontype.ready = True
+    desktop._drain_ontype()
+    assert_equal(desktop.windows.windows[0].editor.buffer.line(0), String("  yx"))
 
 
 def test_desktop_window_menu_lists_open_windows() raises:
-    var d = Desktop()
-    d.windows.add(Window(String("alpha"), Rect(0, 1, 20, 5), List[String]()))
-    d.windows.add(Window(String("beta"),  Rect(0, 1, 20, 5), List[String]()))
-    d._rebuild_window_menu()
-    var menu = d.menu_bar.menus[d._window_menu_index].copy()
+    var desktop = Desktop()
+    desktop.windows.add(Window(String("alpha"), Rect(0, 1, 20, 5), List[String]()))
+    desktop.windows.add(Window(String("beta"),  Rect(0, 1, 20, 5), List[String]()))
+    desktop._rebuild_window_menu()
+    var menu = desktop.menu_bar.menus[desktop._window_menu_index].copy()
     # 2 window items + separator + Maximize all + Restore all = 5 items.
     assert_equal(len(menu.items), 5)
     assert_equal(menu.items[0].label, String("alpha"))
@@ -1181,9 +1181,9 @@ def test_desktop_window_menu_lists_open_windows() raises:
 
 
 def test_desktop_window_menu_when_empty() raises:
-    var d = Desktop()
-    d._rebuild_window_menu()
-    var menu = d.menu_bar.menus[d._window_menu_index].copy()
+    var desktop = Desktop()
+    desktop._rebuild_window_menu()
+    var menu = desktop.menu_bar.menus[desktop._window_menu_index].copy()
     # No windows: skip the separator, just show the bulk actions.
     assert_equal(len(menu.items), 2)
     assert_equal(menu.items[0].label, String("Maximize all"))
@@ -1191,63 +1191,63 @@ def test_desktop_window_menu_when_empty() raises:
 
 
 def test_desktop_window_focus_action_focuses_window() raises:
-    var d = Desktop()
-    d.windows.add(Window(String("a"), Rect(0, 1, 20, 5), List[String]()))
-    d.windows.add(Window(String("b"), Rect(0, 1, 20, 5), List[String]()))
-    d.windows.add(Window(String("c"), Rect(0, 1, 20, 5), List[String]()))
+    var desktop = Desktop()
+    desktop.windows.add(Window(String("a"), Rect(0, 1, 20, 5), List[String]()))
+    desktop.windows.add(Window(String("b"), Rect(0, 1, 20, 5), List[String]()))
+    desktop.windows.add(Window(String("c"), Rect(0, 1, 20, 5), List[String]()))
     # Focus the first window via the dynamic action string. The windows list
     # itself stays in insertion order (so menu bindings remain stable); only
     # ``focused`` and the z-order change.
-    _ = d.dispatch_action(String("window:focus:0"), _SCREEN)
-    assert_equal(d.windows.focused, 0)
-    assert_equal(d.windows.windows[0].title, String("a"))
-    assert_equal(d.windows.windows[1].title, String("b"))
-    assert_equal(d.windows.windows[2].title, String("c"))
+    _ = desktop.dispatch_action(String("window:focus:0"), _SCREEN)
+    assert_equal(desktop.windows.focused, 0)
+    assert_equal(desktop.windows.windows[0].title, String("a"))
+    assert_equal(desktop.windows.windows[1].title, String("b"))
+    assert_equal(desktop.windows.windows[2].title, String("c"))
     # Focused window is at the top of z-order.
-    assert_equal(d.windows.z_order[len(d.windows.z_order) - 1], 0)
+    assert_equal(desktop.windows.z_order[len(desktop.windows.z_order) - 1], 0)
 
 
 def test_desktop_maximize_all_and_restore_all() raises:
-    var d = Desktop()
-    d.windows.add(Window(String("a"), Rect(0, 1, 20, 5), List[String]()))
-    d.windows.add(Window(String("b"), Rect(5, 6, 30, 12), List[String]()))
-    var ws = d.workspace_rect(_SCREEN)
-    _ = d.dispatch_action(String("window:maximize_all"), _SCREEN)
-    for ref current_window in d.windows.windows:
+    var desktop = Desktop()
+    desktop.windows.add(Window(String("a"), Rect(0, 1, 20, 5), List[String]()))
+    desktop.windows.add(Window(String("b"), Rect(5, 6, 30, 12), List[String]()))
+    var ws = desktop.workspace_rect(_SCREEN)
+    _ = desktop.dispatch_action(String("window:maximize_all"), _SCREEN)
+    for ref current_window in desktop.windows.windows:
         assert_true(current_window.is_maximized)
         assert_true(current_window.rect == ws)
-    _ = d.dispatch_action(String("window:restore_all"), _SCREEN)
-    assert_false(d.windows.windows[0].is_maximized)
-    assert_false(d.windows.windows[1].is_maximized)
-    assert_true(d.windows.windows[0].rect == Rect(0, 1, 20, 5))
-    assert_true(d.windows.windows[1].rect == Rect(5, 6, 30, 12))
+    _ = desktop.dispatch_action(String("window:restore_all"), _SCREEN)
+    assert_false(desktop.windows.windows[0].is_maximized)
+    assert_false(desktop.windows.windows[1].is_maximized)
+    assert_true(desktop.windows.windows[0].rect == Rect(0, 1, 20, 5))
+    assert_true(desktop.windows.windows[1].rect == Rect(5, 6, 30, 12))
 
 
 def test_desktop_project_find_requires_active_project() raises:
-    var d = Desktop()
+    var desktop = Desktop()
     # No project: dispatch is a no-op (the modal stays closed).
-    _ = d.dispatch_action(PROJECT_FIND, _SCREEN)
-    assert_false(d.project_find.active)
+    _ = desktop.dispatch_action(PROJECT_FIND, _SCREEN)
+    assert_false(desktop.project_find.active)
     # With a project: the Find in Project picker opens.
-    d.detect_project_from(String("examples/hello.mojo"))
-    _ = d.dispatch_action(PROJECT_FIND, _SCREEN)
-    assert_true(d.project_find.active)
+    desktop.detect_project_from(String("examples/hello.mojo"))
+    _ = desktop.dispatch_action(PROJECT_FIND, _SCREEN)
+    assert_true(desktop.project_find.active)
 
 
 def test_desktop_project_replace_opens_find_in_replace_mode() raises:
-    var d = Desktop()
+    var desktop = Desktop()
     # No project: dispatch is a no-op (the modal stays closed).
-    _ = d.dispatch_action(PROJECT_REPLACE, _SCREEN)
-    assert_false(d.project_find.active)
+    _ = desktop.dispatch_action(PROJECT_REPLACE, _SCREEN)
+    assert_false(desktop.project_find.active)
     # With a project: Cmd+Shift+R opens the same find surface, in replace
     # mode (a Replace strip + the Replace All action).
-    d.detect_project_from(String("examples/hello.mojo"))
-    _ = d.dispatch_action(PROJECT_REPLACE, _SCREEN)
-    assert_true(d.project_find.active)
-    assert_true(d.project_find.replace_mode)
+    desktop.detect_project_from(String("examples/hello.mojo"))
+    _ = desktop.dispatch_action(PROJECT_REPLACE, _SCREEN)
+    assert_true(desktop.project_find.active)
+    assert_true(desktop.project_find.replace_mode)
     # Plain Find (Cmd+Shift+F) reuses the struct but skips replace mode.
-    _ = d.dispatch_action(PROJECT_FIND, _SCREEN)
-    assert_false(d.project_find.replace_mode)
+    _ = desktop.dispatch_action(PROJECT_FIND, _SCREEN)
+    assert_false(desktop.project_find.replace_mode)
 
 
 def test_nav_history_records_initial_open() raises:
@@ -1255,14 +1255,14 @@ def test_nav_history_records_initial_open() raises:
     cursor position so the very first Cmd+[ has somewhere to go."""
     var path = _temp_path(String("_nav_init.txt"))
     assert_true(write_file(path, String("alpha\nbeta\ngamma\n")))
-    var d = Desktop()
-    d.open_file(path, _SCREEN)
-    d._track_nav_position()
-    assert_equal(len(d._nav_stack), 1)
-    assert_equal(d._nav_pos, 0)
-    assert_equal(d._nav_stack[0].file_path, path)
-    assert_equal(d._nav_stack[0].row, 0)
-    assert_equal(d._nav_stack[0].col, 0)
+    var desktop = Desktop()
+    desktop.open_file(path, _SCREEN)
+    desktop._track_nav_position()
+    assert_equal(len(desktop._nav_stack), 1)
+    assert_equal(desktop._nav_pos, 0)
+    assert_equal(desktop._nav_stack[0].file_path, path)
+    assert_equal(desktop._nav_stack[0].row, 0)
+    assert_equal(desktop._nav_stack[0].col, 0)
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
@@ -1274,24 +1274,24 @@ def test_nav_history_ignores_small_drift() raises:
     for _ in range(50):
         lines = lines + String("x\n")
     assert_true(write_file(path, lines))
-    var d = Desktop()
-    d.open_file(path, _SCREEN)
-    d._track_nav_position()
-    assert_equal(len(d._nav_stack), 1)
+    var desktop = Desktop()
+    desktop.open_file(path, _SCREEN)
+    desktop._track_nav_position()
+    assert_equal(len(desktop._nav_stack), 1)
     # Move 5 rows down — under the 10-row threshold; no new entry.
-    d.windows.windows[0].editor.move_to(5, 0, False, True)
-    d._track_nav_position()
-    assert_equal(len(d._nav_stack), 1)
+    desktop.windows.windows[0].editor.move_to(5, 0, False, True)
+    desktop._track_nav_position()
+    assert_equal(len(desktop._nav_stack), 1)
     # Move another 4 rows — total 9 from the recorded baseline; still no.
-    d.windows.windows[0].editor.move_to(9, 0, False, True)
-    d._track_nav_position()
-    assert_equal(len(d._nav_stack), 1)
+    desktop.windows.windows[0].editor.move_to(9, 0, False, True)
+    desktop._track_nav_position()
+    assert_equal(len(desktop._nav_stack), 1)
     # Cross the threshold — a new entry lands at the current position.
-    d.windows.windows[0].editor.move_to(20, 0, False, True)
-    d._track_nav_position()
-    assert_equal(len(d._nav_stack), 2)
-    assert_equal(d._nav_stack[1].row, 20)
-    assert_equal(d._nav_pos, 1)
+    desktop.windows.windows[0].editor.move_to(20, 0, False, True)
+    desktop._track_nav_position()
+    assert_equal(len(desktop._nav_stack), 2)
+    assert_equal(desktop._nav_stack[1].row, 20)
+    assert_equal(desktop._nav_pos, 1)
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
@@ -1303,15 +1303,15 @@ def test_nav_history_records_file_change() raises:
     var path_b = _temp_path(String("_nav_fb.txt"))
     assert_true(write_file(path_a, String("a1\na2\na3\n")))
     assert_true(write_file(path_b, String("b1\nb2\nb3\n")))
-    var d = Desktop()
-    d.open_file(path_a, _SCREEN)
-    d._track_nav_position()
-    d.open_file(path_b, _SCREEN)
-    d._track_nav_position()
-    assert_equal(len(d._nav_stack), 2)
-    assert_equal(d._nav_stack[0].file_path, path_a)
-    assert_equal(d._nav_stack[1].file_path, path_b)
-    assert_equal(d._nav_pos, 1)
+    var desktop = Desktop()
+    desktop.open_file(path_a, _SCREEN)
+    desktop._track_nav_position()
+    desktop.open_file(path_b, _SCREEN)
+    desktop._track_nav_position()
+    assert_equal(len(desktop._nav_stack), 2)
+    assert_equal(desktop._nav_stack[0].file_path, path_a)
+    assert_equal(desktop._nav_stack[1].file_path, path_b)
+    assert_equal(desktop._nav_pos, 1)
     _ = external_call["unlink", Int32]((path_a + String("\0")).unsafe_ptr())
     _ = external_call["unlink", Int32]((path_b + String("\0")).unsafe_ptr())
 
@@ -1323,25 +1323,25 @@ def test_nav_history_back_and_forward() raises:
     var path_b = _temp_path(String("_nav_bb.txt"))
     assert_true(write_file(path_a, String("a1\na2\na3\n")))
     assert_true(write_file(path_b, String("b1\nb2\nb3\n")))
-    var d = Desktop()
-    d.open_file(path_a, _SCREEN)
-    d._track_nav_position()
-    d.open_file(path_b, _SCREEN)
-    d._track_nav_position()
+    var desktop = Desktop()
+    desktop.open_file(path_a, _SCREEN)
+    desktop._track_nav_position()
+    desktop.open_file(path_b, _SCREEN)
+    desktop._track_nav_position()
     # Two entries: A@0, B@0 — back lands on A.
-    d.navigate_back(_SCREEN)
-    assert_equal(d._nav_pos, 0)
-    assert_equal(d.windows.windows[d.windows.focused].editor.file_path, path_a)
+    desktop.navigate_back(_SCREEN)
+    assert_equal(desktop._nav_pos, 0)
+    assert_equal(desktop.windows.windows[desktop.windows.focused].editor.file_path, path_a)
     # Hitting back again at the bottom is a no-op.
-    d.navigate_back(_SCREEN)
-    assert_equal(d._nav_pos, 0)
+    desktop.navigate_back(_SCREEN)
+    assert_equal(desktop._nav_pos, 0)
     # Forward returns to B.
-    d.navigate_forward(_SCREEN)
-    assert_equal(d._nav_pos, 1)
-    assert_equal(d.windows.windows[d.windows.focused].editor.file_path, path_b)
+    desktop.navigate_forward(_SCREEN)
+    assert_equal(desktop._nav_pos, 1)
+    assert_equal(desktop.windows.windows[desktop.windows.focused].editor.file_path, path_b)
     # Forward at the top is a no-op.
-    d.navigate_forward(_SCREEN)
-    assert_equal(d._nav_pos, 1)
+    desktop.navigate_forward(_SCREEN)
+    assert_equal(desktop._nav_pos, 1)
     _ = external_call["unlink", Int32]((path_a + String("\0")).unsafe_ptr())
     _ = external_call["unlink", Int32]((path_b + String("\0")).unsafe_ptr())
 
@@ -1354,26 +1354,26 @@ def test_nav_history_branching_truncates_forward() raises:
     for _ in range(80):
         lines = lines + String("x\n")
     assert_true(write_file(path, lines))
-    var d = Desktop()
-    d.open_file(path, _SCREEN)
-    d._track_nav_position()
-    d.windows.windows[0].editor.move_to(30, 0, False, True)
-    d._track_nav_position()
-    d.windows.windows[0].editor.move_to(60, 0, False, True)
-    d._track_nav_position()
+    var desktop = Desktop()
+    desktop.open_file(path, _SCREEN)
+    desktop._track_nav_position()
+    desktop.windows.windows[0].editor.move_to(30, 0, False, True)
+    desktop._track_nav_position()
+    desktop.windows.windows[0].editor.move_to(60, 0, False, True)
+    desktop._track_nav_position()
     # Stack: 0, 30, 60 — go back to 30.
-    assert_equal(len(d._nav_stack), 3)
-    d.navigate_back(_SCREEN)
-    assert_equal(d._nav_pos, 1)
+    assert_equal(len(desktop._nav_stack), 3)
+    desktop.navigate_back(_SCREEN)
+    assert_equal(desktop._nav_pos, 1)
     # New jump to 50: forward portion (entry at 60) gets dropped.
-    d.windows.windows[0].editor.move_to(50, 0, False, True)
-    d._track_nav_position()
-    assert_equal(len(d._nav_stack), 3)
-    assert_equal(d._nav_pos, 2)
-    assert_equal(d._nav_stack[2].row, 50)
+    desktop.windows.windows[0].editor.move_to(50, 0, False, True)
+    desktop._track_nav_position()
+    assert_equal(len(desktop._nav_stack), 3)
+    assert_equal(desktop._nav_pos, 2)
+    assert_equal(desktop._nav_stack[2].row, 50)
     # Forward is now a no-op since we're back at the top.
-    d.navigate_forward(_SCREEN)
-    assert_equal(d._nav_pos, 2)
+    desktop.navigate_forward(_SCREEN)
+    assert_equal(desktop._nav_pos, 2)
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
@@ -1384,17 +1384,17 @@ def test_nav_history_back_via_dispatch_action() raises:
     var path_b = _temp_path(String("_nav_db.txt"))
     assert_true(write_file(path_a, String("a\n")))
     assert_true(write_file(path_b, String("b\n")))
-    var d = Desktop()
-    d.open_file(path_a, _SCREEN)
-    d._track_nav_position()
-    d.open_file(path_b, _SCREEN)
-    d._track_nav_position()
-    var maybe = d.dispatch_action(EDITOR_NAV_BACK, _SCREEN)
+    var desktop = Desktop()
+    desktop.open_file(path_a, _SCREEN)
+    desktop._track_nav_position()
+    desktop.open_file(path_b, _SCREEN)
+    desktop._track_nav_position()
+    var maybe = desktop.dispatch_action(EDITOR_NAV_BACK, _SCREEN)
     assert_false(Bool(maybe))   # framework consumed the action
-    assert_equal(d.windows.windows[d.windows.focused].editor.file_path, path_a)
-    var maybe2 = d.dispatch_action(EDITOR_NAV_FORWARD, _SCREEN)
+    assert_equal(desktop.windows.windows[desktop.windows.focused].editor.file_path, path_a)
+    var maybe2 = desktop.dispatch_action(EDITOR_NAV_FORWARD, _SCREEN)
     assert_false(Bool(maybe2))
-    assert_equal(d.windows.windows[d.windows.focused].editor.file_path, path_b)
+    assert_equal(desktop.windows.windows[desktop.windows.focused].editor.file_path, path_b)
     _ = external_call["unlink", Int32]((path_a + String("\0")).unsafe_ptr())
     _ = external_call["unlink", Int32]((path_b + String("\0")).unsafe_ptr())
 
@@ -1404,42 +1404,42 @@ def test_cmd_a_selects_all_in_focused_editor() raises:
     recognized the chord, but the desktop's global hotkey gate swallowed
     ``(a, MOD_META)`` with a beep because only the ``Ctrl+A`` alias was
     registered — so select-all worked on Linux and did nothing on macOS."""
-    var d = Desktop()
-    d.new_file(_SCREEN)
-    var index = d.windows.focused
-    d.windows.windows[index].editor.paste_text(String("line one\nline two"))
-    d.windows.windows[index].editor.move_to(0, 0, False)
-    _ = d.handle_event(_key(UInt32(ord("a")), MOD_META), _SCREEN)
-    var focused_index = d.windows.focused
-    assert_true(d.windows.windows[focused_index].editor.has_selection())
-    assert_equal(d.windows.windows[focused_index].editor.selections[0].anchor_row, 0)
-    assert_equal(d.windows.windows[focused_index].editor.selections[0].anchor_col, 0)
-    assert_equal(d.windows.windows[focused_index].editor.selections[0].row, 1)
-    assert_equal(d.windows.windows[focused_index].editor.selections[0].col, 8)
+    var desktop = Desktop()
+    desktop.new_file(_SCREEN)
+    var index = desktop.windows.focused
+    desktop.windows.windows[index].editor.paste_text(String("line one\nline two"))
+    desktop.windows.windows[index].editor.move_to(0, 0, False)
+    _ = desktop.handle_event(_key(UInt32(ord("a")), MOD_META), _SCREEN)
+    var focused_index = desktop.windows.focused
+    assert_true(desktop.windows.windows[focused_index].editor.has_selection())
+    assert_equal(desktop.windows.windows[focused_index].editor.selections[0].anchor_row, 0)
+    assert_equal(desktop.windows.windows[focused_index].editor.selections[0].anchor_col, 0)
+    assert_equal(desktop.windows.windows[focused_index].editor.selections[0].row, 1)
+    assert_equal(desktop.windows.windows[focused_index].editor.selections[0].col, 8)
 
 
 def test_ctrl_a_still_selects_all_in_focused_editor() raises:
     """The Linux/Windows alias keeps working — it's the terminal
     frontend's only select-all chord."""
-    var d = Desktop()
-    d.new_file(_SCREEN)
-    var index = d.windows.focused
-    d.windows.windows[index].editor.paste_text(String("abc"))
-    d.windows.windows[index].editor.move_to(0, 0, False)
-    _ = d.handle_event(_key(UInt32(ord("a")), MOD_CTRL), _SCREEN)
-    assert_true(d.windows.windows[d.windows.focused].editor.has_selection())
+    var desktop = Desktop()
+    desktop.new_file(_SCREEN)
+    var index = desktop.windows.focused
+    desktop.windows.windows[index].editor.paste_text(String("abc"))
+    desktop.windows.windows[index].editor.move_to(0, 0, False)
+    _ = desktop.handle_event(_key(UInt32(ord("a")), MOD_CTRL), _SCREEN)
+    assert_true(desktop.windows.windows[desktop.windows.focused].editor.has_selection())
 
 
 def test_select_all_action_selects_focused_editor() raises:
     """The Edit-menu / host-⌘A path: AppKit matches the key equivalent and
     calls ``dispatch_action`` directly, bypassing ``handle_event``."""
-    var d = Desktop()
-    d.new_file(_SCREEN)
-    d.windows.windows[d.windows.focused].editor.paste_text(String("abc"))
-    d.windows.windows[d.windows.focused].editor.move_to(0, 0, False)
-    var left = d.dispatch_action(EDITOR_SELECT_ALL, _SCREEN)
+    var desktop = Desktop()
+    desktop.new_file(_SCREEN)
+    desktop.windows.windows[desktop.windows.focused].editor.paste_text(String("abc"))
+    desktop.windows.windows[desktop.windows.focused].editor.move_to(0, 0, False)
+    var left = desktop.dispatch_action(EDITOR_SELECT_ALL, _SCREEN)
     assert_false(Bool(left))   # framework consumed the action
-    assert_true(d.windows.windows[d.windows.focused].editor.has_selection())
+    assert_true(desktop.windows.windows[desktop.windows.focused].editor.has_selection())
 
 
 def test_select_all_action_routes_into_focused_modal_field() raises:
@@ -1447,63 +1447,63 @@ def test_select_all_action_routes_into_focused_modal_field() raises:
     in the buffer behind the dialog. Same replay path as ⌘C / ⌘V — the
     action is keystroke-equivalent, so ``_action_replay_event`` re-injects
     the chord into the modal."""
-    var d = Desktop()
-    d.new_file(_SCREEN)
-    d.windows.windows[d.windows.focused].editor.paste_text(String("abc"))
-    d.windows.windows[d.windows.focused].editor.move_to(0, 0, False)
-    _ = d.dispatch_action(EDITOR_FIND, _SCREEN)
-    assert_true(d.prompt.active)
-    d.prompt.input.set_text(String("needle"))
-    _ = d.prompt.input.handle_key(_key(KEY_HOME))
-    assert_false(d.prompt.input.has_selection())
-    _ = d.dispatch_action(EDITOR_SELECT_ALL, _SCREEN)
-    assert_true(d.prompt.input.has_selection())
-    assert_equal(d.prompt.input.anchor, 0)
-    assert_equal(d.prompt.input.cursor, 6)
+    var desktop = Desktop()
+    desktop.new_file(_SCREEN)
+    desktop.windows.windows[desktop.windows.focused].editor.paste_text(String("abc"))
+    desktop.windows.windows[desktop.windows.focused].editor.move_to(0, 0, False)
+    _ = desktop.dispatch_action(EDITOR_FIND, _SCREEN)
+    assert_true(desktop.prompt.active)
+    desktop.prompt.input.set_text(String("needle"))
+    _ = desktop.prompt.input.handle_key(_key(KEY_HOME))
+    assert_false(desktop.prompt.input.has_selection())
+    _ = desktop.dispatch_action(EDITOR_SELECT_ALL, _SCREEN)
+    assert_true(desktop.prompt.input.has_selection())
+    assert_equal(desktop.prompt.input.anchor, 0)
+    assert_equal(desktop.prompt.input.cursor, 6)
     # The editor behind the dialog is untouched.
-    assert_false(d.windows.windows[d.windows.focused].editor.has_selection())
+    assert_false(desktop.windows.windows[desktop.windows.focused].editor.has_selection())
 
 
 def test_select_all_keystroke_reaches_modal_field() raises:
     """The terminal frontend's route: the modal stack in ``handle_event``
     consumes the chord in the focused field ahead of the hotkey lookup."""
-    var d = Desktop()
-    d.new_file(_SCREEN)
-    _ = d.dispatch_action(EDITOR_FIND, _SCREEN)
-    d.prompt.input.set_text(String("needle"))
-    _ = d.prompt.input.handle_key(_key(KEY_HOME))
-    _ = d.handle_event(_key(UInt32(ord("a")), MOD_META), _SCREEN)
-    assert_true(d.prompt.input.has_selection())
-    assert_equal(d.prompt.input.cursor, 6)
+    var desktop = Desktop()
+    desktop.new_file(_SCREEN)
+    _ = desktop.dispatch_action(EDITOR_FIND, _SCREEN)
+    desktop.prompt.input.set_text(String("needle"))
+    _ = desktop.prompt.input.handle_key(_key(KEY_HOME))
+    _ = desktop.handle_event(_key(UInt32(ord("a")), MOD_META), _SCREEN)
+    assert_true(desktop.prompt.input.has_selection())
+    assert_equal(desktop.prompt.input.cursor, 6)
 
 
 def test_select_all_is_documented_with_both_aliases() raises:
     """The shortcuts page folds ⌘A and Ctrl+A into one "Select all" row —
     the ``doc_only`` Ctrl alias shares the ⌘ binding's ``help`` string."""
-    var d = Desktop()
-    var text = d._hotkeys_help_text()
+    var desktop = Desktop()
+    var text = desktop._hotkeys_help_text()
     assert_true(String("Cmd+A / Ctrl+A") in text)
 
 
 def test_select_all_declines_to_reach_past_a_focused_pane() raises:
     """A focused tool pane owns the keyboard: ⌘A arriving from the host
     menu must not select the buffer in the window behind it."""
-    var d = Desktop()
-    d.new_file(_SCREEN)
-    d.windows.windows[d.windows.focused].editor.paste_text(String("abc"))
-    d.windows.windows[d.windows.focused].editor.move_to(0, 0, False)
-    d.debug_pane.visible = True
-    d.debug_pane.focused = True
-    assert_false(d.select_all_in_focus())   # console line isn't up
-    assert_false(d.windows.windows[d.windows.focused].editor.has_selection())
+    var desktop = Desktop()
+    desktop.new_file(_SCREEN)
+    desktop.windows.windows[desktop.windows.focused].editor.paste_text(String("abc"))
+    desktop.windows.windows[desktop.windows.focused].editor.move_to(0, 0, False)
+    desktop.debug_pane.visible = True
+    desktop.debug_pane.focused = True
+    assert_false(desktop.select_all_in_focus())   # console line isn't up
+    assert_false(desktop.windows.windows[desktop.windows.focused].editor.has_selection())
     # With the debugger console up, the pane's input field takes it.
-    d.debug_pane.repl_enabled = True
-    d.debug_pane.repl_input.set_text(String("expr"))
-    _ = d.debug_pane.repl_input.handle_key(_key(KEY_HOME))
-    assert_true(d.select_all_in_focus())
-    assert_true(d.debug_pane.repl_input.has_selection())
-    assert_equal(d.debug_pane.repl_input.cursor, 4)
-    assert_false(d.windows.windows[d.windows.focused].editor.has_selection())
+    desktop.debug_pane.repl_enabled = True
+    desktop.debug_pane.repl_input.set_text(String("expr"))
+    _ = desktop.debug_pane.repl_input.handle_key(_key(KEY_HOME))
+    assert_true(desktop.select_all_in_focus())
+    assert_true(desktop.debug_pane.repl_input.has_selection())
+    assert_equal(desktop.debug_pane.repl_input.cursor, 4)
+    assert_false(desktop.windows.windows[desktop.windows.focused].editor.has_selection())
 
 
 def test_nav_history_cmd_bracket_keys_fire_dispatch() raises:
@@ -1515,20 +1515,20 @@ def test_nav_history_cmd_bracket_keys_fire_dispatch() raises:
     var path_b = _temp_path(String("_nav_kb.txt"))
     assert_true(write_file(path_a, String("a\n")))
     assert_true(write_file(path_b, String("b\n")))
-    var d = Desktop()
-    d.open_file(path_a, _SCREEN)
+    var desktop = Desktop()
+    desktop.open_file(path_a, _SCREEN)
     # ``handle_event`` runs the per-frame nav tracking via ``paint``
     # in the real loop; in this test we drive the recording manually
     # so the stack reflects the explicit opens.
-    d._track_nav_position()
-    d.open_file(path_b, _SCREEN)
-    d._track_nav_position()
+    desktop._track_nav_position()
+    desktop.open_file(path_b, _SCREEN)
+    desktop._track_nav_position()
     var back_ev = Event.key_event(UInt32(ord("[")), MOD_META)
-    _ = d.handle_event(back_ev, _SCREEN)
-    assert_equal(d.windows.windows[d.windows.focused].editor.file_path, path_a)
+    _ = desktop.handle_event(back_ev, _SCREEN)
+    assert_equal(desktop.windows.windows[desktop.windows.focused].editor.file_path, path_a)
     var fwd_ev = Event.key_event(UInt32(ord("]")), MOD_META)
-    _ = d.handle_event(fwd_ev, _SCREEN)
-    assert_equal(d.windows.windows[d.windows.focused].editor.file_path, path_b)
+    _ = desktop.handle_event(fwd_ev, _SCREEN)
+    assert_equal(desktop.windows.windows[desktop.windows.focused].editor.file_path, path_b)
     _ = external_call["unlink", Int32]((path_a + String("\0")).unsafe_ptr())
     _ = external_call["unlink", Int32]((path_b + String("\0")).unsafe_ptr())
 
@@ -1592,12 +1592,12 @@ def test_window_manager_rotate_focus_noop_when_fewer_than_two_windows() raises:
 def test_window_menu_items_show_ctrl_n_shortcut() raises:
     """The Window menu items (rebuilt every paint) carry the matching
     Ctrl+N shortcut for the first nine windows."""
-    var d = Desktop()
-    d.windows.add(Window(String("a"), Rect(0, 1, 20, 5), List[String]()))
-    d.windows.add(Window(String("b"), Rect(0, 1, 20, 5), List[String]()))
-    d._rebuild_window_menu()
-    d._refresh_shortcuts()
-    var menu = d.menu_bar.menus[d._window_menu_index].copy()
+    var desktop = Desktop()
+    desktop.windows.add(Window(String("a"), Rect(0, 1, 20, 5), List[String]()))
+    desktop.windows.add(Window(String("b"), Rect(0, 1, 20, 5), List[String]()))
+    desktop._rebuild_window_menu()
+    desktop._refresh_shortcuts()
+    var menu = desktop.menu_bar.menus[desktop._window_menu_index].copy()
     assert_equal(menu.items[0].label, String("a"))
     assert_equal(menu.items[0].shortcut, String("Ctrl+1"))
     assert_equal(menu.items[1].label, String("b"))
@@ -1630,48 +1630,48 @@ def test_desktop_set_font_maps_default_label_to_empty() raises:
     """``set_font`` stores the built-in default as the empty string (the
     config file stays label-free) and bumps ``font_version`` on every
     change so the Swift host refetches."""
-    var d = Desktop()
-    assert_equal(d.font_label(), String("IBM VGA (built-in)"))
-    var v0 = d.font_version
-    d.set_font(String("Menlo"))
-    assert_equal(d.config.font, String("Menlo"))
-    assert_equal(d.font_label(), String("Menlo"))
-    assert_equal(d.font_version, v0 + 1)
-    d.set_font(String("IBM VGA (built-in)"))
-    assert_equal(d.config.font, String(""))
-    assert_equal(d.font_version, v0 + 2)
+    var desktop = Desktop()
+    assert_equal(desktop.font_label(), String("IBM VGA (built-in)"))
+    var v0 = desktop.font_version
+    desktop.set_font(String("Menlo"))
+    assert_equal(desktop.config.font, String("Menlo"))
+    assert_equal(desktop.font_label(), String("Menlo"))
+    assert_equal(desktop.font_version, v0 + 1)
+    desktop.set_font(String("IBM VGA (built-in)"))
+    assert_equal(desktop.config.font, String(""))
+    assert_equal(desktop.font_version, v0 + 2)
 
 
 def test_desktop_set_font_maps_chicago_label() raises:
     """The Chicago built-in row stores ``Chicago``, which the Swift host
     draws with Silom, and reads back as its label."""
-    var d = Desktop()
-    d.set_font(String("Chicago (built-in)"))
-    assert_equal(d.config.font, String("Chicago"))
-    assert_equal(d.font_label(), String("Chicago (built-in)"))
+    var desktop = Desktop()
+    desktop.set_font(String("Chicago (built-in)"))
+    assert_equal(desktop.config.font, String("Chicago"))
+    assert_equal(desktop.font_label(), String("Chicago (built-in)"))
 
 
 def test_desktop_set_font_size_clamps_and_bumps_version() raises:
     """``set_font_size`` clamps explicit sizes into the sane range, keeps
     0 as "the font's default", and bumps ``font_version`` only on real
     changes so the Swift host refetches exactly when needed."""
-    var d = Desktop()
-    assert_equal(d.config.font_size, 0)
-    var v0 = d.font_version
-    d.set_font_size(20)
-    assert_equal(d.config.font_size, 20)
-    assert_equal(d.font_version, v0 + 1)
+    var desktop = Desktop()
+    assert_equal(desktop.config.font_size, 0)
+    var v0 = desktop.font_version
+    desktop.set_font_size(20)
+    assert_equal(desktop.config.font_size, 20)
+    assert_equal(desktop.font_version, v0 + 1)
     # No-op on the same value.
-    d.set_font_size(20)
-    assert_equal(d.font_version, v0 + 1)
+    desktop.set_font_size(20)
+    assert_equal(desktop.font_version, v0 + 1)
     # Clamped at both ends.
-    d.set_font_size(1)
-    assert_equal(d.config.font_size, MIN_FONT_SIZE)
-    d.set_font_size(1000)
-    assert_equal(d.config.font_size, MAX_FONT_SIZE)
+    desktop.set_font_size(1)
+    assert_equal(desktop.config.font_size, MIN_FONT_SIZE)
+    desktop.set_font_size(1000)
+    assert_equal(desktop.config.font_size, MAX_FONT_SIZE)
     # 0 restores "default" untouched by the clamp.
-    d.set_font_size(0)
-    assert_equal(d.config.font_size, 0)
+    desktop.set_font_size(0)
+    assert_equal(desktop.config.font_size, 0)
 
 
 def test_desktop_routes_alt_tap_to_focused_editor() raises:
@@ -1682,17 +1682,17 @@ def test_desktop_routes_alt_tap_to_focused_editor() raises:
     from turbokod.events import MOD_KEY_ALT
     var path = _temp_path(String("_dalttap.txt"))
     assert_true(write_file(path, String("alpha\nbeta\ngamma\n")))
-    var d = Desktop()
-    d.windows.add(Window.from_file(String("dalttap.txt"), Rect(0, 1, 40, 12), path))
+    var desktop = Desktop()
+    desktop.windows.add(Window.from_file(String("dalttap.txt"), Rect(0, 1, 40, 12), path))
     # Multi-line selection in the focused editor.
-    d.windows.windows[0].editor.move_to(0, 1, False)
-    d.windows.windows[0].editor.move_to(2, 1, True)
-    assert_true(d.windows.windows[0].editor.has_selection())
+    desktop.windows.windows[0].editor.move_to(0, 1, False)
+    desktop.windows.windows[0].editor.move_to(2, 1, True)
+    assert_true(desktop.windows.windows[0].editor.has_selection())
     # Alt-tap (press + release) routed through the Desktop event entry.
-    _ = d.handle_event(Event.mod_key_event(MOD_KEY_ALT, True), _SCREEN)
-    _ = d.handle_event(Event.mod_key_event(MOD_KEY_ALT, False), _SCREEN)
-    assert_equal(d.windows.windows[0].editor.caret_count(), 3)
-    assert_false(d.windows.windows[0].editor.has_selection())
+    _ = desktop.handle_event(Event.mod_key_event(MOD_KEY_ALT, True), _SCREEN)
+    _ = desktop.handle_event(Event.mod_key_event(MOD_KEY_ALT, False), _SCREEN)
+    assert_equal(desktop.windows.windows[0].editor.caret_count(), 3)
+    assert_false(desktop.windows.windows[0].editor.has_selection())
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
@@ -2052,70 +2052,70 @@ def test_desktop_esc_dismisses_completion_popup() raises:
     completion popup before any other ESC-bound action (menu close /
     multi-caret clear / esc-prefix arm). Without this the popup would
     persist until the user typed past the anchor."""
-    var d = Desktop()
-    d.windows.add(Window.editor_window(
+    var desktop = Desktop()
+    desktop.windows.add(Window.editor_window(
         String("buf"), Rect(0, 1, 40, 12), String("foo bar\n"),
     ))
-    d.windows.windows[0].editor.move_to(0, 3, False)
-    d.windows.windows[0].editor.set_completions(
+    desktop.windows.windows[0].editor.move_to(0, 3, False)
+    desktop.windows.windows[0].editor.set_completions(
         _popup_items_one(), 0, 0,
     )
-    assert_true(d.windows.windows[0].editor.completion_popup_visible)
-    _ = d.handle_event(Event.key_event(KEY_ESC), _SCREEN)
-    assert_false(d.windows.windows[0].editor.completion_popup_visible)
+    assert_true(desktop.windows.windows[0].editor.completion_popup_visible)
+    _ = desktop.handle_event(Event.key_event(KEY_ESC), _SCREEN)
+    assert_false(desktop.windows.windows[0].editor.completion_popup_visible)
     # ESC must not have also armed the menu-mnemonic prefix when it was
     # consumed by the popup-close path.
-    assert_false(d._esc_armed)
+    assert_false(desktop._esc_armed)
 
 
 def test_desktop_left_click_outside_popup_dismisses_it() raises:
     """A left-click anywhere outside the popup's screen rect dismisses
     it. The click still proceeds to its normal target — the popup is
     just a transient overlay."""
-    var d = Desktop()
-    d.windows.add(Window.editor_window(
+    var desktop = Desktop()
+    desktop.windows.add(Window.editor_window(
         String("buf"), Rect(0, 1, 40, 12), String("foo bar\n"),
     ))
-    d.windows.windows[0].editor.move_to(0, 3, False)
-    d.windows.windows[0].editor.set_completions(
+    desktop.windows.windows[0].editor.move_to(0, 3, False)
+    desktop.windows.windows[0].editor.set_completions(
         _popup_items_one(), 0, 0,
     )
-    assert_true(d.windows.windows[0].editor.completion_popup_visible)
+    assert_true(desktop.windows.windows[0].editor.completion_popup_visible)
     # Click somewhere clearly outside the popup (far-right column of
     # the editor's text area; popup is anchored at column 0).
-    _ = d.handle_event(
+    _ = desktop.handle_event(
         Event.mouse_event(
             Point(35, 10), MOUSE_BUTTON_LEFT, True, False,
         ),
         _SCREEN,
     )
-    assert_false(d.windows.windows[0].editor.completion_popup_visible)
+    assert_false(desktop.windows.windows[0].editor.completion_popup_visible)
 
 
 def test_desktop_left_click_inside_popup_keeps_it_open() raises:
     """A left-click that lands *inside* the popup rect must not dismiss
     it — that lane is reserved for future item-click acceptance."""
-    var d = Desktop()
-    d.windows.add(Window.editor_window(
+    var desktop = Desktop()
+    desktop.windows.add(Window.editor_window(
         String("buf"), Rect(0, 1, 40, 12), String("foo bar\n"),
     ))
-    d.windows.windows[0].editor.move_to(0, 3, False)
-    d.windows.windows[0].editor.set_completions(
+    desktop.windows.windows[0].editor.move_to(0, 3, False)
+    desktop.windows.windows[0].editor.set_completions(
         _popup_items_one(), 0, 0,
     )
-    var interior = d.windows.windows[0].interior()
-    var maybe_rect = d.windows.windows[0] \
+    var interior = desktop.windows.windows[0].interior()
+    var maybe_rect = desktop.windows.windows[0] \
         .editor.completion_popup_screen_rect(interior)
     assert_true(Bool(maybe_rect))
     var pr = maybe_rect.value()
     # Click the popup's top-left interior cell.
-    _ = d.handle_event(
+    _ = desktop.handle_event(
         Event.mouse_event(
             Point(pr.a.x, pr.a.y), MOUSE_BUTTON_LEFT, True, False,
         ),
         _SCREEN,
     )
-    assert_true(d.windows.windows[0].editor.completion_popup_visible)
+    assert_true(desktop.windows.windows[0].editor.completion_popup_visible)
 
 
 def test_project_targets_load_parses_fields() raises:
@@ -2631,15 +2631,15 @@ def test_desktop_restores_session_from_disk() raises:
     s.z_order.append(0)
     s.focused = 0
     assert_true(save_session(root, s))
-    var d = Desktop()
-    d.open_project(root)
-    assert_true(d.project)
-    assert_true(d._pending_restore)
+    var desktop = Desktop()
+    desktop.open_project(root)
+    assert_true(desktop.project)
+    assert_true(desktop._pending_restore)
     var screen = Rect(0, 0, 80, 30)
-    d._pending_restore = False
-    d._restore_session(screen)
-    assert_equal(len(d.windows.windows), 1)
-    var w0 = d.windows.windows[0].copy()
+    desktop._pending_restore = False
+    desktop._restore_session(screen)
+    assert_equal(len(desktop.windows.windows), 1)
+    var w0 = desktop.windows.windows[0].copy()
     assert_true(w0.is_editor)
     assert_equal(w0.rect.a.x, 4)
     assert_equal(w0.rect.a.y, 2)
@@ -2647,7 +2647,7 @@ def test_desktop_restores_session_from_disk() raises:
     assert_equal(w0.rect.b.y, 18)
     assert_equal(w0.editor.selections[0].row, 2)
     assert_equal(w0.editor.selections[0].col, 3)
-    assert_equal(d.windows.focused, 0)
+    assert_equal(desktop.windows.focused, 0)
     _ = external_call["system", Int32](cleanup.unsafe_ptr())
 
 
@@ -2674,14 +2674,14 @@ def test_desktop_restores_drafts_from_disk() raises:
     d0.win.cursor_col = 5
     drafts.append(d0^)
     assert_true(save_drafts(root, drafts))
-    var d = Desktop()
-    d.open_project(root)
-    assert_true(d.project)
+    var desktop = Desktop()
+    desktop.open_project(root)
+    assert_true(desktop.project)
     var screen = Rect(0, 0, 80, 30)
-    d._pending_restore = False
-    d._restore_drafts(screen)
-    assert_equal(len(d.windows.windows), 1)
-    var w0 = d.windows.windows[0].copy()
+    desktop._pending_restore = False
+    desktop._restore_drafts(screen)
+    assert_equal(len(desktop.windows.windows), 1)
+    var w0 = desktop.windows.windows[0].copy()
     assert_true(w0.is_editor)
     assert_equal(w0.title, String("Untitled 2"))
     assert_equal(len(w0.editor.file_path.as_bytes()), 0)
@@ -2692,9 +2692,9 @@ def test_desktop_restores_drafts_from_disk() raises:
     assert_equal(w0.editor.selections[0].col, 5)
     # The lone restored draft takes focus (a file-less project would
     # otherwise land on a -1 focus).
-    assert_equal(d.windows.focused, 0)
+    assert_equal(desktop.windows.focused, 0)
     # A subsequent new_file must not collide with the restored seq.
-    assert_true(d._untitled_count >= 2)
+    assert_true(desktop._untitled_count >= 2)
     _ = external_call["system", Int32](cleanup.unsafe_ptr())
 
 
@@ -2724,24 +2724,24 @@ def test_desktop_resize_reapplies_clipped_session_rect() raises:
     s.z_order.append(0)
     s.focused = 0
     assert_true(save_session(root, s))
-    var d = Desktop()
-    d.open_project(root)
+    var desktop = Desktop()
+    desktop.open_project(root)
     # Pin the tab bar off: this test is about session-rect refitting, and
     # the tab bar's row would shift every expected coordinate below.
-    d.config.tab_bar = False
-    d._pending_restore = False
+    desktop.config.tab_bar = False
+    desktop._pending_restore = False
     # First restore at the cramped 80x24 workspace clips ay from 8 to 7.
-    d._restore_session(Rect(0, 0, 80, 24))
-    assert_equal(len(d.windows.windows), 1)
-    var initial = d.windows.windows[0].rect
+    desktop._restore_session(Rect(0, 0, 80, 24))
+    assert_equal(len(desktop.windows.windows), 1)
+    var initial = desktop.windows.windows[0].rect
     assert_equal(initial.a.y, 7)
     assert_equal(initial.b.y, 23)
     # The host now pushes the real dimensions — feed an EVENT_RESIZE
     # to the desktop and confirm the saved rect is re-applied at the
     # larger workspace.
     var resize_ev = Event.resize_event(100, 30)
-    _ = d.handle_event(resize_ev, Rect(0, 0, 100, 30))
-    var refit = d.windows.windows[0].rect
+    _ = desktop.handle_event(resize_ev, Rect(0, 0, 100, 30))
+    var refit = desktop.windows.windows[0].rect
     assert_equal(refit.a.x, 20)
     assert_equal(refit.a.y, 8)
     assert_equal(refit.b.x, 75)
@@ -2761,17 +2761,17 @@ def test_desktop_arms_session_restore_when_non_editor_windows_present() raises:
     _ = external_call["mkdir", Int32](
         (root + String("\0")).unsafe_ptr(), Int32(0o755),
     )
-    var d = Desktop()
+    var desktop = Desktop()
     # Host adds a non-editor placeholder window (mimicking demo content)
     # before any project is set.
     var placeholder_lines = List[String]()
     placeholder_lines.append(String("placeholder"))
-    d.windows.add(Window(
+    desktop.windows.add(Window(
         String("Demo"), Rect(4, 3, 50, 16), placeholder_lines^,
     ))
-    assert_equal(len(d.windows.windows), 1)
-    d.open_project(root)
-    assert_true(d._pending_restore)
+    assert_equal(len(desktop.windows.windows), 1)
+    desktop.open_project(root)
+    assert_true(desktop._pending_restore)
     _ = external_call["system", Int32](cleanup.unsafe_ptr())
 
 
@@ -2807,12 +2807,12 @@ def test_desktop_restores_non_maximized_rect_not_restore_rect() raises:
     s.z_order.append(0)
     s.focused = 0
     assert_true(save_session(root, s))
-    var d = Desktop()
-    d.open_project(root)
-    d._pending_restore = False
-    d._restore_session(Rect(0, 0, 100, 30))
-    assert_equal(len(d.windows.windows), 1)
-    var w0 = d.windows.windows[0].copy()
+    var desktop = Desktop()
+    desktop.open_project(root)
+    desktop._pending_restore = False
+    desktop._restore_session(Rect(0, 0, 100, 30))
+    assert_equal(len(desktop.windows.windows), 1)
+    var w0 = desktop.windows.windows[0].copy()
     assert_equal(w0.rect.a.x, 20)
     assert_equal(w0.rect.a.y, 8)
     assert_equal(w0.rect.b.x, 80)
@@ -2837,23 +2837,23 @@ def test_desktop_snapshot_captures_per_window_rects() raises:
     )
     assert_true(write_file(root + String("/a.txt"), String("aaa\n")))
     assert_true(write_file(root + String("/b.txt"), String("bbb\n")))
-    var d = Desktop()
-    d.open_project(root)
-    d._pending_restore = False     # skip any auto-restore in this test
+    var desktop = Desktop()
+    desktop.open_project(root)
+    desktop._pending_restore = False     # skip any auto-restore in this test
     var screen = Rect(0, 0, 80, 30)
-    d.open_file(root + String("/a.txt"), screen)
-    d.open_file(root + String("/b.txt"), screen)
-    assert_equal(len(d.windows.windows), 2)
+    desktop.open_file(root + String("/a.txt"), screen)
+    desktop.open_file(root + String("/b.txt"), screen)
+    assert_equal(len(desktop.windows.windows), 2)
     # Force the two windows to distinct rects via direct mutation —
     # avoids depending on the cascade default sliding them apart by
     # exactly some specific amount.
-    d.windows.windows[0].rect = Rect(2, 1, 30, 12)
-    d.windows.windows[0]._restore_rect = Rect(2, 1, 30, 12)
-    d.windows.windows[0].is_maximized = False
-    d.windows.windows[1].rect = Rect(40, 5, 75, 25)
-    d.windows.windows[1]._restore_rect = Rect(40, 5, 75, 25)
-    d.windows.windows[1].is_maximized = False
-    var session = d._snapshot_session()
+    desktop.windows.windows[0].rect = Rect(2, 1, 30, 12)
+    desktop.windows.windows[0]._restore_rect = Rect(2, 1, 30, 12)
+    desktop.windows.windows[0].is_maximized = False
+    desktop.windows.windows[1].rect = Rect(40, 5, 75, 25)
+    desktop.windows.windows[1]._restore_rect = Rect(40, 5, 75, 25)
+    desktop.windows.windows[1].is_maximized = False
+    var session = desktop._snapshot_session()
     assert_equal(len(session.windows), 2)
     # The snapshot should map each window through to its own rect, not
     # a shared one. We don't depend on order — find by path suffix
@@ -2914,39 +2914,39 @@ def test_desktop_restores_multiple_windows_at_distinct_positions() raises:
     s.z_order.append(1)
     s.focused = 1
     assert_true(save_session(root, s))
-    var d = Desktop()
-    d.open_project(root)
+    var desktop = Desktop()
+    desktop.open_project(root)
     var screen = Rect(0, 0, 80, 30)
-    d._pending_restore = False
-    d._restore_session(screen)
-    assert_equal(len(d.windows.windows), 2)
+    desktop._pending_restore = False
+    desktop._restore_session(screen)
+    assert_equal(len(desktop.windows.windows), 2)
     # ``open_project`` canonicalizes via ``realpath``, so on macOS the
     # stored project root is ``/private/tmp/...``, not ``/tmp/...``.
     # Compare against the canonical project root rather than the
     # original test path.
-    var canonical = d.project.value()
+    var canonical = desktop.project.value()
     var foo_index = -1
     var bar_index = -1
-    for window_index in range(len(d.windows.windows)):
-        var fp = d.windows.windows[window_index].editor.file_path
+    for window_index in range(len(desktop.windows.windows)):
+        var fp = desktop.windows.windows[window_index].editor.file_path
         if fp == canonical + String("/foo.txt"):
             foo_index = window_index
         if fp == canonical + String("/bar.txt"):
             bar_index = window_index
     assert_true(foo_index >= 0)
     assert_true(bar_index >= 0)
-    assert_equal(d.windows.windows[foo_index].rect.a.x, 2)
-    assert_equal(d.windows.windows[foo_index].rect.a.y, 1)
-    assert_equal(d.windows.windows[foo_index].rect.b.x, 30)
-    assert_equal(d.windows.windows[foo_index].rect.b.y, 12)
-    assert_equal(d.windows.windows[bar_index].rect.a.x, 40)
-    assert_equal(d.windows.windows[bar_index].rect.a.y, 5)
-    assert_equal(d.windows.windows[bar_index].rect.b.x, 75)
-    assert_equal(d.windows.windows[bar_index].rect.b.y, 25)
-    assert_equal(d.windows.windows[bar_index].editor.selections[0].row, 1)
+    assert_equal(desktop.windows.windows[foo_index].rect.a.x, 2)
+    assert_equal(desktop.windows.windows[foo_index].rect.a.y, 1)
+    assert_equal(desktop.windows.windows[foo_index].rect.b.x, 30)
+    assert_equal(desktop.windows.windows[foo_index].rect.b.y, 12)
+    assert_equal(desktop.windows.windows[bar_index].rect.a.x, 40)
+    assert_equal(desktop.windows.windows[bar_index].rect.a.y, 5)
+    assert_equal(desktop.windows.windows[bar_index].rect.b.x, 75)
+    assert_equal(desktop.windows.windows[bar_index].rect.b.y, 25)
+    assert_equal(desktop.windows.windows[bar_index].editor.selections[0].row, 1)
     # column 2 is past the end of "y": kept to the line
-    assert_equal(d.windows.windows[bar_index].editor.selections[0].col, 1)
-    assert_equal(d.windows.focused, bar_index)
+    assert_equal(desktop.windows.windows[bar_index].editor.selections[0].col, 1)
+    assert_equal(desktop.windows.focused, bar_index)
     _ = external_call["system", Int32](cleanup.unsafe_ptr())
 
 
@@ -2974,13 +2974,13 @@ def test_desktop_restores_maximized_window_keeps_per_window_restore_rect() raise
     s.windows.append(sw^)
     s.focused = 0
     assert_true(save_session(root, s))
-    var d = Desktop()
-    d.open_project(root)
+    var desktop = Desktop()
+    desktop.open_project(root)
     var screen = Rect(0, 0, 100, 30)
-    d._pending_restore = False
-    d._restore_session(screen)
-    assert_equal(len(d.windows.windows), 1)
-    var w = d.windows.windows[0].copy()
+    desktop._pending_restore = False
+    desktop._restore_session(screen)
+    assert_equal(len(desktop.windows.windows), 1)
+    var w = desktop.windows.windows[0].copy()
     assert_true(w.is_maximized)
     # _restore_rect must reflect the saved un-maximized layout.
     assert_equal(w._restore_rect.a.x, 8)
@@ -3072,42 +3072,42 @@ def test_undo_history_shares_one_budget_across_editors() raises:
     for _ in range(100):
         lines.append(chunk)
         other.append(other_chunk)
-    var d = Desktop()
+    var desktop = Desktop()
     for w in range(3):
-        d.windows.add(Window.editor_window(
+        desktop.windows.add(Window.editor_window(
             String("w"), Rect(0, 1, 40, 12), String(""),
         ))
-        d.windows.windows[w]._last_focus_ms = 100 + w
-        d.windows.windows[w].editor.buffer.lines = lines.copy()
+        desktop.windows.windows[w]._last_focus_ms = 100 + w
+        desktop.windows.windows[w].editor.buffer.lines = lines.copy()
         # Twenty steps that each rewrite the whole 100 KB buffer.
         for round_number in range(20):
-            d.windows.windows[w].editor._push_undo()
-            d.windows.windows[w].editor.buffer.lines = \
+            desktop.windows.windows[w].editor._push_undo()
+            desktop.windows.windows[w].editor.buffer.lines = \
                 other.copy() if round_number % 2 == 0 else lines.copy()
-    d.windows.focus_by_index(2)
-    var per_editor = d.windows.windows[0].editor.undo_bytes()
+    desktop.windows.focus_by_index(2)
+    var per_editor = desktop.windows.windows[0].editor.undo_bytes()
     assert_true(per_editor > 2000000)
     # Within budget: nothing is touched.
-    d.undo_budget_bytes = 3 * per_editor
-    d.trim_undo_history()
+    desktop.undo_budget_bytes = 3 * per_editor
+    desktop.trim_undo_history()
     for w in range(3):
-        assert_equal(len(d.windows.windows[w].editor._undo_stack), 20)
+        assert_equal(len(desktop.windows.windows[w].editor._undo_stack), 20)
     # Half of it: the two unfocused editors are cut to their floor of 8
     # steps, and the focused one gives up only what is still over.
-    d.undo_budget_bytes = 3 * per_editor // 2
-    d.trim_undo_history()
-    assert_equal(len(d.windows.windows[0].editor._undo_stack), 8)
-    assert_equal(len(d.windows.windows[1].editor._undo_stack), 8)
-    var kept = len(d.windows.windows[2].editor._undo_stack)
+    desktop.undo_budget_bytes = 3 * per_editor // 2
+    desktop.trim_undo_history()
+    assert_equal(len(desktop.windows.windows[0].editor._undo_stack), 8)
+    assert_equal(len(desktop.windows.windows[1].editor._undo_stack), 8)
+    var kept = len(desktop.windows.windows[2].editor._undo_stack)
     assert_true(kept > 8 and kept < 20)
     var total = 0
     for w in range(3):
-        total += d.windows.windows[w].editor.undo_bytes()
-    assert_true(total <= d.undo_budget_bytes)
+        total += desktop.windows.windows[w].editor.undo_bytes()
+    assert_true(total <= desktop.undo_budget_bytes)
     # The steps it kept are the newest: undo goes back one rewrite.
-    assert_equal(d.windows.windows[0].editor.buffer.lines[0], lines[0])
-    assert_true(d.windows.windows[0].editor.undo())
-    assert_equal(d.windows.windows[0].editor.buffer.lines[0], other[0])
+    assert_equal(desktop.windows.windows[0].editor.buffer.lines[0], lines[0])
+    assert_true(desktop.windows.windows[0].editor.undo())
+    assert_equal(desktop.windows.windows[0].editor.buffer.lines[0], other[0])
     # A redo stack is shed too, from the far end.
     var ed = Editor(String(""))
     ed.buffer.lines = lines.copy()
@@ -3121,7 +3121,7 @@ def test_undo_history_shares_one_budget_across_editors() raises:
     assert_true(freed > 0)
     assert_equal(len(ed._redo_stack), 8)
     assert_true(ed.redo())
-    d.shutdown()
+    desktop.shutdown()
 
 
 def test_window_cap_evicts_least_recently_used() raises:
@@ -3139,37 +3139,37 @@ def test_window_cap_evicts_least_recently_used() raises:
     assert_true(write_file(root + String("/c.txt"), String("c\n")))
     assert_true(write_file(root + String("/d.txt"), String("d\n")))
     var screen = Rect(0, 0, 80, 30)
-    var d = Desktop()
-    d.open_project(root)
-    d.config.max_open_windows = 2
+    var desktop = Desktop()
+    desktop.open_project(root)
+    desktop.config.max_open_windows = 2
 
-    d.open_file(root + String("/a.txt"), screen)
-    d.open_file(root + String("/b.txt"), screen)
-    assert_equal(len(_document_names(d)), 2)
+    desktop.open_file(root + String("/a.txt"), screen)
+    desktop.open_file(root + String("/b.txt"), screen)
+    assert_equal(len(_document_names(desktop)), 2)
     # Force a deterministic recency order: a older than b.
-    d.windows.windows[0]._last_focus_ms = 1000
-    d.windows.windows[1]._last_focus_ms = 2000
+    desktop.windows.windows[0]._last_focus_ms = 1000
+    desktop.windows.windows[1]._last_focus_ms = 2000
 
     # Opening c is the 3rd doc → evict the least-recently-used clean doc (a).
-    d.open_file(root + String("/c.txt"), screen)
-    assert_equal(len(_document_names(d)), 2)
-    assert_false(_docs_contains(d, String("a.txt")))
-    assert_true(_docs_contains(d, String("b.txt")))
-    assert_true(_docs_contains(d, String("c.txt")))
+    desktop.open_file(root + String("/c.txt"), screen)
+    assert_equal(len(_document_names(desktop)), 2)
+    assert_false(_docs_contains(desktop, String("a.txt")))
+    assert_true(_docs_contains(desktop, String("b.txt")))
+    assert_true(_docs_contains(desktop, String("c.txt")))
 
     # Now mark b (the LRU) dirty and open d. b is protected, so the next
     # least-recently-used *clean* doc (c) is evicted instead.
-    for ref window in d.windows.windows:
+    for ref window in desktop.windows.windows:
         if basename(window.editor.file_path) == String("b.txt"):
             window._last_focus_ms = 1000
             window.editor.dirty = True
         elif basename(window.editor.file_path) == String("c.txt"):
             window._last_focus_ms = 1500
-    d.open_file(root + String("/d.txt"), screen)
-    assert_equal(len(_document_names(d)), 2)
-    assert_true(_docs_contains(d, String("b.txt")))   # dirty → kept
-    assert_false(_docs_contains(d, String("c.txt")))  # clean LRU → evicted
-    assert_true(_docs_contains(d, String("d.txt")))
+    desktop.open_file(root + String("/d.txt"), screen)
+    assert_equal(len(_document_names(desktop)), 2)
+    assert_true(_docs_contains(desktop, String("b.txt")))   # dirty → kept
+    assert_false(_docs_contains(desktop, String("c.txt")))  # clean LRU → evicted
+    assert_true(_docs_contains(desktop, String("d.txt")))
     _ = external_call["system", Int32](cleanup.unsafe_ptr())
 
 
@@ -3186,13 +3186,13 @@ def test_window_cap_disabled_when_zero() raises:
     assert_true(write_file(root + String("/b.txt"), String("b\n")))
     assert_true(write_file(root + String("/c.txt"), String("c\n")))
     var screen = Rect(0, 0, 80, 30)
-    var d = Desktop()
-    d.open_project(root)
-    d.config.max_open_windows = 0
-    d.open_file(root + String("/a.txt"), screen)
-    d.open_file(root + String("/b.txt"), screen)
-    d.open_file(root + String("/c.txt"), screen)
-    assert_equal(len(_document_names(d)), 3)
+    var desktop = Desktop()
+    desktop.open_project(root)
+    desktop.config.max_open_windows = 0
+    desktop.open_file(root + String("/a.txt"), screen)
+    desktop.open_file(root + String("/b.txt"), screen)
+    desktop.open_file(root + String("/c.txt"), screen)
+    assert_equal(len(_document_names(desktop)), 3)
     _ = external_call["system", Int32](cleanup.unsafe_ptr())
 
 
@@ -3200,16 +3200,16 @@ def test_desktop_snapshot_skips_untitled_windows() raises:
     """``_snapshot_session`` filters out non-editor windows and
     file-less editors (Untitled buffers). Only file-backed editors
     show up in the saved session."""
-    var d = Desktop()
-    d.detect_project_from(String("examples/hello.mojo"))
-    assert_true(d.project)
+    var desktop = Desktop()
+    desktop.detect_project_from(String("examples/hello.mojo"))
+    assert_true(desktop.project)
     var screen = Rect(0, 0, 80, 30)
-    d.new_file(screen)                          # file-less Untitled
+    desktop.new_file(screen)                          # file-less Untitled
     try:
-        d.open_file(String("examples/hello.mojo"), screen)
+        desktop.open_file(String("examples/hello.mojo"), screen)
     except:
         pass
-    var session = d._snapshot_session()
+    var session = desktop._snapshot_session()
     # Only the file-backed window should be in the snapshot.
     assert_equal(len(session.windows), 1)
     var path = session.windows[0].path
@@ -3224,28 +3224,28 @@ def test_desktop_confirm_dialog_download_starts_grammar_install() raises:
     download (Cancel leaves exactly the same dialog state, so that alone
     proves nothing). The catalog entry points at a local ``file://`` URL
     so nothing goes over the network."""
-    var d = Desktop()
+    var desktop = Desktop()
     var exts = List[String]()
     exts.append(String("elm"))
-    d._grammar_specs.append(DownloadableGrammar(
+    desktop._grammar_specs.append(DownloadableGrammar(
         String("elm"), exts^,
         String("file://") + _temp_path(String("_no_such_grammar.json")),
         String("Elm"),
     ))
-    d._pending_action = String("grammar:install")
-    d._pending_arg = String("elm")
-    d.confirm_dialog.open(String("Download Elm syntax grammar?"), String("Download"))
-    assert_true(d.confirm_dialog.active)
-    _ = d.handle_event(
+    desktop._pending_action = String("grammar:install")
+    desktop._pending_arg = String("elm")
+    desktop.confirm_dialog.open(String("Download Elm syntax grammar?"), String("Download"))
+    assert_true(desktop.confirm_dialog.active)
+    _ = desktop.handle_event(
         Event.key_event(UInt32(ord("d"))), Rect(0, 0, 80, 24),
     )
-    assert_false(d.confirm_dialog.active)
-    assert_equal(d._pending_action, String(""))
-    assert_equal(d._pending_arg, String(""))
-    assert_true(d.install_runner.is_active())
-    assert_equal(d._install_lang, String("elm"))
-    d.shutdown()
-    assert_false(d.install_runner.is_active())
+    assert_false(desktop.confirm_dialog.active)
+    assert_equal(desktop._pending_action, String(""))
+    assert_equal(desktop._pending_arg, String(""))
+    assert_true(desktop.install_runner.is_active())
+    assert_equal(desktop._install_lang, String("elm"))
+    desktop.shutdown()
+    assert_false(desktop.install_runner.is_active())
 
 
 def test_desktop_shutdown_releases_its_libonig_handles() raises:
@@ -3274,21 +3274,21 @@ def test_desktop_shutdown_releases_its_libonig_handles() raises:
         "interface Foo { bar: string }\nconst x: Foo = { bar: 'hi' };\n",
     )))
     var live = onig_tracked_count()
-    var d = Desktop()
+    var desktop = Desktop()
     var screen = Rect(0, 0, 100, 40)
-    d.open_file(path, screen)
+    desktop.open_file(path, screen)
     var canvas = Canvas(100, 40)
-    d.paint(canvas, screen)
-    var index = len(d.windows.windows) - 1
+    desktop.paint(canvas, screen)
+    var index = len(desktop.windows.windows) - 1
     # A Find compiles a regex that lives on the Editor, not the registry —
     # invisible to the grammar release, so it needs its own teardown.
-    _ = d.windows.windows[index].editor.find_next(String("Foo"))
+    _ = desktop.windows.windows[index].editor.find_next(String("Foo"))
     assert_true(onig_tracked_count() > live)
-    d.shutdown()
+    desktop.shutdown()
     assert_equal(onig_tracked_count(), live)
     # Idempotent — the host's teardown ordering makes a second call
     # reachable.
-    d.shutdown()
+    desktop.shutdown()
     assert_equal(onig_tracked_count(), live)
     _ = delete_path(path)
 
@@ -3299,13 +3299,13 @@ def test_desktop_shutdown_releases_its_terminal_emulators() raises:
     test pane has one from the start, each terminal pane brings its own,
     and shutdown has to hand them all back, twice-safely."""
     var live = vt_live_count()
-    var d = Desktop()
-    d.terminal_panes.append(TerminalPane())
-    d.terminal_panes.append(TerminalPane())
+    var desktop = Desktop()
+    desktop.terminal_panes.append(TerminalPane())
+    desktop.terminal_panes.append(TerminalPane())
     assert_true(vt_live_count() >= live + 3)
-    d.shutdown()
+    desktop.shutdown()
     assert_equal(vt_live_count(), live)
-    d.shutdown()
+    desktop.shutdown()
     assert_equal(vt_live_count(), live)
 
 
@@ -3329,24 +3329,24 @@ def test_closing_a_window_releases_its_find_regex() raises:
     assert_true(write_file(a, String("interface Foo { bar: string }\n")))
     assert_true(write_file(b, String("interface Foo { baz: string }\n")))
     var live = onig_tracked_count()
-    var d = Desktop()
+    var desktop = Desktop()
     var screen = Rect(0, 0, 100, 40)
-    d.open_file(a, screen)
-    var index_a = len(d.windows.windows) - 1
-    d.open_file(b, screen)
-    var index_b = len(d.windows.windows) - 1
+    desktop.open_file(a, screen)
+    var index_a = len(desktop.windows.windows) - 1
+    desktop.open_file(b, screen)
+    var index_b = len(desktop.windows.windows) - 1
     # A Find compiles a regex that lives on the Editor, not on the
     # grammar registry — the default search options are case-*insensitive*,
     # which is precisely the configuration that needs libonig.
-    _ = d.windows.windows[index_a].editor.find_next(String("Foo"))
-    _ = d.windows.windows[index_b].editor.find_next(String("Foo"))
+    _ = desktop.windows.windows[index_a].editor.find_next(String("Foo"))
+    _ = desktop.windows.windows[index_b].editor.find_next(String("Foo"))
     assert_true(onig_tracked_count() > live)
-    assert_true(d.windows.close_by_index(index_a))
-    assert_true(d.windows.close_focused())
+    assert_true(desktop.windows.close_by_index(index_a))
+    assert_true(desktop.windows.close_focused())
     # Every window that compiled a regex is gone, so the count is already
     # back at the baseline — shutdown has nothing left to reach.
     assert_equal(onig_tracked_count(), live)
-    d.shutdown()
+    desktop.shutdown()
     assert_equal(onig_tracked_count(), live)
     _ = delete_path(a)
     _ = delete_path(b)
@@ -3371,22 +3371,22 @@ def test_close_all_editor_windows_releases_their_find_regexes() raises:
     assert_true(write_file(a, String("interface Foo { bar: string }\n")))
     assert_true(write_file(b, String("interface Foo { baz: string }\n")))
     var live = onig_tracked_count()
-    var d = Desktop()
+    var desktop = Desktop()
     var screen = Rect(0, 0, 100, 40)
-    d.open_file(a, screen)
-    d.open_file(b, screen)
+    desktop.open_file(a, screen)
+    desktop.open_file(b, screen)
     var found = 0
-    for ref window in d.windows.windows:
+    for ref window in desktop.windows.windows:
         if window.is_editor:
             _ = window.editor.find_next(String("Foo"))
             found += 1
     assert_equal(found, 2)
     assert_true(onig_tracked_count() >= live + 2)
-    _ = d.dispatch_action(WINDOW_CLOSE_ALL, screen)
+    _ = desktop.dispatch_action(WINDOW_CLOSE_ALL, screen)
     # The editors are gone, so their searchers must be too — this is the
     # last moment anything could reach them.
     assert_equal(onig_tracked_count(), live)
-    d.shutdown()
+    desktop.shutdown()
     assert_equal(onig_tracked_count(), live)
     _ = delete_path(a)
     _ = delete_path(b)
@@ -3406,7 +3406,7 @@ def test_shutdown_reaps_an_in_flight_on_save_child() raises:
     succeeds on a zombie, so its *failure* is what proves the reap
     happened rather than just a SIGTERM.
     """
-    var d = Desktop()
+    var desktop = Desktop()
     var argv = List[String]()
     argv.append(String("/bin/sh"))
     argv.append(String("-c"))
@@ -3414,7 +3414,7 @@ def test_shutdown_reaps_an_in_flight_on_save_child() raises:
     var proc = LspProcess.spawn(argv)
     if proc.stdin_fd >= 0:
         _ = close_fd(proc.stdin_fd)
-    d.pending_save_actions.append(
+    desktop.pending_save_actions.append(
         PendingSaveAction(
             proc.pid, proc.stdout_fd, proc.stderr_fd,
             String("sleep"), String(""), List[UInt8](), List[UInt8](),
@@ -3422,8 +3422,8 @@ def test_shutdown_reaps_an_in_flight_on_save_child() raises:
     )
     # Still alive going in, so the assertions below can't pass by accident.
     assert_equal(Int(kill_pid(proc.pid, Int32(0))), 0)
-    d.shutdown()
-    assert_equal(len(d.pending_save_actions), 0)
+    desktop.shutdown()
+    assert_equal(len(desktop.pending_save_actions), 0)
     assert_true(Int(kill_pid(proc.pid, Int32(0))) != 0)
     # Both pipe ends are ours and were closed — a second close is EBADF.
     assert_true(Int(close_fd(proc.stdout_fd)) != 0)
@@ -3446,29 +3446,29 @@ def test_find_symbol_answers_from_the_identifier_index() raises:
         "def indexed_symbol(a, b):\n"
         "    return a + b\n"
     ))
-    var d = Desktop()
-    d.project = Optional[String](root)
-    d._open_find_symbol()
-    assert_true(d.find_symbol.active)
+    var desktop = Desktop()
+    desktop.project = Optional[String](root)
+    desktop._open_find_symbol()
+    assert_true(desktop.find_symbol.active)
 
     # Drive frames until the build + revalidation sweep finish. Bounded
     # so a wiring regression fails the test instead of hanging it.
     var frames = 0
-    while not d.symbol_index.is_ready() and frames < 200:
-        d._pump_find_symbol()
+    while not desktop.symbol_index.is_ready() and frames < 200:
+        desktop._pump_find_symbol()
         frames += 1
-    assert_true(d.symbol_index.is_ready())
+    assert_true(desktop.symbol_index.is_ready())
 
-    d.find_symbol.query.set_text(String("indexed"))
-    d.find_symbol.query_dirty = True
-    d._pump_find_symbol()
+    desktop.find_symbol.query.set_text(String("indexed"))
+    desktop.find_symbol.query_dirty = True
+    desktop._pump_find_symbol()
 
-    assert_true(len(d.find_symbol.entries) >= 1)
-    assert_equal(d.find_symbol.entries[0].name, String("indexed_symbol"))
-    assert_equal(d.find_symbol.entries[0].line, 2)
+    assert_true(len(desktop.find_symbol.entries) >= 1)
+    assert_equal(desktop.find_symbol.entries[0].name, String("indexed_symbol"))
+    assert_equal(desktop.find_symbol.entries[0].line, 2)
     # Served from the index, so no rg child was ever spawned.
-    assert_false(d.find_symbol.runner.is_active())
-    d.shutdown()
+    assert_false(desktop.find_symbol.runner.is_active())
+    desktop.shutdown()
     _rm_rf(root)
 
 
@@ -3480,17 +3480,17 @@ def test_find_symbol_falls_back_to_rg_before_the_index_is_ready() raises:
     _rm_rf(root)
     _ensure_dir(root)
     _ = write_file(root + String("/mod.py"), String("cold_symbol = 1\n"))
-    var d = Desktop()
-    d.project = Optional[String](root)
-    d._open_find_symbol()
+    var desktop = Desktop()
+    desktop.project = Optional[String](root)
+    desktop._open_find_symbol()
     # Deliberately do *not* pump the build to completion.
-    assert_false(d.symbol_index.is_ready())
-    d.find_symbol.query.set_text(String("cold_sym"))
-    d.find_symbol.query_dirty = True
-    d._run_find_symbol_query()
-    assert_true(d.find_symbol.runner.is_active())
-    d.shutdown()
-    assert_false(d.find_symbol.runner.is_active())
+    assert_false(desktop.symbol_index.is_ready())
+    desktop.find_symbol.query.set_text(String("cold_sym"))
+    desktop.find_symbol.query_dirty = True
+    desktop._run_find_symbol_query()
+    assert_true(desktop.find_symbol.runner.is_active())
+    desktop.shutdown()
+    assert_false(desktop.find_symbol.runner.is_active())
     _rm_rf(root)
 
 
@@ -3501,29 +3501,29 @@ def test_find_symbol_index_sees_unsaved_buffer_text() raises:
     _rm_rf(root)
     _ensure_dir(root)
     _ = write_file(root + String("/mod.py"), String("saved_symbol = 1\n"))
-    var d = Desktop()
-    d.project = Optional[String](root)
-    d.open_file(root + String("/mod.py"), _SCREEN)
-    var index = d._focused_editor_index()
+    var desktop = Desktop()
+    desktop.project = Optional[String](root)
+    desktop.open_file(root + String("/mod.py"), _SCREEN)
+    var index = desktop._focused_editor_index()
     assert_true(index >= 0)
-    d.windows.windows[index].editor.buffer.lines.append(
+    desktop.windows.windows[index].editor.buffer.lines.append(
         String("unsaved_symbol = 2"),
     )
-    d.windows.windows[index].editor.dirty = True
+    desktop.windows.windows[index].editor.dirty = True
 
-    d._open_find_symbol()
+    desktop._open_find_symbol()
     var frames = 0
-    while not d.symbol_index.is_ready() and frames < 200:
-        d._pump_find_symbol()
+    while not desktop.symbol_index.is_ready() and frames < 200:
+        desktop._pump_find_symbol()
         frames += 1
-    assert_true(d.symbol_index.is_ready())
+    assert_true(desktop.symbol_index.is_ready())
 
-    d.find_symbol.query.set_text(String("unsaved_sym"))
-    d.find_symbol.query_dirty = True
-    d._pump_find_symbol()
-    assert_true(len(d.find_symbol.entries) >= 1)
-    assert_equal(d.find_symbol.entries[0].name, String("unsaved_symbol"))
-    d.shutdown()
+    desktop.find_symbol.query.set_text(String("unsaved_sym"))
+    desktop.find_symbol.query_dirty = True
+    desktop._pump_find_symbol()
+    assert_true(len(desktop.find_symbol.entries) >= 1)
+    assert_equal(desktop.find_symbol.entries[0].name, String("unsaved_symbol"))
+    desktop.shutdown()
     _rm_rf(root)
 
 
@@ -3543,28 +3543,28 @@ def test_find_symbol_rg_fallback_seeds_from_the_definition() raises:
         "class rg_seed_symbol:\n"
         "    pass\n"
     ))
-    var d = Desktop()
-    d.project = Optional[String](root)
-    d._open_find_symbol()
-    assert_false(d.symbol_index.is_ready())
-    d.find_symbol.query.set_text(String("rg_seed"))
-    d.find_symbol.query_dirty = True
-    d._run_find_symbol_query()
-    assert_true(d.find_symbol.runner.is_active())
+    var desktop = Desktop()
+    desktop.project = Optional[String](root)
+    desktop._open_find_symbol()
+    assert_false(desktop.symbol_index.is_ready())
+    desktop.find_symbol.query.set_text(String("rg_seed"))
+    desktop.find_symbol.query_dirty = True
+    desktop._run_find_symbol_query()
+    assert_true(desktop.find_symbol.runner.is_active())
     # Drain the runner directly (not via ``_pump_find_symbol``, which
     # would finish the index build and answer from it instead).
     var spins = 0
-    while d.find_symbol.runner.is_active() and spins < 500:
-        d.find_symbol.tick()
+    while desktop.find_symbol.runner.is_active() and spins < 500:
+        desktop.find_symbol.tick()
         sleep_ms(10)
         spins += 1
-    assert_false(d.find_symbol.runner.is_active())
-    assert_equal(len(d.find_symbol.entries), 1)
-    assert_equal(d.find_symbol.entries[0].name, String("rg_seed_symbol"))
-    assert_equal(d.find_symbol.entries[0].path, root + String("/pkg/mod.py"))
-    assert_equal(d.find_symbol.entries[0].line, 2)
-    assert_equal(d.find_symbol.entries[0].column, 7)
-    d.shutdown()
+    assert_false(desktop.find_symbol.runner.is_active())
+    assert_equal(len(desktop.find_symbol.entries), 1)
+    assert_equal(desktop.find_symbol.entries[0].name, String("rg_seed_symbol"))
+    assert_equal(desktop.find_symbol.entries[0].path, root + String("/pkg/mod.py"))
+    assert_equal(desktop.find_symbol.entries[0].line, 2)
+    assert_equal(desktop.find_symbol.entries[0].column, 7)
+    desktop.shutdown()
     _rm_rf(root)
 
 
@@ -3589,60 +3589,60 @@ def test_find_symbol_qualified_query_lists_and_jumps_to_class_members() raises:
         "    order = IntegerField()\n"
         "    status = CharField()\n"
     ))
-    var d = Desktop()
-    d.project = Optional[String](root)
-    d._open_find_symbol()
+    var desktop = Desktop()
+    desktop.project = Optional[String](root)
+    desktop._open_find_symbol()
     # Typed before the index is ready: the rg fallback must look for
     # the class and read its body, not list every ``status`` (the
     # ``def status`` view included).
-    assert_false(d.symbol_index.is_ready())
-    d.find_symbol.query.set_text(String("ActionChain.status"))
-    d.find_symbol.query_dirty = True
-    d._run_find_symbol_query()
-    assert_true(d.find_symbol.runner.is_active())
+    assert_false(desktop.symbol_index.is_ready())
+    desktop.find_symbol.query.set_text(String("ActionChain.status"))
+    desktop.find_symbol.query_dirty = True
+    desktop._run_find_symbol_query()
+    assert_true(desktop.find_symbol.runner.is_active())
     var spins = 0
-    while d.find_symbol.runner.is_active() and spins < 500:
-        d.find_symbol.tick()
+    while desktop.find_symbol.runner.is_active() and spins < 500:
+        desktop.find_symbol.tick()
         sleep_ms(10)
         spins += 1
-    assert_equal(len(d.find_symbol.entries), 1)
-    assert_equal(d.find_symbol.entries[0].container, String("ActionChain"))
-    assert_equal(d.find_symbol.entries[0].line, 6)
+    assert_equal(len(desktop.find_symbol.entries), 1)
+    assert_equal(desktop.find_symbol.entries[0].container, String("ActionChain"))
+    assert_equal(desktop.find_symbol.entries[0].line, 6)
 
     # The index path gives the same answer once it's ready.
     var frames = 0
-    while not d.symbol_index.is_ready() and frames < 200:
-        d._pump_find_symbol()
+    while not desktop.symbol_index.is_ready() and frames < 200:
+        desktop._pump_find_symbol()
         frames += 1
-    assert_true(d.symbol_index.is_ready())
-    d.find_symbol.query_dirty = True
-    d._pump_find_symbol()
-    assert_equal(len(d.find_symbol.entries), 1)
-    var e = d.find_symbol.entries[0]
+    assert_true(desktop.symbol_index.is_ready())
+    desktop.find_symbol.query_dirty = True
+    desktop._pump_find_symbol()
+    assert_equal(len(desktop.find_symbol.entries), 1)
+    var e = desktop.find_symbol.entries[0]
     assert_equal(e.name, String("status"))
     assert_equal(e.container, String("ActionChain"))
     assert_equal(e.path, root + String("/models.py"))
     assert_equal(e.line, 6)
 
     # No LSP is running; Enter must still land on the field.
-    d.find_symbol.submit()
-    assert_true(d.find_symbol.take_submitted())
-    d._submit_find_symbol(_SCREEN)
-    assert_false(d.find_symbol.active)
-    var index = d._focused_editor_index()
+    desktop.find_symbol.submit()
+    assert_true(desktop.find_symbol.take_submitted())
+    desktop._submit_find_symbol(_SCREEN)
+    assert_false(desktop.find_symbol.active)
+    var index = desktop._focused_editor_index()
     assert_true(index >= 0)
     assert_equal(
-        d.windows.windows[index].editor.file_path, root + String("/models.py"),
+        desktop.windows.windows[index].editor.file_path, root + String("/models.py"),
     )
-    assert_equal(d.windows.windows[index].editor.selections[0].row, 5)
+    assert_equal(desktop.windows.windows[index].editor.selections[0].row, 5)
 
     # A member the class doesn't have lists nothing.
-    d._open_find_symbol()
-    d.find_symbol.query.set_text(String("ActionChain.ordering_nope"))
-    d.find_symbol.query_dirty = True
-    d._pump_find_symbol()
-    assert_equal(len(d.find_symbol.entries), 0)
-    d.shutdown()
+    desktop._open_find_symbol()
+    desktop.find_symbol.query.set_text(String("ActionChain.ordering_nope"))
+    desktop.find_symbol.query_dirty = True
+    desktop._pump_find_symbol()
+    assert_equal(len(desktop.find_symbol.entries), 0)
+    desktop.shutdown()
     _rm_rf(root)
 
 
@@ -3661,23 +3661,23 @@ def test_find_symbol_qualified_query_for_absent_member_lists_nothing() raises:
         "class Action:\n"
         "    name = 1\n"
     ))
-    var d = Desktop()
-    d.project = Optional[String](root)
-    d._open_find_symbol()
+    var desktop = Desktop()
+    desktop.project = Optional[String](root)
+    desktop._open_find_symbol()
     var frames = 0
-    while not d.symbol_index.is_ready() and frames < 200:
-        d._pump_find_symbol()
+    while not desktop.symbol_index.is_ready() and frames < 200:
+        desktop._pump_find_symbol()
         frames += 1
-    assert_true(d.symbol_index.is_ready())
-    d.find_symbol.query.set_text(String("Action.__post_init__"))
-    d.find_symbol.query_dirty = True
-    d._pump_find_symbol()
-    assert_equal(len(d.find_symbol.entries), 0)
-    d.find_symbol.query.set_text(String("Nope.__post_init__"))
-    d.find_symbol.query_dirty = True
-    d._pump_find_symbol()
-    assert_equal(len(d.find_symbol.entries), 1)
-    d.shutdown()
+    assert_true(desktop.symbol_index.is_ready())
+    desktop.find_symbol.query.set_text(String("Action.__post_init__"))
+    desktop.find_symbol.query_dirty = True
+    desktop._pump_find_symbol()
+    assert_equal(len(desktop.find_symbol.entries), 0)
+    desktop.find_symbol.query.set_text(String("Nope.__post_init__"))
+    desktop.find_symbol.query_dirty = True
+    desktop._pump_find_symbol()
+    assert_equal(len(desktop.find_symbol.entries), 1)
+    desktop.shutdown()
     _rm_rf(root)
 
 
@@ -3692,48 +3692,48 @@ def test_project_spelling_dialog_adds_to_project_dictionary() raises:
         "# the zorblyfrax helper\n"
         "x = 'zorblyfrax again'\n"
     ))
-    var d = Desktop()
-    d.project = Optional[String](root)
-    d.speller.set_project(root)
-    d._rebuild_project_menu(force=True)
+    var desktop = Desktop()
+    desktop.project = Optional[String](root)
+    desktop.speller.set_project(root)
+    desktop._rebuild_project_menu(force=True)
     var found = False
-    var items = d.menu_bar.menus[d._project_menu_index].items.copy()
+    var items = desktop.menu_bar.menus[desktop._project_menu_index].items.copy()
     for ref item in items:
         if item.label == String("Spelling..."):
             found = True
     assert_true(found)
 
-    d._open_spelling_dialog()
-    assert_true(d.spelling_dialog.active)
+    desktop._open_spelling_dialog()
+    assert_true(desktop.spelling_dialog.active)
     var frames = 0
-    while d.spelling_dialog.scan.active and frames < 500:
-        d.spelling_dialog.tick(d.speller)
+    while desktop.spelling_dialog.scan.active and frames < 500:
+        desktop.spelling_dialog.tick(desktop.speller)
         frames += 1
-    d.spelling_dialog.tick(d.speller)
+    desktop.spelling_dialog.tick(desktop.speller)
     var row = -1
-    for rank in range(len(d.spelling_dialog.order)):
-        var w = d.spelling_dialog.scan.words[d.spelling_dialog.order[rank]]
+    for rank in range(len(desktop.spelling_dialog.order)):
+        var w = desktop.spelling_dialog.scan.words[desktop.spelling_dialog.order[rank]]
         if w.key == String("zorblyfrax"):
             row = rank
             assert_equal(w.count, 2)
     assert_true(row >= 0)
     # Select it and press "Add to Project" — through the Desktop's
     # declarative routing, as any projector reports them.
-    assert_equal(d.ui_surface(), String("spelling"))
-    _ = d.ui_apply(String("spelling"), [
+    assert_equal(desktop.ui_surface(), String("spelling"))
+    _ = desktop.ui_apply(String("spelling"), [
         ui_set(String("words"), String(row)), ui_act(String("project")),
     ])
-    assert_true(d.speller.check_word(String("zorblyfrax")))
+    assert_true(desktop.speller.check_word(String("zorblyfrax")))
     var dict_text = read_file(root + String("/.turbokod/dictionary.txt"))
     assert_true(String("zorblyfrax") in dict_text)
-    for ref source_index in d.spelling_dialog.order:
+    for ref source_index in desktop.spelling_dialog.order:
         assert_true(
-            d.spelling_dialog.scan.words[source_index].key
+            desktop.spelling_dialog.scan.words[source_index].key
                 != String("zorblyfrax"),
         )
-    _ = d.handle_event(Event.key_event(KEY_ESC), _SCREEN)
-    assert_false(d.spelling_dialog.active)
-    d.shutdown()
+    _ = desktop.handle_event(Event.key_event(KEY_ESC), _SCREEN)
+    assert_false(desktop.spelling_dialog.active)
+    desktop.shutdown()
     _rm_rf(root)
 
 
@@ -3750,36 +3750,36 @@ def test_shutdown_stops_the_search_subprocesses() raises:
             root + String("/m") + String(number) + String(".py"),
             String("class Interface:\n    pass\n"),
         ))
-    var d = Desktop()
-    assert_true(d.project_find._runner.start(
+    var desktop = Desktop()
+    assert_true(desktop.project_find._runner.start(
         root, String("Interface"), String(""), String(""), SearchOptions(),
     ))
-    assert_true(d.project_find._runner.is_active())
-    var find_pid = d.project_find._runner.stream.proc.pid
-    assert_true(d.find_symbol.runner.start(String("interface"), root))
-    assert_true(d.find_symbol.runner.is_active())
-    var sym_pid = d.find_symbol.runner.stream.proc.pid
-    d.shutdown()
-    assert_false(d.project_find._runner.is_active())
+    assert_true(desktop.project_find._runner.is_active())
+    var find_pid = desktop.project_find._runner.stream.proc.pid
+    assert_true(desktop.find_symbol.runner.start(String("interface"), root))
+    assert_true(desktop.find_symbol.runner.is_active())
+    var sym_pid = desktop.find_symbol.runner.stream.proc.pid
+    desktop.shutdown()
+    assert_false(desktop.project_find._runner.is_active())
     assert_true(Int(kill_pid(find_pid, Int32(0))) != 0)
-    assert_false(d.find_symbol.runner.is_active())
+    assert_false(desktop.find_symbol.runner.is_active())
     assert_true(Int(kill_pid(sym_pid, Int32(0))) != 0)
     _rm_rf(root)
 
 
 def test_desktop_confirm_dialog_cancel_clears_pending_action() raises:
-    var d = Desktop()
-    d._pending_action = String("lsp:install")
-    d._pending_arg = String("rust")
-    d.confirm_dialog.open(String("Install rust LSP?"), String("Install"))
-    _ = d.handle_event(
+    var desktop = Desktop()
+    desktop._pending_action = String("lsp:install")
+    desktop._pending_arg = String("rust")
+    desktop.confirm_dialog.open(String("Install rust LSP?"), String("Install"))
+    _ = desktop.handle_event(
         Event.key_event(UInt32(ord("c"))), Rect(0, 0, 80, 24),
     )
-    assert_false(d.confirm_dialog.active)
-    assert_equal(d._pending_action, String(""))
-    assert_equal(d._pending_arg, String(""))
+    assert_false(desktop.confirm_dialog.active)
+    assert_equal(desktop._pending_action, String(""))
+    assert_equal(desktop._pending_arg, String(""))
     # Install runner stays idle — user cancelled.
-    assert_false(d.install_runner.is_active())
+    assert_false(desktop.install_runner.is_active())
 
 
 def test_view_states_are_capped_least_recently_used_first() raises:
@@ -3802,29 +3802,29 @@ def test_view_states_are_capped_least_recently_used_first() raises:
     _ = external_call["mkdir", Int32](
         (root + String("\0")).unsafe_ptr(), Int32(0o755),
     )
-    var d = Desktop()
-    d.open_project(root)
-    assert_true(d.project)
+    var desktop = Desktop()
+    desktop.open_project(root)
+    assert_true(desktop.project)
     var overflow = 50
     for number in range(_VIEW_STATES_MAX + overflow):
-        d._view_states.append(StoredViewState(
+        desktop._view_states.append(StoredViewState(
             root + String("/f") + String(number) + String(".txt"), number, 0, 0, 0,
         ))
     # Reopening f0 is a "use", so it moves to the back and survives the
     # trim, although 549 entries were appended after it.
-    d._touch_view_state(d._find_view_state(root + String("/f0.txt")))
+    desktop._touch_view_state(desktop._find_view_state(root + String("/f0.txt")))
     # The save path is where the trim is wired in.
-    d._save_view_states_if_changed()
-    assert_equal(len(d._view_states), _VIEW_STATES_MAX)
+    desktop._save_view_states_if_changed()
+    assert_equal(len(desktop._view_states), _VIEW_STATES_MAX)
     assert_equal(
-        d._view_states[len(d._view_states) - 1].path,
+        desktop._view_states[len(desktop._view_states) - 1].path,
         root + String("/f0.txt"),
     )
     # f1..f50 were the least recently used and went; f51 stayed.
-    assert_equal(d._find_view_state(root + String("/f1.txt")), -1)
-    assert_equal(d._find_view_state(root + String("/f50.txt")), -1)
-    assert_true(d._find_view_state(root + String("/f51.txt")) >= 0)
-    d.shutdown()
+    assert_equal(desktop._find_view_state(root + String("/f1.txt")), -1)
+    assert_equal(desktop._find_view_state(root + String("/f50.txt")), -1)
+    assert_true(desktop._find_view_state(root + String("/f51.txt")) >= 0)
+    desktop.shutdown()
     _ = external_call["system", Int32](
         (String("rm -rf '") + root + String("'\0")).unsafe_ptr(),
     )
@@ -3841,8 +3841,8 @@ def test_fullscreen_modal_paint_is_covered_by_the_modal() raises:
     ``Desktop.paint`` with the modal up must be cell-for-cell identical
     to the modal painting alone onto a cleared canvas. A modal added to
     ``_fullscreen_modal_active`` that leaves a gap fails here."""
-    var d = Desktop()
-    d.windows.add(
+    var desktop = Desktop()
+    desktop.windows.add(
         Window.from_file(
             String("desktop.mojo"), Rect(0, 1, _SCREEN.width(), 20),
             String("src/turbokod/desktop.mojo"),
@@ -3851,14 +3851,14 @@ def test_fullscreen_modal_paint_is_covered_by_the_modal() raises:
     var full = Canvas(_SCREEN.width(), _SCREEN.height())
     var only = Canvas(_SCREEN.width(), _SCREEN.height())
     # Local changes: point it at this checkout so it has real content.
-    d.local_changes.open(String("."))
-    assert_true(d.local_changes.active)
+    desktop.local_changes.open(String("."))
+    assert_true(desktop.local_changes.active)
     full.clear(default_attr())
-    d.paint(full, _SCREEN)
+    desktop.paint(full, _SCREEN)
     only.clear(default_attr())
-    d.local_changes.paint(only, _SCREEN, d.grammar_registry)
+    desktop.local_changes.paint(only, _SCREEN, desktop.grammar_registry)
     _assert_same_cells(full, only)
-    d.local_changes.close()
+    desktop.local_changes.close()
 
 
 def _assert_same_cells(imm a: Canvas, imm b: Canvas) raises:

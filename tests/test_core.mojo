@@ -781,18 +781,18 @@ def test_file_tree_starts_at_top_row_when_host_owns_menu() raises:
     var t = FileTree()
     var screen = Rect(0, 0, 100, 30)
     assert_equal(t.rect(screen).a.y, 1)   # terminal default
-    var d = Desktop()
-    d.detect_project_from(String("examples/hello.mojo"))
-    d._cycle_file_tree()
-    d.host_owns_menu = True
+    var desktop = Desktop()
+    desktop.detect_project_from(String("examples/hello.mojo"))
+    desktop._cycle_file_tree()
+    desktop.host_owns_menu = True
     var canvas = Canvas(screen.width(), screen.height())
-    d.paint(canvas, screen)
-    assert_equal(d.file_tree.top, 0)
-    assert_equal(d.file_tree.rect(screen).a.y, 0)
+    desktop.paint(canvas, screen)
+    assert_equal(desktop.file_tree.top, 0)
+    assert_equal(desktop.file_tree.rect(screen).a.y, 0)
     # And back: an in-grid menu reclaims row 0.
-    d.host_owns_menu = False
-    d.paint(canvas, screen)
-    assert_equal(d.file_tree.rect(screen).a.y, 1)
+    desktop.host_owns_menu = False
+    desktop.paint(canvas, screen)
+    assert_equal(desktop.file_tree.rect(screen).a.y, 1)
 
 
 def test_file_tree_reveal_expands_and_selects() raises:
@@ -1149,54 +1149,54 @@ def test_top_level_esc_does_not_quit() raises:
     """Top-level ESC must not bubble up an action — quit is reserved for
     explicit bindings (Ctrl+Q etc.). It still closes a modal layer when
     one is open."""
-    var d = Desktop()
-    var maybe = d.handle_event(Event.key_event(KEY_ESC), _SCREEN)
+    var desktop = Desktop()
+    var maybe = desktop.handle_event(Event.key_event(KEY_ESC), _SCREEN)
     assert_false(Bool(maybe))
     # ESC closes an open menu but still doesn't bubble.
-    d.menu_bar.add(Menu(String("File"), List[MenuItem]()))
-    d.menu_bar.open_index = 0
-    assert_true(d.menu_bar.is_open())
-    var maybe2 = d.handle_event(Event.key_event(KEY_ESC), _SCREEN)
+    desktop.menu_bar.add(Menu(String("File"), List[MenuItem]()))
+    desktop.menu_bar.open_index = 0
+    assert_true(desktop.menu_bar.is_open())
+    var maybe2 = desktop.handle_event(Event.key_event(KEY_ESC), _SCREEN)
     assert_false(Bool(maybe2))
-    assert_false(d.menu_bar.is_open())
+    assert_false(desktop.menu_bar.is_open())
 
 
 def test_default_hotkey_cmd_q_returns_quit() raises:
-    var d = Desktop()
+    var desktop = Desktop()
     var ev = Event.key_event(UInt32(ord("q")), MOD_META)
-    var maybe = d.handle_event(ev, _SCREEN)
+    var maybe = desktop.handle_event(ev, _SCREEN)
     assert_true(Bool(maybe))
     assert_equal(maybe.value(), APP_QUIT_ACTION)
 
 
 def test_default_hotkey_cmd_f_opens_find_prompt() raises:
-    var d = Desktop()
-    d.windows.add(Window.editor_window(
+    var desktop = Desktop()
+    desktop.windows.add(Window.editor_window(
         String("buf"), Rect(0, 1, 40, 12), String("hello\n"),
     ))
-    assert_false(d.prompt.active)
+    assert_false(desktop.prompt.active)
     var ev = Event.key_event(UInt32(ord("f")), MOD_META)
-    var maybe = d.handle_event(ev, _SCREEN)
+    var maybe = desktop.handle_event(ev, _SCREEN)
     # Framework intercepted the hotkey; nothing for the caller to dispatch.
     assert_false(Bool(maybe))
-    assert_true(d.prompt.active)
+    assert_true(desktop.prompt.active)
 
 
 def test_default_hotkey_cmd_s_saves_focused_editor() raises:
     var path = _temp_path(String("_hkeys.txt"))
     assert_true(write_file(path, String("hello\n")))
-    var d = Desktop()
-    d.windows.add(Window.from_file(String("hk"), Rect(0, 1, 40, 12), path))
-    _ = d.windows.windows[0].editor.handle_key(
+    var desktop = Desktop()
+    desktop.windows.add(Window.from_file(String("hk"), Rect(0, 1, 40, 12), path))
+    _ = desktop.windows.windows[0].editor.handle_key(
         Event.key_event(KEY_END), Rect(0, 1, 40, 12),
     )
-    _ = d.windows.windows[0].editor.handle_key(
+    _ = desktop.windows.windows[0].editor.handle_key(
         Event.key_event(UInt32(ord("!"))), Rect(0, 1, 40, 12),
     )
-    assert_true(d.windows.windows[0].editor.dirty)
+    assert_true(desktop.windows.windows[0].editor.dirty)
     var ev = Event.key_event(UInt32(ord("s")), MOD_META)
-    _ = d.handle_event(ev, _SCREEN)
-    assert_false(d.windows.windows[0].editor.dirty)
+    _ = desktop.handle_event(ev, _SCREEN)
+    assert_false(desktop.windows.windows[0].editor.dirty)
     assert_equal(read_file(path), String("hello!\n"))
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
@@ -1616,16 +1616,16 @@ def test_on_save_action_reloads_buffer_when_action_rewrites_file() raises:
     the editor must adopt the new on-disk bytes."""
     var path = _temp_path(String("_onsave_reload.txt"))
     assert_true(write_file(path, String("hello\n")))
-    var d = Desktop()
-    d.windows.add(Window.from_file(
+    var desktop = Desktop()
+    desktop.windows.add(Window.from_file(
         String("onsave_reload.txt"), Rect(0, 1, 40, 12), path,
     ))
     # Mark dirty so ``save`` actually writes (a clean buffer skips the
     # write entirely).
-    _ = d.windows.windows[0].editor.handle_key(
+    _ = desktop.windows.windows[0].editor.handle_key(
         Event.key_event(KEY_END), Rect(0, 1, 40, 12),
     )
-    _ = d.windows.windows[0].editor.handle_key(
+    _ = desktop.windows.windows[0].editor.handle_key(
         Event.key_event(UInt32(ord("!"))), Rect(0, 1, 40, 12),
     )
     # Configure a no-language-filter on-save action that overwrites the
@@ -1639,10 +1639,10 @@ def test_on_save_action_reloads_buffer_when_action_rewrites_file() raises:
     args.append(String("printf %s world > $FilePath$"))
     # On-save actions are per-project now — ``_run_on_save_actions`` walks
     # the project's cached enabled set, not the global library.
-    d.project_on_save.append(OnSaveAction(
+    desktop.project_on_save.append(OnSaveAction(
         String(""), String("/bin/sh"), args^, String(""),
     ))
-    var maybe = d.dispatch_action(EDITOR_SAVE, _SCREEN)
+    var maybe = desktop.dispatch_action(EDITOR_SAVE, _SCREEN)
     assert_false(Bool(maybe))
     # On-save actions are reaped asynchronously by ``save_actions_tick``
     # so a slow / hung formatter can't freeze the UI. The test drives
@@ -1650,17 +1650,17 @@ def test_on_save_action_reloads_buffer_when_action_rewrites_file() raises:
     # is generous (3 s) so a slow CI host with a sluggish ``sh`` spawn
     # doesn't flake.
     var deadline = monotonic_ms() + 3000
-    while len(d.pending_save_actions) > 0 and monotonic_ms() < deadline:
-        d.save_actions_tick()
-    assert_equal(len(d.pending_save_actions), 0)
+    while len(desktop.pending_save_actions) > 0 and monotonic_ms() < deadline:
+        desktop.save_actions_tick()
+    assert_equal(len(desktop.pending_save_actions), 0)
     # Disk reflects the action's output.
     assert_equal(read_file(path), String("world"))
     # And the buffer was reloaded — without the post-action reload the
     # editor would still be holding "hello!\n".
     assert_equal(
-        d.windows.windows[0].editor.buffer.line(0), String("world"),
+        desktop.windows.windows[0].editor.buffer.line(0), String("world"),
     )
-    assert_false(d.windows.windows[0].editor.dirty)
+    assert_false(desktop.windows.windows[0].editor.dirty)
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
@@ -1671,9 +1671,9 @@ def test_an_on_save_action_gets_a_file_name_with_quotes_intact() raises:
     _ = external_call["system", Int32]((String("rm -rf '") + dir + String("'; mkdir -p '") + dir + String("'\0")).unsafe_ptr())
     var path = dir + String("/x'; touch INJECTED; '.txt")
     assert_true(write_file(path, String("hello\n")))
-    var d = Desktop()
-    d.windows.add(Window.from_file(String("x.txt"), Rect(0, 1, 40, 12), path))
-    _ = d.windows.windows[0].editor.handle_key(
+    var desktop = Desktop()
+    desktop.windows.add(Window.from_file(String("x.txt"), Rect(0, 1, 40, 12), path))
+    _ = desktop.windows.windows[0].editor.handle_key(
         Event.key_event(UInt32(ord("!"))), Rect(0, 1, 40, 12),
     )
     var args = List[String]()
@@ -1681,11 +1681,11 @@ def test_an_on_save_action_gets_a_file_name_with_quotes_intact() raises:
     args.append(String("printf %s ok > \"$1\""))
     args.append(String("sh"))
     args.append(String("$FilePath$"))
-    d.project_on_save.append(OnSaveAction(String(""), String("/bin/sh"), args^, dir))
-    _ = d.dispatch_action(EDITOR_SAVE, _SCREEN)
+    desktop.project_on_save.append(OnSaveAction(String(""), String("/bin/sh"), args^, dir))
+    _ = desktop.dispatch_action(EDITOR_SAVE, _SCREEN)
     var deadline = monotonic_ms() + 3000
-    while len(d.pending_save_actions) > 0 and monotonic_ms() < deadline:
-        d.save_actions_tick()
+    while len(desktop.pending_save_actions) > 0 and monotonic_ms() < deadline:
+        desktop.save_actions_tick()
     assert_equal(read_file(path), String("ok"))
     assert_false(stat_file(dir + String("/INJECTED")).ok)
     _ = external_call["system", Int32]((String("rm -rf '") + dir + String("'\0")).unsafe_ptr())
@@ -1750,8 +1750,8 @@ def test_on_save_failure_message_carries_the_first_output_line() raises:
 def test_an_on_save_failure_with_a_line_shows_inline_until_a_clean_run() raises:
     var path = _temp_path(String("_onsave_inline.py"))
     assert_true(write_file(path, String("a = 1\n    b = (\nc = 3\n")))
-    var d = Desktop()
-    d.windows.add(Window.from_file(String("x.py"), Rect(0, 1, 40, 12), path))
+    var desktop = Desktop()
+    desktop.windows.add(Window.from_file(String("x.py"), Rect(0, 1, 40, 12), path))
     var args = List[String]()
     args.append(String("-c"))
     # Fails the first time, succeeds once the marker file exists.
@@ -1761,16 +1761,16 @@ def test_an_on_save_failure_with_a_line_shows_inline_until_a_clean_run() raises:
     ))
     args.append(String("sh"))
     args.append(String("$FilePath$"))
-    d.project_on_save.append(OnSaveAction(String(""), String("/bin/sh"), args^, String("")))
+    desktop.project_on_save.append(OnSaveAction(String(""), String("/bin/sh"), args^, String("")))
 
-    _ = d.windows.windows[0].editor.handle_key(
+    _ = desktop.windows.windows[0].editor.handle_key(
         Event.key_event(UInt32(ord("!"))), Rect(0, 1, 40, 12),
     )
-    _ = d.dispatch_action(EDITOR_SAVE, _SCREEN)
+    _ = desktop.dispatch_action(EDITOR_SAVE, _SCREEN)
     var deadline = monotonic_ms() + 3000
-    while len(d.pending_save_actions) > 0 and monotonic_ms() < deadline:
-        d.save_actions_tick()
-    ref ed = d.windows.windows[0].editor
+    while len(desktop.pending_save_actions) > 0 and monotonic_ms() < deadline:
+        desktop.save_actions_tick()
+    ref ed = desktop.windows.windows[0].editor
     assert_equal(len(ed.diagnostics), 1)
     assert_equal(ed.diagnostics[0].start_row, 1)
     # The line's text from its first non-blank, not from the reported
@@ -1778,7 +1778,7 @@ def test_an_on_save_failure_with_a_line_shows_inline_until_a_clean_run() raises:
     assert_equal(ed.diagnostics[0].start_col, 4)
     assert_equal(ed.diagnostics[0].end_col, 9)
     assert_equal(ed.diagnostics[0].message, String("unclosed paren"))
-    assert_equal(d.status_bar.message, String("on-save: sh failed at line 2: unclosed paren"))
+    assert_equal(desktop.status_bar.message, String("on-save: sh failed at line 2: unclosed paren"))
     # A popup under the line says why...
     var lay = ed._save_notice_layout(Rect(0, 1, 40, 12))
     assert_true(Bool(lay))
@@ -1793,11 +1793,11 @@ def test_an_on_save_failure_with_a_line_shows_inline_until_a_clean_run() raises:
 
     assert_true(write_file(path + String(".ok"), String("")))
     _ = ed.handle_key(Event.key_event(UInt32(ord("!"))), Rect(0, 1, 40, 12))
-    _ = d.dispatch_action(EDITOR_SAVE, _SCREEN)
+    _ = desktop.dispatch_action(EDITOR_SAVE, _SCREEN)
     deadline = monotonic_ms() + 3000
-    while len(d.pending_save_actions) > 0 and monotonic_ms() < deadline:
-        d.save_actions_tick()
-    assert_equal(len(d.windows.windows[0].editor.diagnostics), 0)
+    while len(desktop.pending_save_actions) > 0 and monotonic_ms() < deadline:
+        desktop.save_actions_tick()
+    assert_equal(len(desktop.windows.windows[0].editor.diagnostics), 0)
     _ = delete_path(path)
     _ = delete_path(path + String(".ok"))
 

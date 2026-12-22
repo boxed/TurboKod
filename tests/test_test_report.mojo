@@ -475,41 +475,41 @@ def test_results_split_drags_through_the_desktop() raises:
     """The results view's divider, driven the way the app drives it: the
     cursor flips over it, a drag through ``Desktop.handle_event`` moves
     it, and the new position lands in the config every pane follows."""
-    var d = Desktop()
-    d.test_pane.results.report = _sample_report()
-    d.test_pane.started = True
-    d.test_pane.exited = True
-    d._test_output_held = True
+    var desktop = Desktop()
+    desktop.test_pane.results.report = _sample_report()
+    desktop.test_pane.started = True
+    desktop.test_pane.exited = True
+    desktop._test_output_held = True
     var screen = Rect(0, 0, 120, 40)
-    d.dap_tick(screen)
+    desktop.dap_tick(screen)
     var canvas = Canvas(120, 40)
     canvas.clear(Attr(WHITE, PANE_BG))
-    d.paint(canvas, screen)
-    var div = d.test_pane.results.split_wide.divider_rect()
+    desktop.paint(canvas, screen)
+    var div = desktop.test_pane.results.split_wide.divider_rect()
     assert_false(div.is_empty())
     var x = div.a.x
     var y = div.a.y + 1
-    assert_equal(d.pointer_shape_at(Point(x, y), screen), String("ew-resize"))
+    assert_equal(desktop.pointer_shape_at(Point(x, y), screen), String("ew-resize"))
     assert_equal(
-        d.pointer_shape_at(Point(x - 3, y), screen) == String("ew-resize"),
+        desktop.pointer_shape_at(Point(x - 3, y), screen) == String("ew-resize"),
         False,
     )
-    var before = d.config.test_split_wide
-    _ = d.handle_event(
+    var before = desktop.config.test_split_wide
+    _ = desktop.handle_event(
         Event.mouse_event(Point(x, y), MOUSE_BUTTON_LEFT, True, False), screen,
     )
-    _ = d.handle_event(
+    _ = desktop.handle_event(
         Event.mouse_event(Point(x + 20, y), MOUSE_BUTTON_LEFT, True, True),
         screen,
     )
-    _ = d.handle_event(
+    _ = desktop.handle_event(
         Event.mouse_event(Point(x + 20, y), MOUSE_BUTTON_LEFT, False, False),
         screen,
     )
-    d.dap_tick(screen)
-    assert_true(d.config.test_split_wide > before)
-    d.paint(canvas, screen)
-    assert_equal(d.test_pane.results.split_wide.divider_rect().a.x, div.a.x + 20)
+    desktop.dap_tick(screen)
+    assert_true(desktop.config.test_split_wide > before)
+    desktop.paint(canvas, screen)
+    assert_equal(desktop.test_pane.results.split_wide.divider_rect().a.x, div.a.x + 20)
 
 
 def test_results_view_leaves_its_regions_to_a_host_that_draws() raises:
@@ -750,7 +750,7 @@ def test_desktop_mirrors_outside_runs_into_the_tests_panel() raises:
     """A terminal's run opens the Tests panel and follows it there; a
     finished run that was never shown (a re-attached terminal's last)
     doesn't take the panel; the panel's own run keeps it."""
-    var d = Desktop()
+    var desktop = Desktop()
     var path = _temp_path(String("mirror-term.jsonl"))
     var term = TerminalPane()
     term.results.start(path, one_run=True)
@@ -759,27 +759,27 @@ def test_desktop_mirrors_outside_runs_into_the_tests_panel() raises:
         '{"event": "result", "id": "a", "outcome": "passed"}\n'
     ))
     term.results.poll()
-    d.terminal_panes.append(term^)
-    d._mirror_test_runs()
-    assert_true(d.test_pane.mirroring())
-    assert_true(d.test_pane.visible)
-    assert_true(d._test_output_held)
-    assert_equal(d.test_pane.mirror_label, String("Terminal"))
-    assert_equal(d.test_pane.results.report.total, 3)
+    desktop.terminal_panes.append(term^)
+    desktop._mirror_test_runs()
+    assert_true(desktop.test_pane.mirroring())
+    assert_true(desktop.test_pane.visible)
+    assert_true(desktop._test_output_held)
+    assert_equal(desktop.test_pane.mirror_label, String("Terminal"))
+    assert_equal(desktop.test_pane.results.report.total, 3)
     # Closed by the user: further results of the same run don't reopen it.
-    d._test_output_held = False
-    d.test_pane.visible = False
+    desktop._test_output_held = False
+    desktop.test_pane.visible = False
     _ = write_file(path, String(
         '{"event": "collected", "total": 3}\n'
         '{"event": "result", "id": "a", "outcome": "passed"}\n'
         '{"event": "result", "id": "b", "outcome": "failed"}\n'
         '{"event": "finish", "exit_code": 1}\n'
     ))
-    d.terminal_panes[0].results.poll()
-    d._mirror_test_runs()
-    assert_false(d._test_output_held)
-    assert_equal(d.test_pane.results.report.failed(), 1)
-    assert_true(d.test_pane.results.report.finished)
+    desktop.terminal_panes[0].results.poll()
+    desktop._mirror_test_runs()
+    assert_false(desktop._test_output_held)
+    assert_equal(desktop.test_pane.results.report.failed(), 1)
+    assert_true(desktop.test_pane.results.report.finished)
     # Another terminal whose report is a finished run: old news.
     var other_path = _temp_path(String("mirror-old.jsonl"))
     var other = TerminalPane()
@@ -789,9 +789,9 @@ def test_desktop_mirrors_outside_runs_into_the_tests_panel() raises:
         '{"event": "finish", "exit_code": 0}\n'
     ))
     other.results.poll()
-    d.terminal_panes.append(other^)
-    d._mirror_test_runs()
-    assert_equal(d.test_pane.mirror_source, path)
+    desktop.terminal_panes.append(other^)
+    desktop._mirror_test_runs()
+    assert_equal(desktop.test_pane.mirror_source, path)
     # The next run in the first terminal is new: it opens the panel.
     _ = write_file(path, String(
         '{"event": "collected", "total": 3}\n'
@@ -800,12 +800,12 @@ def test_desktop_mirrors_outside_runs_into_the_tests_panel() raises:
         '{"event": "finish", "exit_code": 1}\n'
         '{"event": "collected", "total": 7}\n'
     ))
-    d.terminal_panes[0].results.poll()
-    d._mirror_test_runs()
-    assert_true(d._test_output_held)
-    assert_equal(d.test_pane.results.report.total, 7)
-    d.terminal_panes[0].results.discard()
-    d.terminal_panes[1].results.discard()
+    desktop.terminal_panes[0].results.poll()
+    desktop._mirror_test_runs()
+    assert_true(desktop._test_output_held)
+    assert_equal(desktop.test_pane.results.report.total, 7)
+    desktop.terminal_panes[0].results.discard()
+    desktop.terminal_panes[1].results.discard()
 
 
 def test_git_view_shows_the_hooks_tests() raises:
@@ -853,11 +853,11 @@ def test_git_view_shows_the_hooks_tests() raises:
 def test_native_git_window_reads_the_ops_tests() raises:
     """The native results views reach the git op's tests through their own
     tag, so a git window shows them with the Tests panel's views."""
-    var d = Desktop()
-    d.local_changes.op_tests.report = _sample_report()
-    var st = d.native_test_state(GIT_TESTS_TAG, -1, -1)
+    var desktop = Desktop()
+    desktop.local_changes.op_tests.report = _sample_report()
+    var st = desktop.native_test_state(GIT_TESTS_TAG, -1, -1)
     assert_equal(json_get_int(st, String("count"), -1), 2)
-    var nothing = d.native_test_state(0, -1, -1)
+    var nothing = desktop.native_test_state(0, -1, -1)
     assert_equal(json_get_int(nothing, String("count"), -1), 0)
 
 

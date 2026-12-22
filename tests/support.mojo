@@ -59,19 +59,19 @@ def _canvas_row(c: Canvas, y: Int, x0: Int, x1: Int) -> String:
     return out^
 
 
-def _document_names(d: Desktop) -> List[String]:
+def _document_names(desktop: Desktop) -> List[String]:
     """Basenames of the file-backed editor windows currently open, in
     window order. Test helper for the window-cap assertions."""
     var out = List[String]()
-    for ref window in d.windows.windows:
+    for ref window in desktop.windows.windows:
         if window.is_editor \
                 and len(window.editor.file_path.as_bytes()) > 0:
             out.append(basename(window.editor.file_path))
     return out^
 
 
-def _docs_contains(d: Desktop, name: String) -> Bool:
-    var names = _document_names(d)
+def _docs_contains(desktop: Desktop, name: String) -> Bool:
+    var names = _document_names(desktop)
     for ref current_name in names:
         if current_name == name:
             return True

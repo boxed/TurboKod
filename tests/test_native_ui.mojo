@@ -44,21 +44,21 @@ from support import _SCREEN, _git_capture, _run_git, _temp_path, setup_test_env
 
 
 def _native_desktop(text: String) -> Desktop:
-    var d = Desktop()
-    d.host_owns_menu = True
-    d.config.native_ui = True
-    d.set_settings_detached(True)   # as the macOS host does
-    d.windows.add(Window.editor_window(
+    var desktop = Desktop()
+    desktop.host_owns_menu = True
+    desktop.config.native_ui = True
+    desktop.set_settings_detached(True)   # as the macOS host does
+    desktop.windows.add(Window.editor_window(
         String("buf"), Rect(0, 1, 60, 20), text,
     ))
-    return d^
+    return desktop^
 
 
-def _screen_has(mut d: Desktop, needle: String) raises -> Bool:
+def _screen_has(mut desktop: Desktop, needle: String) raises -> Bool:
     """True when ``needle`` appears on some painted row."""
     var canvas = Canvas(_SCREEN.b.x, _SCREEN.b.y)
     canvas.clear(default_attr())
-    d.paint(canvas, _SCREEN)
+    desktop.paint(canvas, _SCREEN)
     for y in range(_SCREEN.b.y):
         var row = String("")
         for x in range(_SCREEN.b.x):
@@ -69,115 +69,115 @@ def _screen_has(mut d: Desktop, needle: String) raises -> Bool:
 
 
 def test_confirm_paints_in_grid_with_native_ui_off() raises:
-    var d = _native_desktop(String("x\n"))
-    d.config.native_ui = False
-    d.confirm_dialog.open(String("Install rust LSP?"), String("Install"))
-    assert_true(_screen_has(d, String("Install rust LSP?")))
+    var desktop = _native_desktop(String("x\n"))
+    desktop.config.native_ui = False
+    desktop.confirm_dialog.open(String("Install rust LSP?"), String("Install"))
+    assert_true(_screen_has(desktop, String("Install rust LSP?")))
 
 
 def test_native_ui_needs_a_host_that_owns_the_menu() raises:
-    var d = Desktop()
-    d.config.native_ui = True
-    assert_false(d.native_ui())   # terminal frontend: always in-grid
-    d.host_owns_menu = True
-    assert_true(d.native_ui())
+    var desktop = Desktop()
+    desktop.config.native_ui = True
+    assert_false(desktop.native_ui())   # terminal frontend: always in-grid
+    desktop.host_owns_menu = True
+    assert_true(desktop.native_ui())
 
 
 def test_view_menu_picks_native_ui() raises:
-    var d = Desktop()
-    d.host_owns_menu = True
-    assert_false(d.config.native_ui)
-    _ = d.dispatch_action(VIEW_NATIVE_UI, _SCREEN)
-    assert_true(d.config.native_ui)
-    _ = d.dispatch_action(VIEW_CLASSIC_UI, _SCREEN)
-    assert_false(d.config.native_ui)
+    var desktop = Desktop()
+    desktop.host_owns_menu = True
+    assert_false(desktop.config.native_ui)
+    _ = desktop.dispatch_action(VIEW_NATIVE_UI, _SCREEN)
+    assert_true(desktop.config.native_ui)
+    _ = desktop.dispatch_action(VIEW_CLASSIC_UI, _SCREEN)
+    assert_false(desktop.config.native_ui)
 
 
 def test_native_confirm_ignores_grid_keys_and_takes_the_host_answer() raises:
-    var d = _native_desktop(String("x\n"))
-    d._pending_action = String("lsp:install")
-    d._pending_arg = String("rust")
-    d.confirm_dialog.open(String("Install rust LSP?"), String("Install"))
-    assert_true(d.native_dialog_active())
-    assert_false(_screen_has(d, String("Install rust LSP?")))
+    var desktop = _native_desktop(String("x\n"))
+    desktop._pending_action = String("lsp:install")
+    desktop._pending_arg = String("rust")
+    desktop.confirm_dialog.open(String("Install rust LSP?"), String("Install"))
+    assert_true(desktop.native_dialog_active())
+    assert_false(_screen_has(desktop, String("Install rust LSP?")))
     # "c" would press Cancel in-grid; behind a native sheet it does nothing.
-    _ = d.handle_event(Event.key_event(UInt32(ord("c"))), _SCREEN)
-    assert_true(d.confirm_dialog.active)
-    _ = d.native_confirm_answer(-1)
-    assert_false(d.confirm_dialog.active)
-    assert_equal(d._pending_action, String(""))
-    assert_false(d.install_runner.is_active())
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("c"))), _SCREEN)
+    assert_true(desktop.confirm_dialog.active)
+    _ = desktop.native_confirm_answer(-1)
+    assert_false(desktop.confirm_dialog.active)
+    assert_equal(desktop._pending_action, String(""))
+    assert_false(desktop.install_runner.is_active())
 
 
 def test_find_goes_to_the_bar_and_go_to_line_is_a_native_prompt() raises:
-    var d = _native_desktop(String("a\nb\nc\nd\n"))
-    _ = d.dispatch_action(EDITOR_FIND, _SCREEN)
-    assert_false(d.prompt.active)
-    assert_equal(d.native_find_request, String("find"))
-    _ = d.dispatch_action(EDITOR_GOTO, _SCREEN)
-    assert_true(d.native_dialog_active())
-    assert_equal(d.native_prompt_action(), String("Go"))
+    var desktop = _native_desktop(String("a\nb\nc\nd\n"))
+    _ = desktop.dispatch_action(EDITOR_FIND, _SCREEN)
+    assert_false(desktop.prompt.active)
+    assert_equal(desktop.native_find_request, String("find"))
+    _ = desktop.dispatch_action(EDITOR_GOTO, _SCREEN)
+    assert_true(desktop.native_dialog_active())
+    assert_equal(desktop.native_prompt_action(), String("Go"))
 
 
 def test_native_go_to_line_answer_runs_the_submit_path() raises:
-    var d = _native_desktop(String("a\nb\nc\nd\n"))
-    _ = d.dispatch_action(EDITOR_GOTO, _SCREEN)
-    _ = d.native_prompt_answer(String("3"), True)
-    assert_false(d.prompt.active)
-    assert_equal(d.windows.windows[0].editor.primary_caret().row, 2)
+    var desktop = _native_desktop(String("a\nb\nc\nd\n"))
+    _ = desktop.dispatch_action(EDITOR_GOTO, _SCREEN)
+    _ = desktop.native_prompt_answer(String("3"), True)
+    assert_false(desktop.prompt.active)
+    assert_equal(desktop.windows.windows[0].editor.primary_caret().row, 2)
 
 
 def test_native_prompt_cancel_closes_without_submitting() raises:
-    var d = _native_desktop(String("a\nb\nc\nd\n"))
-    _ = d.dispatch_action(EDITOR_GOTO, _SCREEN)
-    _ = d.native_prompt_answer(String("3"), False)
-    assert_false(d.prompt.active)
-    assert_equal(d.windows.windows[0].editor.primary_caret().row, 0)
+    var desktop = _native_desktop(String("a\nb\nc\nd\n"))
+    _ = desktop.dispatch_action(EDITOR_GOTO, _SCREEN)
+    _ = desktop.native_prompt_answer(String("3"), False)
+    assert_false(desktop.prompt.active)
+    assert_equal(desktop.windows.windows[0].editor.primary_caret().row, 0)
     # Enter now goes to the editor, not a lingering prompt.
-    _ = d.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
-    assert_false(d.native_dialog_active())
+    _ = desktop.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
+    assert_false(desktop.native_dialog_active())
 
 
 def test_native_ui_tabs_fill_the_workspace_frameless() raises:
-    var d = _native_desktop(String("a\nb\n"))
+    var desktop = _native_desktop(String("a\nb\n"))
     var canvas = Canvas(_SCREEN.b.x, _SCREEN.b.y)
     canvas.clear(default_attr())
     # Framed, overlapping windows are the terminal frontend's: every look
     # in the app is tabbed.
-    d.host_owns_menu = False
-    d.paint(canvas, _SCREEN)
-    var before = d.windows.windows[0].rect
-    d.host_owns_menu = True
-    d.paint(canvas, _SCREEN)
-    ref w = d.windows.windows[0]
+    desktop.host_owns_menu = False
+    desktop.paint(canvas, _SCREEN)
+    var before = desktop.windows.windows[0].rect
+    desktop.host_owns_menu = True
+    desktop.paint(canvas, _SCREEN)
+    ref w = desktop.windows.windows[0]
     assert_true(w.frameless)
-    assert_true(w.rect == d.workspace_rect(_SCREEN))
+    assert_true(w.rect == desktop.workspace_rect(_SCREEN))
     assert_true(w.interior() == w.rect)
     # The border's hit zones are gone: the top row is editor text.
     assert_false(w.title_bar_hit(w.rect.a))
     assert_false(w.close_button_hit(w.rect.a))
     # The host's tab strip replaces the in-grid one.
-    assert_true(d.tab_bar_rect(_SCREEN).is_empty())
+    assert_true(desktop.tab_bar_rect(_SCREEN).is_empty())
     # Leaving the tabbed layout restores the framed window where it was.
-    d.host_owns_menu = False
-    d.paint(canvas, _SCREEN)
-    assert_false(d.windows.windows[0].frameless)
-    assert_true(d.windows.windows[0].rect == before)
+    desktop.host_owns_menu = False
+    desktop.paint(canvas, _SCREEN)
+    assert_false(desktop.windows.windows[0].frameless)
+    assert_true(desktop.windows.windows[0].rect == before)
 
 
 def test_tv_look_in_the_app_is_tabbed_inside_the_hosts_frame() raises:
     var text = String("")
     for number in range(100):
         text += String(number) + String("\n")
-    var d = _native_desktop(text)
-    d.config.native_ui = False
+    var desktop = _native_desktop(text)
+    desktop.config.native_ui = False
     var canvas = Canvas(_SCREEN.b.x, _SCREEN.b.y)
     canvas.clear(default_attr())
-    d.paint(canvas, _SCREEN)
-    assert_true(d.tv_frame())
-    ref w = d.windows.windows[0]
+    desktop.paint(canvas, _SCREEN)
+    assert_true(desktop.tv_frame())
+    ref w = desktop.windows.windows[0]
     assert_true(w.frameless)
-    assert_true(w.rect == d.workspace_rect(_SCREEN))
+    assert_true(w.rect == desktop.workspace_rect(_SCREEN))
     # The last column is the window's own scroll bar, not editor text.
     assert_equal(w.interior().b.x, w.rect.b.x - 1)
     assert_equal(canvas.get(w.rect.b.x - 1, w.rect.a.y).glyph, String("▲"))
@@ -186,45 +186,45 @@ def test_tv_look_in_the_app_is_tabbed_inside_the_hosts_frame() raises:
     # windows), both outside the frame, then the frame's bottom border,
     # then the workspace.
     var y = _SCREEN.b.y
-    assert_true(d.tab_bar_rect(_SCREEN) == Rect(0, y - 2, _SCREEN.b.x, y - 1))
-    assert_equal(d.workspace_rect(_SCREEN).b.y, y - 3)
+    assert_true(desktop.tab_bar_rect(_SCREEN) == Rect(0, y - 2, _SCREEN.b.x, y - 1))
+    assert_equal(desktop.workspace_rect(_SCREEN).b.y, y - 3)
     # Double lines while the window is key, single otherwise.
     assert_true(String("════") in _row_text(canvas, y - 3))
-    d.host_focused = False
-    d.paint(canvas, _SCREEN)
+    desktop.host_focused = False
+    desktop.paint(canvas, _SCREEN)
     assert_true(String("────") in _row_text(canvas, y - 3))
-    d.file_tree.visible = True
-    d.paint(canvas, _SCREEN)
-    assert_equal(d.file_tree.rect(_SCREEN).b.y, y - 3)
+    desktop.file_tree.visible = True
+    desktop.paint(canvas, _SCREEN)
+    assert_equal(desktop.file_tree.rect(_SCREEN).b.y, y - 3)
 
 
 def test_tv_look_keeps_overlapping_windows_in_the_terminal() raises:
-    var d = _native_desktop(String("a\n"))
-    d.config.native_ui = False
-    d.host_owns_menu = False
+    var desktop = _native_desktop(String("a\n"))
+    desktop.config.native_ui = False
+    desktop.host_owns_menu = False
     var canvas = Canvas(_SCREEN.b.x, _SCREEN.b.y)
     canvas.clear(default_attr())
-    d.paint(canvas, _SCREEN)
-    assert_false(d.tv_frame())
-    assert_false(d.windows.windows[0].frameless)
-    assert_equal(d.workspace_rect(_SCREEN).b.y, _SCREEN.b.y - 2)
+    desktop.paint(canvas, _SCREEN)
+    assert_false(desktop.tv_frame())
+    assert_false(desktop.windows.windows[0].frameless)
+    assert_equal(desktop.workspace_rect(_SCREEN).b.y, _SCREEN.b.y - 2)
 
 
 def test_tv_frame_title_and_proxy_follow_the_focused_file() raises:
-    var d = _native_desktop(String("a\n"))
-    d.config.native_ui = False
-    d.project = Optional[String](String("/x/proj"))
-    d.windows.windows[0].editor.file_path = String("/x/proj/a.txt")
-    assert_equal(d.frame_title(), String("buf — proj"))
-    assert_equal(d.frame_path(), String("/x/proj/a.txt"))
-    var span = d.frame_title_span(80)
+    var desktop = _native_desktop(String("a\n"))
+    desktop.config.native_ui = False
+    desktop.project = Optional[String](String("/x/proj"))
+    desktop.windows.windows[0].editor.file_path = String("/x/proj/a.txt")
+    assert_equal(desktop.frame_title(), String("buf — proj"))
+    assert_equal(desktop.frame_path(), String("/x/proj/a.txt"))
+    var span = desktop.frame_title_span(80)
     assert_true(span[0] >= 0)
     assert_equal(span[1], span[0] + 3)
     assert_equal(span[2] - span[1], 10)
     var canvas = Canvas(80, 30)
     canvas.clear(default_attr())
-    d.host_focused = True
-    d.paint_frame(canvas, Rect(0, 0, 80, 30), False)
+    desktop.host_focused = True
+    desktop.paint_frame(canvas, Rect(0, 0, 80, 30), False)
     assert_equal(canvas.get(0, 0).glyph, String("╔"))
     assert_equal(canvas.get(2, 0).glyph, String("■"))
     assert_equal(canvas.get(77, 0).glyph, String("▲"))
@@ -235,82 +235,82 @@ def test_tv_frame_title_and_proxy_follow_the_focused_file() raises:
     assert_equal(canvas.get(79, 27).glyph, String("╝"))
     assert_equal(canvas.get(79, 28).glyph, String(" "))
     assert_equal(canvas.get(0, 29).glyph, String(" "))
-    d.paint_frame(canvas, Rect(0, 0, 80, 30), True)
+    desktop.paint_frame(canvas, Rect(0, 0, 80, 30), True)
     assert_equal(canvas.get(77, 0).glyph, String("▼"))
     # No file: the project; nothing at all: no icon.
-    d.windows.windows[0].editor.file_path = String("")
-    assert_equal(d.frame_path(), String("/x/proj"))
-    d.project = Optional[String]()
-    assert_true(d.frame_title_span(80)[0] < 0)
+    desktop.windows.windows[0].editor.file_path = String("")
+    assert_equal(desktop.frame_path(), String("/x/proj"))
+    desktop.project = Optional[String]()
+    assert_true(desktop.frame_title_span(80)[0] < 0)
     # Too narrow for the title between the boxes.
-    assert_equal(d.frame_title_span(12)[1], -1)
+    assert_equal(desktop.frame_title_span(12)[1], -1)
 
 
 def test_tabbed_session_saves_the_framed_layout() raises:
-    var d = _native_desktop(String("a\n"))
+    var desktop = _native_desktop(String("a\n"))
     # Keep the workspace fixed across the switch (the in-grid tab bar's
     # row would otherwise rescale the layout proportionally).
-    d.config.tab_bar = False
+    desktop.config.tab_bar = False
     var canvas = Canvas(_SCREEN.b.x, _SCREEN.b.y)
     canvas.clear(default_attr())
-    d.host_owns_menu = False
-    d.paint(canvas, _SCREEN)
-    var framed = d.windows.windows[0].rect
-    d.host_owns_menu = True
-    d.paint(canvas, _SCREEN)
-    d.project = Optional[String](String("/x"))
-    d.windows.windows[0].editor.file_path = String("/x/a.txt")
-    var snap = d._snapshot_session()
+    desktop.host_owns_menu = False
+    desktop.paint(canvas, _SCREEN)
+    var framed = desktop.windows.windows[0].rect
+    desktop.host_owns_menu = True
+    desktop.paint(canvas, _SCREEN)
+    desktop.project = Optional[String](String("/x"))
+    desktop.windows.windows[0].editor.file_path = String("/x/a.txt")
+    var snap = desktop._snapshot_session()
     assert_equal(len(snap.windows), 1)
     assert_false(snap.windows[0].win.maximized)
     # The framed rect, scaled to the app's workspace (no menu row), not the
     # tab's whole workspace.
     var saved = snap.windows[0].win.rect
-    assert_false(saved == d.workspace_rect(_SCREEN))
+    assert_false(saved == desktop.workspace_rect(_SCREEN))
     assert_equal(saved.a.x, framed.a.x)
     assert_equal(saved.b.x, framed.b.x)
 
 
 def test_close_tab_asks_before_dropping_unsaved_work() raises:
-    var d = _native_desktop(String("a\n"))
-    d.windows.windows[0].editor.dirty = True
-    d.close_tab(0)
-    assert_equal(len(d.windows.windows), 1)
-    assert_true(d.native_dialog_active())
-    var labels = d.confirm_dialog.labels.copy()
+    var desktop = _native_desktop(String("a\n"))
+    desktop.windows.windows[0].editor.dirty = True
+    desktop.close_tab(0)
+    assert_equal(len(desktop.windows.windows), 1)
+    assert_true(desktop.native_dialog_active())
+    var labels = desktop.confirm_dialog.labels.copy()
     assert_equal(labels[1], String("Delete"))
 
 
-def _quick_open_with(mut d: Desktop, paths: List[String]):
+def _quick_open_with(mut desktop: Desktop, paths: List[String]):
     """Quick Open up with ``paths`` already indexed (no async indexer)."""
-    d.quick_open.active = True
+    desktop.quick_open.active = True
     for ref path in paths:
-        d.quick_open.entries.append(path)
-    d.quick_open.set_query(String("x"))
-    d.quick_open.set_query(String(""))
+        desktop.quick_open.entries.append(path)
+    desktop.quick_open.set_query(String("x"))
+    desktop.quick_open.set_query(String(""))
 
 
 def test_an_open_picker_is_a_declarative_surface_in_every_look() raises:
     """One description of the picker, drawn by whichever projector the
     look uses: the grid included."""
-    var d = Desktop()
-    _quick_open_with(d, [String("/a/one.txt"), String("/a/two.txt")])
-    assert_equal(d.picker_kind(), String("quick_open"))
-    assert_equal(d.ui_surface(), String("picker"))
-    var tree = d.ui_tree(String("picker"))
+    var desktop = Desktop()
+    _quick_open_with(desktop, [String("/a/one.txt"), String("/a/two.txt")])
+    assert_equal(desktop.picker_kind(), String("quick_open"))
+    assert_equal(desktop.ui_surface(), String("picker"))
+    var tree = desktop.ui_tree(String("picker"))
     var list = tree.children[0].children[1].copy()
     assert_equal(list.key, String("results"))
     assert_equal(list.count, 2)
     assert_equal(len(list.rows), 2)
     # Typing in the field and opening go through the same paths.
-    _ = d.ui_apply(String("picker"), [ui_set(String("query"), String("two"))])
-    assert_equal(len(d.quick_open.matched), 1)
-    d.host_owns_menu = True
-    d.config.native_ui = True
-    assert_equal(d.picker_kind(), String("quick_open"))
-    d.picker_close()
-    assert_false(d.quick_open.active)
-    assert_equal(d.picker_kind(), String(""))
+    _ = desktop.ui_apply(String("picker"), [ui_set(String("query"), String("two"))])
+    assert_equal(len(desktop.quick_open.matched), 1)
+    desktop.host_owns_menu = True
+    desktop.config.native_ui = True
+    assert_equal(desktop.picker_kind(), String("quick_open"))
+    desktop.picker_close()
+    assert_false(desktop.quick_open.active)
+    assert_equal(desktop.picker_kind(), String(""))
 
 
 def test_native_quick_open_filters_and_opens_the_picked_row() raises:
@@ -318,15 +318,15 @@ def test_native_quick_open_filters_and_opens_the_picked_row() raises:
     var b = _temp_path(String("_nqo_beta.txt"))
     _ = write_file(a, String("alpha\n"))
     _ = write_file(b, String("beta\n"))
-    var d = _native_desktop(String("x\n"))
-    _quick_open_with(d, [a, b])
-    assert_equal(len(d.quick_open.matched), 2)
-    d.picker_set(String("query"), String("beta"))
-    assert_equal(len(d.quick_open.matched), 1)
-    _ = d.picker_activate(0, 0, _SCREEN)
-    assert_false(d.quick_open.active)
-    var f = d.windows.focused
-    assert_equal(d.windows.windows[f].editor.file_path, b)
+    var desktop = _native_desktop(String("x\n"))
+    _quick_open_with(desktop, [a, b])
+    assert_equal(len(desktop.quick_open.matched), 2)
+    desktop.picker_set(String("query"), String("beta"))
+    assert_equal(len(desktop.quick_open.matched), 1)
+    _ = desktop.picker_activate(0, 0, _SCREEN)
+    assert_false(desktop.quick_open.active)
+    var f = desktop.windows.focused
+    assert_equal(desktop.windows.windows[f].editor.file_path, b)
 
 
 def test_quick_open_enter_opens_a_typed_absolute_path() raises:
@@ -334,91 +334,91 @@ def test_quick_open_enter_opens_a_typed_absolute_path() raises:
     var b = _temp_path(String("_nqo_unlisted.txt"))
     _ = write_file(a, String("alpha\n"))
     _ = write_file(b, String("beta\n"))
-    var d = _native_desktop(String("x\n"))
-    _quick_open_with(d, [a])
+    var desktop = _native_desktop(String("x\n"))
+    _quick_open_with(desktop, [a])
     # A path to nothing stays a filter: Enter with no rows does nothing.
-    d.picker_set(String("query"), b + String(".missing"))
-    assert_equal(d.quick_open.typed_path, String(""))
-    _ = d.picker_activate(0, 0, _SCREEN)
-    assert_true(d.quick_open.active)
+    desktop.picker_set(String("query"), b + String(".missing"))
+    assert_equal(desktop.quick_open.typed_path, String(""))
+    _ = desktop.picker_activate(0, 0, _SCREEN)
+    assert_true(desktop.quick_open.active)
     # A pasted absolute path (trailing newline and all) to a file the list
     # doesn't hold opens on Enter, and the status line says it will.
-    d.picker_set(String("query"), String(" ") + b + String("\n"))
-    assert_equal(d.quick_open.typed_path, b)
-    _ = d.picker_activate(0, 0, _SCREEN)
-    assert_false(d.quick_open.active)
-    var f = d.windows.focused
-    assert_equal(d.windows.windows[f].editor.file_path, b)
+    desktop.picker_set(String("query"), String(" ") + b + String("\n"))
+    assert_equal(desktop.quick_open.typed_path, b)
+    _ = desktop.picker_activate(0, 0, _SCREEN)
+    assert_false(desktop.quick_open.active)
+    var f = desktop.windows.focused
+    assert_equal(desktop.windows.windows[f].editor.file_path, b)
 
 
 def test_native_project_find_fields_and_toggles_rerun_the_search() raises:
-    var d = _native_desktop(String("x\n"))
-    d.project_find.open(String("/nonexistent-root"))
-    assert_equal(d.picker_kind(), String("project_find"))
-    d.picker_set(String("query"), String("needle"))
-    assert_equal(d.project_find.query.text, String("needle"))
-    assert_true(d.project_find.searching())   # debounce pending
-    d.picker_set(String("replace"), String("pin"))
-    assert_equal(d.project_find.replace.text, String("pin"))
-    var was_on = d.project_find.opts.regex
-    d.picker_option(String("regex"), not was_on)
-    assert_true(d.project_find.opts.regex != was_on)
-    d.picker_option(String("regex"), was_on)   # leave it as found
+    var desktop = _native_desktop(String("x\n"))
+    desktop.project_find.open(String("/nonexistent-root"))
+    assert_equal(desktop.picker_kind(), String("project_find"))
+    desktop.picker_set(String("query"), String("needle"))
+    assert_equal(desktop.project_find.query.text, String("needle"))
+    assert_true(desktop.project_find.searching())   # debounce pending
+    desktop.picker_set(String("replace"), String("pin"))
+    assert_equal(desktop.project_find.replace.text, String("pin"))
+    var was_on = desktop.project_find.opts.regex
+    desktop.picker_option(String("regex"), not was_on)
+    assert_true(desktop.project_find.opts.regex != was_on)
+    desktop.picker_option(String("regex"), was_on)   # leave it as found
     # Buttons need results to act on: with none, nothing is docked.
-    d.picker_action(String("send_to_panel"), _SCREEN)
-    assert_true(d.project_find.active)
-    assert_equal(len(d.find_results_pane.matches), 0)
-    assert_false(d.panel_focus_request)
+    desktop.picker_action(String("send_to_panel"), _SCREEN)
+    assert_true(desktop.project_find.active)
+    assert_equal(len(desktop.find_results_pane.matches), 0)
+    assert_false(desktop.panel_focus_request)
     # With a result, the set is docked into the results pane, which
     # takes the focus, and the picker closes.
-    d.project_find.matches.append(ProjectMatch(
+    desktop.project_find.matches.append(ProjectMatch(
         String("/nonexistent-root/a.txt"), String("a.txt"), 3,
         String("a needle here"),
     ))
-    d.picker_action(String("send_to_panel"), _SCREEN)
-    assert_false(d.project_find.active)
-    assert_equal(len(d.find_results_pane.matches), 1)
-    assert_equal(d.find_results_pane.matches[0].rel, String("a.txt"))
-    assert_equal(d.find_results_pane.matches[0].line_no, 3)
-    assert_equal(d.key_target().kind, DOCK_FIND_RESULTS_PANE)
+    desktop.picker_action(String("send_to_panel"), _SCREEN)
+    assert_false(desktop.project_find.active)
+    assert_equal(len(desktop.find_results_pane.matches), 1)
+    assert_equal(desktop.find_results_pane.matches[0].rel, String("a.txt"))
+    assert_equal(desktop.find_results_pane.matches[0].line_no, 3)
+    assert_equal(desktop.key_target().kind, DOCK_FIND_RESULTS_PANE)
     # Docked, so the floating panels' window isn't made key.
-    assert_false(d.panel_focus_request)
+    assert_false(desktop.panel_focus_request)
 
 
 def test_welcome_choices_apply_live_and_finish_once() raises:
-    var d = Desktop()
-    d.host_owns_menu = True
-    assert_false(d.config.welcome_done)
-    d.apply_welcome(True, False, String("Dracula"), d.font_label(), 13, False)
-    assert_true(d.config.native_ui)
-    assert_equal(d.config.theme, String("Dracula"))
-    assert_equal(d.active_theme.name, String("Dracula"))
-    assert_equal(d.config.font_size, 13)
-    assert_false(d.config.welcome_done)   # still choosing
-    d.apply_welcome(False, True, String("Turbo C++ 3.0"), d.font_label(), 0, True)
-    assert_false(d.config.native_ui)
-    assert_true(d.platinum_ui())
-    assert_true(d.settings.cfg.platinum_ui)
-    assert_true(d.config.welcome_done)
+    var desktop = Desktop()
+    desktop.host_owns_menu = True
+    assert_false(desktop.config.welcome_done)
+    desktop.apply_welcome(True, False, String("Dracula"), desktop.font_label(), 13, False)
+    assert_true(desktop.config.native_ui)
+    assert_equal(desktop.config.theme, String("Dracula"))
+    assert_equal(desktop.active_theme.name, String("Dracula"))
+    assert_equal(desktop.config.font_size, 13)
+    assert_false(desktop.config.welcome_done)   # still choosing
+    desktop.apply_welcome(False, True, String("Turbo C++ 3.0"), desktop.font_label(), 0, True)
+    assert_false(desktop.config.native_ui)
+    assert_true(desktop.platinum_ui())
+    assert_true(desktop.settings.cfg.platinum_ui)
+    assert_true(desktop.config.welcome_done)
 
 
 def test_native_popup_lists_rows_and_dismisses_through_its_handler() raises:
-    var d = _native_desktop(String("x\n"))
-    d.spell_menu.open(Point(4, 6), spell_menu_items(False), String("wrod"))
-    assert_equal(d.native_popup_kind(), String("spell"))
-    var items = d.native_popup_items()
+    var desktop = _native_desktop(String("x\n"))
+    desktop.spell_menu.open(Point(4, 6), spell_menu_items(False), String("wrod"))
+    assert_equal(desktop.native_popup_kind(), String("spell"))
+    var items = desktop.native_popup_items()
     assert_equal(len(items), 2)
     assert_true(items[0].enabled)
     assert_false(items[1].enabled)   # no project: project dictionary grayed
-    var at = d.native_popup_anchor()
+    var at = desktop.native_popup_anchor()
     assert_equal(at.x, 4)
     assert_equal(at.y, 6)
     # Grid input can't answer it behind the NSMenu's back.
-    _ = d.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
-    assert_true(d.spell_menu.active)
-    _ = d.native_popup_choose(0)
-    assert_false(d.spell_menu.active)
-    assert_equal(d.native_popup_kind(), String(""))
+    _ = desktop.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
+    assert_true(desktop.spell_menu.active)
+    _ = desktop.native_popup_choose(0)
+    assert_false(desktop.spell_menu.active)
+    assert_equal(desktop.native_popup_kind(), String(""))
 
 
 def _repo_with_a_change() raises -> String:
@@ -435,71 +435,71 @@ def _repo_with_a_change() raises -> String:
     return root^
 
 
-def _wait_git(mut d: Desktop):
+def _wait_git(mut desktop: Desktop):
     for _ in range(500):
-        d.local_changes.tick()
-        if not d.local_changes.native_busy():
+        desktop.local_changes.tick()
+        if not desktop.local_changes.native_busy():
             return
         sleep_ms(10)
 
 
 def test_native_git_stages_and_commits_through_the_views_own_paths() raises:
     var root = _repo_with_a_change()
-    var d = _native_desktop(String("x\n"))
-    d.local_changes.open(root)
-    assert_true(d.native_git_active())
-    assert_equal(len(d.local_changes.files), 1)
-    d.native_git_select(0, 0, _SCREEN)
-    assert_true(d.local_changes.native_shows_file())
-    d.native_git_key(0, UInt32(0x20), UInt8(0), _SCREEN)   # Space: stage
-    assert_equal(Int(d.local_changes.files[0].staged), Int(ord("M")))
-    d.native_git_key(0, UInt32(ord("c")), UInt8(0), _SCREEN)   # c: commit
-    assert_equal(d.local_changes.native_overlay_kind(), String("commit"))
-    d.native_git_answer(String("ok"), String("second"))
-    _wait_git(d)
+    var desktop = _native_desktop(String("x\n"))
+    desktop.local_changes.open(root)
+    assert_true(desktop.native_git_active())
+    assert_equal(len(desktop.local_changes.files), 1)
+    desktop.native_git_select(0, 0, _SCREEN)
+    assert_true(desktop.local_changes.native_shows_file())
+    desktop.native_git_key(0, UInt32(0x20), UInt8(0), _SCREEN)   # Space: stage
+    assert_equal(Int(desktop.local_changes.files[0].staged), Int(ord("M")))
+    desktop.native_git_key(0, UInt32(ord("c")), UInt8(0), _SCREEN)   # c: commit
+    assert_equal(desktop.local_changes.native_overlay_kind(), String("commit"))
+    desktop.native_git_answer(String("ok"), String("second"))
+    _wait_git(desktop)
     var log = _git_capture(root, string_list(
         String("log"), String("--format=%s"),
     ))
     assert_true(String("second") in log)
-    assert_true(d.native_git_close())
-    assert_false(d.native_git_active())
+    assert_true(desktop.native_git_close())
+    assert_false(desktop.native_git_active())
 
 
 def test_native_git_overlay_cancel_and_status_dismiss() raises:
     var root = _repo_with_a_change()
-    var d = _native_desktop(String("x\n"))
-    d.local_changes.open(root)
-    d.native_git_select(0, 0, _SCREEN)
+    var desktop = _native_desktop(String("x\n"))
+    desktop.local_changes.open(root)
+    desktop.native_git_select(0, 0, _SCREEN)
     # Nothing staged: committing reports instead of opening the prompt.
-    d.native_git_key(0, UInt32(ord("c")), UInt8(0), _SCREEN)
-    assert_equal(d.local_changes.native_overlay_kind(), String("status"))
-    d.native_git_answer(String("ok"), String(""))
-    assert_equal(d.local_changes.native_overlay_kind(), String(""))
-    # ``d`` on a file asks first; Cancel leaves the change alone.
-    d.native_git_key(0, UInt32(ord("d")), UInt8(0), _SCREEN)
-    assert_equal(d.local_changes.native_overlay_kind(), String("revert"))
-    d.native_git_answer(String("cancel"), String(""))
-    assert_equal(d.local_changes.native_overlay_kind(), String(""))
-    assert_equal(len(d.local_changes.files), 1)
-    d.local_changes.release()
+    desktop.native_git_key(0, UInt32(ord("c")), UInt8(0), _SCREEN)
+    assert_equal(desktop.local_changes.native_overlay_kind(), String("status"))
+    desktop.native_git_answer(String("ok"), String(""))
+    assert_equal(desktop.local_changes.native_overlay_kind(), String(""))
+    # ``desktop`` on a file asks first; Cancel leaves the change alone.
+    desktop.native_git_key(0, UInt32(ord("d")), UInt8(0), _SCREEN)
+    assert_equal(desktop.local_changes.native_overlay_kind(), String("revert"))
+    desktop.native_git_answer(String("cancel"), String(""))
+    assert_equal(desktop.local_changes.native_overlay_kind(), String(""))
+    assert_equal(len(desktop.local_changes.files), 1)
+    desktop.local_changes.release()
 
 
 def test_platinum_git_view_is_the_hosts_too() raises:
     """The Mac OS 9 look draws the git view as a Platinum window from the
     same state, so the grid neither paints it nor takes its input."""
     var root = _repo_with_a_change()
-    var d = _native_desktop(String("x\n"))
-    d.config.native_ui = False
-    d.config.platinum_ui = True
-    d.local_changes.open(root)
-    assert_true(d.native_git_active())
-    d.native_git_select(0, 0, _SCREEN)
-    d.native_git_key(0, UInt32(0x20), UInt8(0), _SCREEN)   # Space: stage
-    assert_equal(Int(d.local_changes.files[0].staged), Int(ord("M")))
-    _ = d.dispatch_action(VIEW_CLASSIC_UI, _SCREEN)
-    assert_false(d.native_git_active())   # back in the grid
-    assert_true(d.local_changes.active)
-    d.local_changes.release()
+    var desktop = _native_desktop(String("x\n"))
+    desktop.config.native_ui = False
+    desktop.config.platinum_ui = True
+    desktop.local_changes.open(root)
+    assert_true(desktop.native_git_active())
+    desktop.native_git_select(0, 0, _SCREEN)
+    desktop.native_git_key(0, UInt32(0x20), UInt8(0), _SCREEN)   # Space: stage
+    assert_equal(Int(desktop.local_changes.files[0].staged), Int(ord("M")))
+    _ = desktop.dispatch_action(VIEW_CLASSIC_UI, _SCREEN)
+    assert_false(desktop.native_git_active())   # back in the grid
+    assert_true(desktop.local_changes.active)
+    desktop.local_changes.release()
 
 
 def test_git_view_is_a_window_beside_a_live_project_window() raises:
@@ -508,74 +508,74 @@ def test_git_view_is_a_window_beside_a_live_project_window() raises:
     opens there with the view staying up, and the title names the
     project so several open windows can be told apart."""
     var root = _repo_with_a_change()
-    var d = _native_desktop(String("x\n"))
-    d.project = root
-    _ = d.dispatch_action(GIT_LOCAL_CHANGES, _SCREEN)
-    assert_true(d.native_git_active())
-    var title = d.git_window_title()
+    var desktop = _native_desktop(String("x\n"))
+    desktop.project = root
+    _ = desktop.dispatch_action(GIT_LOCAL_CHANGES, _SCREEN)
+    assert_true(desktop.native_git_active())
+    var title = desktop.git_window_title()
     assert_true(title.startswith(String("Local changes — turbokod_test_")))
     assert_true(title.endswith(String("_native_git")))
-    _ = d.handle_event(Event.key_event(UInt32(ord("z"))), _SCREEN)
-    assert_equal(d.windows.windows[0].editor.buffer.lines[0], String("zx"))
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("z"))), _SCREEN)
+    assert_equal(desktop.windows.windows[0].editor.buffer.lines[0], String("zx"))
     # Git ▸ Local changes again raises the window rather than reopening.
-    assert_false(d.consume_git_front_request())
-    _ = d.dispatch_action(GIT_LOCAL_CHANGES, _SCREEN)
-    assert_true(d.consume_git_front_request())
-    d.native_git_select(0, 0, _SCREEN)
-    d.native_git_open(0, 0, _SCREEN)
-    assert_true(d.local_changes.active)
-    assert_true(d.consume_main_focus_request())
-    d.close_project()
-    assert_false(d.local_changes.active)
-    d.local_changes.release()
+    assert_false(desktop.consume_git_front_request())
+    _ = desktop.dispatch_action(GIT_LOCAL_CHANGES, _SCREEN)
+    assert_true(desktop.consume_git_front_request())
+    desktop.native_git_select(0, 0, _SCREEN)
+    desktop.native_git_open(0, 0, _SCREEN)
+    assert_true(desktop.local_changes.active)
+    assert_true(desktop.consume_main_focus_request())
+    desktop.close_project()
+    assert_false(desktop.local_changes.active)
+    desktop.local_changes.release()
 
 
 def test_git_view_is_its_own_cell_window_in_the_turbo_vision_look() raises:
     var root = _repo_with_a_change()
-    var d = _native_desktop(String("x\n"))
-    d.config.native_ui = False
-    d.local_changes.open(root)
-    assert_true(d.git_window_open())
-    assert_false(d.native_git_active())
-    assert_equal(d.dialog_window(), String(""))
+    var desktop = _native_desktop(String("x\n"))
+    desktop.config.native_ui = False
+    desktop.local_changes.open(root)
+    assert_true(desktop.git_window_open())
+    assert_false(desktop.native_git_active())
+    assert_equal(desktop.dialog_window(), String(""))
     # The workspace is live behind it.
-    _ = d.handle_event(Event.key_event(UInt32(ord("z"))), _SCREEN)
-    assert_equal(d.windows.windows[0].editor.buffer.lines[0], String("zx"))
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("z"))), _SCREEN)
+    assert_equal(desktop.windows.windows[0].editor.buffer.lines[0], String("zx"))
     var canvas = Canvas(_SCREEN.b.x, _SCREEN.b.y)
     canvas.clear(default_attr())
-    d.paint_git_window(canvas, _SCREEN)
-    d.handle_git_window_event(Event.key_event(KEY_ESC), _SCREEN)
-    assert_false(d.git_window_open())
-    d.local_changes.release()
+    desktop.paint_git_window(canvas, _SCREEN)
+    desktop.handle_git_window_event(Event.key_event(KEY_ESC), _SCREEN)
+    assert_false(desktop.git_window_open())
+    desktop.local_changes.release()
 
 
 def test_git_view_stays_modal_in_the_terminal() raises:
     var root = _repo_with_a_change()
-    var d = _native_desktop(String("x\n"))
-    d.host_owns_menu = False
-    d.local_changes.open(root)
-    _ = d.handle_event(Event.key_event(UInt32(ord("z"))), _SCREEN)
-    assert_equal(d.windows.windows[0].editor.buffer.lines[0], String("x"))
-    d.local_changes.release()
+    var desktop = _native_desktop(String("x\n"))
+    desktop.host_owns_menu = False
+    desktop.local_changes.open(root)
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("z"))), _SCREEN)
+    assert_equal(desktop.windows.windows[0].editor.buffer.lines[0], String("x"))
+    desktop.local_changes.release()
 
 
 def test_native_replace_asks_for_the_bar_instead_of_the_prompt() raises:
-    var d = _native_desktop(String("foo\nbar\nfoo\n"))
-    _ = d.dispatch_action(EDITOR_REPLACE, _SCREEN)
-    assert_false(d.prompt.active)
-    assert_equal(d.native_find_request, String("replace"))
+    var desktop = _native_desktop(String("foo\nbar\nfoo\n"))
+    _ = desktop.dispatch_action(EDITOR_REPLACE, _SCREEN)
+    assert_false(desktop.prompt.active)
+    assert_equal(desktop.native_find_request, String("replace"))
 
 
 def test_native_find_bar_steps_replaces_and_remembers_the_needle() raises:
-    var d = _native_desktop(String("foo\nbar\nfoo\n"))
+    var desktop = _native_desktop(String("foo\nbar\nfoo\n"))
     var opts = SearchOptions()
-    d.native_find(String("next"), String("foo"), String(""), opts)
-    assert_equal(d._last_search, String("foo"))   # F3 repeats it
-    var first = d.windows.windows[0].editor.primary_caret().row
-    d.native_find(String("next"), String("foo"), String(""), opts)
-    assert_true(d.windows.windows[0].editor.primary_caret().row != first)
-    d.native_find(String("replace_all"), String("foo"), String("baz"), opts)
-    var text = d.windows.windows[0].editor.text_snapshot()
+    desktop.native_find(String("next"), String("foo"), String(""), opts)
+    assert_equal(desktop._last_search, String("foo"))   # F3 repeats it
+    var first = desktop.windows.windows[0].editor.primary_caret().row
+    desktop.native_find(String("next"), String("foo"), String(""), opts)
+    assert_true(desktop.windows.windows[0].editor.primary_caret().row != first)
+    desktop.native_find(String("replace_all"), String("foo"), String("baz"), opts)
+    var text = desktop.windows.windows[0].editor.text_snapshot()
     assert_false(String("foo") in text)
     assert_true(String("baz") in text)
 
@@ -595,23 +595,23 @@ def test_native_tree_rows_open_and_arm_the_menu() raises:
     _ = _run_git(String("/"), string_list(String("init"), String("-q"), root))
     _ = write_file(root + String("/b.txt"), String("b\n"))
     _ = _run_git(String("/"), string_list(String("-C"), root, String("status")))
-    var d = _native_desktop(String("x\n"))
-    d.file_tree.open(root)
-    d.file_tree.visible = True
-    assert_true(d.native_tree_shown())
-    var r = d.file_tree.content_rect(_SCREEN)
-    assert_true(r.width() == d.file_tree.width - 1)   # separator stays core's
+    var desktop = _native_desktop(String("x\n"))
+    desktop.file_tree.open(root)
+    desktop.file_tree.visible = True
+    assert_true(desktop.native_tree_shown())
+    var r = desktop.file_tree.content_rect(_SCREEN)
+    assert_true(r.width() == desktop.file_tree.width - 1)   # separator stays core's
     var index = -1
-    for entry_index in range(len(d.file_tree.entries)):
-        if d.file_tree.entries[entry_index].name == String("b.txt"):
+    for entry_index in range(len(desktop.file_tree.entries)):
+        if desktop.file_tree.entries[entry_index].name == String("b.txt"):
             index = entry_index
     assert_true(index >= 0)
-    d.file_tree.native_open(index)
-    var opened = d.file_tree.consume_open()
+    desktop.file_tree.native_open(index)
+    var opened = desktop.file_tree.consume_open()
     assert_true(Bool(opened))
     assert_true(opened.value().endswith(String("/b.txt")))
-    d.native_tree_menu(index, Point(2, 3))
-    assert_equal(d.native_popup_kind(), String("tab_context"))
+    desktop.native_tree_menu(index, Point(2, 3))
+    assert_equal(desktop.native_popup_kind(), String("tab_context"))
 
 
 def test_native_fill_answer_generates_like_the_grid_dialog() raises:
@@ -633,246 +633,246 @@ def test_native_fill_answer_with_a_bad_number_stays_open() raises:
 
 
 def test_native_settings_edit_the_same_state_and_sync_into_config() raises:
-    var d = _native_desktop(String("x\n"))
-    _ = d.dispatch_action(APP_SETTINGS, _SCREEN)
-    assert_true(d.settings.active)
-    assert_true(d.settings_native())
+    var desktop = _native_desktop(String("x\n"))
+    _ = desktop.dispatch_action(APP_SETTINGS, _SCREEN)
+    assert_true(desktop.settings.active)
+    assert_true(desktop.settings_native())
     # Its own window, not a modal: the workspace stays usable.
-    assert_equal(len(d.ui_surfaces()), 0)
-    assert_false(d.native_ui_surface_active())
-    assert_equal(len(d.settings_surfaces()), 1)
-    var was = d.config.trim_trailing_whitespace
+    assert_equal(len(desktop.ui_surfaces()), 0)
+    assert_false(desktop.native_ui_surface_active())
+    assert_equal(len(desktop.settings_surfaces()), 1)
+    var was = desktop.config.trim_trailing_whitespace
     var themes = theme_names()
     var dracula = 0
     for theme_index in range(len(themes)):
         if themes[theme_index] == String("Dracula"):
             dracula = theme_index
-    _ = d.ui_apply(String("settings"), [
+    _ = desktop.ui_apply(String("settings"), [
         ui_set(String("trim_trailing_whitespace"), String("0") if was else String("1")),
         ui_set(String("theme"), String(dracula)),
         ui_set(String("max_open_windows"), String("7")),
     ])
-    assert_true(d.config.trim_trailing_whitespace != was)
-    assert_equal(d.config.theme, String("Dracula"))
-    assert_equal(d.config.max_open_windows, 7)
+    assert_true(desktop.config.trim_trailing_whitespace != was)
+    assert_equal(desktop.config.theme, String("Dracula"))
+    assert_equal(desktop.config.max_open_windows, 7)
 
 
 def test_a_look_changed_from_the_menu_survives_an_edit_in_settings() raises:
     # Settings has its own window, so the View menu stays usable while it's
     # open; its next edit wrote back the look it had when it opened
-    var d = _native_desktop(String("x\n"))
-    _ = d.dispatch_action(APP_SETTINGS, _SCREEN)
-    var was = d.config.native_ui
-    _ = d.dispatch_action(VIEW_CLASSIC_UI if was else VIEW_NATIVE_UI, _SCREEN)
-    assert_equal(d.config.native_ui, not was)
-    _ = d.ui_apply(String("settings"), [
-        ui_set(String("cursor_blink"), String("0") if d.config.cursor_blink else String("1")),
+    var desktop = _native_desktop(String("x\n"))
+    _ = desktop.dispatch_action(APP_SETTINGS, _SCREEN)
+    var was = desktop.config.native_ui
+    _ = desktop.dispatch_action(VIEW_CLASSIC_UI if was else VIEW_NATIVE_UI, _SCREEN)
+    assert_equal(desktop.config.native_ui, not was)
+    _ = desktop.ui_apply(String("settings"), [
+        ui_set(String("cursor_blink"), String("0") if desktop.config.cursor_blink else String("1")),
     ])
-    assert_equal(d.config.native_ui, not was)
+    assert_equal(desktop.config.native_ui, not was)
 
 
 def test_a_lower_window_limit_closes_documents_when_settings_closes() raises:
     # Applied as typed, "12" over "20" was 1 first: every clean document
     # but one closed
-    var d = Desktop()
+    var desktop = Desktop()
     for name in ["_cap_a.txt", "_cap_b.txt", "_cap_c.txt"]:
         var path = _temp_path(String(name))
         _ = write_file(path, String("x\n"))
-        d.open_file(path, _SCREEN)
-    _ = d.dispatch_action(APP_SETTINGS, _SCREEN)
-    _ = d.ui_apply(String("settings"), [ui_set(String("max_open_windows"), String("1"))])
-    _ = d.ui_apply(String("settings"), [ui_set(String("max_open_windows"), String("12"))])
-    assert_equal(len(d.windows.windows), 3)
-    _ = d.ui_apply(String("settings"), [ui_set(String("max_open_windows"), String("2"))])
-    assert_equal(len(d.windows.windows), 3)
-    _ = d.ui_apply(String("settings"), [ui_act(String("close"))])
-    assert_false(d.settings.active)
-    assert_equal(len(d.windows.windows), 2)
-    assert_equal(d.config.max_open_windows, 2)
+        desktop.open_file(path, _SCREEN)
+    _ = desktop.dispatch_action(APP_SETTINGS, _SCREEN)
+    _ = desktop.ui_apply(String("settings"), [ui_set(String("max_open_windows"), String("1"))])
+    _ = desktop.ui_apply(String("settings"), [ui_set(String("max_open_windows"), String("12"))])
+    assert_equal(len(desktop.windows.windows), 3)
+    _ = desktop.ui_apply(String("settings"), [ui_set(String("max_open_windows"), String("2"))])
+    assert_equal(len(desktop.windows.windows), 3)
+    _ = desktop.ui_apply(String("settings"), [ui_act(String("close"))])
+    assert_false(desktop.settings.active)
+    assert_equal(len(desktop.windows.windows), 2)
+    assert_equal(desktop.config.max_open_windows, 2)
     # the same through the window's own close button
-    _ = d.dispatch_action(APP_SETTINGS, _SCREEN)
-    _ = d.ui_apply(String("settings"), [ui_set(String("max_open_windows"), String("1"))])
-    assert_equal(len(d.windows.windows), 2)
-    d.close_settings()
-    assert_false(d.settings.active)
-    assert_equal(len(d.windows.windows), 1)
+    _ = desktop.dispatch_action(APP_SETTINGS, _SCREEN)
+    _ = desktop.ui_apply(String("settings"), [ui_set(String("max_open_windows"), String("1"))])
+    assert_equal(len(desktop.windows.windows), 2)
+    desktop.close_settings()
+    assert_false(desktop.settings.active)
+    assert_equal(len(desktop.windows.windows), 1)
 
 
 def _platinum_desktop(text: String) -> Desktop:
-    var d = _native_desktop(text)
-    d.config.native_ui = False
-    d.config.platinum_ui = True
-    return d^
+    var desktop = _native_desktop(text)
+    desktop.config.native_ui = False
+    desktop.config.platinum_ui = True
+    return desktop^
 
 
 def test_platinum_ui_needs_a_host_and_yields_to_native_ui() raises:
-    var d = Desktop()
-    d.config.platinum_ui = True
-    assert_false(d.platinum_ui())   # terminal frontend: always the grid
-    d.host_owns_menu = True
-    assert_true(d.platinum_ui())
-    assert_false(d.native_ui())
-    d.config.native_ui = True
-    assert_false(d.platinum_ui())
+    var desktop = Desktop()
+    desktop.config.platinum_ui = True
+    assert_false(desktop.platinum_ui())   # terminal frontend: always the grid
+    desktop.host_owns_menu = True
+    assert_true(desktop.platinum_ui())
+    assert_false(desktop.native_ui())
+    desktop.config.native_ui = True
+    assert_false(desktop.platinum_ui())
 
 
 def test_view_menu_looks_are_one_choice() raises:
-    var d = Desktop()
-    d.host_owns_menu = True
-    _ = d.dispatch_action(VIEW_PLATINUM_UI, _SCREEN)
-    assert_true(d.platinum_ui())
-    _ = d.dispatch_action(VIEW_NATIVE_UI, _SCREEN)
-    assert_true(d.native_ui())
-    assert_false(d.config.platinum_ui)
-    _ = d.dispatch_action(VIEW_PLATINUM_UI, _SCREEN)
-    assert_true(d.platinum_ui())
-    assert_false(d.config.native_ui)
+    var desktop = Desktop()
+    desktop.host_owns_menu = True
+    _ = desktop.dispatch_action(VIEW_PLATINUM_UI, _SCREEN)
+    assert_true(desktop.platinum_ui())
+    _ = desktop.dispatch_action(VIEW_NATIVE_UI, _SCREEN)
+    assert_true(desktop.native_ui())
+    assert_false(desktop.config.platinum_ui)
+    _ = desktop.dispatch_action(VIEW_PLATINUM_UI, _SCREEN)
+    assert_true(desktop.platinum_ui())
+    assert_false(desktop.config.native_ui)
     # Picking the current look again keeps it, like a radio group.
-    _ = d.dispatch_action(VIEW_PLATINUM_UI, _SCREEN)
-    assert_true(d.platinum_ui())
-    _ = d.dispatch_action(VIEW_CLASSIC_UI, _SCREEN)
-    assert_false(d.platinum_ui())
-    assert_false(d.native_ui())
+    _ = desktop.dispatch_action(VIEW_PLATINUM_UI, _SCREEN)
+    assert_true(desktop.platinum_ui())
+    _ = desktop.dispatch_action(VIEW_CLASSIC_UI, _SCREEN)
+    assert_false(desktop.platinum_ui())
+    assert_false(desktop.native_ui())
 
 
 def test_settings_look_choice_sets_the_look() raises:
-    var d = _native_desktop(String("x\n"))
-    _ = d.dispatch_action(APP_SETTINGS, _SCREEN)
-    _ = d.ui_apply(String("settings"), [ui_set(String("look"), String("2"))])
-    assert_true(d.config.platinum_ui)
-    assert_false(d.config.native_ui)
-    assert_equal(d.settings._look_index(), 2)
-    _ = d.ui_apply(String("settings"), [ui_set(String("look"), String("1"))])
-    assert_true(d.config.native_ui)
-    assert_false(d.config.platinum_ui)
-    _ = d.ui_apply(String("settings"), [ui_set(String("look"), String("0"))])
-    assert_false(d.config.native_ui)
-    assert_false(d.config.platinum_ui)
+    var desktop = _native_desktop(String("x\n"))
+    _ = desktop.dispatch_action(APP_SETTINGS, _SCREEN)
+    _ = desktop.ui_apply(String("settings"), [ui_set(String("look"), String("2"))])
+    assert_true(desktop.config.platinum_ui)
+    assert_false(desktop.config.native_ui)
+    assert_equal(desktop.settings._look_index(), 2)
+    _ = desktop.ui_apply(String("settings"), [ui_set(String("look"), String("1"))])
+    assert_true(desktop.config.native_ui)
+    assert_false(desktop.config.platinum_ui)
+    _ = desktop.ui_apply(String("settings"), [ui_set(String("look"), String("0"))])
+    assert_false(desktop.config.native_ui)
+    assert_false(desktop.config.platinum_ui)
 
 
 def test_platinum_dialogs_go_to_the_host_and_ignore_grid_keys() raises:
-    var d = _platinum_desktop(String("x\n"))
-    d.fill_dialog.open(2)
-    assert_true(d.native_ui_surface_active())
-    assert_false(_screen_has(d, String("Fill 2 cursors")))
-    _ = d.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
-    assert_true(d.fill_dialog.active)
+    var desktop = _platinum_desktop(String("x\n"))
+    desktop.fill_dialog.open(2)
+    assert_true(desktop.native_ui_surface_active())
+    assert_false(_screen_has(desktop, String("Fill 2 cursors")))
+    _ = desktop.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
+    assert_true(desktop.fill_dialog.active)
     # Settings opens in the host's window, Platinum-drawn.
-    _ = d.dispatch_action(APP_SETTINGS, _SCREEN)
-    assert_true(d.settings_native())
+    _ = desktop.dispatch_action(APP_SETTINGS, _SCREEN)
+    assert_true(desktop.settings_native())
 
 
 def test_platinum_takes_the_confirm_prompts_find_and_popups() raises:
-    var d = _platinum_desktop(String("a\nb\n"))
-    d.confirm_dialog.open(String("Install rust LSP?"), String("Install"))
-    assert_true(d.native_dialog_active())
-    assert_false(_screen_has(d, String("Install rust LSP?")))
-    _ = d.native_confirm_answer(-1)
-    assert_false(d.confirm_dialog.active)
-    _ = d.dispatch_action(EDITOR_GOTO, _SCREEN)
-    assert_true(d.native_dialog_active())
-    assert_false(_screen_has(d, String("Go to line")))
-    _ = d.native_prompt_answer(String(""), False)
-    assert_false(d.prompt.active)
+    var desktop = _platinum_desktop(String("a\nb\n"))
+    desktop.confirm_dialog.open(String("Install rust LSP?"), String("Install"))
+    assert_true(desktop.native_dialog_active())
+    assert_false(_screen_has(desktop, String("Install rust LSP?")))
+    _ = desktop.native_confirm_answer(-1)
+    assert_false(desktop.confirm_dialog.active)
+    _ = desktop.dispatch_action(EDITOR_GOTO, _SCREEN)
+    assert_true(desktop.native_dialog_active())
+    assert_false(_screen_has(desktop, String("Go to line")))
+    _ = desktop.native_prompt_answer(String(""), False)
+    assert_false(desktop.prompt.active)
     # Find is the host's Platinum find window, not the grid prompt.
-    _ = d.dispatch_action(EDITOR_FIND, _SCREEN)
-    assert_false(d.prompt.active)
-    assert_equal(d.native_find_request, String("find"))
+    _ = desktop.dispatch_action(EDITOR_FIND, _SCREEN)
+    assert_false(desktop.prompt.active)
+    assert_equal(desktop.native_find_request, String("find"))
     # A popup is the host's Platinum menu.
-    d.spell_menu.open(Point(4, 6), spell_menu_items(False), String("wrod"))
-    assert_equal(d.native_popup_kind(), String("spell"))
+    desktop.spell_menu.open(Point(4, 6), spell_menu_items(False), String("wrod"))
+    assert_equal(desktop.native_popup_kind(), String("spell"))
 
 
 def test_platinum_tabs_keep_a_gutter_for_the_scroll_bar() raises:
-    var d = _platinum_desktop(String("a\nb\n"))
+    var desktop = _platinum_desktop(String("a\nb\n"))
     var canvas = Canvas(_SCREEN.b.x, _SCREEN.b.y)
     canvas.clear(default_attr())
-    d.paint(canvas, _SCREEN)
-    ref w = d.windows.windows[0]
+    desktop.paint(canvas, _SCREEN)
+    ref w = desktop.windows.windows[0]
     assert_true(w.frameless)
-    assert_true(w.rect == d.workspace_rect(_SCREEN))
+    assert_true(w.rect == desktop.workspace_rect(_SCREEN))
     # Two columns at the right are the host's 16-point scroll bar's.
     assert_equal(w.interior().b.x, w.rect.b.x - 2)
-    assert_true(d.tab_bar_rect(_SCREEN).is_empty())
+    assert_true(desktop.tab_bar_rect(_SCREEN).is_empty())
     # The macOS-style UI's overlay scroller needs no gutter.
-    d.config.platinum_ui = False
-    d.config.native_ui = True
-    d.paint(canvas, _SCREEN)
-    assert_true(d.windows.windows[0].interior() == d.windows.windows[0].rect)
+    desktop.config.platinum_ui = False
+    desktop.config.native_ui = True
+    desktop.paint(canvas, _SCREEN)
+    assert_true(desktop.windows.windows[0].interior() == desktop.windows.windows[0].rect)
 
 
 def test_settings_follow_a_look_changed_from_inside_them() raises:
     # Settings is where the look changes: the open Settings has to move
     # into the new look's window, not stay in the one it opened in.
-    var d = _native_desktop(String("x\n"))
-    _ = d.dispatch_action(APP_SETTINGS, _SCREEN)
-    assert_true(d.settings_native())
-    _ = d.ui_apply(String("settings"), [ui_set(String("look"), String("0"))])
-    assert_false(d.config.native_ui)
-    assert_true(d.settings.active)
-    assert_false(d.settings_native())
-    _ = d.ui_apply(String("settings"), [ui_set(String("look"), String("2"))])
-    assert_true(d.config.platinum_ui)
-    assert_true(d.settings_native())
+    var desktop = _native_desktop(String("x\n"))
+    _ = desktop.dispatch_action(APP_SETTINGS, _SCREEN)
+    assert_true(desktop.settings_native())
+    _ = desktop.ui_apply(String("settings"), [ui_set(String("look"), String("0"))])
+    assert_false(desktop.config.native_ui)
+    assert_true(desktop.settings.active)
+    assert_false(desktop.settings_native())
+    _ = desktop.ui_apply(String("settings"), [ui_set(String("look"), String("2"))])
+    assert_true(desktop.config.platinum_ui)
+    assert_true(desktop.settings_native())
 
 
 def test_settings_stay_in_grid_without_native_ui() raises:
-    var d = Desktop()
-    _ = d.dispatch_action(APP_SETTINGS, _SCREEN)
-    assert_true(d.settings.active)
-    assert_false(d.settings_native())
+    var desktop = Desktop()
+    _ = desktop.dispatch_action(APP_SETTINGS, _SCREEN)
+    assert_true(desktop.settings.active)
+    assert_false(desktop.settings_native())
 
 
 def test_find_is_a_dialog_window_in_the_turbo_vision_look() raises:
     """In the native app's Turbo Vision look Find and Replace are a
     declarative dialog — so a window of their own — that stays open while
     its buttons step through the matches, through ``native_find``."""
-    var d = _native_desktop(String("one\ntwo\none\n"))
-    d.config.native_ui = False
-    assert_true(d.tv_frame())
-    _ = d.dispatch_action(EDITOR_FIND, _SCREEN)
-    assert_true(d.find_dialog.active)
-    assert_false(d.prompt.active)
-    assert_equal(d.dialog_window(), String("find"))
-    _ = d.ui_apply(String("find"), [
+    var desktop = _native_desktop(String("one\ntwo\none\n"))
+    desktop.config.native_ui = False
+    assert_true(desktop.tv_frame())
+    _ = desktop.dispatch_action(EDITOR_FIND, _SCREEN)
+    assert_true(desktop.find_dialog.active)
+    assert_false(desktop.prompt.active)
+    assert_equal(desktop.dialog_window(), String("find"))
+    _ = desktop.ui_apply(String("find"), [
         ui_set(String("find"), String("one")), ui_act(String("next")),
     ])
-    assert_true(d.find_dialog.active)
-    assert_equal(d.windows.windows[0].editor.primary_caret().row, 2)
-    _ = d.ui_apply(String("find"), [ui_act(String("prev"))])
-    assert_equal(d.windows.windows[0].editor.primary_caret().row, 0)
-    _ = d.ui_apply(String("find"), [ui_act(String("done"))])
-    assert_false(d.find_dialog.active)
+    assert_true(desktop.find_dialog.active)
+    assert_equal(desktop.windows.windows[0].editor.primary_caret().row, 2)
+    _ = desktop.ui_apply(String("find"), [ui_act(String("prev"))])
+    assert_equal(desktop.windows.windows[0].editor.primary_caret().row, 0)
+    _ = desktop.ui_apply(String("find"), [ui_act(String("done"))])
+    assert_false(desktop.find_dialog.active)
     # Replace: the same dialog with the second field.
-    _ = d.dispatch_action(EDITOR_REPLACE, _SCREEN)
-    assert_true(d.find_dialog.replacing)
-    _ = d.ui_apply(String("find"), [
+    _ = desktop.dispatch_action(EDITOR_REPLACE, _SCREEN)
+    assert_true(desktop.find_dialog.replacing)
+    _ = desktop.ui_apply(String("find"), [
         ui_set(String("replace"), String("1")), ui_act(String("replace_all")),
     ])
-    assert_equal(d.windows.windows[0].editor.buffer.lines[2], String("1"))
+    assert_equal(desktop.windows.windows[0].editor.buffer.lines[2], String("1"))
 
 
 def test_spelling_is_a_declarative_dialog() raises:
     """Project ▸ Spelling is a declarative surface: natively it comes over
     ``tk_desktop_ui`` like the other dialogs, and grid input can't reach
     it behind the sheet."""
-    var d = _native_desktop(String("x\n"))
-    d.spelling_dialog.open(List[String](), False)
-    assert_equal(d.ui_surface(), String("spelling"))
-    assert_true(d.native_ui_surface_active())
-    _ = d.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
-    assert_true(d.spelling_dialog.active)
+    var desktop = _native_desktop(String("x\n"))
+    desktop.spelling_dialog.open(List[String](), False)
+    assert_equal(desktop.ui_surface(), String("spelling"))
+    assert_true(desktop.native_ui_surface_active())
+    _ = desktop.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
+    assert_true(desktop.spelling_dialog.active)
     # Nothing selected: Add is a no-op.
-    _ = d.ui_apply(String("spelling"), [ui_act(String("user"))])
-    assert_true(d.spelling_dialog.active)
-    _ = d.ui_apply(String("spelling"), [ui_act(String("close"))])
-    assert_false(d.spelling_dialog.active)
+    _ = desktop.ui_apply(String("spelling"), [ui_act(String("user"))])
+    assert_true(desktop.spelling_dialog.active)
+    _ = desktop.ui_apply(String("spelling"), [ui_act(String("close"))])
+    assert_false(desktop.spelling_dialog.active)
 
 
 def test_native_history_selects_and_hides_the_tree_overlay() raises:
-    var d = _native_desktop(String("x\n"))
-    d.file_tree.visible = True
-    assert_true(d.native_tree_shown())
+    var desktop = _native_desktop(String("x\n"))
+    desktop.file_tree.visible = True
+    assert_true(desktop.native_tree_shown())
     var es = List[LineHistoryEntry]()
     es.append(LineHistoryEntry(
         String("aaa1111"), String("Ann"), String("2026-10-01"),
@@ -882,14 +882,14 @@ def test_native_history_selects_and_hides_the_tree_overlay() raises:
         String("bbb2222"), String("Bo"), String("2026-10-02"),
         String("second"), String("+b\n"), False,
     ))
-    d.history.open(String("a.txt"), es^)
-    assert_true(d.native_history_active())
+    desktop.history.open(String("a.txt"), es^)
+    assert_true(desktop.native_history_active())
     # The source list must not float over the full-screen history.
-    assert_false(d.native_tree_shown())
-    d.native_history_select(1)
-    assert_equal(d.history.list.selected, 1)
-    d.history.close()
-    assert_true(d.native_tree_shown())
+    assert_false(desktop.native_tree_shown())
+    desktop.native_history_select(1)
+    assert_equal(desktop.history.list.selected, 1)
+    desktop.history.close()
+    assert_true(desktop.native_tree_shown())
 
 
 def test_native_merge_applies_only_once_every_change_has_a_choice() raises:
@@ -898,98 +898,98 @@ def test_native_merge_applies_only_once_every_change_has_a_choice() raises:
     # that disk text as the merge's other side.
     var path = _temp_path(String("_native_merge.txt"))
     _ = write_file(path, String("top\ndisk\n"))
-    var d = _native_desktop(String("top\nmine\n"))
-    d.windows.windows[0].editor.file_path = path
-    d.windows.windows[0].editor._conflict_disk_text = String("top\ndisk\n")
+    var desktop = _native_desktop(String("top\nmine\n"))
+    desktop.windows.windows[0].editor.file_path = path
+    desktop.windows.windows[0].editor._conflict_disk_text = String("top\ndisk\n")
     var regions = List[MergeRegion]()
     regions.append(MergeRegion.stable([String("top")]))
     regions.append(MergeRegion.conflict(
         [String("mine")], [String("disk")], [String("base")],
     ))
-    d.merge_view.open(regions^, 0, path)
-    assert_true(d.native_merge_active())
-    assert_false(d.native_merge_finish(True, _SCREEN))   # nothing chosen yet
-    assert_true(d.merge_view.active)
-    d.merge_view.native_choose(0, CHOICE_DISK, List[String]())
-    assert_true(d.native_merge_finish(True, _SCREEN))
-    assert_false(d.merge_view.active)
-    assert_true(String("disk") in d.windows.windows[0].editor.text_snapshot())
+    desktop.merge_view.open(regions^, 0, path)
+    assert_true(desktop.native_merge_active())
+    assert_false(desktop.native_merge_finish(True, _SCREEN))   # nothing chosen yet
+    assert_true(desktop.merge_view.active)
+    desktop.merge_view.native_choose(0, CHOICE_DISK, List[String]())
+    assert_true(desktop.native_merge_finish(True, _SCREEN))
+    assert_false(desktop.merge_view.active)
+    assert_true(String("disk") in desktop.windows.windows[0].editor.text_snapshot())
 
 
 def test_native_review_picks_navigates_and_ends() raises:
     var root = _repo_with_a_change()
     _ = write_file(root + String("/b.txt"), String("new\n"))   # untracked
-    var d = _native_desktop(String("x\n"))
-    d.project = Optional[String](root)
-    d.review.open(root)
-    assert_true(d.native_review_picker())
+    var desktop = _native_desktop(String("x\n"))
+    desktop.project = Optional[String](root)
+    desktop.review.open(root)
+    assert_true(desktop.native_review_picker())
     # The picker is a modal sheet: grid input can't pick behind it.
-    _ = d.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
-    assert_true(d.native_review_picker())
-    d.native_review_pick(0)          # "Unstaged changes"
-    assert_true(d.native_review_reviewing())
-    assert_equal(d.review.file_count(), 2)
+    _ = desktop.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
+    assert_true(desktop.native_review_picker())
+    desktop.native_review_pick(0)          # "Unstaged changes"
+    assert_true(desktop.native_review_reviewing())
+    assert_equal(desktop.review.file_count(), 2)
     var canvas = Canvas(_SCREEN.b.x, _SCREEN.b.y)
-    d.paint(canvas, _SCREEN)
-    d.paint(canvas, _SCREEN)
+    desktop.paint(canvas, _SCREEN)
+    desktop.paint(canvas, _SCREEN)
     # On a.txt's one change: one changed line of the changeset's two.
-    assert_equal(d.review.current_path(), String("a.txt"))
-    var p = d.native_review_progress()
+    assert_equal(desktop.review.current_path(), String("a.txt"))
+    var p = desktop.native_review_progress()
     assert_equal(p[0], 1)
     assert_equal(p[1], 2)
     # Next change: a.txt has no more, so it rolls into b.txt.
-    d.native_review_nav(1)
-    d.paint(canvas, _SCREEN)
-    d.paint(canvas, _SCREEN)
-    assert_equal(d.review.current_path(), String("b.txt"))
-    p = d.native_review_progress()
+    desktop.native_review_nav(1)
+    desktop.paint(canvas, _SCREEN)
+    desktop.paint(canvas, _SCREEN)
+    assert_equal(desktop.review.current_path(), String("b.txt"))
+    p = desktop.native_review_progress()
     assert_equal(p[0], 2)
     assert_equal(p[1], 2)
-    d.native_review_close()
-    assert_false(d.review.active)
+    desktop.native_review_close()
+    assert_false(desktop.review.active)
 
 
 def test_native_settings_language_editor_stacks_on_the_settings_window() raises:
     """Settings ▸ Languages ▸ Add opens the language editor over the
     Settings window (its window stack), and its Save lands an override."""
-    var d = _native_desktop(String("x\n"))
-    _ = d.dispatch_action(APP_SETTINGS, _SCREEN)
-    _ = d.ui_apply(String("settings"), [ui_act(String("lang_add"))])
-    assert_equal(len(d.settings_surfaces()), 2)
-    assert_false(d.native_ui_surface_active())
-    _ = d.ui_apply(String("language_editor"), [
+    var desktop = _native_desktop(String("x\n"))
+    _ = desktop.dispatch_action(APP_SETTINGS, _SCREEN)
+    _ = desktop.ui_apply(String("settings"), [ui_act(String("lang_add"))])
+    assert_equal(len(desktop.settings_surfaces()), 2)
+    assert_false(desktop.native_ui_surface_active())
+    _ = desktop.ui_apply(String("language_editor"), [
         ui_set(String("language_id"), String("zzlang")),
         ui_set(String("file_types"), String("zz zzz")),
         ui_set(String("command"), String("zz-ls --stdio")),
         ui_act(String("add")),
         ui_act(String("save")),
     ])
-    assert_equal(len(d.settings_surfaces()), 1)
+    assert_equal(len(desktop.settings_surfaces()), 1)
     var found = False
-    for ref server in d.config.language_servers:
+    for ref server in desktop.config.language_servers:
         if server.language_id == String("zzlang"):
             found = True
             assert_equal(len(server.file_types), 2)
     assert_true(found)
-    _ = d.ui_apply(String("settings"), [ui_act(String("close"))])
-    assert_false(d.settings.active)
+    _ = desktop.ui_apply(String("settings"), [ui_act(String("close"))])
+    assert_false(desktop.settings.active)
 
 
 def test_native_pane_headers_take_over_the_header_row() raises:
-    var d = _native_desktop(String("x\n"))
+    var desktop = _native_desktop(String("x\n"))
     var canvas = Canvas(_SCREEN.b.x, _SCREEN.b.y)
     canvas.clear(default_attr())
-    d.paint(canvas, _SCREEN)
-    assert_true(d.debug_pane.dock.host_chrome)
-    d.native_pane_act(DOCK_DEBUG_PANE, 0, 2, String(""))
-    assert_true(d.debug_pane.dock.is_minimized())
-    d.native_pane_act(DOCK_DEBUG_PANE, 0, 2, String(""))
-    assert_false(d.debug_pane.dock.is_minimized())
-    d.native_pane_act(DOCK_DEBUG_PANE, 0, 4, String("debug:stop"))
-    assert_equal(d.debug_pane.dock.consume_command_id(), String("debug:stop"))
-    d.config.native_ui = False
-    d.paint(canvas, _SCREEN)
-    assert_false(d.debug_pane.dock.host_chrome)
+    desktop.paint(canvas, _SCREEN)
+    assert_true(desktop.debug_pane.dock.host_chrome)
+    desktop.native_pane_act(DOCK_DEBUG_PANE, 0, 2, String(""))
+    assert_true(desktop.debug_pane.dock.is_minimized())
+    desktop.native_pane_act(DOCK_DEBUG_PANE, 0, 2, String(""))
+    assert_false(desktop.debug_pane.dock.is_minimized())
+    desktop.native_pane_act(DOCK_DEBUG_PANE, 0, 4, String("debug:stop"))
+    assert_equal(desktop.debug_pane.dock.consume_command_id(), String("debug:stop"))
+    desktop.config.native_ui = False
+    desktop.paint(canvas, _SCREEN)
+    assert_false(desktop.debug_pane.dock.host_chrome)
 
 
 def _row_text(c: Canvas, y: Int) -> String:
@@ -1003,9 +1003,9 @@ def test_native_debug_inspect_hands_the_columns_to_the_host() raises:
     """Under the macOS-style UI the Stack / Locals / Watches cells are
     left blank for the host's tables (``native_rect``), the output log
     starts under them, and a table action stages what a grid click does."""
-    var d = _native_desktop(String("x\n"))
-    d.debug_pane.visible = True
-    d.debug_pane.set_status(String("DAP[x]: stopped"))
+    var desktop = _native_desktop(String("x\n"))
+    desktop.debug_pane.visible = True
+    desktop.debug_pane.set_status(String("DAP[x]: stopped"))
     var frames = List[DapStackFrame]()
     frames.append(DapStackFrame(
         7, String("a_rather_long_function_name"), String("/p/a.py"), 3, 0, False,
@@ -1013,16 +1013,16 @@ def test_native_debug_inspect_hands_the_columns_to_the_host() raises:
     frames.append(DapStackFrame(8, String("main"), String("/p/a.py"), 9, 0, True))
     var locals = List[DapVariable]()
     locals.append(DapVariable(String("obj"), String("<Obj>"), String("Obj"), 42))
-    d.debug_pane.rebuild_inspect(
+    desktop.debug_pane.rebuild_inspect(
         frames^, String("Locals"), locals^, String("Watches"),
         [String("len(x) = 3")], 0,
     )
-    d.debug_pane.append_output(String("hello from the log"))
+    desktop.debug_pane.append_output(String("hello from the log"))
     var canvas = Canvas(_SCREEN.b.x, _SCREEN.b.y)
     canvas.clear(default_attr())
-    d.paint(canvas, _SCREEN)
-    assert_true(d.debug_pane.host_inspect)
-    var r = d.debug_pane.native_rect
+    desktop.paint(canvas, _SCREEN)
+    assert_true(desktop.debug_pane.host_inspect)
+    var r = desktop.debug_pane.native_rect
     assert_false(r.is_empty())
     # Nothing of the columns or the status is painted under the host's view.
     for y in range(r.a.y, r.b.y):
@@ -1033,39 +1033,39 @@ def test_native_debug_inspect_hands_the_columns_to_the_host() raises:
     # The log follows right under it.
     assert_true(String("hello from the log") in _row_text(canvas, r.b.y))
     # Frames keep their whole name for the native table.
-    assert_equal(d.debug_pane.rows[1].type_name, String("a_rather_long_function_name"))
+    assert_equal(desktop.debug_pane.rows[1].type_name, String("a_rather_long_function_name"))
     # Select the second frame, expand obj, remove the watch, add one.
-    d.native_debug_act(0, 2, String(""))
-    assert_equal(d.debug_pane.pending_frame_id, 8)
-    assert_true(d.debug_pane.focused)
+    desktop.native_debug_act(0, 2, String(""))
+    assert_equal(desktop.debug_pane.pending_frame_id, 8)
+    assert_true(desktop.debug_pane.focused)
     var obj_row = -1
     var watch_row = -1
-    for row_index in range(len(d.debug_pane.rows)):
-        if d.debug_pane.rows[row_index].text.startswith(String("obj")):
+    for row_index in range(len(desktop.debug_pane.rows)):
+        if desktop.debug_pane.rows[row_index].text.startswith(String("obj")):
             obj_row = row_index
-        if d.debug_pane.rows[row_index].text.startswith(String("len(x)")):
+        if desktop.debug_pane.rows[row_index].text.startswith(String("len(x)")):
             watch_row = row_index
-    d.native_debug_act(0, obj_row, String(""))     # op 0 only selects frames
-    assert_equal(d.debug_pane.pending_expand_ref, -1)
-    d.native_debug_act(1, obj_row, String(""))
-    assert_equal(d.debug_pane.pending_expand_ref, 42)
-    d.native_debug_act(2, watch_row, String(""))
-    assert_equal(d.debug_pane.pending_remove_watch, 0)
-    d.native_debug_act(3, -1, String("y + 1"))
-    assert_equal(d._dap_watch_exprs[len(d._dap_watch_exprs) - 1], String("y + 1"))
+    desktop.native_debug_act(0, obj_row, String(""))     # op 0 only selects frames
+    assert_equal(desktop.debug_pane.pending_expand_ref, -1)
+    desktop.native_debug_act(1, obj_row, String(""))
+    assert_equal(desktop.debug_pane.pending_expand_ref, 42)
+    desktop.native_debug_act(2, watch_row, String(""))
+    assert_equal(desktop.debug_pane.pending_remove_watch, 0)
+    desktop.native_debug_act(3, -1, String("y + 1"))
+    assert_equal(desktop._dap_watch_exprs[len(desktop._dap_watch_exprs) - 1], String("y + 1"))
     # Floating panels: the panel window's paint hands them over too.
-    d.float_all_panels(True)
+    desktop.float_all_panels(True)
     canvas.clear(default_attr())
-    d.paint_panels(canvas, _SCREEN)
-    assert_true(d.debug_pane.dock.host_chrome)
-    assert_true(d.debug_pane.host_inspect)
-    assert_false(d.debug_pane.native_rect.is_empty())
-    d.float_all_panels(False)
+    desktop.paint_panels(canvas, _SCREEN)
+    assert_true(desktop.debug_pane.dock.host_chrome)
+    assert_true(desktop.debug_pane.host_inspect)
+    assert_false(desktop.debug_pane.native_rect.is_empty())
+    desktop.float_all_panels(False)
     # Retro: the grid paints the columns again.
-    d.config.native_ui = False
+    desktop.config.native_ui = False
     canvas.clear(default_attr())
-    d.paint(canvas, _SCREEN)
-    assert_true(d.debug_pane.native_rect.is_empty())
+    desktop.paint(canvas, _SCREEN)
+    assert_true(desktop.debug_pane.native_rect.is_empty())
     var seen = False
     for y in range(canvas.height):
         if String("y + 1 =") in _row_text(canvas, y):
@@ -1076,97 +1076,97 @@ def test_native_debug_inspect_hands_the_columns_to_the_host() raises:
 def test_platinum_pane_headers_are_the_hosts_but_the_inspect_stays_grid() raises:
     """The Mac OS 9 look draws the tool panes' headers, docked and
     floating, but keeps the debug pane's stack and variables on the grid."""
-    var d = _platinum_desktop(String("x\n"))
-    d.debug_pane.visible = True
+    var desktop = _platinum_desktop(String("x\n"))
+    desktop.debug_pane.visible = True
     var canvas = Canvas(_SCREEN.b.x, _SCREEN.b.y)
     canvas.clear(default_attr())
-    d.paint(canvas, _SCREEN)
-    assert_true(d.host_docked_pane_headers())
-    assert_true(d.debug_pane.dock.host_chrome)
-    assert_false(d.debug_pane.host_inspect)
-    d.float_all_panels(True)
+    desktop.paint(canvas, _SCREEN)
+    assert_true(desktop.host_docked_pane_headers())
+    assert_true(desktop.debug_pane.dock.host_chrome)
+    assert_false(desktop.debug_pane.host_inspect)
+    desktop.float_all_panels(True)
     canvas.clear(default_attr())
-    d.paint_panels(canvas, _SCREEN)
-    assert_true(d.host_floating_pane_headers())
-    assert_true(d.debug_pane.dock.host_chrome)
-    assert_false(d.debug_pane.host_inspect)
+    desktop.paint_panels(canvas, _SCREEN)
+    assert_true(desktop.host_floating_pane_headers())
+    assert_true(desktop.debug_pane.dock.host_chrome)
+    assert_false(desktop.debug_pane.host_inspect)
     # The Turbo Vision look: the grid's own header.
-    d.config.platinum_ui = False
+    desktop.config.platinum_ui = False
     canvas.clear(default_attr())
-    d.paint_panels(canvas, _SCREEN)
-    assert_false(d.debug_pane.dock.host_chrome)
+    desktop.paint_panels(canvas, _SCREEN)
+    assert_false(desktop.debug_pane.dock.host_chrome)
 
 
 def test_native_project_settings_edit_through_the_sections_and_sync() raises:
     var root = _repo_with_a_change()
-    var d = _native_desktop(String("x\n"))
-    d.open_project(root)
-    _ = d.dispatch_action(PROJECT_SETTINGS, _SCREEN)
-    assert_true(d.project_settings.active)
-    assert_true(d.native_ui_surface_active())
-    assert_equal(d.ui_surface(), String("project_settings"))
+    var desktop = _native_desktop(String("x\n"))
+    desktop.open_project(root)
+    _ = desktop.dispatch_action(PROJECT_SETTINGS, _SCREEN)
+    assert_true(desktop.project_settings.active)
+    assert_true(desktop.native_ui_surface_active())
+    assert_equal(desktop.ui_surface(), String("project_settings"))
     var name = String("project_settings")
-    _ = d.ui_apply(name, [ui_act(String("target_add"))])
-    _ = d.ui_apply(name, [
+    _ = desktop.ui_apply(name, [ui_act(String("target_add"))])
+    _ = desktop.ui_apply(name, [
         ui_set(String("target_name"), String("app")),
         ui_set(String("target_program"), String("python3")),
         ui_set(String("target_args"), String("main.py --fast")),
         ui_set(String("target_env"), String("A=1")),
     ])
-    _ = d.ui_apply(name, [ui_act(String("grammar_add")), ui_set(String("grammar_extension"), String("tmpl"))])
+    _ = desktop.ui_apply(name, [ui_act(String("grammar_add")), ui_set(String("grammar_extension"), String("tmpl"))])
     var opts = grammar_options()
     var html = 0
     for option_index in range(len(opts)):
         if opts[option_index] == String("html"):
             html = option_index
-    _ = d.ui_apply(name, [ui_set(String("grammar_language"), String(html))])
+    _ = desktop.ui_apply(name, [ui_set(String("grammar_language"), String(html))])
     # Add opens the action editor on top; its Save lands in the library.
-    _ = d.ui_apply(name, [ui_act(String("on_save_add"))])
-    assert_equal(len(d.ui_surfaces()), 2)
-    assert_equal(d.ui_surface(), String("action_editor"))
-    _ = d.ui_apply(String("action_editor"), [
+    _ = desktop.ui_apply(name, [ui_act(String("on_save_add"))])
+    assert_equal(len(desktop.ui_surfaces()), 2)
+    assert_equal(desktop.ui_surface(), String("action_editor"))
+    _ = desktop.ui_apply(String("action_editor"), [
         ui_set(String("program"), String("/bin/echo")),
         ui_set(String("args"), String("hi")),
         ui_act(String("save")),
     ])
-    assert_equal(d.ui_surface(), String("project_settings"))
-    _ = d.ui_apply(name, [ui_act(String("close"))])   # syncs, then closes
-    assert_false(d.project_settings.active)
+    assert_equal(desktop.ui_surface(), String("project_settings"))
+    _ = desktop.ui_apply(name, [ui_act(String("close"))])   # syncs, then closes
+    assert_false(desktop.project_settings.active)
     var found = False
-    for ref target in d.targets.targets:
+    for ref target in desktop.targets.targets:
         if target.name == String("app"):
             found = True
             assert_equal(len(target.args), 2)
     assert_true(found)
     var mapped = False
-    for ref override in d.grammar_registry.overrides:
+    for ref override in desktop.grammar_registry.overrides:
         if override.ext == String("tmpl"):
             mapped = True
     assert_true(mapped)
-    assert_true(len(d.project_on_save) >= 1)
+    assert_true(len(desktop.project_on_save) >= 1)
 
 
 def test_dialogs_in_their_own_windows_leave_the_project_windows_paste_alone() raises:
     """Turbo Vision look: Find / Replace and Settings stay open in windows
     of their own. Paste in the project window goes to its editor; only
     with the dialog's window key does the dialog own it."""
-    var d = _native_desktop(String("x"))
-    d.config.native_ui = False          # the Turbo Vision look
-    assert_true(d.dialogs_windowed())
-    var f = d.windows.focused
-    d.find_dialog.open(False, String("needle"), SearchOptions())
-    d.project_window_key = True
-    assert_true(d.paste_text_into_focus(String("ab")))
-    assert_true(String("ab") in d.windows.windows[f].editor.text_snapshot())
-    d.project_window_key = False        # the Find window has the keyboard
-    assert_false(d.paste_text_into_focus(String("cd")))
-    d.find_dialog.close()
-    d.settings.active = True
-    d.project_window_key = True
-    assert_true(d.paste_text_into_focus(String("ef")))
-    d.project_window_key = False
-    assert_false(d.paste_text_into_focus(String("gh")))
-    d.shutdown()
+    var desktop = _native_desktop(String("x"))
+    desktop.config.native_ui = False          # the Turbo Vision look
+    assert_true(desktop.dialogs_windowed())
+    var f = desktop.windows.focused
+    desktop.find_dialog.open(False, String("needle"), SearchOptions())
+    desktop.project_window_key = True
+    assert_true(desktop.paste_text_into_focus(String("ab")))
+    assert_true(String("ab") in desktop.windows.windows[f].editor.text_snapshot())
+    desktop.project_window_key = False        # the Find window has the keyboard
+    assert_false(desktop.paste_text_into_focus(String("cd")))
+    desktop.find_dialog.close()
+    desktop.settings.active = True
+    desktop.project_window_key = True
+    assert_true(desktop.paste_text_into_focus(String("ef")))
+    desktop.project_window_key = False
+    assert_false(desktop.paste_text_into_focus(String("gh")))
+    desktop.shutdown()
 
 
 def main() raises:
@@ -1175,26 +1175,26 @@ def main() raises:
 
 
 def test_gutter_right_click_opens_the_gutter_menu() raises:
-    var d = _native_desktop(String("one\ntwo\nthree\n"))
-    d.windows.windows[0].editor.line_numbers = True
-    var view = d.windows.windows[0].interior()
-    _ = d.handle_event(
+    var desktop = _native_desktop(String("one\ntwo\nthree\n"))
+    desktop.windows.windows[0].editor.line_numbers = True
+    var view = desktop.windows.windows[0].interior()
+    _ = desktop.handle_event(
         Event.mouse_event(
             Point(view.a.x, view.a.y + 1), MOUSE_BUTTON_RIGHT, True, False,
         ),
         _SCREEN,
     )
-    assert_equal(d.native_popup_kind(), String("context"))
-    var items = d.native_popup_items()
+    assert_equal(desktop.native_popup_kind(), String("context"))
+    var items = desktop.native_popup_items()
     # No file path: nothing to copy or set a breakpoint in.
     assert_equal(len(items), 3)
     assert_equal(items[0].label, String("Show Blame"))
     assert_true(items[1].is_separator())
     assert_equal(items[2].label, String("Toggle Bookmark"))
-    _ = d.native_popup_choose(items[2].code)
-    assert_false(d.editor_context_menu.active)
-    assert_true(d.windows.windows[0].editor.buffer.is_marked(1))
-    assert_false(d.windows.windows[0].editor.buffer.is_marked(0))
+    _ = desktop.native_popup_choose(items[2].code)
+    assert_false(desktop.editor_context_menu.active)
+    assert_true(desktop.windows.windows[0].editor.buffer.is_marked(1))
+    assert_false(desktop.windows.windows[0].editor.buffer.is_marked(0))
 
 
 def test_context_menu_separators_divide_groups_and_are_skipped() raises:
@@ -1233,13 +1233,13 @@ def test_context_menu_separators_divide_groups_and_are_skipped() raises:
 def test_alt_enter_menu_has_line_and_location_groups() raises:
     """Alt+Enter opens the context menu on a word and off one alike; off
     a word only the line and location groups are there."""
-    var d = _native_desktop(String("value = 1\n\n"))
-    d.windows.windows[0].editor.file_path = String("/proj/src/a.py")
-    d.project = Optional[String](String("/proj"))
-    d.windows.windows[0].editor.move_to(1, 0, False)
-    _ = d.handle_event(Event.key_event(KEY_ENTER, MOD_ALT), _SCREEN)
-    assert_equal(d.native_popup_kind(), String("context"))
-    var items = d.native_popup_items()
+    var desktop = _native_desktop(String("value = 1\n\n"))
+    desktop.windows.windows[0].editor.file_path = String("/proj/src/a.py")
+    desktop.project = Optional[String](String("/proj"))
+    desktop.windows.windows[0].editor.move_to(1, 0, False)
+    _ = desktop.handle_event(Event.key_event(KEY_ENTER, MOD_ALT), _SCREEN)
+    assert_equal(desktop.native_popup_kind(), String("context"))
+    var items = desktop.native_popup_items()
     var labels = List[String]()
     for ref item in items:
         labels.append(
@@ -1251,54 +1251,54 @@ def test_alt_enter_menu_has_line_and_location_groups() raises:
     assert_equal(labels[2], String("-"))
     assert_equal(labels[3], String("Copy Location"))
     assert_equal(labels[4], String("Send Location to Claude"))
-    _ = d.native_popup_choose(0)
-    d.windows.windows[0].editor.move_to(0, 2, False)
-    _ = d.handle_event(Event.key_event(KEY_ENTER, MOD_ALT), _SCREEN)
-    items = d.native_popup_items()
+    _ = desktop.native_popup_choose(0)
+    desktop.windows.windows[0].editor.move_to(0, 2, False)
+    _ = desktop.handle_event(Event.key_event(KEY_ENTER, MOD_ALT), _SCREEN)
+    items = desktop.native_popup_items()
     assert_equal(items[0].code, CTX_MENU_ACTION_DEFINITION)
     var has_copy = False
     for ref item in items:
         if item.code == CTX_MENU_ACTION_COPY_LOCATION:
             has_copy = True
     assert_true(has_copy)
-    _ = d.native_popup_choose(0)
-    d.shutdown()
+    _ = desktop.native_popup_choose(0)
+    desktop.shutdown()
 
 
 def test_claude_location_is_project_relative_with_the_selected_lines() raises:
-    var d = _native_desktop(String("a\nb\nc\nd\n"))
-    d.windows.windows[0].editor.file_path = String("/proj/src/a.py")
-    d.project = Optional[String](String("/proj"))
-    assert_equal(d._claude_location(0, 1), String("@src/a.py#L2"))
+    var desktop = _native_desktop(String("a\nb\nc\nd\n"))
+    desktop.windows.windows[0].editor.file_path = String("/proj/src/a.py")
+    desktop.project = Optional[String](String("/proj"))
+    assert_equal(desktop._claude_location(0, 1), String("@src/a.py#L2"))
     # A selection over rows 1-2 (ending at the start of row 3) that
     # takes in the menu's row names the range.
-    d.windows.windows[0].editor.move_to(1, 0, False)
-    d.windows.windows[0].editor.move_to(3, 0, True)
-    assert_equal(d._claude_location(0, 2), String("@src/a.py#L2-3"))
+    desktop.windows.windows[0].editor.move_to(1, 0, False)
+    desktop.windows.windows[0].editor.move_to(3, 0, True)
+    assert_equal(desktop._claude_location(0, 2), String("@src/a.py#L2-3"))
     # A row outside the selection is named alone.
-    assert_equal(d._claude_location(0, 0), String("@src/a.py#L1"))
-    d.project = Optional[String]()
-    assert_equal(d._claude_location(0, 0), String("@/proj/src/a.py#L1"))
-    d.shutdown()
+    assert_equal(desktop._claude_location(0, 0), String("@src/a.py#L1"))
+    desktop.project = Optional[String]()
+    assert_equal(desktop._claude_location(0, 0), String("@/proj/src/a.py#L1"))
+    desktop.shutdown()
 
 
 def test_menu_replayed_word_left_goes_to_a_focused_terminal() raises:
     """Option+Left reaches the core as Edit ▸ Word Left from the native
     menu; with a terminal pane focused it's the shell's word left, and
     the editor's caret stays put."""
-    var d = _native_desktop(String("alpha beta"))
-    d.windows.windows[0].editor.move_to(0, 10, False)
+    var desktop = _native_desktop(String("alpha beta"))
+    desktop.windows.windows[0].editor.move_to(0, 10, False)
     var pane = TerminalPane()
     pane.visible = True
-    d.terminal_panes.append(pane^)
-    d.terminal_panes[0].focused = True
-    _ = d.dispatch_action(synth_key_action(KEY_LEFT, MOD_ALT), _SCREEN)
-    assert_equal(d.windows.windows[0].editor.selections[0].col, 10)
+    desktop.terminal_panes.append(pane^)
+    desktop.terminal_panes[0].focused = True
+    _ = desktop.dispatch_action(synth_key_action(KEY_LEFT, MOD_ALT), _SCREEN)
+    assert_equal(desktop.windows.windows[0].editor.selections[0].col, 10)
     # Unfocused, the same action is the editor's.
-    d.terminal_panes[0].focused = False
-    _ = d.dispatch_action(synth_key_action(KEY_LEFT, MOD_ALT), _SCREEN)
-    assert_equal(d.windows.windows[0].editor.selections[0].col, 6)
-    d.shutdown()
+    desktop.terminal_panes[0].focused = False
+    _ = desktop.dispatch_action(synth_key_action(KEY_LEFT, MOD_ALT), _SCREEN)
+    assert_equal(desktop.windows.windows[0].editor.selections[0].col, 6)
+    desktop.shutdown()
 
 
 def test_a_docked_pane_given_the_keyboard_keys_the_project_window() raises:
@@ -1307,21 +1307,21 @@ def test_a_docked_pane_given_the_keyboard_keys_the_project_window() raises:
     floating panels' window key, that is the project window: keying the
     panels' window instead (as it once did) left the keys with no pane
     there to take them, and they were dropped."""
-    var d = _native_desktop(String("x"))
-    d.float_allowed = True
-    d.tasks_pane.dock.set_edge(EDGE_LEFT)
-    d.panels_window_key = True
-    d.toggle_tasks_pane()
-    assert_false(d.consume_panel_focus_request())
-    assert_true(d.consume_main_focus_request())
-    assert_equal(d.key_target().kind, DOCK_TASKS_PANE)
+    var desktop = _native_desktop(String("x"))
+    desktop.float_allowed = True
+    desktop.tasks_pane.dock.set_edge(EDGE_LEFT)
+    desktop.panels_window_key = True
+    desktop.toggle_tasks_pane()
+    assert_false(desktop.consume_panel_focus_request())
+    assert_true(desktop.consume_main_focus_request())
+    assert_equal(desktop.key_target().kind, DOCK_TASKS_PANE)
     # Floating, the panels' window is the one to key.
-    d.toggle_tasks_pane()
-    d.tasks_pane.dock.set_edge(EDGE_FLOAT)
-    d.toggle_tasks_pane()
-    assert_true(d.consume_panel_focus_request())
-    assert_false(d.consume_main_focus_request())
-    d.shutdown()
+    desktop.toggle_tasks_pane()
+    desktop.tasks_pane.dock.set_edge(EDGE_FLOAT)
+    desktop.toggle_tasks_pane()
+    assert_true(desktop.consume_panel_focus_request())
+    assert_false(desktop.consume_main_focus_request())
+    desktop.shutdown()
 
 
 def test_a_floating_terminal_has_the_keyboard_only_in_its_own_window() raises:
@@ -1329,51 +1329,51 @@ def test_a_floating_terminal_has_the_keyboard_only_in_its_own_window() raises:
     the user works in the project window. Typed keys, menu chords and
     Paste there are the editor's; in the panels' window they're the
     terminal's, and nothing reaches the editor behind it."""
-    var d = _native_desktop(String("alpha beta"))
-    d.windows.windows[0].editor.move_to(0, 10, False)
+    var desktop = _native_desktop(String("alpha beta"))
+    desktop.windows.windows[0].editor.move_to(0, 10, False)
     var pane = TerminalPane()
     pane.visible = True
-    d.terminal_panes.append(pane^)
-    d.terminal_panes[0].focused = True
-    d.float_all_panels(True)
+    desktop.terminal_panes.append(pane^)
+    desktop.terminal_panes[0].focused = True
+    desktop.float_all_panels(True)
     # A key typed in the project window.
-    _ = d.handle_event(Event.key_event(UInt32(ord("!"))), _SCREEN)
-    assert_equal(d.windows.windows[0].editor.text_snapshot(), String("alpha beta!"))
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("!"))), _SCREEN)
+    assert_equal(desktop.windows.windows[0].editor.text_snapshot(), String("alpha beta!"))
     # A menu chord and Paste with the project window key.
-    d.panels_window_key = False
-    _ = d.dispatch_action(synth_key_action(KEY_LEFT, MOD_ALT), _SCREEN)
-    assert_equal(d.windows.windows[0].editor.selections[0].col, 10)
-    assert_true(d.paste_text_into_focus(String("x")))
-    assert_equal(d.windows.windows[0].editor.text_snapshot(), String("alpha betax!"))
+    desktop.panels_window_key = False
+    _ = desktop.dispatch_action(synth_key_action(KEY_LEFT, MOD_ALT), _SCREEN)
+    assert_equal(desktop.windows.windows[0].editor.selections[0].col, 10)
+    assert_true(desktop.paste_text_into_focus(String("x")))
+    assert_equal(desktop.windows.windows[0].editor.text_snapshot(), String("alpha betax!"))
     # The same with the panels' window key: the editor is left alone.
-    d.panels_window_key = True
-    _ = d.dispatch_action(synth_key_action(KEY_LEFT, MOD_ALT), _SCREEN)
-    _ = d.paste_text_into_focus(String("y"))
-    _ = d.dispatch_action(EDITOR_UNDO, _SCREEN)
-    assert_equal(d.windows.windows[0].editor.text_snapshot(), String("alpha betax!"))
-    assert_equal(d.windows.windows[0].editor.selections[0].col, 11)
+    desktop.panels_window_key = True
+    _ = desktop.dispatch_action(synth_key_action(KEY_LEFT, MOD_ALT), _SCREEN)
+    _ = desktop.paste_text_into_focus(String("y"))
+    _ = desktop.dispatch_action(EDITOR_UNDO, _SCREEN)
+    assert_equal(desktop.windows.windows[0].editor.text_snapshot(), String("alpha betax!"))
+    assert_equal(desktop.windows.windows[0].editor.selections[0].col, 11)
     # A key typed in the panels' window with no pane focused there goes
     # nowhere, not to the editor.
-    d.terminal_panes[0].focused = False
-    _ = d.handle_panels_event(Event.key_event(UInt32(ord("z"))), _SCREEN)
-    assert_equal(d.windows.windows[0].editor.text_snapshot(), String("alpha betax!"))
-    d.shutdown()
+    desktop.terminal_panes[0].focused = False
+    _ = desktop.handle_panels_event(Event.key_event(UInt32(ord("z"))), _SCREEN)
+    assert_equal(desktop.windows.windows[0].editor.text_snapshot(), String("alpha betax!"))
+    desktop.shutdown()
 
 
 def test_a_key_a_focused_pane_declines_never_reaches_the_editor() raises:
     """A docked pane that has the keyboard and doesn't use a key (Find
     Results and a letter) drops it: it isn't typed into the editor
     behind. Undo there leaves the editor alone too."""
-    var d = _native_desktop(String("abc"))
-    d.windows.windows[0].editor.move_to(0, 3, False)
-    _ = d.paste_text_into_focus(String("d"))
-    d.find_results_pane.visible = True
-    d.find_results_pane.focused = True
-    _ = d.handle_event(Event.key_event(UInt32(ord("x"))), _SCREEN)
-    _ = d.dispatch_action(EDITOR_UNDO, _SCREEN)
-    assert_equal(d.windows.windows[0].editor.text_snapshot(), String("abcd"))
+    var desktop = _native_desktop(String("abc"))
+    desktop.windows.windows[0].editor.move_to(0, 3, False)
+    _ = desktop.paste_text_into_focus(String("d"))
+    desktop.find_results_pane.visible = True
+    desktop.find_results_pane.focused = True
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("x"))), _SCREEN)
+    _ = desktop.dispatch_action(EDITOR_UNDO, _SCREEN)
+    assert_equal(desktop.windows.windows[0].editor.text_snapshot(), String("abcd"))
     # Hidden, its stale focus flag no longer holds the keyboard.
-    d.find_results_pane.visible = False
-    _ = d.handle_event(Event.key_event(UInt32(ord("x"))), _SCREEN)
-    assert_equal(d.windows.windows[0].editor.text_snapshot(), String("abcdx"))
-    d.shutdown()
+    desktop.find_results_pane.visible = False
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("x"))), _SCREEN)
+    assert_equal(desktop.windows.windows[0].editor.text_snapshot(), String("abcdx"))
+    desktop.shutdown()

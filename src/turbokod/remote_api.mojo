@@ -149,24 +149,24 @@ def _rgb(palette: List[UInt32], index: UInt8) -> Int:
 def _desktop_for_root(desks: List[Int], root: String) -> Int:
     """The Desktop that has ``root`` open; 0 when none has."""
     for ref desk in desks:
-        ref d = _desk(desk)[]
-        if d.project and d.project.value() == root:
+        ref desktop = _desk(desk)[]
+        if desktop.project and desktop.project.value() == root:
             return desk
     return 0
 
 
-def _summary(mut d: Desktop) -> JsonValue:
-    var root = d.project.value()
+def _summary(mut desktop: Desktop) -> JsonValue:
+    var root = desktop.project.value()
     var o = json_object()
     o.put(String("root"), json_str(root))
     o.put(String("name"), json_str(basename(root)))
-    o.put(String("group"), json_str(d.task_group()))
-    o.put(String("claude"), json_str(d.task_claude().name()))
-    o.put(String("unseen"), json_int(d.attention_unseen()))
-    o.put(String("dirty"), json_bool(d._project_dirty))
-    o.put(String("unpushed"), json_int(d._project_unpushed))
+    o.put(String("group"), json_str(desktop.task_group()))
+    o.put(String("claude"), json_str(desktop.task_claude().name()))
+    o.put(String("unseen"), json_int(desktop.attention_unseen()))
+    o.put(String("dirty"), json_bool(desktop._project_dirty))
+    o.put(String("unpushed"), json_int(desktop._project_unpushed))
     var editors = 0
-    for ref window in d.windows.windows:
+    for ref window in desktop.windows.windows:
         if window.is_editor:
             editors += 1
     o.put(String("editors"), json_int(editors))
@@ -177,10 +177,10 @@ def _projects(desks: List[Int]) -> JsonValue:
     """Every open project, in the host's window order."""
     var out = json_array()
     for ref desk in desks:
-        ref d = _desk(desk)[]
-        if not d.project:
+        ref desktop = _desk(desk)[]
+        if not desktop.project:
             continue
-        out.append_owned(_summary(d))
+        out.append_owned(_summary(desktop))
     return out^
 
 
@@ -200,19 +200,19 @@ def _tasks(desks: List[Int], group: String) raises -> JsonValue:
         var h = _desktop_for_root(desks, t.path)
         o.put(String("live"), json_bool(h != 0))
         if h != 0:
-            ref d = _desk(h)[]
-            o.put(String("claude"), json_str(d.task_claude().name()))
-            o.put(String("unseen"), json_int(d.attention_unseen()))
-            o.put(String("dirty"), json_bool(d._project_dirty))
-            o.put(String("unpushed"), json_int(d._project_unpushed))
+            ref desktop = _desk(h)[]
+            o.put(String("claude"), json_str(desktop.task_claude().name()))
+            o.put(String("unseen"), json_int(desktop.attention_unseen()))
+            o.put(String("dirty"), json_bool(desktop._project_dirty))
+            o.put(String("unpushed"), json_int(desktop._project_unpushed))
         out.append_owned(o^)
     return out^
 
 
-def _terminals(mut d: Desktop) -> JsonValue:
+def _terminals(mut desktop: Desktop) -> JsonValue:
     """The project's tmux sessions — what a client can attach to — with
     what the pane showing each is doing, when one is."""
-    var root = d.project.value()
+    var root = desktop.project.value()
     var out = json_array()
     var sessions = tmux_project_sessions(root)
     for ref s in sessions:
@@ -227,7 +227,7 @@ def _terminals(mut d: Desktop) -> JsonValue:
         var claude = TaskClaude.none
         var shown = False
         var unseen = 0
-        for ref pane in d.terminal_panes:
+        for ref pane in desktop.terminal_panes:
             if pane.tmux_session == s.name:
                 shown = pane.visible
                 claude = pane.task_claude()
@@ -260,11 +260,11 @@ def _claude_sessions(desks: List[Int]) -> JsonValue:
     ones a client can answer through (``tmux send-keys``)."""
     var out = json_array()
     for ref desk in desks:
-        ref d = _desk(desk)[]
-        if not d.project:
+        ref desktop = _desk(desk)[]
+        if not desktop.project:
             continue
-        var root = d.project.value()
-        for ref pane in d.terminal_panes:
+        var root = desktop.project.value()
+        for ref pane in desktop.terminal_panes:
             if len(pane.tmux_session.as_bytes()) == 0:
                 continue
             var claude = pane.task_claude()
@@ -273,18 +273,18 @@ def _claude_sessions(desks: List[Int]) -> JsonValue:
             var o = json_object()
             o.put(String("root"), json_str(root))
             o.put(String("name"), json_str(basename(root)))
-            o.put(String("group"), json_str(d.task_group()))
+            o.put(String("group"), json_str(desktop.task_group()))
             o.put(String("session"), json_str(pane.tmux_session))
             o.put(String("claude"), json_str(claude.name()))
             out.append_owned(o^)
     return out^
 
 
-def _editors(mut d: Desktop) -> JsonValue:
+def _editors(mut desktop: Desktop) -> JsonValue:
     """The open files, in window order, the focused one marked."""
     var out = json_array()
-    for window_index in range(len(d.windows.windows)):
-        ref w = d.windows.windows[window_index]
+    for window_index in range(len(desktop.windows.windows)):
+        ref w = desktop.windows.windows[window_index]
         if not w.is_editor:
             continue
         var o = json_object()
@@ -292,7 +292,7 @@ def _editors(mut d: Desktop) -> JsonValue:
         o.put(String("dirty"), json_bool(w.editor.dirty))
         o.put(String("row"), json_int(w.editor.selections[0].row))
         o.put(String("col"), json_int(w.editor.selections[0].col))
-        o.put(String("focused"), json_bool(window_index == d.windows.focused))
+        o.put(String("focused"), json_bool(window_index == desktop.windows.focused))
         out.append_owned(o^)
     return out^
 
@@ -399,8 +399,8 @@ def _new_task(desks: List[Int], req: JsonValue) raises -> JsonValue:
     var h = _desktop_for_root(desks, group)
     if h == 0:
         for ref desk in desks:
-            ref d = _desk(desk)[]
-            if d.project and d.task_group() == group:
+            ref desktop = _desk(desk)[]
+            if desktop.project and desktop.task_group() == group:
                 h = desk
                 break
     if h == 0:
@@ -416,14 +416,14 @@ def _new_task(desks: List[Int], req: JsonValue) raises -> JsonValue:
     return o^
 
 
-def _new_terminal(mut d: Desktop, claude: Bool, prompt: String) raises -> JsonValue:
+def _new_terminal(mut desktop: Desktop, claude: Bool, prompt: String) raises -> JsonValue:
     """Open a terminal pane in the project, as File ▸ New terminal pane does,
     or a Claude pane (File ▸ New Claude pane), started on ``prompt``
     when one is given. Only in tmux, since a client reaches a pane through
     its session: without tmux the pane would open on the Mac where the
     phone can't get at it, so that's refused. The answer is the session's
     name, which ``terminals`` lists once the pane has started it."""
-    if not d.config.terminal_tmux or not tmux_available():
+    if not desktop.config.terminal_tmux or not tmux_available():
         raise Error(
             "terminals aren't in tmux on the Mac (Settings ▸ Terminal ▸ tmux)"
         )
@@ -432,8 +432,8 @@ def _new_terminal(mut d: Desktop, claude: Bool, prompt: String) raises -> JsonVa
         command = String("claude")
         if len(prompt.strip().as_bytes()) > 0:
             command += String(" ") + shell_single_quote(prompt)
-    d._open_terminal_pane(command)
-    ref pane = d.terminal_panes[len(d.terminal_panes) - 1]
+    desktop._open_terminal_pane(command)
+    ref pane = desktop.terminal_panes[len(desktop.terminal_panes) - 1]
     var o = json_object()
     o.put(String("session"), json_str(pane.tmux_session))
     o.put(String("kind"), json_str(tmux_kind(command, String(""))))
@@ -502,7 +502,7 @@ def _unlock_keychain(password: String) raises -> JsonValue:
 
 
 def _text_json(
-    ed: Editor, d: Desktop, path: String, open: Bool,
+    ed: Editor, desktop: Desktop, path: String, open: Bool,
 ) -> JsonValue:
     """An editor's text, where its cursor is, and the view settings the
     phone's own copy of the editor (``app/ios/core``) lays it out with:
@@ -520,13 +520,13 @@ def _text_json(
     o.put(String("row"), json_int(ed.selections[0].row if open else 0))
     o.put(String("col"), json_int(ed.selections[0].col if open else 0))
     var view = json_object()
-    view.put(String("wrap_mode"), json_int(d.config.wrap_mode))
-    view.put(String("line_numbers"), json_bool(d.config.line_numbers))
+    view.put(String("wrap_mode"), json_int(desktop.config.wrap_mode))
+    view.put(String("line_numbers"), json_bool(desktop.config.line_numbers))
     view.put(
         String("smart_wrap_comma_threshold"),
-        json_int(d.config.smart_wrap_comma_threshold),
+        json_int(desktop.config.smart_wrap_comma_threshold),
     )
-    view.put(String("compress_kwargs"), json_bool(d.config.compress_kwargs))
+    view.put(String("compress_kwargs"), json_bool(desktop.config.compress_kwargs))
     view.put(
         String("indent_size"),
         json_int(ed.editorconfig.effective_indent_size()),
@@ -535,7 +535,7 @@ def _text_json(
     return o^
 
 
-def _follow(mut d: Desktop, have_path: String, have_change: Int) -> JsonValue:
+def _follow(mut desktop: Desktop, have_path: String, have_change: Int) -> JsonValue:
     """Where the project's focused editor is, for the phone to follow: its
     file, the buffer's ``change`` count (bumped by every edit), the cursor
     and the selection's anchor, and the line at the top of the Mac's view.
@@ -543,11 +543,11 @@ def _follow(mut d: Desktop, have_path: String, have_change: Int) -> JsonValue:
     at ``have_change``, is out of date; else null. ``path`` is empty while
     no editor has the focus."""
     var o = json_object()
-    var focused = d.windows.focused
-    if focused < 0 or focused >= len(d.windows.windows) or not d.windows.windows[focused].is_editor:
+    var focused = desktop.windows.focused
+    if focused < 0 or focused >= len(desktop.windows.windows) or not desktop.windows.windows[focused].is_editor:
         o.put(String("path"), json_str(String("")))
         return o^
-    ref ed = d.windows.windows[focused].editor
+    ref ed = desktop.windows.windows[focused].editor
     var path = ed.file_path
     o.put(String("path"), json_str(path))
     o.put(String("change"), json_int(ed.change_count))
@@ -558,24 +558,24 @@ def _follow(mut d: Desktop, have_path: String, have_change: Int) -> JsonValue:
     o.put(String("anchor_col"), json_int(ed.selections[0].anchor_col))
     o.put(String("top"), json_int(ed.scroll_y))
     if path != have_path or ed.change_count != have_change:
-        o.put_owned(String("file"), _text_json(ed, d, path, True))
+        o.put_owned(String("file"), _text_json(ed, desktop, path, True))
     return o^
 
 
-def _read(mut d: Desktop, path_arg: String) raises -> JsonValue:
+def _read(mut desktop: Desktop, path_arg: String) raises -> JsonValue:
     """A file's text: the open buffer when an editor has it (unsaved
     changes included), else the file on disk."""
-    var path = _resolve(d.project.value(), path_arg)
-    for ref w in d.windows.windows:
+    var path = _resolve(desktop.project.value(), path_arg)
+    for ref w in desktop.windows.windows:
         if w.is_editor and w.editor.file_path == path:
-            return _text_json(w.editor, d, path, True)
+            return _text_json(w.editor, desktop, path, True)
     var info = stat_file(path)
     if not info.ok or not info.is_file():
         raise Error("no such file: " + path)
     if Int(info.size) > _MAX_READ_BYTES:
         raise Error("too big to send: " + path)
     var ed = Editor.from_file(path)
-    return _text_json(ed, d, path, False)
+    return _text_json(ed, desktop, path, False)
 
 
 def _hello() -> JsonValue:
@@ -603,7 +603,7 @@ def _hostname() -> String:
     return String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=buf.unsafe_ptr(), length=n)))
 
 
-def _symbols(mut d: Desktop, query: String, fresh: Bool) -> JsonValue:
+def _symbols(mut desktop: Desktop, query: String, fresh: Bool) -> JsonValue:
     """Identifiers in the project containing ``query``, from the same index
     as Find Symbol (``symbol_index.mojo``), each at its best-ranked
     occurrence. ``fresh`` (a new search on the phone) refreshes the index's
@@ -611,24 +611,24 @@ def _symbols(mut d: Desktop, query: String, fresh: Bool) -> JsonValue:
     While the index is building, each request builds a slice of it and
     answers ``ready: false``: the phone asks again."""
     var o = json_object()
-    if not d.project:
+    if not desktop.project:
         o.put_owned(String("ready"), json_bool(True))
         o.put_owned(String("hits"), json_array())
         return o^
-    if fresh or d._symbol_index_root != d.project.value():
-        d._prepare_symbol_index()
-    var was_ready = d.symbol_index.is_ready()
+    if fresh or desktop._symbol_index_root != desktop.project.value():
+        desktop._prepare_symbol_index()
+    var was_ready = desktop.symbol_index.is_ready()
     var deadline = monotonic_ms() + _SYMBOL_SLICE_MS
-    while not d.symbol_index.is_ready() and monotonic_ms() < deadline:
-        if not d.symbol_index.build_step(256 * 1024):
-            _ = d.symbol_index.revalidate_step(256)
-    var ready = d.symbol_index.is_ready()
+    while not desktop.symbol_index.is_ready() and monotonic_ms() < deadline:
+        if not desktop.symbol_index.build_step(256 * 1024):
+            _ = desktop.symbol_index.revalidate_step(256)
+    var ready = desktop.symbol_index.is_ready()
     if ready and not was_ready:
         # After the build and sweep, never before: both read from disk.
-        d._overlay_dirty_buffers()
+        desktop._overlay_dirty_buffers()
     var hits = json_array()
     if ready and len(query.as_bytes()) > 0:
-        var found = d.symbol_index.search(query, _SYMBOL_CAP)
+        var found = desktop.symbol_index.search(query, _SYMBOL_CAP)
         for ref found_item in found:
             var h = json_object()
             h.put(String("name"), json_str(found_item.name))

@@ -361,51 +361,51 @@ def test_without_line_numbers_a_marker_column_appears_while_marked() raises:
 
 
 def _desktop(text: String) -> Desktop:
-    var d = Desktop()
-    d.windows.add(Window.editor_window(
+    var desktop = Desktop()
+    desktop.windows.add(Window.editor_window(
         String("buf"), Rect(0, 1, 60, 20), text,
     ))
-    return d^
+    return desktop^
 
 
 def test_find_dialog_mark_all_and_unmark_all() raises:
-    var d = _desktop(String("foo\nbar\nfoo bar\n"))
-    _ = d.dispatch_action(EDITOR_FIND, _SCREEN)
-    assert_true(d.prompt.show_mark_buttons)
-    d.prompt.input.set_text(String("foo"))
-    _ = d.handle_event(Event.key_event(KEY_ENTER, MOD_ALT), _SCREEN)
-    assert_false(d.prompt.active)
-    assert_equal(_marked(d.windows.windows[0].editor.buffer), "0,2")
-    assert_equal(d.status_bar.message, String("Bookmarked 2 lines"))
-    _ = d.dispatch_action(EDITOR_FIND, _SCREEN)
-    d.prompt.input.set_text(String("bar"))
-    _ = d.handle_event(Event.key_event(KEY_ENTER, MOD_ALT | MOD_SHIFT), _SCREEN)
-    assert_equal(_marked(d.windows.windows[0].editor.buffer), "0")
+    var desktop = _desktop(String("foo\nbar\nfoo bar\n"))
+    _ = desktop.dispatch_action(EDITOR_FIND, _SCREEN)
+    assert_true(desktop.prompt.show_mark_buttons)
+    desktop.prompt.input.set_text(String("foo"))
+    _ = desktop.handle_event(Event.key_event(KEY_ENTER, MOD_ALT), _SCREEN)
+    assert_false(desktop.prompt.active)
+    assert_equal(_marked(desktop.windows.windows[0].editor.buffer), "0,2")
+    assert_equal(desktop.status_bar.message, String("Bookmarked 2 lines"))
+    _ = desktop.dispatch_action(EDITOR_FIND, _SCREEN)
+    desktop.prompt.input.set_text(String("bar"))
+    _ = desktop.handle_event(Event.key_event(KEY_ENTER, MOD_ALT | MOD_SHIFT), _SCREEN)
+    assert_equal(_marked(desktop.windows.windows[0].editor.buffer), "0")
     # Plain Enter is still Find next.
-    _ = d.dispatch_action(EDITOR_FIND, _SCREEN)
-    d.prompt.input.set_text(String("bar"))
-    _ = d.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
-    assert_equal(_marked(d.windows.windows[0].editor.buffer), "0")
-    assert_equal(d.windows.windows[0].editor.selection_text(), String("bar"))
+    _ = desktop.dispatch_action(EDITOR_FIND, _SCREEN)
+    desktop.prompt.input.set_text(String("bar"))
+    _ = desktop.handle_event(Event.key_event(KEY_ENTER), _SCREEN)
+    assert_equal(_marked(desktop.windows.windows[0].editor.buffer), "0")
+    assert_equal(desktop.windows.windows[0].editor.selection_text(), String("bar"))
 
 
 def test_hotkeys_and_menu_actions_reach_the_editor() raises:
-    var d = _desktop(String("a\nb\nc\nd\n"))
-    d.windows.windows[0].editor.move_to(2, 0, False)
-    _ = d.handle_event(Event.key_event(KEY_F2, MOD_CTRL), _SCREEN)
-    assert_equal(_marked(d.windows.windows[0].editor.buffer), "2")
-    d.windows.windows[0].editor.move_to(0, 0, False)
-    _ = d.handle_event(Event.key_event(KEY_F2, MOD_ALT), _SCREEN)
-    assert_equal(d.windows.windows[0].editor.primary_caret().row, 2)
-    _ = d.dispatch_action(EDITOR_BOOKMARK_TOGGLE, _SCREEN)
-    assert_equal(d.windows.windows[0].editor.bookmark_count(), 0)
-    _ = d.dispatch_action(EDITOR_BOOKMARK_NEXT, _SCREEN)
-    assert_equal(d.status_bar.message, String("No bookmarks"))
-    _ = d.dispatch_action(EDITOR_BOOKMARK_INVERT, _SCREEN)
-    assert_equal(d.status_bar.message, String("5 bookmarked lines"))
-    _ = d.dispatch_action(EDITOR_BOOKMARK_DELETE, _SCREEN)
-    assert_equal(d.status_bar.message, String("Deleted 5 bookmarked lines"))
-    assert_equal(d.windows.windows[0].editor.buffer.line_count(), 1)
+    var desktop = _desktop(String("a\nb\nc\nd\n"))
+    desktop.windows.windows[0].editor.move_to(2, 0, False)
+    _ = desktop.handle_event(Event.key_event(KEY_F2, MOD_CTRL), _SCREEN)
+    assert_equal(_marked(desktop.windows.windows[0].editor.buffer), "2")
+    desktop.windows.windows[0].editor.move_to(0, 0, False)
+    _ = desktop.handle_event(Event.key_event(KEY_F2, MOD_ALT), _SCREEN)
+    assert_equal(desktop.windows.windows[0].editor.primary_caret().row, 2)
+    _ = desktop.dispatch_action(EDITOR_BOOKMARK_TOGGLE, _SCREEN)
+    assert_equal(desktop.windows.windows[0].editor.bookmark_count(), 0)
+    _ = desktop.dispatch_action(EDITOR_BOOKMARK_NEXT, _SCREEN)
+    assert_equal(desktop.status_bar.message, String("No bookmarks"))
+    _ = desktop.dispatch_action(EDITOR_BOOKMARK_INVERT, _SCREEN)
+    assert_equal(desktop.status_bar.message, String("5 bookmarked lines"))
+    _ = desktop.dispatch_action(EDITOR_BOOKMARK_DELETE, _SCREEN)
+    assert_equal(desktop.status_bar.message, String("Deleted 5 bookmarked lines"))
+    assert_equal(desktop.windows.windows[0].editor.buffer.line_count(), 1)
 
 
 # --- the terminal -------------------------------------------------------

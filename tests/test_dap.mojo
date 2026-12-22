@@ -307,19 +307,19 @@ def test_pytest_link_opens_project_relative_file() raises:
     for number in range(1, 1400):
         content += "\n" + String("L") + String(number)
     assert_true(write_file(fpath, content))
-    var d = Desktop()
-    d._set_project(dir)
+    var desktop = Desktop()
+    desktop._set_project(dir)
     var screen = Rect(0, 0, 120, 50)
     var c = Canvas(120, 50)
-    d.paint(c, screen)        # consume the one-shot session restore
+    desktop.paint(c, screen)        # consume the one-shot session restore
     # Simulate the link click the test pane would have latched.
-    d.test_pane.link_click.path = rel
-    d.test_pane.link_click.line = 1289
-    d.dap_tick(screen)
-    var index = d._find_window_for_path(fpath)
+    desktop.test_pane.link_click.path = rel
+    desktop.test_pane.link_click.line = 1289
+    desktop.dap_tick(screen)
+    var index = desktop._find_window_for_path(fpath)
     assert_true(index >= 0)             # opened the real project file
-    d.paint(c, screen)
-    assert_true(d._find_window_for_path(fpath) >= 0)   # and it survived
+    desktop.paint(c, screen)
+    assert_true(desktop._find_window_for_path(fpath) >= 0)   # and it survived
     _ = external_call["unlink", Int32]((fpath + String("\0")).unsafe_ptr())
     _ = external_call["rmdir", Int32]((dir + String("\0")).unsafe_ptr())
 

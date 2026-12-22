@@ -27,24 +27,24 @@ from turbokod.tmux_control import TmuxControl, quote_bytes
 from support import _ensure_dir, _rm_rf, _temp_path, _test_home, setup_test_env
 
 
-def _tmux_sessions_settle(mut d: Desktop, root: String, want: Int) -> Int:
-    """Tick ``d``'s panes until ``root`` has ``want`` tmux sessions (the
+def _tmux_sessions_settle(mut desktop: Desktop, root: String, want: Int) -> Int:
+    """Tick ``desktop``'s panes until ``root`` has ``want`` tmux sessions (the
     client creates its session asynchronously), up to ~5 s."""
     var n = len(tmux_project_sessions(root))
     var waited = 0
     while n != want and waited < 5000:
-        d.terminal_tick()
+        desktop.terminal_tick()
         sleep_ms(20)
         waited += 20
         n = len(tmux_project_sessions(root))
     return n
 
-def _pane_shows(mut d: Desktop, needle: String) -> Bool:
+def _pane_shows(mut desktop: Desktop, needle: String) -> Bool:
     """Tick until terminal pane 0's grid contains ``needle``, up to ~5 s."""
     var waited = 0
     while waited < 5000:
-        d.terminal_tick()
-        var rows = d.terminal_panes[0].vt.tail_rows(24)
+        desktop.terminal_tick()
+        var rows = desktop.terminal_panes[0].vt.tail_rows(24)
         for ref row in rows:
             if needle in row:
                 return True
@@ -93,25 +93,25 @@ def test_tmux_panes_reattach() raises:
     var root = _temp_path(String("_tmux_panes"))
     _rm_rf(root)
     _ensure_dir(root)
-    var d = Desktop()
-    d.config.terminal_tmux = True
-    d.open_project(root)
-    var canonical = d.project.value()
-    assert_equal(len(d.terminal_panes), 0)
-    d._open_terminal_pane(String("echo tk-marker"))
-    assert_equal(len(d.terminal_panes), 1)
-    assert_true(d.terminal_panes[0].is_tmux())
-    var name = d.terminal_panes[0].tmux_session
+    var desktop = Desktop()
+    desktop.config.terminal_tmux = True
+    desktop.open_project(root)
+    var canonical = desktop.project.value()
+    assert_equal(len(desktop.terminal_panes), 0)
+    desktop._open_terminal_pane(String("echo tk-marker"))
+    assert_equal(len(desktop.terminal_panes), 1)
+    assert_true(desktop.terminal_panes[0].is_tmux())
+    var name = desktop.terminal_panes[0].tmux_session
     # Readable: the project dir plus the command's first word.
     assert_true(name.endswith("_tmux_panes-echo"))
-    assert_equal(_tmux_sessions_settle(d, canonical, 1), 1)
+    assert_equal(_tmux_sessions_settle(desktop, canonical, 1), 1)
     # The client stays attached and draws the session: the typed startup
     # command's output reaches the pane's grid.
-    assert_true(_pane_shows(d, String("tk-marker")))
-    assert_true(d.terminal_panes[0].pty.alive)
+    assert_true(_pane_shows(desktop, String("tk-marker")))
+    assert_true(desktop.terminal_panes[0].pty.alive)
 
-    d.close_project()
-    assert_equal(len(d.terminal_panes), 0)
+    desktop.close_project()
+    assert_equal(len(desktop.terminal_panes), 0)
     var still = tmux_project_sessions(canonical)
     assert_equal(len(still), 1)
     assert_equal(still[0].name, name)
@@ -130,17 +130,17 @@ def test_tmux_panes_reattach() raises:
     assert_equal(len(bare), 1)
     assert_equal(bare[0].name, name)
 
-    d.open_project(root)
-    assert_equal(len(d.terminal_panes), 1)
-    assert_equal(d.terminal_panes[0].tmux_session, name)
-    assert_equal(d.terminal_panes[0].startup_command, String("echo tk-marker"))
-    assert_false(d.terminal_panes[0].focused)
+    desktop.open_project(root)
+    assert_equal(len(desktop.terminal_panes), 1)
+    assert_equal(desktop.terminal_panes[0].tmux_session, name)
+    assert_equal(desktop.terminal_panes[0].startup_command, String("echo tk-marker"))
+    assert_false(desktop.terminal_panes[0].focused)
     # Re-attached, the session's screen comes back.
-    assert_true(_pane_shows(d, String("tk-marker")))
+    assert_true(_pane_shows(desktop, String("tk-marker")))
 
-    d.terminal_panes[0].dock.request_close()
-    d.terminal_tick()
-    assert_equal(len(d.terminal_panes), 0)
+    desktop.terminal_panes[0].dock.request_close()
+    desktop.terminal_tick()
+    assert_equal(len(desktop.terminal_panes), 0)
     assert_equal(len(tmux_project_sessions(canonical)), 0)
 
     var kill = List[String]()
@@ -149,7 +149,7 @@ def test_tmux_panes_reattach() raises:
     kill.append(tmux_socket_path())
     kill.append(String("kill-server"))
     _ = capture_command(kill)
-    d.shutdown()
+    desktop.shutdown()
     _rm_rf(root)
 
 def test_tmux_panes_reattach_where_they_docked() raises:
@@ -162,41 +162,41 @@ def test_tmux_panes_reattach_where_they_docked() raises:
     var root = _temp_path(String("_tmux_dock"))
     _rm_rf(root)
     _ensure_dir(root)
-    var d = Desktop()
-    d.config.terminal_tmux = True
-    d.open_project(root)
-    var canonical = d.project.value()
-    d._open_terminal_pane()
-    assert_equal(_tmux_sessions_settle(d, canonical, 1), 1)
-    d._move_panel_to_edge(PANEL_KIND_TERMINAL, 0, EDGE_LEFT)
-    d._toggle_auto_hide(PANEL_KIND_TERMINAL, 0)
-    d._open_terminal_pane()
+    var desktop = Desktop()
+    desktop.config.terminal_tmux = True
+    desktop.open_project(root)
+    var canonical = desktop.project.value()
+    desktop._open_terminal_pane()
+    assert_equal(_tmux_sessions_settle(desktop, canonical, 1), 1)
+    desktop._move_panel_to_edge(PANEL_KIND_TERMINAL, 0, EDGE_LEFT)
+    desktop._toggle_auto_hide(PANEL_KIND_TERMINAL, 0)
+    desktop._open_terminal_pane()
     # Created while the kind docked left: the session records that at once.
-    assert_equal(_tmux_sessions_settle(d, canonical, 2), 2)
-    d._move_panel_to_edge(PANEL_KIND_TERMINAL, 1, EDGE_FLOAT)
-    var first = d.terminal_panes[0].tmux_session
-    var second = d.terminal_panes[1].tmux_session
+    assert_equal(_tmux_sessions_settle(desktop, canonical, 2), 2)
+    desktop._move_panel_to_edge(PANEL_KIND_TERMINAL, 1, EDGE_FLOAT)
+    var first = desktop.terminal_panes[0].tmux_session
+    var second = desktop.terminal_panes[1].tmux_session
 
-    d.close_project()
-    d.open_project(root)
-    assert_equal(len(d.terminal_panes), 2)
+    desktop.close_project()
+    desktop.open_project(root)
+    assert_equal(len(desktop.terminal_panes), 2)
     for pane_index in range(2):
-        ref dock = d.terminal_panes[pane_index].dock
-        if d.terminal_panes[pane_index].tmux_session == first:
+        ref dock = desktop.terminal_panes[pane_index].dock
+        if desktop.terminal_panes[pane_index].tmux_session == first:
             assert_equal(Int(dock.edge), Int(EDGE_LEFT))
             assert_true(dock.auto_hide)
             # Back rolled up, as it was: nothing has the keyboard there.
             assert_true(dock.is_minimized())
         else:
-            assert_equal(d.terminal_panes[pane_index].tmux_session, second)
+            assert_equal(desktop.terminal_panes[pane_index].tmux_session, second)
             assert_equal(Int(dock.edge), Int(EDGE_FLOAT))
             assert_equal(Int(dock.home_edge), Int(EDGE_LEFT))
             # Opened after auto-hide became the kind's default.
             assert_true(dock.auto_hide)
 
     # A move between restarts is recorded too.
-    var at = 0 if d.terminal_panes[0].tmux_session == second else 1
-    d._move_panel_to_edge(PANEL_KIND_TERMINAL, at, EDGE_RIGHT)
+    var at = 0 if desktop.terminal_panes[0].tmux_session == second else 1
+    desktop._move_panel_to_edge(PANEL_KIND_TERMINAL, at, EDGE_RIGHT)
     var sessions = tmux_project_sessions(canonical)
     for ref session in sessions:
         if session.name == second:
@@ -208,7 +208,7 @@ def test_tmux_panes_reattach_where_they_docked() raises:
     kill.append(tmux_socket_path())
     kill.append(String("kill-server"))
     _ = capture_command(kill)
-    d.shutdown()
+    desktop.shutdown()
     _rm_rf(root)
 
 def test_tmux_keeps_a_trailing_semicolon() raises:
@@ -221,23 +221,23 @@ def test_tmux_keeps_a_trailing_semicolon() raises:
     var root = _temp_path(String("_tmux_semi"))
     _rm_rf(root)
     _ensure_dir(root)
-    var d = Desktop()
-    d.config.terminal_tmux = True
-    d.open_project(root)
-    var canonical = d.project.value()
-    d._open_terminal_pane(String("echo tk-semi;"))
-    assert_equal(_tmux_sessions_settle(d, canonical, 1), 1)
-    assert_true(_pane_shows(d, String("tk-semi")))
+    var desktop = Desktop()
+    desktop.config.terminal_tmux = True
+    desktop.open_project(root)
+    var canonical = desktop.project.value()
+    desktop._open_terminal_pane(String("echo tk-semi;"))
+    assert_equal(_tmux_sessions_settle(desktop, canonical, 1), 1)
+    assert_true(_pane_shows(desktop, String("tk-semi")))
     var sessions = tmux_project_sessions(canonical)
     assert_equal(sessions[0].startup_command, String("echo tk-semi;"))
-    d.close_project()
+    desktop.close_project()
     var kill = List[String]()
     kill.append(tmux_binary())
     kill.append(String("-S"))
     kill.append(tmux_socket_path())
     kill.append(String("kill-server"))
     _ = capture_command(kill)
-    d.shutdown()
+    desktop.shutdown()
     _rm_rf(root)
 
 
@@ -252,29 +252,29 @@ def test_tmux_reattaches_a_command_with_newlines() raises:
     var root = _temp_path(String("_tmux_nl"))
     _rm_rf(root)
     _ensure_dir(root)
-    var d = Desktop()
-    d.config.terminal_tmux = True
-    d.open_project(root)
-    var canonical = d.project.value()
+    var desktop = Desktop()
+    desktop.config.terminal_tmux = True
+    desktop.open_project(root)
+    var canonical = desktop.project.value()
     var command = String(": 'one\n\ntwo\tthree \\n \\\\ \\x four'")
-    d._open_terminal_pane(command)
-    d._open_terminal_pane(String("echo tk-after"))
-    assert_equal(_tmux_sessions_settle(d, canonical, 2), 2)
-    var name = d.terminal_panes[0].tmux_session
-    d.close_project()
-    d.open_project(root)
-    assert_equal(len(d.terminal_panes), 2)
-    assert_equal(d.terminal_panes[0].tmux_session, name)
-    assert_equal(d.terminal_panes[0].startup_command, command)
-    assert_equal(d.terminal_panes[1].startup_command, String("echo tk-after"))
-    d.close_project()
+    desktop._open_terminal_pane(command)
+    desktop._open_terminal_pane(String("echo tk-after"))
+    assert_equal(_tmux_sessions_settle(desktop, canonical, 2), 2)
+    var name = desktop.terminal_panes[0].tmux_session
+    desktop.close_project()
+    desktop.open_project(root)
+    assert_equal(len(desktop.terminal_panes), 2)
+    assert_equal(desktop.terminal_panes[0].tmux_session, name)
+    assert_equal(desktop.terminal_panes[0].startup_command, command)
+    assert_equal(desktop.terminal_panes[1].startup_command, String("echo tk-after"))
+    desktop.close_project()
     var kill = List[String]()
     kill.append(tmux_binary())
     kill.append(String("-S"))
     kill.append(tmux_socket_path())
     kill.append(String("kill-server"))
     _ = capture_command(kill)
-    d.shutdown()
+    desktop.shutdown()
     _rm_rf(root)
 
 
@@ -306,28 +306,28 @@ def test_tmux_commands_reach_only_their_own_session() raises:
     _ = _tmux([String("kill-server")])
 
 
-def _run_pane_settles(mut d: Desktop, index: Int) -> Bool:
+def _run_pane_settles(mut desktop: Desktop, index: Int) -> Bool:
     """Tick until run pane ``index`` has seen its process exit, up to ~5 s."""
     var waited = 0
     while waited < 5000:
-        d.terminal_tick()
-        if d.terminal_panes[index].run_exited:
+        desktop.terminal_tick()
+        if desktop.terminal_panes[index].run_exited:
             return True
         sleep_ms(20)
         waited += 20
     return False
 
-def _run_pane_runs(mut d: Desktop, index: Int, command: String) raises -> Bool:
+def _run_pane_runs(mut desktop: Desktop, index: Int, command: String) raises -> Bool:
     """Tick until run pane ``index``'s wrapper shell has started ``command``
     (a child process of that name), up to 5 s. The wrapper sets its
     Ctrl-C trap before it starts the command, so from then on a Stop ends
     the command and not the wrapper."""
     var deadline = monotonic_ms() + 5000
     while monotonic_ms() < deadline:
-        d.terminal_tick()
+        desktop.terminal_tick()
         var pid = String(_tmux([
             String("display-message"), String("-p"), String("-t"),
-            String("=") + d.terminal_panes[index].tmux_session + String(":"),
+            String("=") + desktop.terminal_panes[index].tmux_session + String(":"),
             String("#{pane_pid}"),
         ]).strip())
         if len(pid.as_bytes()) > 0:
@@ -341,15 +341,15 @@ def _run_pane_runs(mut d: Desktop, index: Int, command: String) raises -> Bool:
     return False
 
 
-def _run_pane_rescanned(mut d: Desktop, index: Int) -> Bool:
+def _run_pane_rescanned(mut desktop: Desktop, index: Int) -> Bool:
     """Tick until run pane ``index`` has made its scan for an exit line once
     the start's grace window is over (or seen the process exit), up to
     5 s — after it, an old exit line on screen would have been taken."""
     var deadline = monotonic_ms() + 5000
     while monotonic_ms() < deadline:
-        d.terminal_tick()
-        if not d.terminal_panes[index].is_running() \
-                or not d.terminal_panes[index]._run_rescan:
+        desktop.terminal_tick()
+        if not desktop.terminal_panes[index].is_running() \
+                or not desktop.terminal_panes[index]._run_rescan:
             return True
         sleep_ms(10)
     return False
@@ -367,10 +367,10 @@ def test_tmux_run_pane() raises:
     var root = _temp_path(String("_tmux_run"))
     _rm_rf(root)
     _ensure_dir(root)
-    var d = Desktop()
-    d.config.terminal_tmux = True
-    d.open_project(root)
-    var canonical = d.project.value()
+    var desktop = Desktop()
+    desktop.config.terminal_tmux = True
+    desktop.open_project(root)
+    var canonical = desktop.project.value()
     var t = RunTarget()
     t.name = String("job")
     t.program = String("/bin/sh")
@@ -378,32 +378,32 @@ def test_tmux_run_pane() raises:
     t.args.append(String("echo got-$TK_X-$0; exit 3"))
     t.args.append(String("it's"))
     t.env.append(String("TK_X=yes"))
-    d._target_run_in_tmux(t)
-    assert_equal(len(d.terminal_panes), 1)
-    assert_true(d.terminal_panes[0].is_run())
-    assert_false(d.terminal_panes[0].focused)
-    assert_true(d.terminal_panes[0].tmux_session.endswith("_tmux_run-run-job"))
-    assert_true(_run_pane_settles(d, 0))
-    assert_equal(d.terminal_panes[0].run_exit_status, String("3"))
-    assert_true(_pane_shows(d, String("got-yes-it's")))
+    desktop._target_run_in_tmux(t)
+    assert_equal(len(desktop.terminal_panes), 1)
+    assert_true(desktop.terminal_panes[0].is_run())
+    assert_false(desktop.terminal_panes[0].focused)
+    assert_true(desktop.terminal_panes[0].tmux_session.endswith("_tmux_run-run-job"))
+    assert_true(_run_pane_settles(desktop, 0))
+    assert_equal(desktop.terminal_panes[0].run_exit_status, String("3"))
+    assert_true(_pane_shows(desktop, String("got-yes-it's")))
 
-    d.close_project()
-    assert_equal(len(d.terminal_panes), 0)
-    d.open_project(root)
-    assert_equal(len(d.terminal_panes), 1)
-    assert_equal(d.terminal_panes[0].run_target, String("job"))
+    desktop.close_project()
+    assert_equal(len(desktop.terminal_panes), 0)
+    desktop.open_project(root)
+    assert_equal(len(desktop.terminal_panes), 1)
+    assert_equal(desktop.terminal_panes[0].run_target, String("job"))
     # Re-attached to the dead pane: its exit line is read back.
-    assert_true(_run_pane_settles(d, 0))
-    assert_equal(d.terminal_panes[0].run_exit_status, String("3"))
+    assert_true(_run_pane_settles(desktop, 0))
+    assert_equal(desktop.terminal_panes[0].run_exit_status, String("3"))
 
-    d.terminal_panes[0].respawn()
-    assert_false(d.terminal_panes[0].run_exited)
-    assert_true(_run_pane_settles(d, 0))
-    assert_equal(d.terminal_panes[0].run_exit_status, String("3"))
+    desktop.terminal_panes[0].respawn()
+    assert_false(desktop.terminal_panes[0].run_exited)
+    assert_true(_run_pane_settles(desktop, 0))
+    assert_equal(desktop.terminal_panes[0].run_exit_status, String("3"))
 
-    d.terminal_panes[0].dock.request_close()
-    d.terminal_tick()
-    assert_equal(len(d.terminal_panes), 0)
+    desktop.terminal_panes[0].dock.request_close()
+    desktop.terminal_tick()
+    assert_equal(len(desktop.terminal_panes), 0)
     assert_equal(len(tmux_project_sessions(canonical)), 0)
     var kill = List[String]()
     kill.append(tmux_binary())
@@ -411,7 +411,7 @@ def test_tmux_run_pane() raises:
     kill.append(tmux_socket_path())
     kill.append(String("kill-server"))
     _ = capture_command(kill)
-    d.shutdown()
+    desktop.shutdown()
     _rm_rf(root)
 
 
@@ -425,37 +425,37 @@ def test_tmux_run_stop_and_restart() raises:
     var root = _temp_path(String("_tmux_stop"))
     _rm_rf(root)
     _ensure_dir(root)
-    var d = Desktop()
-    d.config.terminal_tmux = True
-    d.open_project(root)
+    var desktop = Desktop()
+    desktop.config.terminal_tmux = True
+    desktop.open_project(root)
     var t = RunTarget()
     t.name = String("server")
     t.program = String("/bin/sleep")
     t.args.append(String("30"))
-    d._target_run_in_tmux(t)
+    desktop._target_run_in_tmux(t)
     # Running, and still running once the exit-line scan has had its look.
-    assert_true(_run_pane_runs(d, 0, String("sleep")))
-    assert_true(_run_pane_rescanned(d, 0))
-    assert_true(d.terminal_panes[0].is_running())
-    d._stop_debug_and_run()
-    assert_true(_run_pane_settles(d, 0))
-    assert_equal(d.terminal_panes[0].run_exit_status, String("130"))
-    assert_equal(len(d.terminal_panes), 1)
+    assert_true(_run_pane_runs(desktop, 0, String("sleep")))
+    assert_true(_run_pane_rescanned(desktop, 0))
+    assert_true(desktop.terminal_panes[0].is_running())
+    desktop._stop_debug_and_run()
+    assert_true(_run_pane_settles(desktop, 0))
+    assert_equal(desktop.terminal_panes[0].run_exit_status, String("130"))
+    assert_equal(len(desktop.terminal_panes), 1)
 
-    d.terminal_panes[0].respawn()
-    assert_true(_run_pane_runs(d, 0, String("sleep")))
-    assert_true(_run_pane_rescanned(d, 0))
-    assert_true(d.terminal_panes[0].is_running())
+    desktop.terminal_panes[0].respawn()
+    assert_true(_run_pane_runs(desktop, 0, String("sleep")))
+    assert_true(_run_pane_rescanned(desktop, 0))
+    assert_true(desktop.terminal_panes[0].is_running())
 
-    d.terminal_panes[0].dock.request_close()
-    d.terminal_tick()
+    desktop.terminal_panes[0].dock.request_close()
+    desktop.terminal_tick()
     var kill = List[String]()
     kill.append(tmux_binary())
     kill.append(String("-S"))
     kill.append(tmux_socket_path())
     kill.append(String("kill-server"))
     _ = capture_command(kill)
-    d.shutdown()
+    desktop.shutdown()
     _rm_rf(root)
 
 
@@ -469,45 +469,45 @@ def test_tmux_test_run() raises:
     var root = _temp_path(String("_tmux_tests"))
     _rm_rf(root)
     _ensure_dir(root)
-    var d = Desktop()
-    d.config.terminal_tmux = True
-    d.open_project(root)
-    var canonical = d.project.value()
+    var desktop = Desktop()
+    desktop.config.terminal_tmux = True
+    desktop.open_project(root)
+    var canonical = desktop.project.value()
     var args = List[String]()
     args.append(String("-c"))
     args.append(String("sleep 1; echo 'File \"x.py\", line 3'; exit 1"))
-    d._target_test_in_tmux(String("/bin/sh"), args, canonical)
-    assert_equal(len(d.terminal_panes), 1)
-    assert_true(d.terminal_panes[0].tests)
-    assert_false(d.terminal_panes[0].focused)
-    assert_true(d.terminal_panes[0].tmux_session.endswith("_tmux_tests-tests"))
-    assert_equal(d.terminal_panes[0].header_title(), String("Tests — running"))
+    desktop._target_test_in_tmux(String("/bin/sh"), args, canonical)
+    assert_equal(len(desktop.terminal_panes), 1)
+    assert_true(desktop.terminal_panes[0].tests)
+    assert_false(desktop.terminal_panes[0].focused)
+    assert_true(desktop.terminal_panes[0].tmux_session.endswith("_tmux_tests-tests"))
+    assert_equal(desktop.terminal_panes[0].header_title(), String("Tests — running"))
     # A target's run, and Stop, are the target's business.
     var t = RunTarget()
     t.name = String("tests")
     t.program = String("/bin/sleep")
     t.args.append(String("30"))
-    d._target_run_in_tmux(t)
-    assert_equal(len(d.terminal_panes), 2)
-    assert_false(d.terminal_panes[1].tests)
+    desktop._target_run_in_tmux(t)
+    assert_equal(len(desktop.terminal_panes), 2)
+    assert_false(desktop.terminal_panes[1].tests)
     # Let the run's shell set up its Ctrl-C trap before Stop sends one: a
     # Ctrl-C that lands first kills the session, and the reopen below
     # then finds one pane, not two.
-    assert_true(_run_pane_runs(d, 1, String("sleep")))
-    d._stop_debug_and_run()
-    assert_true(_run_pane_settles(d, 0))
-    assert_equal(d.terminal_panes[0].run_exit_status, String("1"))
-    assert_equal(d.terminal_panes[0].header_title(), String("Tests — failed (1)"))
+    assert_true(_run_pane_runs(desktop, 1, String("sleep")))
+    desktop._stop_debug_and_run()
+    assert_true(_run_pane_settles(desktop, 0))
+    assert_equal(desktop.terminal_panes[0].run_exit_status, String("1"))
+    assert_equal(desktop.terminal_panes[0].header_title(), String("Tests — failed (1)"))
 
-    d.close_project()
-    assert_equal(len(d.terminal_panes), 0)
-    d.open_project(root)
-    assert_equal(len(d.terminal_panes), 2)
-    var ti = 0 if d.terminal_panes[0].tests else 1
-    assert_true(d.terminal_panes[ti].tests)
-    assert_false(d.terminal_panes[1 - ti].tests)
-    assert_true(_run_pane_settles(d, ti))
-    assert_equal(d.terminal_panes[ti].header_title(), String("Tests — failed (1)"))
+    desktop.close_project()
+    assert_equal(len(desktop.terminal_panes), 0)
+    desktop.open_project(root)
+    assert_equal(len(desktop.terminal_panes), 2)
+    var ti = 0 if desktop.terminal_panes[0].tests else 1
+    assert_true(desktop.terminal_panes[ti].tests)
+    assert_false(desktop.terminal_panes[1 - ti].tests)
+    assert_true(_run_pane_settles(desktop, ti))
+    assert_equal(desktop.terminal_panes[ti].header_title(), String("Tests — failed (1)"))
 
     var kill = List[String]()
     kill.append(tmux_binary())
@@ -515,7 +515,7 @@ def test_tmux_test_run() raises:
     kill.append(tmux_socket_path())
     kill.append(String("kill-server"))
     _ = capture_command(kill)
-    d.shutdown()
+    desktop.shutdown()
     _rm_rf(root)
 
 
@@ -624,22 +624,22 @@ def test_tmux_control_quotes_input() raises:
 
 
 def _open_tmux_pane(
-    root: String, command: String, mut d: Desktop, panel: Rect,
+    root: String, command: String, mut desktop: Desktop, panel: Rect,
 ) raises:
     _rm_rf(root)
     _ensure_dir(root)
-    d.config.terminal_tmux = True
-    d.open_project(root)
-    d._open_terminal_pane(command)
+    desktop.config.terminal_tmux = True
+    desktop.open_project(root)
+    desktop._open_terminal_pane(command)
     var canvas = Canvas(panel.width(), panel.height())
-    d.terminal_panes[0].paint(canvas, panel)
+    desktop.terminal_panes[0].paint(canvas, panel)
 
 
-def _close_tmux_pane(mut d: Desktop, root: String) raises:
-    d.terminal_panes[0].dock.request_close()
-    d.terminal_tick()
+def _close_tmux_pane(mut desktop: Desktop, root: String) raises:
+    desktop.terminal_panes[0].dock.request_close()
+    desktop.terminal_tick()
     _ = _tmux([String("kill-server")])
-    d.shutdown()
+    desktop.shutdown()
     _rm_rf(root)
 
 
@@ -651,16 +651,16 @@ def test_tmux_pane_keeps_its_own_scrollback() raises:
         print("SKIP: tmux is not installed")
         return
     var root = _temp_path(String("_tmux_scroll"))
-    var d = Desktop()
+    var desktop = Desktop()
     var panel = Rect(0, 0, 60, 16)
-    _open_tmux_pane(root, String("seq 1 200"), d, panel)
+    _open_tmux_pane(root, String("seq 1 200"), desktop, panel)
     # (``200`` is on the command line too: wait for the output itself.)
     var waited = 0
-    while d.terminal_panes[0].vt.scrollback_rows() <= 100 and waited < 5000:
-        d.terminal_tick()
+    while desktop.terminal_panes[0].vt.scrollback_rows() <= 100 and waited < 5000:
+        desktop.terminal_tick()
         sleep_ms(20)
         waited += 20
-    ref pane = d.terminal_panes[0]
+    ref pane = desktop.terminal_panes[0]
     assert_true(pane.vt.scrollback_rows() > 100)
     assert_false(pane.vt.tracks_mouse())
     var canvas = Canvas(60, 16)
@@ -685,7 +685,7 @@ def test_tmux_pane_keeps_its_own_scrollback() raises:
         pane.tmux_session, String("#{pane_in_mode}"),
     ])
     assert_equal(mode, String("0\n"))
-    _close_tmux_pane(d, root)
+    _close_tmux_pane(desktop, root)
 
 
 def test_tmux_fresh_pane_has_no_scrollback() raises:
@@ -695,16 +695,16 @@ def test_tmux_fresh_pane_has_no_scrollback() raises:
         print("SKIP: tmux is not installed")
         return
     var root = _temp_path(String("_tmux_fresh"))
-    var d = Desktop()
-    _open_tmux_pane(root, String("echo tk-fresh"), d, Rect(0, 0, 60, 10))
-    assert_true(_pane_shows(d, String("tk-fresh")))
+    var desktop = Desktop()
+    _open_tmux_pane(root, String("echo tk-fresh"), desktop, Rect(0, 0, 60, 10))
+    assert_true(_pane_shows(desktop, String("tk-fresh")))
     for _ in range(20):
-        d.terminal_tick()
+        desktop.terminal_tick()
         sleep_ms(20)
     var canvas = Canvas(60, 10)
-    d.terminal_panes[0].paint(canvas, Rect(0, 0, 60, 10))
-    assert_equal(d.terminal_panes[0].vt.scrollback_rows(), 0)
-    _close_tmux_pane(d, root)
+    desktop.terminal_panes[0].paint(canvas, Rect(0, 0, 60, 10))
+    assert_equal(desktop.terminal_panes[0].vt.scrollback_rows(), 0)
+    _close_tmux_pane(desktop, root)
 
 
 def test_tmux_pane_reflows_on_resize_at_once() raises:
@@ -715,14 +715,14 @@ def test_tmux_pane_reflows_on_resize_at_once() raises:
         print("SKIP: tmux is not installed")
         return
     var root = _temp_path(String("_tmux_reflow"))
-    var d = Desktop()
+    var desktop = Desktop()
     var panel = Rect(0, 0, 60, 16)
-    _open_tmux_pane(root, String("printf 'A%.0s' $(seq 1 50); echo"), d, panel)
+    _open_tmux_pane(root, String("printf 'A%.0s' $(seq 1 50); echo"), desktop, panel)
     var line = String("")
     for _ in range(50):
         line += String("A")
-    assert_true(_pane_shows(d, line))
-    ref pane = d.terminal_panes[0]
+    assert_true(_pane_shows(desktop, line))
+    ref pane = desktop.terminal_panes[0]
     var narrow = Rect(0, 0, 31, 16)
     var canvas = Canvas(31, 16)
     pane.paint(canvas, narrow)
@@ -737,7 +737,7 @@ def test_tmux_pane_reflows_on_resize_at_once() raises:
             found = row_index
     assert_true(found >= 0)
     assert_equal(String(rows[found + 1].rstrip()), String(line[byte=30:]))
-    _close_tmux_pane(d, root)
+    _close_tmux_pane(desktop, root)
 
 
 def main() raises:

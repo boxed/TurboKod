@@ -51,8 +51,8 @@ def main() raises:
     # A real, large source file so highlighting (flush_highlights inside
     # paint) is exercised the way it is in the app. desktop.mojo is ~9k
     # lines; only _ROWS are visible, matching real paint cost.
-    var d = Desktop()
-    d.windows.add(
+    var desktop = Desktop()
+    desktop.windows.add(
         Window.from_file(
             String("desktop.mojo"),
             Rect(0, 1, _COLS, _ROWS - 1),
@@ -66,7 +66,7 @@ def main() raises:
     # tokenize. We measure steady state, not cold start.
     for _ in range(5):
         canvas.clear(default_attr())
-        d.paint(canvas, _SCREEN)
+        desktop.paint(canvas, _SCREEN)
 
     # Spin mode: loop Desktop.paint for ~25 s so an external sampling
     # profiler (`sample <pid>`) can attach and get a function-level
@@ -77,14 +77,14 @@ def main() raises:
         var frames = 0
         while monotonic_ms() - start < 25000:
             canvas.clear(default_attr())
-            d.paint(canvas, _SCREEN)
+            desktop.paint(canvas, _SCREEN)
             frames += 1
         print("spin done:", frames, "frames")
         return
 
     print(
         "highlights in buffer: ",
-        len(d.windows.windows[0].editor.highlights),
+        len(desktop.windows.windows[0].editor.highlights),
         "  visible rows: ",
         _ROWS - 1,
         sep="",
@@ -98,7 +98,7 @@ def main() raises:
     var t0 = monotonic_ms()
     for _ in range(N):
         canvas.clear(default_attr())
-        d.paint(canvas, _SCREEN)
+        desktop.paint(canvas, _SCREEN)
     var t1 = monotonic_ms()
     _bench(String("paint (clear+Desktop.paint)"), N, t1 - t0)
 
@@ -122,7 +122,7 @@ def main() raises:
     for _ in range(ncells * 3):
         out.append(0)
     canvas.clear(default_attr())
-    d.paint(canvas, _SCREEN)
+    desktop.paint(canvas, _SCREEN)
     var P = 20000
     var t4 = monotonic_ms()
     for _ in range(P):
@@ -150,18 +150,18 @@ def main() raises:
     var Q = 20000
     var t8 = monotonic_ms()
     for _ in range(Q):
-        _ = d.pointer_shape_at(Point(10, 10), _SCREEN)
+        _ = desktop.pointer_shape_at(Point(10, 10), _SCREEN)
     var t9 = monotonic_ms()
     _bench(String("pointer_shape_at (per mouse move)"), Q, t9 - t8)
 
     # ---- Phase 4: tk_desktop_tick housekeeping -----------------------
     var t6 = monotonic_ms()
     for _ in range(N):
-        d.process_external_changes(_SCREEN)
-        d.lsp_tick(_SCREEN)
-        d.dap_tick(_SCREEN)
-        d.terminal_tick()
-        d.save_actions_tick()
+        desktop.process_external_changes(_SCREEN)
+        desktop.lsp_tick(_SCREEN)
+        desktop.dap_tick(_SCREEN)
+        desktop.terminal_tick()
+        desktop.save_actions_tick()
     var t7 = monotonic_ms()
     _bench(String("tick (external+lsp+dap+term+save)"), N, t7 - t6)
 

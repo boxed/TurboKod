@@ -119,8 +119,8 @@ def build_edit_items(has_extra_carets: Bool) -> List[MenuItem]:
     return e^
 
 
-def build_menus(mut d: Desktop, native: Bool):
-    """Populate ``d.menu_bar`` with the application menus. The single
+def build_menus(mut desktop: Desktop, native: Bool):
+    """Populate ``desktop.menu_bar`` with the application menus. The single
     definition both frontends use — the terminal paints it in-grid, the
     macOS host mirrors it as an NSMenu — so a menu change shows up in both.
     ``native`` adds the items only a windowing host can act on (New
@@ -130,7 +130,7 @@ def build_menus(mut d: Desktop, native: Bool):
     ham.append(MenuItem(String("Settings"), APP_SETTINGS, icon=String("gearshape")))
     ham.append(MenuItem.separator())
     ham.append(MenuItem(String("Quit"), APP_QUIT_ACTION))
-    d.menu_bar.add(Menu(String("≡"), ham^, is_system=True))
+    desktop.menu_bar.add(Menu(String("≡"), ham^, is_system=True))
     # Grouped the macOS way: create | open | project | close | save.
     var f = List[MenuItem]()
     f.append(MenuItem(String("New"), EDITOR_NEW, icon=String("doc.badge.plus")))
@@ -154,8 +154,8 @@ def build_menus(mut d: Desktop, native: Bool):
     f.append(MenuItem(String("Save"), EDITOR_SAVE, icon=String("square.and.arrow.down")))
     f.append(MenuItem(String("Save as..."), EDITOR_SAVE_AS))
     f.append(MenuItem(String("Duplicate..."), EDITOR_DUPLICATE))
-    d.menu_bar.add(Menu(String("File"), f^))
-    d.menu_bar.add(Menu(String("Edit"), build_edit_items(False)))
+    desktop.menu_bar.add(Menu(String("File"), f^))
+    desktop.menu_bar.add(Menu(String("Edit"), build_edit_items(False)))
     var v = List[MenuItem]()
     v.append(MenuItem(String("Line Numbers"), EDITOR_TOGGLE_LINE_NUMBERS, checkable=True))
     v.append(MenuItem(String("Git Changes"), EDITOR_TOGGLE_GIT_CHANGES, checkable=True))
@@ -229,7 +229,7 @@ def build_menus(mut d: Desktop, native: Bool):
         v.append(MenuItem(
             String("Projects as Tabs"), VIEW_PROJECT_TABS, checkable=True,
         ))
-    d.menu_bar.add(Menu(String("View"), v^))
+    desktop.menu_bar.add(Menu(String("View"), v^))
     # Navigation — surfaces the cursor / window / symbol navigation hotkeys.
     # Items backed by a real action (Go to Line, Navigate Back, …) dispatch
     # directly; the editor-movement chords (Word Left, Grow Selection, …) use
@@ -286,7 +286,7 @@ def build_menus(mut d: Desktop, native: Bool):
     nav.append(MenuItem(String("Next Window"),     WINDOW_ROTATE_NEXT))
     nav.append(MenuItem(String("Focus File Tree"), FILE_TREE_FOCUS))
     nav.append(MenuItem(String("Focus Debug Pane"), DEBUG_FOCUS_PANE))
-    d.menu_bar.add(Menu(String("Navigation"), nav^))
+    desktop.menu_bar.add(Menu(String("Navigation"), nav^))
     var g = List[MenuItem]()
     g.append(MenuItem(String("Show diff viewer"), GIT_LOCAL_CHANGES, icon=String("plus.forwardslash.minus")))
     g.append(MenuItem(String("Review changes…"), GIT_REVIEW))
@@ -296,7 +296,7 @@ def build_menus(mut d: Desktop, native: Bool):
     g.append(MenuItem(String("Show History for Selection"), GIT_HISTORY_SELECTION, icon=String("clock.arrow.circlepath")))
     g.append(MenuItem(String("Show History for File…"), GIT_HISTORY_FILE))
     g.append(MenuItem(String("Toggle Blame"), EDITOR_TOGGLE_BLAME))
-    d.menu_bar.add(Menu(String("Git"), g^))
+    desktop.menu_bar.add(Menu(String("Git"), g^))
     var dbg = List[MenuItem]()
     dbg.append(MenuItem(String("Run"), TARGET_RUN, icon=String("play")))
     dbg.append(MenuItem(String("Test"), TARGET_TEST))
@@ -313,7 +313,7 @@ def build_menus(mut d: Desktop, native: Bool):
     dbg.append(MenuItem(String("Toggle Break on Raised"), DEBUG_TOGGLE_RAISED))
     dbg.append(MenuItem.separator())
     dbg.append(MenuItem(String("Add Watch..."), DEBUG_ADD_WATCH, icon=String("eye")))
-    d.menu_bar.add(Menu(String("Debug"), dbg^))
+    desktop.menu_bar.add(Menu(String("Debug"), dbg^))
     # Help — rank 100, so it lands rightmost (see ``_menu_rank``). The
     # native frontend turns a menu titled "Help" into the standard macOS
     # Help menu (with the built-in menu-search field); see ``installMenu``
@@ -324,10 +324,10 @@ def build_menus(mut d: Desktop, native: Bool):
     help.append(MenuItem(
         String("Keyboard Shortcuts"), HELP_HOTKEYS, icon=String("keyboard"),
     ))
-    d.menu_bar.add(Menu(String("Help"), help^))
+    desktop.menu_bar.add(Menu(String("Help"), help^))
 
 
-def refresh_menu_visibility(mut d: Desktop):
+def refresh_menu_visibility(mut desktop: Desktop):
     """Per-tick menu upkeep shared by both frontends: show Edit / View /
     Git only where they apply, keep the Dock Panel and Floating git window
     checkmarks in step,
@@ -341,37 +341,37 @@ def refresh_menu_visibility(mut d: Desktop):
     # right after the project window appears. Leave the menu in its built
     # default (Edit visible) until restore has run; the next tick computes
     # real visibility against the now-restored editor.
-    if d._pending_restore:
+    if desktop._pending_restore:
         return
-    var is_editor = d.windows.focused_is_editor()
+    var is_editor = desktop.windows.focused_is_editor()
     # A tool pane with the keyboard (a terminal with no file open) needs
     # Edit too: the native host only mirrors visible menus, so without it
     # Cmd+V / Cmd+C have no key equivalent and arrive as a typed letter.
-    d.menu_bar.set_visible_by_label(
-        String("Edit"), is_editor or d.key_target().is_tool_pane(),
+    desktop.menu_bar.set_visible_by_label(
+        String("Edit"), is_editor or desktop.key_target().is_tool_pane(),
     )
     # View stays reachable whenever a project is open (even with no
     # editor focused) — the file-tree cycle lives there now.
     var view_visible = is_editor
-    if not view_visible and d.project:
+    if not view_visible and desktop.project:
         view_visible = True
-    d.menu_bar.set_visible_by_label(String("View"), view_visible)
+    desktop.menu_bar.set_visible_by_label(String("View"), view_visible)
     # The Dock Panel checkmarks follow the pane they act on.
-    var dock = d.dock_menu_state()
-    d.menu_bar.set_item_checked(VIEW_DOCK_LEFT, dock[0] == Int(EDGE_LEFT))
-    d.menu_bar.set_item_checked(VIEW_DOCK_RIGHT, dock[0] == Int(EDGE_RIGHT))
-    d.menu_bar.set_item_checked(VIEW_DOCK_TOP, dock[0] == Int(EDGE_TOP))
-    d.menu_bar.set_item_checked(VIEW_DOCK_BOTTOM, dock[0] == Int(EDGE_BOTTOM))
-    d.menu_bar.set_item_checked(VIEW_DOCK_FLOAT, dock[0] == Int(EDGE_FLOAT))
-    d.menu_bar.set_item_checked(VIEW_DOCK_AUTO_HIDE, dock[1])
-    d.menu_bar.set_item_checked(TOGGLE_FLOATING_GIT, not d.git_window_docked)
+    var dock = desktop.dock_menu_state()
+    desktop.menu_bar.set_item_checked(VIEW_DOCK_LEFT, dock[0] == Int(EDGE_LEFT))
+    desktop.menu_bar.set_item_checked(VIEW_DOCK_RIGHT, dock[0] == Int(EDGE_RIGHT))
+    desktop.menu_bar.set_item_checked(VIEW_DOCK_TOP, dock[0] == Int(EDGE_TOP))
+    desktop.menu_bar.set_item_checked(VIEW_DOCK_BOTTOM, dock[0] == Int(EDGE_BOTTOM))
+    desktop.menu_bar.set_item_checked(VIEW_DOCK_FLOAT, dock[0] == Int(EDGE_FLOAT))
+    desktop.menu_bar.set_item_checked(VIEW_DOCK_AUTO_HIDE, dock[1])
+    desktop.menu_bar.set_item_checked(TOGGLE_FLOATING_GIT, not desktop.git_window_docked)
     var git_visible = is_editor
-    if not git_visible and d.project:
+    if not git_visible and desktop.project:
         git_visible = True
-    d.menu_bar.set_visible_by_label(String("Git"), git_visible)
-    if not d.menu_bar.is_open():
-        var has_extras = d.focused_editor_has_extra_carets()
-        for ref menu in d.menu_bar.menus:
+    desktop.menu_bar.set_visible_by_label(String("Git"), git_visible)
+    if not desktop.menu_bar.is_open():
+        var has_extras = desktop.focused_editor_has_extra_carets()
+        for ref menu in desktop.menu_bar.menus:
             if menu.label == String("Edit"):
                 # Only rebuild when the Fill item's presence actually
                 # changes. Swapping in fresh items every tick would drop

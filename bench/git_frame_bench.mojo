@@ -38,15 +38,15 @@ def _report(name: String, iters: Int, total_ms: Int):
     )
 
 
-def _frame(mut d: Desktop, mut canvas: Canvas) raises:
+def _frame(mut desktop: Desktop, mut canvas: Canvas) raises:
     """Exactly what the host does per redraw: tick, then lay out."""
-    d.process_external_changes(_SCREEN)
-    d.lsp_tick(_SCREEN)
-    d.dap_tick(_SCREEN)
-    d.terminal_tick()
-    d.save_actions_tick()
+    desktop.process_external_changes(_SCREEN)
+    desktop.lsp_tick(_SCREEN)
+    desktop.dap_tick(_SCREEN)
+    desktop.terminal_tick()
+    desktop.save_actions_tick()
     canvas.clear(default_attr())
-    d.paint(canvas, _SCREEN)
+    desktop.paint(canvas, _SCREEN)
 
 
 def main() raises:
@@ -55,12 +55,12 @@ def main() raises:
         print("usage: bench_git_frame <repo-root>")
         return
     var root = String(args[1])
-    var d = Desktop()
-    d.open_project(root)
+    var desktop = Desktop()
+    desktop.open_project(root)
     # A real editor window, like the app always has: the modal paints on
     # top of the workspace, so what's underneath is part of the frame
     # cost whether or not any of it is visible.
-    d.windows.add(
+    desktop.windows.add(
         Window.from_file(
             String("desktop.mojo"),
             Rect(0, 1, _COLS, _ROWS - 1),
@@ -71,25 +71,25 @@ def main() raises:
     # Warm up: cold grammar compile + first-frame deferrals shouldn't
     # land in the steady-state numbers.
     for _ in range(5):
-        _frame(d, canvas)
+        _frame(desktop, canvas)
 
     var n0 = 40
     var w0 = monotonic_ms()
     for _ in range(n0):
-        _frame(d, canvas)
+        _frame(desktop, canvas)
     var w1 = monotonic_ms()
     _report(String("idle frame, no modal    "), n0, w1 - w0)
 
-    d.local_changes.open(root)
+    desktop.local_changes.open(root)
     for _ in range(3):
-        _frame(d, canvas)
-    print("files in the list: ", len(d.local_changes.files), sep="")
+        _frame(desktop, canvas)
+    print("files in the list: ", len(desktop.local_changes.files), sep="")
 
     # ---- 1. a frame with nothing moving ------------------------------
     var n = 40
     var t0 = monotonic_ms()
     for _ in range(n):
-        _frame(d, canvas)
+        _frame(desktop, canvas)
     var t1 = monotonic_ms()
     _report(String("idle frame, git view up "), n, t1 - t0)
 
@@ -99,32 +99,32 @@ def main() raises:
     var m = 200
     var h0 = monotonic_ms()
     for _ in range(m):
-        d._apply_view_config()
+        desktop._apply_view_config()
     var h1 = monotonic_ms()
     _report(String("  _apply_view_config     "), m, h1 - h0)
     h0 = monotonic_ms()
     for _ in range(m):
-        d._rebuild_window_menu()
+        desktop._rebuild_window_menu()
     h1 = monotonic_ms()
     _report(String("  _rebuild_window_menu   "), m, h1 - h0)
     h0 = monotonic_ms()
     for _ in range(m):
-        d._refresh_shortcuts()
+        desktop._refresh_shortcuts()
     h1 = monotonic_ms()
     _report(String("  _refresh_shortcuts     "), m, h1 - h0)
     h0 = monotonic_ms()
     for _ in range(m):
-        d._refresh_target_tabs()
+        desktop._refresh_target_tabs()
     h1 = monotonic_ms()
     _report(String("  _refresh_target_tabs   "), m, h1 - h0)
     h0 = monotonic_ms()
     for _ in range(m):
-        d.windows.fit_into(d.workspace_rect(_SCREEN))
+        desktop.windows.fit_into(desktop.workspace_rect(_SCREEN))
     h1 = monotonic_ms()
     _report(String("  windows.fit_into       "), m, h1 - h0)
     h0 = monotonic_ms()
     for _ in range(m):
-        d.local_changes.paint(canvas, _SCREEN, d.grammar_registry)
+        desktop.local_changes.paint(canvas, _SCREEN, desktop.grammar_registry)
     h1 = monotonic_ms()
     _report(String("  local_changes.paint    "), m, h1 - h0)
 
@@ -132,15 +132,15 @@ def main() raises:
     # The pointer has to sit over the files pane for the wheel to route
     # there; the pane starts a few rows down from the modal's top edge.
     var over_files = Point(6, 8)
-    var before_sel = d.local_changes.sel_file
-    var before_scroll = d.local_changes.scroll_files
-    _ = d.local_changes.handle_mouse(
+    var before_sel = desktop.local_changes.sel_file
+    var before_scroll = desktop.local_changes.scroll_files
+    _ = desktop.local_changes.handle_mouse(
         Event.mouse_event(over_files, MOUSE_WHEEL_DOWN),
-        _SCREEN, d.grammar_registry,
+        _SCREEN, desktop.grammar_registry,
     )
     print(
-        "one notch moves: sel ", before_sel, "->", d.local_changes.sel_file,
-        "  scroll ", before_scroll, "->", d.local_changes.scroll_files,
+        "one notch moves: sel ", before_sel, "->", desktop.local_changes.sel_file,
+        "  scroll ", before_scroll, "->", desktop.local_changes.scroll_files,
         sep="",
     )
 
@@ -152,14 +152,14 @@ def main() raises:
         var worst = 0
         var total = 0
         var reps = 30
-        var start_scroll = d.local_changes.scroll_files
+        var start_scroll = desktop.local_changes.scroll_files
         for _ in range(reps):
-            _ = d.local_changes.handle_mouse(
+            _ = desktop.local_changes.handle_mouse(
                 Event.mouse_event(over_files, MOUSE_WHEEL_DOWN),
-                _SCREEN, d.grammar_registry,
+                _SCREEN, desktop.grammar_registry,
             )
             var f0 = monotonic_ms()
-            _frame(d, canvas)
+            _frame(desktop, canvas)
             var f1 = monotonic_ms()
             total += f1 - f0
             if f1 - f0 > worst: worst = f1 - f0
@@ -168,17 +168,17 @@ def main() raises:
         print(
             "notch every ", interval, " ms -> frame avg ", total // reps,
             " ms  worst ", worst, " ms  traveled ",
-            d.local_changes.scroll_files - start_scroll, " rows in ", reps,
+            desktop.local_changes.scroll_files - start_scroll, " rows in ", reps,
             " notches", sep="",
         )
         # Let it settle so the next run starts from a quiet state.
         sleep_ms(500)
-        _frame(d, canvas)
+        _frame(desktop, canvas)
 
     # Scroll back up so a re-run starts near the top.
     for _ in range(120):
-        _ = d.local_changes.handle_mouse(
+        _ = desktop.local_changes.handle_mouse(
             Event.mouse_event(over_files, MOUSE_WHEEL_UP),
-            _SCREEN, d.grammar_registry,
+            _SCREEN, desktop.grammar_registry,
         )
     print("=== done ===")

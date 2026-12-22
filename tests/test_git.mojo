@@ -506,60 +506,60 @@ def test_review_window_does_not_pollute_view_state() raises:
     later *normal* open of that file land at the review scroll instead of where
     the user actually left it. Normal windows still record; transient ones are
     skipped — pre-existing entries for their path stay untouched."""
-    var d = Desktop()
+    var desktop = Desktop()
     # A normal editor window for X at scroll 5.
-    d.windows.add(Window.editor_window(
+    desktop.windows.add(Window.editor_window(
         String("x"), Rect(0, 1, 40, 12), String("x line\n"),
     ))
-    d.windows.windows[0].editor.file_path = String("/tmp/tk_vs_x.txt")
-    d.windows.windows[0].editor.scroll_y = 5
+    desktop.windows.windows[0].editor.file_path = String("/tmp/tk_vs_x.txt")
+    desktop.windows.windows[0].editor.scroll_y = 5
     # A transient (review) window for Y, scrolled far down, with a pre-existing
     # saved view-state at the top.
-    d.windows.add(Window.editor_window(
+    desktop.windows.add(Window.editor_window(
         String("y"), Rect(0, 1, 40, 12), String("y line\n"),
     ))
-    d.windows.windows[1].editor.file_path = String("/tmp/tk_vs_y.txt")
-    d.windows.windows[1].editor.scroll_y = 99
-    d.windows.windows[1]._transient = True
-    d._view_states.append(StoredViewState(String("/tmp/tk_vs_y.txt"), 0, 0, 0, 0))
+    desktop.windows.windows[1].editor.file_path = String("/tmp/tk_vs_y.txt")
+    desktop.windows.windows[1].editor.scroll_y = 99
+    desktop.windows.windows[1]._transient = True
+    desktop._view_states.append(StoredViewState(String("/tmp/tk_vs_y.txt"), 0, 0, 0, 0))
     # A second transient window for Z with no saved entry at all.
-    d.windows.add(Window.editor_window(
+    desktop.windows.add(Window.editor_window(
         String("z"), Rect(0, 1, 40, 12), String("z line\n"),
     ))
-    d.windows.windows[2].editor.file_path = String("/tmp/tk_vs_z.txt")
-    d.windows.windows[2].editor.scroll_y = 42
-    d.windows.windows[2]._transient = True
+    desktop.windows.windows[2].editor.file_path = String("/tmp/tk_vs_z.txt")
+    desktop.windows.windows[2].editor.scroll_y = 42
+    desktop.windows.windows[2]._transient = True
 
-    d._refresh_view_states_from_windows()
+    desktop._refresh_view_states_from_windows()
 
     # Normal window recorded.
-    var xi = d._find_view_state(String("/tmp/tk_vs_x.txt"))
+    var xi = desktop._find_view_state(String("/tmp/tk_vs_x.txt"))
     assert_true(xi >= 0)
-    assert_equal(d._view_states[xi].scroll_y, 5)
+    assert_equal(desktop._view_states[xi].scroll_y, 5)
     # Transient window's path: existing entry NOT overwritten by review's 99.
-    var yi = d._find_view_state(String("/tmp/tk_vs_y.txt"))
+    var yi = desktop._find_view_state(String("/tmp/tk_vs_y.txt"))
     assert_true(yi >= 0)
-    assert_equal(d._view_states[yi].scroll_y, 0)
+    assert_equal(desktop._view_states[yi].scroll_y, 0)
     # Transient window with no prior entry: none is created.
-    assert_equal(d._find_view_state(String("/tmp/tk_vs_z.txt")), -1)
+    assert_equal(desktop._find_view_state(String("/tmp/tk_vs_z.txt")), -1)
 
 
 def test_review_window_not_counted_as_document() raises:
     """The transient review window must not count toward the open-document cap
     (so hosting it can never evict one of the user's real windows) and must not
     itself be an eviction victim."""
-    var d = Desktop()
-    d.windows.add(Window.editor_window(
+    var desktop = Desktop()
+    desktop.windows.add(Window.editor_window(
         String("normal"), Rect(0, 1, 40, 12), String("hi\n"),
     ))
-    d.windows.windows[0].editor.file_path = String("/tmp/tk_doc_normal.txt")
-    d.windows.add(Window.editor_window(
+    desktop.windows.windows[0].editor.file_path = String("/tmp/tk_doc_normal.txt")
+    desktop.windows.add(Window.editor_window(
         String("review"), Rect(0, 1, 40, 12), String("hi\n"),
     ))
-    d.windows.windows[1].editor.file_path = String("/tmp/tk_doc_review.txt")
-    d.windows.windows[1]._transient = True
-    assert_true(d._is_document_window(0))
-    assert_false(d._is_document_window(1))
+    desktop.windows.windows[1].editor.file_path = String("/tmp/tk_doc_review.txt")
+    desktop.windows.windows[1]._transient = True
+    assert_true(desktop._is_document_window(0))
+    assert_false(desktop._is_document_window(1))
 
 
 def test_review_teardown_saves_and_closes_editable_window() raises:
@@ -569,53 +569,53 @@ def test_review_teardown_saves_and_closes_editable_window() raises:
     the way out — editing-in-review persists without a leftover window."""
     var path = _temp_path(String("_review_edit.txt"))
     assert_true(write_file(path, String("original\n")))
-    var d = Desktop()
+    var desktop = Desktop()
     # The user already had a normal window open at scroll 7.
-    d.windows.add(Window.editor_window(
+    desktop.windows.add(Window.editor_window(
         String("keep"), Rect(0, 1, 40, 12), String("keep\n"),
     ))
-    d.windows.windows[0].editor.file_path = String("/tmp/tk_keep.txt")
-    d.windows.windows[0].editor.scroll_y = 7
+    desktop.windows.windows[0].editor.file_path = String("/tmp/tk_keep.txt")
+    desktop.windows.windows[0].editor.scroll_y = 7
     # Review hosts the worktree file in an editable transient window.
-    d.windows.add(Window.from_file(String("edit"), Rect(0, 1, 40, 12), path))
-    var review_index = len(d.windows.windows) - 1
-    d.windows.windows[review_index]._transient = True
-    d.windows.windows[review_index].editor.review_mode = True
-    d.windows.windows[review_index].editor.read_only = False
-    d._review_window_index = review_index
-    d._review_host_path = path
+    desktop.windows.add(Window.from_file(String("edit"), Rect(0, 1, 40, 12), path))
+    var review_index = len(desktop.windows.windows) - 1
+    desktop.windows.windows[review_index]._transient = True
+    desktop.windows.windows[review_index].editor.review_mode = True
+    desktop.windows.windows[review_index].editor.read_only = False
+    desktop._review_window_index = review_index
+    desktop._review_host_path = path
     # Edit in the review window.
-    d.windows.focus_by_index(review_index)
-    _ = d.windows.windows[review_index].editor.handle_key(_key(KEY_END), _VIEW)
-    _ = d.windows.windows[review_index].editor.handle_key(
+    desktop.windows.focus_by_index(review_index)
+    _ = desktop.windows.windows[review_index].editor.handle_key(_key(KEY_END), _VIEW)
+    _ = desktop.windows.windows[review_index].editor.handle_key(
         _key(UInt32(ord("!"))), _VIEW,
     )
-    assert_true(d.windows.windows[review_index].editor.dirty)
+    assert_true(desktop.windows.windows[review_index].editor.dirty)
 
-    var before_count = len(d.windows.windows)
-    d._review_teardown()
+    var before_count = len(desktop.windows.windows)
+    desktop._review_teardown()
 
     # No window left behind; review bookkeeping reset.
-    assert_equal(len(d.windows.windows), before_count - 1)
-    assert_equal(d._review_window_index, -1)
+    assert_equal(len(desktop.windows.windows), before_count - 1)
+    assert_equal(desktop._review_window_index, -1)
     # The edit was flushed to disk.
     assert_equal(read_file(path), String("original!\n"))
     # The user's pre-existing window is untouched (scroll preserved).
-    assert_equal(d.windows.windows[0].editor.scroll_y, 7)
+    assert_equal(desktop.windows.windows[0].editor.scroll_y, 7)
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
-def _review_with_edit(mut d: Desktop, path: String) raises -> Int:
-    d.windows.add(Window.from_file(String("edit"), Rect(0, 1, 40, 12), path))
-    var review_index = len(d.windows.windows) - 1
-    d.windows.windows[review_index]._transient = True
-    d.windows.windows[review_index].editor.review_mode = True
-    d.windows.windows[review_index].editor.read_only = False
-    d._review_window_index = review_index
-    d._review_host_path = path
-    d.windows.focus_by_index(review_index)
-    _ = d.windows.windows[review_index].editor.handle_key(_key(KEY_END), _VIEW)
-    _ = d.windows.windows[review_index].editor.handle_key(_key(UInt32(ord("!"))), _VIEW)
+def _review_with_edit(mut desktop: Desktop, path: String) raises -> Int:
+    desktop.windows.add(Window.from_file(String("edit"), Rect(0, 1, 40, 12), path))
+    var review_index = len(desktop.windows.windows) - 1
+    desktop.windows.windows[review_index]._transient = True
+    desktop.windows.windows[review_index].editor.review_mode = True
+    desktop.windows.windows[review_index].editor.read_only = False
+    desktop._review_window_index = review_index
+    desktop._review_host_path = path
+    desktop.windows.focus_by_index(review_index)
+    _ = desktop.windows.windows[review_index].editor.handle_key(_key(KEY_END), _VIEW)
+    _ = desktop.windows.windows[review_index].editor.handle_key(_key(UInt32(ord("!"))), _VIEW)
     return review_index
 
 
@@ -623,27 +623,27 @@ def test_review_edits_merge_with_a_change_written_meanwhile() raises:
     # e.g. saved from the file's own window while reviewing
     var path = _temp_path(String("_review_merge.txt"))
     assert_true(write_file(path, String("a\nm\nz\n")))
-    var d = Desktop()
-    _ = _review_with_edit(d, path)
+    var desktop = Desktop()
+    _ = _review_with_edit(desktop, path)
     assert_true(write_file(path, String("a\nm\nz\nadded\n")))
-    d._review_teardown()
+    desktop._review_teardown()
     assert_equal(read_file(path), String("a!\nm\nz\nadded\n"))
 
 
 def test_review_edits_that_conflict_stay_open() raises:
     var path = _temp_path(String("_review_conflict.txt"))
     assert_true(write_file(path, String("a\n")))
-    var d = Desktop()
-    var review_index = _review_with_edit(d, path)
+    var desktop = Desktop()
+    var review_index = _review_with_edit(desktop, path)
     assert_true(write_file(path, String("b\n")))
-    d._review_teardown()
+    desktop._review_teardown()
     assert_equal(read_file(path), String("b\n"))
     # still there, as an ordinary window, with the edit and the merge to do
-    assert_equal(len(d.windows.windows), review_index + 1)
-    assert_false(d.windows.windows[review_index]._transient)
-    assert_false(d.windows.windows[review_index].editor.review_mode)
-    assert_true(d.windows.windows[review_index].editor.dirty)
-    assert_equal(d.windows.windows[review_index].editor.buffer.line(0), String("a!"))
+    assert_equal(len(desktop.windows.windows), review_index + 1)
+    assert_false(desktop.windows.windows[review_index]._transient)
+    assert_false(desktop.windows.windows[review_index].editor.review_mode)
+    assert_true(desktop.windows.windows[review_index].editor.dirty)
+    assert_equal(desktop.windows.windows[review_index].editor.buffer.line(0), String("a!"))
 
 
 def test_review_goto_change_saves_edits() raises:
@@ -652,23 +652,23 @@ def test_review_goto_change_saves_edits() raises:
     ordinary editor, persisting as the user moves on rather than only on exit."""
     var path = _temp_path(String("_review_nav_save.txt"))
     assert_true(write_file(path, String("original\n")))
-    var d = Desktop()
-    d.windows.add(Window.from_file(String("edit"), Rect(0, 1, 40, 12), path))
-    var review_index = len(d.windows.windows) - 1
-    d.windows.windows[review_index]._transient = True
-    d.windows.windows[review_index].editor.review_mode = True
-    d.windows.windows[review_index].editor.read_only = False
-    d._review_window_index = review_index
-    d._review_host_path = path
-    d.windows.focus_by_index(review_index)
-    _ = d.windows.windows[review_index].editor.handle_key(_key(KEY_END), _VIEW)
-    _ = d.windows.windows[review_index].editor.handle_key(_key(UInt32(ord("!"))), _VIEW)
-    assert_true(d.windows.windows[review_index].editor.dirty)
+    var desktop = Desktop()
+    desktop.windows.add(Window.from_file(String("edit"), Rect(0, 1, 40, 12), path))
+    var review_index = len(desktop.windows.windows) - 1
+    desktop.windows.windows[review_index]._transient = True
+    desktop.windows.windows[review_index].editor.review_mode = True
+    desktop.windows.windows[review_index].editor.read_only = False
+    desktop._review_window_index = review_index
+    desktop._review_host_path = path
+    desktop.windows.focus_by_index(review_index)
+    _ = desktop.windows.windows[review_index].editor.handle_key(_key(KEY_END), _VIEW)
+    _ = desktop.windows.windows[review_index].editor.handle_key(_key(UInt32(ord("!"))), _VIEW)
+    assert_true(desktop.windows.windows[review_index].editor.dirty)
 
     # Navigate to the next change — edits must be written before moving on.
-    d._review_goto_change(1)
+    desktop._review_goto_change(1)
 
-    assert_false(d.windows.windows[review_index].editor.dirty)
+    assert_false(desktop.windows.windows[review_index].editor.dirty)
     assert_equal(read_file(path), String("original!\n"))
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
@@ -801,33 +801,33 @@ def test_review_includes_added_and_deleted_files() raises:
     _ = external_call["unlink", Int32](
         (join_path(dir, String("gone.txt")) + String("\0")).unsafe_ptr()
     )
-    var d = Desktop()
-    d.project = Optional[String](dir)
-    d.review.open(dir)
-    d.review.picker_list.selected = 0
-    d.review._start_review()
-    assert_equal(d.review.file_count(), 2)
-    assert_equal(d.review.files[0].path, String("added.txt"))
-    assert_equal(d.review.files[0].after, String("new\n"))
-    assert_false(d.review.files[0].deleted)
-    assert_equal(d.review.files[1].path, String("gone.txt"))
-    assert_true(d.review.files[1].deleted)
+    var desktop = Desktop()
+    desktop.project = Optional[String](dir)
+    desktop.review.open(dir)
+    desktop.review.picker_list.selected = 0
+    desktop.review._start_review()
+    assert_equal(desktop.review.file_count(), 2)
+    assert_equal(desktop.review.files[0].path, String("added.txt"))
+    assert_equal(desktop.review.files[0].after, String("new\n"))
+    assert_false(desktop.review.files[0].deleted)
+    assert_equal(desktop.review.files[1].path, String("gone.txt"))
+    assert_true(desktop.review.files[1].deleted)
 
     var screen = Rect(0, 0, 100, 30)
     var canvas = Canvas(100, 30)
-    d.paint(canvas, screen)
-    d.paint(canvas, screen)
-    assert_equal(d.review.current_path(), String("added.txt"))
-    assert_equal(d.review.change_total, 1)
-    d._review_goto_change(1)
-    d.paint(canvas, screen)
-    d.paint(canvas, screen)
-    assert_equal(d.review.current_path(), String("gone.txt"))
-    assert_true(d.windows.windows[d._review_window_index].editor.read_only)
-    assert_equal(d.review.change_index, 1)
-    assert_equal(d.review.change_total, 1)
-    d.review.close()
-    d._review_teardown()
+    desktop.paint(canvas, screen)
+    desktop.paint(canvas, screen)
+    assert_equal(desktop.review.current_path(), String("added.txt"))
+    assert_equal(desktop.review.change_total, 1)
+    desktop._review_goto_change(1)
+    desktop.paint(canvas, screen)
+    desktop.paint(canvas, screen)
+    assert_equal(desktop.review.current_path(), String("gone.txt"))
+    assert_true(desktop.windows.windows[desktop._review_window_index].editor.read_only)
+    assert_equal(desktop.review.change_index, 1)
+    assert_equal(desktop.review.change_total, 1)
+    desktop.review.close()
+    desktop._review_teardown()
     _rm_rf(dir)
 
 
@@ -897,36 +897,36 @@ def test_review_keeps_the_keyboard_from_a_pane_focused_before_it() raises:
     _ = _run_git(dir, string_list(String("commit"), String("-qm"), String("one")))
     assert_true(write_file(join_path(dir, String("f.txt")), String("one\nTWO\n")))
 
-    var d = Desktop()
-    d.project = Optional[String](dir)
+    var desktop = Desktop()
+    desktop.project = Optional[String](dir)
     var screen = Rect(0, 0, 100, 30)
     var canvas = Canvas(100, 30)
-    d.file_tree.visible = True
-    d._focus_dock(DOCK_FILE_TREE)
-    assert_false(d.key_target().is_editor())
-    d.review.open(dir)
-    d.review.picker_list.selected = 0
-    d.review._start_review()
-    d.paint(canvas, screen)
-    d.paint(canvas, screen)
-    var review_index = d._review_window_index
+    desktop.file_tree.visible = True
+    desktop._focus_dock(DOCK_FILE_TREE)
+    assert_false(desktop.key_target().is_editor())
+    desktop.review.open(dir)
+    desktop.review.picker_list.selected = 0
+    desktop.review._start_review()
+    desktop.paint(canvas, screen)
+    desktop.paint(canvas, screen)
+    var review_index = desktop._review_window_index
     assert_true(review_index >= 0)
-    assert_true(d.key_target().is_editor())
+    assert_true(desktop.key_target().is_editor())
     # Copy with no selection takes the caret's line (and flashes it).
-    _ = d.dispatch_action(EDITOR_COPY, screen)
-    assert_true(d.windows.windows[review_index].editor._copy_flash_line >= 0)
+    _ = desktop.dispatch_action(EDITOR_COPY, screen)
+    assert_true(desktop.windows.windows[review_index].editor._copy_flash_line >= 0)
     # Cut removes the selection from the (editable, unstaged) buffer.
-    d.windows.windows[review_index].editor.move_to(0, 0, False)
-    d.windows.windows[review_index].editor.move_to(0, 3, True)
-    _ = d.dispatch_action(EDITOR_CUT, screen)
-    assert_equal(d.windows.windows[review_index].editor.buffer.line(0), String(""))
+    desktop.windows.windows[review_index].editor.move_to(0, 0, False)
+    desktop.windows.windows[review_index].editor.move_to(0, 3, True)
+    _ = desktop.dispatch_action(EDITOR_CUT, screen)
+    assert_equal(desktop.windows.windows[review_index].editor.buffer.line(0), String(""))
     # A typed key goes to the editor too, not to the tree under the review.
-    _ = d.handle_event(Event.key_event(UInt32(ord("x"))), screen)
-    assert_equal(d.windows.windows[review_index].editor.buffer.line(0), String("x"))
-    d.windows.windows[review_index].editor.dirty = False
-    d.review.close()
-    d._review_teardown()
-    assert_false(d.key_target().is_editor())
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("x"))), screen)
+    assert_equal(desktop.windows.windows[review_index].editor.buffer.line(0), String("x"))
+    desktop.windows.windows[review_index].editor.dirty = False
+    desktop.review.close()
+    desktop._review_teardown()
+    assert_false(desktop.key_target().is_editor())
     _rm_rf(dir)
 
 
@@ -962,137 +962,137 @@ def test_review_branches_tab_and_review_file_tree() raises:
     _ = _run_git(dir, string_list(String("add"), String(".")))
     _ = _run_git(dir, string_list(String("commit"), String("-qm"), String("main2")))
 
-    var d = Desktop()
-    d.project = Optional[String](dir)
+    var desktop = Desktop()
+    desktop.project = Optional[String](dir)
     var screen = Rect(0, 0, 100, 30)
-    d.review.open(dir)
-    assert_equal(d.review.picker_tab, 0)
-    _ = d.review.handle_event(Event.key_event(KEY_RIGHT), screen, 1)
-    assert_equal(d.review.picker_tab, 1)
-    assert_equal(len(d.review.picker_labels), 1)
-    assert_true(starts_with(d.review.picker_labels[0], String("feature")))
-    _ = d.review.handle_event(Event.key_event(KEY_LEFT), screen, 1)
-    assert_equal(d.review.picker_tab, 0)
-    _ = d.review.handle_event(Event.key_event(KEY_RIGHT), screen, 1)
+    desktop.review.open(dir)
+    assert_equal(desktop.review.picker_tab, 0)
+    _ = desktop.review.handle_event(Event.key_event(KEY_RIGHT), screen, 1)
+    assert_equal(desktop.review.picker_tab, 1)
+    assert_equal(len(desktop.review.picker_labels), 1)
+    assert_true(starts_with(desktop.review.picker_labels[0], String("feature")))
+    _ = desktop.review.handle_event(Event.key_event(KEY_LEFT), screen, 1)
+    assert_equal(desktop.review.picker_tab, 0)
+    _ = desktop.review.handle_event(Event.key_event(KEY_RIGHT), screen, 1)
     # "feature" isn't checked out: picking it asks to check it out first.
-    _ = d.handle_event(Event.key_event(KEY_ENTER), screen)
-    assert_false(d.review.is_reviewing())
-    assert_true(d.confirm_dialog.active)
-    assert_true(starts_with(d.confirm_dialog.message, String("Check out feature")))
+    _ = desktop.handle_event(Event.key_event(KEY_ENTER), screen)
+    assert_false(desktop.review.is_reviewing())
+    assert_true(desktop.confirm_dialog.active)
+    assert_true(starts_with(desktop.confirm_dialog.message, String("Check out feature")))
     # Read-only → review it without switching branches.
-    _ = d.handle_event(Event.key_event(UInt32(ord("r"))), screen)
-    assert_true(d.review.is_reviewing())
-    assert_false(d.review.is_editable())
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("r"))), screen)
+    assert_true(desktop.review.is_reviewing())
+    assert_false(desktop.review.is_editable())
     assert_equal(current_branch_name(dir), String("main"))
-    assert_equal(d.review.file_count(), 3)
-    assert_equal(d.review.files[0].path, String("gone.txt"))
-    assert_true(d.review.file_is_deleted(0))
-    assert_equal(d.review.files[1].path, String("keep.txt"))
+    assert_equal(desktop.review.file_count(), 3)
+    assert_equal(desktop.review.files[0].path, String("gone.txt"))
+    assert_true(desktop.review.file_is_deleted(0))
+    assert_equal(desktop.review.files[1].path, String("keep.txt"))
     # Text is fetched lazily, when a file is first shown — opening a review
     # mustn't cost two git spawns per file. Git's row count stands in until.
-    assert_false(d.review.files[1].loaded)
-    assert_equal(d.review.files[1].changed_lines, 2)
-    d.review.load_file(1)
-    assert_true(d.review.files[1].loaded)
-    assert_equal(d.review.files[1].before, String("a\nb\n"))
-    assert_equal(d.review.files[1].after, String("a\nB\n"))
-    assert_equal(d.review.files[2].path, String("lib/new.txt"))
-    assert_true(d.review.file_is_added(2))
+    assert_false(desktop.review.files[1].loaded)
+    assert_equal(desktop.review.files[1].changed_lines, 2)
+    desktop.review.load_file(1)
+    assert_true(desktop.review.files[1].loaded)
+    assert_equal(desktop.review.files[1].before, String("a\nb\n"))
+    assert_equal(desktop.review.files[1].after, String("a\nB\n"))
+    assert_equal(desktop.review.files[2].path, String("lib/new.txt"))
+    assert_true(desktop.review.file_is_added(2))
 
     var canvas = Canvas(100, 30)
-    d.paint(canvas, screen)
-    var full_w = d.windows.windows[d._review_window_index].rect.width()
+    desktop.paint(canvas, screen)
+    var full_w = desktop.windows.windows[desktop._review_window_index].rect.width()
     # The main tree's setting is untouched by the review tree's.
-    d._cycle_review_tree()
-    d.paint(canvas, screen)
-    assert_true(d.review_tree.visible)
-    assert_false(d.file_tree.visible)
+    desktop._cycle_review_tree()
+    desktop.paint(canvas, screen)
+    assert_true(desktop.review_tree.visible)
+    assert_false(desktop.file_tree.visible)
     assert_equal(
-        d.windows.windows[d._review_window_index].rect.width(),
-        full_w - d.review_tree.width,
+        desktop.windows.windows[desktop._review_window_index].rect.width(),
+        full_w - desktop.review_tree.width,
     )
     # gone.txt, keep.txt, lib/, lib/new.txt — lib sorts first (dirs first).
-    assert_equal(len(d.review_tree.entries), 4)
-    assert_equal(d.review_tree.entries[0].name, String("lib"))
-    assert_equal(d.review_tree.added_paths[0], join_path(dir, String("lib/new.txt")))
-    assert_equal(d.review_tree.removed_paths[0], join_path(dir, String("gone.txt")))
+    assert_equal(len(desktop.review_tree.entries), 4)
+    assert_equal(desktop.review_tree.entries[0].name, String("lib"))
+    assert_equal(desktop.review_tree.added_paths[0], join_path(dir, String("lib/new.txt")))
+    assert_equal(desktop.review_tree.removed_paths[0], join_path(dir, String("gone.txt")))
     # Selection follows the file under review.
     assert_equal(
-        d.review_tree.entries[d.review_tree.selected].path,
-        join_path(dir, d.review.current_path()),
+        desktop.review_tree.entries[desktop.review_tree.selected].path,
+        join_path(dir, desktop.review.current_path()),
     )
     # A single click on keep.txt moves review to it, on its first change.
-    var area = d.review_tree.rect(screen)
+    var area = desktop.review_tree.rect(screen)
     var keep_row = -1
-    for entry_index in range(len(d.review_tree.entries)):
-        if d.review_tree.entries[entry_index].name == String("keep.txt"):
+    for entry_index in range(len(desktop.review_tree.entries)):
+        if desktop.review_tree.entries[entry_index].name == String("keep.txt"):
             keep_row = entry_index
     var click = Event.mouse_event(
         Point(area.a.x + 3, area.a.y + keep_row), MOUSE_BUTTON_LEFT, True, False,
     )
-    _ = d.handle_event(click, screen)
-    assert_equal(d.review.current_path(), String("keep.txt"))
-    d.paint(canvas, screen)
-    d.paint(canvas, screen)
+    _ = desktop.handle_event(click, screen)
+    assert_equal(desktop.review.current_path(), String("keep.txt"))
+    desktop.paint(canvas, screen)
+    desktop.paint(canvas, screen)
     assert_equal(
-        d.windows.windows[d._review_window_index].editor.file_path,
+        desktop.windows.windows[desktop._review_window_index].editor.file_path,
         join_path(dir, String("keep.txt")),
     )
     # keep.txt's only change is row 1 ("B").
-    assert_equal(d.windows.windows[d._review_window_index].editor.selections[0].row, 1)
+    assert_equal(desktop.windows.windows[desktop._review_window_index].editor.selections[0].row, 1)
     # Clicking the file already under review jumps back to its first change.
-    d.windows.windows[d._review_window_index].editor.move_to(0, 0, False, True)
-    _ = d.handle_event(click, screen)
-    assert_equal(d.windows.windows[d._review_window_index].editor.selections[0].row, 1)
+    desktop.windows.windows[desktop._review_window_index].editor.move_to(0, 0, False, True)
+    _ = desktop.handle_event(click, screen)
+    assert_equal(desktop.windows.windows[desktop._review_window_index].editor.selections[0].row, 1)
     # Right → left → hidden.
-    d._cycle_review_tree()
-    d.paint(canvas, screen)
-    assert_true(d.review_tree.dock_left)
-    assert_equal(d.windows.windows[d._review_window_index].rect.a.x, d.review_tree.width)
-    d._cycle_review_tree()
-    d.paint(canvas, screen)
-    assert_false(d.review_tree.visible)
-    d.review.close()
-    d._review_teardown()
+    desktop._cycle_review_tree()
+    desktop.paint(canvas, screen)
+    assert_true(desktop.review_tree.dock_left)
+    assert_equal(desktop.windows.windows[desktop._review_window_index].rect.a.x, desktop.review_tree.width)
+    desktop._cycle_review_tree()
+    desktop.paint(canvas, screen)
+    assert_false(desktop.review_tree.visible)
+    desktop.review.close()
+    desktop._review_teardown()
 
     # Local changes block the checkout: say so, offer read-only; Cancel goes
     # back to the picker.
     assert_true(write_file(join_path(dir, String("keep.txt")), String("dirty\n")))
-    d.review.open(dir)
-    _ = d.review.handle_event(Event.key_event(KEY_RIGHT), screen, 1)
-    _ = d.handle_event(Event.key_event(KEY_ENTER), screen)
-    assert_true(d.confirm_dialog.active)
-    assert_true(starts_with(d.confirm_dialog.message, String("Can't check out feature")))
-    _ = d.handle_event(Event.key_event(UInt32(ord("c"))), screen)
-    assert_true(d.review.active)
-    assert_false(d.review.is_reviewing())
+    desktop.review.open(dir)
+    _ = desktop.review.handle_event(Event.key_event(KEY_RIGHT), screen, 1)
+    _ = desktop.handle_event(Event.key_event(KEY_ENTER), screen)
+    assert_true(desktop.confirm_dialog.active)
+    assert_true(starts_with(desktop.confirm_dialog.message, String("Can't check out feature")))
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("c"))), screen)
+    assert_true(desktop.review.active)
+    assert_false(desktop.review.is_reviewing())
     assert_equal(current_branch_name(dir), String("main"))
     _ = _run_git(dir, string_list(String("checkout"), String("--"), String("keep.txt")))
 
     # Clean worktree: Edit checks the branch out and the review is editable,
     # saving straight to the worktree.
-    _ = d.handle_event(Event.key_event(KEY_ENTER), screen)
-    assert_true(starts_with(d.confirm_dialog.message, String("Check out feature")))
-    _ = d.handle_event(Event.key_event(UInt32(ord("e"))), screen)
+    _ = desktop.handle_event(Event.key_event(KEY_ENTER), screen)
+    assert_true(starts_with(desktop.confirm_dialog.message, String("Check out feature")))
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("e"))), screen)
     assert_equal(current_branch_name(dir), String("feature"))
-    assert_true(d.review.is_reviewing())
-    assert_true(d.review.is_editable())
-    assert_equal(d.review.file_count(), 3)
+    assert_true(desktop.review.is_reviewing())
+    assert_true(desktop.review.is_editable())
+    assert_equal(desktop.review.file_count(), 3)
     var ki = -1
-    for file_index in range(d.review.file_count()):
-        if d.review.files[file_index].path == String("keep.txt"):
+    for file_index in range(desktop.review.file_count()):
+        if desktop.review.files[file_index].path == String("keep.txt"):
             ki = file_index
-    _ = d.review.goto_file(ki)
-    d.paint(canvas, screen)
-    d.paint(canvas, screen)
-    var rwi = d._review_window_index
-    assert_false(d.windows.windows[rwi].editor.read_only)
-    d.windows.windows[rwi].editor.move_to(0, 0, False, True)
-    _ = d.handle_event(Event.key_event(UInt32(ord("Z"))), screen)
-    d._review_flush_edits()
+    _ = desktop.review.goto_file(ki)
+    desktop.paint(canvas, screen)
+    desktop.paint(canvas, screen)
+    var rwi = desktop._review_window_index
+    assert_false(desktop.windows.windows[rwi].editor.read_only)
+    desktop.windows.windows[rwi].editor.move_to(0, 0, False, True)
+    _ = desktop.handle_event(Event.key_event(UInt32(ord("Z"))), screen)
+    desktop._review_flush_edits()
     assert_equal(read_file(join_path(dir, String("keep.txt"))), String("Za\nB\n"))
-    d.review.close()
-    d._review_teardown()
+    desktop.review.close()
+    desktop._review_teardown()
     _rm_rf(dir)
 
 

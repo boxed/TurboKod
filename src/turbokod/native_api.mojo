@@ -307,10 +307,10 @@ def tk_desktop_project_tabs(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     off, and in the Turbo Vision look, whose row is cells on the grid."""
     if h == 0:
         return 0
-    ref d = _desk(h)[]
-    if not d.project_tabs_on() or d.tv_frame():
+    ref desktop = _desk(h)[]
+    if not desktop.project_tabs_on() or desktop.tv_frame():
         return 0
-    var list = d.project_tab_list()
+    var list = desktop.project_tab_list()
     var tabs = json_array()
     var focused = -1
     for element_index in range(len(list)):
@@ -593,28 +593,28 @@ def tk_desktop_tick(h: Int, cols: Int, rows: Int) abi("C"):
     if h == 0:
         return
     var screen = Rect(0, 0, cols, rows)
-    ref d = _desk(h)[]
+    ref desktop = _desk(h)[]
     try:
-        d.process_external_changes(screen)
+        desktop.process_external_changes(screen)
     except e:
         print("turbokod: tk_desktop_tick.process_external_changes:", String(e))
-    refresh_menu_visibility(d)
+    refresh_menu_visibility(desktop)
     # Stamp the right-aligned shortcut text on each menu item so the
     # host's menu snapshot has it. ``paint`` already does this for
     # per-window Desktops, but the always-on chrome Desktop never
     # paints — without this call its snapshot ships items with empty
     # shortcut fields and the macOS menu shows no Cmd+Q text.
-    d._refresh_shortcuts()
-    var tree_open = d.file_tree.consume_open()
+    desktop._refresh_shortcuts()
+    var tree_open = desktop.file_tree.consume_open()
     if tree_open:
         try:
-            d.open_file(tree_open.value(), screen)
+            desktop.open_file(tree_open.value(), screen)
         except e:
             print("turbokod: tk_desktop_tick.open_file:", String(e))
-    d.lsp_tick(screen)
-    d.dap_tick(screen)
-    d.terminal_tick()
-    d.save_actions_tick()
+    desktop.lsp_tick(screen)
+    desktop.dap_tick(screen)
+    desktop.terminal_tick()
+    desktop.save_actions_tick()
 
 
 @export
@@ -1236,10 +1236,10 @@ def tk_desktop_attention_flashes(
     none is showing."""
     if h == 0:
         return 0
-    ref d = _desk(h)[]
-    if not d.host_pane_headers():
+    ref desktop = _desk(h)[]
+    if not desktop.host_pane_headers():
         return 0
-    var flashes = d.attention_flashes(Rect(0, 0, cols, rows), panels != 0)
+    var flashes = desktop.attention_flashes(Rect(0, 0, cols, rows), panels != 0)
     if len(flashes) == 0:
         return 0
     var a = json_array()
@@ -1298,17 +1298,17 @@ def tk_desktop_take_window_requests(h: Int, mask: Int) abi("C") -> Int32:
     """
     if h == 0:
         return Int32(0)
-    ref d = _desk(h)[]
+    ref desktop = _desk(h)[]
     var out = 0
-    if (mask & _REQ_PANEL_FOCUS) != 0 and d.consume_panel_focus_request():
+    if (mask & _REQ_PANEL_FOCUS) != 0 and desktop.consume_panel_focus_request():
         out |= _REQ_PANEL_FOCUS
-    if (mask & _REQ_PANEL_FRONT) != 0 and d.consume_panel_front_request():
+    if (mask & _REQ_PANEL_FRONT) != 0 and desktop.consume_panel_front_request():
         out |= _REQ_PANEL_FRONT
-    if (mask & _REQ_MAIN_FOCUS) != 0 and d.consume_main_focus_request():
+    if (mask & _REQ_MAIN_FOCUS) != 0 and desktop.consume_main_focus_request():
         out |= _REQ_MAIN_FOCUS
-    if (mask & _REQ_GIT_FRONT) != 0 and d.consume_git_front_request():
+    if (mask & _REQ_GIT_FRONT) != 0 and desktop.consume_git_front_request():
         out |= _REQ_GIT_FRONT
-    if (mask & _REQ_PANELS_FLOAT) != 0 and d.take_panels_float_request():
+    if (mask & _REQ_PANELS_FLOAT) != 0 and desktop.take_panels_float_request():
         out |= _REQ_PANELS_FLOAT
     return Int32(out)
 
@@ -1682,40 +1682,40 @@ def tk_desktop_menu_invoke(
 # --- macOS-style UI: native dialogs ---------------------------------------
 
 
-def _native_dialog_json(ref d: Desktop) -> String:
+def _native_dialog_json(ref desktop: Desktop) -> String:
     """The dialog the host should be showing natively, as JSON, or empty."""
-    if not d.native_dialog_active():
+    if not desktop.native_dialog_active():
         return String("")
     var o = json_object()
-    if d.confirm_dialog.active:
+    if desktop.confirm_dialog.active:
         o.put(String("kind"), json_str(String("confirm")))
-        o.put(String("message"), json_str(d.confirm_dialog.message))
-        o.put(String("buttons"), json_string_array(d.confirm_dialog.labels))
-        o.put(String("default"), json_int(d.confirm_dialog.default_index))
+        o.put(String("message"), json_str(desktop.confirm_dialog.message))
+        o.put(String("buttons"), json_string_array(desktop.confirm_dialog.labels))
+        o.put(String("default"), json_int(desktop.confirm_dialog.default_index))
         o.put(
             String("destructive"),
-            json_int(d.confirm_dialog.destructive_index()),
+            json_int(desktop.confirm_dialog.destructive_index()),
         )
-    elif d.color_picker.active:
+    elif desktop.color_picker.active:
         o.put(String("kind"), json_str(String("color")))
-        o.put(String("rgb"), json_int(d.color_picker.current_rgb_packed()))
-        o.put(String("mode"), json_int(d.color_picker.mode))
-    elif d.message_request_dialog.active:
+        o.put(String("rgb"), json_int(desktop.color_picker.current_rgb_packed()))
+        o.put(String("mode"), json_int(desktop.color_picker.mode))
+    elif desktop.message_request_dialog.active:
         o.put(String("kind"), json_str(String("choice")))
-        o.put(String("message"), json_str(d.message_request_dialog.message))
+        o.put(String("message"), json_str(desktop.message_request_dialog.message))
         o.put(
             String("actions"),
-            json_string_array(d.message_request_dialog.actions),
+            json_string_array(desktop.message_request_dialog.actions),
         )
-    elif d.native_prompt_active():
+    elif desktop.native_prompt_active():
         o.put(String("kind"), json_str(String("prompt")))
-        o.put(String("label"), json_str(d.prompt.label))
-        o.put(String("text"), json_str(d.prompt.input.text))
-        o.put(String("action"), json_str(d.native_prompt_action()))
+        o.put(String("label"), json_str(desktop.prompt.label))
+        o.put(String("text"), json_str(desktop.prompt.input.text))
+        o.put(String("action"), json_str(desktop.native_prompt_action()))
     else:
         o.put(String("kind"), json_str(String("save_as")))
-        o.put(String("dir"), json_str(d.save_as_dialog.browser.dir))
-        o.put(String("name"), json_str(d.save_as_dialog.filename.text))
+        o.put(String("dir"), json_str(desktop.save_as_dialog.browser.dir))
+        o.put(String("name"), json_str(desktop.save_as_dialog.filename.text))
     return encode_json(o)
 
 
@@ -1803,11 +1803,11 @@ def tk_desktop_focused_file(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     file has the focus."""
     if h == 0:
         return 0
-    ref d = _desk(h)[]
-    var f = d.windows.focused
-    if f < 0 or f >= len(d.windows.windows) or not d.windows.windows[f].is_editor:
+    ref desktop = _desk(h)[]
+    var f = desktop.windows.focused
+    if f < 0 or f >= len(desktop.windows.windows) or not desktop.windows.windows[f].is_editor:
         return 0
-    ref ed = d.windows.windows[f].editor
+    ref ed = desktop.windows.windows[f].editor
     if len(ed.file_path.as_bytes()) == 0:
         return 0
     var o = json_object()
@@ -1847,14 +1847,14 @@ def tk_desktop_dialog_window(
     there's none. Same buffer contract as ``tk_desktop_native_dialog``."""
     if h == 0:
         return 0
-    ref d = _desk(h)[]
-    var kind = d.dialog_window()
+    ref desktop = _desk(h)[]
+    var kind = desktop.dialog_window()
     if len(kind.as_bytes()) == 0:
         return 0
-    var size = d.dialog_window_size(Rect(0, 0, cols, rows))
+    var size = desktop.dialog_window_size(Rect(0, 0, cols, rows))
     var o = json_object()
     o.put(String("kind"), json_str(kind))
-    o.put(String("title"), json_str(d.dialog_window_title()))
+    o.put(String("title"), json_str(desktop.dialog_window_title()))
     o.put(String("cols"), json_int(size[0]))
     o.put(String("rows"), json_int(size[1]))
     o.put(String("resizable"), json_bool(size[2]))
@@ -1875,11 +1875,11 @@ def tk_desktop_git_window(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     ``tk_desktop_native_dialog``."""
     if h == 0:
         return 0
-    ref d = _desk(h)[]
-    if not d.git_window_open():
+    ref desktop = _desk(h)[]
+    if not desktop.git_window_open():
         return 0
     var o = json_object()
-    o.put(String("title"), json_str(d.git_window_title()))
+    o.put(String("title"), json_str(desktop.git_window_title()))
     return _write_out(encode_json(o), out_ptr, cap)
 
 
@@ -1938,10 +1938,10 @@ def tk_desktop_frame_info(h: Int, cols: Int, out_ptr: Int, cap: Int) abi("C") ->
     cell span. Same buffer contract as ``tk_desktop_native_dialog``."""
     if h == 0:
         return 0
-    ref d = _desk(h)[]
-    var span = d.frame_title_span(cols)
+    ref desktop = _desk(h)[]
+    var span = desktop.frame_title_span(cols)
     var o = json_object()
-    o.put(String("path"), json_str(d.frame_path()))
+    o.put(String("path"), json_str(desktop.frame_path()))
     o.put(String("icon"), json_int(span[0]))
     o.put(String("title"), _json_span(span[1], span[2]))
     return _write_out(encode_json(o), out_ptr, cap)
@@ -1956,15 +1956,15 @@ def tk_desktop_tabs(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     ``tk_desktop_native_dialog``."""
     if h == 0:
         return 0
-    ref d = _desk(h)[]
+    ref desktop = _desk(h)[]
     # Review hosts its changeset in a transient window that mustn't be a
     # tab (focusing another tab would suspend the review): no strip.
-    if d.review.active:
+    if desktop.review.active:
         return 0
-    var titles = compute_display_titles(d.windows.windows)
+    var titles = compute_display_titles(desktop.windows.windows)
     var tabs = json_array()
-    for window_index in range(len(d.windows.windows)):
-        ref w = d.windows.windows[window_index]
+    for window_index in range(len(desktop.windows.windows)):
+        ref w = desktop.windows.windows[window_index]
         var t = json_object()
         t.put(String("title"), json_str(titles[window_index]))
         t.put(
@@ -1974,7 +1974,7 @@ def tk_desktop_tabs(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
         t.put(String("dirty"), json_bool(w.is_editor and w.editor.dirty))
         tabs.append(t)
     var o = json_object()
-    o.put(String("focused"), json_int(d.windows.focused))
+    o.put(String("focused"), json_int(desktop.windows.focused))
     o.put(String("tabs"), tabs)
     return _write_out(encode_json(o), out_ptr, cap)
 
@@ -1988,10 +1988,10 @@ def tk_desktop_status_layout(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     nothing was painted. 0 while a full-screen modal covers the bar."""
     if h == 0:
         return 0
-    ref d = _desk(h)[]
-    if d._fullscreen_modal_active():
+    ref desktop = _desk(h)[]
+    if desktop._fullscreen_modal_active():
         return 0
-    ref sb = d.status_bar
+    ref sb = desktop.status_bar
     var targets = json_array()
     for ref t in sb._tab_hits:
         var r = json_array()
@@ -2040,10 +2040,10 @@ def tk_desktop_merge(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     natively."""
     if h == 0:
         return 0
-    ref d = _desk(h)[]
-    if not d.native_merge_active():
+    ref desktop = _desk(h)[]
+    if not desktop.native_merge_active():
         return 0
-    ref m = d.merge_view
+    ref m = desktop.merge_view
     var o = json_object()
     o.put(String("file"), json_str(m.file_path))
     o.put(String("current"), json_int(m.current))
@@ -2119,10 +2119,10 @@ def tk_desktop_history(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     it isn't up natively."""
     if h == 0:
         return 0
-    ref d = _desk(h)[]
-    if not d.native_history_active():
+    ref desktop = _desk(h)[]
+    if not desktop.native_history_active():
         return 0
-    ref hs = d.history
+    ref hs = desktop.history
     var o = json_object()
     o.put(String("title"), json_str(hs.title))
     o.put(String("selected"), json_int(hs.list.selected))
@@ -2146,11 +2146,11 @@ def tk_desktop_history_patch(
     """Entry ``index``'s patch text (raw ``git log -p`` output)."""
     if h == 0:
         return 0
-    ref d = _desk(h)[]
-    if not d.native_history_active() or index < 0 \
-            or index >= len(d.history.entries):
+    ref desktop = _desk(h)[]
+    if not desktop.native_history_active() or index < 0 \
+            or index >= len(desktop.history.entries):
         return 0
-    return _write_out(d.history.entries[index].patch, out_ptr, cap)
+    return _write_out(desktop.history.entries[index].patch, out_ptr, cap)
 
 
 @export
@@ -2158,11 +2158,11 @@ def tk_desktop_history_act(h: Int, op: Int, index: Int) abi("C"):
     """``op`` 0 selects entry ``index``, 1 closes the history."""
     if h == 0:
         return
-    ref d = _desk(h)[]
+    ref desktop = _desk(h)[]
     if op == 0:
-        d.native_history_select(index)
+        desktop.native_history_select(index)
     elif op == 1:
-        d.history.close()
+        desktop.history.close()
 
 
 # --- macOS-style UI: file tree ------------------------------------------------
@@ -2189,8 +2189,8 @@ def _tree_json(ref t: FileTree, screen: Rect) -> String:
     return encode_json(o)
 
 
-def _review_tree_shown(ref d: Desktop) -> Bool:
-    return d.native_review_reviewing() and d.review_tree.visible
+def _review_tree_shown(ref desktop: Desktop) -> Bool:
+    return desktop.native_review_reviewing() and desktop.review_tree.visible
 
 
 def _tree_stamp(ref t: FileTree, screen: Rect, which: Int) -> Int:
@@ -2216,13 +2216,13 @@ def tk_desktop_tree_stamp(h: Int, cols: Int, rows: Int) abi("C") -> Int:
     shown natively."""
     if h == 0:
         return 0
-    ref d = _desk(h)[]
+    ref desktop = _desk(h)[]
     var screen = Rect(0, 0, cols, rows)
-    if _review_tree_shown(d):
-        return _tree_stamp(d.review_tree, screen, 2)
-    if not d.native_tree_shown():
+    if _review_tree_shown(desktop):
+        return _tree_stamp(desktop.review_tree, screen, 2)
+    if not desktop.native_tree_shown():
         return 0
-    return _tree_stamp(d.file_tree, screen, 1)
+    return _tree_stamp(desktop.file_tree, screen, 1)
 
 
 @export
@@ -2237,13 +2237,13 @@ def tk_desktop_tree(
     natively. Same buffer contract as ``tk_desktop_native_dialog``."""
     if h == 0:
         return 0
-    ref d = _desk(h)[]
+    ref desktop = _desk(h)[]
     var screen = Rect(0, 0, cols, rows)
-    if _review_tree_shown(d):
-        return _write_out(_tree_json(d.review_tree, screen), out_ptr, cap)
-    if not d.native_tree_shown():
+    if _review_tree_shown(desktop):
+        return _write_out(_tree_json(desktop.review_tree, screen), out_ptr, cap)
+    if not desktop.native_tree_shown():
         return 0
-    return _write_out(_tree_json(d.file_tree, screen), out_ptr, cap)
+    return _write_out(_tree_json(desktop.file_tree, screen), out_ptr, cap)
 
 
 @export
@@ -2254,25 +2254,25 @@ def tk_desktop_tree_act(h: Int, op: Int, index: Int, x: Int, y: Int) abi("C"):
     (opening a file reviews it; there is no context menu)."""
     if h == 0:
         return
-    ref d = _desk(h)[]
-    if _review_tree_shown(d):
+    ref desktop = _desk(h)[]
+    if _review_tree_shown(desktop):
         if op == 0:
-            d.review_tree.native_select(index)
+            desktop.review_tree.native_select(index)
         elif op == 1:
-            d.review_tree.native_toggle(index)
+            desktop.review_tree.native_toggle(index)
         elif op == 2:
-            d.review_tree.native_open(index)
-            d._review_tree_drain()
+            desktop.review_tree.native_open(index)
+            desktop._review_tree_drain()
         return
     if op == 0:
-        d.file_tree.native_select(index)
-        d.native_tree_focus()
+        desktop.file_tree.native_select(index)
+        desktop.native_tree_focus()
     elif op == 1:
-        d.file_tree.native_toggle(index)
+        desktop.file_tree.native_toggle(index)
     elif op == 2:
-        d.file_tree.native_open(index)
+        desktop.file_tree.native_open(index)
     elif op == 3:
-        d.native_tree_menu(index, Point(x, y))
+        desktop.native_tree_menu(index, Point(x, y))
 
 
 # --- macOS-style / Mac OS 9 UI: host-drawn framework chrome ---------------------
@@ -2298,9 +2298,9 @@ def tk_desktop_host_items(
     Draw-only: the cells under an item take the mouse. 0 when none."""
     if h == 0 or surface < 0 or surface >= HOST_SURFACES:
         return 0
-    ref d = _desk(h)[]
+    ref desktop = _desk(h)[]
     var arr = json_array()
-    for ref it in d.host_items[surface]:
+    for ref it in desktop.host_items[surface]:
         var o = json_object()
         o.put(String("kind"), json_str(it.kind.name()))
         if it.kind == HOST_DOCK_TAB:
@@ -2313,8 +2313,8 @@ def tk_desktop_host_items(
         o.put(String("active"), json_bool(it.active))
         o.put(String("ka"), json_int(it.knob_a))
         o.put(String("kb"), json_int(it.knob_b))
-        o.put(String("fg"), json_int(_attr_rgb(d, it.attr, True)))
-        o.put(String("bg"), json_int(_attr_rgb(d, it.attr, False)))
+        o.put(String("fg"), json_int(_attr_rgb(desktop, it.attr, True)))
+        o.put(String("bg"), json_int(_attr_rgb(desktop, it.attr, False)))
         o.put(String("tag"), json_int(it.tag))
         arr.append(o)
     if arr.array_len() == 0:
@@ -2330,15 +2330,15 @@ def _put_rect(mut o: JsonValue, r: Rect):
     o.put(String("h"), json_int(r.height()))
 
 
-def _attr_rgb(ref d: Desktop, attr: Attr, fg: Bool) -> Int:
+def _attr_rgb(ref desktop: Desktop, attr: Attr, fg: Bool) -> Int:
     """``attr``'s foreground or background as 0xRRGGBB, through the theme."""
     if fg:
         if (attr.color_mode & FG_TRUECOLOR) != 0:
             return Int(attr.fg_rgb)
-        return Int(d.active_theme.palette[Int(attr.fg)])
+        return Int(desktop.active_theme.palette[Int(attr.fg)])
     if (attr.color_mode & BG_TRUECOLOR) != 0:
         return Int(attr.bg_rgb)
-    return Int(d.active_theme.palette[Int(attr.bg)])
+    return Int(desktop.active_theme.palette[Int(attr.bg)])
 
 
 # --- macOS-style / Mac OS 9 UI: the test results view -------------------------
@@ -2399,22 +2399,22 @@ def tk_desktop_editor_scroller(
     ``tk_editor_minimap_to``. 0 when there's nothing to show."""
     if h == 0:
         return 0
-    ref d = _desk(h)[]
-    if not d.host_tabs() or not d.windows.tabbed \
-            or not d.windows.focused_is_editor() \
-            or d._fullscreen_modal_active() or d.history.active \
-            or d.merge_view.active or d.review.active:
+    ref desktop = _desk(h)[]
+    if not desktop.host_tabs() or not desktop.windows.tabbed \
+            or not desktop.windows.focused_is_editor() \
+            or desktop._fullscreen_modal_active() or desktop.history.active \
+            or desktop.merge_view.active or desktop.review.active:
         return 0
-    var win = d.windows.focused
-    var r = d.windows.windows[win].interior()
-    var m = d.smooth_begin(win)
+    var win = desktop.windows.focused
+    var r = desktop.windows.windows[win].interior()
+    var m = desktop.smooth_begin(win)
     var o = json_object()
     o.put(String("win"), json_int(win))
     _put_rect(o, r)
     o.put(String("cur"), json_int(Int(m[0] * 1000.0)))
     o.put(String("max"), json_int(Int(m[1] * 1000.0)))
     # The editor background, so the knob can contrast with it.
-    o.put(String("bg"), json_int(Int(d.active_theme.palette[Int(EDITOR_BG)])))
+    o.put(String("bg"), json_int(Int(desktop.active_theme.palette[Int(EDITOR_BG)])))
     return _write_out(encode_json(o), out_ptr, cap)
 
 
@@ -2452,32 +2452,32 @@ def _pane_json(
     return o^
 
 
-def _pane_slot_json(ref d: Desktop, s: PanelSlot) -> JsonValue:
+def _pane_slot_json(ref desktop: Desktop, s: PanelSlot) -> JsonValue:
     if s.kind == PANEL_KIND_TERMINAL:
-        ref t = d.terminal_panes[s.index]
+        ref t = desktop.terminal_panes[s.index]
         return _pane_json(
             Int(DOCK_TERMINAL), s.index, s.rect, t.header_title(), t.focused,
             t.dock, String("T"),
         )
     if s.kind == PANEL_KIND_DEBUG:
         return _pane_json(
-            Int(DOCK_DEBUG_PANE), 0, s.rect, d.debug_pane.header_title(),
-            d.debug_pane.focused, d.debug_pane.dock, String("9"),
+            Int(DOCK_DEBUG_PANE), 0, s.rect, desktop.debug_pane.header_title(),
+            desktop.debug_pane.focused, desktop.debug_pane.dock, String("9"),
         )
     if s.kind == PANEL_KIND_FIND_RESULTS:
         return _pane_json(
             Int(DOCK_FIND_RESULTS_PANE), 0, s.rect,
-            d.find_results_pane.header_title(), d.find_results_pane.focused,
-            d.find_results_pane.dock, String(""),
+            desktop.find_results_pane.header_title(), desktop.find_results_pane.focused,
+            desktop.find_results_pane.dock, String(""),
         )
     if s.kind == PANEL_KIND_TASKS:
         return _pane_json(
-            Int(DOCK_TASKS_PANE), 0, s.rect, d.tasks_pane.header_title(),
-            d.tasks_pane.focused, d.tasks_pane.dock, String(""),
+            Int(DOCK_TASKS_PANE), 0, s.rect, desktop.tasks_pane.header_title(),
+            desktop.tasks_pane.focused, desktop.tasks_pane.dock, String(""),
         )
     return _pane_json(
-        Int(DOCK_TEST_PANE), 0, s.rect, d.test_pane.header_title(),
-        d.test_pane.focused, d.test_pane.dock, String(""),
+        Int(DOCK_TEST_PANE), 0, s.rect, desktop.test_pane.header_title(),
+        desktop.test_pane.focused, desktop.test_pane.dock, String(""),
     )
 
 
@@ -2503,10 +2503,10 @@ def tk_desktop_panes(
     don't get native headers."""
     if h == 0:
         return 0
-    ref d = _desk(h)[]
-    if not d.host_docked_pane_headers():
+    ref desktop = _desk(h)[]
+    if not desktop.host_docked_pane_headers():
         return 0
-    return _write_panes(d, d._dock_slots(Rect(0, 0, cols, rows)), out_ptr, cap)
+    return _write_panes(desktop, desktop._dock_slots(Rect(0, 0, cols, rows)), out_ptr, cap)
 
 
 @export
@@ -2517,11 +2517,11 @@ def tk_desktop_panels_panes(
     headers, at the panes' rows in that window's ``cols`` × ``rows``."""
     if h == 0:
         return 0
-    ref d = _desk(h)[]
-    if not d.host_floating_pane_headers():
+    ref desktop = _desk(h)[]
+    if not desktop.host_floating_pane_headers():
         return 0
     return _write_panes(
-        d, d._panel_window_slots(Rect(0, 0, cols, rows)), out_ptr, cap,
+        desktop, desktop._panel_window_slots(Rect(0, 0, cols, rows)), out_ptr, cap,
     )
 
 
@@ -2568,15 +2568,15 @@ def tk_desktop_debug_inspect(
     draws them, or the pane is on the other surface."""
     if h == 0:
         return 0
-    ref d = _desk(h)[]
-    ref p = d.debug_pane
+    ref desktop = _desk(h)[]
+    ref p = desktop.debug_pane
     var r = p.native_rect
     if not p.visible or not p.host_inspect or r.is_empty() \
-            or d._is_floating(d.debug_pane.dock) != (panels != 0):
+            or desktop._is_floating(desktop.debug_pane.dock) != (panels != 0):
         return 0
-    var pane_bottom = d.debug_pane_rect(Rect(0, 0, cols, rows)).b.y
+    var pane_bottom = desktop.debug_pane_rect(Rect(0, 0, cols, rows)).b.y
     if panels != 0:
-        var slots = d._panel_window_slots(Rect(0, 0, cols, rows))
+        var slots = desktop._panel_window_slots(Rect(0, 0, cols, rows))
         for ref s in slots:
             if s.kind == PANEL_KIND_DEBUG:
                 pane_bottom = s.rect.b.y
@@ -2663,10 +2663,10 @@ def tk_desktop_review(
     cells to overlay. 0 when review isn't up natively."""
     if h == 0:
         return 0
-    ref d = _desk(h)[]
-    ref rv = d.review
+    ref desktop = _desk(h)[]
+    ref rv = desktop.review
     var o = json_object()
-    if d.native_review_picker():
+    if desktop.native_review_picker():
         o.put(String("mode"), json_str(String("picker")))
         o.put(String("tab"), json_int(rv.picker_tab))
         o.put(String("labels"), json_string_array(rv.picker_labels))
@@ -2676,7 +2676,7 @@ def tk_desktop_review(
         o.put(String("pushed"), pushed)
         o.put(String("cursor"), json_int(max(rv.picker_list.selected, 0)))
         return _write_out(encode_json(o), out_ptr, cap)
-    if not d.native_review_reviewing():
+    if not desktop.native_review_reviewing():
         return 0
     o.put(String("mode"), json_str(String("reviewing")))
     o.put(String("title"), json_str(rv.title))
@@ -2691,7 +2691,7 @@ def tk_desktop_review(
     o.put(String("cur_file"), json_int(rv.cur_file))
     o.put(String("change_index"), json_int(rv.change_index))
     o.put(String("change_total"), json_int(rv.change_total))
-    var p = d.native_review_progress()
+    var p = desktop.native_review_progress()
     o.put(String("num"), json_int(p[0]))
     o.put(String("den"), json_int(p[1]))
     o.put(String("editable"), json_bool(rv.is_editable()))
@@ -2713,19 +2713,19 @@ def tk_desktop_review_act(h: Int, op: Int, arg: Int) abi("C"):
     change, 5 review changeset file ``arg``."""
     if h == 0:
         return
-    ref d = _desk(h)[]
+    ref desktop = _desk(h)[]
     if op == 0:
-        d.native_review_tab(arg)
+        desktop.native_review_tab(arg)
     elif op == 1:
-        d.native_review_pick(arg)
+        desktop.native_review_pick(arg)
     elif op == 2:
-        d.native_review_close()
+        desktop.native_review_close()
     elif op == 3:
-        d.native_review_nav(1)
+        desktop.native_review_nav(1)
     elif op == 4:
-        d.native_review_nav(-1)
+        desktop.native_review_nav(-1)
     elif op == 5:
-        d.native_review_file(arg)
+        desktop.native_review_file(arg)
 
 
 # --- macOS-style UI: find bar -----------------------------------------------
@@ -2738,18 +2738,18 @@ def tk_desktop_take_find_request(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int
     pending; the request is kept until it fits the buffer."""
     if h == 0:
         return 0
-    ref d = _desk(h)[]
-    if len(d.native_find_request.as_bytes()) == 0:
+    ref desktop = _desk(h)[]
+    if len(desktop.native_find_request.as_bytes()) == 0:
         return 0
     var o = json_object()
-    o.put(String("mode"), json_str(d.native_find_request))
-    o.put(String("seed"), json_str(d.native_find_seed))
-    o.put(String("case"), json_bool(d._last_search_opts.case_sensitive))
-    o.put(String("word"), json_bool(d._last_search_opts.whole_word))
-    o.put(String("regex"), json_bool(d._last_search_opts.regex))
+    o.put(String("mode"), json_str(desktop.native_find_request))
+    o.put(String("seed"), json_str(desktop.native_find_seed))
+    o.put(String("case"), json_bool(desktop._last_search_opts.case_sensitive))
+    o.put(String("word"), json_bool(desktop._last_search_opts.whole_word))
+    o.put(String("regex"), json_bool(desktop._last_search_opts.regex))
     var n = _write_out(encode_json(o), out_ptr, cap)
     if n > 0 and n <= cap:
-        d.native_find_request = String("")
+        desktop.native_find_request = String("")
     return n
 
 
@@ -2789,20 +2789,20 @@ def tk_desktop_popup(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     ``tk_desktop_native_dialog``."""
     if h == 0:
         return 0
-    ref d = _desk(h)[]
-    var kind = d.native_popup_kind()
+    ref desktop = _desk(h)[]
+    var kind = desktop.native_popup_kind()
     if len(kind.as_bytes()) == 0:
         return 0
     var o = json_object()
     o.put(String("kind"), json_str(kind))
-    var at = d.native_popup_anchor()
+    var at = desktop.native_popup_anchor()
     o.put(String("x"), json_int(at.x))
     o.put(String("y"), json_int(at.y))
-    if d.popup_on_panels():
+    if desktop.popup_on_panels():
         # The anchor is in the floating panels' window's cells.
         o.put(String("surface"), json_str(String("panels")))
     var items = json_array()
-    var rows = d.native_popup_items()
+    var rows = desktop.native_popup_items()
     for ref row in rows:
         var it = json_object()
         it.put(String("label"), json_str(row.label))
@@ -2832,16 +2832,16 @@ def tk_desktop_popup_choose(h: Int, code: Int) abi("C") -> Int32:
 # --- macOS-style UI: the git view ---------------------------------------------
 
 
-def _git_state_json(mut d: Desktop) -> String:
-    if not d.native_git_active():
+def _git_state_json(mut desktop: Desktop) -> String:
+    if not desktop.native_git_active():
         return String("")
-    ref g = d.local_changes
+    ref g = desktop.local_changes
     var o = json_object()
     o.put(String("look"), json_str(
-        String("platinum") if d.platinum_ui() else String("macos"),
+        String("platinum") if desktop.platinum_ui() else String("macos"),
     ))
     o.put(String("root"), json_str(g.root))
-    o.put(String("title"), json_str(d.git_window_title()))
+    o.put(String("title"), json_str(desktop.git_window_title()))
     var files = json_array()
     for ref file in g.files:
         var f = json_object()
@@ -2915,7 +2915,7 @@ def _git_state_json(mut d: Desktop) -> String:
     return encode_json(o)
 
 
-def _panel_json(ref d: Desktop, ref p: RightPanel, pane: Int) -> JsonValue:
+def _panel_json(ref desktop: Desktop, ref p: RightPanel, pane: Int) -> JsonValue:
     var o = json_object()
     o.put(String("pane"), json_int(pane))
     o.put(String("cursor"), json_int(p.cursor))
@@ -2932,7 +2932,7 @@ def _panel_json(ref d: Desktop, ref p: RightPanel, pane: Int) -> JsonValue:
         sp.append(json_int(h.row))
         sp.append(json_int(h.col_start))
         sp.append(json_int(h.col_end))
-        sp.append(json_int(_attr_rgb(d, h.attr, True)))
+        sp.append(json_int(_attr_rgb(desktop, h.attr, True)))
         spans.append(sp)
     o.put(String("spans"), spans)
     return o^
@@ -2959,20 +2959,20 @@ def tk_desktop_git_panels(
     a branch or commit. Row kinds are ``LocalChanges``' ``_LINE_*``."""
     if h == 0:
         return 0
-    ref d = _desk(h)[]
-    if not d.native_git_active():
+    ref desktop = _desk(h)[]
+    if not desktop.native_git_active():
         return 0
-    d.local_changes.native_panels(d.grammar_registry, Rect(0, 0, cols, rows))
+    desktop.local_changes.native_panels(desktop.grammar_registry, Rect(0, 0, cols, rows))
     var panels = json_array()
-    if d.local_changes.native_shows_file():
-        panels.append(_panel_json(d, d.local_changes.unstaged, 3))
-        panels.append(_panel_json(d, d.local_changes.staged, 4))
+    if desktop.local_changes.native_shows_file():
+        panels.append(_panel_json(desktop, desktop.local_changes.unstaged, 3))
+        panels.append(_panel_json(desktop, desktop.local_changes.staged, 4))
     else:
-        panels.append(_panel_json(d, d.local_changes.info, 5))
+        panels.append(_panel_json(desktop, desktop.local_changes.info, 5))
     var o = json_object()
     o.put(String("panels"), panels)
-    o.put(String("bg"), json_int(Int(d.active_theme.palette[Int(EDITOR_BG)])))
-    o.put(String("fg"), json_int(Int(d.active_theme.palette[Int(EDITOR_FG)])))
+    o.put(String("bg"), json_int(Int(desktop.active_theme.palette[Int(EDITOR_BG)])))
+    o.put(String("fg"), json_int(Int(desktop.active_theme.palette[Int(EDITOR_FG)])))
     return _write_out(encode_json(o), out_ptr, cap)
 
 
@@ -3069,18 +3069,18 @@ def tk_desktop_welcome_options(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     built-in fonts. Same buffer contract as ``tk_desktop_native_dialog``."""
     if h == 0:
         return 0
-    ref d = _desk(h)[]
+    ref desktop = _desk(h)[]
     var o = json_object()
     o.put(String("themes"), json_string_array(theme_names()))
     var fonts = json_array()
     fonts.append(json_str(default_font_label()))
     fonts.append(json_str(chicago_font_label()))
     o.put(String("builtin_fonts"), fonts)
-    o.put(String("native_ui"), json_bool(d.config.native_ui))
-    o.put(String("platinum_ui"), json_bool(d.config.platinum_ui))
-    o.put(String("theme"), json_str(d.config.theme))
-    o.put(String("font"), json_str(d.font_label()))
-    o.put(String("font_size"), json_int(d.config.font_size))
+    o.put(String("native_ui"), json_bool(desktop.config.native_ui))
+    o.put(String("platinum_ui"), json_bool(desktop.config.platinum_ui))
+    o.put(String("theme"), json_str(desktop.config.theme))
+    o.put(String("font"), json_str(desktop.font_label()))
+    o.put(String("font_size"), json_int(desktop.config.font_size))
     return _write_out(encode_json(o), out_ptr, cap)
 
 
@@ -3140,26 +3140,26 @@ def tk_desktop_ui(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     ``tk_desktop_native_dialog``."""
     if h == 0:
         return 0
-    ref d = _desk(h)[]
-    var modal = d.ui_surfaces() if d.native_ui_surface_active() else List[String]()
-    var window = d.settings_surfaces() if d.settings_native() else List[String]()
+    ref desktop = _desk(h)[]
+    var modal = desktop.ui_surfaces() if desktop.native_ui_surface_active() else List[String]()
+    var window = desktop.settings_surfaces() if desktop.settings_native() else List[String]()
     if len(modal) == 0 and len(window) == 0:
         return 0
     var out = json_object()
-    out.put(String("stack"), _ui_stack_json(d, modal))
-    out.put(String("window"), _ui_stack_json(d, window))
+    out.put(String("stack"), _ui_stack_json(desktop, modal))
+    out.put(String("window"), _ui_stack_json(desktop, window))
     out.put(String("look"), json_str(
-        String("platinum") if d.platinum_ui() else String("macos"),
+        String("platinum") if desktop.platinum_ui() else String("macos"),
     ))
     return _write_out(encode_json(out), out_ptr, cap)
 
 
-def _ui_stack_json(mut d: Desktop, names: List[String]) -> JsonValue:
+def _ui_stack_json(mut desktop: Desktop, names: List[String]) -> JsonValue:
     var stack = json_array()
     for ref name in names:
         var o = json_object()
         o.put(String("name"), json_str(name))
-        o.put(String("tree"), ui_to_json(d.ui_tree(name)))
+        o.put(String("tree"), ui_to_json(desktop.ui_tree(name)))
         stack.append(o)
     return stack^
 
@@ -3173,12 +3173,12 @@ def tk_desktop_ui_event(h: Int, ptr: Int, n: Int) abi("C") -> Int32:
     action code (a picker opening a project in a new window)."""
     if h == 0:
         return ACT_NONE
-    ref d = _desk(h)[]
+    ref desktop = _desk(h)[]
     try:
         var o = parse_json(string_from_address(ptr, n))
         var name = json_get_string(o, String("name"))
-        var window = d.settings_surfaces()
-        if name != d.ui_surface() and not (
+        var window = desktop.settings_surfaces()
+        if name != desktop.ui_surface() and not (
             len(window) > 0 and name == window[len(window) - 1]
         ):
             return ACT_NONE   # it closed (or another took over) meanwhile
@@ -3191,7 +3191,7 @@ def tk_desktop_ui_event(h: Int, ptr: Int, n: Int) abi("C") -> Int32:
                     e.array_at(0).as_bool(), e.array_at(1).as_str(),
                     e.array_at(2).as_str(),
                 ))
-        return _action_code(d.ui_apply(name, evs))
+        return _action_code(desktop.ui_apply(name, evs))
     except:
         return ACT_NONE
 
@@ -3204,14 +3204,14 @@ def tk_desktop_pane_ui(h: Int, tag: Int, out_ptr: Int, cap: Int) abi("C") -> Int
     when there's no such pane."""
     if h == 0:
         return 0
-    ref d = _desk(h)[]
-    var tree = d.pane_ui_tree(tag)
+    ref desktop = _desk(h)[]
+    var tree = desktop.pane_ui_tree(tag)
     if not tree:
         return 0
     var out = json_object()
     out.put(String("tree"), ui_to_json(tree.value()))
     out.put(String("look"), json_str(
-        String("platinum") if d.platinum_ui() else String("macos"),
+        String("platinum") if desktop.platinum_ui() else String("macos"),
     ))
     return _write_out(encode_json(out), out_ptr, cap)
 
@@ -3283,10 +3283,10 @@ def tk_desktop_take_pending_new_window_project(
     (returns the path)."""
     if h == 0:
         return 0
-    ref d = _desk(h)[]
-    if not d._pending_new_window_project:
+    ref desktop = _desk(h)[]
+    if not desktop._pending_new_window_project:
         return 0
-    var n = _write_out(d._pending_new_window_project.value(), out_ptr, cap)
+    var n = _write_out(desktop._pending_new_window_project.value(), out_ptr, cap)
     if n > 0 and n <= cap:
-        d._pending_new_window_project = Optional[String]()
+        desktop._pending_new_window_project = Optional[String]()
     return n

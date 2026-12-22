@@ -74,16 +74,16 @@ def test_caret_blink_resets_on_synth_key_movement() raises:
     NOT ``handle_event``. The blink clock must reset there too, else moving the
     caret while it's mid-blink leaves it invisible and a steady cursor-key
     cadence looks like the caret vanished. Regression for that bug."""
-    var d = Desktop()
+    var desktop = Desktop()
     # Park the blink clock well into the past: 5000 ms after it the caret
     # is in a hidden half-cycle (5000 // 530 == 9, odd → off).
     var t0 = monotonic_ms()
-    d._last_input_ms = t0 - 5000
-    assert_false(Desktop._caret_on_at(t0, d._last_input_ms))
+    desktop._last_input_ms = t0 - 5000
+    assert_false(Desktop._caret_on_at(t0, desktop._last_input_ms))
     # Replay Cmd+Left exactly as the native "Line Start" menu item does.
-    _ = d.dispatch_action(synth_key_action(KEY_LEFT, MOD_META), _SCREEN)
+    _ = desktop.dispatch_action(synth_key_action(KEY_LEFT, MOD_META), _SCREEN)
     # The clock moved up to the dispatch, so the caret is solid again.
-    assert_true(d._last_input_ms >= t0)
+    assert_true(desktop._last_input_ms >= t0)
 
 
 def test_scrollbar_hidden_when_content_fits() raises:
