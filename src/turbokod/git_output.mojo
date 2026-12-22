@@ -341,8 +341,8 @@ struct GitOutputMatcher(Movable):
         var trimmed = String(line.strip())
         if len(trimmed.as_bytes()) == 0:
             return True
-        for r in range(len(self.regexes)):
-            var m = self.regexes[r].search(line)
+        for regex_index in range(len(self.regexes)):
+            var m = self.regexes[regex_index].search(line)
             if m and m.value().start >= 0:
                 return True
         return False

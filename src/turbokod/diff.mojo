@@ -568,22 +568,22 @@ def diff_row_emphasis_for(
     var out = List[List[Tuple[Int, Int]]]()
     for _ in range(len(rows)):
         out.append(List[Tuple[Int, Int]]())
-    for r in range(len(rows)):
-        if rows[r].kind != DIFF_ROW_REMOVED:
+    for row_index in range(len(rows)):
+        if rows[row_index].kind != DIFF_ROW_REMOVED:
             continue
-        var a = partner[r]
+        var a = partner[row_index]
         if a < 0:
             continue
         var old_ranges = List[Tuple[Int, Int]]()
         var new_ranges = List[Tuple[Int, Int]]()
-        intraline_ranges(rows[r].text, rows[a].text, old_ranges, new_ranges)
+        intraline_ranges(rows[row_index].text, rows[a].text, old_ranges, new_ranges)
         # If the two lines differ in more than a handful of spans they're most
         # likely unrelated — an intra-line diff that highlights the few
         # characters they happen to share by chance is noise, not signal. Give
         # up and leave the rows as a plain remove/add pair.
         if len(old_ranges) + len(new_ranges) > 4:
             continue
-        out[r] = old_ranges^
+        out[row_index] = old_ranges^
         out[a] = new_ranges^
     return out^
 

@@ -107,8 +107,8 @@ def paint_list_rows(
     is filled edge to edge: white-on-blue while the list has focus,
     black-on-green otherwise. The caller fills the body."""
     var marks = List[Bool]()
-    for r in range(len(rows)):
-        marks.append(first + r == selected)
+    for row_index in range(len(rows)):
+        marks.append(first + row_index == selected)
     paint_list_rows_marked(
         canvas, painter, bounds, rows, marks, -1, -1, focused,
         body_attr, indent,
@@ -136,24 +136,24 @@ def paint_list_rows_marked(
     ``anchor_row`` (same convention) gets a ``◆`` there, so the fixed end
     of a Shift range is visible; the caret's ``►`` wins when they share
     a row."""
-    for r in range(min(len(rows), bounds.height())):
-        var y = bounds.a.y + r
-        var attr = list_row_attr(marks[r], focused, body_attr)
-        if marks[r]:
+    for row in range(min(len(rows), bounds.height())):
+        var y = bounds.a.y + row
+        var attr = list_row_attr(marks[row], focused, body_attr)
+        if marks[row]:
             painter.fill(
                 canvas, Rect(bounds.a.x, y, bounds.b.x, y + 1), String(" "),
                 attr,
             )
-        if focused and r == caret_row:
+        if focused and row == caret_row:
             _ = painter.put_text(
                 canvas, Point(bounds.a.x, y), String("►"), attr,
             )
-        elif focused and r == anchor_row:
+        elif focused and row == anchor_row:
             _ = painter.put_text(
                 canvas, Point(bounds.a.x, y), String("◆"), attr,
             )
         _ = painter.put_text(
-            canvas, Point(bounds.a.x + indent, y), rows[r], attr,
+            canvas, Point(bounds.a.x + indent, y), rows[row], attr,
         )
 
 
@@ -459,8 +459,8 @@ struct ListBox(Copyable, Movable):
                 bounds.b.x - canvas.scroll_bar_cells, bounds.b.y,
             )
         var marks = List[Bool]()
-        for r in range(len(rows)):
-            marks.append(self.is_selected(self._scroll + r))
+        for row_index in range(len(rows)):
+            marks.append(self.is_selected(self._scroll + row_index))
         var caret_row = -1
         var anchor_row = -1
         if self.multi:

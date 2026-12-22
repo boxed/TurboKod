@@ -2450,16 +2450,16 @@ struct Editor(Copyable, Movable):
                 previous = r
             else:
                 in_order = False
-        for r in range(n_rows):
-            start[r + 1] += start[r]
+        for row in range(n_rows):
+            start[row + 1] += start[row]
         if in_order:
             self._hl_order = List[Int]()
             self._hl_row_start = start^
             self._hl_indexed_n = length
             return
         var fill = List[Int](capacity=n_rows)
-        for r in range(n_rows):
-            fill.append(Int(start[r]))
+        for row in range(n_rows):
+            fill.append(Int(start[row]))
         var order = List[Int](length=Int(start[n_rows]), fill=0)
         for highlight_index in range(length):
             var r = self.highlights.row(highlight_index)
@@ -4095,8 +4095,8 @@ struct Editor(Copyable, Movable):
         boundary as inclusive (``col_start <= cursor_col <= col_end``)
         so a cursor parked just past the last letter still finds the
         word — typing usually leaves the cursor there."""
-        for h in range(len(self.spell_highlights)):
-            var hl = self.spell_highlights[h]
+        for spell_highlight_index in range(len(self.spell_highlights)):
+            var hl = self.spell_highlights[spell_highlight_index]
             if hl.row != self.selections[0].row:
                 continue
             if hl.col_start <= self.selections[0].col \
@@ -4126,12 +4126,12 @@ struct Editor(Copyable, Movable):
         happens to overlap it. Shared by Alt+Enter, right-click and the
         hover tooltip so they agree on which diagnostic they pick."""
         var best = -1
-        for d in range(len(self.diagnostics)):
-            if not _diagnostic_covers_byte(self.diagnostics[d], row, col):
+        for diagnostic_index in range(len(self.diagnostics)):
+            if not _diagnostic_covers_byte(self.diagnostics[diagnostic_index], row, col):
                 continue
-            if best < 0 or self.diagnostics[d].severity \
+            if best < 0 or self.diagnostics[diagnostic_index].severity \
                     < self.diagnostics[best].severity:
-                best = d
+                best = diagnostic_index
         return best
 
     def _diagnostic_row_index(self, diagnostics: List[Diagnostic]) -> List[Int]:
@@ -4230,19 +4230,19 @@ struct Editor(Copyable, Movable):
                 ed.start_line, ed.start_char,
                 ed.end_line, ed.end_char, ed.new_text,
             )
-            for c in range(len(self.selections)):
+            for selection_index in range(len(self.selections)):
                 var current = self._shift_pos_after_edit(
-                    self.selections[c].row, self.selections[c].col,
+                    self.selections[selection_index].row, self.selections[selection_index].col,
                     res[1], res[2], res[0], res[3],
                 )
                 var anc = self._shift_pos_after_edit(
-                    self.selections[c].anchor_row, self.selections[c].anchor_col,
+                    self.selections[selection_index].anchor_row, self.selections[selection_index].anchor_col,
                     res[1], res[2], res[0], res[3],
                 )
-                self.selections[c].row = current[0]
-                self.selections[c].col = current[1]
-                self.selections[c].anchor_row = anc[0]
-                self.selections[c].anchor_col = anc[1]
+                self.selections[selection_index].row = current[0]
+                self.selections[selection_index].col = current[1]
+                self.selections[selection_index].anchor_row = anc[0]
+                self.selections[selection_index].anchor_col = anc[1]
             if ed.start_line < hl_low:
                 hl_low = ed.start_line
             if ed.end_line > hl_high:
@@ -4533,13 +4533,13 @@ struct Editor(Copyable, Movable):
         if length == 0:
             return -1
         if direction > 0:
-            for r in range(max(from_row + 1, 0), length):
-                if self._is_change_chunk_start(r):
-                    return r
+            for row in range(max(from_row + 1, 0), length):
+                if self._is_change_chunk_start(row):
+                    return row
             return -1
-        for r in range(min(from_row - 1, length - 1), -1, -1):
-            if self._is_change_chunk_start(r):
-                return r
+        for row in range(min(from_row - 1, length - 1), -1, -1):
+            if self._is_change_chunk_start(row):
+                return row
         return -1
 
     def goto_change_chunk(
@@ -4804,9 +4804,9 @@ struct Editor(Copyable, Movable):
                 row_map[op.a_index] = op.b_index
                 if len(marks) > 0:
                     marks[op.b_index] = self.buffer.is_marked(op.a_index)
-        for c in range(len(self.selections)):
-            self.selections[c].row = _mapped_row(row_map, self.selections[c].row)
-            self.selections[c].anchor_row = _mapped_row(row_map, self.selections[c].anchor_row)
+        for selection_index in range(len(self.selections)):
+            self.selections[selection_index].row = _mapped_row(row_map, self.selections[selection_index].row)
+            self.selections[selection_index].anchor_row = _mapped_row(row_map, self.selections[selection_index].anchor_row)
         self.buffer.replace_lines(new_lines^, marks)
 
     def _clamp_cursor_after_reload(mut self):
@@ -4815,13 +4815,13 @@ struct Editor(Copyable, Movable):
         reload or merge replaces ``buffer.lines`` so a caret that was past
         the previous EOL doesn't end up dangling: one past the last line
         aborts the next keystroke."""
-        for c in range(len(self.selections)):
-            self.selections[c].anchor_row = self.selections[c].row
-            self.selections[c].anchor_col = self.selections[c].col
+        for selection_index in range(len(self.selections)):
+            self.selections[selection_index].anchor_row = self.selections[selection_index].row
+            self.selections[selection_index].anchor_col = self.selections[selection_index].col
         self._install_carets(self.selections.copy())
-        for c in range(len(self.selections)):
-            self.selections[c].desired_col = utf8_cell_of_byte(
-                self.buffer.line(self.selections[c].row), self.selections[c].col,
+        for selection_index in range(len(self.selections)):
+            self.selections[selection_index].desired_col = utf8_cell_of_byte(
+                self.buffer.line(self.selections[selection_index].row), self.selections[selection_index].col,
             )
 
     # --- saving ------------------------------------------------------------
@@ -5150,9 +5150,9 @@ struct Editor(Copyable, Movable):
         if indent_n == 0:
             return
         self._push_undo()
-        for r in range(start_row, end_row + 1):
-            var joined = indent + self.buffer.lines[r]
-            self.buffer.lines[r] = joined^
+        for row in range(start_row, end_row + 1):
+            var joined = indent + self.buffer.lines[row]
+            self.buffer.lines[row] = joined^
         if self.selections[0].row >= start_row and self.selections[0].row <= end_row:
             self.selections[0].col += indent_n
         if self.selections[0].anchor_row >= start_row and self.selections[0].anchor_row <= end_row:
@@ -5175,8 +5175,8 @@ struct Editor(Copyable, Movable):
             width = 4
         var removed = List[Int]()
         var any_change = False
-        for r in range(start_row, end_row + 1):
-            var line = self.buffer.line(r)
+        for row in range(start_row, end_row + 1):
+            var line = self.buffer.line(row)
             var bytes = line.as_bytes()
             var length = len(bytes)
             var rm = 0
@@ -5191,11 +5191,11 @@ struct Editor(Copyable, Movable):
         if not any_change:
             return
         self._push_undo()
-        for r in range(start_row, end_row + 1):
-            var rm = removed[r - start_row]
+        for row in range(start_row, end_row + 1):
+            var rm = removed[row - start_row]
             if rm > 0:
-                var line = self.buffer.line(r)
-                self.buffer.lines[r] = byte_slice(line, rm, len(line.as_bytes()))
+                var line = self.buffer.line(row)
+                self.buffer.lines[row] = byte_slice(line, rm, len(line.as_bytes()))
         if self.selections[0].row >= start_row and self.selections[0].row <= end_row:
             var rm_c = removed[self.selections[0].row - start_row]
             var nc = self.selections[0].col - rm_c
@@ -5600,8 +5600,8 @@ struct Editor(Copyable, Movable):
         """The first misspelled word on ``row``, sliced from the buffer
         line using ``spell_highlights``. Empty string if none — callers
         fall back to a generic 'spelling issue' label."""
-        for h in range(len(self.spell_highlights)):
-            var hl = self.spell_highlights[h]
+        for spell_highlight_index in range(len(self.spell_highlights)):
+            var hl = self.spell_highlights[spell_highlight_index]
             if hl.row == row:
                 var line = self.buffer.line(row)
                 return byte_slice(line, hl.col_start, hl.col_end)
@@ -5613,8 +5613,8 @@ struct Editor(Copyable, Movable):
         can distinguish "[pyright] …" from "[ruff] …" when both
         servers contribute). Empty string if no diagnostic covers that
         row."""
-        for d in range(len(self.diagnostics)):
-            var diagnostic = self.diagnostics[d]
+        for diagnostic_index in range(len(self.diagnostics)):
+            var diagnostic = self.diagnostics[diagnostic_index]
             if not _diagnostic_intersects_row(diagnostic, row):
                 continue
             var msg = _diagnostic_label(diagnostic)
@@ -5739,8 +5739,8 @@ struct Editor(Copyable, Movable):
         # Spell hit test. Spell highlights are stored as
         # ``Highlight(row, col_start, col_end, attr)`` so the same
         # byte-range cover check works.
-        for h in range(len(self.spell_highlights)):
-            var sh = self.spell_highlights[h]
+        for spell_highlight_index in range(len(self.spell_highlights)):
+            var sh = self.spell_highlights[spell_highlight_index]
             if sh.row != row:
                 continue
             if byte_col < sh.col_start or byte_col >= sh.col_end:
@@ -6047,14 +6047,14 @@ struct Editor(Copyable, Movable):
             buf_row = 0
         var col = 0
         if kind == 2:
-            for h in range(len(self.spell_highlights)):
-                var hl = self.spell_highlights[h]
+            for spell_highlight_index in range(len(self.spell_highlights)):
+                var hl = self.spell_highlights[spell_highlight_index]
                 if hl.row == buf_row:
                     col = hl.col_end
                     break
         elif kind == 3 or kind == 4 or kind == 5 or kind == 6:
-            for d in range(len(self.diagnostics)):
-                var diagnostic = self.diagnostics[d]
+            for diagnostic_index in range(len(self.diagnostics)):
+                var diagnostic = self.diagnostics[diagnostic_index]
                 if not _diagnostic_intersects_row(diagnostic, buf_row):
                     continue
                 col = _diagnostic_byte_start_for_row(diagnostic, buf_row)
@@ -6212,11 +6212,11 @@ struct Editor(Copyable, Movable):
         if label_right < label_left:
             label_right = label_left
         var label_w = label_right - label_left
-        for r in range(visible_rows):
-            var index = self.completion_scroll + r
+        for row in range(visible_rows):
+            var index = self.completion_scroll + row
             if index >= n_items:
                 break
-            var ty = rect.a.y + r
+            var ty = rect.a.y + row
             var item = self.completion_items[index].copy()
             var is_hl = (index == self.completion_selected)
             var row_attr = selected_attr if is_hl else attr
@@ -7472,16 +7472,16 @@ struct Editor(Copyable, Movable):
             # not a pass over the whole file's every frame.
             if self._hl_indexed():
                 var in_order = len(self._hl_order) == 0
-                for r in range(vis_lo, min(vis_hi + 1, len(self._hl_row_start) - 1)):
-                    for ordered_index in range(Int(self._hl_row_start[r]), Int(self._hl_row_start[r + 1])):
-                        hl_buckets[r - vis_lo].append(
+                for row in range(vis_lo, min(vis_hi + 1, len(self._hl_row_start) - 1)):
+                    for ordered_index in range(Int(self._hl_row_start[row]), Int(self._hl_row_start[row + 1])):
+                        hl_buckets[row - vis_lo].append(
                             ordered_index if in_order else self._hl_order[ordered_index],
                         )
             else:
-                for h in range(len(self.highlights)):
-                    var r = self.highlights.row(h)
+                for highlight_index in range(len(self.highlights)):
+                    var r = self.highlights.row(highlight_index)
                     if r >= vis_lo and r <= vis_hi:
-                        hl_buckets[r - vis_lo].append(h)
+                        hl_buckets[r - vis_lo].append(highlight_index)
             for ch in range(len(self.color_highlights)):
                 var r = self.color_highlights[ch].row
                 if r >= vis_lo and r <= vis_hi:
@@ -7501,10 +7501,10 @@ struct Editor(Copyable, Movable):
                 if r > vis_hi:
                     break
                 spell_buckets[r - vis_lo].append(sh)
-            for d in range(len(self.diagnostics)):
-                ref dg = self.diagnostics[d]
-                for r in range(max(dg.start_row, vis_lo), min(dg.end_row, vis_hi) + 1):
-                    diagnostic_buckets[r - vis_lo].append(d)
+            for diagnostic_index in range(len(self.diagnostics)):
+                ref dg = self.diagnostics[diagnostic_index]
+                for row in range(max(dg.start_row, vis_lo), min(dg.end_row, vis_hi) + 1):
+                    diagnostic_buckets[row - vis_lo].append(diagnostic_index)
         # Bracket-match partner rows stay expanded too, so the pair highlight
         # lands on real geometry; same guard as the bracket overlay below.
         var bracket_rows = List[Int]()
@@ -8783,8 +8783,8 @@ struct Editor(Copyable, Movable):
         if line_count == 0:
             return Optional[Tuple[Int, Int]]()
         var min_indent = -1
-        for r in range(start_row, end_row + 1):
-            var line = self.buffer.line(r)
+        for row in range(start_row, end_row + 1):
+            var line = self.buffer.line(row)
             if _is_blank_line(line):
                 continue
             var lead = leading_indent_bytes(line)
@@ -9829,11 +9829,11 @@ struct Editor(Copyable, Movable):
         if not searcher.usable():
             return 0
         var changed = 0
-        for r in range(self.buffer.line_count()):
-            if self.buffer.is_marked(r) == on:
+        for row in range(self.buffer.line_count()):
+            if self.buffer.is_marked(row) == on:
                 continue
-            if searcher.search(self.buffer.lines[r], 0):
-                self.buffer.set_mark(r, on)
+            if searcher.search(self.buffer.lines[row], 0):
+                self.buffer.set_mark(row, on)
                 changed += 1
         return changed
 
@@ -9864,9 +9864,9 @@ struct Editor(Copyable, Movable):
         var out = String("")
         if self.buffer.mark_count == 0:
             return out^
-        for r in range(self.buffer.line_count()):
-            if self.buffer.is_marked(r):
-                out += self.buffer.lines[r]
+        for row in range(self.buffer.line_count()):
+            if self.buffer.is_marked(row):
+                out += self.buffer.lines[row]
                 out += String("\n")
         return out^
 
@@ -9895,11 +9895,11 @@ struct Editor(Copyable, Movable):
         var current = self.selections[0].row
         var first = -1
         var above = 0
-        for r in range(self.buffer.line_count()):
-            if self.buffer.is_marked(r):
+        for row in range(self.buffer.line_count()):
+            if self.buffer.is_marked(row):
                 if first < 0:
-                    first = r
-                if r < current:
+                    first = row
+                if row < current:
                     above += 1
         var n = self.buffer.delete_marked_rows()
         self.clear_extra_carets()
@@ -10068,8 +10068,8 @@ struct Editor(Copyable, Movable):
         var common_bytes = List[UInt8]()
         var common_len = 0
         var saw_nonblank = False
-        for r in range(start_row, end_row + 1):
-            var line = self.buffer.line(r)
+        for row in range(start_row, end_row + 1):
+            var line = self.buffer.line(row)
             var line_bytes = line.as_bytes()
             var lws = leading_indent_bytes(line)
             if lws == len(line_bytes):
@@ -10089,10 +10089,10 @@ struct Editor(Copyable, Movable):
         # If every non-blank line already carries the prefix at the
         # shared-indent column, the toggle strips; otherwise it adds.
         var all_commented = saw_nonblank
-        for r in range(start_row, end_row + 1):
+        for row in range(start_row, end_row + 1):
             if not all_commented:
                 break
-            var line = self.buffer.line(r)
+            var line = self.buffer.line(row)
             var line_bytes = line.as_bytes()
             if leading_indent_bytes(line) == len(line_bytes):
                 continue  # blank: doesn't participate in the vote
@@ -10104,19 +10104,19 @@ struct Editor(Copyable, Movable):
                     all_commented = False
                     break
 
-        for r in range(start_row, end_row + 1):
-            var line = self.buffer.line(r)
+        for row in range(start_row, end_row + 1):
+            var line = self.buffer.line(row)
             var lb_len = len(line.as_bytes())
             if leading_indent_bytes(line) == lb_len:
                 continue  # leave blank lines alone
             if all_commented:
                 var before = byte_slice(line, 0, common_len)
                 var after = byte_slice(line, common_len + pn, lb_len)
-                self.buffer.lines[r] = before + after
+                self.buffer.lines[row] = before + after
             else:
                 var before = byte_slice(line, 0, common_len)
                 var after = byte_slice(line, common_len, lb_len)
-                self.buffer.lines[r] = before + effective_prefix + after
+                self.buffer.lines[row] = before + effective_prefix + after
         # Toggle-comment edits every row in ``start_row..er`` in place (the
         # line count doesn't change), so the incremental tokenizer
         # can't see the edit from the line count alone. Pass ``end_row`` as
@@ -10138,18 +10138,18 @@ struct Editor(Copyable, Movable):
         var selection = self.selection()
         var start_row = selection[0]; var start_col = selection[1]
         var end_row = selection[2]; var end_col = selection[3]
-        for r in range(start_row, end_row + 1):
-            var line = self.buffer.line(r)
+        for row in range(start_row, end_row + 1):
+            var line = self.buffer.line(row)
             var bytes = line.as_bytes()
-            var col_start = start_col if r == start_row else 0
-            var col_end = end_col if r == end_row else len(bytes)
+            var col_start = start_col if row == start_row else 0
+            var col_end = end_col if row == end_row else len(bytes)
             var new_bytes = List[UInt8]()
             for offset in range(len(bytes)):
                 if col_start <= offset and offset < col_end:
                     new_bytes.append(swap_ascii_case(bytes[offset]))
                 else:
                     new_bytes.append(bytes[offset])
-            self.buffer.lines[r] = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=new_bytes.unsafe_ptr(), length=len(new_bytes))))
+            self.buffer.lines[row] = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=new_bytes.unsafe_ptr(), length=len(new_bytes))))
         # ``toggle_case`` edits ``start_row..er`` in place; ``start_row`` is the
         # lowest changed row, ``end_row`` the high-water mark that keeps the
         # incremental tokenizer from early-exiting before it re-colors
@@ -10176,8 +10176,8 @@ struct Editor(Copyable, Movable):
         if end_row <= start_row:
             return
         var rows = List[String]()
-        for r in range(start_row, end_row + 1):
-            rows.append(self.buffer.line(r))
+        for row in range(start_row, end_row + 1):
+            rows.append(self.buffer.line(row))
         var order = sorted_order_ci(rows)
         var changed = False
         for row_index in range(len(rows)):

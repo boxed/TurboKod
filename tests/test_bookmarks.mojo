@@ -28,11 +28,11 @@ comptime _VIEW = Rect(0, 0, 60, 20)
 def _marked(buffer: TextBuffer) -> String:
     """The bookmarked rows as ``"0,3"``."""
     var out = String("")
-    for r in range(buffer.line_count()):
-        if buffer.is_marked(r):
+    for row in range(buffer.line_count()):
+        if buffer.is_marked(row):
             if len(out.as_bytes()) > 0:
                 out += ","
-            out += String(r)
+            out += String(row)
     return out^
 
 

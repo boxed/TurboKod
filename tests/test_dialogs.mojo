@@ -2314,8 +2314,8 @@ def test_find_misspelled_runs_splits_identifiers() raises:
     var runs = find_misspelled_runs(s, text)
     var bytes = text.as_bytes()
     var got = List[String]()
-    for r in range(len(runs)):
-        got.append(String(StringSpan(unsafe_from_utf8=bytes[runs[r][0]:runs[r][1]])))
+    for run_index in range(len(runs)):
+        got.append(String(StringSpan(unsafe_from_utf8=bytes[runs[run_index][0]:runs[run_index][1]])))
     # ``flushHighlghts`` → ``flush`` (known) + ``Highlghts`` (typo);
     # ``foo_helo123`` → ``foo`` (short) + ``helo`` (typo); ``HTTPServer``
     # → ``HTTP`` (acronym) + ``Server``; ``parseJSON`` → ``parse`` +

@@ -508,16 +508,16 @@ def new_names_in(
     for ref before in befores:
         add_identifiers(before, known)
     var out = List[NewName]()
-    for f in range(len(paths)):
+    for path_index in range(len(paths)):
         var defs = find_definitions(
-            paths[f], afters[f], added_rows(befores[f], afters[f]),
+            paths[path_index], afters[path_index], added_rows(befores[path_index], afters[path_index]),
         )
         for ref definition in defs:
             if definition.name in known or definition.name == "_":
                 continue
             known[definition.name] = True
             out.append(NewName(
-                definition.name, definition.kind, definition.what, f, definition.row,
+                definition.name, definition.kind, definition.what, path_index, definition.row,
                 definition.col,
             ))
     return out^

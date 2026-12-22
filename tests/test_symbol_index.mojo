@@ -117,8 +117,8 @@ def _reference_search(
     of a parity test."""
     var out = List[String]()
     var needle_bytes = needle.as_bytes()
-    for f in range(len(files)):
-        var file_bytes = files[f][1].as_bytes()
+    for file_index in range(len(files)):
+        var file_bytes = files[file_index][1].as_bytes()
         var offset = 0
         while offset < len(file_bytes):
             if not is_ascii_ident_byte(file_bytes[offset]):
@@ -291,9 +291,9 @@ def test_search_matches_a_reference_scan() raises:
     needles.append(String("_f2"))
     needles.append(String("a_b"))
     needles.append(String("zzz_absent"))
-    for n in range(len(needles)):
-        var want = _reference_search(files, needles[n])
-        var got = _names(index.search(needles[n], 100000))
+    for needle_index in range(len(needles)):
+        var want = _reference_search(files, needles[needle_index])
+        var got = _names(index.search(needles[needle_index], 100000))
         assert_equal(len(got), len(want))
         for ref expected in want:
             var present = False
@@ -826,8 +826,8 @@ def test_search_seeds_from_the_definition_not_the_changelog() raises:
     var orders = List[List[String]]()
     orders.append(forward^)
     orders.append(backward^)
-    for o in range(len(orders)):
-        var index = _built(root, orders[o].copy())
+    for order_index in range(len(orders)):
+        var index = _built(root, orders[order_index].copy())
         var hit = _hit(index.search(String("Column"), 50), String("Column"))
         assert_equal(hit.path, root + String("/iommi/table.py"))
         assert_equal(hit.line, 4)

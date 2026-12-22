@@ -130,19 +130,19 @@ def _button_label(node: UINode) -> String:
 
 def _column_widths(node: UINode) -> List[Int]:
     var widths = List[Int]()
-    for c in range(len(node.options)):
-        widths.append(display_columns(node.options[c]))
-    for r in range(len(node.rows)):
-        for c in range(len(node.rows[r])):
+    for option_index in range(len(node.options)):
+        widths.append(display_columns(node.options[option_index]))
+    for row_index in range(len(node.rows)):
+        for c in range(len(node.rows[row_index])):
             if c >= len(widths):
                 widths.append(0)
-            var width = display_columns(node.rows[r][c])
+            var width = display_columns(node.rows[row_index][c])
             if node.has(UI_CHECKABLE) and c == 0:
                 width = 3
             if width > widths[c]:
                 widths[c] = width
-    for c in range(len(widths) - 1):
-        widths[c] = min(widths[c], _COLUMN_MAX_W)
+    for col in range(len(widths) - 1):
+        widths[col] = min(widths[col], _COLUMN_MAX_W)
     return widths^
 
 
@@ -831,14 +831,14 @@ struct GridForm(Movable):
         var painter = Painter(r)
         # Header row.
         var x = r.a.x + 1
-        for c in range(len(node.options)):
-            var w = widths[c] if c < len(widths) else 0
+        for option_index in range(len(node.options)):
+            var w = widths[option_index] if option_index < len(widths) else 0
             _ = painter.put_text(
                 canvas, Point(x, r.a.y),
-                _fit(node.options[c], w) if c + 1 < len(node.options) else node.options[c],
+                _fit(node.options[option_index], w) if option_index + 1 < len(node.options) else node.options[option_index],
                 Attr(DARK_GRAY, LIGHT_GRAY),
             )
-            x += (widths[c] if c < len(widths) else 0) + 2
+            x += (widths[option_index] if option_index < len(widths) else 0) + 2
         var body = Rect(r.a.x, r.a.y + 1, r.b.x, r.b.y)
         var li = self._table_list(node)
         # Labels for the visible rows only, from the scroll offset.
@@ -911,8 +911,8 @@ struct GridForm(Movable):
                     canvas, Point(r.a.x + 1 + w0 + 2, y), cells[1],
                     Attr(DARK_GRAY, body_attr.bg),
                 )
-            for s in range(len(node.spans)):
-                ref sp = node.spans[s]
+            for span_index in range(len(node.spans)):
+                ref sp = node.spans[span_index]
                 if sp.row != label_index or sp.col >= len(cells) or sp.col > 1:
                     continue
                 var text = cells[sp.col]
@@ -1200,8 +1200,8 @@ struct GridForm(Movable):
                 # Type-to-jump on the row's first text column.
                 var labels = List[String]()
                 var col = 1 if n.has(UI_CHECKABLE) else 0
-                for r in range(len(n.rows)):
-                    labels.append(n.rows[r][col] if col < len(n.rows[r]) else String(""))
+                for row_index in range(len(n.rows)):
+                    labels.append(n.rows[row_index][col] if col < len(n.rows[row_index]) else String(""))
                 var hit = type_ahead_pick(
                     self._type_ahead, labels, String(chr(Int(key))),
                 )
@@ -1322,10 +1322,10 @@ struct GridForm(Movable):
             if kind == UI_TABS:
                 self.focus_key = p.node.key
                 var spans = self._tab_spans(p.node, p.rect)
-                for t in range(len(spans)):
-                    if event.pos.x >= spans[t][0] and event.pos.x < spans[t][1]:
-                        if t != p.node.number:
-                            out.append(ui_set(p.node.key, String(t)))
+                for span_index in range(len(spans)):
+                    if event.pos.x >= spans[span_index][0] and event.pos.x < spans[span_index][1]:
+                        if span_index != p.node.number:
+                            out.append(ui_set(p.node.key, String(span_index)))
                 return
             return
 

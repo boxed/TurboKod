@@ -918,10 +918,10 @@ def _pack_groups(groups: List[String]) -> String:
     any group content (which can hold ``:`` or arbitrary bytes). The
     inverse is ``_unpack_groups``."""
     var out = String("")
-    for g in range(len(groups)):
-        out += String(len(groups[g].as_bytes()))
+    for group_index in range(len(groups)):
+        out += String(len(groups[group_index].as_bytes()))
         out += ":"
-        out += groups[g]
+        out += groups[group_index]
     return out^
 
 

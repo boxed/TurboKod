@@ -921,8 +921,8 @@ def test_test_pane_resize_preserves_content() raises:
     direct.paint(cd, wide)
     # Every grid row must match the reference — no lost content.
     assert_equal(pane.vt.rows(), direct.vt.rows())
-    for r in range(pane.vt.rows()):
-        assert_equal(pane.vt.row_text(r), direct.vt.row_text(r))
+    for row in range(pane.vt.rows()):
+        assert_equal(pane.vt.row_text(row), direct.vt.row_text(row))
 
 
 def test_test_pane_detects_traceback_link() raises:

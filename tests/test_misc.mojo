@@ -86,8 +86,8 @@ def test_help_hotkeys_opens_readonly_reference() raises:
     # Body joins to one string; check both a registry-backed binding and
     # an editor-only chord that no menu surfaces.
     var body = String("")
-    for r in range(desktop.windows.windows[index].editor.buffer.line_count()):
-        body = body + desktop.windows.windows[index].editor.buffer.line(r) + String("\n")
+    for row in range(desktop.windows.windows[index].editor.buffer.line_count()):
+        body = body + desktop.windows.windows[index].editor.buffer.line(row) + String("\n")
     assert_true(String("Grow selection") in body)
     assert_true(String("Cmd+Up") in body)
     assert_true(String("Save") in body)

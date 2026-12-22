@@ -625,8 +625,8 @@ def find_in_project(
     # was carrying for its back-reference regexes.
     try:
         var paths = walk_project_files(root)
-        for p in range(len(paths)):
-            var full = paths[p]
+        for path_index in range(len(paths)):
+            var full = paths[path_index]
             var text: String
             try:
                 text = read_file(full)
@@ -678,8 +678,8 @@ def replace_in_project(
     # same reason ``find_in_project`` uses one — see its note.
     try:
         var paths = only.value().copy() if only else walk_project_files(root)
-        for p in range(len(paths)):
-            var full = paths[p]
+        for path_index in range(len(paths)):
+            var full = paths[path_index]
             # Writing goes through a link to its target: one inside the
             # project is replaced on its own (twice was "foo" -> "foobarbar"),
             # and one outside isn't the project's to change.

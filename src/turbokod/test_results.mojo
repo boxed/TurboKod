@@ -902,11 +902,11 @@ struct TestResultsView(Copyable, Movable):
             return String("")
         var ends = self._selection_ordered()
         var out = String("")
-        for r in range(ends[0].y, min(ends[1].y + 1, len(self._rows))):
-            ref text = self._rows[r].text
-            if r > ends[0].y and not self._rows[r].joined:
+        for row in range(ends[0].y, min(ends[1].y + 1, len(self._rows))):
+            ref text = self._rows[row].text
+            if row > ends[0].y and not self._rows[row].joined:
                 out += String("\n")
-            var span = self._selected_cells(r)
+            var span = self._selected_cells(row)
             var length = len(text.as_bytes())
             var a = byte_of_cell_in(text, 0, length, span[0])
             var b = byte_of_cell_in(text, 0, length, span[1])
@@ -1135,8 +1135,8 @@ def _append_wrapped(
         length -= 1
     for line_index in range(length):
         var pieces = wrap_cells(String(lines[line_index]), avail)
-        for p in range(len(pieces)):
+        for piece_index in range(len(pieces)):
             rows.append(ResultRow(
-                indent + pieces[p], attr, String(""), 0, p > 0,
+                indent + pieces[piece_index], attr, String(""), 0, piece_index > 0,
             ))
 

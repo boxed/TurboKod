@@ -6948,8 +6948,8 @@ struct Desktop(Movable):
         # Belt-and-suspenders: re-check that no candidate is on PATH.
         # ``_ensure_lsp_for_extension`` only returns -1-with-known-extension
         # when this is true, so this guards against future refactors.
-        for c in range(len(spec.candidates)):
-            var cand = spec.candidates[c].copy()
+        for candidate_index in range(len(spec.candidates)):
+            var cand = spec.candidates[candidate_index].copy()
             if len(cand.argv) > 0 \
                     and len(which(cand.argv[0]).as_bytes()) > 0:
                 return
@@ -7181,8 +7181,8 @@ struct Desktop(Movable):
             return argv^
         var spec = self.lsp_specs[spec_index].copy()
         var argv_found = False
-        for c in range(len(spec.candidates)):
-            var cand = spec.candidates[c].copy()
+        for candidate_index in range(len(spec.candidates)):
+            var cand = spec.candidates[candidate_index].copy()
             if len(cand.argv) == 0:
                 continue
             var resolved = which(cand.argv[0])
@@ -13019,10 +13019,10 @@ struct Desktop(Movable):
         # arrive one after another. The bucket's ``consumed`` flag in
         # (b) means we don't re-apply the same diagnostic set every
         # frame.
-        for w in range(len(self.windows.windows)):
-            if not self.windows.windows[w].is_editor:
+        for window_index in range(len(self.windows.windows)):
+            if not self.windows.windows[window_index].is_editor:
                 continue
-            var path = self.windows.windows[w].editor.file_path
+            var path = self.windows.windows[window_index].editor.file_path
             if len(path.as_bytes()) == 0:
                 continue
             var lsp_index = self._lsp_for_path(path)
@@ -13030,9 +13030,9 @@ struct Desktop(Movable):
                 continue
             var did_change = False
             if self.lsp_managers[lsp_index].is_ready() \
-                    and self.windows.windows[w] \
+                    and self.windows.windows[window_index] \
                         .editor.consume_lsp_dirty(monotonic_ms()):
-                var text = self.windows.windows[w].editor.lsp_text()
+                var text = self.windows.windows[window_index].editor.lsp_text()
                 self.lsp_managers[lsp_index].notify_changed(path, text^)
                 did_change = True
             # Pull-diagnostics model (LSP 3.17): a server that advertises
@@ -13046,7 +13046,7 @@ struct Desktop(Movable):
                 _ = self.lsp_managers[lsp_index].request_pull_diagnostics(path)
             if not self.lsp_managers[lsp_index].has_unconsumed_diagnostics_for(path):
                 continue
-            self.windows.windows[w].editor.set_diagnostics(
+            self.windows.windows[window_index].editor.set_diagnostics(
                 self.lsp_managers[lsp_index].take_diagnostics_for(path),
             )
         # Drive the background LSP-install runner from the same per-frame
@@ -13852,8 +13852,8 @@ struct Desktop(Movable):
             var spec = self.lsp_specs[py_index].copy()
             lines.append(String(""))
             lines.append(String("Python LSP candidates:"))
-            for c in range(len(spec.candidates)):
-                var cand = spec.candidates[c].copy()
+            for candidate_index in range(len(spec.candidates)):
+                var cand = spec.candidates[candidate_index].copy()
                 if len(cand.argv) == 0:
                     continue
                 var bin = cand.argv[0]
@@ -19486,8 +19486,8 @@ struct Desktop(Movable):
         var home = getenv_value(String("HOME"))
         var labels = List[String]()
         var paths = List[String]()
-        for d in range(len(self.config.project_dirs)):
-            var root = _expand_home(self.config.project_dirs[d], home)
+        for project_dir_index in range(len(self.config.project_dirs)):
+            var root = _expand_home(self.config.project_dirs[project_dir_index], home)
             var subdirs = List[String]()
             for entry in list_directory_typed(root):
                 if not entry[1]:

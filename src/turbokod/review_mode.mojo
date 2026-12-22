@@ -872,15 +872,15 @@ struct ReviewMode(Movable):
         # Size the box over *both* tabs so flipping tabs doesn't make it jump.
         var maxw = display_columns(title)
         var tabs_w = display_columns(hint) + 2
-        for t in range(len(tab_names)):
-            tabs_w += display_columns(tab_names[t]) + 1
+        for tab_name_index in range(len(tab_names)):
+            tabs_w += display_columns(tab_names[tab_name_index]) + 1
         if tabs_w > maxw:
             maxw = tabs_w
         var max_rows = 1
-        for t in range(len(self._tab_labels)):
-            if len(self._tab_labels[t]) > max_rows:
-                max_rows = len(self._tab_labels[t])
-            for ref tab_label in self._tab_labels[t]:
+        for tab_label_index in range(len(self._tab_labels)):
+            if len(self._tab_labels[tab_label_index]) > max_rows:
+                max_rows = len(self._tab_labels[tab_label_index])
+            for ref tab_label in self._tab_labels[tab_label_index]:
                 var width = display_columns(tab_label)
                 if width > maxw:
                     maxw = width
@@ -912,13 +912,13 @@ struct ReviewMode(Movable):
         self.pk_tab_lo = List[Int]()
         self.pk_tab_hi = List[Int]()
         var hx = x0 + 2
-        for t in range(len(tab_names)):
-            var width = display_columns(tab_names[t])
+        for tab_name_index in range(len(tab_names)):
+            var width = display_columns(tab_names[tab_name_index])
             self.pk_tab_lo.append(hx)
             self.pk_tab_hi.append(hx + width)
             _ = painter.put_text(
-                canvas, Point(hx, self.pk_tab_y), tab_names[t],
-                tab_on if t == self.picker_tab else dialog_bg,
+                canvas, Point(hx, self.pk_tab_y), tab_names[tab_name_index],
+                tab_on if tab_name_index == self.picker_tab else dialog_bg,
             )
             hx += width + 1
         _ = painter.put_text(
@@ -967,8 +967,8 @@ struct ReviewMode(Movable):
             )
         var painter = Painter(rows_rect)
         var first = self.picker_list.scroll()
-        for r in range(rect.height()):
-            var index = first + r
+        for row in range(rect.height()):
+            var index = first + row
             if index >= len(self.picker_pushed):
                 break
             if self.picker_pushed[index]:
@@ -976,7 +976,7 @@ struct ReviewMode(Movable):
             var selection = self.picker_list.is_selected(index)
             var bg = list_row_attr(selection, True, body_attr).bg
             _ = painter.put_text(
-                canvas, Point(rect.a.x, rect.a.y + r),
+                canvas, Point(rect.a.x, rect.a.y + row),
                 String("↑") + self.picker_ref[index],
                 Attr(LIGHT_RED if selection else RED, bg),
             )

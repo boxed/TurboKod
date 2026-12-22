@@ -444,8 +444,8 @@ struct Vt(ImplicitlyCopyable, Movable):
         if n <= 0:
             return out^
         var g = self.grid(view=False)
-        for r in range(max(g.rows - n, 0), g.rows):
-            out.append(g.row_text(r))
+        for row in range(max(g.rows - n, 0), g.rows):
+            out.append(g.row_text(row))
         return out^
 
     # --- output to the child -------------------------------------------

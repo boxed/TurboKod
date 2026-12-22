@@ -693,8 +693,8 @@ def paint_match_row(
             # Attr-only, as the comment above always claimed: the glyph
             # pass already ran, and re-writing glyphs here is what made
             # every overlay a second place that had to get UTF-8 right.
-            for h in range(len(highlights)):
-                var hl = highlights[h]
+            for highlight_index in range(len(highlights)):
+                var hl = highlights[highlight_index]
                 if hl.row != 0:
                     continue
                 for c in range(

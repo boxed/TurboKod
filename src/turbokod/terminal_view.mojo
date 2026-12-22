@@ -533,11 +533,11 @@ def paint_grid_links(
     scanners are cell columns, matching the grid (a wide glyph takes two
     cells in both). Shared by the pty panes."""
     var cells = v.grid()
-    for r in range(cells.rows):
-        var line = cells.row_text(r)
+    for row in range(cells.rows):
+        var line = cells.row_text(row)
         if len(line.as_bytes()) == 0:
             continue
-        paint_row_links(grid, line, r, 0, grid.width, origin, links)
+        paint_row_links(grid, line, row, 0, grid.width, origin, links)
 
 
 

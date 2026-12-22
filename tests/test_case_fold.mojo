@@ -167,11 +167,11 @@ def test_find_ci_matches_the_reference_implementation() raises:
     needles.append(String("aab"))
     needles.append(String("zzz"))
     needles.append(String("änd"))
-    for h in range(len(haystacks)):
-        for n in range(len(needles)):
+    for haystack_index in range(len(haystacks)):
+        for needle_index in range(len(needles)):
             for start in range(0, 4):
-                var got = find_ci(haystacks[h], needles[n], start)
-                var want = _ref_find_ci(haystacks[h], needles[n], start)
+                var got = find_ci(haystacks[haystack_index], needles[needle_index], start)
+                var want = _ref_find_ci(haystacks[haystack_index], needles[needle_index], start)
                 assert_equal(got, want)
 
 
@@ -352,14 +352,14 @@ def test_line_searcher_matches_libonig_exactly() raises:
     needles.append(String("Selection"))
     needles.append(String("s"))
     needles.append(String("zzz"))
-    for n in range(len(needles)):
+    for needle_index in range(len(needles)):
         var searcher = LineSearcher(
-            needles[n], SearchOptions(False, False, False),
+            needles[needle_index], SearchOptions(False, False, False),
         )
         for ref line in lines:
             var got = _searcher_spans(searcher, line)
             var want = _libonig_spans(
-                String("(?i)") + needles[n], line,
+                String("(?i)") + needles[needle_index], line,
             )
             assert_equal(len(got), len(want))
             for got_item_index in range(len(got)):

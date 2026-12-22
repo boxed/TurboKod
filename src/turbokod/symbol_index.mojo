@@ -677,10 +677,10 @@ struct SymbolIndex(Movable):
         var new_col = List[Int32](capacity=live)
         var new_def = List[Bool](capacity=live)
         var new_segments = List[_Segment]()
-        for s in range(len(self.segments)):
-            if not self.segments[s].live:
+        for segment_index in range(len(self.segments)):
+            if not self.segments[segment_index].live:
                 continue
-            var seg = self.segments[s]
+            var seg = self.segments[segment_index]
             var new_sid = len(new_segments)
             var blob_start = len(new_blob)
             var entry_start = len(new_off)

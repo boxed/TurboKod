@@ -1369,12 +1369,12 @@ struct DebugPane(Copyable, Movable):
         var pop = painter.sub(rect)
         pop.fill(canvas, rect, String(" "), attr)
         var type_x = rect.b.x - type_w - 1
-        for r in range(rows):
-            var vi = self._completion_first_row + r
+        for row in range(rows):
+            var vi = self._completion_first_row + row
             if vi >= length:
                 break
             var item = self._completion_items[vis[vi]]
-            var y = rect.a.y + r
+            var y = rect.a.y + row
             var row_attr = selected_attr if vi == self._completion_selected else attr
             pop.fill(canvas, Rect(rect.a.x, y, rect.b.x, y + 1), String(" "), row_attr)
             _ = pop.put_text(canvas, Point(rect.a.x + 1, y), item.label, row_attr)

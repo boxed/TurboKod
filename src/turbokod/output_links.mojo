@@ -456,8 +456,8 @@ def paint_row_links(
     (``char_width`` per codepoint). Shared by every pane that shows output."""
     var link_attr = Attr(LIGHT_BLUE, PANE_BG, STYLE_UNDERLINE)
     var hits = extract_all_links(text)
-    for h in range(len(hits)):
-        ref hit = hits[h]
+    for hit_index in range(len(hits)):
+        ref hit = hits[hit_index]
         var lo = max(hit.cell_start, seg_lo)
         var hi = min(hit.cell_end, seg_hi)
         if hi <= lo:

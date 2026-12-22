@@ -2694,8 +2694,8 @@ def test_pasting_and_deleting_many_lines_in_the_middle() raises:
 def _spell_rows(editor: Editor) -> String:
     """``spell_lines`` plus every squiggle's span, as one comparable string."""
     var out = String("")
-    for r in range(len(editor.spell_lines)):
-        out += String("1") if editor.spell_lines[r] else String("0")
+    for spell_line_index in range(len(editor.spell_lines)):
+        out += String("1") if editor.spell_lines[spell_line_index] else String("0")
     for ref spell_highlight in editor.spell_highlights:
         out += String(" ") + String(spell_highlight.row) + String(":") + String(spell_highlight.col_start) \
             + String("-") + String(spell_highlight.col_end)

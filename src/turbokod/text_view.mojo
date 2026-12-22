@@ -793,9 +793,9 @@ def _smart_span(
     for s in g.items[pick]:
         if s > starts[len(starts) - 1] and s < end:
             starts.append(s)
-    for z in range(len(starts)):
-        var item_end = starts[z + 1] if z + 1 < len(starts) else end
-        off = _smart_span(out, line_index, line, g, shape, starts[z], item_end,
+    for start_index in range(len(starts)):
+        var item_end = starts[start_index + 1] if start_index + 1 < len(starts) else end
+        off = _smart_span(out, line_index, line, g, shape, starts[start_index], item_end,
                           pick, level + 1, off)
     if close >= 0:
         off = _smart_span(out, line_index, line, g, shape, close, hi, parent, level,

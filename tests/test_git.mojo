@@ -1114,9 +1114,9 @@ def test_git_head_lines_share_the_buffers_strings() raises:
     var like = _split_buffer_lines(
         String("inserted at the top\n") + long_a + String("\nedited\nshort\n") + long_c,
     )
-    for t in range(len(texts)):
-        var want = _split_buffer_lines(texts[t])
-        var got = _split_lines_sharing(texts[t], like)
+    for text_index in range(len(texts)):
+        var want = _split_buffer_lines(texts[text_index])
+        var got = _split_lines_sharing(texts[text_index], like)
         assert_equal(len(got), len(want))
         for expected_index in range(len(want)):
             assert_equal(got[expected_index], want[expected_index])
@@ -4231,9 +4231,9 @@ def test_local_changes_d_on_remote_main_needs_typed_prefix() raises:
 
 
 def _panel_row_with(panel: RightPanel, text: String, kind: Int) -> Int:
-    for r in range(len(panel.lines)):
-        if panel.lines[r] == text and panel.kind[r] == kind:
-            return r
+    for line_index in range(len(panel.lines)):
+        if panel.lines[line_index] == text and panel.kind[line_index] == kind:
+            return line_index
     return -1
 
 

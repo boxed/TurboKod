@@ -763,10 +763,10 @@ def _hl_buckets(highlights: List[Highlight], n: Int) -> List[List[Highlight]]:
     var buckets = List[List[Highlight]]()
     for _ in range(n):
         buckets.append(List[Highlight]())
-    for h in range(len(highlights)):
-        var r = highlights[h].row
+    for highlight_index in range(len(highlights)):
+        var r = highlights[highlight_index].row
         if 0 <= r and r < n:
-            buckets[r].append(highlights[h])
+            buckets[r].append(highlights[highlight_index])
     return buckets^
 
 
@@ -2124,8 +2124,8 @@ def _highlight_generic_line(
         # string. Backslash escapes consume the next byte. Unterminated
         # strings color to end-of-line.
         var is_quote = False
-        for q in range(len(quote_bytes)):
-            if c == quote_bytes[q]:
+        for quote_byte_index in range(len(quote_bytes)):
+            if c == quote_bytes[quote_byte_index]:
                 is_quote = True
                 break
         if is_quote:
@@ -2677,8 +2677,8 @@ def embedded_language_extensions(lines: List[String]) -> List[String]:
     ``_maybe_prompt_grammar_install`` accepts.
     """
     var out = List[String]()
-    for r in range(len(lines)):
-        var marker_opt = _find_language_marker(lines[r])
+    for line_index in range(len(lines)):
+        var marker_opt = _find_language_marker(lines[line_index])
         if not marker_opt:
             continue
         var ext = _ext_for_language(marker_opt.value().language)
@@ -2770,8 +2770,8 @@ def _slice_body_lines(
     if first_start > len(first_bytes):
         first_start = len(first_bytes)
     out.append(String(StringSpan(unsafe_from_utf8=first_bytes[first_start:len(first_bytes)])))
-    for r in range(body.start_row + 1, body.end_row):
-        out.append(lines[r])
+    for row in range(body.start_row + 1, body.end_row):
+        out.append(lines[row])
     var last_bytes = lines[body.end_row].as_bytes()
     var last_end = body.end_col
     if last_end < 0:

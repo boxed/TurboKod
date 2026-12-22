@@ -205,9 +205,9 @@ struct SpellingDialog(Movable, UIDialog):
                 except:
                     pass
                 flat.append(LibraryCheckJob(w.key, w.word, at))
-        for p in range(len(paths)):
+        for path_index in range(len(paths)):
             try:
-                ref ids = by_path[paths[p]]
+                ref ids = by_path[paths[path_index]]
                 for ref job_index in ids:
                     self._lib_jobs.append(flat[job_index])
             except:

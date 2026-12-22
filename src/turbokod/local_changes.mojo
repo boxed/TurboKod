@@ -535,8 +535,8 @@ struct RightPanel(Movable):
                 and len(self.hl_row_start) == length + 1:
             return
         var starts = List[Int](length=length + 1, fill=0)
-        for h in range(len(self.highlights)):
-            var r = self.highlights[h].row
+        for highlight_index in range(len(self.highlights)):
+            var r = self.highlights[highlight_index].row
             if 0 <= r and r < length:
                 starts[r + 1] += 1
         for r in range(length):
@@ -546,10 +546,10 @@ struct RightPanel(Movable):
             length=kept, fill=Highlight(0, 0, 0, Attr(SYN_IDENT, EDITOR_BG)),
         )
         var next = starts.copy()
-        for h in range(len(self.highlights)):
-            var r = self.highlights[h].row
+        for highlight_index in range(len(self.highlights)):
+            var r = self.highlights[highlight_index].row
             if 0 <= r and r < length:
-                ordered[next[r]] = self.highlights[h]
+                ordered[next[r]] = self.highlights[highlight_index]
                 next[r] += 1
         self.highlights = ordered^
         self.hl_row_start = starts^
@@ -1318,8 +1318,8 @@ def _emit_window_highlights(
             lines.append(side_lines[side_line_index])
     var cache = HighlightCache()
     var highlights = highlight_for_extension_cached(ext, lines, registry, cache)
-    for h in range(len(highlights)):
-        var hl = highlights[h]
+    for highlight_index in range(len(highlights)):
+        var hl = highlights[highlight_index]
         var row = begin + hl.row
         if hl.row < 0 or row < first or row >= end \
                 or len(side_lines[row].as_bytes()) > _HL_LONG_LINE:
@@ -2083,9 +2083,9 @@ struct LocalChanges(Movable):
     def _file_row_of(self, file_index: Int) -> Int:
         """Display-row index of the file row carrying ``file_index``, or
         ``-1`` when it isn't in ``file_rows`` (stale index)."""
-        for r in range(len(self.file_rows)):
-            if self.file_rows[r].file_index == file_index:
-                return r
+        for file_row_index in range(len(self.file_rows)):
+            if self.file_rows[file_row_index].file_index == file_index:
+                return file_row_index
         return -1
 
     def _nudge_files_scroll_up(mut self):
@@ -2495,8 +2495,8 @@ struct LocalChanges(Movable):
             if summary_rows[file_index] >= 0:
                 self.info.file_line[summary_rows[file_index]] = len(self.info.lines)
             var expanded = False
-            for e in range(len(self._expanded_paths)):
-                if self._expanded_paths[e] == changed[file_index].path:
+            for expanded_path_index in range(len(self._expanded_paths)):
+                if self._expanded_paths[expanded_path_index] == changed[file_index].path:
                     expanded = True
                     break
             if not expanded:
@@ -3353,9 +3353,9 @@ struct LocalChanges(Movable):
             var y = rect.a.y + 1 + visible_row
             _ = painter.put_text(canvas, Point(body_x, y), lines[index], text_attr)
             var hits = extract_url_links(lines[index])
-            for h in range(len(hits)):
-                var x0 = body_x + hits[h].cell_start
-                var x1 = body_x + hits[h].cell_end
+            for hit_index in range(len(hits)):
+                var x0 = body_x + hits[hit_index].cell_start
+                var x1 = body_x + hits[hit_index].cell_end
                 if x0 >= x_max:
                     continue
                 if x1 > x_max:
@@ -3363,7 +3363,7 @@ struct LocalChanges(Movable):
                 for x in range(x0, x1):
                     painter.set_attr(canvas, x, y, link_attr)
                 self._output_links.append(
-                    OutputLink(y, x0, x1, hits[h].path, -1, True)
+                    OutputLink(y, x0, x1, hits[hit_index].path, -1, True)
                 )
         var hint = String(" Up/Down/PgUp/PgDn: scroll   ESC / Enter: close ")
         if self.op_tests.report.reporting():

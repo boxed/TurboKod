@@ -253,8 +253,8 @@ def test_a_window_far_down_a_big_file_is_colored_before_the_rows_above() raises:
     sync_highlights(String("py"), editor.buffer.lines, 0, registry, cache, full, -1)
     var shown = 0
     var b = 0
-    for a in range(len(editor.highlights)):
-        var h = editor.highlights[a]
+    for highlight_index in range(len(editor.highlights)):
+        var h = editor.highlights[highlight_index]
         if h.row < 600 or h.row > 660:
             continue
         while full.row(b) < 600:

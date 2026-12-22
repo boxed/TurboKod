@@ -11,12 +11,12 @@ def _sections(text: String) -> String:
     """``pattern: key=value, ...`` per section, ``|``-joined."""
     var f = parse_editorconfig(String("/x"), text)
     var out = String("")
-    for s in range(len(f.sections)):
-        if s > 0:
+    for section_index in range(len(f.sections)):
+        if section_index > 0:
             out += "|"
-        out += f.sections[s].pattern + ":"
-        for key_index in range(len(f.sections[s].keys)):
-            out += " " + f.sections[s].keys[key_index] + "=" + f.sections[s].values[key_index]
+        out += f.sections[section_index].pattern + ":"
+        for key_index in range(len(f.sections[section_index].keys)):
+            out += " " + f.sections[section_index].keys[key_index] + "=" + f.sections[section_index].values[key_index]
     return out^
 
 

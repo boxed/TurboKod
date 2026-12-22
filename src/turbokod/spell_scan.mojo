@@ -70,8 +70,8 @@ def misspelled_spans(
         if suppressed:
             continue
         var runs = find_misspelled_runs(speller, lines[row])
-        for r in range(len(runs)):
-            out.append((row, runs[r][0], runs[r][1]))
+        for run_index in range(len(runs)):
+            out.append((row, runs[run_index][0], runs[run_index][1]))
     return out^
 
 

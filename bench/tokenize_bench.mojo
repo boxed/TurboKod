@@ -56,8 +56,8 @@ def main() raises:
         reps = parse_int_all(reps_env)
     var dump = len(getenv_value(String("TK_BENCH_DUMP")).as_bytes()) > 0
     var registry = GrammarRegistry()
-    for a in range(1, len(args)):
-        var path = String(args[a])
+    for arg_index in range(1, len(args)):
+        var path = String(args[arg_index])
         var lines = split_lines(read_file(path))
         var ext = extension_of(path)
         var best_ns = 0

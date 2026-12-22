@@ -387,20 +387,20 @@ struct FileTree(Movable):
         # at depth ``d`` lives somewhere after its parent and before the
         # first entry shallower than ``d`` (end of the parent's subtree).
         var search_from = 0
-        for d in range(len(parts)):
+        for part_index in range(len(parts)):
             var index = -1
             var entry_index = search_from
             while entry_index < len(self.entries):
-                if self.entries[entry_index].depth < d:
+                if self.entries[entry_index].depth < part_index:
                     break
-                if self.entries[entry_index].depth == d \
-                        and self.entries[entry_index].name == parts[d]:
+                if self.entries[entry_index].depth == part_index \
+                        and self.entries[entry_index].name == parts[part_index]:
                     index = entry_index
                     break
                 entry_index += 1
             if index < 0:
                 return
-            if d + 1 < len(parts):
+            if part_index + 1 < len(parts):
                 if not self.entries[index].is_expanded:
                     self._toggle_expand(index)
                 search_from = index + 1

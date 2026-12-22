@@ -597,8 +597,8 @@ def load_editorconfig_for_path(file_path: String) -> EditorConfig:
     while file_index >= 0:
         var f = collected[file_index].copy()
         var rel = _relative_path(abs_file, f.dir)
-        for s in range(len(f.sections)):
-            var sec = f.sections[s].copy()
+        for section_index in range(len(f.sections)):
+            var sec = f.sections[section_index].copy()
             if not match_section(sec.pattern, rel):
                 continue
             for kv in range(len(sec.keys)):

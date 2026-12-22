@@ -816,9 +816,9 @@ struct RunCells(Copyable, Movable):
         glyph."""
         if cell <= 0:
             return self.byte_start
-        for r in range(len(self.cells)):
-            if self.cells[r] >= cell:
-                return self.byte_start + r
+        for cell_index in range(len(self.cells)):
+            if self.cells[cell_index] >= cell:
+                return self.byte_start + cell_index
         return self.byte_start + len(self.cells)
 
 
