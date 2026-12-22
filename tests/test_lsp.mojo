@@ -1813,29 +1813,29 @@ def test_lsp_diagnostics_inflight_tracking() raises:
     didChange in flight, ``-1`` once a matching ``publishDiagnostics``
     arrives. Drives the status-bar spinner so the user can see when
     squiggles are stale because the server hasn't caught up yet."""
-    var m = LspManager()
+    var manager = LspManager()
     var path = String("/tmp/example.py")
     # No prior didOpen / didChange: nothing in flight.
-    assert_equal(m.diagnostics_inflight_ms_for(path), -1)
+    assert_equal(manager.diagnostics_inflight_ms_for(path), -1)
     # Simulate sending a didChange at version 3 — the
     # ``_send_did_change`` wrapper is the in-flight gate but it also
     # touches the network; ``_mark_diag_inflight`` is the inner step
     # we actually want to assert on.
-    m._mark_diag_inflight(path, 3)
-    assert_true(m.diagnostics_inflight_ms_for(path) >= 0)
+    manager._mark_diag_inflight(path, 3)
+    assert_true(manager.diagnostics_inflight_ms_for(path) >= 0)
     # Stale publishDiagnostics (older version) must NOT clear the
     # spinner — we're still waiting on a fresh response for v3.
-    m._clear_diag_inflight(path, 2)
-    assert_true(m.diagnostics_inflight_ms_for(path) >= 0)
+    manager._clear_diag_inflight(path, 2)
+    assert_true(manager.diagnostics_inflight_ms_for(path) >= 0)
     # Matching version clears.
-    m._clear_diag_inflight(path, 3)
-    assert_equal(m.diagnostics_inflight_ms_for(path), -1)
+    manager._clear_diag_inflight(path, 3)
+    assert_equal(manager.diagnostics_inflight_ms_for(path), -1)
     # Servers that don't echo a version (``pub_version <= 0``) clear
     # unconditionally — better to occasionally hide the spinner
     # early than leave it stuck on those servers.
-    m._mark_diag_inflight(path, 7)
-    m._clear_diag_inflight(path, 0)
-    assert_equal(m.diagnostics_inflight_ms_for(path), -1)
+    manager._mark_diag_inflight(path, 7)
+    manager._clear_diag_inflight(path, 0)
+    assert_equal(manager.diagnostics_inflight_ms_for(path), -1)
 
 
 def test_lsp_subprocess_round_trip_via_cat() raises:
@@ -2321,35 +2321,35 @@ def test_taplo_publishes_diagnostics_after_workspace_configuration_probe() raise
         String("[tool.black]\nline-length = 100\n"),
     ))
 
-    var m = LspManager()
+    var manager = LspManager()
     var argv = List[String]()
     argv.append(String("taplo"))
     argv.append(String("lsp"))
     argv.append(String("stdio"))
-    m.start_with(String("toml"), argv, dir)
-    if m.is_failed():
+    manager.start_with(String("toml"), argv, dir)
+    if manager.is_failed():
         _ = external_call["unlink", Int32](
             (toml_path + String("\0")).unsafe_ptr(),
         )
         _ = external_call["rmdir", Int32]((dir + String("\0")).unsafe_ptr())
-        raise Error(String("taplo: spawn failed: ") + m.failure_reason)
+        raise Error(String("taplo: spawn failed: ") + manager.failure_reason)
 
     # Drive tick() until the handshake completes and the configuration
     # probe arrives + is answered. 200 × 25 ms = 5 s should be plenty.
     for _ in range(200):
-        _ = m.tick()
-        if m.is_ready():
+        _ = manager.tick()
+        if manager.is_ready():
             break
         _ = external_call["usleep", Int32](UInt32(25_000))
-    if not m.is_ready():
-        m.shutdown()
+    if not manager.is_ready():
+        manager.shutdown()
         _ = external_call["unlink", Int32](
             (toml_path + String("\0")).unsafe_ptr(),
         )
         _ = external_call["rmdir", Int32]((dir + String("\0")).unsafe_ptr())
         raise Error(String("taplo: never reached READY state"))
 
-    m.notify_opened(toml_path, String("[tool.black]\nline-length = 100\n"))
+    manager.notify_opened(toml_path, String("[tool.black]\nline-length = 100\n"))
     # Now pump until the spinner clears. If we drop server-to-client
     # requests, taplo never publishes — so the loop times out and the
     # final assertion fails. With the handler wired, the configuration
@@ -2357,14 +2357,14 @@ def test_taplo_publishes_diagnostics_after_workspace_configuration_probe() raise
     # 5 s of polling is the generous belt-and-braces budget.
     var cleared = False
     for _ in range(200):
-        _ = m.tick()
-        if m.diagnostics_inflight_ms_for(toml_path) < 0:
+        _ = manager.tick()
+        if manager.diagnostics_inflight_ms_for(toml_path) < 0:
             cleared = True
             break
         _ = external_call["usleep", Int32](UInt32(25_000))
 
-    var stderr_tail = m.captured_stderr()
-    m.shutdown()
+    var stderr_tail = manager.captured_stderr()
+    manager.shutdown()
     _ = external_call["unlink", Int32](
         (toml_path + String("\0")).unsafe_ptr(),
     )

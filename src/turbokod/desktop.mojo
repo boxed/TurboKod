@@ -21301,31 +21301,31 @@ def _feed_popup(mut m: BlamePopup, event: Event, screen: Rect) -> Bool:
     return False
 
 
-def _lsp_status_key(m: LspManager, inflight_ms: Int) -> UInt64:
+def _lsp_status_key(manager: LspManager, inflight_ms: Int) -> UInt64:
     """Fingerprint of everything ``_refresh_status_for`` reads, so the
     per-tick refresh can tell the message wouldn't change. The in-flight
     wait is bucketed the way it's displayed (tenths, nothing under
     200 ms)."""
-    var h = fnv_str(fnv_start(), m.language_id())
+    var h = fnv_str(fnv_start(), manager.language_id())
     var state = 0
-    if m.is_failed():
+    if manager.is_failed():
         state = 1
-    elif m.is_initializing():
+    elif manager.is_initializing():
         state = 2
-    elif m.is_ready():
+    elif manager.is_ready():
         state = 3
     h = fnv_int(h, state)
     if state == 1:
-        h = fnv_str(h, m.failure_reason)
-    h = fnv_str(h, m.inflight_word())
+        h = fnv_str(h, manager.failure_reason)
+    h = fnv_str(h, manager.inflight_word())
     h = fnv_int(h, inflight_ms // 100 if inflight_ms >= 200 else -1)
-    h = fnv_int(h, 1 if m.definition_not_found() else 0)
-    h = fnv_int(h, m.unresponsive_secs())
+    h = fnv_int(h, 1 if manager.definition_not_found() else 0)
+    h = fnv_int(h, manager.unresponsive_secs())
     return h
 
 
 def _refresh_status_for(
-    mut sb: StatusBar, prefix: String, m: LspManager, inflight_ms: Int,
+    mut sb: StatusBar, prefix: String, manager: LspManager, inflight_ms: Int,
 ):
     """Free function so the caller can pass ``self.status_bar`` and one
     of ``self.lsp_managers`` without tripping Mojo's exclusivity check (a
@@ -21344,15 +21344,15 @@ def _refresh_status_for(
     type-checker (pyright on a Django settings module, mojo-lsp-server
     on a large Mojo file) just feels broken — the user types, nothing visibly
     updates, and there's no indication anything is happening."""
-    if m.is_failed():
+    if manager.is_failed():
         sb.set_message(
-            prefix + m.failure_reason,
+            prefix + manager.failure_reason,
             status_error_attr(),
             clickable=True,
             owner=String("lsp"),
         )
         return
-    if m.is_initializing():
+    if manager.is_initializing():
         sb.set_message(
             prefix + String("starting..."),
             Attr(BLACK, LIGHT_GRAY),
@@ -21366,10 +21366,10 @@ def _refresh_status_for(
             owner=String("lsp"),
         )
         return
-    if m.is_ready():
+    if manager.is_ready():
         # Before the waiting states below: each of them is this, seen
         # from one request.
-        var silent_secs = m.unresponsive_secs()
+        var silent_secs = manager.unresponsive_secs()
         if silent_secs >= 0:
             sb.set_message(
                 prefix + String("not responding (") + String(silent_secs)
@@ -21384,7 +21384,7 @@ def _refresh_status_for(
                 owner=String("lsp"),
             )
             return
-        var word = m.inflight_word()
+        var word = manager.inflight_word()
         if len(word.as_bytes()) > 0:
             sb.set_message(
                 prefix + String("looking up ") + word + String("..."),
@@ -21427,7 +21427,7 @@ def _refresh_status_for(
                 owner=String("lsp"),
             )
             return
-        if m.definition_not_found():
+        if manager.definition_not_found():
             sb.set_message(
                 prefix + String("no definition found"),
                 status_error_attr(),
