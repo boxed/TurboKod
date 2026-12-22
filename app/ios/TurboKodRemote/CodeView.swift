@@ -338,34 +338,34 @@ final class CodeGridView: UIScrollView {
     private lazy var editMenu = UIEditMenuInteraction(delegate: nil)
 
     /// The cell under `p` (content coordinates): visual row, column.
-    private func cellAt(_ p: CGPoint) -> (row: Int, x: Int) {
-        (Int(floor(p.y / canvas.cell.height)), Int(floor(max(p.x, 0) / canvas.cell.width)))
+    private func cellAt(_ point: CGPoint) -> (row: Int, x: Int) {
+        (Int(floor(point.y / canvas.cell.height)), Int(floor(max(point.x, 0) / canvas.cell.width)))
     }
 
     @objc private func pressed(_ g: UILongPressGestureRecognizer) {
         guard let doc else { return }
-        var p = g.location(in: self)
+        var point = g.location(in: self)
         switch g.state {
         case .began:
             editMenu.dismissMenu()
-            let c = cellAt(p)
+            let c = cellAt(point)
             doc.touch(row: c.row, x: c.x, phase: .press)
         case .changed:
             // Near the top or bottom edge, scroll on as the finger moves.
-            let y = p.y - contentOffset.y
+            let y = point.y - contentOffset.y
             let edge: CGFloat = 40
             if y > bounds.height - adjustedContentInset.bottom - edge {
                 contentOffset.y = clampY(contentOffset.y + canvas.cell.height)
             } else if y < adjustedContentInset.top + edge {
                 contentOffset.y = clampY(contentOffset.y - canvas.cell.height)
             }
-            p = g.location(in: self)
-            let c = cellAt(p)
+            point = g.location(in: self)
+            let c = cellAt(point)
             doc.touch(row: c.row, x: c.x, phase: .drag)
         case .ended, .cancelled:
-            let c = cellAt(p)
+            let c = cellAt(point)
             doc.touch(row: c.row, x: c.x, phase: .release)
-            showMenu(at: p)
+            showMenu(at: point)
         default:
             break
         }
@@ -374,13 +374,13 @@ final class CodeGridView: UIScrollView {
 
     @objc private func tapped(_ g: UITapGestureRecognizer) {
         guard let doc else { return }
-        let p = g.location(in: self)
-        let c = cellAt(p)
+        let point = g.location(in: self)
+        let c = cellAt(point)
         doc.touch(row: c.row, x: c.x, phase: .press, clicks: g.numberOfTapsRequired)
         doc.touch(row: c.row, x: c.x, phase: .release, clicks: g.numberOfTapsRequired)
         canvas.setNeedsDisplay()
         if g.numberOfTapsRequired > 1 {
-            showMenu(at: p)
+            showMenu(at: point)
         } else {
             editMenu.dismissMenu()
         }

@@ -503,9 +503,9 @@ final class TerminalCanvas: UIView, UIKeyInput, UIEditMenuInteractionDelegate {
         if g.state == .began { scrollCarry = 0 }
         scrollCarry += g.translation(in: self).y
         g.setTranslation(.zero, in: self)
-        let p = g.location(in: self)
-        let col = min(max(Int(p.x / cell.width), 0), vt.cols - 1)
-        let row = min(max(Int(p.y / cell.height), 0), vt.rows - 1)
+        let point = g.location(in: self)
+        let col = min(max(Int(point.x / cell.width), 0), vt.cols - 1)
+        let row = min(max(Int(point.y / cell.height), 0), vt.rows - 1)
         while abs(scrollCarry) >= cell.height {
             let up = scrollCarry > 0
             scrollCarry += up ? -cell.height : cell.height

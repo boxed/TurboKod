@@ -2045,13 +2045,13 @@ final class CellView: NSView {
                            passive: Bool = false, quiet: Bool = false) {
         // See keyDown — scripted capture runs ignore live input.
         if isCapturing || surface == .frame { return }
-        let p = convert(event.locationInWindow, from: nil)
+        let point = convert(event.locationInWindow, from: nil)
         // Window-border vertical scrollbar thumb drag: while one is in flight
         // (started by the press hit-test in the core), route motion through
         // the sub-cell path with the raw pointer Y so a long file scrolls
         // line-by-line instead of ~150 lines per (cell-quantized) thumb cell.
         if surface == .main && button == 1 && motion == 1 && sbDragging {
-            _ = tk_desktop_vscroll_drag(handle, Int64((p.y / CELL_H) * 1000))
+            _ = tk_desktop_vscroll_drag(handle, Int64((point.y / CELL_H) * 1000))
             needsDisplay = true
             return
         }
@@ -2070,7 +2070,7 @@ final class CellView: NSView {
                 // handles the click as a jump. Only later motion scrubs.
                 minimapDragging = false
                 if let sr = focusedSmoothRegion(), sr.rightGutter > 0 {
-                    let c = Int(max(0, p.x) / CELL_W), r = Int(max(0, p.y) / CELL_H)
+                    let c = Int(max(0, point.x) / CELL_W), r = Int(max(0, point.y) / CELL_H)
                     if c >= sr.x + sr.w - sr.rightGutter && c < sr.x + sr.w
                         && r >= sr.y && r < sr.y + sr.h {
                         minimapDragging = true
@@ -2085,7 +2085,7 @@ final class CellView: NSView {
                 } else if let sr = focusedSmoothRegion() {
                     let top = CGFloat(sr.y) * CELL_H
                     let hgt = max(1, CGFloat(sr.h) * CELL_H)
-                    var f = (p.y - top) / hgt
+                    var f = (point.y - top) / hgt
                     if f < 0 { f = 0 }; if f > 1 { f = 1 }
                     // Micro precision: a 1000-step (milli) fraction quantizes
                     // a 10k-row file to ~10-row stops; micro maps at pointer
@@ -2099,15 +2099,15 @@ final class CellView: NSView {
                 }
             }
         }
-        let col = Int64(max(0, p.x) / CELL_W)
-        var py = max(0, p.y)
+        let col = Int64(max(0, point.x) / CELL_W)
+        var py = max(0, point.y)
         // When the focused editor rests at a smooth-scroll offset its body is
         // drawn shifted up by (sub + frac)*CELL_H; nudge a click/drag's
         // pixel-Y by the same amount so the cell row maps to the line that's
         // visually under the pointer (passive hover doesn't need precision).
         if !passive && surface == .main, let sr = focusedSmoothRegion(),
            sr.sub != 0 || sr.frac != 0 {
-            let cc0 = Int(max(0, p.x) / CELL_W), rr0 = Int(py / CELL_H)
+            let cc0 = Int(max(0, point.x) / CELL_W), rr0 = Int(py / CELL_H)
             // Only within the scrolling body — not the fixed sticky band
             // (top) or minimap gutter (right), where a click maps straight
             // through (jump to header / scroll-to-here).
@@ -2138,7 +2138,7 @@ final class CellView: NSView {
         // Where in its cell the pointer is, for a pane on a grid of another
         // cell size (an area font with a size of its own).
         if surface == .main || surface == .panels {
-            tk_desktop_set_mouse_fine(handle, Int64(max(0, p.x) / CELL_W * 1000),
+            tk_desktop_set_mouse_fine(handle, Int64(max(0, point.x) / CELL_W * 1000),
                                       Int64(py / CELL_H * 1000))
         }
         let action = mouseSurface(col, row, button, pressed, motion,
@@ -2223,8 +2223,8 @@ final class CellView: NSView {
         // falls back to discrete notch scrolling, which the core routes by
         // pointer position.
         if surface == .main, let r = focusedSmoothRegion() {
-            let p = convert(e.locationInWindow, from: nil)
-            let col = Int(max(0, p.x) / CELL_W), row = Int(max(0, p.y) / CELL_H)
+            let point = convert(e.locationInWindow, from: nil)
+            let col = Int(max(0, point.x) / CELL_W), row = Int(max(0, point.y) / CELL_H)
             if col >= r.x && col < r.x + r.w && row >= r.y && row < r.y + r.h {
                 if e.hasPreciseScrollingDeltas {
                     smoothScroll(e, region: r)      // trackpad: continuous 1:1
@@ -2370,9 +2370,9 @@ final class CellView: NSView {
         if sent == 0 { return }
         // Content moved under a stationary pointer, so the hover shape can
         // have changed even though the position didn't.
-        let p = convert(event.locationInWindow, from: nil)
-        applyCursorShape(pointerShapeSurface(Int64(max(0, p.x) / CELL_W),
-                                             Int64(max(0, p.y) / CELL_H),
+        let point = convert(event.locationInWindow, from: nil)
+        applyCursorShape(pointerShapeSurface(Int64(max(0, point.x) / CELL_W),
+                                             Int64(max(0, point.y) / CELL_H),
                                              cols(), rows()))
         if detectChange() { needsDisplay = true }
     }
@@ -2400,9 +2400,9 @@ final class CellView: NSView {
         }
         if cols == 0 { return }
         // Over the in-grid tab bar the swipe scrolls the tabs, not the editor.
-        let p = convert(event.locationInWindow, from: nil)
+        let point = convert(event.locationInWindow, from: nil)
         if surface == .main, tk_desktop_tab_bar_hscroll(handle, Int64(cols),
-                                      Int64(max(0, p.x) / CELL_W), Int64(max(0, p.y) / CELL_H),
+                                      Int64(max(0, point.x) / CELL_W), Int64(max(0, point.y) / CELL_H),
                                       Int64(self.cols()), Int64(rows())) != 0 {
             needsDisplay = true
             return
@@ -2438,8 +2438,8 @@ final class CellView: NSView {
 
     /// Drop cell under the drag/drop location, mapped the same way as sendMouse.
     private func dropCell(_ sender: NSDraggingInfo) -> (Int64, Int64) {
-        let p = convert(sender.draggingLocation, from: nil)
-        return (Int64(max(0, p.x) / CELL_W), Int64(max(0, p.y) / CELL_H))
+        let point = convert(sender.draggingLocation, from: nil)
+        return (Int64(max(0, point.x) / CELL_W), Int64(max(0, point.y) / CELL_H))
     }
 
     private func droppedURLs(_ sender: NSDraggingInfo) -> [URL] {
@@ -7124,9 +7124,9 @@ final class TabStripView: NSView {
     /// An event's location in the (scrolled) tab layout.
     private func local(_ event: NSEvent) -> NSPoint {
         layoutTabs()
-        var p = convert(event.locationInWindow, from: nil)
-        p.x += scroll.x
-        return p
+        var point = convert(event.locationInWindow, from: nil)
+        point.x += scroll.x
+        return point
     }
 
     override func scrollWheel(with e: NSEvent) {
@@ -7246,9 +7246,9 @@ final class TabStripView: NSView {
             owner: self, userInfo: nil))
     }
 
-    private func setHover(_ p: NSPoint?) {
-        let i = p.map { index(at: $0) } ?? -1
-        let onClose = i >= 0 && p.map { closeRect(i).contains($0) } == true
+    private func setHover(_ point: NSPoint?) {
+        let i = point.map { index(at: $0) } ?? -1
+        let onClose = i >= 0 && point.map { closeRect(i).contains($0) } == true
         if i != hover || onClose != hoverClose {
             hover = i
             hoverClose = onClose
@@ -12170,14 +12170,14 @@ final class EditorScroller: NSView {
     }
 
     override func mouseDown(with e: NSEvent) {
-        let p = convert(e.locationInWindow, from: nil)
+        let point = convert(e.locationInWindow, from: nil)
         let k = knob
-        if k.insetBy(dx: -4, dy: 0).contains(p) {
-            dragOffset = p.y - k.minY
+        if k.insetBy(dx: -4, dy: 0).contains(point) {
+            dragOffset = point.y - k.minY
         } else {
             // Track click: center the knob there, then keep dragging.
             dragOffset = k.height / 2
-            scroll(toKnobTop: p.y - k.height / 2)
+            scroll(toKnobTop: point.y - k.height / 2)
         }
     }
 
@@ -14436,8 +14436,8 @@ final class PTabs: PNode {
     }
 
     override func mouseDown(with event: NSEvent) {
-        let p = convert(event.locationInWindow, from: nil)
-        guard let index = tabRects.firstIndex(where: { $0.contains(p) }), index != selected else { return }
+        let point = convert(event.locationInWindow, from: nil)
+        guard let index = tabRects.firstIndex(where: { $0.contains(point) }), index != selected else { return }
         var n = node
         n["n"] = index
         apply(n)
@@ -14590,12 +14590,12 @@ final class PList: PNode {
 
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
-        let p = convert(event.locationInWindow, from: nil)
-        if sbRect.contains(p) { trackScrollBar(p); return }
-        guard enabled, p.y >= rowsTop else { return }
-        let r = top + Int((p.y - rowsTop) / Self.rowH)
+        let point = convert(event.locationInWindow, from: nil)
+        if sbRect.contains(point) { trackScrollBar(point); return }
+        guard enabled, point.y >= rowsTop else { return }
+        let r = top + Int((point.y - rowsTop) / Self.rowH)
         guard r < rows.count else { return }
-        if checkable && p.x < inner.minX + 22 { dialog?.act("toggle:\(r)"); return }
+        if checkable && point.x < inner.minX + 22 { dialog?.act("toggle:\(r)"); return }
         choose(r)
         if event.clickCount == 2 && !activate.isEmpty { dialog?.act(activate) }
     }
@@ -14926,9 +14926,9 @@ class PlatinumFrameView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        let p = convert(event.locationInWindow, from: nil)
-        guard titled, p.y < Self.titleH else { return }
-        if let (i, box) = boxes.first(where: { $0.1.insetBy(dx: -2, dy: -2).contains(p) }) {
+        let point = convert(event.locationInWindow, from: nil)
+        guard titled, point.y < Self.titleH else { return }
+        if let (i, box) = boxes.first(where: { $0.1.insetBy(dx: -2, dy: -2).contains(point) }) {
             guard let win = window else { return }
             pressedBox = i
             var inside = true
@@ -16090,9 +16090,9 @@ final class PlatinumTabStrip: NSView {
     /// An event's location in the (scrolled) tab layout.
     private func local(_ event: NSEvent) -> NSPoint {
         layoutTabs()
-        var p = convert(event.locationInWindow, from: nil)
-        p.x += scroll.x
-        return p
+        var point = convert(event.locationInWindow, from: nil)
+        point.x += scroll.x
+        return point
     }
 
     override func scrollWheel(with e: NSEvent) {
@@ -16857,9 +16857,9 @@ final class PlatinumRows: NSView {
 
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
-        let p = convert(event.locationInWindow, from: nil)
-        if sbRect.contains(p) { trackScrollBar(p); return }
-        guard let r = row(at: p) else { return }
+        let point = convert(event.locationInWindow, from: nil)
+        if sbRect.contains(point) { trackScrollBar(point); return }
+        guard let r = row(at: point) else { return }
         if multi && !event.modifierFlags.contains(.control) {
             select(r, extend: event.modifierFlags.contains(.shift),
                    toggle: event.modifierFlags.contains(.command))
