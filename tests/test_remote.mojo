@@ -522,6 +522,10 @@ def test_keychain_says_whether_it_is_locked_and_wants_a_password() raises:
     var desks = List[Int]()
     var k = _result(desks, String("{\"id\": 1, \"op\": \"keychain\"}"))
     assert_true(json_get_bool(k, String("known"), False))
+    # Locked is either lock; the push goes by the login keychain's alone.
+    if json_get_bool(k, String("login_locked"), True):
+        assert_true(json_get_bool(k, String("locked"), False))
+    assert_true(Bool(k.object_get(String("locked"))))
     var no = _ask(desks, String("{\"id\": 2, \"op\": \"unlock_keychain\", \"password\": \"\"}"))
     assert_false(json_get_bool(no, String("ok"), True))
     assert_true("no password" in json_get_string(no, String("error")))

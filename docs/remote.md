@@ -86,8 +86,8 @@ they don't know.
 | `recent_projects` | | `[{root, name, open}]`: what the Project menu lists (`Desktop._project_menu_paths`) |
 | `browse` | `dir` (optional: `$HOME`) | `{dir, parent, entries: [{name, git}]}`: the folders anywhere on the Mac, dotfolders left out, `git` for a checkout |
 | `open_project` | `path` | `{root}`: asks the app to open it, as `tk <path>` does |
-| `keychain` | | `{locked, known}`: whether the login keychain is locked, as the app sees it (`known` false when macOS wouldn't say) |
-| `unlock_keychain` | `password` | `{locked, known}`: unlocks the login keychain with the Mac password; `wrong password` when it isn't |
+| `keychain` | | `{locked, known, login_locked}`: whether the Mac's keys are locked away, as the app sees it: the login keychain (`login_locked`) or the keybag that locks with the screen (`known` false when macOS wouldn't say) |
+| `unlock_keychain` | `password` | the same: unlocks both with the Mac password; `wrong password` when it isn't, another error if the keybag stays locked |
 | `new_project` | `dir` (optional: `$HOME`), `name`, `git` (default true) | `{root}`: makes the folder `name` in `dir`, runs `git init` in it unless `git` is false, and opens it as `open_project` does; an existing `name` is refused. The repository is what makes it a project of its own: opening a folder walks up to the nearest `.git` |
 | `new_terminal` | `project`, `claude`, `prompt` | `{session, kind}`: opens a terminal pane in the project, or with `claude` a Claude pane started on `prompt`, as the Terminal menu does (`Desktop._open_terminal_pane`); refused unless the Mac's terminals are in tmux, since that's how the phone reaches a pane. `terminals` lists the session once the pane has started it |
 | `new_task` | `group`, `name`, `prompt` | `{path, name}`: makes a task of the repository whose main checkout is `group`, as File ▸ New task… does (`Desktop.start_task`); its window opens once the worktree is made, Claude started on `prompt` |
@@ -127,6 +127,15 @@ keys. While it's locked, the phone's project screens show it with an
 Unlock Keychain… button (`KeychainView.swift`), which asks for the Mac
 password and sends `unlock_keychain`.
 
+There are two locks, and `locked` is either. The login keychain's is a file's
+and usually stays open. The other is the user's keybag, which encrypts the
+data protection keychain, where Apple's ssh keeps key passphrases
+(`UseKeychain yes`): it locks with the screen, every time, and then `git
+push` fails with "Permission denied (publickey)" while
+`SecKeychainGetStatus` says unlocked. The shim asks MobileKeyBag, a private
+framework, about it (`tk_keybag_locked`, `dlopen`ed). Unlocking the login
+keychain with the password opens both.
+
 The phone can keep that password (Remember with Face ID, on by default
 where there's Face ID or Touch ID): `MacPasswords` stores it in the iOS
 keychain, one item per Mac (by host id), only once the Mac has taken it.
@@ -140,7 +149,8 @@ since the simulator has no passcode.
 
 The phone doesn't have to be looking: the Mac app's push loop
 (`ClaudePush`, below) asks `keychain` every second too, and when the
-keychain locks (or is locked when the app starts) it pushes an alert
+login keychain locks (`login_locked`: the keybag alone would mean an alert
+at every screen lock; or is locked when the app starts) it pushes an alert
 ("Keychain locked on <Mac>", thread `keychain`) with `kind: "keychain"` and
 `host`, the Mac's `gethostname`. Tapping it opens `KeychainUnlockScreen`
 over wherever the app was: it connects to that Mac (`Handoff.connect`,

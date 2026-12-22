@@ -50,6 +50,8 @@ try:
     check("unlocked", lib.tk_keychain_locked(path, len(path)), 0)
     login = lib.tk_keychain_locked(None, 0)
     check("the login keychain's state is known", login in (0, 1), True)
+    check("the keybag's state is known", lib.tk_keybag_locked() in (0, 1), True)
+    print("     login keychain locked:", login, " keybag locked:", lib.tk_keybag_locked())
 finally:
     sec.SecKeychainDelete(kc)
     if search_list() != before:

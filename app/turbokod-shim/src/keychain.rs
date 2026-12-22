@@ -9,6 +9,13 @@
 //! links the shim (the test suites, `tk-tui`) needs `-framework Security`.
 //! The calls are the old keychain API, deprecated but the only one with a
 //! lock: `SecKeychainGetStatus` and `SecKeychainUnlock`.
+//!
+//! There are two locks. The keychain file's is the one above; the other is
+//! the user's keybag, which encrypts the data protection keychain, where
+//! Apple's ssh keeps key passphrases (`UseKeychain`). The keybag locks with
+//! the screen while the file stays unlocked, so the file's status alone
+//! says all is well when `git push` can't sign. The password unlocks both.
+//! Only MobileKeyBag, a private framework, tells (`tk_keybag_locked`).
 
 use std::ffi::{c_char, c_int, c_void};
 use std::sync::OnceLock;
@@ -108,6 +115,35 @@ pub unsafe extern "C" fn tk_keychain_locked(path: *const u8, len: isize) -> c_in
         return rc;
     }
     if status & UNLOCKED != 0 { 0 } else { 1 }
+}
+
+/// Whether the user's keybag is locked (it locks with the screen): 1 locked
+/// or locking, 0 unlocked or without a lock, negative when macOS won't say.
+#[no_mangle]
+pub extern "C" fn tk_keybag_locked() -> c_int {
+    type LockState = unsafe extern "C" fn(*const c_void) -> c_int;
+    static STATE: OnceLock<Option<LockState>> = OnceLock::new();
+    let state = STATE.get_or_init(|| unsafe {
+        let h = libc::dlopen(
+            c"/System/Library/PrivateFrameworks/MobileKeyBag.framework/MobileKeyBag".as_ptr(),
+            libc::RTLD_LAZY,
+        );
+        if h.is_null() {
+            return None;
+        }
+        let f = libc::dlsym(h, c"MKBGetDeviceLockState".as_ptr());
+        if f.is_null() {
+            return None;
+        }
+        Some(std::mem::transmute::<*mut c_void, LockState>(f))
+    });
+    let Some(state) = state else { return NOT_AVAILABLE };
+    // 0 unlocked, 1 locked, 2 locking, 3 no passcode.
+    match unsafe { state(std::ptr::null()) } {
+        0 | 3 => 0,
+        1 | 2 => 1,
+        _ => NOT_AVAILABLE,
+    }
 }
 
 /// Unlock the keychain (see `with_keychain`) with the password `pw`

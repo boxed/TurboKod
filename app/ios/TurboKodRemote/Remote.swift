@@ -125,7 +125,8 @@ struct Opened: Decodable {
     var root: String
 }
 
-/// The Mac's login keychain (`keychain`): `known` is false when macOS
+/// Whether the Mac's keys are locked away (`keychain`), by the login
+/// keychain's lock or with the screen: `known` is false when macOS
 /// wouldn't say.
 struct KeychainState: Decodable, Equatable {
     var locked: Bool

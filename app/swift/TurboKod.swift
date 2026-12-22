@@ -18020,12 +18020,14 @@ final class ClaudePush {
     /// The login keychain locking (`keychain`): an alert, which the phone
     /// opens on that Mac's unlock (`kind`, and `host`, the `gethostname` its
     /// `hello` says too). Found locked at the first look is told as well:
-    /// it wants unlocking all the same. Once per lock.
+    /// it wants unlocking all the same. Once per lock. Not the keybag
+    /// (`locked` without `login_locked`): that locks with the screen, every
+    /// time.
     private func tellKeychain(ask: (String) -> Data?) {
         guard let data = ask(#"{"id": 0, "op": "keychain"}"#),
               let answer = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let state = answer["result"] as? [String: Any],
-              state["known"] as? Bool == true, let locked = state["locked"] as? Bool
+              state["known"] as? Bool == true, let locked = state["login_locked"] as? Bool
         else { return }
         defer { keychainLocked = locked }
         guard locked, keychainLocked != true else { return }

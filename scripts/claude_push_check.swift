@@ -69,7 +69,7 @@ config.protocolClasses = [Catch.self]
 let push = ClaudePush(configDirectory: home, configuration: config)
 var sessions: [[String: String]] = []
 var projects: [[String: Any]] = []
-var keychain: [String: Bool] = ["locked": false, "known": true]
+var keychain: [String: Bool] = ["locked": false, "known": true, "login_locked": false]
 func answer(_ request: String) -> Data? {
     let op = (try? JSONSerialization.jsonObject(with: Data(request.utf8)) as? [String: Any])?["op"] as? String
     let result: Any = op == "keychain" ? keychain : op == "projects" ? projects : sessions
@@ -150,7 +150,11 @@ check(!r.contains { $0.url.hasSuffix("/act1") }, "nothing to the ended activity"
 
 // The keychain locks: one alert, which the phone opens on this Mac's unlock.
 _ = takeRequests()
+// The keybag alone locks at every screen lock: the phone shows it, no alert.
 keychain["locked"] = true
+tick()
+check(takeRequests().isEmpty, "nothing for a screen lock")
+keychain["login_locked"] = true
 tick()
 r = takeRequests()
 check(r.count == 1, "one request for the lock, got \(r.count)")
@@ -162,10 +166,12 @@ check(aps(r.first ?? ("", [:], [:]))["thread-id"] as? String == "keychain", "key
 tick()
 check(takeRequests().isEmpty, "told once per lock")
 keychain["locked"] = false
+keychain["login_locked"] = false
 tick()
 check(takeRequests().isEmpty, "nothing on unlocking")
 keychain["known"] = false
 keychain["locked"] = true
+keychain["login_locked"] = true
 tick()
 check(takeRequests().isEmpty, "nothing while macOS won't say")
 keychain["known"] = true
@@ -181,6 +187,7 @@ check(r.contains { $0.body["kind"] as? String == "keychain" }, "locked at the fi
 // The projects and their bells, for the widget: pushed silently once
 // they've settled, and only then.
 keychain["locked"] = false
+keychain["login_locked"] = false
 sessions = []
 func project(_ root: String, group: String? = nil, unseen: Int = 0) -> [String: Any] {
     ["root": root, "name": (root as NSString).lastPathComponent, "group": group ?? root, "unseen": unseen, "dirty": true]

@@ -473,14 +473,22 @@ comptime _ERR_SEC_AUTH_FAILED = -25293
 
 
 def _keychain() -> JsonValue:
-    """Whether the login keychain is locked (the shim's
-    ``tk_keychain_locked``, asked in the app's own security session):
-    ``{locked, known}``, ``known`` false when macOS wouldn't say."""
+    """Whether the Mac's keys are locked away, asked in the app's own
+    security session: ``{locked, known, login_locked}``. ``locked`` is
+    either of the two locks: the login keychain's (``login_locked``, the
+    shim's ``tk_keychain_locked``) or the keybag's (``tk_keybag_locked``),
+    which locks with the screen and holds ssh's key passphrases. ``known``
+    is false when macOS wouldn't say about the login keychain."""
     var rc = Int(external_call["tk_keychain_locked", Int32](Int(0), Int(0)))
     var object = json_object()
-    object.put(String("locked"), json_bool(rc == 1))
+    object.put(String("locked"), json_bool(rc == 1 or _keybag_locked()))
     object.put(String("known"), json_bool(rc == 0 or rc == 1))
+    object.put(String("login_locked"), json_bool(rc == 1))
     return object^
+
+
+def _keybag_locked() -> Bool:
+    return Int(external_call["tk_keybag_locked", Int32]()) == 1
 
 
 def _unlock_keychain(password: String) raises -> JsonValue:
@@ -498,6 +506,14 @@ def _unlock_keychain(password: String) raises -> JsonValue:
         raise Error("wrong password")
     if rc != 0:
         raise Error("can't unlock the keychain (OSStatus " + String(rc) + ")")
+    # The same call unlocks the keybag. Give it a moment, and don't claim
+    # an unlock that left ssh's keys out of reach.
+    for _ in range(10):
+        if not _keybag_locked():
+            break
+        _ = external_call["usleep", Int32](UInt32(20_000))
+    if _keybag_locked():
+        raise Error("the password is right, but the keys that lock with the screen are still locked")
     return _keychain()
 
 
