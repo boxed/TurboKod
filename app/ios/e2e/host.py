@@ -7,7 +7,7 @@ and a tmux session tagged as the project's. Everything under tmp/ios_e2e.
 Writes tmp/ios_e2e/env.sh (TK_E2E_* for the test) and serves until
 tmp/ios_e2e/stop appears or the deadline passes. RSS + time capped. Run by
 scripts/ios_e2e.sh (`make ios-e2e`)."""
-import ctypes, json, os, pwd, re, resource, shutil, signal, subprocess, sys, threading, time
+import base64, ctypes, json, os, pwd, re, resource, shutil, signal, subprocess, sys, threading, time
 
 # The test checks this text and renders it: a long line, to wrap.
 HELLO = ('def hi(name):\n'
@@ -86,7 +86,24 @@ os.chmod(tk, 0o755)
 keys = os.path.join(work, "keys")
 os.makedirs(keys)
 subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", f"{keys}/host"], check=True)
-subprocess.run(["ssh-keygen", "-q", "-t", "ecdsa", "-b", "256", "-m", "PKCS8", "-N", "", "-f", f"{keys}/client"], check=True)
+
+
+def make_client_key(path):
+    """A P-256 key CryptoKit can read. ssh-keygen drops leading zero bytes
+    from the private number, so one key in 256 is shorter than the 32 bytes
+    CryptoKit insists on: make another."""
+    while True:
+        subprocess.run(["ssh-keygen", "-q", "-t", "ecdsa", "-b", "256", "-m", "PKCS8", "-N", "", "-f", path], check=True)
+        lines = open(path).read().splitlines()
+        der = base64.b64decode("".join(line for line in lines if not line.startswith("-----")))
+        # ECPrivateKey: version 1, then the number as an octet string.
+        if b"\x02\x01\x01\x04\x20" in der:
+            return
+        os.remove(path)
+        os.remove(path + ".pub")
+
+
+make_client_key(f"{keys}/client")
 shutil.copy(f"{keys}/client.pub", f"{keys}/authorized_keys")
 # The command goes to the user's login shell, as sshd itself does: the
 # phone's commands must work under fish or zsh, not only sh.
