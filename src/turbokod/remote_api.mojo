@@ -284,14 +284,14 @@ def _editors(mut desktop: Desktop) -> JsonValue:
     """The open files, in window order, the focused one marked."""
     var out = json_array()
     for window_index in range(len(desktop.windows.windows)):
-        ref w = desktop.windows.windows[window_index]
-        if not w.is_editor:
+        ref window = desktop.windows.windows[window_index]
+        if not window.is_editor:
             continue
         var object = json_object()
-        object.put(String("path"), json_str(w.editor.file_path))
-        object.put(String("dirty"), json_bool(w.editor.dirty))
-        object.put(String("row"), json_int(w.editor.selections[0].row))
-        object.put(String("col"), json_int(w.editor.selections[0].col))
+        object.put(String("path"), json_str(window.editor.file_path))
+        object.put(String("dirty"), json_bool(window.editor.dirty))
+        object.put(String("row"), json_int(window.editor.selections[0].row))
+        object.put(String("col"), json_int(window.editor.selections[0].col))
         object.put(String("focused"), json_bool(window_index == desktop.windows.focused))
         out.append_owned(object^)
     return out^

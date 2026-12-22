@@ -1964,14 +1964,14 @@ def tk_desktop_tabs(handle: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     var titles = compute_display_titles(desktop.windows.windows)
     var tabs = json_array()
     for window_index in range(len(desktop.windows.windows)):
-        ref w = desktop.windows.windows[window_index]
+        ref window = desktop.windows.windows[window_index]
         var t = json_object()
         t.put(String("title"), json_str(titles[window_index]))
         t.put(
             String("path"),
-            json_str(w.editor.file_path if w.is_editor else String("")),
+            json_str(window.editor.file_path if window.is_editor else String("")),
         )
-        t.put(String("dirty"), json_bool(w.is_editor and w.editor.dirty))
+        t.put(String("dirty"), json_bool(window.is_editor and window.editor.dirty))
         tabs.append(t)
     var object = json_object()
     object.put(String("focused"), json_int(desktop.windows.focused))

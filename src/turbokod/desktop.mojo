@@ -6389,22 +6389,22 @@ struct Desktop(Movable):
                     # big file follows over the next frames. A small one
                     # is simply done: it costs less than a frame, and what
                     # a paint leaves behind then doesn't depend on timing.
-                    ref w = self.windows.windows[window_index]
+                    ref window = self.windows.windows[window_index]
                     var need_row = -1
-                    if w.editor.buffer.line_count() >= _TOKENIZE_SLICE_MIN_LINES:
-                        need_row = w.editor.scroll_y \
-                            + 2 * max(w.rect.height(), 1) + _TOKENIZE_MARGIN_ROWS
+                    if window.editor.buffer.line_count() >= _TOKENIZE_SLICE_MIN_LINES:
+                        need_row = window.editor.scroll_y \
+                            + 2 * max(window.rect.height(), 1) + _TOKENIZE_MARGIN_ROWS
                     if slice_spent:
-                        w.editor.flush_highlights(
+                        window.editor.flush_highlights(
                             self.grammar_registry, self.speller, need_row, 0,
-                            view_top=w.editor.scroll_y,
+                            view_top=window.editor.scroll_y,
                         )
                     else:
-                        w.editor.flush_highlights(
+                        window.editor.flush_highlights(
                             self.grammar_registry, self.speller, need_row,
-                            view_top=w.editor.scroll_y,
+                            view_top=window.editor.scroll_y,
                         )
-                        slice_spent = w.editor.highlights_pending()
+                        slice_spent = window.editor.highlights_pending()
         # Refit windows to the current workspace before painting. Cheap
         # (idempotent for already-fitting windows) and covers both file
         # tree toggles and terminal resizes uniformly.
@@ -9149,29 +9149,29 @@ struct Desktop(Movable):
         var h = fnv_start()
         var shape = fnv_start()
         for window_index in range(len(self.windows.windows)):
-            ref w = self.windows.windows[window_index]
-            if not w.is_editor or w._transient \
-                    or len(w.editor.file_path.as_bytes()) == 0:
+            ref window = self.windows.windows[window_index]
+            if not window.is_editor or window._transient \
+                    or len(window.editor.file_path.as_bytes()) == 0:
                 continue
             shape = fnv_int(shape, window_index)
-            shape = fnv_str(shape, w.editor.file_path)
+            shape = fnv_str(shape, window.editor.file_path)
             h = fnv_int(h, window_index)
-            h = fnv_str(h, w.editor.file_path)
-            h = fnv_int(h, w.rect.a.x)
-            h = fnv_int(h, w.rect.a.y)
-            h = fnv_int(h, w.rect.b.x)
-            h = fnv_int(h, w.rect.b.y)
-            h = fnv_int(h, 1 if w.is_maximized else 0)
-            h = fnv_int(h, 1 if w._tab_maximized else 0)
-            h = fnv_int(h, w._restore_rect.a.x)
-            h = fnv_int(h, w._restore_rect.a.y)
-            h = fnv_int(h, w._restore_rect.b.x)
-            h = fnv_int(h, w._restore_rect.b.y)
-            h = fnv_int(h, w.editor.selections[0].row)
-            h = fnv_int(h, w.editor.selections[0].col)
-            h = fnv_int(h, w.editor.scroll_x)
-            h = fnv_int(h, w.editor.scroll_y)
-            h = fnv_int(h, Int(w._last_focus_ms))
+            h = fnv_str(h, window.editor.file_path)
+            h = fnv_int(h, window.rect.a.x)
+            h = fnv_int(h, window.rect.a.y)
+            h = fnv_int(h, window.rect.b.x)
+            h = fnv_int(h, window.rect.b.y)
+            h = fnv_int(h, 1 if window.is_maximized else 0)
+            h = fnv_int(h, 1 if window._tab_maximized else 0)
+            h = fnv_int(h, window._restore_rect.a.x)
+            h = fnv_int(h, window._restore_rect.a.y)
+            h = fnv_int(h, window._restore_rect.b.x)
+            h = fnv_int(h, window._restore_rect.b.y)
+            h = fnv_int(h, window.editor.selections[0].row)
+            h = fnv_int(h, window.editor.selections[0].col)
+            h = fnv_int(h, window.editor.scroll_x)
+            h = fnv_int(h, window.editor.scroll_y)
+            h = fnv_int(h, Int(window._last_focus_ms))
         for ref window_number in self.windows.z_order:
             h = fnv_int(h, window_number)
             shape = fnv_int(shape, window_number)
@@ -9242,16 +9242,16 @@ struct Desktop(Movable):
     def _stored_window(self, index: Int) -> StoredWindow:
         """Window ``index``'s geometry, caret and scroll, as the session and
         drafts stores keep them."""
-        ref w = self.windows.windows[index]
+        ref window = self.windows.windows[index]
         var s = StoredWindow()
-        s.rect = w.rect
-        s.restore_rect = w._restore_rect
-        s.maximized = w.is_maximized
-        s.cursor_row = w.editor.selections[0].row
-        s.cursor_col = w.editor.selections[0].col
-        s.scroll_x = w.editor.scroll_x
-        s.scroll_y = w.editor.scroll_y
-        s.last_focus_ms = w._last_focus_ms
+        s.rect = window.rect
+        s.restore_rect = window._restore_rect
+        s.maximized = window.is_maximized
+        s.cursor_row = window.editor.selections[0].row
+        s.cursor_col = window.editor.selections[0].col
+        s.scroll_x = window.editor.scroll_x
+        s.scroll_y = window.editor.scroll_y
+        s.last_focus_ms = window._last_focus_ms
         return s
 
     def _save_drafts_if_changed(mut self, with_files: Bool = False):

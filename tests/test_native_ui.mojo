@@ -149,13 +149,13 @@ def test_native_ui_tabs_fill_the_workspace_frameless() raises:
     var before = desktop.windows.windows[0].rect
     desktop.host_owns_menu = True
     desktop.paint(canvas, _SCREEN)
-    ref w = desktop.windows.windows[0]
-    assert_true(w.frameless)
-    assert_true(w.rect == desktop.workspace_rect(_SCREEN))
-    assert_true(w.interior() == w.rect)
+    ref window = desktop.windows.windows[0]
+    assert_true(window.frameless)
+    assert_true(window.rect == desktop.workspace_rect(_SCREEN))
+    assert_true(window.interior() == window.rect)
     # The border's hit zones are gone: the top row is editor text.
-    assert_false(w.title_bar_hit(w.rect.a))
-    assert_false(w.close_button_hit(w.rect.a))
+    assert_false(window.title_bar_hit(window.rect.a))
+    assert_false(window.close_button_hit(window.rect.a))
     # The host's tab strip replaces the in-grid one.
     assert_true(desktop.tab_bar_rect(_SCREEN).is_empty())
     # Leaving the tabbed layout restores the framed window where it was.
@@ -175,13 +175,13 @@ def test_tv_look_in_the_app_is_tabbed_inside_the_hosts_frame() raises:
     canvas.clear(default_attr())
     desktop.paint(canvas, _SCREEN)
     assert_true(desktop.tv_frame())
-    ref w = desktop.windows.windows[0]
-    assert_true(w.frameless)
-    assert_true(w.rect == desktop.workspace_rect(_SCREEN))
+    ref window = desktop.windows.windows[0]
+    assert_true(window.frameless)
+    assert_true(window.rect == desktop.workspace_rect(_SCREEN))
     # The last column is the window's own scroll bar, not editor text.
-    assert_equal(w.interior().b.x, w.rect.b.x - 1)
-    assert_equal(canvas.get(w.rect.b.x - 1, w.rect.a.y).glyph, String("▲"))
-    assert_equal(w.v_scrollbar_hit(Point(w.rect.b.x - 1, w.rect.b.y - 1))[0], 5)
+    assert_equal(window.interior().b.x, window.rect.b.x - 1)
+    assert_equal(canvas.get(window.rect.b.x - 1, window.rect.a.y).glyph, String("▲"))
+    assert_equal(window.v_scrollbar_hit(Point(window.rect.b.x - 1, window.rect.b.y - 1))[0], 5)
     # Bottom up: the status bar and the tab bar (the only way to switch
     # windows), both outside the frame, then the frame's bottom border,
     # then the workspace.
@@ -788,11 +788,11 @@ def test_platinum_tabs_keep_a_gutter_for_the_scroll_bar() raises:
     var canvas = Canvas(_SCREEN.b.x, _SCREEN.b.y)
     canvas.clear(default_attr())
     desktop.paint(canvas, _SCREEN)
-    ref w = desktop.windows.windows[0]
-    assert_true(w.frameless)
-    assert_true(w.rect == desktop.workspace_rect(_SCREEN))
+    ref window = desktop.windows.windows[0]
+    assert_true(window.frameless)
+    assert_true(window.rect == desktop.workspace_rect(_SCREEN))
     # Two columns at the right are the host's 16-point scroll bar's.
-    assert_equal(w.interior().b.x, w.rect.b.x - 2)
+    assert_equal(window.interior().b.x, window.rect.b.x - 2)
     assert_true(desktop.tab_bar_rect(_SCREEN).is_empty())
     # The macOS-style UI's overlay scroller needs no gutter.
     desktop.config.platinum_ui = False
