@@ -123,9 +123,9 @@ struct SelectionHistory(Movable):
         job (it clips to its bounds)."""
         var author_w = 0
         for ref entry in self.entries:
-            var w = display_columns(entry.author)
-            if w > author_w:
-                author_w = w
+            var width = display_columns(entry.author)
+            if width > author_w:
+                author_w = width
         if author_w > _AUTHOR_MAX_COLS:
             author_w = _AUTHOR_MAX_COLS
         var out = List[String]()

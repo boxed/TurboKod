@@ -3566,9 +3566,9 @@ struct LocalChanges(Movable):
             for ref b in self.branches:
                 if b.is_current or b.committer_unix <= 0:
                     continue
-                var w = display_columns(format_age(now - b.committer_unix))
-                if w > gutter_w:
-                    gutter_w = w
+                var width = display_columns(format_age(now - b.committer_unix))
+                if width > gutter_w:
+                    gutter_w = width
         # Gutter spans ``[left + 1, left + 1 + gutter_w)``, then one space,
         # then the name.
         var name_x = left + 2 + gutter_w

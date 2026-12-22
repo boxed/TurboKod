@@ -99,12 +99,12 @@ struct GitGutterMenu(Movable):
     def _body_width(self) -> Int:
         """Display columns of the widest thing the popup must fit — the
         Revert label or any old-code line."""
-        var w = display_columns(_LABEL_REVERT)
+        var width = display_columns(_LABEL_REVERT)
         for ref head_line in self.req.head_lines:
             var lw = display_columns(head_line)
-            if lw > w:
-                w = lw
-        return w
+            if lw > width:
+                width = lw
+        return width
 
     def _layout(self, container: Rect) -> _GutterLayout:
         """Place the popup. Preferred: old code stacked directly *below* the

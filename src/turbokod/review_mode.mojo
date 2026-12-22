@@ -881,9 +881,9 @@ struct ReviewMode(Movable):
             if len(self._tab_labels[t]) > max_rows:
                 max_rows = len(self._tab_labels[t])
             for ref tab_label in self._tab_labels[t]:
-                var w = display_columns(tab_label)
-                if w > maxw:
-                    maxw = w
+                var width = display_columns(tab_label)
+                if width > maxw:
+                    maxw = width
         var box_w = maxw + 4
         if box_w > screen.width() - 2:
             box_w = screen.width() - 2

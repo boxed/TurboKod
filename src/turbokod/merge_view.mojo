@@ -338,14 +338,14 @@ struct MergeView(Movable):
     def _action_spans(self, content_x: Int) -> List[_Span]:
         var spans = List[_Span]()
         var x = content_x
-        var w = display_columns(_BTN_LOCAL)
-        spans.append(_Span(x, x + w, CHOICE_LOCAL)); x += w + _BTN_GAP
-        w = display_columns(_BTN_DISK)
-        spans.append(_Span(x, x + w, CHOICE_DISK)); x += w + _BTN_GAP
-        w = display_columns(_BTN_BOTH)
-        spans.append(_Span(x, x + w, CHOICE_BOTH)); x += w + _BTN_GAP
-        w = display_columns(_BTN_EDIT)
-        spans.append(_Span(x, x + w, CHOICE_EDIT)); x += w + _BTN_GAP
+        var width = display_columns(_BTN_LOCAL)
+        spans.append(_Span(x, x + width, CHOICE_LOCAL)); x += width + _BTN_GAP
+        width = display_columns(_BTN_DISK)
+        spans.append(_Span(x, x + width, CHOICE_DISK)); x += width + _BTN_GAP
+        width = display_columns(_BTN_BOTH)
+        spans.append(_Span(x, x + width, CHOICE_BOTH)); x += width + _BTN_GAP
+        width = display_columns(_BTN_EDIT)
+        spans.append(_Span(x, x + width, CHOICE_EDIT)); x += width + _BTN_GAP
         return spans^
 
     def _header_vrow_of(self, rows: List[RenderRow], ordinal: Int) -> Int:

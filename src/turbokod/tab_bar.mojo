@@ -112,12 +112,12 @@ struct TabBar(Movable):
         var active_pos = -1
         for item_index in range(len(items)):
             var label = String(" ") + items[item_index].label + String(" ")
-            var w = display_columns(label)
+            var width = display_columns(label)
             if item_index > 0:
                 total += 1
             self._offsets.append(total)
-            self._widths.append(w)
-            total += w
+            self._widths.append(width)
+            total += width
             labels.append(label^)
             if items[item_index].index == active_index:
                 active_pos = item_index

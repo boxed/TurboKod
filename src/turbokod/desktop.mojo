@@ -4296,10 +4296,10 @@ struct Desktop(Movable):
         for cp in title.codepoints():
             if y >= t.rect.b.y - 1:
                 break
-            var w = char_width(Int(cp))
-            if w > t.rect.width():
+            var width = char_width(Int(cp))
+            if width > t.rect.width():
                 continue
-            painter.set(canvas, x, y, Cell(String(cp), attr, w))
+            painter.set(canvas, x, y, Cell(String(cp), attr, width))
             y += 1
         if dock.attention_unseen > 0 and t.rect.width() > 1:
             painter.set(
@@ -4730,14 +4730,14 @@ struct Desktop(Movable):
         var painter = Painter(screen)
         painter.draw_box(canvas, screen, border, self.panels_host_focused)
         var title = self.panels_title()
-        var w = display_columns(title)
+        var width = display_columns(title)
         var cols = screen.width()
         # [■] on the left and [▲] on the right take five cells each, and
         # the title keeps a space either side.
-        if cols - 10 >= w + 2:
-            var x = screen.a.x + (cols - w) // 2
+        if cols - 10 >= width + 2:
+            var x = screen.a.x + (cols - width) // 2
             painter.fill(
-                canvas, Rect(x - 1, screen.a.y, x + w + 1, screen.a.y + 1),
+                canvas, Rect(x - 1, screen.a.y, x + width + 1, screen.a.y + 1),
                 String(" "), border,
             )
             _ = painter.put_text(canvas, Point(x, screen.a.y), title, border)
@@ -10610,9 +10610,9 @@ struct Desktop(Movable):
         icon's two cells start at ``icon`` (-1 without a path), the title
         runs ``[text, end)``. Centered, clear of the close and zoom boxes;
         ``(-1, -1, -1)`` when it doesn't fit."""
-        var w = display_columns(self.frame_title())
+        var width = display_columns(self.frame_title())
         var icon = len(self.frame_path().as_bytes()) > 0
-        var label = w + (3 if icon else 0)
+        var label = width + (3 if icon else 0)
         # [■] on the left and [▲] on the right take five cells each, and the
         # label keeps a space either side.
         if cols - 10 < label + 2:

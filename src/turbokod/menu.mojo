@@ -255,9 +255,9 @@ struct MenuBar(Movable):
         self._rank_sort(left)
         var x = 3                                   # past `≡ `
         for ref menu_index in left:
-            var w = display_columns(self.menus[menu_index].label) + 2
-            rects[menu_index] = Rect(x, 0, x + w, 1)
-            x += w + 1
+            var width = display_columns(self.menus[menu_index].label) + 2
+            rects[menu_index] = Rect(x, 0, x + width, 1)
+            x += width + 1
         var rx = screen_width
         for menu_index in range(len(self.menus)):
             if not self.menus[menu_index].visible or not self.menus[menu_index].right_aligned:
@@ -379,12 +379,12 @@ struct MenuBar(Movable):
             var glyph = String("?") if seq == 1 and dec[0] >= 0x80 \
                 else byte_slice(label, offset, offset + seq)
             var a = hotkey_attr if col == 0 else body_attr
-            var w = char_width(dec[0])
-            painter.set(canvas, x + col, y, Cell(glyph, a, w))
-            if w == 2:
+            var width = char_width(dec[0])
+            painter.set(canvas, x + col, y, Cell(glyph, a, width))
+            if width == 2:
                 painter.set(canvas, x + col + 1, y, Cell(String(""), a, 0))
             offset += seq
-            col += w
+            col += width
 
     def _paint_dropdown(self, mut canvas: Canvas, screen_width: Int):
         var rect = self._dropdown_rect(screen_width)

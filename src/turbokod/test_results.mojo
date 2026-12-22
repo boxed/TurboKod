@@ -1007,14 +1007,14 @@ def _word_cells(text: String, col: Int) -> Tuple[Int, Int]:
     while offset < len(bytes):
         var cp = codepoint_at(text, offset)
         var c = cp[0]
-        var w = char_width(c)
+        var width = char_width(c)
         starts.append(cell)
-        widths.append(w)
+        widths.append(width)
         word.append(
             c >= 0x80 or c == 0x5F or (c >= 0x30 and c <= 0x39)
             or (c >= 0x41 and c <= 0x5A) or (c >= 0x61 and c <= 0x7A)
         )
-        cell += w
+        cell += width
         offset += cp[1]
     var k = -1
     for start_index in range(len(starts)):

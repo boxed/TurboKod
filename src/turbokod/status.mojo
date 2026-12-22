@@ -314,7 +314,7 @@ struct StatusBar(Movable):
                     var joined = String("◆ ") + label
                     label = joined^
                 var rendered = String(" ") + label + String(" ")
-                var w = display_columns(rendered)
+                var width = display_columns(rendered)
                 var attr: Attr
                 if tab_index == self.active_tab:
                     # Reverse: white-on-blue tells the eye "this is selected"
@@ -328,11 +328,11 @@ struct StatusBar(Movable):
                 # end overruns is painted clipped, but a full-width hit rect
                 # would claim cells it never painted (and steal clicks from
                 # the right-aligned message). Mirrors tab_bar's cap.
-                var end = x + w
+                var end = x + width
                 if end > container_bounds.b.x:
                     end = container_bounds.b.x
                 self._tab_hits.append(_TabHit(x, end, tab_index))
-                x += w + 1
+                x += width + 1
         # Right-aligned status message — clamped so it never collides with
         # the F-key list on narrow terminals (left side wins). When the
         # caller flagged ``message_spinner``, prepend an animated braille

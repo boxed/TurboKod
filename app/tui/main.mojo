@@ -511,14 +511,14 @@ def _paint_shutdown_notice(mut app: Application) raises:
     var text = String(" Shutting down language servers… ")
     # ``display_columns``, not byte length: the ellipsis is 3 bytes and 1
     # cell, so a byte count would over-reserve and mis-center the box.
-    var w = display_columns(text) + 2
-    if w > screen.width():
-        w = screen.width()
+    var width = display_columns(text) + 2
+    if width > screen.width():
+        width = screen.width()
     var box_h = 3
-    var x = screen.a.x + (screen.width() - w) // 2
+    var x = screen.a.x + (screen.width() - width) // 2
     var y = screen.a.y + (screen.height() - box_h) // 2
     var attr = Attr(BLACK, LIGHT_GRAY)
-    var box = Rect.sized(Point(x, y), w, box_h)
+    var box = Rect.sized(Point(x, y), width, box_h)
     app.back.fill(box, String(" "), attr)
     app.back.draw_box(box, attr)
     _ = app.back.put_text(Point(x + 1, y + 1), text, attr)

@@ -498,10 +498,10 @@ def truncate_to_columns(s: String, max_cols: Int) -> String:
     var offset = 0
     while offset < length:
         var info = codepoint_at(s, offset)
-        var w = char_width(info[0])
-        if cols + w > max_cols:
+        var width = char_width(info[0])
+        if cols + width > max_cols:
             break
-        cols += w
+        cols += width
         offset += info[1]
     if offset >= length:
         return s

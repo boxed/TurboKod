@@ -136,11 +136,11 @@ def _column_widths(n: UINode) -> List[Int]:
         for c in range(len(n.rows[r])):
             if c >= len(widths):
                 widths.append(0)
-            var w = display_columns(n.rows[r][c])
+            var width = display_columns(n.rows[r][c])
             if n.has(UI_CHECKABLE) and c == 0:
-                w = 3
-            if w > widths[c]:
-                widths[c] = w
+                width = 3
+            if width > widths[c]:
+                widths[c] = width
     for c in range(len(widths) - 1):
         widths[c] = min(widths[c], _COLUMN_MAX_W)
     return widths^
@@ -975,9 +975,9 @@ struct GridForm(Movable):
         var out = List[Tuple[Int, Int]]()
         var x = r.a.x
         for ref child in n.children:
-            var w = display_columns(child.text) + 2
-            out.append((x, x + w))
-            x += w + 1
+            var width = display_columns(child.text) + 2
+            out.append((x, x + width))
+            x += width + 1
         return out^
 
     def _paint_tabs(self, mut canvas: Canvas, n: UINode, r: Rect, focused: Bool):

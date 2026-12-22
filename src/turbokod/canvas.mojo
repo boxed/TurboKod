@@ -452,8 +452,8 @@ struct Canvas(Copyable, Movable):
                 # rather than losing the column to silence.
                 glyph = String("?")
                 seq_len = 1
-            var w = char_width(codepoint_at(text, offset)[0])
-            if w == 2:
+            var width = char_width(codepoint_at(text, offset)[0])
+            if width == 2:
                 # A wide glyph needs two cells. If the second would fall
                 # past the limit, stop instead of painting a half glyph
                 # that the frontend can't complete.
