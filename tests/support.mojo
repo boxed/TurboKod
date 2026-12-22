@@ -171,9 +171,9 @@ def _spell_with_dict(words: List[String]) -> Speller:
     """Build a Speller seeded with an explicit small dictionary so the
     tests don't depend on whichever ``/usr/share/dict/words`` happens to
     ship with the host."""
-    var s = Speller()
-    s.load_words(words)
-    return s^
+    var speller = Speller()
+    speller.load_words(words)
+    return speller^
 
 
 def _temp_path(suffix: String) -> String:

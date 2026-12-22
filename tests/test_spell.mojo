@@ -118,8 +118,8 @@ def test_speller_unloaded_returns_true_for_everything() raises:
     """When no dictionary is loaded, ``check_word`` must say "fine" for
     every input — better silent than a screen full of bogus underlines
     on systems without ``/usr/share/dict/words``."""
-    var s = Speller()
-    assert_true(s.check_word(String("definitelynotaword")))
+    var speller = Speller()
+    assert_true(speller.check_word(String("definitelynotaword")))
 
 
 def test_speller_set_project_loads_idea_dictionary() raises:
@@ -150,28 +150,28 @@ def test_speller_set_project_loads_idea_dictionary() raises:
         + "  </dictionary>\n"
         + "</component>\n"
     )))
-    var s = Speller()
+    var speller = Speller()
     var seed = List[String]()
     seed.append(String("hello"))
-    s.load_words(seed)
-    s.set_project(dir)
+    speller.load_words(seed)
+    speller.set_project(dir)
     # Project-specific words should now be looked up via project_words.
-    assert_true(s.check_word(String("turbokod")))
-    assert_true(s.check_word(String("aarrgh")))
+    assert_true(speller.check_word(String("turbokod")))
+    assert_true(speller.check_word(String("aarrgh")))
     # Case-insensitive lookup still works.
-    assert_true(s.check_word(String("Turbokod")))
+    assert_true(speller.check_word(String("Turbokod")))
     # And the previously-loaded baseline is preserved.
-    assert_true(s.check_word(String("hello")))
+    assert_true(speller.check_word(String("hello")))
     # An unrelated word stays misspelled.
-    assert_false(s.check_word(String("xyzzy")))
+    assert_false(speller.check_word(String("xyzzy")))
     # Switching to a project without IDEA dicts must clear the words —
     # they're per-project, not session-wide.
-    s.set_project(_temp_path(String("_no_idea_here")))
-    assert_false(s.check_word(String("turbokod")))
-    assert_false(s.check_word(String("aarrgh")))
+    speller.set_project(_temp_path(String("_no_idea_here")))
+    assert_false(speller.check_word(String("turbokod")))
+    assert_false(speller.check_word(String("aarrgh")))
     # The session-wide baseline still holds.
-    assert_true(s.check_word(String("hello")))
-    assert_false(s.check_word(String("xyzzy")))
+    assert_true(speller.check_word(String("hello")))
+    assert_false(speller.check_word(String("xyzzy")))
     _ = external_call["unlink", Int32]((xml_path + String("\0")).unsafe_ptr())
     _ = external_call["rmdir", Int32]((dicts + String("\0")).unsafe_ptr())
     _ = external_call["rmdir", Int32]((idea + String("\0")).unsafe_ptr())
@@ -186,14 +186,14 @@ def test_speller_add_user_word_persists_and_check_word_passes() raises:
     var path = user_dict_path()
     # Defensive cleanup — earlier tests may have written here.
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
-    var s = Speller()
+    var speller = Speller()
     var seed = List[String]()
     seed.append(String("hello"))
-    s.load_words(seed)
-    assert_false(s.check_word(String("turbokod")))
-    assert_true(s.add_user_word(String("turbokod")))
+    speller.load_words(seed)
+    assert_false(speller.check_word(String("turbokod")))
+    assert_true(speller.add_user_word(String("turbokod")))
     # In-memory: subsequent lookups pass without touching the file.
-    assert_true(s.check_word(String("turbokod")))
+    assert_true(speller.check_word(String("turbokod")))
     # On-disk: the file exists and contains the word.
     var content = read_file(path)
     var lines = List[String]()
@@ -245,19 +245,19 @@ def test_speller_library_words_persist_and_reload() raises:
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
     var user_dictionary_file = user_dict_path()
     _ = external_call["unlink", Int32]((user_dictionary_file + String("\0")).unsafe_ptr())
-    var s = Speller()
+    var speller = Speller()
     var seed = List[String]()
     seed.append(String("hello"))
-    s.load_words(seed)
-    assert_false(s.check_word(String("rmtree")))
-    var v = s.word_version()
-    assert_true(s.add_library_word(String("rmtree")))
-    assert_true(s.check_word(String("rmtree")))
-    assert_true(s.word_version() > v)
+    speller.load_words(seed)
+    assert_false(speller.check_word(String("rmtree")))
+    var v = speller.word_version()
+    assert_true(speller.add_library_word(String("rmtree")))
+    assert_true(speller.check_word(String("rmtree")))
+    assert_true(speller.word_version() > v)
     assert_equal(read_file(path), String("rmtree\n"))
     assert_false(stat_file(user_dictionary_file).ok)
     # Already known: the file isn't appended to again.
-    assert_true(s.add_library_word(String("rmtree")))
+    assert_true(speller.add_library_word(String("rmtree")))
     assert_equal(read_file(path), String("rmtree\n"))
     var fresh = Speller()
     fresh.load_default()
@@ -304,17 +304,17 @@ def test_speller_load_default_includes_bundled_programmer_terms() raises:
     ``regex``, ``hashable``) doesn't show up as misspelled inside
     comments and docstrings. Tests run with cwd = project root so the
     relative path ``src/turbokod/data/wordlists`` resolves."""
-    var s = Speller()
-    s.load_default()
+    var speller = Speller()
+    speller.load_default()
     # If neither OS list nor bundled list loaded, ``check_word`` returns
     # True for everything and this test is uninformative — but the
     # bundled list ships with the repo so on any developer machine it
     # should always be present.
-    assert_true(s.is_loaded())
-    assert_true(s.check_word(String("tokenizer")))
-    assert_true(s.check_word(String("bitwise")))
-    assert_true(s.check_word(String("regex")))
-    assert_true(s.check_word(String("hashable")))
+    assert_true(speller.is_loaded())
+    assert_true(speller.check_word(String("tokenizer")))
+    assert_true(speller.check_word(String("bitwise")))
+    assert_true(speller.check_word(String("regex")))
+    assert_true(speller.check_word(String("hashable")))
 
 
 def test_speller_load_default_includes_modern_english() raises:
@@ -323,8 +323,8 @@ def test_speller_load_default_includes_modern_english() raises:
     inflections, and the suffix stripper can't reach y→ies, doubled
     consonants or irregular forms. Every word here once had to be
     added to a project dictionary by hand."""
-    var s = Speller()
-    s.load_default()
+    var speller = Speller()
+    speller.load_default()
     var words = List[String]()
     for w in [
         "newer", "planned", "sitemap", "downtime", "superuser",
@@ -337,10 +337,10 @@ def test_speller_load_default_includes_modern_english() raises:
     ]:
         words.append(String(w))
     for ref word in words:
-        if not s.check_word(word):
+        if not speller.check_word(word):
             raise Error(String("not in dictionary: ") + word)
     # A typo must still be caught.
-    assert_false(s.check_word(String("recieve")))
+    assert_false(speller.check_word(String("recieve")))
 
 
 def test_speller_load_default_layers_user_dictionary() raises:
@@ -357,12 +357,12 @@ def test_speller_load_default_layers_user_dictionary() raises:
     primer.load_words(seed)
     _ = primer.add_user_word(String("turbokod"))
     # Fresh speller; load_default should fold in the user dict.
-    var s = Speller()
-    s.load_default()
+    var speller = Speller()
+    speller.load_default()
     # ``loaded`` is True because *something* was loaded — either an OS
     # list or the user dict (depending on the runner). Either way the
     # added word must check out.
-    assert_true(s.check_word(String("turbokod")))
+    assert_true(speller.check_word(String("turbokod")))
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
@@ -374,27 +374,27 @@ def test_speller_normalizes_unicode_for_lookup() raises:
     sometimes ships in. Without this fix neither uppercase nor NFD
     forms hashed to the same bucket as the wordlist's NFC lowercase
     entry, and ``Övrigt`` was wrongly flagged as misspelled."""
-    var s = Speller()
+    var speller = Speller()
     var seed = List[String]()
     seed.append(String("övrigt"))
     seed.append(String("café"))
-    s.load_words(seed)
+    speller.load_words(seed)
     # NFC uppercase: bytes ``0xC3 0x96`` for Ö.
-    assert_true(s.check_word(String("Övrigt")))
+    assert_true(speller.check_word(String("Övrigt")))
     # NFC mixed case in the middle.
-    assert_true(s.check_word(String("öVrigt")))
+    assert_true(speller.check_word(String("öVrigt")))
     # NFD: O + combining diaeresis (U+004F U+0308).
     # Mojo 1.0 string escapes interpret ``\xCC`` as codepoint U+00CC, not
     # as the raw byte 0xCC — so we build the combining mark via ``chr``
     # to get the intended UTF-8 byte sequence ``CC 88``.
     var nfd_uppercase = String("O") + chr(0x308) + String("vrigt")
-    assert_true(s.check_word(nfd_uppercase))
+    assert_true(speller.check_word(nfd_uppercase))
     # NFD lowercase: o + combining diaeresis.
     var nfd_lowercase = String("o") + chr(0x308) + String("vrigt")
-    assert_true(s.check_word(nfd_lowercase))
+    assert_true(speller.check_word(nfd_lowercase))
     # And acute (U+0301) on e: ``café`` decomposes to e + U+0301.
     var cafe_nfd = String("cafe") + chr(0x301)
-    assert_true(s.check_word(cafe_nfd))
+    assert_true(speller.check_word(cafe_nfd))
 
 
 def test_speller_load_default_layers_user_language_dictionaries() raises:
@@ -417,11 +417,11 @@ def test_speller_load_default_layers_user_language_dictionaries() raises:
     )
     var dict_path = dir + String("/de.txt")
     assert_true(write_file(dict_path, String("Schmetterling\nKühlschrank\n")))
-    var s = Speller()
-    s.load_default()
-    assert_true(s.is_loaded())
-    assert_true(s.check_word(String("Schmetterling")))
-    assert_true(s.check_word(String("Kühlschrank")))
+    var speller = Speller()
+    speller.load_default()
+    assert_true(speller.is_loaded())
+    assert_true(speller.check_word(String("Schmetterling")))
+    assert_true(speller.check_word(String("Kühlschrank")))
     _ = external_call["unlink", Int32]((dict_path + String("\0")).unsafe_ptr())
 
 
@@ -444,17 +444,17 @@ def test_speller_reload_drops_removed_dictionary() raises:
     )
     var dict_path = dir + String("/sv.txt")
     assert_true(write_file(dict_path, String("kanelbullarna\n")))
-    var s = Speller()
-    s.load_default()
-    assert_true(s.check_word(String("kanelbullarna")))
+    var speller = Speller()
+    speller.load_default()
+    assert_true(speller.check_word(String("kanelbullarna")))
     # Drop the file and reload — the word must no longer be considered
     # known. Other layers (OS dict, bundled programmer terms) keep
     # ``loaded`` True so ``check_word`` doesn't fall into the
     # everything-passes degraded mode.
     _ = external_call["unlink", Int32]((dict_path + String("\0")).unsafe_ptr())
-    s.reload()
-    assert_true(s.is_loaded())
-    assert_false(s.check_word(String("kanelbullarna")))
+    speller.reload()
+    assert_true(speller.is_loaded())
+    assert_false(speller.check_word(String("kanelbullarna")))
 
 
 def test_speller_add_project_word_persists_in_project_dir() raises:
@@ -465,30 +465,30 @@ def test_speller_add_project_word_persists_in_project_dir() raises:
     _ = external_call["mkdir", Int32](
         (dir + String("\0")).unsafe_ptr(), UInt32(0o755),
     )
-    var s = Speller()
+    var speller = Speller()
     var seed = List[String]()
     seed.append(String("hello"))
-    s.load_words(seed)
+    speller.load_words(seed)
     # Without set_project, the call short-circuits to False and the
     # word stays misspelled.
-    assert_false(s.add_project_word(String("turbokod")))
-    assert_false(s.check_word(String("turbokod")))
+    assert_false(speller.add_project_word(String("turbokod")))
+    assert_false(speller.check_word(String("turbokod")))
     # With set_project active, the word sticks in memory and lands on
     # disk under .turbokod/dictionary.txt.
-    s.set_project(dir)
-    assert_true(s.add_project_word(String("turbokod")))
-    assert_true(s.check_word(String("turbokod")))
+    speller.set_project(dir)
+    assert_true(speller.add_project_word(String("turbokod")))
+    assert_true(speller.check_word(String("turbokod")))
     var dict_path = project_dict_path(dir)
     assert_equal(dict_path, dir + String("/.turbokod/dictionary.txt"))
     var info = stat_file(dict_path)
     assert_true(info.ok)
     # Switching to a different project clears the in-memory entry —
     # project words are per-project, never session-wide.
-    s.set_project(String(""))
-    assert_false(s.check_word(String("turbokod")))
+    speller.set_project(String(""))
+    assert_false(speller.check_word(String("turbokod")))
     # And reloading the same project restores them from disk.
-    s.set_project(dir)
-    assert_true(s.check_word(String("turbokod")))
+    speller.set_project(dir)
+    assert_true(speller.check_word(String("turbokod")))
     _ = external_call["unlink", Int32](
         (dict_path + String("\0")).unsafe_ptr(),
     )
@@ -504,10 +504,10 @@ def test_a_dictionary_that_cant_be_read_isnt_written_over() raises:
     _ensure_dir(dir + "/.turbokod")
     var dict_path = project_dict_path(dir)
     assert_true(write_file(dict_path, "alpha\nbeta\n"))
-    var s = Speller()
-    s.set_project(dir)
+    var speller = Speller()
+    speller.set_project(dir)
     _ = external_call["chmod", Int32]((dict_path + "\0").unsafe_ptr(), UInt16(0))
-    assert_false(s.add_project_word(String("gamma")))
+    assert_false(speller.add_project_word(String("gamma")))
     _ = external_call["chmod", Int32]((dict_path + "\0").unsafe_ptr(), UInt16(0o644))
     assert_equal(read_file(dict_path), "alpha\nbeta\n")
     _rm_rf(dir)
@@ -893,19 +893,19 @@ def test_speller_load_text_strips_and_normalizes() raises:
     """A cspell-style list: comments, padded lines and multi-word lines are
     skipped or trimmed; a plain list takes each line as it is. Either way
     words are stored normalized, non-ASCII ones included."""
-    var s = Speller()
+    var speller = Speller()
     var scratch = List[UInt8]()
-    assert_true(s._load_text(
+    assert_true(speller._load_text(
         String("# comment\n  Padded \t\r\ntwo words\n\nÖvrigt\nlast"),
         True, scratch,
     ))
-    assert_equal(s._own.word_count(), 3)
-    assert_true(s._own.has(String("padded")))
-    assert_true(s._own.has(String("övrigt")))
-    assert_true(s._own.has(String("last")))
-    assert_false(s._load_text(String("\n\n"), False, scratch))
-    assert_true(s._load_text(String("Plain\n"), False, scratch))
-    assert_true(s._own.has(String("plain")))
+    assert_equal(speller._own.word_count(), 3)
+    assert_true(speller._own.has(String("padded")))
+    assert_true(speller._own.has(String("övrigt")))
+    assert_true(speller._own.has(String("last")))
+    assert_false(speller._load_text(String("\n\n"), False, scratch))
+    assert_true(speller._load_text(String("Plain\n"), False, scratch))
+    assert_true(speller._own.has(String("plain")))
 
 
 def test_speller_load_words_dedupes() raises:
