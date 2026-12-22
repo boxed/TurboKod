@@ -13,21 +13,21 @@ def test_closing_mid_op_still_reaps_the_git_child() raises:
     """``close`` used to reset the in-flight op, after which ``tick``
     returned early forever and the child was never reaped — closing the
     view on a file open while a push ran stranded the process."""
-    var lc = LocalChanges()
-    lc.open(String("/tmp"))
-    lc._start_git_op(
+    var local_changes = LocalChanges()
+    local_changes.open(String("/tmp"))
+    local_changes._start_git_op(
         _GITOP_PULL, String("slow op"),
         string_list(String("sh"), String("-c"), String("sleep 0.2")),
     )
-    assert_true(lc.git_runner.is_active())
-    lc.close()
+    assert_true(local_changes.git_runner.is_active())
+    local_changes.close()
     for _ in range(300):
-        lc.tick()
-        if not lc.git_runner.is_active():
+        local_changes.tick()
+        if not local_changes.git_runner.is_active():
             break
         sleep_ms(10)
-    assert_false(lc.git_runner.is_active())
-    lc.release()
+    assert_false(local_changes.git_runner.is_active())
+    local_changes.release()
 
 
 def main() raises:

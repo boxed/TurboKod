@@ -813,41 +813,41 @@ def test_git_view_shows_the_hooks_tests() raises:
     followed from the runner's report (its final state once reaped), as
     the output overlay's first page, Tab to git's output and back, and
     Enter on a test opens it."""
-    var lc = LocalChanges()
-    lc._git_op_label = String("git commit")
+    var local_changes = LocalChanges()
+    local_changes._git_op_label = String("git commit")
     var r = _sample_report()
     r.path = String("/elsewhere/hook.jsonl")
     r.finished = True
     r.exit_code = 1
-    lc.git_runner.last_report = r^
-    lc._follow_op_tests()
-    assert_equal(lc.op_tests.report.failed(), 1)
-    assert_equal(lc.op_tests.report.path, String(""))
-    lc._open_output_overlay(String("pytest....Failed\n"))
-    assert_true(lc._output_shows_tests)
+    local_changes.git_runner.last_report = r^
+    local_changes._follow_op_tests()
+    assert_equal(local_changes.op_tests.report.failed(), 1)
+    assert_equal(local_changes.op_tests.report.path, String(""))
+    local_changes._open_output_overlay(String("pytest....Failed\n"))
+    assert_true(local_changes._output_shows_tests)
     # A native git window shows the same page over its content.
-    assert_equal(lc.native_tests(), 2)
-    assert_true(lc.native_tests_available())
-    assert_true(lc.native_tests_title().startswith(
+    assert_equal(local_changes.native_tests(), 2)
+    assert_true(local_changes.native_tests_available())
+    assert_true(local_changes.native_tests_title().startswith(
         String("git commit — tests failed"),
     ))
     var screen = Rect(0, 0, 100, 30)
     var canvas = Canvas(100, 30)
-    lc._paint_op_tests(canvas, screen, False)
+    local_changes._paint_op_tests(canvas, screen, False)
     assert_true(_row(canvas, 1).find(String("git commit — tests failed · 2/4")).or_else(-1) >= 0)
-    _ = lc._handle_overlay_key(_key_event(KEY_TAB))
-    assert_false(lc._output_shows_tests)
+    _ = local_changes._handle_overlay_key(_key_event(KEY_TAB))
+    assert_false(local_changes._output_shows_tests)
     # Git's output: the native window's alert, with a way back.
-    assert_equal(lc.native_tests(), 0)
-    assert_true(lc.native_tests_available())
-    _ = lc._handle_overlay_key(_key_event(KEY_TAB))
-    assert_true(lc._output_shows_tests)
+    assert_equal(local_changes.native_tests(), 0)
+    assert_true(local_changes.native_tests_available())
+    _ = local_changes._handle_overlay_key(_key_event(KEY_TAB))
+    assert_true(local_changes._output_shows_tests)
     # The failure is selected; Enter opens it at its line.
-    assert_equal(lc.op_tests.selected, 1)
-    _ = lc._handle_overlay_key(_key_event(KEY_ENTER))
-    assert_true(lc.submitted)
-    assert_equal(lc.selected_path, String("/p/t.py"))
-    assert_equal(lc.selected_line, 7)
+    assert_equal(local_changes.op_tests.selected, 1)
+    _ = local_changes._handle_overlay_key(_key_event(KEY_ENTER))
+    assert_true(local_changes.submitted)
+    assert_equal(local_changes.selected_path, String("/p/t.py"))
+    assert_equal(local_changes.selected_line, 7)
 
 
 def test_native_git_window_reads_the_ops_tests() raises:

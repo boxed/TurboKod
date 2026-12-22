@@ -29,15 +29,15 @@ def main():
     var registry = GrammarRegistry()
 
     var t0 = monotonic_ms()
-    var lc = LocalChanges()
-    lc.open(root)
+    var local_changes = LocalChanges()
+    local_changes.open(root)
     var t1 = monotonic_ms()
     print("open():                  ", t1 - t0, "ms")
-    print("files:                   ", len(lc.files))
+    print("files:                   ", len(local_changes.files))
 
     var canvas = Canvas(200, 50)
     t0 = monotonic_ms()
-    lc.paint(canvas, screen, registry)
+    local_changes.paint(canvas, screen, registry)
     t1 = monotonic_ms()
     print("first paint:             ", t1 - t0, "ms")
 
@@ -46,7 +46,7 @@ def main():
     var n = 60
     t0 = monotonic_ms()
     for _ in range(n):
-        lc.paint(canvas, screen, registry)
+        local_changes.paint(canvas, screen, registry)
     t1 = monotonic_ms()
     print("repaint, no move:        ", (t1 - t0), "ms /", n, "frames")
 
@@ -54,8 +54,8 @@ def main():
     var moves = 40
     t0 = monotonic_ms()
     for _ in range(moves):
-        _ = lc.handle_key(Event.key_event(KEY_DOWN), screen, registry)
-        lc.paint(canvas, screen, registry)
+        _ = local_changes.handle_key(Event.key_event(KEY_DOWN), screen, registry)
+        local_changes.paint(canvas, screen, registry)
     t1 = monotonic_ms()
     print("move+paint:              ", (t1 - t0), "ms /", moves, "moves =",
           (t1 - t0) // moves, "ms per move")
@@ -68,10 +68,10 @@ def main():
         var total = 0
         var reps = 12
         for _ in range(reps):
-            _ = lc.handle_key(Event.key_event(KEY_DOWN), screen, registry)
+            _ = local_changes.handle_key(Event.key_event(KEY_DOWN), screen, registry)
             sleep_ms(interval)
             var s0 = monotonic_ms()
-            lc.paint(canvas, screen, registry)
+            local_changes.paint(canvas, screen, registry)
             var s1 = monotonic_ms()
             total += s1 - s0
             if s1 - s0 > worst: worst = s1 - s0
@@ -79,12 +79,12 @@ def main():
         # panels in, or the debounce is swallowing the build entirely.
         sleep_ms(500)
         var r0 = monotonic_ms()
-        lc.paint(canvas, screen, registry)
+        local_changes.paint(canvas, screen, registry)
         var r1 = monotonic_ms()
         print("repeat every", interval, "ms -> paint avg",
               total // reps, "ms  worst", worst,
               "ms | settled frame", r1 - r0, "ms, unstaged rows",
-              len(lc.unstaged.lines))
+              len(local_changes.unstaged.lines))
 
     # The 1 Hz external-change poll: a synchronous ``git status`` spawn
     # on the UI thread.
@@ -98,9 +98,9 @@ def main():
     print("poll (status+mtimes):    ", (t1 - t0) // 5, "ms each")
 
     var paths = List[String]()
-    for ref file in lc.files:
+    for ref file in local_changes.files:
         paths.append(file.path)
-    lc.release()
+    local_changes.release()
     registry.release()
     breakdown(root, paths)
 
