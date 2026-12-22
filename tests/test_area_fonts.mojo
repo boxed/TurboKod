@@ -125,36 +125,36 @@ def test_turbo_vision_look_draws_its_ui_in_the_vga_font_at_its_ideal_size() rais
 
 
 def test_settings_chooses_fonts_by_searching() raises:
-    var s = Settings()
-    s.offer_native_ui = True
+    var settings = Settings()
+    settings.offer_native_ui = True
     var names = List[String]()
     names.append(default_font_label())
     names.append(String("Menlo"))
     names.append(String("Monaco"))
     names.append(String("Helvetica"))
-    s._font_names = names^
+    settings._font_names = names^
     # Turbo Vision look: no size, no UI font.
-    assert_true(_has_key(s._appearance_ui(), String("pick_font_2")))
-    assert_true(not _has_key(s._appearance_ui(), String("pick_font_0")))
-    assert_true(not _has_key(s._appearance_ui(), String("font_larger")))
-    s.cfg.native_ui = True
-    assert_true(_has_key(s._appearance_ui(), String("pick_font_0")))
-    assert_true(_has_key(s._appearance_ui(), String("font_larger")))
-    s.ui_act(String("pick_font_2"))
-    assert_true(s.font_chooser.active)
-    assert_equal(len(s.font_chooser.matched), 5)    # "Same as Font" + 4
-    s.font_chooser.ui_set(String("query"), String("mon"))
-    assert_equal(len(s.font_chooser.matched), 1)    # Monaco, any case
-    s.font_chooser.ui_act(String("choose"))
-    s.consume_font_chooser()
-    assert_true(not s.font_chooser.active)
-    assert_equal(s.area_font_choices[2], String("Monaco"))
-    assert_true(s.dirty)
-    s.ui_act(String("pick_font"))
-    s.font_chooser.ui_set(String("query"), String("helv"))
-    s.font_chooser.ui_act(String("choose"))
-    s.consume_font_chooser()
-    assert_equal(s.font_choice, String("Helvetica"))
+    assert_true(_has_key(settings._appearance_ui(), String("pick_font_2")))
+    assert_true(not _has_key(settings._appearance_ui(), String("pick_font_0")))
+    assert_true(not _has_key(settings._appearance_ui(), String("font_larger")))
+    settings.cfg.native_ui = True
+    assert_true(_has_key(settings._appearance_ui(), String("pick_font_0")))
+    assert_true(_has_key(settings._appearance_ui(), String("font_larger")))
+    settings.ui_act(String("pick_font_2"))
+    assert_true(settings.font_chooser.active)
+    assert_equal(len(settings.font_chooser.matched), 5)    # "Same as Font" + 4
+    settings.font_chooser.ui_set(String("query"), String("mon"))
+    assert_equal(len(settings.font_chooser.matched), 1)    # Monaco, any case
+    settings.font_chooser.ui_act(String("choose"))
+    settings.consume_font_chooser()
+    assert_true(not settings.font_chooser.active)
+    assert_equal(settings.area_font_choices[2], String("Monaco"))
+    assert_true(settings.dirty)
+    settings.ui_act(String("pick_font"))
+    settings.font_chooser.ui_set(String("query"), String("helv"))
+    settings.font_chooser.ui_act(String("choose"))
+    settings.consume_font_chooser()
+    assert_equal(settings.font_choice, String("Helvetica"))
 
 
 def _half_size_terminal(mut canvas: Canvas):
@@ -289,22 +289,22 @@ def test_area_font_sizes_round_trip_clamped() raises:
 
 
 def test_settings_steps_an_areas_font_size_from_the_fonts() raises:
-    var s = Settings()
-    s.offer_native_ui = True
+    var settings = Settings()
+    settings.offer_native_ui = True
     var names = List[String]()
     names.append(default_font_label())
-    s._font_names = names^
-    assert_true(_has_key(s._appearance_ui(), String("area_larger_2")))
-    assert_true(_has_key(s._appearance_ui(), String("area_larger_3")))
-    s._font_effective_size = 16
-    s.ui_act(String("area_smaller_2"))
-    assert_equal(s.cfg.area_font_sizes[2], 15)
-    assert_true(s.dirty)
-    s.ui_act(String("area_larger_2"))
-    s.ui_act(String("area_larger_2"))
-    assert_equal(s.cfg.area_font_sizes[2], 17)
-    s.ui_act(String("area_same_2"))
-    assert_equal(s.cfg.area_font_sizes[2], 0)
+    settings._font_names = names^
+    assert_true(_has_key(settings._appearance_ui(), String("area_larger_2")))
+    assert_true(_has_key(settings._appearance_ui(), String("area_larger_3")))
+    settings._font_effective_size = 16
+    settings.ui_act(String("area_smaller_2"))
+    assert_equal(settings.cfg.area_font_sizes[2], 15)
+    assert_true(settings.dirty)
+    settings.ui_act(String("area_larger_2"))
+    settings.ui_act(String("area_larger_2"))
+    assert_equal(settings.cfg.area_font_sizes[2], 17)
+    settings.ui_act(String("area_same_2"))
+    assert_equal(settings.cfg.area_font_sizes[2], 0)
 
 
 def _half_size_code(mut window: Window):
@@ -403,21 +403,21 @@ def test_a_click_lands_on_the_code_grids_cell_under_the_pointer() raises:
 
 
 def test_settings_offers_the_code_a_size_in_the_turbo_vision_look() raises:
-    var s = Settings()
-    s.offer_native_ui = True
+    var settings = Settings()
+    settings.offer_native_ui = True
     var names = List[String]()
     names.append(default_font_label())
-    s._font_names = names^
-    s._font_effective_size = 16
-    assert_true(_has_key(s._appearance_ui(), String("area_larger_1")))
-    assert_true(not _has_key(s._appearance_ui(), String("font_larger")))
-    s.ui_act(String("area_larger_1"))
-    assert_equal(s.cfg.area_font_sizes[1], 17)
-    s.ui_act(String("area_same_1"))
-    assert_equal(s.cfg.area_font_sizes[1], 0)
-    s.cfg.native_ui = True                  # the macOS look: the Font sets the cell
-    assert_true(not _has_key(s._appearance_ui(), String("area_larger_1")))
-    assert_true(_has_key(s._appearance_ui(), String("font_larger")))
+    settings._font_names = names^
+    settings._font_effective_size = 16
+    assert_true(_has_key(settings._appearance_ui(), String("area_larger_1")))
+    assert_true(not _has_key(settings._appearance_ui(), String("font_larger")))
+    settings.ui_act(String("area_larger_1"))
+    assert_equal(settings.cfg.area_font_sizes[1], 17)
+    settings.ui_act(String("area_same_1"))
+    assert_equal(settings.cfg.area_font_sizes[1], 0)
+    settings.cfg.native_ui = True                  # the macOS look: the Font sets the cell
+    assert_true(not _has_key(settings._appearance_ui(), String("area_larger_1")))
+    assert_true(_has_key(settings._appearance_ui(), String("font_larger")))
 
 
 def _has_key(n: UINode, key: String) -> Bool:

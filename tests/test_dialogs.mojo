@@ -784,13 +784,13 @@ def test_walk_project_files_git_fast_path_includes_ignored_files() raises:
 
 def test_settings_open_seeds_state() raises:
     """Settings opens on General, not dirty; close resets it."""
-    var s = Settings()
-    s.open(TurbokodConfig())
-    assert_true(s.active)
-    assert_equal(s.section, 0)
-    assert_false(s.dirty)
-    s.close()
-    assert_false(s.active)
+    var settings = Settings()
+    settings.open(TurbokodConfig())
+    assert_true(settings.active)
+    assert_equal(settings.section, 0)
+    assert_false(settings.dirty)
+    settings.close()
+    assert_false(settings.active)
 
 
 def _ui_node(root: UINode, key: String) raises -> UINode:
@@ -810,39 +810,39 @@ def test_settings_language_server_section_seeds_and_toggles() raises:
     """The Language Features checkboxes show the config's ``lsp_*``
     values, and toggling one flips the working copy and the checkbox and
     raises dirty so the host's persistence loop writes it back."""
-    var s = Settings()
+    var settings = Settings()
     var c = TurbokodConfig()
     c.lsp_format_on_save = True
     c.lsp_signature_help = False
     c.lsp_inlay_hints = True
-    s.open(c)
-    assert_equal(_ui_node(s.ui(), String("ls_format_on_save")).number, 1)
-    assert_equal(_ui_node(s.ui(), String("ls_signature_help")).number, 0)
-    assert_equal(_ui_node(s.ui(), String("ls_inlay_hints")).number, 1)
-    assert_false(s.dirty)
-    s.ui_set(String("ls_inlay_hints"), String("0"))
-    assert_false(s.cfg.lsp_inlay_hints)
-    assert_equal(_ui_node(s.ui(), String("ls_inlay_hints")).number, 0)
-    assert_true(s.dirty)
+    settings.open(c)
+    assert_equal(_ui_node(settings.ui(), String("ls_format_on_save")).number, 1)
+    assert_equal(_ui_node(settings.ui(), String("ls_signature_help")).number, 0)
+    assert_equal(_ui_node(settings.ui(), String("ls_inlay_hints")).number, 1)
+    assert_false(settings.dirty)
+    settings.ui_set(String("ls_inlay_hints"), String("0"))
+    assert_false(settings.cfg.lsp_inlay_hints)
+    assert_equal(_ui_node(settings.ui(), String("ls_inlay_hints")).number, 0)
+    assert_true(settings.dirty)
 
 
 def test_settings_grid_layout_fits_the_screen() raises:
     """Every tab, through the grid projector, stays inside the screen —
     on a roomy one, an 80x24 terminal, and filling the host's window."""
-    var s = Settings()
+    var settings = Settings()
     var fonts: List[String] = [String("IBM VGA 8x16 (built-in)"), String("Menlo")]
-    s.open(TurbokodConfig(), String(""), String("Menlo"), fonts^)
-    s.offer_native_ui = True
+    settings.open(TurbokodConfig(), String(""), String("Menlo"), fonts^)
+    settings.offer_native_ui = True
     for size in [(100, 40), (80, 24)]:
         for fill in [False, True]:
             var screen = Rect(0, 0, size[0], size[1])
             var grid = GridForm()
             grid.fill = fill
             for sec in range(6):
-                s.section = sec
+                settings.section = sec
                 var canvas = Canvas(size[0], size[1])
                 canvas.clear(default_attr())
-                grid.paint(s.ui(), canvas, screen)
+                grid.paint(settings.ui(), canvas, screen)
                 var f = grid.frame()
                 assert_true(f.a.x >= 0 and f.a.y >= 0)
                 assert_true(f.b.x <= size[0] and f.b.y <= size[1])
@@ -926,69 +926,69 @@ def test_project_settings_on_save_editor_submit_replaces_existing_entry() raises
 def test_settings_save_behavior_choice() raises:
     """Saving: the choice seeds from ``auto_save``; picking Automatic
     commits it and raises dirty, and picking Manual commits that back."""
-    var s = Settings()
-    s.open(TurbokodConfig())
-    assert_true(s.cfg.auto_save)
-    s.close()
+    var settings = Settings()
+    settings.open(TurbokodConfig())
+    assert_true(settings.cfg.auto_save)
+    settings.close()
     var manual = TurbokodConfig()
     manual.auto_save = False
-    s.open(manual)
-    s.ui_set(String("auto_save"), String("1"))
-    assert_true(s.cfg.auto_save)
-    assert_true(s.dirty)
-    s.ack_dirty()
-    s.ui_set(String("auto_save"), String("0"))
-    assert_false(s.cfg.auto_save)
+    settings.open(manual)
+    settings.ui_set(String("auto_save"), String("1"))
+    assert_true(settings.cfg.auto_save)
+    assert_true(settings.dirty)
+    settings.ack_dirty()
+    settings.ui_set(String("auto_save"), String("0"))
+    assert_false(settings.cfg.auto_save)
 
 
 def test_settings_editor_toggles() raises:
     """The on-save checkboxes show the config's values, and each toggle
     commits the working copy and raises dirty."""
-    var s = Settings()
+    var settings = Settings()
     var c = TurbokodConfig()
     c.trim_trailing_whitespace = False
     c.ensure_final_newline = True
-    s.open(c)
+    settings.open(c)
     assert_equal(
-        _ui_node(s.ui(), String("trim_trailing_whitespace")).number, 0,
+        _ui_node(settings.ui(), String("trim_trailing_whitespace")).number, 0,
     )
-    assert_equal(_ui_node(s.ui(), String("ensure_final_newline")).number, 1)
-    s.ui_set(String("trim_trailing_whitespace"), String("1"))
-    assert_true(s.cfg.trim_trailing_whitespace)
-    assert_true(s.dirty)
-    s.ui_set(String("ensure_final_newline"), String("0"))
-    assert_false(s.cfg.ensure_final_newline)
+    assert_equal(_ui_node(settings.ui(), String("ensure_final_newline")).number, 1)
+    settings.ui_set(String("trim_trailing_whitespace"), String("1"))
+    assert_true(settings.cfg.trim_trailing_whitespace)
+    assert_true(settings.dirty)
+    settings.ui_set(String("ensure_final_newline"), String("0"))
+    assert_false(settings.cfg.ensure_final_newline)
 
 
 def test_settings_max_open_windows_seeds_and_edits() raises:
     """Open documents: the cap shows as digits (empty = no limit), a
     typed value keeps only its leading four digits, and the host reads it
     back through ``max_open_windows_value``."""
-    var s = Settings()
+    var settings = Settings()
     var c = TurbokodConfig()
     c.max_open_windows = 20
-    s.open(c)
-    assert_equal(s.max_windows_text, String("20"))
-    assert_equal(s.max_open_windows_value(), 20)
-    s.close()
+    settings.open(c)
+    assert_equal(settings.max_windows_text, String("20"))
+    assert_equal(settings.max_open_windows_value(), 20)
+    settings.close()
     c.max_open_windows = 0
-    s.open(c)
-    assert_equal(len(s.max_windows_text.as_bytes()), 0)
-    assert_equal(s.max_open_windows_value(), 0)
-    s.ui_set(String("max_open_windows"), String("5x0"))
-    assert_equal(s.max_windows_text, String("50"))
-    assert_true(s.dirty)
-    s.ui_set(String("max_open_windows"), String("123456"))
-    assert_equal(s.max_windows_text, String("1234"))
-    s.ui_set(String("comma_threshold"), String(""))
-    assert_equal(s.comma_threshold_value(), -1)
+    settings.open(c)
+    assert_equal(len(settings.max_windows_text.as_bytes()), 0)
+    assert_equal(settings.max_open_windows_value(), 0)
+    settings.ui_set(String("max_open_windows"), String("5x0"))
+    assert_equal(settings.max_windows_text, String("50"))
+    assert_true(settings.dirty)
+    settings.ui_set(String("max_open_windows"), String("123456"))
+    assert_equal(settings.max_windows_text, String("1234"))
+    settings.ui_set(String("comma_threshold"), String(""))
+    assert_equal(settings.comma_threshold_value(), -1)
 
 
 def test_settings_languages_section_seeded() raises:
     """``open`` with a language-server override rebuilds the effective
     ``languages_view`` so the table has the language's row on first
     paint, marked ``*`` as the user's change."""
-    var s = Settings()
+    var settings = Settings()
     var argvs = List[List[String]]()
     var argv = List[String]()
     argv.append(String("custom"))
@@ -1000,15 +1000,15 @@ def test_settings_languages_section_seeded() raises:
     overrides.append(ov^)
     var c = TurbokodConfig()
     c.language_servers = overrides^
-    s.open(c)
+    settings.open(c)
     # ``xyzlang`` should appear in the effective view.
     var found = False
-    for ref language in s.languages_view:
+    for ref language in settings.languages_view:
         if language.language_id == String("xyzlang"):
             found = True
             break
     assert_true(found)
-    var table = _ui_node(s.ui(), String("languages"))
+    var table = _ui_node(settings.ui(), String("languages"))
     var marked = False
     for ref row in table.rows:
         if row[0] == String("xyzlang *"):
@@ -1021,107 +1021,107 @@ def test_settings_open_selects_current_language() raises:
     """When ``open`` receives the focused editor's extension, the
     Languages section must pre-select the matching row so the user
     lands on the language they're editing."""
-    var s = Settings()
-    s.open(TurbokodConfig(), String("py"))
-    var selected_id = s.languages_view[s.selected_language].language_id
+    var settings = Settings()
+    settings.open(TurbokodConfig(), String("py"))
+    var selected_id = settings.languages_view[settings.selected_language].language_id
     assert_equal(selected_id, String("python"))
 
 
 def test_settings_open_unknown_extension_falls_back_to_first() raises:
     """An unrecognized extension shouldn't strand the selection on
     -1 — the user can still navigate the list. Fall back to row 0."""
-    var s = Settings()
-    s.open(TurbokodConfig(), String("zzzunknownext"))
-    assert_equal(s.selected_language, 0)
+    var settings = Settings()
+    settings.open(TurbokodConfig(), String("zzzunknownext"))
+    assert_equal(settings.selected_language, 0)
 
 
 def test_settings_font_rows_require_host_fonts() raises:
     """Appearance only has Font and Size when the host registered fonts
     (the native macOS frontend); the terminal owns the font otherwise."""
-    var s = Settings()
-    s.open(TurbokodConfig())
-    var plain = ui_to_json(s.ui())
+    var settings = Settings()
+    settings.open(TurbokodConfig())
+    var plain = ui_to_json(settings.ui())
     assert_false(String("\"font_larger\"") in encode_json(plain))
-    s.close()
+    settings.close()
     var fonts: List[String] = [
         String("IBM VGA 8x16 (built-in)"), String("Classic"), String("Menlo"),
     ]
-    s.open(TurbokodConfig(), String(""), String("Menlo"), fonts^)
-    assert_true(String("\"font_larger\"") in encode_json(ui_to_json(s.ui())))
-    s.ui_set(String("font"), String("0"))
-    assert_equal(s.font_choice, String("IBM VGA 8x16 (built-in)"))
-    assert_true(s.dirty)
+    settings.open(TurbokodConfig(), String(""), String("Menlo"), fonts^)
+    assert_true(String("\"font_larger\"") in encode_json(ui_to_json(settings.ui())))
+    settings.ui_set(String("font"), String("0"))
+    assert_equal(settings.font_choice, String("IBM VGA 8x16 (built-in)"))
+    assert_true(settings.dirty)
 
 
 def test_settings_font_size_steps_and_ideal() raises:
     """Smaller / Larger step from the size shown (the explicit choice, or
     the host-reported effective size when it's 0), clamp, and dirty; Ideal
     Size snaps to the host-reported design size."""
-    var s = Settings()
+    var settings = Settings()
     var fonts: List[String] = [String("IBM VGA 8x16 (built-in)")]
-    s.open(
+    settings.open(
         TurbokodConfig(), String(""), String("IBM VGA 8x16 (built-in)"),
         fonts^, 16, 16,
     )
-    s.ui_act(String("font_larger"))
-    assert_equal(s.cfg.font_size, 17)
-    assert_true(s.dirty)
-    s.ack_dirty()
-    s.ui_act(String("font_ideal"))
-    assert_equal(s.cfg.font_size, 16)
-    assert_true(s.dirty)
-    s.ack_dirty()
-    s.cfg.font_size = MIN_FONT_SIZE
-    s.ui_act(String("font_smaller"))
-    assert_equal(s.cfg.font_size, MIN_FONT_SIZE)
-    assert_false(s.dirty)
+    settings.ui_act(String("font_larger"))
+    assert_equal(settings.cfg.font_size, 17)
+    assert_true(settings.dirty)
+    settings.ack_dirty()
+    settings.ui_act(String("font_ideal"))
+    assert_equal(settings.cfg.font_size, 16)
+    assert_true(settings.dirty)
+    settings.ack_dirty()
+    settings.cfg.font_size = MIN_FONT_SIZE
+    settings.ui_act(String("font_smaller"))
+    assert_equal(settings.cfg.font_size, MIN_FONT_SIZE)
+    assert_false(settings.dirty)
     # No ideal reported (a vector font): Ideal Size does nothing.
-    s.update_font_info(13, 0)
-    s.cfg.font_size = 20
-    s.ui_act(String("font_ideal"))
-    assert_equal(s.cfg.font_size, 20)
+    settings.update_font_info(13, 0)
+    settings.cfg.font_size = 20
+    settings.ui_act(String("font_ideal"))
+    assert_equal(settings.cfg.font_size, 20)
 
 
 def test_settings_theme_choice_commits() raises:
-    var s = Settings()
-    s.open(TurbokodConfig())
-    s.ui_set(String("theme"), String("1"))
-    assert_equal(s.cfg.theme, String("Turbo C++ Modern"))
-    assert_true(s.dirty)
+    var settings = Settings()
+    settings.open(TurbokodConfig())
+    settings.ui_set(String("theme"), String("1"))
+    assert_equal(settings.cfg.theme, String("Turbo C++ Modern"))
+    assert_true(settings.dirty)
 
 
 def test_settings_language_editor_round_trip() raises:
     """Edit opens the language editor on the selected language; adding a
     server, moving it to the top and saving stores an override with that
     priority."""
-    var s = Settings()
-    s.open(TurbokodConfig(), String("py"))
-    s.ui_act(String("lang_edit"))
-    assert_true(s.language_editor.active)
-    assert_true(s.language_editor.is_built_in)
-    var length = len(s.language_editor.candidates)
-    var first = s.language_editor.candidates[0]
-    s.language_editor.ui_act(String("add"))
-    s.language_editor.ui_set(String("command"), String("mylsp --stdio"))
-    assert_equal(len(s.language_editor.candidates), length + 1)
-    assert_equal(s.language_editor.candidates[0], first)
+    var settings = Settings()
+    settings.open(TurbokodConfig(), String("py"))
+    settings.ui_act(String("lang_edit"))
+    assert_true(settings.language_editor.active)
+    assert_true(settings.language_editor.is_built_in)
+    var length = len(settings.language_editor.candidates)
+    var first = settings.language_editor.candidates[0]
+    settings.language_editor.ui_act(String("add"))
+    settings.language_editor.ui_set(String("command"), String("mylsp --stdio"))
+    assert_equal(len(settings.language_editor.candidates), length + 1)
+    assert_equal(settings.language_editor.candidates[0], first)
     for _ in range(length):
-        s.language_editor.ui_act(String("up"))
-    assert_equal(s.language_editor.selected, 0)
-    s.language_editor.ui_act(String("save"))
-    s.consume_language_editor()
-    assert_false(s.language_editor.active)
-    assert_true(s.dirty)
-    assert_equal(len(s.cfg.language_servers), 1)
-    assert_equal(s.cfg.language_servers[0].argvs[0][0], String("mylsp"))
-    assert_equal(s.languages_view[s.selected_language].language_id, String("python"))
+        settings.language_editor.ui_act(String("up"))
+    assert_equal(settings.language_editor.selected, 0)
+    settings.language_editor.ui_act(String("save"))
+    settings.consume_language_editor()
+    assert_false(settings.language_editor.active)
+    assert_true(settings.dirty)
+    assert_equal(len(settings.cfg.language_servers), 1)
+    assert_equal(settings.cfg.language_servers[0].argvs[0][0], String("mylsp"))
+    assert_equal(settings.languages_view[settings.selected_language].language_id, String("python"))
 
 
 def test_settings_remove_language_override_marks_dirty() raises:
     """Removing the override for a custom language drops it from
     ``cfg.language_servers``, marks ``dirty``, and rebuilds the view so
     the row disappears (since the language has no built-in fallback)."""
-    var s = Settings()
+    var settings = Settings()
     var argvs = List[List[String]]()
     var argv = List[String]()
     argv.append(String("custom"))
@@ -1133,16 +1133,16 @@ def test_settings_remove_language_override_marks_dirty() raises:
     overrides.append(ov^)
     var c = TurbokodConfig()
     c.language_servers = overrides^
-    s.open(c)
+    settings.open(c)
     # Find and select the custom row.
-    for language_index in range(len(s.languages_view)):
-        if s.languages_view[language_index].language_id == String("xyzlang"):
-            s.selected_language = language_index
+    for language_index in range(len(settings.languages_view)):
+        if settings.languages_view[language_index].language_id == String("xyzlang"):
+            settings.selected_language = language_index
             break
-    s._remove_language_override()
-    assert_true(s.dirty)
-    assert_equal(len(s.cfg.language_servers), 0)
-    for ref language in s.languages_view:
+    settings._remove_language_override()
+    assert_true(settings.dirty)
+    assert_equal(len(settings.cfg.language_servers), 0)
+    for ref language in settings.languages_view:
         assert_true(language.language_id != String("xyzlang"))
 
 
@@ -1229,12 +1229,12 @@ def test_settings_languages_list_type_to_jump() raises:
     """The Languages table is type-to-jump: a letter selects the first
     language starting with it; a ⌘ / Ctrl / Alt chord is a command, not
     typing, and leaves the selection alone; a Shift-ed capital is typing."""
-    var s = Settings()
-    s.open(TurbokodConfig())
-    s.section = SECTION_LANGUAGES
+    var settings = Settings()
+    settings.open(TurbokodConfig())
+    settings.section = SECTION_LANGUAGES
     var expected = -1
-    for language_index in range(len(s.languages_view)):
-        var lid = s.languages_view[language_index].language_id
+    for language_index in range(len(settings.languages_view)):
+        var lid = settings.languages_view[language_index].language_id
         if len(lid.as_bytes()) > 0:
             var first = lid.as_bytes()[0]
             if first == 0x72 or first == 0x52:  # 'r' / 'R'
@@ -1244,18 +1244,18 @@ def test_settings_languages_list_type_to_jump() raises:
     var grid = GridForm()
     var screen = Rect(0, 0, 100, 40)
     var canvas = Canvas(100, 40)
-    grid.paint(s.ui(), canvas, screen)
+    grid.paint(settings.ui(), canvas, screen)
     grid.focus_key = String("languages")
-    var before = s.selected_language
+    var before = settings.selected_language
     for mods in [MOD_META, MOD_CTRL, MOD_ALT]:
-        for e in grid.handle_event(s.ui(), _key(UInt32(ord("r")), mods), screen):
+        for e in grid.handle_event(settings.ui(), _key(UInt32(ord("r")), mods), screen):
             if e.key == String("languages"):
-                s.ui_set(e.key, e.value)
-    assert_equal(s.selected_language, before)
+                settings.ui_set(e.key, e.value)
+    assert_equal(settings.selected_language, before)
     grid._type_ahead.reset()
-    for e in grid.handle_event(s.ui(), _key(UInt32(ord("R")), MOD_SHIFT), screen):
-        s.ui_set(e.key, e.value)
-    assert_equal(s.selected_language, expected)
+    for e in grid.handle_event(settings.ui(), _key(UInt32(ord("R")), MOD_SHIFT), screen):
+        settings.ui_set(e.key, e.value)
+    assert_equal(settings.selected_language, expected)
 
 
 def test_project_settings_on_save_table_type_to_jump() raises:
