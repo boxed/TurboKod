@@ -21273,23 +21273,23 @@ def _mojo_include_dirs(root: String) -> List[String]:
     return dirs^
 
 
-def _feed_popup(mut m: AnchoredMenu, event: Event, screen: Rect) -> Bool:
+def _feed_popup(mut menu: AnchoredMenu, event: Event, screen: Rect) -> Bool:
     """Route ``event`` to a contextual popup (keys to ``handle_key``,
     the rest to ``handle_mouse``); True when it submitted. One overload
     per popup type — they share the shape but no trait."""
     if event.kind == EVENT_KEY:
-        _ = m.handle_key(event)
+        _ = menu.handle_key(event)
     else:
-        _ = m.handle_mouse(event, screen)
-    return m.submitted
+        _ = menu.handle_mouse(event, screen)
+    return menu.submitted
 
 
-def _feed_popup(mut m: GitGutterMenu, event: Event, screen: Rect) -> Bool:
+def _feed_popup(mut menu: GitGutterMenu, event: Event, screen: Rect) -> Bool:
     if event.kind == EVENT_KEY:
-        _ = m.handle_key(event)
+        _ = menu.handle_key(event)
     else:
-        _ = m.handle_mouse(event, screen)
-    return m.submitted
+        _ = menu.handle_mouse(event, screen)
+    return menu.submitted
 
 
 def _feed_popup(mut m: BlamePopup, event: Event, screen: Rect) -> Bool:

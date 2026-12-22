@@ -518,62 +518,62 @@ def test_spell_menu_open_close_default_selection() raises:
     whether the project row is enabled — that's the safe default
     every time, easier to undo than accidentally training the team
     dict with a personal word."""
-    var m = AnchoredMenu()
-    m.open(Point(10, 5), spell_menu_items(True), String("helo"))
-    assert_true(m.active)
-    assert_equal(m.selected, 0)
-    assert_equal(m.subject, String("helo"))
-    assert_true(m.items[1].enabled)
-    m.close()
-    assert_false(m.active)
+    var menu = AnchoredMenu()
+    menu.open(Point(10, 5), spell_menu_items(True), String("helo"))
+    assert_true(menu.active)
+    assert_equal(menu.selected, 0)
+    assert_equal(menu.subject, String("helo"))
+    assert_true(menu.items[1].enabled)
+    menu.close()
+    assert_false(menu.active)
     # Open without a project: user-dict still selectable, project row
     # rendered but ``has_project=False`` so Enter on it is a no-op.
-    m.open(Point(0, 0), spell_menu_items(False), String("helo"))
-    assert_false(m.items[1].enabled)
+    menu.open(Point(0, 0), spell_menu_items(False), String("helo"))
+    assert_false(menu.items[1].enabled)
 
 
 def test_spell_menu_enter_on_user_resolves_with_add_user() raises:
-    var m = AnchoredMenu()
-    m.open(Point(0, 0), spell_menu_items(True), String("helo"))
+    var menu = AnchoredMenu()
+    menu.open(Point(0, 0), spell_menu_items(True), String("helo"))
     var event = Event.key_event(KEY_ENTER)
-    _ = m.handle_key(event)
-    assert_true(m.submitted)
-    assert_equal(m.action, SPELL_ACTION_ADD_USER)
+    _ = menu.handle_key(event)
+    assert_true(menu.submitted)
+    assert_equal(menu.action, SPELL_ACTION_ADD_USER)
 
 
 def test_spell_menu_skips_disabled_project_row() raises:
     """When ``has_project=False`` the arrows step over the grayed project
     row, as a native menu does, and a press on it picks nothing — the
     menu stays open on the user-dict row."""
-    var m = AnchoredMenu()
-    m.open(Point(0, 0), spell_menu_items(False), String("helo"))
-    _ = m.handle_key(Event.key_event(KEY_DOWN))
-    assert_equal(m.selected, 0)
-    m.selected = 1
-    _ = m.handle_key(Event.key_event(KEY_ENTER))
-    assert_false(m.submitted)
-    assert_true(m.active)
-    m.selected = 0
-    _ = m.handle_key(Event.key_event(KEY_ENTER))
-    assert_true(m.submitted)
-    assert_equal(m.action, SPELL_ACTION_ADD_USER)
+    var menu = AnchoredMenu()
+    menu.open(Point(0, 0), spell_menu_items(False), String("helo"))
+    _ = menu.handle_key(Event.key_event(KEY_DOWN))
+    assert_equal(menu.selected, 0)
+    menu.selected = 1
+    _ = menu.handle_key(Event.key_event(KEY_ENTER))
+    assert_false(menu.submitted)
+    assert_true(menu.active)
+    menu.selected = 0
+    _ = menu.handle_key(Event.key_event(KEY_ENTER))
+    assert_true(menu.submitted)
+    assert_equal(menu.action, SPELL_ACTION_ADD_USER)
 
 
 def test_spell_menu_enter_on_project_enabled_resolves_with_add_project() raises:
-    var m = AnchoredMenu()
-    m.open(Point(0, 0), spell_menu_items(True), String("helo"))
-    _ = m.handle_key(Event.key_event(KEY_DOWN))
-    _ = m.handle_key(Event.key_event(KEY_ENTER))
-    assert_true(m.submitted)
-    assert_equal(m.action, SPELL_ACTION_ADD_PROJECT)
+    var menu = AnchoredMenu()
+    menu.open(Point(0, 0), spell_menu_items(True), String("helo"))
+    _ = menu.handle_key(Event.key_event(KEY_DOWN))
+    _ = menu.handle_key(Event.key_event(KEY_ENTER))
+    assert_true(menu.submitted)
+    assert_equal(menu.action, SPELL_ACTION_ADD_PROJECT)
 
 
 def test_spell_menu_esc_dismisses() raises:
-    var m = AnchoredMenu()
-    m.open(Point(0, 0), spell_menu_items(True), String("helo"))
-    _ = m.handle_key(Event.key_event(KEY_ESC))
-    assert_true(m.submitted)
-    assert_equal(m.action, SPELL_ACTION_NONE)
+    var menu = AnchoredMenu()
+    menu.open(Point(0, 0), spell_menu_items(True), String("helo"))
+    _ = menu.handle_key(Event.key_event(KEY_ESC))
+    assert_true(menu.submitted)
+    assert_equal(menu.action, SPELL_ACTION_NONE)
 
 
 def test_has_spell_noinspection_directive_parses_intellij_forms() raises:

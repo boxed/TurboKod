@@ -1212,22 +1212,22 @@ def test_context_menu_separators_divide_groups_and_are_skipped() raises:
         String("Find References"), CTX_MENU_ACTION_REFERENCES, True,
     ))
     items.append(NativeMenuItem.separator())
-    var m = AnchoredMenu()
-    m.open(Point(0, 0), items^)
-    assert_equal(len(m.items), 3)
-    assert_equal(m.items[0].code, CTX_MENU_ACTION_DEFINITION)
-    assert_true(m.items[1].is_separator())
-    assert_equal(m.items[2].code, CTX_MENU_ACTION_REFERENCES)
-    assert_true(m.native_items()[1].is_separator())
-    _ = m.handle_key(Event.key_event(KEY_DOWN))
-    assert_equal(m.selected, 2)
-    _ = m.handle_key(Event.key_event(KEY_UP))
-    assert_equal(m.selected, 0)
-    _ = m.handle_key(Event.key_event(KEY_UP))     # wraps past the start, to the last item
-    assert_equal(m.selected, 2)
-    m.selected = 1
-    _ = m.handle_key(Event.key_event(KEY_ENTER))
-    assert_false(m.submitted)
+    var menu = AnchoredMenu()
+    menu.open(Point(0, 0), items^)
+    assert_equal(len(menu.items), 3)
+    assert_equal(menu.items[0].code, CTX_MENU_ACTION_DEFINITION)
+    assert_true(menu.items[1].is_separator())
+    assert_equal(menu.items[2].code, CTX_MENU_ACTION_REFERENCES)
+    assert_true(menu.native_items()[1].is_separator())
+    _ = menu.handle_key(Event.key_event(KEY_DOWN))
+    assert_equal(menu.selected, 2)
+    _ = menu.handle_key(Event.key_event(KEY_UP))
+    assert_equal(menu.selected, 0)
+    _ = menu.handle_key(Event.key_event(KEY_UP))     # wraps past the start, to the last item
+    assert_equal(menu.selected, 2)
+    menu.selected = 1
+    _ = menu.handle_key(Event.key_event(KEY_ENTER))
+    assert_false(menu.submitted)
 
 
 def test_alt_enter_menu_has_line_and_location_groups() raises:
