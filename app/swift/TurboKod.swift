@@ -6861,9 +6861,9 @@ extension AppController {
             }
         }
         chrome(ObjectIdentifier(v)).nativeSheet = alert.window
-        alert.beginSheetModal(for: win) { [weak self, weak v] resp in
-            guard let self = self, let v = v, resp != .abort else { return }
-            let pos = resp.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+        alert.beginSheetModal(for: win) { [weak self, weak v] response in
+            guard let self = self, let v = v, response != .abort else { return }
+            let pos = response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
             let choice = pos >= 0 && pos < order.count ? order[pos] : -1
             self.finishNativeSheet(v) { tk_desktop_native_confirm_answer(v.handle, Int64(choice)) }
         }
@@ -6883,9 +6883,9 @@ extension AppController {
         alert.accessoryView = field
         alert.window.initialFirstResponder = field
         chrome(ObjectIdentifier(v)).nativeSheet = alert.window
-        alert.beginSheetModal(for: win) { [weak self, weak v] resp in
-            guard let self = self, let v = v, resp != .abort else { return }
-            let ok = resp == .alertFirstButtonReturn
+        alert.beginSheetModal(for: win) { [weak self, weak v] response in
+            guard let self = self, let v = v, response != .abort else { return }
+            let ok = response == .alertFirstButtonReturn
             let text = field.stringValue
             self.finishNativeSheet(v) {
                 withUTF8Arg(text) { ptr, len in
@@ -6904,9 +6904,9 @@ extension AppController {
         for a in actions { alert.addButton(withTitle: a) }
         alert.addButton(withTitle: actions.isEmpty ? "OK" : "Dismiss").keyEquivalent = "\u{1b}"
         chrome(ObjectIdentifier(v)).nativeSheet = alert.window
-        alert.beginSheetModal(for: win) { [weak self, weak v] resp in
-            guard let self = self, let v = v, resp != .abort else { return }
-            let i = resp.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+        alert.beginSheetModal(for: win) { [weak self, weak v] response in
+            guard let self = self, let v = v, response != .abort else { return }
+            let i = response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
             let index = i >= 0 && i < actions.count ? i : -1
             self.finishNativeSheet(v) { tk_desktop_native_choice_answer(v.handle, Int64(index)); return 0 }
         }
@@ -6932,14 +6932,14 @@ extension AppController {
         alert.addButton(withTitle: "Apply")
         alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
         chrome(ObjectIdentifier(v)).nativeSheet = alert.window
-        alert.beginSheetModal(for: win) { [weak self, weak v] resp in
-            guard let self = self, let v = v, resp != .abort else { return }
+        alert.beginSheetModal(for: win) { [weak self, weak v] response in
+            guard let self = self, let v = v, response != .abort else { return }
             NSColorPanel.shared.orderOut(nil)
             let c = well.color.usingColorSpace(.sRGB) ?? well.color
             let packed = (Int((c.redComponent * 255).rounded()) << 16)
                 | (Int((c.greenComponent * 255).rounded()) << 8)
                 | Int((c.blueComponent * 255).rounded())
-            let ok = resp == .alertFirstButtonReturn
+            let ok = response == .alertFirstButtonReturn
             let mode = format.indexOfSelectedItem
             self.finishNativeSheet(v) {
                 tk_desktop_native_color_answer(v.handle, Int64(packed), Int64(mode), ok ? 1 : 0)
@@ -6957,9 +6957,9 @@ extension AppController {
         }
         panel.nameFieldStringValue = d["name"] as? String ?? ""
         chrome(ObjectIdentifier(v)).nativeSheet = panel
-        panel.beginSheetModal(for: win) { [weak self, weak v] resp in
-            guard let self = self, let v = v, resp != .abort else { return }
-            let path = resp == .OK ? (panel.url?.path ?? "") : ""
+        panel.beginSheetModal(for: win) { [weak self, weak v] response in
+            guard let self = self, let v = v, response != .abort else { return }
+            let path = response == .OK ? (panel.url?.path ?? "") : ""
             self.finishNativeSheet(v) {
                 withUTF8Arg(path) { ptr, len in
                     tk_desktop_native_save_as_answer(v.handle, ptr, len)
@@ -12068,8 +12068,8 @@ final class DebugInspectOverlay: NSView, NSTableViewDataSource, NSTableViewDeleg
         a.addButton(withTitle: "Add")
         a.addButton(withTitle: "Cancel")
         a.window.initialFirstResponder = field
-        a.beginSheetModal(for: win) { [weak self] resp in
-            guard resp == .alertFirstButtonReturn else { return }
+        a.beginSheetModal(for: win) { [weak self] response in
+            guard response == .alertFirstButtonReturn else { return }
             let e = field.stringValue.trimmingCharacters(in: .whitespaces)
             if !e.isEmpty { self?.act(3, -1, e) }
         }

@@ -325,12 +325,12 @@ def test_pytest_link_opens_project_relative_file() raises:
 
 
 def test_dap_classify_response() raises:
-    var resp = parse_json(String(
+    var response = parse_json(String(
         "{\"seq\":3,\"type\":\"response\",\"request_seq\":1,"
         + "\"success\":true,\"command\":\"initialize\","
         + "\"body\":{\"supportsConfigurationDoneRequest\":true}}"
     ))
-    var c = classify_dap_message(resp^)
+    var c = classify_dap_message(response^)
     assert_equal(c.kind, DAP_RESPONSE)
     assert_equal(c.seq, 3)
     assert_true(Bool(c.request_seq))
@@ -366,12 +366,12 @@ def test_dap_classify_reverse_request() raises:
 
 
 def test_dap_classify_response_with_failure() raises:
-    var resp = parse_json(String(
+    var response = parse_json(String(
         "{\"seq\":7,\"type\":\"response\",\"request_seq\":2,"
         + "\"success\":false,\"command\":\"launch\","
         + "\"message\":\"file not found\"}"
     ))
-    var c = classify_dap_message(resp^)
+    var c = classify_dap_message(response^)
     assert_equal(c.kind, DAP_RESPONSE)
     assert_true(Bool(c.success))
     assert_false(c.success.value())

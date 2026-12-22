@@ -4951,12 +4951,12 @@ struct LspManager(Copyable, Movable):
                 var applied = edit_count > 0
                 self._applyedit_file_edits = edits^
                 self._applyedit_pending = applied
-                var resp = json_object()
-                resp.put(String("applied"), json_bool(applied))
+                var response = json_object()
+                response.put(String("applied"), json_bool(applied))
                 self._log_server_request(
                     method, id_label, String(" files=") + String(edit_count),
                 )
-                self._reply(id, resp)
+                self._reply(id, response)
                 return
             if method == String("window/showMessageRequest"):
                 # Park the message + action titles + request id for a modal;

@@ -334,10 +334,10 @@ def test_lsp_drop_prefix_helper() raises:
 
 
 def test_lsp_classify_message() raises:
-    var resp = parse_json(String(
+    var response = parse_json(String(
         "{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{\"ok\":true}}"
     ))
-    var c = classify_message(resp^)
+    var c = classify_message(response^)
     assert_equal(c.kind, LSP_RESPONSE)
     assert_true(Bool(c.id))
     assert_true(c.id.value().is_int())
