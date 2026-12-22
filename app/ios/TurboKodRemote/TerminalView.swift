@@ -656,10 +656,10 @@ final class KeyBar: UIInputView {
             top.heightAnchor.constraint(equalToConstant: 38),
         ])
         func button(_ title: String, _ action: @escaping () -> Void) -> UIButton {
-            var cfg = UIButton.Configuration.gray()
-            cfg.title = title
-            cfg.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 10, bottom: 4, trailing: 10)
-            let b = UIButton(configuration: cfg, primaryAction: UIAction { _ in action() })
+            var config = UIButton.Configuration.gray()
+            config.title = title
+            config.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 10, bottom: 4, trailing: 10)
+            let b = UIButton(configuration: config, primaryAction: UIAction { _ in action() })
             keys.addArrangedSubview(b)
             return b
         }
@@ -705,21 +705,21 @@ final class KeyBar: UIInputView {
     private func showLatches() {
         guard let c = canvas else { return }
         for (b, latch, title) in [(ctrlButton!, c.ctrl, "ctrl"), (altButton!, c.alt, "alt")] {
-            var cfg: UIButton.Configuration
+            var config: UIButton.Configuration
             switch latch {
-            case .off: cfg = .gray()
-            case .once: cfg = .tinted()
-            case .locked: cfg = .filled()
+            case .off: config = .gray()
+            case .once: config = .tinted()
+            case .locked: config = .filled()
             }
-            cfg.title = title
+            config.title = title
             if latch == .locked {
-                cfg.image = UIImage(systemName: "lock.fill",
+                config.image = UIImage(systemName: "lock.fill",
                                     withConfiguration: UIImage.SymbolConfiguration(scale: .small))
-                cfg.imagePlacement = .trailing
-                cfg.imagePadding = 4
+                config.imagePlacement = .trailing
+                config.imagePadding = 4
             }
-            cfg.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 10, bottom: 4, trailing: 10)
-            b.configuration = cfg
+            config.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 10, bottom: 4, trailing: 10)
+            b.configuration = config
         }
     }
 
@@ -736,16 +736,16 @@ final class KeyBar: UIInputView {
         }))
         let list = Snippets.load(snippetKey)
         for (snippetIndex, text) in list.enumerated() {
-            var cfg = UIButton.Configuration.bordered()
-            cfg.title = text
-            cfg.cornerStyle = .capsule
-            cfg.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { a in
+            var config = UIButton.Configuration.bordered()
+            config.title = text
+            config.cornerStyle = .capsule
+            config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { a in
                 var a = a
                 a.font = UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)
                 return a
             }
-            cfg.contentInsets = NSDirectionalEdgeInsets(top: 3, leading: 10, bottom: 3, trailing: 10)
-            let b = UIButton(configuration: cfg, primaryAction: UIAction { [weak self] _ in
+            config.contentInsets = NSDirectionalEdgeInsets(top: 3, leading: 10, bottom: 3, trailing: 10)
+            let b = UIButton(configuration: config, primaryAction: UIAction { [weak self] _ in
                 self?.canvas?.typeText(text, run: true)
             })
             // A long press: the other things to do with it.

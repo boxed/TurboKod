@@ -644,12 +644,12 @@ def test_settings_panels_page_reorders_and_docks() raises:
     st.section = SECTION_PANELS
     st.ui_set(String("dock_order"), String("3"))
     st.ui_act(String("dock_up"))
-    assert_equal(st.cfg.dock_order, String("left,right,bottom,top"))
+    assert_equal(st.config.dock_order, String("left,right,bottom,top"))
     assert_equal(st.dock_order_sel, 2)
     st.ui_set(String("dock_test"), String("2"))
-    assert_equal(st.cfg.dock_test, String("left"))
+    assert_equal(st.config.dock_test, String("left"))
     st.ui_set(String("auto_hide_test"), String("1"))
-    assert_true(st.cfg.auto_hide_test)
+    assert_true(st.config.auto_hide_test)
     assert_true(st.dirty)
     # The grid draws the page, preview and all.
     var form = GridForm()

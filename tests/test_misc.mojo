@@ -1022,10 +1022,10 @@ def test_corrupt_config_is_not_clobbered_with_defaults() raises:
     _ = delete_path(corrupt_path)
 
     # 1. A clean save round-trips and is persistable.
-    var cfg = TurbokodConfig()
-    cfg.theme = String("MyCustomTheme")
-    cfg.font_size = 19
-    assert_true(save_config(cfg))
+    var config = TurbokodConfig()
+    config.theme = String("MyCustomTheme")
+    config.font_size = 19
+    assert_true(save_config(config))
     var loaded = load_config()
     assert_true(loaded.persistable)
     assert_equal(loaded.config.theme, String("MyCustomTheme"))
@@ -1060,9 +1060,9 @@ def test_an_unreadable_config_stays_put_and_is_not_saved_over() raises:
     var path = home + String("/.config/turbokod/config.json")
     _ = delete_path(path)
     _ = delete_path(path + String(".corrupt"))
-    var cfg = TurbokodConfig()
-    cfg.theme = String("MyCustomTheme")
-    assert_true(save_config(cfg))
+    var config = TurbokodConfig()
+    config.theme = String("MyCustomTheme")
+    assert_true(save_config(config))
     _ = capture_command([String("chmod"), String("000"), path])
     var loaded = load_config()
     _ = capture_command([String("chmod"), String("600"), path])

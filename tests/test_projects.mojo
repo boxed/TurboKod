@@ -17,10 +17,10 @@ from support import _SCREEN, _ensure_dir, _key, _test_home, setup_test_env
 
 
 def test_project_dirs_round_trip_through_config_json() raises:
-    var cfg = TurbokodConfig()
-    cfg.project_dirs.append(String("~/Projects"))
-    cfg.project_dirs.append(String("/work"))
-    var back = _config_from_json(_config_to_json(cfg))
+    var config = TurbokodConfig()
+    config.project_dirs.append(String("~/Projects"))
+    config.project_dirs.append(String("/work"))
+    var back = _config_from_json(_config_to_json(config))
     assert_equal(len(back.project_dirs), 2)
     assert_equal(back.project_dirs[0], String("~/Projects"))
     assert_equal(back.project_dirs[1], String("/work"))
@@ -54,18 +54,18 @@ def test_settings_projects_add_and_remove() raises:
     settings.ui_set(String("project_input"), String("~/Projects/"))
     settings.ui_act(String("proj_add"))
     assert_true(settings.dirty)
-    assert_equal(len(settings.cfg.project_dirs), 2)
-    assert_equal(settings.cfg.project_dirs[1], String("~/Projects"))
+    assert_equal(len(settings.config.project_dirs), 2)
+    assert_equal(settings.config.project_dirs[1], String("~/Projects"))
     assert_equal(settings.selected_project_dir, 1)
     assert_equal(settings.project_input, String(""))
     # Re-adding an existing folder just selects it.
     settings.ui_set(String("project_input"), String("/work"))
     settings.ui_act(String("proj_add"))
-    assert_equal(len(settings.cfg.project_dirs), 2)
+    assert_equal(len(settings.config.project_dirs), 2)
     assert_equal(settings.selected_project_dir, 0)
     settings.ui_act(String("proj_remove"))
-    assert_equal(len(settings.cfg.project_dirs), 1)
-    assert_equal(settings.cfg.project_dirs[0], String("~/Projects"))
+    assert_equal(len(settings.config.project_dirs), 1)
+    assert_equal(settings.config.project_dirs[0], String("~/Projects"))
 
 
 def test_quick_open_project_lists_subdirectories() raises:

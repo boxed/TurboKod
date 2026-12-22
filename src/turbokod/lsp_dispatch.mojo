@@ -4477,14 +4477,14 @@ struct LspManager(Copyable, Movable):
         )
         build_arr.append(json_str(out_dir))
         sphinx.put(String("buildCommand"), build_arr)
-        var cfg = json_object()
-        cfg.put(String("sphinx"), sphinx)
+        var config = json_object()
+        config.put(String("sphinx"), sphinx)
         _lsp_debug_log(
             String("esbonio config: src=") + src_dir
             + String(" python=") + python_cmd
             + String(" out=") + out_dir,
         )
-        return Optional[JsonValue](cfg^)
+        return Optional[JsonValue](config^)
 
     def _absorb_stderr(mut self):
         """Drain whatever's available on the server's stderr pipe and
@@ -4861,9 +4861,9 @@ struct LspManager(Copyable, Movable):
                         if item.is_object():
                             section = json_get_string(item, String("section"), section)
                         if section == String("esbonio"):
-                            var cfg_opt = self._esbonio_config()
-                            if cfg_opt:
-                                result.append(cfg_opt.value().copy())
+                            var config_opt = self._esbonio_config()
+                            if config_opt:
+                                result.append(config_opt.value().copy())
                                 continue
                         result.append(json_null())
                 self._log_server_request(

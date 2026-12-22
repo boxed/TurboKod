@@ -2012,7 +2012,7 @@ def test_json_floats_round_trip_as_text() raises:
 def test_detect_project_language_python_markers() raises:
     """``detect_project_language`` flags any project root that
     contains a known Python marker file (``pyproject.toml`` /
-    ``setup.py`` / ``setup.cfg``) as ``python``. A bare ``*.py``
+    ``setup.py`` / ``setup.config``) as ``python``. A bare ``*.py``
     at the root is enough on its own."""
     var root = _temp_path(String("_pylang"))
     _ = external_call["mkdir", Int32](
@@ -2030,11 +2030,11 @@ def test_detect_project_language_python_markers() raises:
     assert_true(write_file(setup, String("from setuptools import setup\n")))
     assert_equal(detect_project_language(root), String("python"))
     _ = external_call["unlink", Int32]((setup + String("\0")).unsafe_ptr())
-    # ``setup.cfg`` — same thing.
-    var setup_cfg = join_path(root, String("setup.cfg"))
-    assert_true(write_file(setup_cfg, String("[metadata]\nname = x\n")))
+    # ``setup.config`` — same thing.
+    var setup_config = join_path(root, String("setup.cfg"))
+    assert_true(write_file(setup_config, String("[metadata]\nname = x\n")))
     assert_equal(detect_project_language(root), String("python"))
-    _ = external_call["unlink", Int32]((setup_cfg + String("\0")).unsafe_ptr())
+    _ = external_call["unlink", Int32]((setup_config + String("\0")).unsafe_ptr())
     # Bare *.py at the root is the last-resort signal.
     var py_file = join_path(root, String("main.py"))
     assert_true(write_file(py_file, String("print('hi')\n")))

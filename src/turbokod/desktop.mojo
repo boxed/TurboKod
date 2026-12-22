@@ -10853,14 +10853,14 @@ struct Desktop(Movable):
         self.set_font_size(font_size)
         if done:
             self.config.welcome_done = True
-        self.settings.cfg.native_ui = self.config.native_ui
-        self.settings.cfg.platinum_ui = self.config.platinum_ui
-        self.settings.cfg.theme = self.config.theme
+        self.settings.config.native_ui = self.config.native_ui
+        self.settings.config.platinum_ui = self.config.platinum_ui
+        self.settings.config.theme = self.config.theme
         if len(self.settings._font_names) > 0:
             self.settings.font_choice = self.font_label()
-            self.settings.cfg.font_size = self.config.font_size
+            self.settings.config.font_size = self.config.font_size
             self.settings.area_font_choices = self._area_font_labels()
-            self.settings.cfg.area_font_sizes = self.config.area_font_sizes.copy()
+            self.settings.config.area_font_sizes = self.config.area_font_sizes.copy()
         self._view_config_changed()
 
     def close_tab(mut self, index: Int):
@@ -12279,13 +12279,13 @@ struct Desktop(Movable):
             self.config.native_ui = action == VIEW_NATIVE_UI
             self.config.platinum_ui = action == VIEW_PLATINUM_UI
             # An open Settings shows it, and writes it back with its edits
-            self.settings.cfg.native_ui = self.config.native_ui
-            self.settings.cfg.platinum_ui = self.config.platinum_ui
+            self.settings.config.native_ui = self.config.native_ui
+            self.settings.config.platinum_ui = self.config.platinum_ui
             self._view_config_changed()
             return Optional[String]()
         if action == VIEW_PROJECT_TABS:
             self.config.project_tabs = not self.config.project_tabs
-            self.settings.cfg.project_tabs = self.config.project_tabs
+            self.settings.config.project_tabs = self.config.project_tabs
             self._view_config_changed()
             return Optional[String]()
         if action == EDITOR_TOGGLE_MINIMAP:
@@ -15681,56 +15681,56 @@ struct Desktop(Movable):
             # Its own window leaves the menus usable meanwhile: the look
             # they change has to be what the dialog shows, or its next
             # edit writes back the one it opened with.
-            self.settings.cfg.native_ui = self.config.native_ui
-            self.settings.cfg.platinum_ui = self.config.platinum_ui
-            self.settings.cfg.theme = self.config.theme
+            self.settings.config.native_ui = self.config.native_ui
+            self.settings.config.platinum_ui = self.config.platinum_ui
+            self.settings.config.theme = self.config.theme
             # The dock menus move panels (and their kinds) meanwhile.
-            _copy_dock_settings(self.settings.cfg, self.config)
+            _copy_dock_settings(self.settings.config, self.config)
             if len(self.settings._font_names) > 0:
                 self.settings.font_choice = self.font_label()
-                self.settings.cfg.font_size = self.config.font_size
+                self.settings.config.font_size = self.config.font_size
                 self.settings.area_font_choices = self._area_font_labels()
-                self.settings.cfg.area_font_sizes = self.config.area_font_sizes.copy()
+                self.settings.config.area_font_sizes = self.config.area_font_sizes.copy()
         if self.settings.dirty:
-            self.config.auto_save = self.settings.cfg.auto_save
+            self.config.auto_save = self.settings.config.auto_save
             self.config.trim_trailing_whitespace = (
-                self.settings.cfg.trim_trailing_whitespace
+                self.settings.config.trim_trailing_whitespace
             )
             self.config.ensure_final_newline = (
-                self.settings.cfg.ensure_final_newline
+                self.settings.config.ensure_final_newline
             )
             # Keyword-arg compression is a pure display toggle — push it into
             # every editor on change so the next paint reflects it.
-            if self.settings.cfg.compress_kwargs != self.config.compress_kwargs:
-                self.config.compress_kwargs = self.settings.cfg.compress_kwargs
+            if self.settings.config.compress_kwargs != self.config.compress_kwargs:
+                self.config.compress_kwargs = self.settings.config.compress_kwargs
                 self._apply_view_config()
             # Caret blink: a pure paint toggle — the next frame's
             # ``_apply_view_config`` reads the new value, no extra apply.
-            self.config.cursor_blink = self.settings.cfg.cursor_blink
+            self.config.cursor_blink = self.settings.config.cursor_blink
             # Only new panes see it; running ones keep their transport.
-            self.config.terminal_tmux = self.settings.cfg.terminal_tmux
+            self.config.terminal_tmux = self.settings.config.terminal_tmux
             # Where each kind of panel docks: the open ones move too.
             var docks_moved = _dock_settings_differ(
-                self.settings.cfg, self.config,
+                self.settings.config, self.config,
             )
-            _copy_dock_settings(self.config, self.settings.cfg)
+            _copy_dock_settings(self.config, self.settings.config)
             if docks_moved:
                 self._adopt_dock_defaults()
                 for pane_index in range(len(self.terminal_panes)):
                     self._store_terminal_dock(pane_index)
             # The look (macOS-style UI or classic), the same as View ▸
             # macOS-style UI.
-            if self.settings.cfg.native_ui != self.config.native_ui \
-                    or self.settings.cfg.platinum_ui != self.config.platinum_ui:
-                self.config.native_ui = self.settings.cfg.native_ui
-                self.config.platinum_ui = self.settings.cfg.platinum_ui
+            if self.settings.config.native_ui != self.config.native_ui \
+                    or self.settings.config.platinum_ui != self.config.platinum_ui:
+                self.config.native_ui = self.settings.config.native_ui
+                self.config.platinum_ui = self.settings.config.platinum_ui
                 self._apply_view_config()
             # Language Server per-feature gates — plain bool copies; the
             # feature code reads ``self.config.lsp_*`` at request/paint time.
-            self.config.lsp_format_on_save = self.settings.cfg.lsp_format_on_save
-            self.config.lsp_signature_help = self.settings.cfg.lsp_signature_help
+            self.config.lsp_format_on_save = self.settings.config.lsp_format_on_save
+            self.config.lsp_signature_help = self.settings.config.lsp_signature_help
             self.config.lsp_document_highlight = (
-                self.settings.cfg.lsp_document_highlight
+                self.settings.config.lsp_document_highlight
             )
             # The annotation features below share the ``_document_features_key``
             # debounce and push results into per-editor overlays. Toggling
@@ -15741,23 +15741,23 @@ struct Desktop(Movable):
             #    ``_maybe_request_document_features`` actually re-requests
             #    instead of short-circuiting on the unchanged buffer.
             var inlay_changed = (
-                self.settings.cfg.lsp_inlay_hints != self.config.lsp_inlay_hints
+                self.settings.config.lsp_inlay_hints != self.config.lsp_inlay_hints
             )
             var codelens_changed = (
-                self.settings.cfg.lsp_code_lens != self.config.lsp_code_lens
+                self.settings.config.lsp_code_lens != self.config.lsp_code_lens
             )
             var colors_changed = (
-                self.settings.cfg.lsp_document_colors
+                self.settings.config.lsp_document_colors
                 != self.config.lsp_document_colors
             )
             var links_changed = (
-                self.settings.cfg.lsp_document_links
+                self.settings.config.lsp_document_links
                 != self.config.lsp_document_links
             )
-            self.config.lsp_inlay_hints = self.settings.cfg.lsp_inlay_hints
-            self.config.lsp_code_lens = self.settings.cfg.lsp_code_lens
-            self.config.lsp_document_colors = self.settings.cfg.lsp_document_colors
-            self.config.lsp_document_links = self.settings.cfg.lsp_document_links
+            self.config.lsp_inlay_hints = self.settings.config.lsp_inlay_hints
+            self.config.lsp_code_lens = self.settings.config.lsp_code_lens
+            self.config.lsp_document_colors = self.settings.config.lsp_document_colors
+            self.config.lsp_document_links = self.settings.config.lsp_document_links
             if inlay_changed or codelens_changed \
                     or colors_changed or links_changed:
                 # Force a re-request next frame (covers every turn-on).
@@ -15781,17 +15781,17 @@ struct Desktop(Movable):
                         self.windows.windows[wi].editor.set_document_links(
                             List[TextEditEntry]()
                         )
-            self.config.lsp_linked_editing = self.settings.cfg.lsp_linked_editing
-            self.config.lsp_server_progress = self.settings.cfg.lsp_server_progress
+            self.config.lsp_linked_editing = self.settings.config.lsp_linked_editing
+            self.config.lsp_server_progress = self.settings.config.lsp_server_progress
             self.config.language_servers = (
-                self.settings.cfg.language_servers.copy()
+                self.settings.config.language_servers.copy()
             )
-            self.config.project_dirs = self.settings.cfg.project_dirs.copy()
+            self.config.project_dirs = self.settings.config.project_dirs.copy()
             # Apply a theme change live (retints chrome + syntax) before
             # persisting. ``set_theme`` updates ``config.theme`` too, so the
             # ``_persist_config`` below writes the new name.
-            if self.settings.cfg.theme != self.config.theme:
-                var new_theme = self.settings.cfg.theme.copy()
+            if self.settings.config.theme != self.config.theme:
+                var new_theme = self.settings.config.theme.copy()
                 self.set_theme(new_theme)
             # Same live-apply for a font change — ``set_font`` updates
             # ``config.font`` and bumps ``font_version`` for the host.
@@ -15802,26 +15802,26 @@ struct Desktop(Movable):
             # And for a size change — ``set_font_size`` clamps, updates
             # ``config.font_size``, and bumps ``font_version``.
             if len(self.settings._font_names) > 0 \
-                    and self.settings.cfg.font_size \
+                    and self.settings.config.font_size \
                         != self.config.font_size:
-                self.set_font_size(self.settings.cfg.font_size)
+                self.set_font_size(self.settings.config.font_size)
             if len(self.settings._font_names) > 0:
                 for slot in range(len(self.settings.area_font_choices)):
                     if self.settings.area_font_choices[slot] \
                             != self.area_font_label(slot):
                         var label = self.settings.area_font_choices[slot].copy()
                         self.set_area_font(slot, label)
-                for slot in range(len(self.settings.cfg.area_font_sizes)):
-                    if self.settings.cfg.area_font_sizes[slot] \
+                for slot in range(len(self.settings.config.area_font_sizes)):
+                    if self.settings.config.area_font_sizes[slot] \
                             != self.config.area_font_sizes[slot]:
                         self.set_area_font_size(
-                            slot, self.settings.cfg.area_font_sizes[slot],
+                            slot, self.settings.config.area_font_sizes[slot],
                         )
             # Wrap mode (Settings ▸ Editor). Applying it re-pushes the value
             # into every editor and re-reveals each cursor, since the
             # buffer-row ↔ screen-row relationship changes with the mode.
-            if self.settings.cfg.wrap_mode != self.config.wrap_mode:
-                self.config.wrap_mode = self.settings.cfg.wrap_mode
+            if self.settings.config.wrap_mode != self.config.wrap_mode:
+                self.config.wrap_mode = self.settings.config.wrap_mode
                 self._apply_view_config()
                 self._reveal_all_cursors()
             # Smart-wrap comma trigger. Re-layout (and re-reveal cursors,

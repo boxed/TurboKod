@@ -1094,10 +1094,10 @@ def lsp_initialize_params(
     # Advertise workspace/didChangeConfiguration so servers accept our
     # "settings changed, please re-read" kick (sent when the user changes
     # settings — see ``notify_configuration_changed``).
-    var didchange_cfg_caps = json_object()
-    didchange_cfg_caps.put(String("dynamicRegistration"), json_bool(True))
+    var didchange_config_caps = json_object()
+    didchange_config_caps.put(String("dynamicRegistration"), json_bool(True))
     workspace_caps.put(
-        String("didChangeConfiguration"), didchange_cfg_caps,
+        String("didChangeConfiguration"), didchange_config_caps,
     )
     # Advertise workspace/didCreateFiles so servers that fix up imports /
     # index on file creation know we'll notify them (sent on Save As of a

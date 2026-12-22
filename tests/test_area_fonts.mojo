@@ -77,10 +77,10 @@ def test_editor_text_paints_in_the_code_slot_inside_a_ui_frame() raises:
 
 
 def test_area_fonts_round_trip_and_default_to_the_font() raises:
-    var cfg = TurbokodConfig()
-    cfg.font = String("Menlo")
-    cfg.area_fonts[Int(FONT_TERMINAL)] = String(AREA_BUNDLED_FONT)
-    var back = _config_from_json(_config_to_json(cfg))
+    var config = TurbokodConfig()
+    config.font = String("Menlo")
+    config.area_fonts[Int(FONT_TERMINAL)] = String(AREA_BUNDLED_FONT)
+    var back = _config_from_json(_config_to_json(config))
     assert_equal(back.area_fonts[Int(FONT_TERMINAL)], String(AREA_BUNDLED_FONT))
     assert_equal(back.area_fonts[Int(FONT_DEBUGGER)], String(""))
     var desktop = Desktop()
@@ -100,11 +100,11 @@ def test_area_fonts_round_trip_and_default_to_the_font() raises:
 
 
 def test_the_retired_classic_font_reads_as_the_vga_font() raises:
-    var cfg = _config_from_json(parse_json(String(
+    var config = _config_from_json(parse_json(String(
         '{"font": "Px437 IBM VGA 8x16", "font_terminal": "Px437 IBM VGA 8x16"}'
     )))
-    assert_equal(cfg.font, String(""))
-    assert_equal(cfg.area_fonts[Int(FONT_TERMINAL)], String(AREA_BUNDLED_FONT))
+    assert_equal(config.font, String(""))
+    assert_equal(config.area_fonts[Int(FONT_TERMINAL)], String(AREA_BUNDLED_FONT))
 
 
 def test_turbo_vision_look_draws_its_ui_in_the_vga_font_at_its_ideal_size() raises:
@@ -137,7 +137,7 @@ def test_settings_chooses_fonts_by_searching() raises:
     assert_true(_has_key(settings._appearance_ui(), String("pick_font_2")))
     assert_true(not _has_key(settings._appearance_ui(), String("pick_font_0")))
     assert_true(not _has_key(settings._appearance_ui(), String("font_larger")))
-    settings.cfg.native_ui = True
+    settings.config.native_ui = True
     assert_true(_has_key(settings._appearance_ui(), String("pick_font_0")))
     assert_true(_has_key(settings._appearance_ui(), String("font_larger")))
     settings.ui_act(String("pick_font_2"))
@@ -270,10 +270,10 @@ def test_the_debug_panes_log_wraps_to_the_terminal_fonts_grid() raises:
 
 
 def test_area_font_sizes_round_trip_clamped() raises:
-    var cfg = TurbokodConfig()
-    cfg.area_font_sizes[Int(FONT_TERMINAL)] = 12
-    cfg.area_font_sizes[Int(FONT_DEBUGGER)] = 2
-    var back = _config_from_json(_config_to_json(cfg))
+    var config = TurbokodConfig()
+    config.area_font_sizes[Int(FONT_TERMINAL)] = 12
+    config.area_font_sizes[Int(FONT_DEBUGGER)] = 2
+    var back = _config_from_json(_config_to_json(config))
     assert_equal(back.area_font_sizes[Int(FONT_TERMINAL)], 12)
     assert_equal(back.area_font_sizes[Int(FONT_DEBUGGER)], 6)
     assert_equal(back.area_font_sizes[Int(FONT_UI)], 0)
@@ -298,13 +298,13 @@ def test_settings_steps_an_areas_font_size_from_the_fonts() raises:
     assert_true(_has_key(settings._appearance_ui(), String("area_larger_3")))
     settings._font_effective_size = 16
     settings.ui_act(String("area_smaller_2"))
-    assert_equal(settings.cfg.area_font_sizes[2], 15)
+    assert_equal(settings.config.area_font_sizes[2], 15)
     assert_true(settings.dirty)
     settings.ui_act(String("area_larger_2"))
     settings.ui_act(String("area_larger_2"))
-    assert_equal(settings.cfg.area_font_sizes[2], 17)
+    assert_equal(settings.config.area_font_sizes[2], 17)
     settings.ui_act(String("area_same_2"))
-    assert_equal(settings.cfg.area_font_sizes[2], 0)
+    assert_equal(settings.config.area_font_sizes[2], 0)
 
 
 def _half_size_code(mut window: Window):
@@ -314,13 +314,13 @@ def _half_size_code(mut window: Window):
 
 
 def test_the_code_font_size_round_trips_under_its_own_key() raises:
-    var cfg = TurbokodConfig()
-    cfg.area_font_sizes[Int(FONT_CODE)] = 12
-    var text = _config_to_json(cfg)
+    var config = TurbokodConfig()
+    config.area_font_sizes[Int(FONT_CODE)] = 12
+    var text = _config_to_json(config)
     assert_equal(json_get_int(text, String("font_code_size"), 0), 12)
     var back = _config_from_json(text)
     assert_equal(back.area_font_sizes[Int(FONT_CODE)], 12)
-    assert_equal(back.font, cfg.font)
+    assert_equal(back.font, config.font)
 
 
 def test_the_code_has_a_size_of_its_own_only_in_the_turbo_vision_look() raises:
@@ -412,10 +412,10 @@ def test_settings_offers_the_code_a_size_in_the_turbo_vision_look() raises:
     assert_true(_has_key(settings._appearance_ui(), String("area_larger_1")))
     assert_true(not _has_key(settings._appearance_ui(), String("font_larger")))
     settings.ui_act(String("area_larger_1"))
-    assert_equal(settings.cfg.area_font_sizes[1], 17)
+    assert_equal(settings.config.area_font_sizes[1], 17)
     settings.ui_act(String("area_same_1"))
-    assert_equal(settings.cfg.area_font_sizes[1], 0)
-    settings.cfg.native_ui = True                  # the macOS look: the Font sets the cell
+    assert_equal(settings.config.area_font_sizes[1], 0)
+    settings.config.native_ui = True                  # the macOS look: the Font sets the cell
     assert_true(not _has_key(settings._appearance_ui(), String("area_larger_1")))
     assert_true(_has_key(settings._appearance_ui(), String("font_larger")))
 

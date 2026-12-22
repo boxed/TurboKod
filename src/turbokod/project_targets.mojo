@@ -407,7 +407,7 @@ def detect_project_language(project_root: String) -> String:
     Heuristic order — first match wins:
 
       1. ``pyproject.toml``       (modern Python: setuptools, poetry, hatch, uv, pdm)
-      2. ``setup.py`` / ``setup.cfg``  (legacy Python)
+      2. ``setup.py`` / ``setup.config``  (legacy Python)
       3. any ``*.py`` file at the project root
     """
     if len(project_root.as_bytes()) == 0:
@@ -606,7 +606,7 @@ def pytest_python_files(project_root: String) -> List[String]:
     collects), or empty when unconfigured — then callers use pytest's
     built-in defaults. Reads, in pytest's config precedence: ``pytest.ini``
     ``[pytest]`` → ``pyproject.toml`` ``[tool.pytest.ini_options]`` →
-    ``tox.ini`` ``[pytest]`` → ``setup.cfg`` ``[tool:pytest]``.
+    ``tox.ini`` ``[pytest]`` → ``setup.config`` ``[tool:pytest]``.
 
     This is why the gutter run-icons show up for projects like myapp that
     set ``python_files = ... *__tests.py`` instead of the default."""

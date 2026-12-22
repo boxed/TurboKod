@@ -3146,10 +3146,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     /// rather than competing with the checkmark. nil on a system without
     /// the symbol, in which case the row just goes unmarked.
     static let openElsewhereStateImage: NSImage? = {
-        let cfg = NSImage.SymbolConfiguration(pointSize: 8, weight: .semibold)
+        let config = NSImage.SymbolConfiguration(pointSize: 8, weight: .semibold)
         guard let img = NSImage(systemSymbolName: "diamond.fill",
                                 accessibilityDescription: "open in another window")?
-                .withSymbolConfiguration(cfg) else { return nil }
+                .withSymbolConfiguration(config) else { return nil }
         img.isTemplate = true
         return img
     }()
@@ -3164,10 +3164,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     static func menuIcon(_ name: String) -> NSImage {
         if let img = menuIconCache[name] { return img }
         let box = NSSize(width: 18, height: 16)
-        let cfg = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
+        let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
         let sym = name.isEmpty ? nil
             : NSImage(systemSymbolName: name, accessibilityDescription: nil)?
-                .withSymbolConfiguration(cfg)
+                .withSymbolConfiguration(config)
         let img = NSImage(size: box, flipped: false) { rect in
             guard let sym = sym else { return true }
             let s = sym.size
@@ -7218,9 +7218,9 @@ final class TabStripView: NSView {
                 NSColor.labelColor.withAlphaComponent(0.1).setFill()
                 NSBezierPath(roundedRect: c, xRadius: 4, yRadius: 4).fill()
             }
-            let cfg = NSImage.SymbolConfiguration(pointSize: 9, weight: .semibold)
+            let config = NSImage.SymbolConfiguration(pointSize: 9, weight: .semibold)
             if let img = NSImage(systemSymbolName: "xmark", accessibilityDescription: "Close tab")?
-                .withSymbolConfiguration(cfg) {
+                .withSymbolConfiguration(config) {
                 let tinted = img.copy() as! NSImage
                 tinted.lockFocus()
                 NSColor.secondaryLabelColor.set()

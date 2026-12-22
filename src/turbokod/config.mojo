@@ -547,177 +547,177 @@ def _config_from_json(root: JsonValue) raises -> TurbokodConfig:
     file aside for recovery, while the merge-on-save and change-watcher
     paths just skip this round.
     """
-    var cfg = TurbokodConfig()
+    var config = TurbokodConfig()
     if not root.is_object():
         raise Error("config: root is not a JSON object")
-    cfg.line_numbers = json_get_bool(
-        root, String("line_numbers"), cfg.line_numbers,
+    config.line_numbers = json_get_bool(
+        root, String("line_numbers"), config.line_numbers,
     )
     # ``wrap_mode`` (int) is authoritative; fall back to the legacy
     # ``soft_wrap`` bool so configs written by older builds still wrap.
     var legacy_soft = WRAP_SOFT if json_get_bool(
         root, String("soft_wrap"), False,
     ) else WRAP_NONE
-    cfg.wrap_mode = json_get_int(
+    config.wrap_mode = json_get_int(
         root, String("wrap_mode"), legacy_soft,
     )
-    cfg.smart_wrap_comma_threshold = json_get_int(
+    config.smart_wrap_comma_threshold = json_get_int(
         root, String("smart_wrap_comma_threshold"),
-        cfg.smart_wrap_comma_threshold,
+        config.smart_wrap_comma_threshold,
     )
-    cfg.git_changes = json_get_bool(
-        root, String("git_changes"), cfg.git_changes,
+    config.git_changes = json_get_bool(
+        root, String("git_changes"), config.git_changes,
     )
-    cfg.tab_bar = json_get_bool(root, String("tab_bar"), cfg.tab_bar)
-    cfg.native_ui = json_get_bool(root, String("native_ui"), cfg.native_ui)
-    cfg.platinum_ui = json_get_bool(
-        root, String("platinum_ui"), cfg.platinum_ui,
+    config.tab_bar = json_get_bool(root, String("tab_bar"), config.tab_bar)
+    config.native_ui = json_get_bool(root, String("native_ui"), config.native_ui)
+    config.platinum_ui = json_get_bool(
+        root, String("platinum_ui"), config.platinum_ui,
     )
-    cfg.welcome_done = json_get_bool(
-        root, String("welcome_done"), cfg.welcome_done,
+    config.welcome_done = json_get_bool(
+        root, String("welcome_done"), config.welcome_done,
     )
-    cfg.minimap = json_get_bool(root, String("minimap"), cfg.minimap)
-    cfg.sticky_scroll = json_get_bool(
-        root, String("sticky_scroll"), cfg.sticky_scroll,
+    config.minimap = json_get_bool(root, String("minimap"), config.minimap)
+    config.sticky_scroll = json_get_bool(
+        root, String("sticky_scroll"), config.sticky_scroll,
     )
-    cfg.auto_save = json_get_bool(
-        root, String("auto_save"), cfg.auto_save,
+    config.auto_save = json_get_bool(
+        root, String("auto_save"), config.auto_save,
     )
-    cfg.trim_trailing_whitespace = json_get_bool(
+    config.trim_trailing_whitespace = json_get_bool(
         root, String("trim_trailing_whitespace"),
-        cfg.trim_trailing_whitespace,
+        config.trim_trailing_whitespace,
     )
-    cfg.ensure_final_newline = json_get_bool(
+    config.ensure_final_newline = json_get_bool(
         root, String("ensure_final_newline"),
-        cfg.ensure_final_newline,
+        config.ensure_final_newline,
     )
-    cfg.compress_kwargs = json_get_bool(
-        root, String("compress_kwargs"), cfg.compress_kwargs,
+    config.compress_kwargs = json_get_bool(
+        root, String("compress_kwargs"), config.compress_kwargs,
     )
-    cfg.cursor_blink = json_get_bool(
-        root, String("cursor_blink"), cfg.cursor_blink,
+    config.cursor_blink = json_get_bool(
+        root, String("cursor_blink"), config.cursor_blink,
     )
-    cfg.terminal_tmux = json_get_bool(
-        root, String("terminal_tmux"), cfg.terminal_tmux,
+    config.terminal_tmux = json_get_bool(
+        root, String("terminal_tmux"), config.terminal_tmux,
     )
-    cfg.test_split_wide = _split_fraction(json_get_int(
-        root, String("test_split_wide"), cfg.test_split_wide,
+    config.test_split_wide = _split_fraction(json_get_int(
+        root, String("test_split_wide"), config.test_split_wide,
     ))
-    cfg.test_split_tall = _split_fraction(json_get_int(
-        root, String("test_split_tall"), cfg.test_split_tall,
+    config.test_split_tall = _split_fraction(json_get_int(
+        root, String("test_split_tall"), config.test_split_tall,
     ))
-    cfg.dock_terminal = json_get_string(
-        root, String("dock_terminal"), cfg.dock_terminal,
+    config.dock_terminal = json_get_string(
+        root, String("dock_terminal"), config.dock_terminal,
     )
-    cfg.dock_debug = json_get_string(root, String("dock_debug"), cfg.dock_debug)
-    cfg.dock_test = json_get_string(root, String("dock_test"), cfg.dock_test)
-    cfg.dock_find_results = json_get_string(
-        root, String("dock_find_results"), cfg.dock_find_results,
+    config.dock_debug = json_get_string(root, String("dock_debug"), config.dock_debug)
+    config.dock_test = json_get_string(root, String("dock_test"), config.dock_test)
+    config.dock_find_results = json_get_string(
+        root, String("dock_find_results"), config.dock_find_results,
     )
-    cfg.dock_tasks = json_get_string(root, String("dock_tasks"), cfg.dock_tasks)
-    cfg.tasks_panel = json_get_bool(root, String("tasks_panel"), cfg.tasks_panel)
-    cfg.project_tabs = json_get_bool(
-        root, String("project_tabs"), cfg.project_tabs,
+    config.dock_tasks = json_get_string(root, String("dock_tasks"), config.dock_tasks)
+    config.tasks_panel = json_get_bool(root, String("tasks_panel"), config.tasks_panel)
+    config.project_tabs = json_get_bool(
+        root, String("project_tabs"), config.project_tabs,
     )
-    cfg.task_command = json_get_string(
-        root, String("task_command"), cfg.task_command,
+    config.task_command = json_get_string(
+        root, String("task_command"), config.task_command,
     )
-    cfg.auto_hide_terminal = json_get_bool(
-        root, String("auto_hide_terminal"), cfg.auto_hide_terminal,
+    config.auto_hide_terminal = json_get_bool(
+        root, String("auto_hide_terminal"), config.auto_hide_terminal,
     )
-    cfg.auto_hide_debug = json_get_bool(
-        root, String("auto_hide_debug"), cfg.auto_hide_debug,
+    config.auto_hide_debug = json_get_bool(
+        root, String("auto_hide_debug"), config.auto_hide_debug,
     )
-    cfg.auto_hide_test = json_get_bool(
-        root, String("auto_hide_test"), cfg.auto_hide_test,
+    config.auto_hide_test = json_get_bool(
+        root, String("auto_hide_test"), config.auto_hide_test,
     )
-    cfg.auto_hide_find_results = json_get_bool(
-        root, String("auto_hide_find_results"), cfg.auto_hide_find_results,
+    config.auto_hide_find_results = json_get_bool(
+        root, String("auto_hide_find_results"), config.auto_hide_find_results,
     )
-    cfg.auto_hide_tasks = json_get_bool(
-        root, String("auto_hide_tasks"), cfg.auto_hide_tasks,
+    config.auto_hide_tasks = json_get_bool(
+        root, String("auto_hide_tasks"), config.auto_hide_tasks,
     )
-    cfg.dock_left_cols = _dock_size(json_get_int(
-        root, String("dock_left_cols"), cfg.dock_left_cols,
+    config.dock_left_cols = _dock_size(json_get_int(
+        root, String("dock_left_cols"), config.dock_left_cols,
     ))
-    cfg.dock_right_cols = _dock_size(json_get_int(
-        root, String("dock_right_cols"), cfg.dock_right_cols,
+    config.dock_right_cols = _dock_size(json_get_int(
+        root, String("dock_right_cols"), config.dock_right_cols,
     ))
-    cfg.dock_top_rows = _dock_size(json_get_int(
-        root, String("dock_top_rows"), cfg.dock_top_rows,
+    config.dock_top_rows = _dock_size(json_get_int(
+        root, String("dock_top_rows"), config.dock_top_rows,
     ))
-    cfg.dock_order = json_get_string(root, String("dock_order"), cfg.dock_order)
-    cfg.lsp_format_on_save = json_get_bool(
-        root, String("lsp_format_on_save"), cfg.lsp_format_on_save,
+    config.dock_order = json_get_string(root, String("dock_order"), config.dock_order)
+    config.lsp_format_on_save = json_get_bool(
+        root, String("lsp_format_on_save"), config.lsp_format_on_save,
     )
-    cfg.lsp_signature_help = json_get_bool(
-        root, String("lsp_signature_help"), cfg.lsp_signature_help,
+    config.lsp_signature_help = json_get_bool(
+        root, String("lsp_signature_help"), config.lsp_signature_help,
     )
-    cfg.lsp_document_highlight = json_get_bool(
+    config.lsp_document_highlight = json_get_bool(
         root, String("lsp_document_highlight"),
-        cfg.lsp_document_highlight,
+        config.lsp_document_highlight,
     )
-    cfg.lsp_document_links = json_get_bool(
-        root, String("lsp_document_links"), cfg.lsp_document_links,
+    config.lsp_document_links = json_get_bool(
+        root, String("lsp_document_links"), config.lsp_document_links,
     )
-    cfg.lsp_inlay_hints = json_get_bool(
-        root, String("lsp_inlay_hints"), cfg.lsp_inlay_hints,
+    config.lsp_inlay_hints = json_get_bool(
+        root, String("lsp_inlay_hints"), config.lsp_inlay_hints,
     )
-    cfg.lsp_code_lens = json_get_bool(
-        root, String("lsp_code_lens"), cfg.lsp_code_lens,
+    config.lsp_code_lens = json_get_bool(
+        root, String("lsp_code_lens"), config.lsp_code_lens,
     )
-    cfg.lsp_document_colors = json_get_bool(
-        root, String("lsp_document_colors"), cfg.lsp_document_colors,
+    config.lsp_document_colors = json_get_bool(
+        root, String("lsp_document_colors"), config.lsp_document_colors,
     )
-    cfg.lsp_linked_editing = json_get_bool(
-        root, String("lsp_linked_editing"), cfg.lsp_linked_editing,
+    config.lsp_linked_editing = json_get_bool(
+        root, String("lsp_linked_editing"), config.lsp_linked_editing,
     )
-    cfg.lsp_server_progress = json_get_bool(
-        root, String("lsp_server_progress"), cfg.lsp_server_progress,
+    config.lsp_server_progress = json_get_bool(
+        root, String("lsp_server_progress"), config.lsp_server_progress,
     )
     var theme_v = json_get_string(root, String("theme"))
     if len(theme_v.as_bytes()) > 0:
-        cfg.theme = theme_v
-    cfg.font = json_get_string(root, String("font"))
-    if cfg.font == _RETIRED_CLASSIC_FONT:
-        cfg.font = String("")
-    cfg.font_size = json_get_int(
-        root, String("font_size"), cfg.font_size,
+        config.theme = theme_v
+    config.font = json_get_string(root, String("font"))
+    if config.font == _RETIRED_CLASSIC_FONT:
+        config.font = String("")
+    config.font_size = json_get_int(
+        root, String("font_size"), config.font_size,
     )
     # 0 means "use the default"; any explicit size is clamped to the
     # same range the stepper / set_font_size enforce, so a corrupt or
     # hand-edited config can't briefly push a negative or absurd size
     # to the host at startup.
-    if cfg.font_size != 0:
-        if cfg.font_size < MIN_FONT_SIZE:
-            cfg.font_size = MIN_FONT_SIZE
-        elif cfg.font_size > MAX_FONT_SIZE:
-            cfg.font_size = MAX_FONT_SIZE
-    for slot in range(len(cfg.area_fonts)):
+    if config.font_size != 0:
+        if config.font_size < MIN_FONT_SIZE:
+            config.font_size = MIN_FONT_SIZE
+        elif config.font_size > MAX_FONT_SIZE:
+            config.font_size = MAX_FONT_SIZE
+    for slot in range(len(config.area_fonts)):
         var key = area_font_key(slot)
         if len(key.as_bytes()) > 0:
             var v = json_get_string(root, key)
             if v == _RETIRED_CLASSIC_FONT:
                 v = String(AREA_BUNDLED_FONT)
-            cfg.area_fonts[slot] = v
+            config.area_fonts[slot] = v
         var size = json_get_int(root, area_font_size_key(slot), 0)
         if size != 0:
             size = max(MIN_FONT_SIZE, min(size, MAX_FONT_SIZE))
-        cfg.area_font_sizes[slot] = size
-    cfg.max_open_windows = json_get_int(
-        root, String("max_open_windows"), cfg.max_open_windows,
+        config.area_font_sizes[slot] = size
+    config.max_open_windows = json_get_int(
+        root, String("max_open_windows"), config.max_open_windows,
     )
     # Negative is meaningless — fold it into "no limit" (0) so a
     # corrupt or hand-edited config can't wedge the cap below zero.
-    if cfg.max_open_windows < 0:
-        cfg.max_open_windows = 0
-    cfg.recent_projects = json_get_string_array(
+    if config.max_open_windows < 0:
+        config.max_open_windows = 0
+    config.recent_projects = json_get_string_array(
         root, String("recent_projects"),
     )
-    cfg.recent_files = json_get_string_array(
+    config.recent_files = json_get_string_array(
         root, String("recent_files"),
     )
-    cfg.project_dirs = json_get_string_array(
+    config.project_dirs = json_get_string_array(
         root, String("project_dirs"),
     )
     var osa = root.object_get(String("on_save_actions"))
@@ -725,7 +725,7 @@ def _config_from_json(root: JsonValue) raises -> TurbokodConfig:
         var arr = osa.value().copy()
         for ref item in arr.arr_v:
             if item.is_object():
-                cfg.on_save_actions.append(OnSaveAction.from_json(item))
+                config.on_save_actions.append(OnSaveAction.from_json(item))
     var lsv = root.object_get(String("language_servers"))
     if lsv and lsv.value().is_array():
         var arr = lsv.value().copy()
@@ -752,8 +752,8 @@ def _config_from_json(root: JsonValue) raises -> TurbokodConfig:
                             argv.append(s.as_str())
                     if len(argv) > 0:
                         ov.argvs.append(argv^)
-            cfg.language_servers.append(ov^)
-    return cfg^
+            config.language_servers.append(ov^)
+    return config^
 
 
 def try_read_config() -> Optional[TurbokodConfig]:
@@ -771,8 +771,8 @@ def try_read_config() -> Optional[TurbokodConfig]:
     if not stat_file(path).ok:
         return Optional[TurbokodConfig]()
     try:
-        var cfg = _config_from_json(parse_json(read_file(path)))
-        return Optional[TurbokodConfig](cfg^)
+        var config = _config_from_json(parse_json(read_file(path)))
+        return Optional[TurbokodConfig](config^)
     except:
         return Optional[TurbokodConfig]()
 
@@ -807,8 +807,8 @@ def load_config() -> ConfigLoad:
         print("config: load_config: can't read:", String(e))
         return ConfigLoad(TurbokodConfig(), False)
     try:
-        var cfg = _config_from_json(parse_json(text))
-        return ConfigLoad(cfg^, True)
+        var config = _config_from_json(parse_json(text))
+        return ConfigLoad(config^, True)
     except e:
         # It was read but doesn't parse. Log, move it aside, and return
         # defaults that won't clobber the original (see ConfigLoad).

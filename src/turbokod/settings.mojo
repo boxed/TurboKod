@@ -18,7 +18,7 @@ macOS it gets its own window — the grid projection in a cell window, or a
 native window in the macOS-style UI — so the workspace stays visible while
 a theme change retints it.
 
-Edits commit immediately to the working copies (``self.cfg.auto_save`` etc).
+Edits commit immediately to the working copies (``self.config.auto_save`` etc).
 The host syncs them back into ``TurbokodConfig`` while ``self.dirty`` is
 set (``Desktop._sync_settings``) and writes the config to disk.
 """
@@ -114,7 +114,7 @@ struct Settings(Movable, UIDialog):
     var close_requested: Bool
     """Close was pressed; the host syncs the last edits, then closes."""
     var section: Int
-    var cfg: TurbokodConfig
+    var config: TurbokodConfig
     """The working copy the dialog edits. The host copies its settings
     back into its own config field by field (``Desktop._sync_settings``):
     the rest of this copy — recents and the like — is a stale snapshot."""
@@ -178,7 +178,7 @@ struct Settings(Movable, UIDialog):
         self.dirty = False
         self.close_requested = False
         self.section = SECTION_GENERAL
-        self.cfg = TurbokodConfig()
+        self.config = TurbokodConfig()
         self.comma_text = String("")
         self.max_windows_text = String("")
         self._theme_names = theme_names()
@@ -202,22 +202,22 @@ struct Settings(Movable, UIDialog):
         self.dock_order_sel = 0
 
     def open(
-        mut self, cfg: TurbokodConfig,
+        mut self, config: TurbokodConfig,
         current_language_ext: String = String(""),
         font: String = String(""),
         var font_names: List[String] = List[String](),
         font_effective_size: Int = 0,
         font_ideal_size: Int = 0,
     ):
-        """Open on a copy of ``cfg``; ``font`` is its font's label, and
+        """Open on a copy of ``config``; ``font`` is its font's label, and
         ``font_names`` the host's font list (empty: no Font section)."""
         self = Settings()
         self.active = True
-        self.cfg = cfg.copy()
-        self.comma_text = String("") if cfg.smart_wrap_comma_threshold < 0 \
-            else String(cfg.smart_wrap_comma_threshold)
-        self.max_windows_text = String("") if cfg.max_open_windows <= 0 \
-            else String(cfg.max_open_windows)
+        self.config = config.copy()
+        self.comma_text = String("") if config.smart_wrap_comma_threshold < 0 \
+            else String(config.smart_wrap_comma_threshold)
+        self.max_windows_text = String("") if config.max_open_windows <= 0 \
+            else String(config.max_open_windows)
         self.font_choice = font
         self._font_names = font_names^
         self._font_effective_size = font_effective_size
@@ -235,7 +235,7 @@ struct Settings(Movable, UIDialog):
         self.selected_language = language_index
         self.dict_specs = built_in_downloadable_dictionaries()
         self.selected_dict = 0 if len(self.dict_specs) > 0 else -1
-        self.selected_project_dir = 0 if len(self.cfg.project_dirs) > 0 else -1
+        self.selected_project_dir = 0 if len(self.config.project_dirs) > 0 else -1
 
     def close(mut self):
         self = Settings()
@@ -289,20 +289,20 @@ struct Settings(Movable, UIDialog):
         var rows = List[UINode]()
         rows.append(ui_row(String("Saving"), ui_choice(
             String("auto_save"), [String("Manual"), String("Automatic")],
-            1 if self.cfg.auto_save else 0,
+            1 if self.config.auto_save else 0,
         )))
         rows.append(ui_row(String(""), ui_check(
             String("trim_trailing_whitespace"),
             String("Trim trailing whitespace on save"),
-            self.cfg.trim_trailing_whitespace,
+            self.config.trim_trailing_whitespace,
         )))
         rows.append(ui_row(String(""), ui_check(
             String("ensure_final_newline"),
-            String("Ensure a final newline on save"), self.cfg.ensure_final_newline,
+            String("Ensure a final newline on save"), self.config.ensure_final_newline,
         )))
         rows.append(ui_row(String("Line wrapping"), ui_choice(
             String("wrap_mode"),
-            [String("None"), String("Soft"), String("Smart")], self.cfg.wrap_mode,
+            [String("None"), String("Soft"), String("Smart")], self.config.wrap_mode,
         )))
         rows.append(ui_row(String("Smart wrap at commas"), ui_text(
             String("comma_threshold"), self.comma_text, String("Off"), width=8,
@@ -313,20 +313,20 @@ struct Settings(Movable, UIDialog):
         )))
         rows.append(ui_row(String(""), ui_check(
             String("compress_kwargs"), String("Compress keyword arguments"),
-            self.cfg.compress_kwargs,
+            self.config.compress_kwargs,
         )))
         rows.append(ui_row(String(""), ui_check(
-            String("cursor_blink"), String("Blinking caret"), self.cfg.cursor_blink,
+            String("cursor_blink"), String("Blinking caret"), self.config.cursor_blink,
         )))
         rows.append(ui_row(String("Terminal panes"), ui_check(
             String("terminal_tmux"), String("Keep running in tmux across restarts"),
-            self.cfg.terminal_tmux,
+            self.config.terminal_tmux,
         )))
         return ui_form(rows^)
 
     def _font_size_shown(self) -> Int:
-        if self.cfg.font_size > 0:
-            return self.cfg.font_size
+        if self.config.font_size > 0:
+            return self.config.font_size
         if self._font_effective_size > 0:
             return self._font_effective_size
         return 16
@@ -335,7 +335,7 @@ struct Settings(Movable, UIDialog):
         """Area ``slot``'s size row: its own size, or the Font's, with
         Smaller / Larger and Same as Font. An area with a size of its own
         lays out its own grid of that font's cells."""
-        var own = self.cfg.area_font_sizes[slot]
+        var own = self.config.area_font_sizes[slot]
         var size = own if own > 0 else self._font_size_shown()
         # The code's own size is the Font's; its default is the cell's.
         var same = String("Default Size") if slot == Int(FONT_CODE) \
@@ -362,22 +362,22 @@ struct Settings(Movable, UIDialog):
         """A size button of an area row: step its size by ``delta`` from
         what it shows, or clear it when ``delta`` is 0."""
         var slot = ui_int(String(id.removeprefix(prefix)))
-        if slot < 0 or slot >= len(self.cfg.area_font_sizes):
+        if slot < 0 or slot >= len(self.config.area_font_sizes):
             return
         var v = 0
         if delta != 0:
-            var own = self.cfg.area_font_sizes[slot]
+            var own = self.config.area_font_sizes[slot]
             var size = own if own > 0 else self._font_size_shown()
             v = max(MIN_FONT_SIZE, min(size + delta, MAX_FONT_SIZE))
-        if v != self.cfg.area_font_sizes[slot]:
-            self.cfg.area_font_sizes[slot] = v
+        if v != self.config.area_font_sizes[slot]:
+            self.config.area_font_sizes[slot] = v
             self.dirty = True
 
     def _look_index(self) -> Int:
         """The Look choice: Turbo Vision, macOS or Mac OS 9."""
-        if self.cfg.native_ui:
+        if self.config.native_ui:
             return 1
-        if self.cfg.platinum_ui:
+        if self.config.platinum_ui:
             return 2
         return 0
 
@@ -393,7 +393,7 @@ struct Settings(Movable, UIDialog):
             )))
         var theme = 0
         for theme_name_index in range(len(self._theme_names)):
-            if self._theme_names[theme_name_index] == self.cfg.theme:
+            if self._theme_names[theme_name_index] == self.config.theme:
                 theme = theme_name_index
         rows.append(ui_row(String("Theme"), ui_choice(
             String("theme"), self._theme_names.copy(), theme,
@@ -405,7 +405,7 @@ struct Settings(Movable, UIDialog):
             # font at its ideal size, which fixes the cell, so there's no
             # UI font, and the code's size is an area size: a grid of its
             # own, like the terminal's.
-            var tv_look = not self.cfg.native_ui and not self.cfg.platinum_ui
+            var tv_look = not self.config.native_ui and not self.config.platinum_ui
             rows.append(ui_row(String("Font"), _font_pick(
                 String("pick_font"), self.font_choice,
             )))
@@ -448,7 +448,7 @@ struct Settings(Movable, UIDialog):
             for font_name_index in range(min(2, len(self._font_names))):
                 builtins.append(self._font_names[font_name_index])
         rows.append(ui_row(String(""), ui_preview(
-            self.font_choice, self.cfg.font_size, builtins^,
+            self.font_choice, self.config.font_size, builtins^,
             String(self.palette_version),
         )))
         return ui_form(rows^)
@@ -471,7 +471,7 @@ struct Settings(Movable, UIDialog):
                 servers += join_args(spec.candidates[candidate_index].argv)
             rows.append([
                 spec.language_id
-                    + (String(" *") if _has_override(self.cfg.language_servers, spec.language_id)
+                    + (String(" *") if _has_override(self.config.language_servers, spec.language_id)
                        else String("")),
                 String(" ").join(spec.file_types),
                 servers,
@@ -479,7 +479,7 @@ struct Settings(Movable, UIDialog):
         var has = self.selected_language >= 0 \
             and self.selected_language < len(self.languages_view)
         var custom = has and _has_override(
-            self.cfg.language_servers, self.languages_view[self.selected_language].language_id,
+            self.config.language_servers, self.languages_view[self.selected_language].language_id,
         )
         var buttons = List[UINode]()
         buttons.append(ui_button(String("lang_add"), String("Add…")))
@@ -536,10 +536,10 @@ struct Settings(Movable, UIDialog):
 
     def _projects_ui(self) -> UINode:
         var rows = List[List[String]]()
-        for ref project_dir in self.cfg.project_dirs:
+        for ref project_dir in self.config.project_dirs:
             rows.append([project_dir])
         var has = self.selected_project_dir >= 0 \
-            and self.selected_project_dir < len(self.cfg.project_dirs)
+            and self.selected_project_dir < len(self.config.project_dirs)
         var add = List[UINode]()
         add.append(ui_row(String("Folder"), ui_text(
             String("project_input"), self.project_input, String("~/Projects"),
@@ -570,24 +570,24 @@ struct Settings(Movable, UIDialog):
         docks (a ``dock_spec``) and whether it auto-hides."""
         var out = List[Tuple[String, String, String, Bool]]()
         out.append((
-            String("Terminals"), String("terminal"), self.cfg.dock_terminal,
-            self.cfg.auto_hide_terminal,
+            String("Terminals"), String("terminal"), self.config.dock_terminal,
+            self.config.auto_hide_terminal,
         ))
         out.append((
-            String("Run / Debug"), String("debug"), self.cfg.dock_debug,
-            self.cfg.auto_hide_debug,
+            String("Run / Debug"), String("debug"), self.config.dock_debug,
+            self.config.auto_hide_debug,
         ))
         out.append((
-            String("Tests"), String("test"), self.cfg.dock_test,
-            self.cfg.auto_hide_test,
+            String("Tests"), String("test"), self.config.dock_test,
+            self.config.auto_hide_test,
         ))
         out.append((
             String("Find Results"), String("find_results"),
-            self.cfg.dock_find_results, self.cfg.auto_hide_find_results,
+            self.config.dock_find_results, self.config.auto_hide_find_results,
         ))
         out.append((
-            String("Tasks"), String("tasks"), self.cfg.dock_tasks,
-            self.cfg.auto_hide_tasks,
+            String("Tasks"), String("tasks"), self.config.dock_tasks,
+            self.config.auto_hide_tasks,
         ))
         return out^
 
@@ -615,7 +615,7 @@ struct Settings(Movable, UIDialog):
                 String("auto_hide_") + dock_kind[1], String("Auto-hide"), dock_kind[3],
             ))
             rows.append(ui_row(dock_kind[0], ui_hstack(line^)))
-        var order = dock_order_edges(self.cfg.dock_order)
+        var order = dock_order_edges(self.config.dock_order)
         var order_rows = List[List[String]]()
         for rank in range(len(order)):
             order_rows.append([
@@ -637,7 +637,7 @@ struct Settings(Movable, UIDialog):
             self.dock_order_sel, String(""), 4,
         ))
         order_line.append(ui_vstack(moves^))
-        order_line.append(ui_dock_preview(self.cfg.dock_order))
+        order_line.append(ui_dock_preview(self.config.dock_order))
         var body = List[UINode]()
         body.append(ui_label(
             String("Where each kind of panel docks. Auto-hide rolls it up "
@@ -661,41 +661,41 @@ struct Settings(Movable, UIDialog):
             return False
         var cur: String
         if suffix == "terminal":
-            cur = self.cfg.dock_terminal
+            cur = self.config.dock_terminal
         elif suffix == "debug":
-            cur = self.cfg.dock_debug
+            cur = self.config.dock_debug
         elif suffix == "test":
-            cur = self.cfg.dock_test
+            cur = self.config.dock_test
         elif suffix == "find_results":
-            cur = self.cfg.dock_find_results
+            cur = self.config.dock_find_results
         elif suffix == "tasks":
-            cur = self.cfg.dock_tasks
+            cur = self.config.dock_tasks
         else:
             return False
         var spec = dock_spec(UInt8(e), dock_spec_home(cur))
         if e != Int(EDGE_FLOAT):
             spec = dock_spec(UInt8(e), UInt8(e))
         if suffix == "terminal":
-            self.cfg.dock_terminal = spec^
+            self.config.dock_terminal = spec^
         elif suffix == "debug":
-            self.cfg.dock_debug = spec^
+            self.config.dock_debug = spec^
         elif suffix == "test":
-            self.cfg.dock_test = spec^
+            self.config.dock_test = spec^
         elif suffix == "tasks":
-            self.cfg.dock_tasks = spec^
+            self.config.dock_tasks = spec^
         else:
-            self.cfg.dock_find_results = spec^
+            self.config.dock_find_results = spec^
         return True
 
     def _move_dock_edge(mut self, delta: Int):
         """Move the selected edge of the order list up or down."""
-        var order = dock_order_edges(self.cfg.dock_order)
+        var order = dock_order_edges(self.config.dock_order)
         var from_index = self.dock_order_sel
         var j = from_index + delta
         if from_index < 0 or from_index >= len(order) or j < 0 or j >= len(order):
             return
         order.swap_elements(from_index, j)
-        self.cfg.dock_order = dock_order_spec(order)
+        self.config.dock_order = dock_order_spec(order)
         self.dock_order_sel = j
         self.dirty = True
 
@@ -717,7 +717,7 @@ struct Settings(Movable, UIDialog):
             return
         if key == String("projects"):
             var s = ui_int(value, self.selected_project_dir)
-            if s >= 0 and s < len(self.cfg.project_dirs):
+            if s >= 0 and s < len(self.config.project_dirs):
                 self.selected_project_dir = s
             return
         if key == String("project_input"):
@@ -730,49 +730,49 @@ struct Settings(Movable, UIDialog):
             return
         # Everything below is a setting.
         if key == String("auto_save"):
-            self.cfg.auto_save = ui_int(value) == 1
+            self.config.auto_save = ui_int(value) == 1
         elif key == String("wrap_mode"):
-            var w = ui_int(value, self.cfg.wrap_mode)
+            var w = ui_int(value, self.config.wrap_mode)
             if w >= 0 and w <= 2:
-                self.cfg.wrap_mode = w
+                self.config.wrap_mode = w
         elif key == String("comma_threshold"):
             self.comma_text = _digits(value, 3)
         elif key == String("max_open_windows"):
             self.max_windows_text = _digits(value, 4)
         elif key == String("trim_trailing_whitespace"):
-            self.cfg.trim_trailing_whitespace = ui_bool(value)
+            self.config.trim_trailing_whitespace = ui_bool(value)
         elif key == String("ensure_final_newline"):
-            self.cfg.ensure_final_newline = ui_bool(value)
+            self.config.ensure_final_newline = ui_bool(value)
         elif key == String("compress_kwargs"):
-            self.cfg.compress_kwargs = ui_bool(value)
+            self.config.compress_kwargs = ui_bool(value)
         elif key == String("cursor_blink"):
-            self.cfg.cursor_blink = ui_bool(value)
+            self.config.cursor_blink = ui_bool(value)
         elif key == String("terminal_tmux"):
-            self.cfg.terminal_tmux = ui_bool(value)
+            self.config.terminal_tmux = ui_bool(value)
         elif key.startswith(String("dock_")):
             if not self._set_dock(String(key.removeprefix(String("dock_"))), value):
                 return
         elif key == String("auto_hide_terminal"):
-            self.cfg.auto_hide_terminal = ui_bool(value)
+            self.config.auto_hide_terminal = ui_bool(value)
         elif key == String("auto_hide_debug"):
-            self.cfg.auto_hide_debug = ui_bool(value)
+            self.config.auto_hide_debug = ui_bool(value)
         elif key == String("auto_hide_test"):
-            self.cfg.auto_hide_test = ui_bool(value)
+            self.config.auto_hide_test = ui_bool(value)
         elif key == String("auto_hide_find_results"):
-            self.cfg.auto_hide_find_results = ui_bool(value)
+            self.config.auto_hide_find_results = ui_bool(value)
         elif key == String("auto_hide_tasks"):
-            self.cfg.auto_hide_tasks = ui_bool(value)
+            self.config.auto_hide_tasks = ui_bool(value)
         elif key == String("look"):
             var look = ui_int(value)
             if look < 0 or look > 2:
                 return
-            self.cfg.native_ui = look == 1
-            self.cfg.platinum_ui = look == 2
+            self.config.native_ui = look == 1
+            self.config.platinum_ui = look == 2
         elif key == String("theme"):
             var theme_name_index = ui_int(value)
             if theme_name_index < 0 or theme_name_index >= len(self._theme_names):
                 return
-            self.cfg.theme = self._theme_names[theme_name_index]
+            self.config.theme = self._theme_names[theme_name_index]
         elif key == String("font"):
             var font_name_index = ui_int(value)
             if font_name_index < 0 or font_name_index >= len(self._font_names):
@@ -833,42 +833,42 @@ struct Settings(Movable, UIDialog):
             self._remove_project_dir()
 
     def _ls_get(self, key: String) -> Bool:
-        if key == String("ls_format_on_save"): return self.cfg.lsp_format_on_save
-        if key == String("ls_signature_help"): return self.cfg.lsp_signature_help
-        if key == String("ls_document_highlight"): return self.cfg.lsp_document_highlight
-        if key == String("ls_document_links"): return self.cfg.lsp_document_links
-        if key == String("ls_inlay_hints"): return self.cfg.lsp_inlay_hints
-        if key == String("ls_code_lens"): return self.cfg.lsp_code_lens
-        if key == String("ls_document_colors"): return self.cfg.lsp_document_colors
-        if key == String("ls_linked_editing"): return self.cfg.lsp_linked_editing
-        return self.cfg.lsp_server_progress
+        if key == String("ls_format_on_save"): return self.config.lsp_format_on_save
+        if key == String("ls_signature_help"): return self.config.lsp_signature_help
+        if key == String("ls_document_highlight"): return self.config.lsp_document_highlight
+        if key == String("ls_document_links"): return self.config.lsp_document_links
+        if key == String("ls_inlay_hints"): return self.config.lsp_inlay_hints
+        if key == String("ls_code_lens"): return self.config.lsp_code_lens
+        if key == String("ls_document_colors"): return self.config.lsp_document_colors
+        if key == String("ls_linked_editing"): return self.config.lsp_linked_editing
+        return self.config.lsp_server_progress
 
     def _ls_set(mut self, key: String, on: Bool) -> Bool:
         """Set language-feature gate ``key``; False when it isn't one."""
-        if key == String("ls_format_on_save"): self.cfg.lsp_format_on_save = on
-        elif key == String("ls_signature_help"): self.cfg.lsp_signature_help = on
-        elif key == String("ls_document_highlight"): self.cfg.lsp_document_highlight = on
-        elif key == String("ls_document_links"): self.cfg.lsp_document_links = on
-        elif key == String("ls_inlay_hints"): self.cfg.lsp_inlay_hints = on
-        elif key == String("ls_code_lens"): self.cfg.lsp_code_lens = on
-        elif key == String("ls_document_colors"): self.cfg.lsp_document_colors = on
-        elif key == String("ls_linked_editing"): self.cfg.lsp_linked_editing = on
-        elif key == String("ls_server_progress"): self.cfg.lsp_server_progress = on
+        if key == String("ls_format_on_save"): self.config.lsp_format_on_save = on
+        elif key == String("ls_signature_help"): self.config.lsp_signature_help = on
+        elif key == String("ls_document_highlight"): self.config.lsp_document_highlight = on
+        elif key == String("ls_document_links"): self.config.lsp_document_links = on
+        elif key == String("ls_inlay_hints"): self.config.lsp_inlay_hints = on
+        elif key == String("ls_code_lens"): self.config.lsp_code_lens = on
+        elif key == String("ls_document_colors"): self.config.lsp_document_colors = on
+        elif key == String("ls_linked_editing"): self.config.lsp_linked_editing = on
+        elif key == String("ls_server_progress"): self.config.lsp_server_progress = on
         else:
             return False
         return True
 
     def _set_font_size(mut self, size: Int):
         var s = max(MIN_FONT_SIZE, min(size, MAX_FONT_SIZE))
-        if s != self.cfg.font_size:
-            self.cfg.font_size = s
+        if s != self.config.font_size:
+            self.config.font_size = s
             self.dirty = True
 
     # --- languages -------------------------------------------------------
 
     def _rebuild_languages_view(mut self):
         self.languages_view = apply_language_overrides(
-            built_in_servers(), self.cfg.language_servers,
+            built_in_servers(), self.config.language_servers,
         )
 
     def _edit_language(mut self):
@@ -894,10 +894,10 @@ struct Settings(Movable, UIDialog):
             return
         var id = self.languages_view[self.selected_language].language_id
         var rebuilt = List[LanguageServerOverride]()
-        for ref server in self.cfg.language_servers:
+        for ref server in self.config.language_servers:
             if server.language_id != id:
                 rebuilt.append(server.copy())
-        self.cfg.language_servers = rebuilt^
+        self.config.language_servers = rebuilt^
         self.dirty = True
         self._rebuild_languages_view()
         if self.selected_language >= len(self.languages_view):
@@ -930,7 +930,7 @@ struct Settings(Movable, UIDialog):
             return
         var rebuilt = List[LanguageServerOverride]()
         var replaced = False
-        for ref server in self.cfg.language_servers:
+        for ref server in self.config.language_servers:
             if server.language_id == entry.language_id:
                 rebuilt.append(entry.copy())
                 replaced = True
@@ -938,7 +938,7 @@ struct Settings(Movable, UIDialog):
                 rebuilt.append(server.copy())
         if not replaced:
             rebuilt.append(entry.copy())
-        self.cfg.language_servers = rebuilt^
+        self.config.language_servers = rebuilt^
         self.dirty = True
         self._rebuild_languages_view()
         for language_index in range(len(self.languages_view)):
@@ -974,21 +974,21 @@ struct Settings(Movable, UIDialog):
             return
         var path = String(StringSpan(unsafe_from_utf8=bytes[:length]))
         self.project_input = String("")
-        for project_dir_index in range(len(self.cfg.project_dirs)):
-            if self.cfg.project_dirs[project_dir_index] == path:
+        for project_dir_index in range(len(self.config.project_dirs)):
+            if self.config.project_dirs[project_dir_index] == path:
                 self.selected_project_dir = project_dir_index
                 return
-        self.cfg.project_dirs.append(path^)
-        self.selected_project_dir = len(self.cfg.project_dirs) - 1
+        self.config.project_dirs.append(path^)
+        self.selected_project_dir = len(self.config.project_dirs) - 1
         self.dirty = True
 
     def _remove_project_dir(mut self):
         if self.selected_project_dir < 0 \
-                or self.selected_project_dir >= len(self.cfg.project_dirs):
+                or self.selected_project_dir >= len(self.config.project_dirs):
             return
-        _ = self.cfg.project_dirs.pop(self.selected_project_dir)
-        if self.selected_project_dir >= len(self.cfg.project_dirs):
-            self.selected_project_dir = len(self.cfg.project_dirs) - 1
+        _ = self.config.project_dirs.pop(self.selected_project_dir)
+        if self.selected_project_dir >= len(self.config.project_dirs):
+            self.selected_project_dir = len(self.config.project_dirs) - 1
         self.dirty = True
 
 

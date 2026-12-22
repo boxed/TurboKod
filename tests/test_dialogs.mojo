@@ -821,7 +821,7 @@ def test_settings_language_server_section_seeds_and_toggles() raises:
     assert_equal(_ui_node(settings.ui(), String("ls_inlay_hints")).number, 1)
     assert_false(settings.dirty)
     settings.ui_set(String("ls_inlay_hints"), String("0"))
-    assert_false(settings.cfg.lsp_inlay_hints)
+    assert_false(settings.config.lsp_inlay_hints)
     assert_equal(_ui_node(settings.ui(), String("ls_inlay_hints")).number, 0)
     assert_true(settings.dirty)
 
@@ -928,17 +928,17 @@ def test_settings_save_behavior_choice() raises:
     commits it and raises dirty, and picking Manual commits that back."""
     var settings = Settings()
     settings.open(TurbokodConfig())
-    assert_true(settings.cfg.auto_save)
+    assert_true(settings.config.auto_save)
     settings.close()
     var manual = TurbokodConfig()
     manual.auto_save = False
     settings.open(manual)
     settings.ui_set(String("auto_save"), String("1"))
-    assert_true(settings.cfg.auto_save)
+    assert_true(settings.config.auto_save)
     assert_true(settings.dirty)
     settings.ack_dirty()
     settings.ui_set(String("auto_save"), String("0"))
-    assert_false(settings.cfg.auto_save)
+    assert_false(settings.config.auto_save)
 
 
 def test_settings_editor_toggles() raises:
@@ -954,10 +954,10 @@ def test_settings_editor_toggles() raises:
     )
     assert_equal(_ui_node(settings.ui(), String("ensure_final_newline")).number, 1)
     settings.ui_set(String("trim_trailing_whitespace"), String("1"))
-    assert_true(settings.cfg.trim_trailing_whitespace)
+    assert_true(settings.config.trim_trailing_whitespace)
     assert_true(settings.dirty)
     settings.ui_set(String("ensure_final_newline"), String("0"))
-    assert_false(settings.cfg.ensure_final_newline)
+    assert_false(settings.config.ensure_final_newline)
 
 
 def test_settings_max_open_windows_seeds_and_edits() raises:
@@ -1064,29 +1064,29 @@ def test_settings_font_size_steps_and_ideal() raises:
         fonts^, 16, 16,
     )
     settings.ui_act(String("font_larger"))
-    assert_equal(settings.cfg.font_size, 17)
+    assert_equal(settings.config.font_size, 17)
     assert_true(settings.dirty)
     settings.ack_dirty()
     settings.ui_act(String("font_ideal"))
-    assert_equal(settings.cfg.font_size, 16)
+    assert_equal(settings.config.font_size, 16)
     assert_true(settings.dirty)
     settings.ack_dirty()
-    settings.cfg.font_size = MIN_FONT_SIZE
+    settings.config.font_size = MIN_FONT_SIZE
     settings.ui_act(String("font_smaller"))
-    assert_equal(settings.cfg.font_size, MIN_FONT_SIZE)
+    assert_equal(settings.config.font_size, MIN_FONT_SIZE)
     assert_false(settings.dirty)
     # No ideal reported (a vector font): Ideal Size does nothing.
     settings.update_font_info(13, 0)
-    settings.cfg.font_size = 20
+    settings.config.font_size = 20
     settings.ui_act(String("font_ideal"))
-    assert_equal(settings.cfg.font_size, 20)
+    assert_equal(settings.config.font_size, 20)
 
 
 def test_settings_theme_choice_commits() raises:
     var settings = Settings()
     settings.open(TurbokodConfig())
     settings.ui_set(String("theme"), String("1"))
-    assert_equal(settings.cfg.theme, String("Turbo C++ Modern"))
+    assert_equal(settings.config.theme, String("Turbo C++ Modern"))
     assert_true(settings.dirty)
 
 
@@ -1112,14 +1112,14 @@ def test_settings_language_editor_round_trip() raises:
     settings.consume_language_editor()
     assert_false(settings.language_editor.active)
     assert_true(settings.dirty)
-    assert_equal(len(settings.cfg.language_servers), 1)
-    assert_equal(settings.cfg.language_servers[0].argvs[0][0], String("mylsp"))
+    assert_equal(len(settings.config.language_servers), 1)
+    assert_equal(settings.config.language_servers[0].argvs[0][0], String("mylsp"))
     assert_equal(settings.languages_view[settings.selected_language].language_id, String("python"))
 
 
 def test_settings_remove_language_override_marks_dirty() raises:
     """Removing the override for a custom language drops it from
-    ``cfg.language_servers``, marks ``dirty``, and rebuilds the view so
+    ``config.language_servers``, marks ``dirty``, and rebuilds the view so
     the row disappears (since the language has no built-in fallback)."""
     var settings = Settings()
     var argvs = List[List[String]]()
@@ -1141,7 +1141,7 @@ def test_settings_remove_language_override_marks_dirty() raises:
             break
     settings._remove_language_override()
     assert_true(settings.dirty)
-    assert_equal(len(settings.cfg.language_servers), 0)
+    assert_equal(len(settings.config.language_servers), 0)
     for ref language in settings.languages_view:
         assert_true(language.language_id != String("xyzlang"))
 

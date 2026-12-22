@@ -1880,8 +1880,8 @@ struct DapManager(Copyable, Movable):
                 return
             if rseq == self._subprocess.inflight_config_done:
                 self._subprocess.inflight_config_done = 0
-                var sub_cfg_ok = msg.ok()
-                if not sub_cfg_ok:
+                var sub_config_ok = msg.ok()
+                if not sub_config_ok:
                     self._fail_subprocess()
                     return
                 self._subprocess.state = _STATE_RUNNING
@@ -2400,8 +2400,8 @@ struct DapManager(Copyable, Movable):
             self._fail_rejected(String("launch"), msg)
 
     def _on_config_done_response(mut self, msg: DapIncoming):
-        var cfg_ok = msg.ok()
-        if not cfg_ok:
+        var config_ok = msg.ok()
+        if not config_ok:
             self._fail(String("configurationDone rejected"))
             return
         if self.state == _STATE_CONFIGURING:

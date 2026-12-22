@@ -398,7 +398,7 @@ def test_welcome_choices_apply_live_and_finish_once() raises:
     desktop.apply_welcome(False, True, String("Turbo C++ 3.0"), desktop.font_label(), 0, True)
     assert_false(desktop.config.native_ui)
     assert_true(desktop.platinum_ui())
-    assert_true(desktop.settings.cfg.platinum_ui)
+    assert_true(desktop.settings.config.platinum_ui)
     assert_true(desktop.config.welcome_done)
 
 
