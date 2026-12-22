@@ -17280,20 +17280,20 @@ final class PlatinumGitView: GitViewBase, GitSurface {
 
     // MARK: diffs
 
-    private func corePane(_ d: PlatinumRows) -> Int {
-        d === unstaged ? (showsFile ? GitPane.unstaged : GitPane.info) : GitPane.staged
+    private func corePane(_ rows: PlatinumRows) -> Int {
+        rows === unstaged ? (showsFile ? GitPane.unstaged : GitPane.info) : GitPane.staged
     }
 
-    private func coreRow(_ d: PlatinumRows, _ line: Int) -> Int? {
-        let map = d === unstaged ? unstagedMap : stagedMap
+    private func coreRow(_ rows: PlatinumRows, _ line: Int) -> Int? {
+        let map = rows === unstaged ? unstagedMap : stagedMap
         return line >= 0 && line < map.count ? map[line] : nil
     }
 
 
-    private func diffKey(_ d: PlatinumRows, _ event: NSEvent) -> Bool {
+    private func diffKey(_ rows: PlatinumRows, _ event: NSEvent) -> Bool {
         guard event.keyCode == 49, event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
-              coreRow(d, d.selected) != nil, corePane(d) != GitPane.info else { return false }
-        key(corePane(d), 0x20)
+              coreRow(rows, rows.selected) != nil, corePane(rows) != GitPane.info else { return false }
+        key(corePane(rows), 0x20)
         return true
     }
 
@@ -17381,9 +17381,9 @@ final class PlatinumGitView: GitViewBase, GitSurface {
         popUp(listMenuItems(pane, index) { [weak self] in self?.activate(pane, r) }, at: event)
     }
 
-    private func diffMenu(_ d: PlatinumRows, _ line: Int, _ event: NSEvent) {
-        guard let row = coreRow(d, line) else { return }
-        let pane = corePane(d)
+    private func diffMenu(_ rows: PlatinumRows, _ line: Int, _ event: NSEvent) {
+        guard let row = coreRow(rows, line) else { return }
+        let pane = corePane(rows)
         popUp(diffMenuItems(pane) { [weak self] in self?.openRow(pane, row) }, at: event)
     }
 
