@@ -1419,15 +1419,15 @@ def test_load_project_grammar_overrides_parses_extensions_map() raises:
     ))
     var overrides = load_project_grammar_overrides(dir)
     assert_equal(len(overrides), 2)
-    var html_lang = String("")
-    var txt_lang = String("")
+    var html_language = String("")
+    var txt_language = String("")
     for ref override in overrides:
         if override.ext == String("html"):
-            html_lang = override.language_id
+            html_language = override.language_id
         elif override.ext == String("txt"):
-            txt_lang = override.language_id
-    assert_equal(html_lang, String("django-html"))
-    assert_equal(txt_lang, String("plain-text"))
+            txt_language = override.language_id
+    assert_equal(html_language, String("django-html"))
+    assert_equal(txt_language, String("plain-text"))
 
 
 def test_load_project_grammar_overrides_malformed_is_empty() raises:
@@ -1475,15 +1475,15 @@ def test_write_grammar_overrides_round_trips_through_loader() raises:
     assert_true(write_grammar_overrides(dir, to_write))
     var loaded = load_project_grammar_overrides(dir)
     assert_equal(len(loaded), 2)
-    var html_lang = String("")
-    var txt_lang = String("")
+    var html_language = String("")
+    var txt_language = String("")
     for ref loaded_item in loaded:
         if loaded_item.ext == String("html"):
-            html_lang = loaded_item.language_id
+            html_language = loaded_item.language_id
         elif loaded_item.ext == String("txt"):
-            txt_lang = loaded_item.language_id
-    assert_equal(html_lang, String("django-html"))
-    assert_equal(txt_lang, String("plain-text"))
+            txt_language = loaded_item.language_id
+    assert_equal(html_language, String("django-html"))
+    assert_equal(txt_language, String("plain-text"))
 
 
 def test_write_grammar_overrides_drops_blank_and_duplicate_rows() raises:

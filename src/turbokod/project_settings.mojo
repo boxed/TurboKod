@@ -62,14 +62,14 @@ def grammar_options() -> List[String]:
         options.append(bundled_item)
     var dls = built_in_downloadable_grammars()
     for ref link in dls:
-        var lang = link.language_id
+        var language = link.language_id
         var dup = False
         for ref current_bundled_item in bundled:
-            if current_bundled_item == lang:
+            if current_bundled_item == language:
                 dup = True
                 break
         if not dup:
-            options.append(lang)
+            options.append(language)
     return options^
 
 
@@ -262,10 +262,10 @@ struct ProjectSettings(Movable, UIDialog):
         var actions = self._on_save_union()
         var rows = List[List[String]]()
         for ref action in actions:
-            var lang = action.language_id
+            var language = action.language_id
             rows.append([
                 String("1") if self._on_save_is_enabled(action) else String("0"),
-                lang if len(lang.as_bytes()) > 0 else String("(any)"),
+                language if len(language.as_bytes()) > 0 else String("(any)"),
                 _format_command(action),
             ])
         var has_row = self.selected_on_save_action >= 0 and self.selected_on_save_action < len(actions)
@@ -293,10 +293,10 @@ struct ProjectSettings(Movable, UIDialog):
         var buttons = List[UINode]()
         buttons.append(ui_button(String("target_add"), String("Add")))
         buttons.append(ui_button(String("target_remove"), String("Remove"), 0 if on else UI_DISABLED))
-        var lang = String("")
+        var language = String("")
         if on:
-            lang = self.targets.targets[self.selected_target].debug_language
-        var choice = _choice_of(action_language_options(), lang)
+            language = self.targets.targets[self.selected_target].debug_language
+        var choice = _choice_of(action_language_options(), language)
         var form = List[UINode]()
         form.append(ui_row(String("Name"), ui_text(String("target_name"), self.target_name, String(""), on)))
         form.append(ui_row(String("Program"), ui_path(
@@ -332,11 +332,11 @@ struct ProjectSettings(Movable, UIDialog):
         buttons.append(ui_button(String("grammar_add"), String("Add")))
         buttons.append(ui_button(String("grammar_remove"), String("Remove"), 0 if on else UI_DISABLED))
         var ext = String("")
-        var lang = String("")
+        var language = String("")
         if on:
             ext = self.grammars[self.selected_grammar].ext
-            lang = self.grammars[self.selected_grammar].language_id
-        var choice = _choice_of(grammar_options(), lang)
+            language = self.grammars[self.selected_grammar].language_id
+        var choice = _choice_of(grammar_options(), language)
         var form = List[UINode]()
         form.append(ui_row(String("Extension"), ui_text(
             String("grammar_extension"), ext, String("html"), on,

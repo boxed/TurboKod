@@ -88,8 +88,8 @@ def test_downloadable_grammar_registry_has_elm() raises:
     assert_true(index >= 0)
     assert_equal(specs[index].language_id, String("elm"))
     assert_equal(specs[index].display, String("Elm"))
-    var by_lang = catalog_by_language(specs, String("elm"))
-    assert_equal(by_lang, index)
+    var by_language = catalog_by_language(specs, String("elm"))
+    assert_equal(by_language, index)
 
 
 def test_downloadable_grammar_registry_misses_unknown() raises:

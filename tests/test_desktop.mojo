@@ -3243,7 +3243,7 @@ def test_desktop_confirm_dialog_download_starts_grammar_install() raises:
     assert_equal(desktop._pending_action, String(""))
     assert_equal(desktop._pending_arg, String(""))
     assert_true(desktop.install_runner.is_active())
-    assert_equal(desktop._install_lang, String("elm"))
+    assert_equal(desktop._install_language, String("elm"))
     desktop.shutdown()
     assert_false(desktop.install_runner.is_active())
 

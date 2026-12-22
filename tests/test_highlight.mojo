@@ -1512,15 +1512,15 @@ def test_textmate_all_bundled_grammars_load() raises:
             continue    # bundled but mapped to no extension (markdown)
         var sample = String("")
         for ref probe in probes:
-            if probe[0] == g.lang:
+            if probe[0] == g.language:
                 sample = probe[1]
         if len(sample.as_bytes()) == 0:
-            raise Error("no probe for bundled grammar: " + g.lang)
+            raise Error("no probe for bundled grammar: " + g.language)
         var lines = List[String]()
         lines.append(sample)
         var highlights = _grammar_highlights(g.exts[0], lines)
         if len(highlights) == 0:
-            print("no highlights produced by grammar: " + g.lang)
+            print("no highlights produced by grammar: " + g.language)
         assert_true(len(highlights) > 0)
         checked += 1
     assert_equal(checked, len(probes))

@@ -249,7 +249,7 @@ struct _BundledGrammar(Copyable, Movable):
     """A grammar shipped in-tree: its ``language_id`` and the file
     extensions it highlights. The JSON lives at
     ``src/turbokod/grammars/<language_id>.tmLanguage.json``."""
-    var lang: String
+    var language: String
     var exts: List[String]
 
 
@@ -284,8 +284,8 @@ def _bundled_grammars() -> List[_BundledGrammar]:
     return out^
 
 
-def _bundled_grammar_json(lang: String) -> String:
-    return String("src/turbokod/grammars/") + lang + String(".tmLanguage.json")
+def _bundled_grammar_json(language: String) -> String:
+    return String("src/turbokod/grammars/") + language + String(".tmLanguage.json")
 
 
 def bundled_grammar_languages() -> List[String]:
@@ -295,28 +295,28 @@ def bundled_grammar_languages() -> List[String]:
     ``built_in_downloadable_grammars`` and are merged in by the picker."""
     var out = List[String]()
     for g in _bundled_grammars():
-        out.append(g.lang)
+        out.append(g.language)
     return out^
 
 
-def _bundled_grammar_path_for_language(lang: String) -> String:
+def _bundled_grammar_path_for_language(language: String) -> String:
     """The bundled grammar JSON path for ``language_id``, or ``""`` when
     no grammar with that id is shipped in-tree."""
     for g in _bundled_grammars():
-        if g.lang == lang:
-            return _bundled_grammar_json(lang)
+        if g.language == language:
+            return _bundled_grammar_json(language)
     return String("")
 
 
-def _grammar_path_for_language(lang: String) -> String:
+def _grammar_path_for_language(language: String) -> String:
     """Resolve a ``language_id`` to an on-disk grammar JSON path:
     bundled first, then a user-installed grammar at
-    ``~/.config/turbokod/languages/<lang>/<lang>.tmLanguage.json``.
+    ``~/.config/turbokod/languages/<language>/<language>.tmLanguage.json``.
     Empty string when the language is not known anywhere."""
-    var bundled = _bundled_grammar_path_for_language(lang)
+    var bundled = _bundled_grammar_path_for_language(language)
     if len(bundled.as_bytes()) > 0:
         return bundled
-    return user_grammar_path(lang)
+    return user_grammar_path(language)
 
 
 def _grammar_path_for_ext(ext: String) -> String:
@@ -325,13 +325,13 @@ def _grammar_path_for_ext(ext: String) -> String:
 
     Falls back to a downloadable grammar the user already accepted the
     install prompt for, sitting at
-    ``~/.config/turbokod/languages/<lang>/<lang>.tmLanguage.json`` —
+    ``~/.config/turbokod/languages/<language>/<language>.tmLanguage.json`` —
     empty if the registry doesn't know this extension or the file isn't
     on disk yet, in which case the highlighter degrades to its generic
     per-language fallback."""
     for g in _bundled_grammars():
         if ext in g.exts:
-            return _bundled_grammar_json(g.lang)
+            return _bundled_grammar_json(g.language)
     return user_grammar_path_for_ext(ext)
 
 
@@ -354,11 +354,11 @@ def _resolve_grammar_path(
 ) -> _ResolvedGrammar:
     """Pick the grammar JSON path for ``ext``, honoring per-project
     overrides held on ``registry``."""
-    var lang = registry.lookup_override(ext)
-    if len(lang.as_bytes()) > 0:
-        var p = _grammar_path_for_language(lang)
+    var language = registry.lookup_override(ext)
+    if len(language.as_bytes()) > 0:
+        var p = _grammar_path_for_language(language)
         if len(p.as_bytes()) > 0:
-            return _ResolvedGrammar(p, lang)
+            return _ResolvedGrammar(p, language)
     return _ResolvedGrammar(_grammar_path_for_ext(ext), ext)
 
 
@@ -1174,7 +1174,7 @@ def _fallback_for_extension(
     empty if even that doesn't cover the extension."""
     if _is_markdown_ext(ext):
         return _highlight_markdown(lines)
-    var spec_opt = _lang_spec_for_ext(ext)
+    var spec_opt = _language_spec_for_ext(ext)
     if spec_opt:
         return _highlight_generic(lines, spec_opt.value())
     return HighlightList()
@@ -1400,7 +1400,7 @@ struct HoverRequest(ImplicitlyCopyable, Movable):
 # config struct that captures the cross-language commonalities (line
 # comment marker, block-comment delimiters, string quotes, keyword set)
 # plus a single hand-rolled tokenizer that walks each line under that
-# config. Adding a new language is one entry in ``_lang_spec_for_ext``.
+# config. Adding a new language is one entry in ``_language_spec_for_ext``.
 #
 # This is deliberately less expressive than TextMate. It nails the
 # "looks like code, not a wall of text" job for the C/C++/Rust/Go/JS
@@ -1441,7 +1441,7 @@ struct LangSpec(Copyable, Movable):
         self.quotes = quotes^
 
 
-def _lang_spec_for_ext(ext: String) -> Optional[LangSpec]:
+def _language_spec_for_ext(ext: String) -> Optional[LangSpec]:
     """Registry: extension → spec, or ``None`` for unknown.
 
     Linear scan; the table is small. Languages that share lexical
@@ -2239,10 +2239,10 @@ struct _DjangoTag(ImplicitlyCopyable, Movable):
 
 
 def _apply_django_template_overlay(
-    lang_key: String, lines: List[String], mut highlights: HighlightList,
+    language_key: String, lines: List[String], mut highlights: HighlightList,
 ):
     """Overlay Django template-tag colors on ``highlights`` for django-language
-    buffers (``lang_key`` like ``"django-html"``). No-op for any other
+    buffers (``language_key`` like ``"django-html"``). No-op for any other
     language. Only tags the base grammar left uncolored are painted, so
     the django-html grammar's own (finer) tinting in the HTML surface is
     untouched and only embedded CSS/JS regions get filled in.
@@ -2250,7 +2250,7 @@ def _apply_django_template_overlay(
     Single-line tags are handled fully; an unterminated opener colors to
     end-of-line (rare for the embedded case this targets, and never worse
     than the plain text it replaces)."""
-    if not starts_with(lang_key, String("django")):
+    if not starts_with(language_key, String("django")):
         return
     # ``{{`` and ``{%`` read as keyword; ``{#`` as comment — matching the
     # scope→attr mapping the grammar uses for the same tags in markup.
@@ -2353,7 +2353,7 @@ struct _LangMarker(ImplicitlyCopyable, Movable):
     """Result of ``_find_language_marker``. ``end_col`` is the byte
     offset on the same line just past the language name, so the
     string-search can start there."""
-    var lang: String
+    var language: String
     var end_col: Int
 
 
@@ -2399,7 +2399,7 @@ def _apply_intellij_injections(
             if body_opt:
                 var body = body_opt.value()
                 _inject_grammar(
-                    marker.lang, lines, body, highlights, registry,
+                    marker.language, lines, body, highlights, registry,
                 )
                 # Skip past the body so a marker inside the injected
                 # body can't re-trigger.
@@ -2409,7 +2409,7 @@ def _apply_intellij_injections(
 
 def _md_fence_info(line: String, start: Int) -> String:
     """The first whitespace-delimited token of a fence's info string
-    (the language in ```` ```lang ````), or empty when the fence has
+    (the language in ```` ```language ````), or empty when the fence has
     none. Handles trailing attributes like ``js title="x"`` by taking
     only the leading word."""
     var bytes = line.as_bytes()
@@ -2494,7 +2494,7 @@ def _find_language_marker(line: String) -> Optional[_LangMarker]:
     var offset = line.find("language=").or_else(-1)
     while offset >= 0:
         var byte_offset = offset + nlen
-        while byte_offset < length and _is_lang_char(bytes[byte_offset]):
+        while byte_offset < length and _is_language_char(bytes[byte_offset]):
             byte_offset += 1
         if byte_offset > offset + nlen:
             var raw = String(StringSpan(unsafe_from_utf8=bytes[offset + nlen:byte_offset]))
@@ -2505,7 +2505,7 @@ def _find_language_marker(line: String) -> Optional[_LangMarker]:
     return Optional[_LangMarker]()
 
 
-def _is_lang_char(c: UInt8) -> Bool:
+def _is_language_char(c: UInt8) -> Bool:
     var v = Int(c)
     if 0x30 <= v and v <= 0x39:
         return True
@@ -2613,44 +2613,44 @@ def _scan_single_string(
     ))
 
 
-def _ext_for_language(lang: String) -> String:
+def _ext_for_language(language: String) -> String:
     """Map an IntelliJ language name to the file extension our
     grammar registry keys on. Empty string means "we don't have a
     grammar bundled for this language" — the marker becomes a
     no-op."""
-    if lang == String("html") or lang == String("htm"):
+    if language == String("html") or language == String("htm"):
         return String("html")
-    if lang == String("css"):
+    if language == String("css"):
         return String("css")
-    if lang == String("javascript") or lang == String("js"):
+    if language == String("javascript") or language == String("js"):
         return String("js")
-    if lang == String("typescript") or lang == String("ts"):
+    if language == String("typescript") or language == String("ts"):
         return String("ts")
-    if lang == String("json"):
+    if language == String("json"):
         return String("json")
-    if lang == String("python") or lang == String("py"):
+    if language == String("python") or language == String("py"):
         return String("py")
-    if lang == String("rust") or lang == String("rs"):
+    if language == String("rust") or language == String("rs"):
         return String("rs")
-    if lang == String("go") or lang == String("golang"):
+    if language == String("go") or language == String("golang"):
         return String("go")
-    if lang == String("c"):
+    if language == String("c"):
         return String("c")
-    if lang == String("cpp") or lang == String("c++") \
-            or lang == String("cxx"):
+    if language == String("cpp") or language == String("c++") \
+            or language == String("cxx"):
         return String("cpp")
-    if lang == String("ruby") or lang == String("rb"):
+    if language == String("ruby") or language == String("rb"):
         return String("rb")
-    if lang == String("shell") or lang == String("bash") \
-            or lang == String("sh"):
+    if language == String("shell") or language == String("bash") \
+            or language == String("sh"):
         return String("sh")
-    if lang == String("sql"):
+    if language == String("sql"):
         return String("sql")
-    if lang == String("yaml") or lang == String("yml"):
+    if language == String("yaml") or language == String("yml"):
         return String("yaml")
-    if lang == String("mojo"):
+    if language == String("mojo"):
         return String("mojo")
-    if lang == String("diff") or lang == String("patch"):
+    if language == String("diff") or language == String("patch"):
         return String("diff")
     # Fall through to the downloadable-grammar registry: if the user
     # has installed (or could install) a grammar whose ``language_id``
@@ -2658,7 +2658,7 @@ def _ext_for_language(lang: String) -> String:
     # ``# language=elm`` resolve to ``"elm"`` once the registered Elm
     # grammar is installed under ``~/.config/turbokod/languages/``.
     var specs = built_in_downloadable_grammars()
-    var index = catalog_by_language(specs, lang)
+    var index = catalog_by_language(specs, language)
     if index >= 0 and len(specs[index].file_types) > 0:
         return specs[index].file_types[0]
     return String("")
@@ -2681,7 +2681,7 @@ def embedded_language_extensions(lines: List[String]) -> List[String]:
         var marker_opt = _find_language_marker(lines[r])
         if not marker_opt:
             continue
-        var ext = _ext_for_language(marker_opt.value().lang)
+        var ext = _ext_for_language(marker_opt.value().language)
         if len(ext.as_bytes()) == 0:
             continue
         var already = False
@@ -2695,15 +2695,15 @@ def embedded_language_extensions(lines: List[String]) -> List[String]:
 
 
 def _inject_grammar(
-    lang: String, lines: List[String], body: _StringBody,
+    language: String, lines: List[String], body: _StringBody,
     mut highlights: HighlightList, mut registry: GrammarRegistry,
 ):
-    """Tokenize ``body`` with the grammar for ``lang`` and overlay the
+    """Tokenize ``body`` with the grammar for ``language`` and overlay the
     resulting highlights onto ``highlights``. Drops any existing highlights
     that overlap the body so the injected
     grammar's colors aren't muddied by the host's string-attr paint
     underneath."""
-    var ext = _ext_for_language(lang)
+    var ext = _ext_for_language(language)
     if len(ext.as_bytes()) == 0:
         return
     var resolved = _resolve_grammar_path(ext, registry)

@@ -72,10 +72,10 @@ def load_project_grammar_overrides(
         if not member.value.is_string():
             continue
         var ext = member.key
-        var lang = member.value.as_str()
-        if len(ext.as_bytes()) == 0 or len(lang.as_bytes()) == 0:
+        var language = member.value.as_str()
+        if len(ext.as_bytes()) == 0 or len(language.as_bytes()) == 0:
             continue
-        out.append(GrammarOverride(ext, lang))
+        out.append(GrammarOverride(ext, language))
     return out^
 
 

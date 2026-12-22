@@ -7,7 +7,7 @@ extension" entries — opening a file with such an extension triggers a
 one-shot "Install <lang> grammar?" prompt in ``Desktop``. On accept,
 the same single-slot ``InstallRunner`` that handles LSP/docs installs
 runs ``curl`` to drop the JSON at
-``~/.config/turbokod/languages/<lang>/<lang>.tmLanguage.json``.
+``~/.config/turbokod/languages/<language>/<language>.tmLanguage.json``.
 
 The highlighter checks that path on every refresh (``_grammar_path_for_ext``
 in ``highlight.mojo``), so a fresh install lights up syntax color the
@@ -103,24 +103,24 @@ def user_grammar_root() -> String:
     return user_config_path(String("languages"))
 
 
-def user_grammar_dir(lang: String) -> String:
-    """Per-language directory: ``~/.config/turbokod/languages/<lang>``."""
+def user_grammar_dir(language: String) -> String:
+    """Per-language directory: ``~/.config/turbokod/languages/<language>``."""
     var root = user_grammar_root()
     if len(root.as_bytes()) == 0:
         return String("")
-    return root + String("/") + lang
+    return root + String("/") + language
 
 
-def user_grammar_path(lang: String) -> String:
-    """Where the downloaded ``<lang>.tmLanguage.json`` lives on disk."""
-    var dir = user_grammar_dir(lang)
+def user_grammar_path(language: String) -> String:
+    """Where the downloaded ``<language>.tmLanguage.json`` lives on disk."""
+    var dir = user_grammar_dir(language)
     if len(dir.as_bytes()) == 0:
         return String("")
-    return dir + String("/") + lang + String(".tmLanguage.json")
+    return dir + String("/") + language + String(".tmLanguage.json")
 
 
-def user_grammar_installed(lang: String) -> Bool:
-    var path = user_grammar_path(lang)
+def user_grammar_installed(language: String) -> Bool:
+    var path = user_grammar_path(language)
     if len(path.as_bytes()) == 0:
         return False
     return stat_file(path).ok
@@ -143,7 +143,7 @@ def user_grammar_path_for_ext(ext: String) -> String:
     return path
 
 
-def grammar_install_command(lang: String, url: String) -> String:
+def grammar_install_command(language: String, url: String) -> String:
     """Shell command that mkdirs the per-language dir and curls the
     grammar JSON into it. Single ``sh -c`` line so ``InstallRunner``
     runs it unchanged. The grammar goes in place only once it's all
@@ -151,7 +151,7 @@ def grammar_install_command(lang: String, url: String) -> String:
     failure, so a half-fetched one never masquerades as installed;
     ``curl -f`` makes 4xx/5xx responses non-zero so we
     don't save a 404 HTML page as the grammar JSON."""
-    var dir = user_grammar_dir(lang)
-    var dest = user_grammar_path(lang)
+    var dir = user_grammar_dir(language)
+    var dest = user_grammar_path(language)
     return String("set -e; mkdir -p ") + shell_single_quote(dir) + String("; ") \
         + shell_fetch(dest, url) + String("; ") + shell_move_into_place(dest)

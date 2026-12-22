@@ -155,10 +155,10 @@ struct Settings(Movable, UIDialog):
     # Spelling.
     var dict_specs: List[DownloadableDictionary]
     var selected_dict: Int
-    var pending_dict_install_lang: String
+    var pending_dict_install_language: String
     """When non-empty, the host starts installing this dictionary (and
     clears it with ``ack_dict_install``)."""
-    var pending_dict_remove_lang: String
+    var pending_dict_remove_language: String
 
     # Projects.
     var selected_project_dir: Int
@@ -195,8 +195,8 @@ struct Settings(Movable, UIDialog):
         self.font_chooser = FontChooser()
         self.dict_specs = List[DownloadableDictionary]()
         self.selected_dict = -1
-        self.pending_dict_install_lang = String("")
-        self.pending_dict_remove_lang = String("")
+        self.pending_dict_install_language = String("")
+        self.pending_dict_remove_language = String("")
         self.selected_project_dir = -1
         self.project_input = String("")
         self.dock_order_sel = 0
@@ -251,10 +251,10 @@ struct Settings(Movable, UIDialog):
         self.dirty = False
 
     def ack_dict_install(mut self):
-        self.pending_dict_install_lang = String("")
+        self.pending_dict_install_language = String("")
 
     def ack_dict_remove(mut self):
-        self.pending_dict_remove_lang = String("")
+        self.pending_dict_remove_language = String("")
 
     def font_names(self) -> List[String]:
         return self._font_names.copy()
@@ -953,12 +953,12 @@ struct Settings(Movable, UIDialog):
         host — only when it would change something."""
         if self.selected_dict < 0 or self.selected_dict >= len(self.dict_specs):
             return
-        var lang = self.dict_specs[self.selected_dict].language_id
-        var installed = language_dictionary_installed(lang)
+        var language = self.dict_specs[self.selected_dict].language_id
+        var installed = language_dictionary_installed(language)
         if install and not installed:
-            self.pending_dict_install_lang = lang
+            self.pending_dict_install_language = language
         elif not install and installed:
-            self.pending_dict_remove_lang = lang
+            self.pending_dict_remove_language = language
 
     # --- projects --------------------------------------------------------
 

@@ -1625,7 +1625,7 @@ struct Desktop(Movable):
     # recognized file extension) — repeat lookups stay on the same
     # docset across windows so the user can park their cursor in any
     # window and keep searching the same docs.
-    var _last_doc_lang: String
+    var _last_doc_language: String
     # Process-wide loaded-grammar cache. Editors share this rather
     # than each owning their own per-file copy; closing a buffer
     # and opening another one in the same language reuses the
@@ -1833,9 +1833,9 @@ struct Desktop(Movable):
     # The install currently in flight: the language (the venv for
     # debugpy) — on success, an LSP is re-attempted for the open editors
     # of that language, a grammar's or dictionary's editors re-highlight.
-    var _install_lang: String
+    var _install_language: String
     # What the single-slot ``install_runner`` is installing for
-    # ``_install_lang`` (an ``_INSTALL_*``), which picks the completion
+    # ``_install_language`` (an ``_INSTALL_*``), which picks the completion
     # handler: the LSP's, a docset's, a grammar's, a dictionary's, or
     # debugpy's (which replays the deferred ``dap.start``).
     var _install_kind: Int
@@ -2399,7 +2399,7 @@ struct Desktop(Movable):
         self.doc_languages = List[String]()
         self.doc_pick = DocPick()
         self._doc_install_prompted = List[String]()
-        self._last_doc_lang = String("")
+        self._last_doc_language = String("")
         self.grammar_registry = GrammarRegistry()
         self.speller = Speller()
         self.spell_menu = AnchoredMenu()
@@ -2458,7 +2458,7 @@ struct Desktop(Movable):
         self._pending_lsp_prompt_ext = String("")
         self.install_runner = InstallRunner()
         self.pending_save_actions = List[PendingSaveAction]()
-        self._install_lang = String("")
+        self._install_language = String("")
         self._install_kind = _INSTALL_LSP
         self._grammar_install_prompted = List[String]()
         self._grammar_specs = List[DownloadableGrammar]()
@@ -6989,10 +6989,10 @@ struct Desktop(Movable):
         # though the ext isn't in its ``file_types`` — django-html keeps
         # ``file_types`` empty precisely so it never auto-binds ``.html``.
         var spec_index = -1
-        var override_lang = self.grammar_registry.lookup_override(ext)
-        if len(override_lang.as_bytes()) > 0:
+        var override_language = self.grammar_registry.lookup_override(ext)
+        if len(override_language.as_bytes()) > 0:
             spec_index = catalog_by_language(
-                specs, override_lang,
+                specs, override_language,
             )
         if spec_index < 0:
             spec_index = catalog_by_extension(specs, ext)
@@ -7045,7 +7045,7 @@ struct Desktop(Movable):
         self._say(String("Downloading ") + display + String(" ") + noun + String("..."))
         return True
 
-    def _start_grammar_install(mut self, lang: String):
+    def _start_grammar_install(mut self, language: String):
         """Spawn the curl that drops the grammar JSON into the user
         config dir. Single-slot ``InstallRunner`` — if an LSP or docs
         install is already running, surface the conflict on the status
@@ -7053,13 +7053,13 @@ struct Desktop(Movable):
         time."""
         self._load_grammar_specs()
         ref specs = self._grammar_specs
-        var spec_index = catalog_by_language(specs, lang)
+        var spec_index = catalog_by_language(specs, language)
         if spec_index < 0:
             return
         var spec = specs[spec_index].copy()
         var cmd = grammar_install_command(spec.language_id, spec.url)
         if self._start_download(spec.display, String("grammar"), cmd):
-            self._start_install(_INSTALL_GRAMMAR, lang)
+            self._start_install(_INSTALL_GRAMMAR, language)
 
     def _on_grammar_install_complete(
         mut self, result: InstallResult, screen: Rect,
@@ -7070,7 +7070,7 @@ struct Desktop(Movable):
         without needing the user to close+reopen the file. Failure:
         same shape as the LSP install path — pop the curl output into a
         new editor window."""
-        var lang = self._install_lang
+        var language = self._install_language
         if result.ok():
             self._say(String("Installed ") + result.label)
             # Drop the cached compile of any prior in-process state for
@@ -7079,7 +7079,7 @@ struct Desktop(Movable):
             # freshly-downloaded grammar.
             self._load_grammar_specs()
             ref specs = self._grammar_specs
-            var spec_index = catalog_by_language(specs, lang)
+            var spec_index = catalog_by_language(specs, language)
             if spec_index < 0:
                 return
             var spec = specs[spec_index].copy()
@@ -7102,32 +7102,32 @@ struct Desktop(Movable):
                 String("Grammar install failed"), result, screen,
             )
 
-    def _start_dict_install(mut self, lang: String):
+    def _start_dict_install(mut self, language: String):
         """Spawn the curl that drops a wordlist into the user dictionary
         dir. Single-slot ``InstallRunner`` — surfaces a status-bar
         conflict if another install is in flight rather than queueing,
         since the popup only renders one at a time.
         """
         var specs = built_in_downloadable_dictionaries()
-        var spec_index = catalog_by_language(specs, lang)
+        var spec_index = catalog_by_language(specs, language)
         if spec_index < 0:
             return
         var spec = specs[spec_index]
         var cmd = dictionary_install_command(spec.language_id, spec.url)
         if self._start_download(spec.display, String("dictionary"), cmd):
-            self._start_install(_INSTALL_DICT, lang)
+            self._start_install(_INSTALL_DICT, language)
 
-    def _do_dict_remove(mut self, lang: String):
-        """Delete the on-disk wordlist for ``lang`` and reload the
+    def _do_dict_remove(mut self, language: String):
+        """Delete the on-disk wordlist for ``language`` and reload the
         speller so the words drop out of the in-memory bucket set.
         Sync — no async work to do, so we don't go through
         ``InstallRunner``."""
         var specs = built_in_downloadable_dictionaries()
-        var spec_index = catalog_by_language(specs, lang)
-        var label = String(lang)
+        var spec_index = catalog_by_language(specs, language)
+        var label = String(language)
         if spec_index >= 0:
             label = specs[spec_index].display
-        var ok = remove_language_dictionary(lang)
+        var ok = remove_language_dictionary(language)
         if not ok:
             self._say_error(String("Remove failed: ") + label + String(" dictionary"))
             return
@@ -7254,8 +7254,8 @@ struct Desktop(Movable):
         var spec_index = catalog_by_extension(self.lsp_specs, ext)
         if spec_index < 0:
             return -1
-        var lang = self.lsp_specs[spec_index].language_id
-        var have = self._lsp_index_for_language(lang)
+        var language = self.lsp_specs[spec_index].language_id
+        var have = self._lsp_index_for_language(language)
         if have >= 0:
             return have
         var argv = self._pick_lsp_argv(spec_index)
@@ -7264,7 +7264,7 @@ struct Desktop(Movable):
         var root = self._project_root()
         var manager = LspManager()
         manager.start_with(
-            lang, argv, root, pool=self.lsp_pool,
+            language, argv, root, pool=self.lsp_pool,
         )
         self.lsp_managers.append(manager^)
         return len(self.lsp_managers) - 1
@@ -7282,10 +7282,10 @@ struct Desktop(Movable):
             return -1
         return self._lsp_index_for_language(self.lsp_specs[spec_index].language_id)
 
-    def _lsp_index_for_language(self, lang: String) -> Int:
-        """Index into ``lsp_managers`` of the server for ``lang``, or -1."""
+    def _lsp_index_for_language(self, language: String) -> Int:
+        """Index into ``lsp_managers`` of the server for ``language``, or -1."""
         for manager_index in range(len(self.lsp_managers)):
-            if self.lsp_managers[manager_index].language_id() == lang:
+            if self.lsp_managers[manager_index].language_id() == language:
                 return manager_index
         return -1
 
@@ -7445,12 +7445,12 @@ struct Desktop(Movable):
 
         ``fresh``: never join a shared server — the running one is what is
         being replaced. The old one closes in the background."""
-        var lang = self.lsp_managers[index].language_id()
+        var language = self.lsp_managers[index].language_id()
         self._retire_lsp_in_place(index)
         self.lsp_managers[index].start_with(
-            lang, argv, self._project_root(), pool=self.lsp_pool, fresh=True,
+            language, argv, self._project_root(), pool=self.lsp_pool, fresh=True,
         )
-        self._retry_lsp_for_language(lang)
+        self._retry_lsp_for_language(language)
 
     def _lsp_watchdog(mut self):
         """Restart a server that has stopped answering, and stop one that
@@ -7467,8 +7467,8 @@ struct Desktop(Movable):
         """
         var now = monotonic_ms()
         for manager_index in range(len(self.lsp_managers)):
-            var lang = self.lsp_managers[manager_index].language_id()
-            var restarted = self._lsp_auto_restarted.get(lang, -1)
+            var language = self.lsp_managers[manager_index].language_id()
+            var restarted = self._lsp_auto_restarted.get(language, -1)
             var since_restart = now - restarted if restarted >= 0 else -1
             var silent = self.lsp_managers[manager_index].silent_ms() >= _LSP_WATCHDOG_MS
             var never_up = since_restart >= _LSP_WATCHDOG_MS \
@@ -7479,18 +7479,18 @@ struct Desktop(Movable):
                 var argv = self.lsp_managers[manager_index].argv()
                 self._retire_lsp_in_place(manager_index)
                 self.lsp_managers[manager_index].mark_stopped(
-                    lang, argv,
+                    language, argv,
                     String("stopped: not responding, even after a restart"),
                 )
                 self._say_error(
-                    String("LSP[") + lang + String("]: still not responding "
+                    String("LSP[") + language + String("]: still not responding "
                     "after a restart, stopped it (right-click to restart)"),
                 )
             elif silent:
-                self._lsp_auto_restarted[lang] = now
+                self._lsp_auto_restarted[language] = now
                 self._restart_lsp_at(manager_index, self.lsp_managers[manager_index].argv())
                 self._say(
-                    String("LSP[") + lang + String("]: not responding for ")
+                    String("LSP[") + language + String("]: not responding for ")
                     + String(_LSP_WATCHDOG_MS // 1000)
                     + String("s, restarting it…"),
                 )
@@ -8223,8 +8223,8 @@ struct Desktop(Movable):
         for ref manager in self.lsp_managers:
             langs_snapshot.append(manager.language_id())
         for s in range(len(langs_snapshot)):
-            var lang = langs_snapshot[s]
-            var spec_index = catalog_by_language(self.lsp_specs, lang)
+            var language = langs_snapshot[s]
+            var spec_index = catalog_by_language(self.lsp_specs, language)
             if spec_index < 0:
                 continue
             var new_argv = self._pick_lsp_argv(spec_index)
@@ -8234,7 +8234,7 @@ struct Desktop(Movable):
                 # working server just because the user added a paper
                 # candidate that isn't actually on PATH.
                 continue
-            var manager_index = self._lsp_index_for_language(lang)
+            var manager_index = self._lsp_index_for_language(language)
             if manager_index < 0:
                 continue
             var current_argv = self.lsp_managers[manager_index].argv()
@@ -8244,7 +8244,7 @@ struct Desktop(Movable):
             # server's argv in Settings, and waiting out the old server's
             # handshake there froze the editor mid-keystroke.
             self.retire_lsp_manager(manager_index)
-            self._retry_lsp_for_language(lang)
+            self._retry_lsp_for_language(language)
 
     def open_project(mut self, path: String):
         """Pick a project root for ``path``.
@@ -12712,8 +12712,8 @@ struct Desktop(Movable):
                 # LSP can't see source for them.
                 var unresolved = self.lsp_managers[manager_index].take_empty_word()
                 if len(unresolved.as_bytes()) > 0:
-                    var lang = self.lsp_managers[manager_index].language_id()
-                    if self._try_docs_fallback(lang, unresolved, screen):
+                    var language = self.lsp_managers[manager_index].language_id()
+                    if self._try_docs_fallback(language, unresolved, screen):
                         # Clear the latched flag so ``_refresh_lsp_status``
                         # doesn't overwrite our "opened docs" message
                         # with the stale "no definition found" one on
@@ -13100,25 +13100,25 @@ struct Desktop(Movable):
         else:
             self._on_lsp_install_complete(result, screen)
 
-    def _start_install(mut self, kind: Int, lang: String):
+    def _start_install(mut self, kind: Int, language: String):
         """Record what the ``install_runner`` that just started is
         installing, for ``_on_install_complete``."""
         self._install_kind = kind
-        self._install_lang = lang
+        self._install_language = language
 
     def _on_lsp_install_complete(mut self, result: InstallResult, screen: Rect):
-        var lang = self._install_lang
+        var language = self._install_language
         if result.ok():
             self._say(String("Installed ") + result.label)
-            self._retry_lsp_for_language(lang)
+            self._retry_lsp_for_language(language)
         else:
             self._show_install_failure(
                 String("Install failed"), result, screen,
             )
 
-    def _retry_lsp_for_language(mut self, lang: String):
+    def _retry_lsp_for_language(mut self, language: String):
         """Re-attempt LSP startup for every editor whose language is
-        ``lang``: after an install, a restart (``_restart_lsp_at``) or a
+        ``language``: after an install, a restart (``_restart_lsp_at``) or a
         changed argv (``_rebuild_lsp_specs``), so the new server gets the
         open files. Cheap: ``open_file`` and
         ``_maybe_lsp_open`` both go through ``_ensure_lsp_for_extension``
@@ -13134,7 +13134,7 @@ struct Desktop(Movable):
             var spec_index = catalog_by_extension(self.lsp_specs, ext)
             if spec_index < 0:
                 continue
-            if self.lsp_specs[spec_index].language_id != lang:
+            if self.lsp_specs[spec_index].language_id != language:
                 continue
             self._maybe_lsp_open(window_index)
 
@@ -13368,8 +13368,8 @@ struct Desktop(Movable):
                 self.spelling_dialog.pop_library_job()
                 self.spelling_dialog.library_skip(job.key)
                 continue
-            var lang = self.lsp_managers[li].language_id()
-            var scratch = self._libprobe_docs.get(lang, String(""))
+            var language = self.lsp_managers[li].language_id()
+            var scratch = self._libprobe_docs.get(language, String(""))
             if scratch != job.at.path and len(scratch.as_bytes()) > 0:
                 if self.lsp_managers[li].library_probes_inflight_tagged(
                     _LIBPROBE_DIALOG,
@@ -13377,7 +13377,7 @@ struct Desktop(Movable):
                     return
                 self._release_libprobe_doc(li, scratch)
                 try:
-                    _ = self._libprobe_docs.pop(lang)
+                    _ = self._libprobe_docs.pop(language)
                 except:
                     pass
             if self.lsp_managers[li].library_probes_inflight() \
@@ -13402,7 +13402,7 @@ struct Desktop(Movable):
                 self.spelling_dialog.library_skip(job.key)
                 continue
             if win < 0:
-                self._libprobe_docs[lang] = job.at.path
+                self._libprobe_docs[language] = job.at.path
             if not self.lsp_managers[li].request_library_probe(
                 job.at.path, job.at.row, job.at.col, job.word, text^,
                 _LIBPROBE_DIALOG, _LIBPROBE_DIALOG_LIMIT,
@@ -15585,14 +15585,14 @@ struct Desktop(Movable):
         if language_index < 0:
             self._say_error(String("debug: unknown language for ") + ext)
             return
-        var lang_id = self.lsp_specs[language_index].language_id
-        var deb_index = catalog_by_language(self.dap_specs, lang_id)
+        var language_id = self.lsp_specs[language_index].language_id
+        var deb_index = catalog_by_language(self.dap_specs, language_id)
         if deb_index < 0:
-            self._say_error(String("debug: no adapter registered for ") + lang_id)
+            self._say_error(String("debug: no adapter registered for ") + language_id)
             return
         var cwd = self.project.or_else(String("."))
         self._launch_debug(
-            lang_id, deb_index, python_venv_dir(cwd), path, cwd, List[String](),
+            language_id, deb_index, python_venv_dir(cwd), path, cwd, List[String](),
             List[String](), basename(path),
         )
 
@@ -15853,11 +15853,11 @@ struct Desktop(Movable):
         # Copy the language id off ``settings`` first so the
         # ``_start_dict_install`` / ``_do_dict_remove`` calls don't
         # alias a field on ``self.settings`` while we hold ``mut self``.
-        var dict_install = self.settings.pending_dict_install_lang
+        var dict_install = self.settings.pending_dict_install_language
         if len(dict_install.as_bytes()) > 0:
             self.settings.ack_dict_install()
             self._start_dict_install(dict_install)
-        var dict_remove = self.settings.pending_dict_remove_lang
+        var dict_remove = self.settings.pending_dict_remove_language
         if len(dict_remove.as_bytes()) > 0:
             self.settings.ack_dict_remove()
             self._do_dict_remove(dict_remove)
@@ -17390,12 +17390,12 @@ struct Desktop(Movable):
         var actions = self.project_on_save.copy()
         var ext = extension_of(saved_path)
         var language_index = catalog_by_extension(self.lsp_specs, ext)
-        var lang = String("")
+        var language = String("")
         if language_index >= 0:
-            lang = self.lsp_specs[language_index].language_id
+            language = self.lsp_specs[language_index].language_id
         for ref act in actions:
             if len(act.language_id.as_bytes()) > 0 \
-                    and act.language_id != lang:
+                    and act.language_id != language:
                 continue
             if len(act.program.as_bytes()) == 0:
                 continue
@@ -18182,21 +18182,21 @@ struct Desktop(Movable):
             join_path(String("docs"), slug),
         )
 
-    def _ensure_doc_store(mut self, lang: String) -> Int:
+    def _ensure_doc_store(mut self, language: String) -> Int:
         """Index into ``doc_stores`` of the (possibly already-loaded)
-        store for language ``lang``. Returns -1 when the language isn't
+        store for language ``language``. Returns -1 when the language isn't
         in the docset registry. Doesn't load from disk — that happens
         on first ``_open_doc_pick`` after install confirms the files
         are actually there."""
         for doc_language_index in range(len(self.doc_languages)):
-            if self.doc_languages[doc_language_index] == lang:
+            if self.doc_languages[doc_language_index] == language:
                 return doc_language_index
-        var spec_index = catalog_by_language(self.doc_specs, lang)
+        var spec_index = catalog_by_language(self.doc_specs, language)
         if spec_index < 0:
             return -1
         var spec = self.doc_specs[spec_index].copy()
         self.doc_stores.append(DocStore(spec.slug, spec.display))
-        self.doc_languages.append(lang)
+        self.doc_languages.append(language)
         return len(self.doc_stores) - 1
 
     def _open_doc_pick(mut self, screen: Rect):
@@ -18231,15 +18231,15 @@ struct Desktop(Movable):
                 self.doc_specs, extension_of(path),
             )
             if ext_spec_index >= 0:
-                var ext_lang = self.doc_specs[ext_spec_index].language_id
-                if self._open_doc_pick_for_lang(ext_lang, index):
+                var ext_language = self.doc_specs[ext_spec_index].language_id
+                if self._open_doc_pick_for_language(ext_language, index):
                     return
         # Tier 2: last-used docset. Copy out before the call — Mojo's
         # exclusivity check rejects passing an alias of ``self`` while
         # the method takes ``mut self``.
-        if len(self._last_doc_lang.as_bytes()) > 0:
-            var last = self._last_doc_lang
-            if self._open_doc_pick_for_lang(last, index):
+        if len(self._last_doc_language.as_bytes()) > 0:
+            var last = self._last_doc_language
+            if self._open_doc_pick_for_language(last, index):
                 return
         # Tier 3: scan the registry for any docset that's installed on
         # disk. Earlier specs win — pinned slugs are listed in roughly
@@ -18253,7 +18253,7 @@ struct Desktop(Movable):
             # committing to a store entry for an unused language.
             var probe = DocStore(String(""), String(""))
             if probe.is_installed(dest):
-                if self._open_doc_pick_for_lang(spec.language_id, index):
+                if self._open_doc_pick_for_language(spec.language_id, index):
                     return
         # Tier 4: nothing installed. If the focused file pointed at a
         # known docset, prompt to install it; otherwise hint that the
@@ -18266,10 +18266,10 @@ struct Desktop(Movable):
             String("Docs: open a recognized source file once to install a docset"),
         )
 
-    def _open_doc_pick_for_lang(
-        mut self, lang: String, focused_editor_index: Int,
+    def _open_doc_pick_for_language(
+        mut self, language: String, focused_editor_index: Int,
     ) -> Bool:
-        """Open the picker for ``lang`` if its docset is installed on
+        """Open the picker for ``language`` if its docset is installed on
         disk. Returns False (no side effects) when the docset isn't in
         the registry or hasn't been downloaded — caller falls through
         to the next tier. Returns True even on a load error so the
@@ -18282,25 +18282,25 @@ struct Desktop(Movable):
         """
         var store_index: Int
         try:
-            store_index = self._installed_doc_store(lang)
+            store_index = self._installed_doc_store(language)
         except e:
             self._say_error(String("Docs load failed: ") + String(e))
             return True
         if store_index < 0:
             return False
         var display = self.doc_stores[store_index].display
-        self._show_doc_pick(store_index, display, lang, focused_editor_index)
+        self._show_doc_pick(store_index, display, language, focused_editor_index)
         return True
 
-    def _installed_doc_store(mut self, lang: String) raises -> Int:
-        """The loaded docs for ``lang`` (an index into ``doc_stores``), or
+    def _installed_doc_store(mut self, language: String) raises -> Int:
+        """The loaded docs for ``language`` (an index into ``doc_stores``), or
         -1 when it has no docset or isn't downloaded. Raises when the
         downloaded files don't load."""
-        var spec_index = catalog_by_language(self.doc_specs, lang)
+        var spec_index = catalog_by_language(self.doc_specs, language)
         if spec_index < 0:
             return -1
         var dest = self._doc_dest_dir(self.doc_specs[spec_index].slug)
-        var store_index = self._ensure_doc_store(lang)
+        var store_index = self._ensure_doc_store(language)
         if store_index < 0 or not self.doc_stores[store_index].is_installed(dest):
             return -1
         self.doc_stores[store_index].load(dest)
@@ -18318,7 +18318,7 @@ struct Desktop(Movable):
         self.doc_pick.open(display, self.doc_stores[store_index].entries)
         if seed_editor_index >= 0:
             self._seed_doc_query_from_cursor(seed_editor_index)
-        self._last_doc_lang = language_id
+        self._last_doc_language = language_id
 
     def _seed_doc_query_from_cursor(mut self, window_index: Int):
         """Pre-fill the doc picker's query with the identifier under the
@@ -18567,22 +18567,22 @@ struct Desktop(Movable):
             print("desktop: _start_venv_lsp_install", venv_dir, ":", String(e))
             self._say_error(String("Failed to start install of ") + package)
 
-    def _start_doc_install(mut self, lang: String):
-        """Spawn the ``curl`` install for the docset matching ``lang``,
+    def _start_doc_install(mut self, language: String):
+        """Spawn the ``curl`` install for the docset matching ``language``,
         through the same ``InstallRunner`` that handles LSP installs.
 
         ``InstallRunner`` is single-slot — if an install (LSP *or* docs)
         is already in flight we surface the conflict on the status bar
         rather than queue, since the popup only renders one at a time.
         """
-        var spec_index = catalog_by_language(self.doc_specs, lang)
+        var spec_index = catalog_by_language(self.doc_specs, language)
         if spec_index < 0:
             return
         var spec = self.doc_specs[spec_index].copy()
         var dest = self._doc_dest_dir(spec.slug)
         var cmd = docs_install_command(spec.slug, dest)
         if self._start_download(spec.display, String("docs"), cmd):
-            self._start_install(_INSTALL_DOCS, lang)
+            self._start_install(_INSTALL_DOCS, language)
 
     def _on_doc_install_complete(
         mut self, result: InstallResult, screen: Rect,
@@ -18591,19 +18591,19 @@ struct Desktop(Movable):
         picker right away so the user sees the entries they just paid
         for. Failure: same shape as the LSP install path — popup an
         editor window with the curl output."""
-        var lang = self._install_lang
+        var language = self._install_language
         if result.ok():
             self._say(String("Installed ") + result.label)
             # Open the picker now — the user just opted in to docs, so
             # taking them straight to the listing is the obvious follow-up.
-            _ = self._open_doc_pick_for_lang(lang, self._focused_editor_index())
+            _ = self._open_doc_pick_for_language(language, self._focused_editor_index())
         else:
             self._show_install_failure(
                 String("Docs install failed"), result, screen,
             )
 
     def _try_docs_fallback(
-        mut self, lang: String, word: String, screen: Rect,
+        mut self, language: String, word: String, screen: Rect,
     ) -> Bool:
         """When the LSP returns no definition for ``word``, try to open
         the matching DevDocs entry instead. Returns True iff we
@@ -18624,7 +18624,7 @@ struct Desktop(Movable):
         # hasn't opted in to docs for this language yet.
         var store_index: Int
         try:
-            store_index = self._installed_doc_store(lang)
+            store_index = self._installed_doc_store(language)
         except:
             return False
         if store_index < 0:
@@ -20141,21 +20141,21 @@ struct Desktop(Movable):
         var lsp_index = self._lsp_for_path(path)
         if lsp_index < 0:
             return
-        var lang = self.lsp_managers[lsp_index].language_id()
+        var language = self.lsp_managers[lsp_index].language_id()
         # A server the watchdog stopped comes back here, and gets its
         # automatic restart back with it.
-        if lang in self._lsp_auto_restarted:
-            _ = self._lsp_auto_restarted.pop(lang, 0)
+        if language in self._lsp_auto_restarted:
+            _ = self._lsp_auto_restarted.pop(language, 0)
         # The binary is picked again, as on first start (one may have been
         # installed since); failing that, the command that was running.
         var argv = List[String]()
-        var spec_index = catalog_by_language(self.lsp_specs, lang)
+        var spec_index = catalog_by_language(self.lsp_specs, language)
         if spec_index >= 0:
             argv = self._pick_lsp_argv(spec_index)
         if len(argv) == 0:
             argv = self.lsp_managers[lsp_index].argv()
         self._restart_lsp_at(lsp_index, argv)
-        self._say(String("LSP[") + lang + String("]: restarting…"))
+        self._say(String("LSP[") + language + String("]: restarting…"))
 
     def _maybe_open_breakpoint_dialog(mut self):
         """Drain ``Editor.consume_breakpoint_dialog_request`` on every editor
@@ -20672,16 +20672,16 @@ struct Desktop(Movable):
             self._review_resolve_checkout(pa, confirmed, choice)
             return Optional[String]()
         if pa == _PA_DOC_INSTALL:
-            var lang = self._pending_arg
+            var language = self._pending_arg
             self._pending_arg = String("")
             if confirmed:
-                self._start_doc_install(lang)
+                self._start_doc_install(language)
             return Optional[String]()
         if pa == _PA_GRAMMAR_INSTALL:
-            var lang = self._pending_arg
+            var language = self._pending_arg
             self._pending_arg = String("")
             if confirmed:
-                self._start_grammar_install(lang)
+                self._start_grammar_install(language)
             return Optional[String]()
         if pa == _PA_DEBUGPY_INSTALL:
             if not confirmed:
@@ -20720,10 +20720,10 @@ struct Desktop(Movable):
             # TTY) — those will fail in our non-TTY child and the user
             # can paste from the clipboard into their own terminal.
             # ``_pending_arg`` carries the language id for the spec lookup.
-            var lang = self._pending_arg
+            var language = self._pending_arg
             self._pending_arg = String("")
             if confirmed:
-                var spec_index = catalog_by_language(self.lsp_specs, lang)
+                var spec_index = catalog_by_language(self.lsp_specs, language)
                 if spec_index >= 0:
                     var hint = self.lsp_specs[spec_index].install_hint
                     clipboard_copy(hint)
@@ -20732,11 +20732,11 @@ struct Desktop(Movable):
                     else:
                         try:
                             self.install_runner.start(
-                                String(lang), String(hint),
+                                String(language), String(hint),
                             )
-                            self._start_install(_INSTALL_LSP, lang)
+                            self._start_install(_INSTALL_LSP, language)
                             self._say(
-                                String("Installing ") + lang
+                                String("Installing ") + language
                                     + String("…  (also copied to clipboard)"),
                             )
                         except:
