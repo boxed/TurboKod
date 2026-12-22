@@ -23,12 +23,12 @@ def test_a_same_second_same_size_outside_change_is_merged_not_overwritten() rais
     var path = _temp_path(String("_save_race.txt"))
     assert_true(write_file(path, "one\nmid\ntwo\n"))
     _touch(path, "2020-01-01T00:00:00.1")
-    var ed = Editor.from_file(path)
+    var editor = Editor.from_file(path)
     assert_true(write_file(path, "one\nmid\nTWO\n"))
     _touch(path, "2020-01-01T00:00:00.2")
-    ed.buffer.insert(0, 3, "!")
-    ed.dirty = True
-    assert_true(ed.save())
+    editor.buffer.insert(0, 3, "!")
+    editor.dirty = True
+    assert_true(editor.save())
     assert_equal(read_file(path), "one!\nmid\nTWO\n")
 
 
@@ -37,12 +37,12 @@ def test_a_same_size_outside_change_on_a_whole_second_clock_is_merged() raises:
     var path = _temp_path(String("_save_race_seconds.txt"))
     assert_true(write_file(path, "one\nmid\ntwo\n"))
     _touch(path, "2020-01-01T00:00:00")
-    var ed = Editor.from_file(path)
+    var editor = Editor.from_file(path)
     assert_true(write_file(path, "one\nmid\nTWO\n"))
     _touch(path, "2020-01-01T00:00:03")
-    ed.buffer.insert(0, 3, "!")
-    ed.dirty = True
-    assert_true(ed.save())
+    editor.buffer.insert(0, 3, "!")
+    editor.dirty = True
+    assert_true(editor.save())
     assert_equal(read_file(path), "one!\nmid\nTWO\n")
 
 
@@ -83,68 +83,68 @@ def test_a_write_the_disk_cant_take_fails_and_keeps_the_old_file() raises:
 
 
 def test_saving_without_a_file_does_nothing() raises:
-    var ed = Editor(String("text"))
-    assert_false(ed.save())
+    var editor = Editor(String("text"))
+    assert_false(editor.save())
 
 
 def test_a_failed_save_leaves_the_buffer_unsaved() raises:
     var path = _temp_path(String("_save_fails.txt"))
     assert_true(write_file(path, "a\n"))
-    var ed = Editor.from_file(path)
-    ed.file_path = path + "_missing_dir/file.txt"
-    ed.buffer.insert(0, 0, "x")
-    ed.dirty = True
-    assert_false(ed.save())
-    assert_true(ed.dirty)
+    var editor = Editor.from_file(path)
+    editor.file_path = path + "_missing_dir/file.txt"
+    editor.buffer.insert(0, 0, "x")
+    editor.dirty = True
+    assert_false(editor.save())
+    assert_true(editor.dirty)
 
 
 def test_a_failed_save_as_keeps_the_old_file() raises:
     var path = _temp_path(String("_save_as_fails.txt"))
     assert_true(write_file(path, "a\n"))
-    var ed = Editor.from_file(path)
-    assert_false(ed.save_as(path + "_missing_dir/file.txt"))
-    assert_equal(ed.file_path, path)
+    var editor = Editor.from_file(path)
+    assert_false(editor.save_as(path + "_missing_dir/file.txt"))
+    assert_equal(editor.file_path, path)
 
 
 def test_nothing_is_written_while_a_merge_is_pending() raises:
     var path = _temp_path(String("_save_merge_pending.txt"))
     assert_true(write_file(path, "a\n"))
-    var ed = Editor.from_file(path)
-    ed.buffer.insert(0, 0, "x")
-    ed.dirty = True
-    ed.merge_pending = True
-    assert_false(ed.save())
+    var editor = Editor.from_file(path)
+    editor.buffer.insert(0, 0, "x")
+    editor.dirty = True
+    editor.merge_pending = True
+    assert_false(editor.save())
     assert_equal(read_file(path), "a\n")
 
 
 def test_with_the_final_newline_setting_off_the_trailing_one_goes() raises:
     var path = _temp_path(String("_save_no_final_newline.txt"))
     assert_true(write_file(path, "a\nb\n"))
-    var ed = Editor.from_file(path)
-    ed.default_insert_final_newline = 0
-    ed.dirty = True
-    assert_true(ed.save())
+    var editor = Editor.from_file(path)
+    editor.default_insert_final_newline = 0
+    editor.dirty = True
+    assert_true(editor.save())
     assert_equal(read_file(path), "a\nb")
 
 
 def test_editorconfig_turning_off_the_final_newline_beats_the_default() raises:
     var path = _temp_path(String("_save_ec_final_newline.txt"))
     assert_true(write_file(path, "a"))
-    var ed = Editor.from_file(path)
-    ed.default_insert_final_newline = 1
-    ed.editorconfig.insert_final_newline = 0
-    ed.dirty = True
-    assert_true(ed.save())
+    var editor = Editor.from_file(path)
+    editor.default_insert_final_newline = 1
+    editor.editorconfig.insert_final_newline = 0
+    editor.dirty = True
+    assert_true(editor.save())
     assert_equal(read_file(path), "a")
 
 
 def test_an_empty_file_stays_empty() raises:
     var path = _temp_path(String("_save_empty.txt"))
     assert_true(write_file(path, ""))
-    var ed = Editor.from_file(path)
-    ed.default_insert_final_newline = 1
-    ed.dirty = True
-    assert_true(ed.save())
+    var editor = Editor.from_file(path)
+    editor.default_insert_final_newline = 1
+    editor.dirty = True
+    assert_true(editor.save())
     assert_equal(read_file(path), "")
 
 
@@ -166,45 +166,45 @@ def test_a_file_that_cant_be_read_isnt_opened_as_empty() raises:
 def test_a_file_that_isnt_there_yet_opens_empty() raises:
     var path = _temp_path(String("_save_new_file.txt"))
     _ = capture_command(["rm", "-f", path])
-    var ed = Editor.from_file(path)
-    assert_equal(ed.buffer.line_count(), 1)
-    assert_equal(ed.buffer.line(0), "")
-    ed.buffer.insert(0, 0, "new")
-    ed.dirty = True
-    assert_true(ed.save())
+    var editor = Editor.from_file(path)
+    assert_equal(editor.buffer.line_count(), 1)
+    assert_equal(editor.buffer.line(0), "")
+    editor.buffer.insert(0, 0, "new")
+    editor.dirty = True
+    assert_true(editor.save())
     assert_equal(read_file(path), "new")
 
 
 def test_a_change_that_cant_be_read_is_neither_loaded_nor_saved_over() raises:
     var path = _temp_path(String("_save_change_unreadable.txt"))
     assert_true(write_file(path, "a\nm\nz\n"))
-    var ed = Editor.from_file(path)
+    var editor = Editor.from_file(path)
     assert_true(write_file(path, "a\nm\nz\nb\n"))
     _chmod(path, 0)
-    assert_equal(ed.check_for_external_change(), EXT_CHANGE_UNREADABLE)
-    assert_equal(ed.buffer.line(0), "a")
-    assert_false(ed.dirty)
-    ed.buffer.insert(0, 0, "x")
-    ed.dirty = True
-    assert_false(ed.save())
-    assert_true(ed.dirty)
+    assert_equal(editor.check_for_external_change(), EXT_CHANGE_UNREADABLE)
+    assert_equal(editor.buffer.line(0), "a")
+    assert_false(editor.dirty)
+    editor.buffer.insert(0, 0, "x")
+    editor.dirty = True
+    assert_false(editor.save())
+    assert_true(editor.dirty)
     _chmod(path, 0o644)
     assert_equal(read_file(path), "a\nm\nz\nb\n")
     # once it can be read, the change is merged in
-    assert_true(ed.save())
+    assert_true(editor.save())
     assert_equal(read_file(path), "xa\nm\nz\nb\n")
 
 
 def test_a_clean_buffer_reloads_once_the_change_can_be_read() raises:
     var path = _temp_path(String("_reload_unreadable.txt"))
     assert_true(write_file(path, "a\n"))
-    var ed = Editor.from_file(path)
+    var editor = Editor.from_file(path)
     assert_true(write_file(path, "a\nb\n"))
     _chmod(path, 0)
-    assert_equal(ed.check_for_external_change(), EXT_CHANGE_UNREADABLE)
+    assert_equal(editor.check_for_external_change(), EXT_CHANGE_UNREADABLE)
     _chmod(path, 0o644)
-    assert_equal(ed.check_for_external_change(), EXT_CHANGE_RELOADED)
-    assert_equal(ed.buffer.line(1), "b")
+    assert_equal(editor.check_for_external_change(), EXT_CHANGE_RELOADED)
+    assert_equal(editor.buffer.line(1), "b")
 
 
 def main() raises:

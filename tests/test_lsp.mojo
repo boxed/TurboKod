@@ -557,8 +557,8 @@ def test_lsp_rename_edits_apply_to_buffer() raises:
     rename every occurrence in the buffer. Uses the same URI round-trip
     the host relies on (``_path_to_uri(editor.file_path)`` must match the
     edit group's URI) so this also guards that contract."""
-    var ed = Editor(String("foo = 1\nprint(foo)\nfoo += foo"))
-    ed.file_path = String("/tmp/a.py")
+    var editor = Editor(String("foo = 1\nprint(foo)\nfoo += foo"))
+    editor.file_path = String("/tmp/a.py")
     var uri = _path_to_uri(String("/tmp/a.py"))
     # Replace each "foo" (len 3) with "bar". Order doesn't matter —
     # apply_code_action_edits sorts descending internally.
@@ -569,11 +569,11 @@ def test_lsp_rename_edits_apply_to_buffer() raises:
     edits.append(TextEditEntry(2, 7, 2, 10, String("bar")))
     var fe = List[CodeActionFileEdit]()
     fe.append(CodeActionFileEdit(uri, edits^))
-    var ok = ed.apply_code_action_edits(fe^)
+    var ok = editor.apply_code_action_edits(fe^)
     assert_true(ok)
-    assert_equal(ed.buffer.line(0), String("bar = 1"))
-    assert_equal(ed.buffer.line(1), String("print(bar)"))
-    assert_equal(ed.buffer.line(2), String("bar += bar"))
+    assert_equal(editor.buffer.line(0), String("bar = 1"))
+    assert_equal(editor.buffer.line(1), String("print(bar)"))
+    assert_equal(editor.buffer.line(2), String("bar += bar"))
 
 
 def test_lsp_parse_text_edits_and_apply_formats_buffer() raises:
@@ -596,11 +596,11 @@ def test_lsp_parse_text_edits_and_apply_formats_buffer() raises:
     assert_equal(edits[0].new_text, String(" "))
     # "foo    x" → collapse the 2-space span [3,5) to one; "  bar" → strip
     # leading 2 spaces.
-    var ed = Editor(String("foo    x\n  bar"))
-    var ok = ed.apply_text_edits(edits^)
+    var editor = Editor(String("foo    x\n  bar"))
+    var ok = editor.apply_text_edits(edits^)
     assert_true(ok)
-    assert_equal(ed.buffer.line(0), String("foo   x"))
-    assert_equal(ed.buffer.line(1), String("bar"))
+    assert_equal(editor.buffer.line(0), String("foo   x"))
+    assert_equal(editor.buffer.line(1), String("bar"))
 
 
 def test_lsp_parse_document_colors() raises:
@@ -628,9 +628,9 @@ def test_lsp_parse_document_colors() raises:
     assert_true(Int((rgb2 >> 8) & 0xFF) >= 127)
     assert_equal(Int(rgb2 & 0xFF), 255)
     assert_equal(len(_parse_document_colors(parse_json(String("null")))), 0)
-    var ed = Editor(String("x\ny\n\n  #ff0000\n  blue42"))
-    ed.set_color_swatches(sw^)
-    assert_equal(len(ed.color_highlights), 2)
+    var editor = Editor(String("x\ny\n\n  #ff0000\n  blue42"))
+    editor.set_color_swatches(sw^)
+    assert_equal(len(editor.color_highlights), 2)
 
 
 def test_lsp_parse_hierarchy_result() raises:
@@ -693,10 +693,10 @@ def test_lsp_parse_selection_ranges_walks_parent_chain() raises:
     assert_equal(len(_parse_selection_ranges(parse_json(String("null")))), 0)
     # Cached on the editor, a cursor inside the innermost range grows to
     # it via the LSP-first branch in _smart_compute_expansion.
-    var ed = Editor(String("foo bar baz\nq\nw\ne"))
-    ed.set_selection_ranges(ranges^)
-    ed.move_to(0, 5, False)  # cursor inside [4,7)
-    var grown = ed._smart_compute_expansion(0, 5, 0, 5)
+    var editor = Editor(String("foo bar baz\nq\nw\ne"))
+    editor.set_selection_ranges(ranges^)
+    editor.move_to(0, 5, False)  # cursor inside [4,7)
+    var grown = editor._smart_compute_expansion(0, 5, 0, 5)
     assert_equal(grown[1], 4)
     assert_equal(grown[3], 7)
 
@@ -717,9 +717,9 @@ def test_lsp_parse_inlay_hints() raises:
     assert_equal(hints[0].new_text, String(": int"))
     assert_equal(hints[1].start_line, 5)
     assert_equal(hints[1].new_text, String("name: str"))
-    var ed = Editor(String("a\nb\nc\nd\ne\nf"))
-    ed.set_inlay_hints(hints^)
-    assert_equal(len(ed.inlay_notes), 2)
+    var editor = Editor(String("a\nb\nc\nd\ne\nf"))
+    editor.set_inlay_hints(hints^)
+    assert_equal(len(editor.inlay_notes), 2)
 
 
 def test_lsp_parse_code_lens() raises:
@@ -738,9 +738,9 @@ def test_lsp_parse_code_lens() raises:
     assert_equal(len(lenses), 1)
     assert_equal(lenses[0].start_line, 0)
     assert_true(String("3 references") in lenses[0].new_text)
-    var ed = Editor(String("x\ny\nz"))
-    ed.set_code_lens(lenses^)
-    assert_equal(len(ed.codelens_notes), 1)
+    var editor = Editor(String("x\ny\nz"))
+    editor.set_code_lens(lenses^)
+    assert_equal(len(editor.codelens_notes), 1)
 
 
 def test_lsp_parse_signature_help() raises:
@@ -788,11 +788,11 @@ def test_lsp_parse_document_highlights() raises:
     assert_equal(occ[1].start_line, 3)
     assert_equal(len(_parse_document_highlights(parse_json(String("null")))), 0)
     # Editor accepts the ranges without disturbing buffer content.
-    var ed = Editor(String("foo\nbar\nbaz\nfoo"))
-    ed.set_document_highlights(occ^)
-    assert_equal(len(ed.occurrence_ranges), 2)
-    ed.clear_document_highlights()
-    assert_equal(len(ed.occurrence_ranges), 0)
+    var editor = Editor(String("foo\nbar\nbaz\nfoo"))
+    editor.set_document_highlights(occ^)
+    assert_equal(len(editor.occurrence_ranges), 2)
+    editor.clear_document_highlights()
+    assert_equal(len(editor.occurrence_ranges), 0)
 
 
 def test_lsp_parse_text_edits_null_is_empty() raises:

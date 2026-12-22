@@ -502,7 +502,7 @@ def _unlock_keychain(password: String) raises -> JsonValue:
 
 
 def _text_json(
-    ed: Editor, desktop: Desktop, path: String, open: Bool,
+    editor: Editor, desktop: Desktop, path: String, open: Bool,
 ) -> JsonValue:
     """An editor's text, where its cursor is, and the view settings the
     phone's own copy of the editor (``app/ios/core``) lays it out with:
@@ -510,15 +510,15 @@ def _text_json(
     var o = json_object()
     o.put(String("path"), json_str(path))
     o.put(String("open"), json_bool(open))
-    o.put(String("dirty"), json_bool(ed.dirty))
+    o.put(String("dirty"), json_bool(editor.dirty))
     var text = String("")
-    for line_index in range(ed.buffer.line_count()):
+    for line_index in range(editor.buffer.line_count()):
         if line_index > 0:
             text += "\n"
-        text += ed.buffer.lines[line_index]
+        text += editor.buffer.lines[line_index]
     o.put(String("text"), json_str(text))
-    o.put(String("row"), json_int(ed.selections[0].row if open else 0))
-    o.put(String("col"), json_int(ed.selections[0].col if open else 0))
+    o.put(String("row"), json_int(editor.selections[0].row if open else 0))
+    o.put(String("col"), json_int(editor.selections[0].col if open else 0))
     var view = json_object()
     view.put(String("wrap_mode"), json_int(desktop.config.wrap_mode))
     view.put(String("line_numbers"), json_bool(desktop.config.line_numbers))
@@ -529,7 +529,7 @@ def _text_json(
     view.put(String("compress_kwargs"), json_bool(desktop.config.compress_kwargs))
     view.put(
         String("indent_size"),
-        json_int(ed.editorconfig.effective_indent_size()),
+        json_int(editor.editorconfig.effective_indent_size()),
     )
     o.put_owned(String("view"), view^)
     return o^
@@ -547,18 +547,18 @@ def _follow(mut desktop: Desktop, have_path: String, have_change: Int) -> JsonVa
     if focused < 0 or focused >= len(desktop.windows.windows) or not desktop.windows.windows[focused].is_editor:
         o.put(String("path"), json_str(String("")))
         return o^
-    ref ed = desktop.windows.windows[focused].editor
-    var path = ed.file_path
+    ref editor = desktop.windows.windows[focused].editor
+    var path = editor.file_path
     o.put(String("path"), json_str(path))
-    o.put(String("change"), json_int(ed.change_count))
-    o.put(String("dirty"), json_bool(ed.dirty))
-    o.put(String("row"), json_int(ed.selections[0].row))
-    o.put(String("col"), json_int(ed.selections[0].col))
-    o.put(String("anchor_row"), json_int(ed.selections[0].anchor_row))
-    o.put(String("anchor_col"), json_int(ed.selections[0].anchor_col))
-    o.put(String("top"), json_int(ed.scroll_y))
-    if path != have_path or ed.change_count != have_change:
-        o.put_owned(String("file"), _text_json(ed, desktop, path, True))
+    o.put(String("change"), json_int(editor.change_count))
+    o.put(String("dirty"), json_bool(editor.dirty))
+    o.put(String("row"), json_int(editor.selections[0].row))
+    o.put(String("col"), json_int(editor.selections[0].col))
+    o.put(String("anchor_row"), json_int(editor.selections[0].anchor_row))
+    o.put(String("anchor_col"), json_int(editor.selections[0].anchor_col))
+    o.put(String("top"), json_int(editor.scroll_y))
+    if path != have_path or editor.change_count != have_change:
+        o.put_owned(String("file"), _text_json(editor, desktop, path, True))
     return o^
 
 
@@ -574,8 +574,8 @@ def _read(mut desktop: Desktop, path_arg: String) raises -> JsonValue:
         raise Error("no such file: " + path)
     if Int(info.size) > _MAX_READ_BYTES:
         raise Error("too big to send: " + path)
-    var ed = Editor.from_file(path)
-    return _text_json(ed, desktop, path, False)
+    var editor = Editor.from_file(path)
+    return _text_json(editor, desktop, path, False)
 
 
 def _hello() -> JsonValue:

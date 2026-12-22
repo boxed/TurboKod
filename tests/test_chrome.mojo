@@ -60,8 +60,8 @@ from turbokod.window import Window
 from support import _empty_menu, _key, _SCREEN, _temp_path, setup_test_env
 
 
-def _has_spell_mark(ed: Editor) -> Bool:
-    for ref spell_line in ed.spell_lines:
+def _has_spell_mark(editor: Editor) -> Bool:
+    for ref spell_line in editor.spell_lines:
         if spell_line:
             return True
     return False

@@ -36,34 +36,34 @@ from support import (
 
 
 def test_editor_dirty_flag() raises:
-    var ed = Editor(String("hello"))
-    assert_false(ed.dirty)
-    _ = ed.handle_key(_key(KEY_RIGHT), _VIEW)        # navigation, not dirty
-    assert_false(ed.dirty)
-    _ = ed.handle_key(_key(UInt32(ord("X"))), _VIEW)  # insert, dirty
-    assert_true(ed.dirty)
+    var editor = Editor(String("hello"))
+    assert_false(editor.dirty)
+    _ = editor.handle_key(_key(KEY_RIGHT), _VIEW)        # navigation, not dirty
+    assert_false(editor.dirty)
+    _ = editor.handle_key(_key(UInt32(ord("X"))), _VIEW)  # insert, dirty
+    assert_true(editor.dirty)
 
 
 def test_editor_from_file() raises:
-    var ed = Editor.from_file(String("examples/hello.mojo"))
-    assert_true(ed.buffer.line_count() > 5)
-    assert_false(ed.dirty)
-    assert_true(Int(ed.disk_stat.size) > 0)
+    var editor = Editor.from_file(String("examples/hello.mojo"))
+    assert_true(editor.buffer.line_count() > 5)
+    assert_false(editor.dirty)
+    assert_true(Int(editor.disk_stat.size) > 0)
     # Initial check: nothing changed since open, so the status code is
     # EXT_CHANGE_NONE.
-    assert_equal(ed.check_for_external_change(), EXT_CHANGE_NONE)
+    assert_equal(editor.check_for_external_change(), EXT_CHANGE_NONE)
 
 
 def test_editor_save_clears_dirty() raises:
     var path = _temp_path(String("_save.txt"))
     assert_true(write_file(path, String("hello\nworld\n")))
-    var ed = Editor.from_file(path)
-    assert_false(ed.dirty)
-    _ = ed.handle_key(Event.key_event(KEY_END), _VIEW)
-    _ = ed.handle_key(Event.key_event(UInt32(ord("!"))), _VIEW)
-    assert_true(ed.dirty)
-    assert_true(ed.save())
-    assert_false(ed.dirty)
+    var editor = Editor.from_file(path)
+    assert_false(editor.dirty)
+    _ = editor.handle_key(Event.key_event(KEY_END), _VIEW)
+    _ = editor.handle_key(Event.key_event(UInt32(ord("!"))), _VIEW)
+    assert_true(editor.dirty)
+    assert_true(editor.save())
+    assert_false(editor.dirty)
     var contents = read_file(path)
     # First line was "hello"; cursor moved to its end before typing '!'.
     var first_line = String(StringSpan(
@@ -75,11 +75,11 @@ def test_editor_save_clears_dirty() raises:
 
 def test_editor_save_as_adopts_path() raises:
     var path = _temp_path(String("_saveas.txt"))
-    var ed = Editor(String("alpha\nbeta\n"))
-    assert_equal(ed.file_path, String(""))
-    assert_true(ed.save_as(path))
-    assert_equal(ed.file_path, path)
-    assert_false(ed.dirty)
+    var editor = Editor(String("alpha\nbeta\n"))
+    assert_equal(editor.file_path, String(""))
+    assert_true(editor.save_as(path))
+    assert_equal(editor.file_path, path)
+    assert_false(editor.dirty)
     assert_equal(read_file(path), String("alpha\nbeta\n"))
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
@@ -88,16 +88,16 @@ def test_editor_external_change_clean_reload_when_buffer_clean() raises:
     """Buffer is clean: an external write triggers a verbatim reload."""
     var path = _temp_path(String("_ext_clean.txt"))
     assert_true(write_file(path, String("alpha\nbeta\n")))
-    var ed = Editor.from_file(path)
-    assert_false(ed.dirty)
+    var editor = Editor.from_file(path)
+    assert_false(editor.dirty)
     # Rewrite with different size so the stat-compare detects it even
     # within the same wall-clock second.
     assert_true(write_file(path, String("alpha\nbeta\nGAMMA\n")))
-    var status = ed.check_for_external_change()
+    var status = editor.check_for_external_change()
     assert_equal(status, EXT_CHANGE_RELOADED)
-    assert_false(ed.dirty)
-    assert_equal(ed.buffer.line_count(), 4)
-    assert_equal(ed.buffer.line(2), String("GAMMA"))
+    assert_false(editor.dirty)
+    assert_equal(editor.buffer.line_count(), 4)
+    assert_equal(editor.buffer.line(2), String("GAMMA"))
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
@@ -107,19 +107,19 @@ def test_undo_after_a_reload_takes_back_the_reload_first() raises:
     # wrote over them
     var path = _temp_path(String("_ext_undo.txt"))
     assert_true(write_file(path, String("one\ntwo\n")))
-    var ed = Editor.from_file(path)
-    ed.move_to(0, 3, False)
-    ed.paste_text(String("X"))
-    assert_true(ed.save())
+    var editor = Editor.from_file(path)
+    editor.move_to(0, 3, False)
+    editor.paste_text(String("X"))
+    assert_true(editor.save())
     assert_true(write_file(path, String("oneX\ntwo\nfrom the pull\n")))
-    assert_equal(ed.check_for_external_change(), EXT_CHANGE_RELOADED)
-    assert_true(ed.undo())
-    assert_equal(ed.text_snapshot(), String("oneX\ntwo\n"))
-    assert_true(ed.redo())
-    assert_equal(ed.text_snapshot(), String("oneX\ntwo\nfrom the pull\n"))
-    assert_true(ed.undo())
-    assert_true(ed.undo())
-    assert_equal(ed.text_snapshot(), String("one\ntwo\n"))
+    assert_equal(editor.check_for_external_change(), EXT_CHANGE_RELOADED)
+    assert_true(editor.undo())
+    assert_equal(editor.text_snapshot(), String("oneX\ntwo\n"))
+    assert_true(editor.redo())
+    assert_equal(editor.text_snapshot(), String("oneX\ntwo\nfrom the pull\n"))
+    assert_true(editor.undo())
+    assert_true(editor.undo())
+    assert_equal(editor.text_snapshot(), String("one\ntwo\n"))
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
@@ -128,18 +128,18 @@ def test_a_reload_that_shortens_the_file_keeps_every_caret_in_it() raises:
     # aborted the editor with every unsaved buffer in it
     var path = _temp_path(String("_ext_carets.txt"))
     assert_true(write_file(path, String("a\nb\nc\nd\ne\nf\n")))
-    var ed = Editor.from_file(path)
-    ed.selections = List[Caret]()
+    var editor = Editor.from_file(path)
+    editor.selections = List[Caret]()
     # (row, col, desired col, anchor row, anchor col)
-    ed.selections.append(Caret(0, 1, 1, 0, 1))
-    ed.selections.append(Caret(5, 1, 1, 5, 1))
+    editor.selections.append(Caret(0, 1, 1, 0, 1))
+    editor.selections.append(Caret(5, 1, 1, 5, 1))
     assert_true(write_file(path, String("a\n")))
-    assert_equal(ed.check_for_external_change(), EXT_CHANGE_RELOADED)
-    for c in ed.selections:
-        assert_true(c.row < ed.buffer.line_count())
-        assert_true(c.anchor_row < ed.buffer.line_count())
-    _ = ed.handle_key(Event.key_event(UInt32(ord("x"))), _VIEW)
-    assert_equal(ed.buffer.line(0), String("ax"))
+    assert_equal(editor.check_for_external_change(), EXT_CHANGE_RELOADED)
+    for c in editor.selections:
+        assert_true(c.row < editor.buffer.line_count())
+        assert_true(c.anchor_row < editor.buffer.line_count())
+    _ = editor.handle_key(Event.key_event(UInt32(ord("x"))), _VIEW)
+    assert_equal(editor.buffer.line(0), String("ax"))
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
@@ -147,30 +147,30 @@ def test_a_reload_keeps_bookmarks_and_the_caret_on_their_lines() raises:
     # Lines added above and below by a formatter or a pull
     var path = _temp_path(String("_ext_marks.txt"))
     assert_true(write_file(path, String("a\nb\nc\nd\ne\n")))
-    var ed = Editor.from_file(path)
-    ed.buffer.set_mark(1, True)
-    ed.buffer.set_mark(3, True)
-    ed.move_to(2, 1, False)
+    var editor = Editor.from_file(path)
+    editor.buffer.set_mark(1, True)
+    editor.buffer.set_mark(3, True)
+    editor.move_to(2, 1, False)
     assert_true(write_file(path, String("new\na\nb\nc\nmid\nd\nE\n")))
-    assert_equal(ed.check_for_external_change(), EXT_CHANGE_RELOADED)
-    assert_true(ed.buffer.is_marked(2))
-    assert_true(ed.buffer.is_marked(5))
-    assert_equal(ed.buffer.mark_count, 2)
-    assert_equal(ed.primary_caret().row, 3)
-    assert_equal(ed.primary_caret().col, 1)
+    assert_equal(editor.check_for_external_change(), EXT_CHANGE_RELOADED)
+    assert_true(editor.buffer.is_marked(2))
+    assert_true(editor.buffer.is_marked(5))
+    assert_equal(editor.buffer.mark_count, 2)
+    assert_equal(editor.primary_caret().row, 3)
+    assert_equal(editor.primary_caret().col, 1)
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
 def test_reverting_a_change_leaves_no_caret_past_the_end() raises:
-    var ed = Editor(String("a\nadded\nadded\nadded"))
-    ed.selections = List[Caret]()
-    ed.selections.append(Caret(1, 0, 0, 1, 0))
-    ed.selections.append(Caret(3, 2, 2, 3, 2))
-    ed.apply_revert_block(GitRevertBlock(1, 4, List[String]()))
-    assert_equal(ed.text_snapshot(), String("a"))
-    assert_equal(len(ed.selections), 1)
-    _ = ed.handle_key(Event.key_event(UInt32(ord("x"))), _VIEW)
-    assert_equal(ed.text_snapshot(), String("xa"))
+    var editor = Editor(String("a\nadded\nadded\nadded"))
+    editor.selections = List[Caret]()
+    editor.selections.append(Caret(1, 0, 0, 1, 0))
+    editor.selections.append(Caret(3, 2, 2, 3, 2))
+    editor.apply_revert_block(GitRevertBlock(1, 4, List[String]()))
+    assert_equal(editor.text_snapshot(), String("a"))
+    assert_equal(len(editor.selections), 1)
+    _ = editor.handle_key(Event.key_event(UInt32(ord("x"))), _VIEW)
+    assert_equal(editor.text_snapshot(), String("xa"))
 
 
 def test_editor_external_change_detects_same_size_rewrite() raises:
@@ -179,12 +179,12 @@ def test_editor_external_change_detects_same_size_rewrite() raises:
     the nanosecond stamp can, so the reload still fires."""
     var path = _temp_path(String("_ext_same_size.txt"))
     assert_true(write_file(path, String("alpha\nbeta\n")))
-    var ed = Editor.from_file(path)
+    var editor = Editor.from_file(path)
     assert_true(write_file(path, String("alpha\nbetz\n")))
-    assert_equal(ed.check_for_external_change(), EXT_CHANGE_RELOADED)
-    assert_equal(ed.buffer.line(1), String("betz"))
+    assert_equal(editor.check_for_external_change(), EXT_CHANGE_RELOADED)
+    assert_equal(editor.buffer.line(1), String("betz"))
     # Nothing new on disk: the refreshed stamp is quiet on the next tick.
-    assert_equal(ed.check_for_external_change(), EXT_CHANGE_NONE)
+    assert_equal(editor.check_for_external_change(), EXT_CHANGE_NONE)
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
@@ -199,15 +199,15 @@ def test_editor_external_change_skipped_in_review_mode() raises:
     # On disk: the "reverted" content. The review buffer below holds the
     # historical snapshot, which differs from this.
     assert_true(write_file(path, String("reverted\n")))
-    var ed = Editor(String("snapshot line 1\nsnapshot line 2"))
-    ed.file_path = path
-    ed.review_mode = True
-    ed.read_only = True
+    var editor = Editor(String("snapshot line 1\nsnapshot line 2"))
+    editor.file_path = path
+    editor.review_mode = True
+    editor.read_only = True
     # Even though disk differs (and stat info is unset, as for a transient
     # blob window), the review buffer is left untouched.
-    assert_equal(ed.check_for_external_change(), EXT_CHANGE_NONE)
-    assert_equal(ed.buffer.line_count(), 2)
-    assert_equal(ed.buffer.line(0), String("snapshot line 1"))
+    assert_equal(editor.check_for_external_change(), EXT_CHANGE_NONE)
+    assert_equal(editor.buffer.line_count(), 2)
+    assert_equal(editor.buffer.line(0), String("snapshot line 1"))
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
@@ -223,22 +223,22 @@ def test_editor_external_change_refreshes_highlights() raises:
         path,
         String("/* block start\nstill in block\nstill in block 2\n*/ end\n"),
     ))
-    var ed = Editor.from_file(path)
+    var editor = Editor.from_file(path)
     var registry = GrammarRegistry()
     var speller = Speller()
-    ed.flush_highlights(registry, speller)
-    assert_true(len(ed.highlights) > 0)
+    editor.flush_highlights(registry, speller)
+    assert_true(len(editor.highlights) > 0)
     # Same path, but the block comment is gone — the new buffer's
     # post-stacks differ from the cached ones at every row.
     assert_true(write_file(
         path,
         String("fn two() {}\nfn three() {}\n"),
     ))
-    var status = ed.check_for_external_change()
+    var status = editor.check_for_external_change()
     assert_equal(status, EXT_CHANGE_RELOADED)
-    ed.flush_highlights(registry, speller)
-    var post = ed.highlights.copy()
-    var expected = highlight_for_extension(String("rs"), ed.buffer.lines)
+    editor.flush_highlights(registry, speller)
+    var post = editor.highlights.copy()
+    var expected = highlight_for_extension(String("rs"), editor.buffer.lines)
     # Same shape as a full retokenize against the new buffer.
     assert_equal(len(post), len(expected))
     for post_item_index in range(len(post)):
@@ -246,7 +246,7 @@ def test_editor_external_change_refreshes_highlights() raises:
         assert_equal(post[post_item_index].col_start, expected[post_item_index].col_start)
         assert_equal(post[post_item_index].col_end, expected[post_item_index].col_end)
     # No highlight may point at a row past the new buffer's end.
-    var max_row = ed.buffer.line_count() - 1
+    var max_row = editor.buffer.line_count() - 1
     for post_item_index in range(len(post)):
         assert_true(post[post_item_index].row <= max_row)
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
@@ -256,22 +256,22 @@ def test_editor_external_change_auto_merges_disjoint_edits() raises:
     """Buffer edits and disk edits in different regions → silent merge."""
     var path = _temp_path(String("_ext_merge.txt"))
     assert_true(write_file(path, String("a\nb\nc\nd\ne\n")))
-    var ed = Editor.from_file(path)
+    var editor = Editor.from_file(path)
     # Local edit on the first line: type before the 'a'.
-    _ = ed.handle_key(Event.key_event(UInt32(ord("X"))), _VIEW)
-    assert_true(ed.dirty)
-    assert_equal(ed.buffer.line(0), String("Xa"))
+    _ = editor.handle_key(Event.key_event(UInt32(ord("X"))), _VIEW)
+    assert_true(editor.dirty)
+    assert_equal(editor.buffer.line(0), String("Xa"))
     # External edit on the last non-empty line.
     assert_true(write_file(path, String("a\nb\nc\nd\nEEE\n")))
-    var status = ed.check_for_external_change()
+    var status = editor.check_for_external_change()
     assert_equal(status, EXT_CHANGE_MERGED)
     # Both edits present, no conflict markers.
-    assert_equal(ed.buffer.line(0), String("Xa"))
-    assert_equal(ed.buffer.line(4), String("EEE"))
+    assert_equal(editor.buffer.line(0), String("Xa"))
+    assert_equal(editor.buffer.line(4), String("EEE"))
     # Buffer differs from disk now (disk lacks our 'X'), so still dirty.
-    assert_true(ed.dirty)
+    assert_true(editor.dirty)
     # No merge pending — the auto-merge resolved cleanly.
-    assert_false(ed.merge_pending)
+    assert_false(editor.merge_pending)
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
@@ -281,18 +281,18 @@ def test_editor_external_change_clears_dirty_when_disk_already_has_our_edits() r
     buffer goes back to non-dirty."""
     var path = _temp_path(String("_ext_match.txt"))
     assert_true(write_file(path, String("alpha\n")))
-    var ed = Editor.from_file(path)
-    _ = ed.handle_key(Event.key_event(KEY_END), _VIEW)
-    _ = ed.handle_key(Event.key_event(UInt32(ord("!"))), _VIEW)
-    assert_true(ed.dirty)
-    assert_equal(ed.buffer.line(0), String("alpha!"))
+    var editor = Editor.from_file(path)
+    _ = editor.handle_key(Event.key_event(KEY_END), _VIEW)
+    _ = editor.handle_key(Event.key_event(UInt32(ord("!"))), _VIEW)
+    assert_true(editor.dirty)
+    assert_equal(editor.buffer.line(0), String("alpha!"))
     # External writer produced the exact same content (different size
     # from baseline so stat fires).
     assert_true(write_file(path, String("alpha!\n")))
-    var status = ed.check_for_external_change()
+    var status = editor.check_for_external_change()
     assert_equal(status, EXT_CHANGE_MERGED)
-    assert_false(ed.dirty)
-    assert_equal(ed.buffer.line(0), String("alpha!"))
+    assert_false(editor.dirty)
+    assert_equal(editor.buffer.line(0), String("alpha!"))
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
@@ -302,30 +302,30 @@ def test_editor_external_change_conflict_stashes_regions() raises:
     are stashed for the host to resolve via a MergeView."""
     var path = _temp_path(String("_ext_conflict.txt"))
     assert_true(write_file(path, String("a\nb\nc\n")))
-    var ed = Editor.from_file(path)
+    var editor = Editor.from_file(path)
     # Local: cursor at start of "b", select line, replace with "OURS".
-    ed.move_to(1, 0, False)
-    ed.move_to(1, 1, True)
-    _ = ed.handle_key(Event.key_event(UInt32(ord("O"))), _VIEW)
-    _ = ed.handle_key(Event.key_event(UInt32(ord("U"))), _VIEW)
-    _ = ed.handle_key(Event.key_event(UInt32(ord("R"))), _VIEW)
-    _ = ed.handle_key(Event.key_event(UInt32(ord("S"))), _VIEW)
-    assert_equal(ed.buffer.line(1), String("OURS"))
-    assert_true(ed.dirty)
+    editor.move_to(1, 0, False)
+    editor.move_to(1, 1, True)
+    _ = editor.handle_key(Event.key_event(UInt32(ord("O"))), _VIEW)
+    _ = editor.handle_key(Event.key_event(UInt32(ord("U"))), _VIEW)
+    _ = editor.handle_key(Event.key_event(UInt32(ord("R"))), _VIEW)
+    _ = editor.handle_key(Event.key_event(UInt32(ord("S"))), _VIEW)
+    assert_equal(editor.buffer.line(1), String("OURS"))
+    assert_true(editor.dirty)
     # External: same line replaced with different content; size differs
     # so stat-compare fires.
     assert_true(write_file(path, String("a\nTHEIRS\nc\n")))
-    var status = ed.check_for_external_change()
+    var status = editor.check_for_external_change()
     assert_equal(status, EXT_CHANGE_CONFLICT)
-    assert_true(ed.dirty)
-    assert_true(ed.merge_pending)
+    assert_true(editor.dirty)
+    assert_true(editor.merge_pending)
     # Buffer is untouched: still our local edits, no conflict markers.
-    assert_equal(ed.buffer.line(1), String("OURS"))
-    for row in range(ed.buffer.line_count()):
-        assert_true(String("<<<<<<<") not in ed.buffer.line(row))
+    assert_equal(editor.buffer.line(1), String("OURS"))
+    for row in range(editor.buffer.line_count()):
+        assert_true(String("<<<<<<<") not in editor.buffer.line(row))
     # The stashed regions carry exactly one conflict with both sides.
-    var regions = ed.consume_merge_regions()
-    assert_false(ed.merge_pending)
+    var regions = editor.consume_merge_regions()
+    assert_false(editor.merge_pending)
     var nconf = 0
     var saw_ours = False
     var saw_theirs = False
@@ -340,7 +340,7 @@ def test_editor_external_change_conflict_stashes_regions() raises:
     assert_true(saw_ours)
     assert_true(saw_theirs)
     # consume_merge_regions is one-shot.
-    var again = ed.consume_merge_regions()
+    var again = editor.consume_merge_regions()
     assert_equal(len(again), 0)
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
@@ -351,43 +351,43 @@ def test_editor_merge_resolve_writes_disk() raises:
     lands the result in both the buffer and on disk."""
     var path = _temp_path(String("_ext_merge_resolve.txt"))
     assert_true(write_file(path, String("a\nb\nc\n")))
-    var ed = Editor.from_file(path)
+    var editor = Editor.from_file(path)
     # Local: replace "b" with "OURS".
-    ed.move_to(1, 0, False)
-    ed.move_to(1, 1, True)
-    _ = ed.handle_key(Event.key_event(UInt32(ord("O"))), _VIEW)
-    _ = ed.handle_key(Event.key_event(UInt32(ord("U"))), _VIEW)
-    _ = ed.handle_key(Event.key_event(UInt32(ord("R"))), _VIEW)
-    _ = ed.handle_key(Event.key_event(UInt32(ord("S"))), _VIEW)
+    editor.move_to(1, 0, False)
+    editor.move_to(1, 1, True)
+    _ = editor.handle_key(Event.key_event(UInt32(ord("O"))), _VIEW)
+    _ = editor.handle_key(Event.key_event(UInt32(ord("U"))), _VIEW)
+    _ = editor.handle_key(Event.key_event(UInt32(ord("R"))), _VIEW)
+    _ = editor.handle_key(Event.key_event(UInt32(ord("S"))), _VIEW)
     # External: same line replaced differently → conflict.
     assert_true(write_file(path, String("a\nTHEIRS\nc\n")))
-    assert_equal(ed.check_for_external_change(), EXT_CHANGE_CONFLICT)
+    assert_equal(editor.check_for_external_change(), EXT_CHANGE_CONFLICT)
     # Resolve the conflict by keeping both sides.
-    var regions = ed.consume_merge_regions()
+    var regions = editor.consume_merge_regions()
     var mv = MergeView()
     mv.open(regions^, 0, path)
     for ref state in mv.states:
         state.choice = CHOICE_BOTH
     var text = mv.resolved_text()
-    assert_true(ed.apply_resolved_merge(text^))
-    assert_false(ed.dirty)
-    assert_false(ed.merge_pending)
+    assert_true(editor.apply_resolved_merge(text^))
+    assert_false(editor.dirty)
+    assert_false(editor.merge_pending)
     # Buffer holds the merged result...
-    assert_equal(ed.buffer.line(0), String("a"))
-    assert_equal(ed.buffer.line(1), String("OURS"))
-    assert_equal(ed.buffer.line(2), String("THEIRS"))
-    assert_equal(ed.buffer.line(3), String("c"))
+    assert_equal(editor.buffer.line(0), String("a"))
+    assert_equal(editor.buffer.line(1), String("OURS"))
+    assert_equal(editor.buffer.line(2), String("THEIRS"))
+    assert_equal(editor.buffer.line(3), String("c"))
     # ...and so does the on-disk file.
     assert_equal(read_file(path), String("a\nOURS\nTHEIRS\nc\n"))
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
-def _replace_line_1_with_ours(mut ed: Editor) raises:
-    ed.move_to(1, 0, False)
-    ed.move_to(1, 1, True)
+def _replace_line_1_with_ours(mut editor: Editor) raises:
+    editor.move_to(1, 0, False)
+    editor.move_to(1, 1, True)
     for c in String("OURS").codepoints():
-        _ = ed.handle_key(Event.key_event(UInt32(c.to_u32())), _VIEW)
-    assert_equal(ed.buffer.line(1), String("OURS"))
+        _ = editor.handle_key(Event.key_event(UInt32(c.to_u32())), _VIEW)
+    assert_equal(editor.buffer.line(1), String("OURS"))
 
 
 def _unlink(path: String):
@@ -400,12 +400,12 @@ def test_editor_save_merges_an_unseen_disjoint_write() raises:
     disk."""
     var path = _temp_path(String("_save_unseen_merge.txt"))
     assert_true(write_file(path, String("a\nb\nc\nd\ne\n")))
-    var ed = Editor.from_file(path)
-    _ = ed.handle_key(Event.key_event(UInt32(ord("X"))), _VIEW)
+    var editor = Editor.from_file(path)
+    _ = editor.handle_key(Event.key_event(UInt32(ord("X"))), _VIEW)
     assert_true(write_file(path, String("a\nb\nc\nd\nEEE\n")))
     # No check_for_external_change in between — straight to save.
-    assert_true(ed.save())
-    assert_false(ed.dirty)
+    assert_true(editor.save())
+    assert_false(editor.dirty)
     assert_equal(read_file(path), String("Xa\nb\nc\nd\nEEE\n"))
     _unlink(path)
 
@@ -413,16 +413,16 @@ def test_editor_save_merges_an_unseen_disjoint_write() raises:
 def test_editor_save_refuses_an_unseen_conflicting_write() raises:
     var path = _temp_path(String("_save_unseen_conflict.txt"))
     assert_true(write_file(path, String("a\nb\nc\n")))
-    var ed = Editor.from_file(path)
-    _replace_line_1_with_ours(ed)
+    var editor = Editor.from_file(path)
+    _replace_line_1_with_ours(editor)
     assert_true(write_file(path, String("a\nTHEIRS\nc\n")))
-    assert_false(ed.save())
+    assert_false(editor.save())
     # Disk keeps the other writer's version; the buffer keeps ours.
     assert_equal(read_file(path), String("a\nTHEIRS\nc\n"))
-    assert_equal(ed.buffer.line(1), String("OURS"))
-    assert_true(ed.dirty)
-    assert_true(ed.merge_pending)
-    assert_true(ed.disk_conflict)
+    assert_equal(editor.buffer.line(1), String("OURS"))
+    assert_true(editor.dirty)
+    assert_true(editor.merge_pending)
+    assert_true(editor.disk_conflict)
     _unlink(path)
 
 
@@ -433,32 +433,32 @@ def test_editor_save_refuses_while_merge_open_or_cancelled() raises:
     change."""
     var path = _temp_path(String("_save_merge_cancelled.txt"))
     assert_true(write_file(path, String("a\nb\nc\nd\ne\n")))
-    var ed = Editor.from_file(path)
-    _replace_line_1_with_ours(ed)
+    var editor = Editor.from_file(path)
+    _replace_line_1_with_ours(editor)
     assert_true(write_file(path, String("a\nTHEIRS\nc\nd\ne\n")))
-    assert_equal(ed.check_for_external_change(), EXT_CHANGE_CONFLICT)
-    _ = ed.consume_merge_regions()
+    assert_equal(editor.check_for_external_change(), EXT_CHANGE_CONFLICT)
+    _ = editor.consume_merge_regions()
     # Merge view is open: autosave fires.
-    assert_false(ed.save())
+    assert_false(editor.save())
     assert_equal(read_file(path), String("a\nTHEIRS\nc\nd\ne\n"))
     # Cancelled: the host clears merge_pending; the next save asks again.
-    ed.merge_pending = False
-    assert_false(ed.save())
-    assert_true(ed.merge_pending)
+    editor.merge_pending = False
+    assert_false(editor.save())
+    assert_true(editor.merge_pending)
     assert_equal(read_file(path), String("a\nTHEIRS\nc\nd\ne\n"))
     # Editing the conflict away makes the re-merge clean, and the save
     # goes through with both sides' lines, plus a local edit elsewhere.
-    _ = ed.consume_merge_regions()
-    ed.merge_pending = False
-    ed.move_to(1, 0, False)
-    ed.move_to(1, 4, True)
+    _ = editor.consume_merge_regions()
+    editor.merge_pending = False
+    editor.move_to(1, 0, False)
+    editor.move_to(1, 4, True)
     for c in String("THEIRS").codepoints():
-        _ = ed.handle_key(Event.key_event(UInt32(c.to_u32())), _VIEW)
-    ed.move_to(4, 0, False)
-    ed.move_to(4, 1, True)
-    _ = ed.handle_key(Event.key_event(UInt32(ord("E"))), _VIEW)
-    assert_true(ed.save())
-    assert_false(ed.disk_conflict)
+        _ = editor.handle_key(Event.key_event(UInt32(c.to_u32())), _VIEW)
+    editor.move_to(4, 0, False)
+    editor.move_to(4, 1, True)
+    _ = editor.handle_key(Event.key_event(UInt32(ord("E"))), _VIEW)
+    assert_true(editor.save())
+    assert_false(editor.disk_conflict)
     assert_equal(read_file(path), String("a\nTHEIRS\nc\nd\nE\n"))
     _unlink(path)
 
@@ -470,27 +470,27 @@ def test_editor_merge_resolution_survives_a_write_during_the_merge() raises:
     save sees no spurious conflict."""
     var path = _temp_path(String("_save_after_resolve.txt"))
     assert_true(write_file(path, String("a\nb\nc\n")))
-    var ed = Editor.from_file(path)
-    _replace_line_1_with_ours(ed)
+    var editor = Editor.from_file(path)
+    _replace_line_1_with_ours(editor)
     assert_true(write_file(path, String("a\nTHEIRS\nc\n")))
-    assert_equal(ed.check_for_external_change(), EXT_CHANGE_CONFLICT)
-    var regions = ed.consume_merge_regions()
+    assert_equal(editor.check_for_external_change(), EXT_CHANGE_CONFLICT)
+    var regions = editor.consume_merge_regions()
     var mv = MergeView()
     mv.open(regions^, 0, path)
     for ref state in mv.states:
         state.choice = CHOICE_BOTH
     # The other writer changes another line while the merge view is open.
     assert_true(write_file(path, String("a\nTHEIRS\nCC\n")))
-    assert_true(ed.apply_resolved_merge(mv.resolved_text()))
-    assert_false(ed.disk_conflict)
-    assert_false(ed.merge_pending)
-    assert_false(ed.dirty)
+    assert_true(editor.apply_resolved_merge(mv.resolved_text()))
+    assert_false(editor.disk_conflict)
+    assert_false(editor.merge_pending)
+    assert_false(editor.dirty)
     assert_equal(read_file(path), String("a\nOURS\nTHEIRS\nCC\n"))
-    assert_equal(ed.buffer.line(3), String("CC"))
+    assert_equal(editor.buffer.line(3), String("CC"))
     # A later save writes the same text again, with no conflict.
-    assert_true(ed.save())
-    assert_false(ed.disk_conflict)
-    assert_false(ed.merge_pending)
+    assert_true(editor.save())
+    assert_false(editor.disk_conflict)
+    assert_false(editor.merge_pending)
     assert_equal(read_file(path), String("a\nOURS\nTHEIRS\nCC\n"))
     _unlink(path)
 
@@ -498,11 +498,11 @@ def test_editor_merge_resolution_survives_a_write_during_the_merge() raises:
 def test_editor_save_of_clean_buffer_adopts_unseen_write() raises:
     var path = _temp_path(String("_save_clean_unseen.txt"))
     assert_true(write_file(path, String("one\n")))
-    var ed = Editor.from_file(path)
+    var editor = Editor.from_file(path)
     assert_true(write_file(path, String("two two\n")))
-    assert_true(ed.save())
+    assert_true(editor.save())
     assert_equal(read_file(path), String("two two\n"))
-    assert_equal(ed.buffer.line(0), String("two two"))
+    assert_equal(editor.buffer.line(0), String("two two"))
     _unlink(path)
 
 
@@ -529,10 +529,10 @@ def test_editor_save_applies_editorconfig_transforms() raises:
     var path = dir + String("/x.txt")
     # Bootstrap with a payload that ``trim`` + ``final newline`` will rewrite.
     assert_true(write_file(path, String("alpha   \nbeta")))
-    var ed = Editor.from_file(path)
-    assert_equal(ed.editorconfig.trim_trailing_whitespace, 1)
-    assert_equal(ed.editorconfig.insert_final_newline, 1)
-    assert_true(ed.save())
+    var editor = Editor.from_file(path)
+    assert_equal(editor.editorconfig.trim_trailing_whitespace, 1)
+    assert_equal(editor.editorconfig.insert_final_newline, 1)
+    assert_true(editor.save())
     var got = read_file(path)
     # ``alpha   `` → ``alpha`` (trailing spaces trimmed) and a final ``\n``
     # is appended even though the original file lacked one.
@@ -555,9 +555,9 @@ def test_editor_save_uses_editorconfig_line_endings() raises:
     )))
     var f_path = dir + String("/x.txt")
     assert_true(write_file(f_path, String("a\nb")))
-    var ed = Editor.from_file(f_path)
-    assert_equal(ed.editorconfig.end_of_line, String("crlf"))
-    assert_true(ed.save())
+    var editor = Editor.from_file(f_path)
+    assert_equal(editor.editorconfig.end_of_line, String("crlf"))
+    assert_true(editor.save())
     var got = read_file(f_path)
     assert_equal(got, String("a\r\nb"))
     _ = external_call["unlink", Int32]((f_path + String("\0")).unsafe_ptr())
@@ -579,14 +579,14 @@ def test_editor_save_applies_global_transform_defaults() raises:
     assert_true(write_file(ec_path, String("root = true\n[*]\ncharset = utf-8\n")))
     var f_path = dir + String("/x.txt")
     assert_true(write_file(f_path, String("alpha   \nbeta")))
-    var ed = Editor.from_file(f_path)
-    assert_equal(ed.editorconfig.trim_trailing_whitespace, -1)
-    assert_equal(ed.editorconfig.insert_final_newline, -1)
+    var editor = Editor.from_file(f_path)
+    assert_equal(editor.editorconfig.trim_trailing_whitespace, -1)
+    assert_equal(editor.editorconfig.insert_final_newline, -1)
     # Globals on (the app default): trim trailing whitespace + add the
     # missing final newline.
-    ed.default_trim_trailing_whitespace = 1
-    ed.default_insert_final_newline = 1
-    assert_true(ed.save())
+    editor.default_trim_trailing_whitespace = 1
+    editor.default_insert_final_newline = 1
+    assert_true(editor.save())
     assert_equal(read_file(f_path), String("alpha\nbeta\n"))
     # Globals off → leave the file untouched (no trim, no forced newline).
     assert_true(write_file(f_path, String("alpha   \nbeta")))
@@ -614,11 +614,11 @@ def test_editor_editorconfig_overrides_global_transform_default() raises:
     )))
     var f_path = dir + String("/x.txt")
     assert_true(write_file(f_path, String("alpha   \nbeta")))
-    var ed = Editor.from_file(f_path)
-    assert_equal(ed.editorconfig.trim_trailing_whitespace, 0)
-    ed.default_trim_trailing_whitespace = 1  # global says trim…
-    ed.default_insert_final_newline = -1
-    assert_true(ed.save())
+    var editor = Editor.from_file(f_path)
+    assert_equal(editor.editorconfig.trim_trailing_whitespace, 0)
+    editor.default_trim_trailing_whitespace = 1  # global says trim…
+    editor.default_insert_final_newline = -1
+    assert_true(editor.save())
     # …but the editorconfig's explicit false wins: spaces survive.
     assert_equal(read_file(f_path), String("alpha   \nbeta"))
     _ = external_call["unlink", Int32]((f_path + String("\0")).unsafe_ptr())
@@ -630,20 +630,20 @@ def test_editor_gutter_click_emits_breakpoint_toggle() raises:
     # Line-number gutter on → 2 cells of gutter at the left edge. A
     # left-click there must surface as a pending breakpoint toggle for
     # the corresponding buffer row, without moving the cursor.
-    var ed = Editor(String("alpha\nbeta\ngamma"))
-    ed.line_numbers = True
+    var editor = Editor(String("alpha\nbeta\ngamma"))
+    editor.line_numbers = True
     var ev = Event.mouse_event(
         Point(0, 1), MOUSE_BUTTON_LEFT,
         pressed=True, motion=False, mods=0,
     )
-    _ = ed.handle_mouse(ev, Rect(0, 0, 40, 5))
-    var req = ed.consume_breakpoint_toggle()
+    _ = editor.handle_mouse(ev, Rect(0, 0, 40, 5))
+    var req = editor.consume_breakpoint_toggle()
     assert_true(Bool(req))
     assert_equal(req.value(), 1)
-    assert_equal(ed.selections[0].row, 0)
-    assert_equal(ed.selections[0].col, 0)
+    assert_equal(editor.selections[0].row, 0)
+    assert_equal(editor.selections[0].col, 0)
     # Slot is one-shot.
-    assert_false(Bool(ed.consume_breakpoint_toggle()))
+    assert_false(Bool(editor.consume_breakpoint_toggle()))
 
 
 def test_editor_gutter_click_below_eof_is_ignored() raises:
@@ -651,42 +651,42 @@ def test_editor_gutter_click_below_eof_is_ignored() raises:
     # no breakpoint should be toggled (matches "click on empty space"
     # being a no-op for cursor placement, just without the cursor side
     # effect).
-    var ed = Editor(String("alpha\nbeta"))
-    ed.line_numbers = True
+    var editor = Editor(String("alpha\nbeta"))
+    editor.line_numbers = True
     var ev = Event.mouse_event(
         Point(0, 4), MOUSE_BUTTON_LEFT,
         pressed=True, motion=False, mods=0,
     )
-    _ = ed.handle_mouse(ev, Rect(0, 0, 40, 6))
-    assert_false(Bool(ed.consume_breakpoint_toggle()))
+    _ = editor.handle_mouse(ev, Rect(0, 0, 40, 6))
+    assert_false(Bool(editor.consume_breakpoint_toggle()))
 
 
 def test_editor_gutter_drag_motion_does_not_toggle() raises:
     # Drag motion through the gutter must not flood pending toggles.
-    var ed = Editor(String("alpha\nbeta\ngamma"))
-    ed.line_numbers = True
+    var editor = Editor(String("alpha\nbeta\ngamma"))
+    editor.line_numbers = True
     var ev = Event.mouse_event(
         Point(0, 1), MOUSE_BUTTON_LEFT,
         pressed=True, motion=True, mods=0,
     )
-    _ = ed.handle_mouse(ev, Rect(0, 0, 40, 5))
-    assert_false(Bool(ed.consume_breakpoint_toggle()))
+    _ = editor.handle_mouse(ev, Rect(0, 0, 40, 5))
+    assert_false(Bool(editor.consume_breakpoint_toggle()))
 
 
 def test_editor_set_blame_sizes_the_blame_gutter() raises:
     """``set_blame`` enables the gutter and sizes it for
     ``<sha> <author>`` (8+1+14+1 = 24 cells); toggling off makes it
     zero-width."""
-    var ed = Editor(String("alpha\nbeta\n"))
+    var editor = Editor(String("alpha\nbeta\n"))
     var bl = List[BlameLine]()
     bl.append(_blame(String("12345678"), String("Anders")))
     bl.append(_blame(String("12345678"), String("Anders")))
-    ed.set_blame(bl^)
-    assert_true(ed.blame_visible)
-    assert_equal(ed._blame_gutter(), 24)
-    ed.toggle_blame()
-    assert_false(ed.blame_visible)
-    assert_equal(ed._blame_gutter(), 0)
+    editor.set_blame(bl^)
+    assert_true(editor.blame_visible)
+    assert_equal(editor._blame_gutter(), 24)
+    editor.toggle_blame()
+    assert_false(editor.blame_visible)
+    assert_equal(editor._blame_gutter(), 0)
 
 
 def test_blame_gutter_layout_with_change_bar() raises:
@@ -694,19 +694,19 @@ def test_blame_gutter_layout_with_change_bar() raises:
     sits between blame and the text (where it is without blame), and a
     long author is cut to its 14 cells so a blank separates it from the
     bar and the text."""
-    var ed = Editor(String("alpha\nbeta\n"))
-    ed.line_numbers = True
-    ed.git_changes_visible = True
+    var editor = Editor(String("alpha\nbeta\n"))
+    editor.line_numbers = True
+    editor.git_changes_visible = True
     var marks = List[Int]()
     marks.append(GIT_CHANGE_MODIFIED)
     marks.append(GIT_CHANGE_NONE)
-    ed.set_git_changes(marks^)
+    editor.set_git_changes(marks^)
     var bl = List[BlameLine]()
     bl.append(_blame(String("12345678"), String("Anders Hovmöller")))
     bl.append(_blame(String("12345678"), String("Anders Hovmöller")))
-    ed.set_blame(bl^)
+    editor.set_blame(bl^)
     var c = Canvas(60, 4)
-    ed.paint(c, Rect(0, 0, 60, 4), True)
+    editor.paint(c, Rect(0, 0, 60, 4), True)
     assert_equal(
         _canvas_row(c, 0, 0, 32),
         String("1 12345678 Anders Hovmöll │alpha"),
@@ -721,19 +721,19 @@ def test_blame_gutter_click_requests_commit_details() raises:
     """A click on the blame columns stamps a ``BlameInfoRequest`` carrying
     the clicked row's record and the clicked cell — not a breakpoint
     toggle, which is what the rest of the gutter does."""
-    var ed = Editor(String("alpha\nbeta\ngamma\n"))
+    var editor = Editor(String("alpha\nbeta\ngamma\n"))
     var bl = List[BlameLine]()
     bl.append(_blame(String("aaaaaaaa"), String("Alice")))
     bl.append(_blame(String("bbbbbbbb"), String("Bob")))
     bl.append(_blame(String("cccccccc"), String("Carol")))
-    ed.set_blame(bl^)
+    editor.set_blame(bl^)
     var view = Rect(0, 0, 80, 24)
     # Blame columns start right after the (here zero-width) debugger,
     # line-number and change gutters, so column 0 is inside them.
-    _ = ed.handle_mouse(
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(2, 1), MOUSE_BUTTON_LEFT, True, False), view,
     )
-    var req_opt = ed.consume_blame_info_request()
+    var req_opt = editor.consume_blame_info_request()
     assert_true(Bool(req_opt))
     var req = req_opt.value()
     assert_equal(req.row, 1)
@@ -742,25 +742,25 @@ def test_blame_gutter_click_requests_commit_details() raises:
     assert_equal(req.anchor_x, 2)
     assert_equal(req.anchor_y, 1)
     # The click is a details request, not a breakpoint toggle.
-    assert_false(Bool(ed.consume_breakpoint_toggle()))
+    assert_false(Bool(editor.consume_breakpoint_toggle()))
     # Drained — a second poll is empty.
-    assert_false(Bool(ed.consume_blame_info_request()))
+    assert_false(Bool(editor.consume_blame_info_request()))
 
 
 def test_blame_gutter_click_past_blame_data_still_toggles_breakpoint() raises:
     """Lines added after the blame loaded have no attribution. Clicking
     their (blank) blame columns must fall through to the breakpoint
     toggle rather than opening an empty popup."""
-    var ed = Editor(String("alpha\nbeta\ngamma\n"))
+    var editor = Editor(String("alpha\nbeta\ngamma\n"))
     var bl = List[BlameLine]()
     bl.append(_blame(String("aaaaaaaa"), String("Alice")))
-    ed.set_blame(bl^)
+    editor.set_blame(bl^)
     var view = Rect(0, 0, 80, 24)
-    _ = ed.handle_mouse(
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(2, 2), MOUSE_BUTTON_LEFT, True, False), view,
     )
-    assert_false(Bool(ed.consume_blame_info_request()))
-    var row = ed.consume_breakpoint_toggle()
+    assert_false(Bool(editor.consume_blame_info_request()))
+    var row = editor.consume_breakpoint_toggle()
     assert_true(Bool(row))
     assert_equal(row.value(), 2)
 
@@ -768,17 +768,17 @@ def test_blame_gutter_click_past_blame_data_still_toggles_breakpoint() raises:
 def test_editor_set_git_changes_sizes_the_change_gutter() raises:
     """``set_git_changes`` makes the change column one cell wide;
     ``invalidate_git_changes`` drops it again."""
-    var ed = Editor(String("alpha\nbeta\ngamma\n"))
-    ed.git_changes_visible = True
+    var editor = Editor(String("alpha\nbeta\ngamma\n"))
+    editor.git_changes_visible = True
     var marks = List[Int]()
     marks.append(GIT_CHANGE_ADDED)
     marks.append(GIT_CHANGE_MODIFIED)
     marks.append(GIT_CHANGE_NONE)
-    ed.set_git_changes(marks^)
-    assert_equal(ed._git_changes_gutter(), 1)
-    ed.invalidate_git_changes()
+    editor.set_git_changes(marks^)
+    assert_equal(editor._git_changes_gutter(), 1)
+    editor.invalidate_git_changes()
     # Visible flag still on, but no data → no column.
-    assert_equal(ed._git_changes_gutter(), 0)
+    assert_equal(editor._git_changes_gutter(), 0)
 
 
 def test_duplicate_name_inserts_copy_before_extension() raises:

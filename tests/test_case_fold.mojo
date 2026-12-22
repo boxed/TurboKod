@@ -498,38 +498,38 @@ def test_line_searcher_rsearch_finds_rightmost_before_limit() raises:
 
 def test_editor_find_is_case_insensitive_by_default() raises:
     onig_global_init()
-    var ed = Editor(String(
+    var editor = Editor(String(
         "alpha BETA gamma\nBeta again\nlast line"
     ))
-    ed.move_to(0, 0, False)
-    assert_true(ed.find_next(String("beta")))
-    assert_equal(ed.selections[0].anchor_row, 0)
-    assert_equal(ed.selections[0].anchor_col, 6)
-    assert_equal(ed.selections[0].col, 10)
-    assert_true(ed.find_next(String("beta")))
-    assert_equal(ed.selections[0].anchor_row, 1)
-    assert_equal(ed.selections[0].anchor_col, 0)
+    editor.move_to(0, 0, False)
+    assert_true(editor.find_next(String("beta")))
+    assert_equal(editor.selections[0].anchor_row, 0)
+    assert_equal(editor.selections[0].anchor_col, 6)
+    assert_equal(editor.selections[0].col, 10)
+    assert_true(editor.find_next(String("beta")))
+    assert_equal(editor.selections[0].anchor_row, 1)
+    assert_equal(editor.selections[0].anchor_col, 0)
     # Wraps back to the first hit.
-    assert_true(ed.find_next(String("beta")))
-    assert_equal(ed.selections[0].anchor_row, 0)
-    assert_false(ed.find_next(String("nowhere")))
+    assert_true(editor.find_next(String("beta")))
+    assert_equal(editor.selections[0].anchor_row, 0)
+    assert_false(editor.find_next(String("nowhere")))
 
 
 def test_editor_find_prev_walks_backwards() raises:
     onig_global_init()
-    var ed = Editor(String(
+    var editor = Editor(String(
         "one HIT two hit\nthree Hit four\nfive"
     ))
-    ed.move_to(2, 4, False)
-    assert_true(ed.find_prev(String("hit")))
-    assert_equal(ed.selections[0].anchor_row, 1)
-    assert_equal(ed.selections[0].anchor_col, 6)
-    assert_true(ed.find_prev(String("hit")))
-    assert_equal(ed.selections[0].anchor_row, 0)
-    assert_equal(ed.selections[0].anchor_col, 12)
-    assert_true(ed.find_prev(String("hit")))
-    assert_equal(ed.selections[0].anchor_row, 0)
-    assert_equal(ed.selections[0].anchor_col, 4)
+    editor.move_to(2, 4, False)
+    assert_true(editor.find_prev(String("hit")))
+    assert_equal(editor.selections[0].anchor_row, 1)
+    assert_equal(editor.selections[0].anchor_col, 6)
+    assert_true(editor.find_prev(String("hit")))
+    assert_equal(editor.selections[0].anchor_row, 0)
+    assert_equal(editor.selections[0].anchor_col, 12)
+    assert_true(editor.find_prev(String("hit")))
+    assert_equal(editor.selections[0].anchor_row, 0)
+    assert_equal(editor.selections[0].anchor_col, 4)
 
 
 def test_editor_find_on_non_ascii_line_still_folds_unicode() raises:
@@ -537,25 +537,25 @@ def test_editor_find_on_non_ascii_line_still_folds_unicode() raises:
     lines it can't handle: the fast path never sees this line, so
     ``Ä`` still matches ``ä``."""
     onig_global_init()
-    var ed = Editor(String("prefix GODKÄNN suffix"))
-    ed.move_to(0, 0, False)
-    assert_true(ed.find_next(String("godkänn")))
-    assert_equal(ed.selections[0].anchor_col, 7)
+    var editor = Editor(String("prefix GODKÄNN suffix"))
+    editor.move_to(0, 0, False)
+    assert_true(editor.find_next(String("godkänn")))
+    assert_equal(editor.selections[0].anchor_col, 7)
 
 
 def test_editor_replace_all_case_insensitive_and_offsets() raises:
     onig_global_init()
-    var ed = Editor(String(
+    var editor = Editor(String(
         "Foo foo FOO\nbar\nfoo — Foo"
     ))
-    var n = ed.replace_all(String("foo"), String("X"))
+    var n = editor.replace_all(String("foo"), String("X"))
     assert_equal(n, 5)
-    assert_equal(ed.buffer.line(0), String("X X X"))
-    assert_equal(ed.buffer.line(1), String("bar"))
+    assert_equal(editor.buffer.line(0), String("X X X"))
+    assert_equal(editor.buffer.line(1), String("bar"))
     # The em-dash line goes through libonig; byte offsets must still be
     # right on both sides of the multi-byte character.
-    assert_equal(ed.buffer.line(2), String("X — X"))
-    assert_true(ed.dirty)
+    assert_equal(editor.buffer.line(2), String("X — X"))
+    assert_true(editor.dirty)
     # A replace that finds nothing must not report a change.
     var ed2 = Editor(String("nothing here"))
     assert_equal(ed2.replace_all(String("zzz"), String("y")), 0)
@@ -564,12 +564,12 @@ def test_editor_replace_all_case_insensitive_and_offsets() raises:
 
 def test_editor_replace_all_case_sensitive_only_hits_exact() raises:
     onig_global_init()
-    var ed = Editor(String("Foo foo FOO"))
-    var n = ed.replace_all(
+    var editor = Editor(String("Foo foo FOO"))
+    var n = editor.replace_all(
         String("foo"), String("X"), SearchOptions(True, False, False),
     )
     assert_equal(n, 1)
-    assert_equal(ed.buffer.line(0), String("Foo X FOO"))
+    assert_equal(editor.buffer.line(0), String("Foo X FOO"))
 
 
 # --- project find / replace ------------------------------------------------

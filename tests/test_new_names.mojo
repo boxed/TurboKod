@@ -217,10 +217,10 @@ def test_desktop_names_review_changesets_names_and_context() raises:
     events.append(ui_act(String("open")))
     _ = desktop.ui_apply(String("names_review"), events)
     assert_true(not desktop.names_review.active)
-    ref ed = desktop.windows.windows[desktop.windows.focused].editor
-    assert_equal(ed.file_path, path)
-    assert_equal(ed.selections[0].row, 3)
-    assert_equal(ed.selections[0].col, 9)
+    ref editor = desktop.windows.windows[desktop.windows.focused].editor
+    assert_equal(editor.file_path, path)
+    assert_equal(editor.selections[0].row, 3)
+    assert_equal(editor.selections[0].col, 9)
     # Reopening resumes on the same changeset and name.
     _ = desktop.dispatch_action(String("git:review-names"), Rect(0, 0, 100, 30))
     assert_equal(desktop.names_review.change, 0)

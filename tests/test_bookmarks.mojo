@@ -46,14 +46,14 @@ def _text(b: TextBuffer) -> String:
 
 
 def _editor(text: String, *rows: Int) -> Editor:
-    var ed = Editor(text)
+    var editor = Editor(text)
     for r in rows:
-        ed.buffer.set_mark(r, True)
-    return ed^
+        editor.buffer.set_mark(r, True)
+    return editor^
 
 
-def _press(mut ed: Editor, key: UInt32, mods: UInt8 = 0):
-    _ = ed.handle_key(Event.key_event(key, mods), _VIEW)
+def _press(mut editor: Editor, key: UInt32, mods: UInt8 = 0):
+    _ = editor.handle_key(Event.key_event(key, mods), _VIEW)
 
 
 # --- the buffer ---------------------------------------------------------
@@ -120,141 +120,141 @@ def test_joining_lines_keeps_the_mark_with_the_surviving_text() raises:
 
 
 def test_deleting_a_whole_line_drops_its_mark_not_the_next_ones() raises:
-    var ed = _editor(String("a\nb\nc\nd"), 1)
-    ed.buffer.set_mark(3, True)
+    var editor = _editor(String("a\nb\nc\nd"), 1)
+    editor.buffer.set_mark(3, True)
     # Select "b\n" — column 0 of row 1 to column 0 of row 2 — and delete.
-    ed.move_to(1, 0, False)
-    ed.move_to(2, 0, True)
-    _press(ed, KEY_DELETE)
-    assert_equal(_text(ed.buffer), "a|c|d")
-    assert_equal(_marked(ed.buffer), "2")
+    editor.move_to(1, 0, False)
+    editor.move_to(2, 0, True)
+    _press(editor, KEY_DELETE)
+    assert_equal(_text(editor.buffer), "a|c|d")
+    assert_equal(_marked(editor.buffer), "2")
 
 
 def test_pasting_lines_at_the_start_of_a_line_pushes_its_mark_down() raises:
-    var ed = _editor(String("a\nb\nc"), 1)
-    ed.move_to(1, 0, False)
-    ed.paste_text(String("x\ny\n"))
-    assert_equal(_text(ed.buffer), "a|x|y|b|c")
-    assert_equal(_marked(ed.buffer), "3")
+    var editor = _editor(String("a\nb\nc"), 1)
+    editor.move_to(1, 0, False)
+    editor.paste_text(String("x\ny\n"))
+    assert_equal(_text(editor.buffer), "a|x|y|b|c")
+    assert_equal(_marked(editor.buffer), "3")
 
 
 def test_enter_and_backspace_through_the_editor() raises:
-    var ed = _editor(String("first\nsecond"), 1)
-    ed.move_to(0, 5, False)
-    _press(ed, KEY_ENTER)
-    assert_equal(_marked(ed.buffer), "2")
-    ed.move_to(2, 0, False)
-    _press(ed, KEY_BACKSPACE)
-    assert_equal(_text(ed.buffer), "first|second")
-    assert_equal(_marked(ed.buffer), "1")
+    var editor = _editor(String("first\nsecond"), 1)
+    editor.move_to(0, 5, False)
+    _press(editor, KEY_ENTER)
+    assert_equal(_marked(editor.buffer), "2")
+    editor.move_to(2, 0, False)
+    _press(editor, KEY_BACKSPACE)
+    assert_equal(_text(editor.buffer), "first|second")
+    assert_equal(_marked(editor.buffer), "1")
 
 
 # --- the commands -------------------------------------------------------
 
 
 def test_toggle_marks_every_caret_line_once() raises:
-    var ed = Editor(String("a\nb\nc\nd"))
-    ed.move_to(1, 0, False)
-    ed.add_caret_below()
-    ed.toggle_bookmark()
-    assert_equal(_marked(ed.buffer), "1,2")
-    ed.toggle_bookmark()
-    assert_equal(_marked(ed.buffer), "")
+    var editor = Editor(String("a\nb\nc\nd"))
+    editor.move_to(1, 0, False)
+    editor.add_caret_below()
+    editor.toggle_bookmark()
+    assert_equal(_marked(editor.buffer), "1,2")
+    editor.toggle_bookmark()
+    assert_equal(_marked(editor.buffer), "")
 
 
 def test_mark_and_unmark_matching_lines() raises:
-    var ed = Editor(String("Foo\nbar\nfoo bar\n\nbaz"))
-    assert_equal(ed.mark_matching_lines(String("foo"), default_search_options(), True), 2)
-    assert_equal(_marked(ed.buffer), "0,2")
+    var editor = Editor(String("Foo\nbar\nfoo bar\n\nbaz"))
+    assert_equal(editor.mark_matching_lines(String("foo"), default_search_options(), True), 2)
+    assert_equal(_marked(editor.buffer), "0,2")
     # Already-marked lines don't count again.
-    assert_equal(ed.mark_matching_lines(String("bar"), default_search_options(), True), 1)
-    assert_equal(_marked(ed.buffer), "0,1,2")
-    assert_equal(ed.mark_matching_lines(String("bar"), default_search_options(), False), 2)
-    assert_equal(_marked(ed.buffer), "0")
+    assert_equal(editor.mark_matching_lines(String("bar"), default_search_options(), True), 1)
+    assert_equal(_marked(editor.buffer), "0,1,2")
+    assert_equal(editor.mark_matching_lines(String("bar"), default_search_options(), False), 2)
+    assert_equal(_marked(editor.buffer), "0")
     # A zero-width regex match counts: ``^$`` marks the blank lines.
     var re = SearchOptions(False, False, True)
-    assert_equal(ed.mark_matching_lines(String("^$"), re, True), 1)
-    assert_equal(_marked(ed.buffer), "0,3")
-    assert_equal(ed.mark_matching_lines(String(""), re, True), 0)
+    assert_equal(editor.mark_matching_lines(String("^$"), re, True), 1)
+    assert_equal(_marked(editor.buffer), "0,3")
+    assert_equal(editor.mark_matching_lines(String(""), re, True), 0)
 
 
 def test_invert_and_clear() raises:
-    var ed = _editor(String("a\nb\nc"), 1)
-    ed.invert_bookmarks()
-    assert_equal(_marked(ed.buffer), "0,2")
-    assert_equal(ed.bookmark_count(), 2)
-    ed.invert_bookmarks()
-    ed.invert_bookmarks()
-    ed.clear_bookmarks()
-    assert_equal(ed.bookmark_count(), 0)
-    ed.invert_bookmarks()
-    assert_equal(_marked(ed.buffer), "0,1,2")
+    var editor = _editor(String("a\nb\nc"), 1)
+    editor.invert_bookmarks()
+    assert_equal(_marked(editor.buffer), "0,2")
+    assert_equal(editor.bookmark_count(), 2)
+    editor.invert_bookmarks()
+    editor.invert_bookmarks()
+    editor.clear_bookmarks()
+    assert_equal(editor.bookmark_count(), 0)
+    editor.invert_bookmarks()
+    assert_equal(_marked(editor.buffer), "0,1,2")
 
 
 def test_next_and_previous_wrap_around() raises:
-    var ed = _editor(String("a\nb\nc\nd\ne"), 1, 3)
-    ed.move_to(3, 0, False)
-    assert_true(ed.goto_bookmark(True, _VIEW))
-    assert_equal(ed.primary_caret().row, 1)
-    assert_true(ed.goto_bookmark(True, _VIEW))
-    assert_equal(ed.primary_caret().row, 3)
-    assert_true(ed.goto_bookmark(False, _VIEW))
-    assert_equal(ed.primary_caret().row, 1)
-    assert_true(ed.goto_bookmark(False, _VIEW))
-    assert_equal(ed.primary_caret().row, 3)
-    ed.clear_bookmarks()
-    assert_false(ed.goto_bookmark(True, _VIEW))
+    var editor = _editor(String("a\nb\nc\nd\ne"), 1, 3)
+    editor.move_to(3, 0, False)
+    assert_true(editor.goto_bookmark(True, _VIEW))
+    assert_equal(editor.primary_caret().row, 1)
+    assert_true(editor.goto_bookmark(True, _VIEW))
+    assert_equal(editor.primary_caret().row, 3)
+    assert_true(editor.goto_bookmark(False, _VIEW))
+    assert_equal(editor.primary_caret().row, 1)
+    assert_true(editor.goto_bookmark(False, _VIEW))
+    assert_equal(editor.primary_caret().row, 3)
+    editor.clear_bookmarks()
+    assert_false(editor.goto_bookmark(True, _VIEW))
 
 
 def test_bookmarked_text_is_whole_lines() raises:
-    var ed = _editor(String("a\nb\nc"), 0, 2)
-    assert_equal(ed.bookmarked_text(), String("a\nc\n"))
-    ed.clear_bookmarks()
-    assert_equal(ed.bookmarked_text(), String(""))
+    var editor = _editor(String("a\nb\nc"), 0, 2)
+    assert_equal(editor.bookmarked_text(), String("a\nc\n"))
+    editor.clear_bookmarks()
+    assert_equal(editor.bookmarked_text(), String(""))
 
 
 def test_delete_bookmarked_lines_and_undo_brings_them_back() raises:
-    var ed = _editor(String("a\nb\nc\nd\ne"), 1, 2, 4)
-    ed.move_to(3, 0, False)
-    assert_equal(ed.delete_bookmarked_lines(), 3)
-    assert_equal(_text(ed.buffer), "a|d")
-    assert_equal(ed.bookmark_count(), 0)
+    var editor = _editor(String("a\nb\nc\nd\ne"), 1, 2, 4)
+    editor.move_to(3, 0, False)
+    assert_equal(editor.delete_bookmarked_lines(), 3)
+    assert_equal(_text(editor.buffer), "a|d")
+    assert_equal(editor.bookmark_count(), 0)
     # The caret stayed on its line ("d").
-    assert_equal(ed.primary_caret().row, 1)
-    assert_true(ed.undo())
-    assert_equal(_text(ed.buffer), "a|b|c|d|e")
-    assert_equal(_marked(ed.buffer), "1,2,4")
-    assert_true(ed.redo())
-    assert_equal(_text(ed.buffer), "a|d")
-    assert_equal(ed.bookmark_count(), 0)
+    assert_equal(editor.primary_caret().row, 1)
+    assert_true(editor.undo())
+    assert_equal(_text(editor.buffer), "a|b|c|d|e")
+    assert_equal(_marked(editor.buffer), "1,2,4")
+    assert_true(editor.redo())
+    assert_equal(_text(editor.buffer), "a|d")
+    assert_equal(editor.bookmark_count(), 0)
 
 
 def test_sorting_lines_takes_their_bookmarks_along() raises:
     # Else Delete bookmarked lines after a sort deletes other lines
-    var ed = _editor(String("top\npear\nApple\nfig\nbanana"), 0, 1, 3)
-    ed.move_to(1, 0, False)
-    ed.move_to(4, 6, True)
-    ed.sort_lines()
-    assert_equal(_text(ed.buffer), "top|Apple|banana|fig|pear")
-    assert_equal(_marked(ed.buffer), "0,3,4")
-    assert_true(ed.undo())
-    assert_equal(_marked(ed.buffer), "0,1,3")
-    _ = ed.redo()
-    assert_equal(ed.delete_bookmarked_lines(), 3)
-    assert_equal(_text(ed.buffer), "Apple|banana")
+    var editor = _editor(String("top\npear\nApple\nfig\nbanana"), 0, 1, 3)
+    editor.move_to(1, 0, False)
+    editor.move_to(4, 6, True)
+    editor.sort_lines()
+    assert_equal(_text(editor.buffer), "top|Apple|banana|fig|pear")
+    assert_equal(_marked(editor.buffer), "0,3,4")
+    assert_true(editor.undo())
+    assert_equal(_marked(editor.buffer), "0,1,3")
+    _ = editor.redo()
+    assert_equal(editor.delete_bookmarked_lines(), 3)
+    assert_equal(_text(editor.buffer), "Apple|banana")
 
 
 def test_deleting_bookmarked_lines_keeps_the_caret_on_its_text() raises:
     # one bookmark is enough
-    var ed = _editor(String("a\nb\nc\nd\ne"), 1)
-    ed.move_to(3, 1, False)
-    assert_equal(ed.delete_bookmarked_lines(), 1)
-    assert_equal(_text(ed.buffer), "a|c|d|e")
-    assert_equal(ed.primary_caret().row, 2)
-    assert_equal(ed.primary_caret().col, 0)
-    assert_false(ed.has_selection())
+    var editor = _editor(String("a\nb\nc\nd\ne"), 1)
+    editor.move_to(3, 1, False)
+    assert_equal(editor.delete_bookmarked_lines(), 1)
+    assert_equal(_text(editor.buffer), "a|c|d|e")
+    assert_equal(editor.primary_caret().row, 2)
+    assert_equal(editor.primary_caret().col, 0)
+    assert_false(editor.has_selection())
     # a change to save
-    assert_true(ed.dirty)
+    assert_true(editor.dirty)
     var two = _editor(String("a\nb\nc\nd\ne\nf"), 1, 2)
     two.move_to(4, 0, False)
     assert_equal(two.delete_bookmarked_lines(), 2)
@@ -272,47 +272,47 @@ def test_deleting_bookmarked_lines_keeps_the_caret_on_its_text() raises:
 
 
 def test_undo_with_bookmarks_after_a_line_added_or_taken_at_either_end() raises:
-    var ed = _editor(String("a\nb\nc"), 0, 2)
-    ed.move_to(2, 1, False)
-    _press(ed, KEY_ENTER)
-    assert_equal(_text(ed.buffer), "a|b|c|")
-    assert_true(ed.undo())
-    assert_equal(_text(ed.buffer), "a|b|c")
-    assert_equal(_marked(ed.buffer), "0,2")
-    ed.move_to(0, 0, False)
-    _press(ed, KEY_ENTER)
-    assert_equal(_marked(ed.buffer), "1,3")
-    assert_true(ed.undo())
-    assert_equal(_marked(ed.buffer), "0,2")
-    assert_true(ed.redo())
-    assert_equal(_text(ed.buffer), "|a|b|c")
-    assert_equal(_marked(ed.buffer), "1,3")
+    var editor = _editor(String("a\nb\nc"), 0, 2)
+    editor.move_to(2, 1, False)
+    _press(editor, KEY_ENTER)
+    assert_equal(_text(editor.buffer), "a|b|c|")
+    assert_true(editor.undo())
+    assert_equal(_text(editor.buffer), "a|b|c")
+    assert_equal(_marked(editor.buffer), "0,2")
+    editor.move_to(0, 0, False)
+    _press(editor, KEY_ENTER)
+    assert_equal(_marked(editor.buffer), "1,3")
+    assert_true(editor.undo())
+    assert_equal(_marked(editor.buffer), "0,2")
+    assert_true(editor.redo())
+    assert_equal(_text(editor.buffer), "|a|b|c")
+    assert_equal(_marked(editor.buffer), "1,3")
 
 
 def test_deleting_every_line_leaves_one_empty_line() raises:
-    var ed = _editor(String("a\nb"), 0, 1)
-    assert_equal(ed.cut_bookmarked_lines(), 2)
-    assert_equal(ed.buffer.line_count(), 1)
-    assert_equal(ed.buffer.line(0), String(""))
+    var editor = _editor(String("a\nb"), 0, 1)
+    assert_equal(editor.cut_bookmarked_lines(), 2)
+    assert_equal(editor.buffer.line_count(), 1)
+    assert_equal(editor.buffer.line(0), String(""))
 
 
 def test_read_only_buffers_copy_but_never_delete() raises:
-    var ed = _editor(String("a\nb"), 0)
-    ed.read_only = True
-    assert_equal(ed.delete_bookmarked_lines(), 0)
-    assert_equal(ed.cut_bookmarked_lines(), 1)
-    assert_equal(_text(ed.buffer), "a|b")
+    var editor = _editor(String("a\nb"), 0)
+    editor.read_only = True
+    assert_equal(editor.delete_bookmarked_lines(), 0)
+    assert_equal(editor.cut_bookmarked_lines(), 1)
+    assert_equal(_text(editor.buffer), "a|b")
 
 
 def test_undo_keeps_bookmarks_set_after_the_edit_on_unchanged_lines() raises:
-    var ed = Editor(String("a\nb\nc\nd"))
-    ed.move_to(0, 1, False)
-    _press(ed, KEY_ENTER)
+    var editor = Editor(String("a\nb\nc\nd"))
+    editor.move_to(0, 1, False)
+    _press(editor, KEY_ENTER)
     # Bookmarked after the edit, on a line the undo doesn't touch.
-    ed.buffer.set_mark(4, True)
-    assert_true(ed.undo())
-    assert_equal(_text(ed.buffer), "a|b|c|d")
-    assert_equal(_marked(ed.buffer), "3")
+    editor.buffer.set_mark(4, True)
+    assert_true(editor.undo())
+    assert_equal(_text(editor.buffer), "a|b|c|d")
+    assert_equal(_marked(editor.buffer), "3")
 
 
 def test_bulk_commands_are_linear_on_a_big_file() raises:
@@ -320,39 +320,39 @@ def test_bulk_commands_are_linear_on_a_big_file() raises:
     var text = String("")
     for number in range(200000):
         text += String("keep\n") if number % 2 == 0 else String("drop me\n")
-    var ed = Editor(text)
-    assert_equal(ed.mark_matching_lines(String("drop"), default_search_options(), True), 100000)
-    ed.invert_bookmarks()
-    ed.invert_bookmarks()
-    assert_equal(len(ed.bookmarked_text().as_bytes()), 100000 * 8)
-    assert_equal(ed.delete_bookmarked_lines(), 100000)
-    assert_equal(ed.buffer.line_count(), 100001)
-    assert_true(ed.undo())
-    assert_equal(ed.bookmark_count(), 100000)
+    var editor = Editor(text)
+    assert_equal(editor.mark_matching_lines(String("drop"), default_search_options(), True), 100000)
+    editor.invert_bookmarks()
+    editor.invert_bookmarks()
+    assert_equal(len(editor.bookmarked_text().as_bytes()), 100000 * 8)
+    assert_equal(editor.delete_bookmarked_lines(), 100000)
+    assert_equal(editor.buffer.line_count(), 100001)
+    assert_true(editor.undo())
+    assert_equal(editor.bookmark_count(), 100000)
 
 
 # --- painting -----------------------------------------------------------
 
 
 def test_a_bookmarked_line_number_is_highlighted() raises:
-    var ed = _editor(String("a\nb\nc"), 1)
-    ed.line_numbers = True
+    var editor = _editor(String("a\nb\nc"), 1)
+    editor.line_numbers = True
     var canvas = Canvas(60, 20)
-    ed.paint(canvas, _VIEW, True)
+    editor.paint(canvas, _VIEW, True)
     assert_equal(canvas.get(0, 1).attr.bg, LIGHT_MAGENTA)
     assert_equal(canvas.get(0, 1).glyph, String("2"))
     assert_true(canvas.get(0, 0).attr.bg != LIGHT_MAGENTA)
 
 
 def test_without_line_numbers_a_marker_column_appears_while_marked() raises:
-    var ed = Editor(String("a\nb\nc"))
-    ed.line_numbers = False
+    var editor = Editor(String("a\nb\nc"))
+    editor.line_numbers = False
     var canvas = Canvas(60, 20)
-    ed.paint(canvas, _VIEW, True)
+    editor.paint(canvas, _VIEW, True)
     assert_equal(canvas.get(0, 1).glyph, String("b"))
-    ed.buffer.set_mark(1, True)
+    editor.buffer.set_mark(1, True)
     canvas = Canvas(60, 20)
-    ed.paint(canvas, _VIEW, True)
+    editor.paint(canvas, _VIEW, True)
     assert_equal(canvas.get(0, 1).attr.bg, LIGHT_MAGENTA)
     assert_equal(canvas.get(1, 1).glyph, String("b"))
 

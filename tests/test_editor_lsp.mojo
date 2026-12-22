@@ -31,34 +31,34 @@ def test_editor_meta_click_emits_definition_request() raises:
     # The native turbokod wrapper sends a custom meta bit (MOD_META) on
     # Cmd+click; the editor treats Cmd+left-click as the goto-definition
     # trigger. (Plain Alt+click adds an extra caret instead.)
-    var ed = Editor(String("foo bar baz"))
+    var editor = Editor(String("foo bar baz"))
     var ev = Event.mouse_event(
         Point(4, 0), MOUSE_BUTTON_LEFT,
         pressed=True, motion=False, mods=MOD_META,
     )
-    _ = ed.handle_mouse(ev, Rect(0, 0, 40, 5))
-    var req = ed.consume_definition_request()
+    _ = editor.handle_mouse(ev, Rect(0, 0, 40, 5))
+    var req = editor.consume_definition_request()
     assert_true(Bool(req))
     var dr = req.value()
     assert_equal(dr.row, 0)
     assert_equal(dr.col, 4)
     assert_equal(dr.word, String("bar"))
     # The cursor must NOT have moved (Cmd+click is non-mutating).
-    assert_equal(ed.selections[0].col, 0)
+    assert_equal(editor.selections[0].col, 0)
     # And the slot is consumed: a second poll returns empty.
-    var req2 = ed.consume_definition_request()
+    var req2 = editor.consume_definition_request()
     assert_false(Bool(req2))
 
 
 def test_editor_meta_click_outside_identifier_is_silent() raises:
-    var ed = Editor(String("foo  bar"))
+    var editor = Editor(String("foo  bar"))
     # Click on the space between words.
     var ev = Event.mouse_event(
         Point(3, 0), MOUSE_BUTTON_LEFT,
         pressed=True, motion=False, mods=MOD_META,
     )
-    _ = ed.handle_mouse(ev, Rect(0, 0, 40, 5))
-    var req = ed.consume_definition_request()
+    _ = editor.handle_mouse(ev, Rect(0, 0, 40, 5))
+    var req = editor.consume_definition_request()
     assert_false(Bool(req))
 
 
@@ -68,15 +68,15 @@ def test_editor_hover_dwell_emits_request_for_word_under_mouse() raises:
     first byte once the dwell elapses. Hovering inside the same word
     doesn't re-stamp the timer, and hovering over whitespace clears the
     candidate so no request fires."""
-    var ed = Editor(String("foo bar_baz\n"))
+    var editor = Editor(String("foo bar_baz\n"))
     var view = Rect(0, 0, 40, 5)
     # Hover at column 6 (inside "bar_baz"). Bare hover: button=NONE.
     var hover_mid = Event.mouse_event(
         Point(6, 0), MOUSE_BUTTON_NONE, True, True,
     )
-    _ = ed.handle_mouse(hover_mid, view)
+    _ = editor.handle_mouse(hover_mid, view)
     # ``now_ms == 0`` is the test escape hatch (bypass dwell gate).
-    var req_opt = ed.consume_hover_request(0)
+    var req_opt = editor.consume_hover_request(0)
     assert_true(req_opt.__bool__())
     var req = req_opt.value()
     assert_equal(req.row, 0)
@@ -84,22 +84,22 @@ def test_editor_hover_dwell_emits_request_for_word_under_mouse() raises:
     assert_equal(req.col, 4)
     # Calling consume again after emit: no re-fire while dwelling on
     # the same word.
-    assert_true(not ed.consume_hover_request(0).__bool__())
+    assert_true(not editor.consume_hover_request(0).__bool__())
     # Hover on whitespace — candidate clears, no request.
     var hover_space = Event.mouse_event(
         Point(3, 0), MOUSE_BUTTON_NONE, True, True,
     )
-    _ = ed.handle_mouse(hover_space, view)
-    assert_true(not ed.consume_hover_request(0).__bool__())
+    _ = editor.handle_mouse(hover_space, view)
+    assert_true(not editor.consume_hover_request(0).__bool__())
 
 
 def test_editor_completion_prefix_start_walks_back_through_word() raises:
     """``completion_prefix_start`` returns the col where the in-progress
     identifier begins. Used to anchor the popup so accepting an entry
     replaces what the user already typed."""
-    var ed = Editor(String("foo + abcde"))
-    ed.move_to(0, 9, False)  # park inside "abcde", 3 bytes in
-    var s = ed.completion_prefix_start()
+    var editor = Editor(String("foo + abcde"))
+    editor.move_to(0, 9, False)  # park inside "abcde", 3 bytes in
+    var s = editor.completion_prefix_start()
     assert_equal(s, 6)
 
 
@@ -108,21 +108,21 @@ def test_editor_cursor_move_inside_word_keeps_popup_alive() raises:
     identifier must NOT close the popup — it re-stamps a request so
     the filter follows. Pressing Left past the anchor (or jumping to
     another row) closes."""
-    var ed = Editor(String("foo"))
-    ed.move_to(0, 3, False)  # park at end of "foo"
+    var editor = Editor(String("foo"))
+    editor.move_to(0, 3, False)  # park at end of "foo"
     var items = List[CompletionItem]()
     items.append(CompletionItem(
         String("foobar"), String("foobar"), 6, String(""),
         String("foobar"), False, 0, 0, 0, 0,
         List[TextEditEntry](),
     ))
-    ed.set_completions(items^, 0, 0)
+    editor.set_completions(items^, 0, 0)
     # Left arrow from col 3 → col 2 keeps cursor inside "foo".
     var ev = Event.key_event(KEY_LEFT)
-    _ = ed.handle_key(ev, Rect(0, 0, 40, 5))
-    assert_true(ed.completion_popup_visible)
+    _ = editor.handle_key(ev, Rect(0, 0, 40, 5))
+    assert_true(editor.completion_popup_visible)
     # A fresh request was stamped (filter refresh).
-    var req = ed.consume_completion_request()
+    var req = editor.consume_completion_request()
     assert_true(Bool(req))
     # Anchored on "foo" in "x.foo": Left onto the anchor keeps it, one
     # more Left (past the anchor, onto the dot) closes it.
@@ -164,10 +164,10 @@ def test_editor_ctrl_space_marks_request_manual() raises:
     so the host can distinguish a user-invoked request (an empty
     response should surface ``<no completion found>``) from the
     as-you-type auto-trigger (an empty response stays silent)."""
-    var ed = Editor(String(""))
+    var editor = Editor(String(""))
     var ev = Event.key_event(KEY_SPACE, MOD_CTRL)
-    _ = ed.handle_key(ev, Rect(0, 0, 40, 5))
-    var req = ed.consume_completion_request()
+    _ = editor.handle_key(ev, Rect(0, 0, 40, 5))
+    var req = editor.consume_completion_request()
     assert_true(Bool(req))
     assert_true(req.value().manual)
 
@@ -176,10 +176,10 @@ def test_editor_autotrigger_request_is_not_manual() raises:
     """The as-you-type auto-trigger marks the request ``manual=False``
     — an empty response on this path should dismiss the popup
     silently rather than show ``<no completion found>``."""
-    var ed = Editor(String(""))
+    var editor = Editor(String(""))
     var ev = Event.key_event(UInt32(0x66))  # 'f'
-    _ = ed.handle_key(ev, Rect(0, 0, 40, 5))
-    var req = ed.consume_completion_request()
+    _ = editor.handle_key(ev, Rect(0, 0, 40, 5))
+    var req = editor.consume_completion_request()
     assert_true(Bool(req))
     assert_false(req.value().manual)
 
@@ -188,36 +188,36 @@ def test_editor_autotrigger_request_debounced_until_settled() raises:
     """As-you-type completion requests are held in the slot while
     typing is still fresh. Gating ``consume_completion_request`` on a
     ``now_ms`` equal to the stamp leaves the request parked."""
-    var ed = Editor(String(""))
+    var editor = Editor(String(""))
     var ev = Event.key_event(UInt32(0x66))  # 'f'
-    _ = ed.handle_key(ev, Rect(0, 0, 40, 5))
-    assert_true(Bool(ed.pending_completion_request))
-    var stamp_field = ed._completion_request_stamp_ms
-    var req_now = ed.consume_completion_request(stamp_field)
+    _ = editor.handle_key(ev, Rect(0, 0, 40, 5))
+    assert_true(Bool(editor.pending_completion_request))
+    var stamp_field = editor._completion_request_stamp_ms
+    var req_now = editor.consume_completion_request(stamp_field)
     assert_false(Bool(req_now))
-    assert_true(Bool(ed.pending_completion_request))
+    assert_true(Bool(editor.pending_completion_request))
 
 
 def test_editor_autotrigger_request_released_after_debounce() raises:
     """Once ``_COMPLETION_DEBOUNCE_MS`` has elapsed since the last
     keystroke, the gated consume releases the parked request."""
-    var ed = Editor(String(""))
+    var editor = Editor(String(""))
     var ev = Event.key_event(UInt32(0x66))  # 'f'
-    _ = ed.handle_key(ev, Rect(0, 0, 40, 5))
-    var stamp_field = ed._completion_request_stamp_ms
-    var req = ed.consume_completion_request(stamp_field + 1000)
+    _ = editor.handle_key(ev, Rect(0, 0, 40, 5))
+    var stamp_field = editor._completion_request_stamp_ms
+    var req = editor.consume_completion_request(stamp_field + 1000)
     assert_true(Bool(req))
-    assert_false(Bool(ed.pending_completion_request))
+    assert_false(Bool(editor.pending_completion_request))
 
 
 def test_editor_manual_completion_request_bypasses_debounce() raises:
     """Ctrl+Space is user-invoked: the user is explicitly waiting on
     results and the request must fire immediately regardless of how
     recently anything was typed."""
-    var ed = Editor(String(""))
+    var editor = Editor(String(""))
     var ev = Event.key_event(KEY_SPACE, MOD_CTRL)
-    _ = ed.handle_key(ev, Rect(0, 0, 40, 5))
-    var req = ed.consume_completion_request(1)
+    _ = editor.handle_key(ev, Rect(0, 0, 40, 5))
+    var req = editor.consume_completion_request(1)
     assert_true(Bool(req))
     var unwrapped = req.value()
     assert_true(unwrapped.manual)
@@ -228,34 +228,34 @@ def test_editor_close_completion_popup_clears_pending_request() raises:
     latches the cancel flag so the host can tell the LSP to drop
     in-flight work. Without this a late response would re-open the
     popup the user just dismissed."""
-    var ed = Editor(String(""))
+    var editor = Editor(String(""))
     var ev = Event.key_event(UInt32(0x66))  # 'f'
-    _ = ed.handle_key(ev, Rect(0, 0, 40, 5))
-    assert_true(Bool(ed.pending_completion_request))
-    ed.close_completion_popup()
-    assert_false(Bool(ed.pending_completion_request))
-    assert_true(ed.consume_completion_cancel())
-    assert_false(ed.consume_completion_cancel())
+    _ = editor.handle_key(ev, Rect(0, 0, 40, 5))
+    assert_true(Bool(editor.pending_completion_request))
+    editor.close_completion_popup()
+    assert_false(Bool(editor.pending_completion_request))
+    assert_true(editor.consume_completion_cancel())
+    assert_false(editor.consume_completion_cancel())
 
 
 def test_editor_accept_completion_replaces_prefix() raises:
     """Accepting a completion replaces ``[anchor_col, cursor_col)``
     with the chosen ``insert_text`` and leaves the cursor at the end
     of the replacement."""
-    var ed = Editor(String("foo + abc"))
-    ed.move_to(0, 9, False)
+    var editor = Editor(String("foo + abc"))
+    editor.move_to(0, 9, False)
     var items = List[CompletionItem]()
     items.append(CompletionItem(
         String("abcdef"), String("abcdef"), 6, String(""),
         String("abcdef"), False, 0, 0, 0, 0,
         List[TextEditEntry](),
     ))
-    ed.set_completions(items^, 0, 6)
-    var ok = ed.accept_completion()
+    editor.set_completions(items^, 0, 6)
+    var ok = editor.accept_completion()
     assert_true(ok)
-    assert_equal(ed.buffer.line(0), String("foo + abcdef"))
-    assert_equal(ed.selections[0].col, 12)
-    assert_false(ed.completion_popup_visible)
+    assert_equal(editor.buffer.line(0), String("foo + abcdef"))
+    assert_equal(editor.selections[0].col, 12)
+    assert_false(editor.completion_popup_visible)
 
 
 def test_editor_accept_completion_overlap_widens_anchor() raises:
@@ -266,8 +266,8 @@ def test_editor_accept_completion_overlap_widens_anchor() raises:
     case: word-boundary anchor stops after the ``/`` (col 8), but the
     overlap scan finds that the whole ``reviews/re`` matches the start
     of the insert text, so the replacement covers all 10 bytes."""
-    var ed = Editor(String("reviews/re"))
-    ed.move_to(0, 10, False)
+    var editor = Editor(String("reviews/re"))
+    editor.move_to(0, 10, False)
     var items = List[CompletionItem]()
     items.append(CompletionItem(
         String("reviews/reviews__tags.html"),
@@ -276,11 +276,11 @@ def test_editor_accept_completion_overlap_widens_anchor() raises:
         False, 0, 0, 0, 0,  # no textEdit range
         List[TextEditEntry](),
     ))
-    ed.set_completions(items^, 0, 8)  # word-boundary anchor
-    var ok = ed.accept_completion()
+    editor.set_completions(items^, 0, 8)  # word-boundary anchor
+    var ok = editor.accept_completion()
     assert_true(ok)
-    assert_equal(ed.buffer.line(0), String("reviews/reviews__tags.html"))
-    assert_equal(ed.selections[0].col, 26)
+    assert_equal(editor.buffer.line(0), String("reviews/reviews__tags.html"))
+    assert_equal(editor.selections[0].col, 26)
 
 
 def test_editor_accept_completion_overlap_leaves_disjoint_text_alone() raises:
@@ -288,21 +288,21 @@ def test_editor_accept_completion_overlap_leaves_disjoint_text_alone() raises:
     cursor, the overlap heuristic must not widen the replacement —
     accepting falls back to the word-boundary anchor. Otherwise typing
     ``foo`` and accepting ``bar`` would silently eat the ``foo``."""
-    var ed = Editor(String("foo"))
-    ed.move_to(0, 3, False)
+    var editor = Editor(String("foo"))
+    editor.move_to(0, 3, False)
     var items = List[CompletionItem]()
     items.append(CompletionItem(
         String("bar"), String("bar"), 6, String(""), String("bar"),
         False, 0, 0, 0, 0,
         List[TextEditEntry](),
     ))
-    ed.set_completions(items^, 0, 0)  # word-boundary anchor at start of ``foo``
-    var ok = ed.accept_completion()
+    editor.set_completions(items^, 0, 0)  # word-boundary anchor at start of ``foo``
+    var ok = editor.accept_completion()
     assert_true(ok)
     # The word-boundary anchor (col 0..3) still drives the replacement
     # — overlap is 0 here, so it can't widen further left, but it also
     # mustn't shrink the existing span.
-    assert_equal(ed.buffer.line(0), String("bar"))
+    assert_equal(editor.buffer.line(0), String("bar"))
 
 
 def test_editor_accept_completion_uses_text_edit_range() raises:
@@ -314,8 +314,8 @@ def test_editor_accept_completion_uses_text_edit_range() raises:
     would stop after the ``/`` and produce
     ``reviews/reviews/reviews__tags.html``; honoring the range
     yields the correct ``reviews/reviews__tags.html``."""
-    var ed = Editor(String("reviews/re"))
-    ed.move_to(0, 10, False)  # cursor at end of "reviews/re"
+    var editor = Editor(String("reviews/re"))
+    editor.move_to(0, 10, False)  # cursor at end of "reviews/re"
     var items = List[CompletionItem]()
     items.append(CompletionItem(
         String("reviews/reviews__tags.html"),
@@ -326,12 +326,12 @@ def test_editor_accept_completion_uses_text_edit_range() raises:
     ))
     # Anchor still arrives as the editor's heuristic (col 8 — after the
     # ``/``), but the item's range should override it.
-    ed.set_completions(items^, 0, 8)
-    var ok = ed.accept_completion()
+    editor.set_completions(items^, 0, 8)
+    var ok = editor.accept_completion()
     assert_true(ok)
-    assert_equal(ed.buffer.line(0), String("reviews/reviews__tags.html"))
-    assert_equal(ed.selections[0].col, 26)
-    assert_false(ed.completion_popup_visible)
+    assert_equal(editor.buffer.line(0), String("reviews/reviews__tags.html"))
+    assert_equal(editor.selections[0].col, 26)
+    assert_false(editor.completion_popup_visible)
 
 
 def test_editor_accept_completion_applies_additional_text_edits() raises:
@@ -341,11 +341,11 @@ def test_editor_accept_completion_applies_additional_text_edits() raises:
     completion must do BOTH the primary insert and the import line —
     earlier the import edit was silently dropped, so the user got the
     name but no import."""
-    var ed = Editor(String("\n\nfoo"))
+    var editor = Editor(String("\n\nfoo"))
     # Cursor lands at end of ``foo`` (row 2, col 3). Primary edit will
     # replace ``foo`` with ``foo_func``; the auxiliary edit inserts an
     # ``import foo_func\n`` line at row 0 col 0.
-    ed.move_to(2, 3, False)
+    editor.move_to(2, 3, False)
     var aux = List[TextEditEntry]()
     aux.append(TextEditEntry(0, 0, 0, 0, String("import foo_func\n")))
     var items = List[CompletionItem]()
@@ -354,21 +354,21 @@ def test_editor_accept_completion_applies_additional_text_edits() raises:
         String("foo_func"), False, 0, 0, 0, 0,
         aux^,
     ))
-    ed.set_completions(items^, 2, 0)  # word-boundary anchor at start of ``foo``
-    var ok = ed.accept_completion()
+    editor.set_completions(items^, 2, 0)  # word-boundary anchor at start of ``foo``
+    var ok = editor.accept_completion()
     assert_true(ok)
     # Buffer gained the import line, so the original row indices shift
     # down by one. ``foo_func`` lands on what was row 2 → now row 3.
-    assert_equal(ed.buffer.line_count(), 4)
-    assert_equal(ed.buffer.line(0), String("import foo_func"))
-    assert_equal(ed.buffer.line(1), String(""))
-    assert_equal(ed.buffer.line(2), String(""))
-    assert_equal(ed.buffer.line(3), String("foo_func"))
+    assert_equal(editor.buffer.line_count(), 4)
+    assert_equal(editor.buffer.line(0), String("import foo_func"))
+    assert_equal(editor.buffer.line(1), String(""))
+    assert_equal(editor.buffer.line(2), String(""))
+    assert_equal(editor.buffer.line(3), String("foo_func"))
     # Cursor must follow the shift — it sits at end of the inserted
     # ``foo_func`` on the post-import row, not on the now-blank row 2.
-    assert_equal(ed.selections[0].row, 3)
-    assert_equal(ed.selections[0].col, 8)
-    assert_false(ed.completion_popup_visible)
+    assert_equal(editor.selections[0].row, 3)
+    assert_equal(editor.selections[0].col, 8)
+    assert_false(editor.completion_popup_visible)
 
 
 def test_editor_diagnostic_at_cursor_picks_most_severe() raises:
@@ -376,9 +376,9 @@ def test_editor_diagnostic_at_cursor_picks_most_severe() raises:
     severe) diagnostic whose range covers the cursor. With an error and
     a hint stacked on the same cell, error must win — same rule as the
     right-click hit logic in ``_maybe_request_diagnostic_menu``."""
-    var ed = Editor(String("def f(x: timedelta) -> None: pass"))
-    ed.selections[0].row = 0
-    ed.selections[0].col = 10  # inside "timedelta"
+    var editor = Editor(String("def f(x: timedelta) -> None: pass"))
+    editor.selections[0].row = 0
+    editor.selections[0].col = 10  # inside "timedelta"
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
         0, 9, 0, 18, DIAG_SEVERITY_HINT,
@@ -389,20 +389,20 @@ def test_editor_diagnostic_at_cursor_picks_most_severe() raises:
         String("Name `timedelta` used when not defined"),
         String("ty"),
     ))
-    ed.set_diagnostics(diags^)
-    var picked = ed.diagnostic_at_cursor()
+    editor.set_diagnostics(diags^)
+    var picked = editor.diagnostic_at_cursor()
     assert_true(Bool(picked))
     assert_equal(picked.value().severity, DIAG_SEVERITY_ERROR)
     # Cursor outside any diagnostic range → None.
-    ed.selections[0].col = 0
-    assert_false(Bool(ed.diagnostic_at_cursor()))
+    editor.selections[0].col = 0
+    assert_false(Bool(editor.diagnostic_at_cursor()))
 
 
 def test_code_action_edits_find_the_file_however_its_uri_is_encoded() raises:
     # we send "(" as %28; a server may send it back as is, and lowercase hex
     var path = _temp_path(String("_quickfix (copy) é.py"))
     assert_true(write_file(path, String("x\n")))
-    var ed = Editor.from_file(path)
+    var editor = Editor.from_file(path)
     var uri = String("file://")
     for c in path.codepoint_slices():
         if c == " ":
@@ -415,8 +415,8 @@ def test_code_action_edits_find_the_file_however_its_uri_is_encoded() raises:
     edits.append(TextEditEntry(0, 0, 0, 0, String("y")))
     var file_edits = List[CodeActionFileEdit]()
     file_edits.append(CodeActionFileEdit(uri, edits^))
-    assert_true(ed.apply_code_action_edits(file_edits^))
-    assert_equal(ed.buffer.line(0), String("yx"))
+    assert_true(editor.apply_code_action_edits(file_edits^))
+    assert_equal(editor.buffer.line(0), String("yx"))
 
 
 def test_editor_apply_code_action_edits_inserts_typing_import() raises:
@@ -426,9 +426,9 @@ def test_editor_apply_code_action_edits_inserts_typing_import() raises:
     ``from typing import Any\\n`` at line 0, col 0. After apply, line 0
     holds the import line and the original code is shifted down by one
     row. Edits keyed to a different URI are ignored."""
-    var ed = Editor(String("def f(x: Any) -> Any:\n    return x\n"))
-    ed.file_path = _temp_path(String("_quickfix.py"))
-    var my_uri = String("file://") + ed.file_path
+    var editor = Editor(String("def f(x: Any) -> Any:\n    return x\n"))
+    editor.file_path = _temp_path(String("_quickfix.py"))
+    var my_uri = String("file://") + editor.file_path
     var edits = List[TextEditEntry]()
     edits.append(TextEditEntry(
         0, 0, 0, 0, String("from typing import Any\n"),
@@ -443,31 +443,31 @@ def test_editor_apply_code_action_edits_inserts_typing_import() raises:
     file_edits.append(CodeActionFileEdit(
         String("file:///not/this/file.py"), foreign^,
     ))
-    var ok = ed.apply_code_action_edits(file_edits^)
+    var ok = editor.apply_code_action_edits(file_edits^)
     assert_true(ok)
     assert_equal(
-        ed.buffer.line(0), String("from typing import Any"),
+        editor.buffer.line(0), String("from typing import Any"),
     )
     assert_equal(
-        ed.buffer.line(1), String("def f(x: Any) -> Any:"),
+        editor.buffer.line(1), String("def f(x: Any) -> Any:"),
     )
-    assert_true(ed.dirty)
+    assert_true(editor.dirty)
 
 
 def test_editor_clear_diagnostics_drops_per_row_index() raises:
     """``clear_diagnostics`` empties both lists so the minimap collapses
     back to git/spell-only kinds — used when an LSP server crashes or
     a buffer is closed."""
-    var ed = Editor(String("a\nb"))
+    var editor = Editor(String("a\nb"))
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
         0, 0, 0, 1, DIAG_SEVERITY_ERROR, String("e"), String("t"),
     ))
-    ed.set_diagnostics(diags^)
-    assert_equal(len(ed.diagnostic_lines), 2)
-    ed.clear_diagnostics()
-    assert_equal(len(ed.diagnostics), 0)
-    assert_equal(len(ed.diagnostic_lines), 0)
+    editor.set_diagnostics(diags^)
+    assert_equal(len(editor.diagnostic_lines), 2)
+    editor.clear_diagnostics()
+    assert_equal(len(editor.diagnostics), 0)
+    assert_equal(len(editor.diagnostic_lines), 0)
 
 
 def test_editor_diagnostics_unchanged_on_inline_edit() raises:
@@ -476,7 +476,7 @@ def test_editor_diagnostics_unchanged_on_inline_edit() raises:
     positions are still correct and the LSP refresh will catch any
     real invalidation. Avoiding a blink on every keystroke matters
     more than instant column-accuracy here."""
-    var ed = Editor(String("aaa\nbbb\nccc\nddd\neee"))
+    var editor = Editor(String("aaa\nbbb\nccc\nddd\neee"))
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
         0, 0, 0, 3, DIAG_SEVERITY_WARNING, String("w0"), String("t"),
@@ -487,20 +487,20 @@ def test_editor_diagnostics_unchanged_on_inline_edit() raises:
     diags.append(Diagnostic(
         3, 0, 3, 3, DIAG_SEVERITY_ERROR, String("e3"), String("t"),
     ))
-    ed.set_diagnostics(diags^)
-    ed.move_to(2, 1, False)
-    _ = ed.handle_key(_key(UInt32(ord("X"))), _VIEW)
-    assert_equal(len(ed.diagnostics), 3)
-    assert_equal(ed.diagnostic_lines[0], DIAG_SEVERITY_WARNING)
-    assert_equal(ed.diagnostic_lines[2], DIAG_SEVERITY_HINT)
-    assert_equal(ed.diagnostic_lines[3], DIAG_SEVERITY_ERROR)
+    editor.set_diagnostics(diags^)
+    editor.move_to(2, 1, False)
+    _ = editor.handle_key(_key(UInt32(ord("X"))), _VIEW)
+    assert_equal(len(editor.diagnostics), 3)
+    assert_equal(editor.diagnostic_lines[0], DIAG_SEVERITY_WARNING)
+    assert_equal(editor.diagnostic_lines[2], DIAG_SEVERITY_HINT)
+    assert_equal(editor.diagnostic_lines[3], DIAG_SEVERITY_ERROR)
 
 
 def test_editor_diagnostics_shifted_on_line_insertion() raises:
     """Pressing Enter at row 2 inserts a new line; diagnostics with
     ``start_row >= 2`` shift down by one so they stay attached to
     their original code while the LSP refresh is in flight."""
-    var ed = Editor(String("aaa\nbbb\nccc\nddd\neee"))
+    var editor = Editor(String("aaa\nbbb\nccc\nddd\neee"))
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
         0, 0, 0, 3, DIAG_SEVERITY_WARNING, String("w0"), String("t"),
@@ -508,16 +508,16 @@ def test_editor_diagnostics_shifted_on_line_insertion() raises:
     diags.append(Diagnostic(
         3, 0, 3, 3, DIAG_SEVERITY_ERROR, String("e3"), String("t"),
     ))
-    ed.set_diagnostics(diags^)
-    ed.move_to(2, 0, False)
-    _ = ed.handle_key(_key(KEY_ENTER), _VIEW)
-    assert_equal(len(ed.diagnostics), 2)
+    editor.set_diagnostics(diags^)
+    editor.move_to(2, 0, False)
+    _ = editor.handle_key(_key(KEY_ENTER), _VIEW)
+    assert_equal(len(editor.diagnostics), 2)
     # Above-edit warning stays at row 0; below-edit error shifts 3 → 4.
-    assert_equal(ed.diagnostics[0].start_row, 0)
-    assert_equal(ed.diagnostics[1].start_row, 4)
-    assert_equal(ed.diagnostics[1].end_row, 4)
-    assert_equal(len(ed.diagnostic_lines), ed.buffer.line_count())
-    assert_equal(ed.diagnostic_lines[4], DIAG_SEVERITY_ERROR)
+    assert_equal(editor.diagnostics[0].start_row, 0)
+    assert_equal(editor.diagnostics[1].start_row, 4)
+    assert_equal(editor.diagnostics[1].end_row, 4)
+    assert_equal(len(editor.diagnostic_lines), editor.buffer.line_count())
+    assert_equal(editor.diagnostic_lines[4], DIAG_SEVERITY_ERROR)
 
 
 def test_editor_diagnostics_dropped_on_deleted_row_shifted_below() raises:
@@ -526,7 +526,7 @@ def test_editor_diagnostics_dropped_on_deleted_row_shifted_below() raises:
     shift up by one. The diagnostic on the row that absorbed the
     join is also dropped (its text changed) — slightly aggressive
     but the LSP refresh repopulates within ~150 ms."""
-    var ed = Editor(String("aaa\nbbb\nccc\nddd\neee"))
+    var editor = Editor(String("aaa\nbbb\nccc\nddd\neee"))
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
         0, 0, 0, 3, DIAG_SEVERITY_WARNING, String("w0"), String("t"),
@@ -537,35 +537,35 @@ def test_editor_diagnostics_dropped_on_deleted_row_shifted_below() raises:
     diags.append(Diagnostic(
         4, 0, 4, 3, DIAG_SEVERITY_HINT, String("h4"), String("t"),
     ))
-    ed.set_diagnostics(diags^)
+    editor.set_diagnostics(diags^)
     # Cursor at start of row 2 → Backspace joins rows 1 and 2.
     # Row 2 (the one being absorbed) and its diagnostic are gone;
     # row 4 hint shifts up to row 3.
-    ed.move_to(2, 0, False)
-    _ = ed.handle_key(_key(KEY_BACKSPACE), _VIEW)
-    assert_equal(len(ed.diagnostics), 2)
-    assert_equal(ed.diagnostics[0].start_row, 0)
-    assert_equal(ed.diagnostics[1].start_row, 3)
-    assert_equal(ed.diagnostics[1].severity, DIAG_SEVERITY_HINT)
-    assert_equal(len(ed.diagnostic_lines), ed.buffer.line_count())
-    assert_equal(ed.diagnostic_lines[3], DIAG_SEVERITY_HINT)
+    editor.move_to(2, 0, False)
+    _ = editor.handle_key(_key(KEY_BACKSPACE), _VIEW)
+    assert_equal(len(editor.diagnostics), 2)
+    assert_equal(editor.diagnostics[0].start_row, 0)
+    assert_equal(editor.diagnostics[1].start_row, 3)
+    assert_equal(editor.diagnostics[1].severity, DIAG_SEVERITY_HINT)
+    assert_equal(len(editor.diagnostic_lines), editor.buffer.line_count())
+    assert_equal(editor.diagnostic_lines[3], DIAG_SEVERITY_HINT)
 
 
 def test_editor_diagnostics_preserved_above_edit() raises:
     """An edit never moves diagnostics on rows above it — those rows
     haven't changed, and shifting them would put squiggles on
     unrelated code."""
-    var ed = Editor(String("aaa\nbbb\nccc"))
+    var editor = Editor(String("aaa\nbbb\nccc"))
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
         0, 0, 0, 3, DIAG_SEVERITY_ERROR, String("e0"), String("t"),
     ))
-    ed.set_diagnostics(diags^)
-    ed.move_to(2, 0, False)
-    _ = ed.handle_key(_key(KEY_ENTER), _VIEW)
-    assert_equal(len(ed.diagnostics), 1)
-    assert_equal(ed.diagnostics[0].start_row, 0)
-    assert_equal(ed.diagnostic_lines[0], DIAG_SEVERITY_ERROR)
+    editor.set_diagnostics(diags^)
+    editor.move_to(2, 0, False)
+    _ = editor.handle_key(_key(KEY_ENTER), _VIEW)
+    assert_equal(len(editor.diagnostics), 1)
+    assert_equal(editor.diagnostics[0].start_row, 0)
+    assert_equal(editor.diagnostic_lines[0], DIAG_SEVERITY_ERROR)
 
 
 def test_editor_active_overlay_bounds_covers_painted_tooltip() raises:
@@ -582,28 +582,28 @@ def test_editor_active_overlay_bounds_covers_painted_tooltip() raises:
     var speller = _spell_with_dict(words)
     var path = _temp_path(String("_overlay_bounds.py"))
     assert_true(write_file(path, String("# helo world\n")))
-    var ed = Editor.from_file(path)
+    var editor = Editor.from_file(path)
     var registry = GrammarRegistry()
-    ed.flush_highlights(registry, speller)
+    editor.flush_highlights(registry, speller)
     var view = Rect(0, 0, 40, 5)
     var hover = Event.mouse_event(
         Point(39, 0), MOUSE_BUTTON_NONE, True, True,
     )
-    _ = ed.handle_mouse(hover, view)
-    assert_equal(ed._tooltip_kind, 2)
-    var bounds_opt = ed.active_overlay_bounds(view)
+    _ = editor.handle_mouse(hover, view)
+    assert_equal(editor._tooltip_kind, 2)
+    var bounds_opt = editor.active_overlay_bounds(view)
     assert_true(Bool(bounds_opt))
     var bounds = bounds_opt.value()
     # Body-only paint (overlays suppressed) vs. full paint — the diff is
     # exactly the tooltip's cells (box glyphs + darkened shadow).
     var body = Canvas(40, 5)
     body.fill(view, String(" "), default_attr())
-    ed._suppress_overlays = True
-    ed.paint(body, view, False)
-    ed._suppress_overlays = False
+    editor._suppress_overlays = True
+    editor.paint(body, view, False)
+    editor._suppress_overlays = False
     var full = Canvas(40, 5)
     full.fill(view, String(" "), default_attr())
-    ed.paint(full, view, False)
+    editor.paint(full, view, False)
     var painted_any = False
     for y in range(view.b.y):
         for x in range(view.b.x):
@@ -698,7 +698,7 @@ def test_editor_long_diagnostic_tooltip_fills_popup_interior() raises:
     blue fill instead of the popup's gray."""
     # Long enough that ``[pyright] <message>`` ends up wider than the
     # 60-cell view, forcing a wrap.
-    var ed = Editor(String("alpha beta gamma"))
+    var editor = Editor(String("alpha beta gamma"))
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
         0, 6, 0, 10, DIAG_SEVERITY_ERROR,
@@ -708,33 +708,33 @@ def test_editor_long_diagnostic_tooltip_fills_popup_interior() raises:
         ),
         String("pyright"),
     ))
-    ed.set_diagnostics(diags^)
+    editor.set_diagnostics(diags^)
     # Squeeze the view so the message has to wrap.
     var view = Rect(0, 0, 60, 12)
-    _ = ed.handle_mouse(
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(7, 0), MOUSE_BUTTON_NONE, True, True),
         view,
     )
-    assert_equal(ed._tooltip_kind, 3)
+    assert_equal(editor._tooltip_kind, 3)
     var canvas = Canvas(60, 12)
     canvas.fill(view, String(" "), default_attr())
-    ed.paint(canvas, view, False)
+    editor.paint(canvas, view, False)
     _assert_tooltip_background(canvas)
 
 
 def test_editor_lsp_text_follows_every_edit() raises:
     # ``lsp_text`` caches the snapshot per ``change_count``; an edit,
     # an undo and a redo must each be visible in the next call.
-    var ed = Editor(String("ab\ncd"))
-    assert_equal(ed.lsp_text(), String("ab\ncd"))
-    _ = ed.handle_key(Event.key_event(KEY_BACKSPACE), Rect(0, 0, 40, 5))
-    assert_equal(ed.lsp_text(), ed.text_snapshot())
-    _ = ed.handle_key(Event.key_event(KEY_ENTER), Rect(0, 0, 40, 5))
-    assert_equal(ed.lsp_text(), ed.text_snapshot())
-    _ = ed.undo()
-    assert_equal(ed.lsp_text(), ed.text_snapshot())
-    _ = ed.redo()
-    assert_equal(ed.lsp_text(), ed.text_snapshot())
+    var editor = Editor(String("ab\ncd"))
+    assert_equal(editor.lsp_text(), String("ab\ncd"))
+    _ = editor.handle_key(Event.key_event(KEY_BACKSPACE), Rect(0, 0, 40, 5))
+    assert_equal(editor.lsp_text(), editor.text_snapshot())
+    _ = editor.handle_key(Event.key_event(KEY_ENTER), Rect(0, 0, 40, 5))
+    assert_equal(editor.lsp_text(), editor.text_snapshot())
+    _ = editor.undo()
+    assert_equal(editor.lsp_text(), editor.text_snapshot())
+    _ = editor.redo()
+    assert_equal(editor.lsp_text(), editor.text_snapshot())
 
 
 def main() raises:

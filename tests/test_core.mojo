@@ -1770,29 +1770,29 @@ def test_an_on_save_failure_with_a_line_shows_inline_until_a_clean_run() raises:
     var deadline = monotonic_ms() + 3000
     while len(desktop.pending_save_actions) > 0 and monotonic_ms() < deadline:
         desktop.save_actions_tick()
-    ref ed = desktop.windows.windows[0].editor
-    assert_equal(len(ed.diagnostics), 1)
-    assert_equal(ed.diagnostics[0].start_row, 1)
+    ref editor = desktop.windows.windows[0].editor
+    assert_equal(len(editor.diagnostics), 1)
+    assert_equal(editor.diagnostics[0].start_row, 1)
     # The line's text from its first non-blank, not from the reported
     # column — that's where the caret is after the breaking edit.
-    assert_equal(ed.diagnostics[0].start_col, 4)
-    assert_equal(ed.diagnostics[0].end_col, 9)
-    assert_equal(ed.diagnostics[0].message, String("unclosed paren"))
+    assert_equal(editor.diagnostics[0].start_col, 4)
+    assert_equal(editor.diagnostics[0].end_col, 9)
+    assert_equal(editor.diagnostics[0].message, String("unclosed paren"))
     assert_equal(desktop.status_bar.message, String("on-save: sh failed at line 2: unclosed paren"))
     # A popup under the line says why...
-    var lay = ed._save_notice_layout(Rect(0, 1, 40, 12))
+    var lay = editor._save_notice_layout(Rect(0, 1, 40, 12))
     assert_true(Bool(lay))
     assert_equal(lay.value()[4], String("sh: unclosed paren"))
     # A language server's publish doesn't wipe it.
-    ed.set_diagnostics(List[Diagnostic]())
-    assert_equal(len(ed.diagnostics), 1)
+    editor.set_diagnostics(List[Diagnostic]())
+    assert_equal(len(editor.diagnostics), 1)
     # ...until the next key; the diagnostic stays.
-    _ = ed.handle_key(Event.key_event(KEY_END), Rect(0, 1, 40, 12))
-    assert_false(Bool(ed._save_notice_layout(Rect(0, 1, 40, 12))))
-    assert_equal(len(ed.diagnostics), 1)
+    _ = editor.handle_key(Event.key_event(KEY_END), Rect(0, 1, 40, 12))
+    assert_false(Bool(editor._save_notice_layout(Rect(0, 1, 40, 12))))
+    assert_equal(len(editor.diagnostics), 1)
 
     assert_true(write_file(path + String(".ok"), String("")))
-    _ = ed.handle_key(Event.key_event(UInt32(ord("!"))), Rect(0, 1, 40, 12))
+    _ = editor.handle_key(Event.key_event(UInt32(ord("!"))), Rect(0, 1, 40, 12))
     _ = desktop.dispatch_action(EDITOR_SAVE, _SCREEN)
     deadline = monotonic_ms() + 3000
     while len(desktop.pending_save_actions) > 0 and monotonic_ms() < deadline:
@@ -2568,50 +2568,50 @@ def test_detect_pytest_tests() raises:
         "async def test_async():\n"
         "    pass\n"
     )
-    var ed = Editor(src)
-    ed.file_path = String("/x/test_foo.py")
+    var editor = Editor(src)
+    editor.file_path = String("/x/test_foo.py")
     var registry = GrammarRegistry()
     var speller = Speller()
-    ed.flush_highlights(registry, speller)
-    assert_equal(len(ed.test_rows), 4)
-    assert_equal(ed.test_nodes[0], String("/x/test_foo.py::test_top"))
-    assert_equal(ed.test_nodes[1], String("/x/test_foo.py::TestThing"))
+    editor.flush_highlights(registry, speller)
+    assert_equal(len(editor.test_rows), 4)
+    assert_equal(editor.test_nodes[0], String("/x/test_foo.py::test_top"))
+    assert_equal(editor.test_nodes[1], String("/x/test_foo.py::TestThing"))
     assert_equal(
-        ed.test_nodes[2], String("/x/test_foo.py::TestThing::test_method")
+        editor.test_nodes[2], String("/x/test_foo.py::TestThing::test_method")
     )
-    assert_equal(ed.test_nodes[3], String("/x/test_foo.py::test_async"))
+    assert_equal(editor.test_nodes[3], String("/x/test_foo.py::test_async"))
 
 
 def test_detect_skips_non_test_file() raises:
     """A file pytest wouldn't collect (not ``test_*.py`` / ``*_test.py``)
     gets no run-icons, even with ``test_*`` functions."""
-    var ed = Editor(String("def test_top():\n    pass\n"))
-    ed.file_path = String("/x/helpers.py")
+    var editor = Editor(String("def test_top():\n    pass\n"))
+    editor.file_path = String("/x/helpers.py")
     var registry = GrammarRegistry()
     var speller = Speller()
-    ed.flush_highlights(registry, speller)
-    assert_equal(len(ed.test_rows), 0)
+    editor.flush_highlights(registry, speller)
+    assert_equal(len(editor.test_rows), 0)
 
 
 def test_detect_custom_python_files_glob() raises:
     """A project's pytest ``python_files`` globs (e.g. ``*__tests.py``)
     drive detection: a file the defaults would skip becomes a test file
     once the project's globs are pushed via ``set_test_file_globs``."""
-    var ed = Editor(String("def test_round():\n    assert True\n"))
-    ed.file_path = String("/x/utils__tests.py")
+    var editor = Editor(String("def test_round():\n    assert True\n"))
+    editor.file_path = String("/x/utils__tests.py")
     # With pytest defaults this isn't a test file.
     var registry = GrammarRegistry()
     var speller = Speller()
-    ed.flush_highlights(registry, speller)
-    assert_equal(len(ed.test_rows), 0)
+    editor.flush_highlights(registry, speller)
+    assert_equal(len(editor.test_rows), 0)
     # Push the project's globs → now it's collectable.
     var globs = List[String]()
     globs.append(String("test_*.py"))
     globs.append(String("*__tests.py"))
-    ed.set_test_file_globs(globs)
-    ed.flush_highlights(registry, speller)
-    assert_equal(len(ed.test_rows), 1)
-    assert_equal(ed.test_nodes[0], String("/x/utils__tests.py::test_round"))
+    editor.set_test_file_globs(globs)
+    editor.flush_highlights(registry, speller)
+    assert_equal(len(editor.test_rows), 1)
+    assert_equal(editor.test_nodes[0], String("/x/utils__tests.py::test_round"))
 
 
 def test_write_file_in_place_fallback_replaces_fully() raises:

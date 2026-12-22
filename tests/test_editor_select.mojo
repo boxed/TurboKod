@@ -37,23 +37,23 @@ from support import (
 
 
 def test_editor_word_movement() raises:
-    var ed = Editor(String("hello world foo"))
+    var editor = Editor(String("hello world foo"))
     # Ctrl+Right from start: lands at the END of "hello" (col 5).
-    _ = ed.handle_key(_key(KEY_RIGHT, MOD_CTRL), _VIEW)
-    assert_equal(ed.selections[0].col, 5)
+    _ = editor.handle_key(_key(KEY_RIGHT, MOD_CTRL), _VIEW)
+    assert_equal(editor.selections[0].col, 5)
     # Again: end of "world" (col 11) — leading space is skipped.
-    _ = ed.handle_key(_key(KEY_RIGHT, MOD_CTRL), _VIEW)
-    assert_equal(ed.selections[0].col, 11)
+    _ = editor.handle_key(_key(KEY_RIGHT, MOD_CTRL), _VIEW)
+    assert_equal(editor.selections[0].col, 11)
     # Again: end of buffer (col 15) — end of "foo".
-    _ = ed.handle_key(_key(KEY_RIGHT, MOD_CTRL), _VIEW)
-    assert_equal(ed.selections[0].col, 15)
+    _ = editor.handle_key(_key(KEY_RIGHT, MOD_CTRL), _VIEW)
+    assert_equal(editor.selections[0].col, 15)
     # Ctrl+Left walks back to start of each word.
-    _ = ed.handle_key(_key(KEY_LEFT, MOD_CTRL), _VIEW)
-    assert_equal(ed.selections[0].col, 12)
-    _ = ed.handle_key(_key(KEY_LEFT, MOD_CTRL), _VIEW)
-    assert_equal(ed.selections[0].col, 6)
-    _ = ed.handle_key(_key(KEY_LEFT, MOD_CTRL), _VIEW)
-    assert_equal(ed.selections[0].col, 0)
+    _ = editor.handle_key(_key(KEY_LEFT, MOD_CTRL), _VIEW)
+    assert_equal(editor.selections[0].col, 12)
+    _ = editor.handle_key(_key(KEY_LEFT, MOD_CTRL), _VIEW)
+    assert_equal(editor.selections[0].col, 6)
+    _ = editor.handle_key(_key(KEY_LEFT, MOD_CTRL), _VIEW)
+    assert_equal(editor.selections[0].col, 0)
 
 
 def test_editor_word_movement_punctuation() raises:
@@ -63,7 +63,7 @@ def test_editor_word_movement_punctuation() raises:
     var line = String(
         '<span class="name">Lgh nr: {{  project.location.x }}</span>'
     )
-    var ed = Editor(line)
+    var editor = Editor(line)
     # Expected end-of-token columns walking Ctrl+Right from col 0:
     # after <, span, class, =, ", name, ", >, Lgh, nr, :, {{,
     # project, ., location, ., x.
@@ -75,41 +75,41 @@ def test_editor_word_movement_punctuation() raises:
     expected.append(38); expected.append(39); expected.append(47)
     expected.append(48); expected.append(49)
     for ref expected_item in expected:
-        _ = ed.handle_key(_key(KEY_RIGHT, MOD_CTRL), _VIEW)
-        assert_equal(ed.selections[0].col, expected_item)
+        _ = editor.handle_key(_key(KEY_RIGHT, MOD_CTRL), _VIEW)
+        assert_equal(editor.selections[0].col, expected_item)
     # Ctrl+Left mirrors: stops on the START of each token.
-    ed.move_to(0, 13, False)   # start of "name"
-    _ = ed.handle_key(_key(KEY_LEFT, MOD_CTRL), _VIEW)
-    assert_equal(ed.selections[0].col, 12)   # start of the " token
-    _ = ed.handle_key(_key(KEY_LEFT, MOD_CTRL), _VIEW)
-    assert_equal(ed.selections[0].col, 11)   # start of the = token
-    _ = ed.handle_key(_key(KEY_LEFT, MOD_CTRL), _VIEW)
-    assert_equal(ed.selections[0].col, 6)    # start of "class"
+    editor.move_to(0, 13, False)   # start of "name"
+    _ = editor.handle_key(_key(KEY_LEFT, MOD_CTRL), _VIEW)
+    assert_equal(editor.selections[0].col, 12)   # start of the " token
+    _ = editor.handle_key(_key(KEY_LEFT, MOD_CTRL), _VIEW)
+    assert_equal(editor.selections[0].col, 11)   # start of the = token
+    _ = editor.handle_key(_key(KEY_LEFT, MOD_CTRL), _VIEW)
+    assert_equal(editor.selections[0].col, 6)    # start of "class"
 
 
 def test_editor_word_movement_across_lines() raises:
-    var ed = Editor(String("abc\ndef"))
+    var editor = Editor(String("abc\ndef"))
     # Ctrl+Right from start: end of "abc" on line 0.
-    _ = ed.handle_key(_key(KEY_RIGHT, MOD_CTRL), _VIEW)
-    assert_equal(ed.selections[0].row, 0); assert_equal(ed.selections[0].col, 3)
+    _ = editor.handle_key(_key(KEY_RIGHT, MOD_CTRL), _VIEW)
+    assert_equal(editor.selections[0].row, 0); assert_equal(editor.selections[0].col, 3)
     # Again: jumps to start of next line.
-    _ = ed.handle_key(_key(KEY_RIGHT, MOD_CTRL), _VIEW)
-    assert_equal(ed.selections[0].row, 1); assert_equal(ed.selections[0].col, 0)
+    _ = editor.handle_key(_key(KEY_RIGHT, MOD_CTRL), _VIEW)
+    assert_equal(editor.selections[0].row, 1); assert_equal(editor.selections[0].col, 0)
     # Ctrl+Left from (1,0): end of previous line.
-    _ = ed.handle_key(_key(KEY_LEFT, MOD_CTRL), _VIEW)
-    assert_equal(ed.selections[0].row, 0); assert_equal(ed.selections[0].col, 3)
+    _ = editor.handle_key(_key(KEY_LEFT, MOD_CTRL), _VIEW)
+    assert_equal(editor.selections[0].row, 0); assert_equal(editor.selections[0].col, 3)
 
 
 def test_editor_word_backspace() raises:
     # Alt+Backspace (macOS Option+Delete) deletes the word to the left.
-    var ed = Editor(String("hello world foo"))
-    _ = ed.handle_key(_key(KEY_END), _VIEW)
-    _ = ed.handle_key(_key(KEY_BACKSPACE, MOD_ALT), _VIEW)
-    assert_equal(ed.buffer.line(0), String("hello world "))
-    assert_equal(ed.selections[0].col, 12)
+    var editor = Editor(String("hello world foo"))
+    _ = editor.handle_key(_key(KEY_END), _VIEW)
+    _ = editor.handle_key(_key(KEY_BACKSPACE, MOD_ALT), _VIEW)
+    assert_equal(editor.buffer.line(0), String("hello world "))
+    assert_equal(editor.selections[0].col, 12)
     # Ctrl+Backspace does the same (Windows/Linux convention).
-    _ = ed.handle_key(_key(KEY_BACKSPACE, MOD_CTRL), _VIEW)
-    assert_equal(ed.buffer.line(0), String("hello "))
+    _ = editor.handle_key(_key(KEY_BACKSPACE, MOD_CTRL), _VIEW)
+    assert_equal(editor.buffer.line(0), String("hello "))
     # At column 0 it joins with the previous line.
     var ed2 = Editor(String("abc\ndef"))
     _ = ed2.handle_key(_key(KEY_DOWN), _VIEW)
@@ -119,59 +119,59 @@ def test_editor_word_backspace() raises:
 
 
 def test_editor_shift_arrow_extends_selection() raises:
-    var ed = Editor(String("hello"))
-    assert_false(ed.has_selection())
-    _ = ed.handle_key(_key(KEY_RIGHT, MOD_SHIFT), _VIEW)
-    assert_true(ed.has_selection())
-    assert_equal(ed.selections[0].anchor_col, 0); assert_equal(ed.selections[0].col, 1)
-    _ = ed.handle_key(_key(KEY_RIGHT, MOD_SHIFT), _VIEW)
-    assert_equal(ed.selections[0].anchor_col, 0); assert_equal(ed.selections[0].col, 2)
+    var editor = Editor(String("hello"))
+    assert_false(editor.has_selection())
+    _ = editor.handle_key(_key(KEY_RIGHT, MOD_SHIFT), _VIEW)
+    assert_true(editor.has_selection())
+    assert_equal(editor.selections[0].anchor_col, 0); assert_equal(editor.selections[0].col, 1)
+    _ = editor.handle_key(_key(KEY_RIGHT, MOD_SHIFT), _VIEW)
+    assert_equal(editor.selections[0].anchor_col, 0); assert_equal(editor.selections[0].col, 2)
     # Plain arrow collapses selection.
-    _ = ed.handle_key(_key(KEY_RIGHT), _VIEW)
-    assert_false(ed.has_selection())
-    assert_equal(ed.selections[0].col, 3); assert_equal(ed.selections[0].anchor_col, 3)
+    _ = editor.handle_key(_key(KEY_RIGHT), _VIEW)
+    assert_false(editor.has_selection())
+    assert_equal(editor.selections[0].col, 3); assert_equal(editor.selections[0].anchor_col, 3)
 
 
 def test_editor_shift_ctrl_arrow_composes() raises:
     """Selection and word movement compose: Shift+Ctrl+Right keeps the anchor
     while jumping by a whole word."""
-    var ed = Editor(String("hello world foo"))
+    var editor = Editor(String("hello world foo"))
     var both: UInt8 = MOD_SHIFT | MOD_CTRL
-    _ = ed.handle_key(_key(KEY_RIGHT, both), _VIEW)
-    assert_true(ed.has_selection())
-    assert_equal(ed.selections[0].anchor_col, 0); assert_equal(ed.selections[0].col, 5)
-    _ = ed.handle_key(_key(KEY_RIGHT, both), _VIEW)
-    assert_equal(ed.selections[0].anchor_col, 0); assert_equal(ed.selections[0].col, 11)
+    _ = editor.handle_key(_key(KEY_RIGHT, both), _VIEW)
+    assert_true(editor.has_selection())
+    assert_equal(editor.selections[0].anchor_col, 0); assert_equal(editor.selections[0].col, 5)
+    _ = editor.handle_key(_key(KEY_RIGHT, both), _VIEW)
+    assert_equal(editor.selections[0].anchor_col, 0); assert_equal(editor.selections[0].col, 11)
     # Now Shift+Ctrl+Left walks the cursor back through words; anchor stays.
-    _ = ed.handle_key(_key(KEY_LEFT, both), _VIEW)
-    assert_equal(ed.selections[0].anchor_col, 0); assert_equal(ed.selections[0].col, 6)
+    _ = editor.handle_key(_key(KEY_LEFT, both), _VIEW)
+    assert_equal(editor.selections[0].anchor_col, 0); assert_equal(editor.selections[0].col, 6)
 
 
 def test_editor_cmd_arrow_line_navigation() raises:
     """Cmd+Right jumps to end of line; Cmd+Left jumps to first non-space,
     then to col 0 on a second press. Shift extends the selection."""
-    var ed = Editor(String("    hello world"))
+    var editor = Editor(String("    hello world"))
     # Cmd+Right from col 0: end of line.
-    _ = ed.handle_key(_key(KEY_RIGHT, MOD_META), _VIEW)
-    assert_equal(ed.selections[0].col, 15)
-    assert_false(ed.has_selection())
+    _ = editor.handle_key(_key(KEY_RIGHT, MOD_META), _VIEW)
+    assert_equal(editor.selections[0].col, 15)
+    assert_false(editor.has_selection())
     # Cmd+Left from end: lands at first non-space (col 4).
-    _ = ed.handle_key(_key(KEY_LEFT, MOD_META), _VIEW)
-    assert_equal(ed.selections[0].col, 4)
+    _ = editor.handle_key(_key(KEY_LEFT, MOD_META), _VIEW)
+    assert_equal(editor.selections[0].col, 4)
     # Cmd+Left again: now at first non-space, falls to col 0.
-    _ = ed.handle_key(_key(KEY_LEFT, MOD_META), _VIEW)
-    assert_equal(ed.selections[0].col, 0)
+    _ = editor.handle_key(_key(KEY_LEFT, MOD_META), _VIEW)
+    assert_equal(editor.selections[0].col, 0)
     # Cmd+Left at col 0 stays at col 0.
-    _ = ed.handle_key(_key(KEY_LEFT, MOD_META), _VIEW)
-    assert_equal(ed.selections[0].col, 0)
+    _ = editor.handle_key(_key(KEY_LEFT, MOD_META), _VIEW)
+    assert_equal(editor.selections[0].col, 0)
     # Cmd+Shift+Right selects to end of line.
     var meta_shift: UInt8 = MOD_META | MOD_SHIFT
-    _ = ed.handle_key(_key(KEY_RIGHT, meta_shift), _VIEW)
-    assert_true(ed.has_selection())
-    assert_equal(ed.selections[0].anchor_col, 0); assert_equal(ed.selections[0].col, 15)
+    _ = editor.handle_key(_key(KEY_RIGHT, meta_shift), _VIEW)
+    assert_true(editor.has_selection())
+    assert_equal(editor.selections[0].anchor_col, 0); assert_equal(editor.selections[0].col, 15)
     # Cmd+Shift+Left from end of line extends back to first non-space.
-    _ = ed.handle_key(_key(KEY_LEFT, meta_shift), _VIEW)
-    assert_equal(ed.selections[0].anchor_col, 0); assert_equal(ed.selections[0].col, 4)
+    _ = editor.handle_key(_key(KEY_LEFT, meta_shift), _VIEW)
+    assert_equal(editor.selections[0].anchor_col, 0); assert_equal(editor.selections[0].col, 4)
     # No leading whitespace: Cmd+Left from end goes straight to col 0.
     var ed2 = Editor(String("hello"))
     _ = ed2.handle_key(_key(KEY_END), _VIEW)
@@ -185,83 +185,83 @@ def test_editor_cmd_letter_does_not_insert() raises:
     check only excluded MOD_CTRL / MOD_ALT. The editor now reports
     the event as unconsumed so the desktop can beep instead, and the
     buffer is left untouched."""
-    var ed = Editor(String("hello"))
-    var consumed = ed.handle_key(_key(UInt32(ord("b")), MOD_META), _VIEW)
+    var editor = Editor(String("hello"))
+    var consumed = editor.handle_key(_key(UInt32(ord("b")), MOD_META), _VIEW)
     assert_false(consumed)
-    assert_equal(ed.buffer.line(0), String("hello"))
+    assert_equal(editor.buffer.line(0), String("hello"))
 
 
 def test_editor_cmd_a_selects_all() raises:
     """Cmd+A should select the whole buffer — same as Ctrl+A on
     Linux/Windows. Without MOD_META in ``clipboard_chord`` only
     Ctrl+A worked, and Cmd+A inserted ``a`` instead."""
-    var ed = Editor(String("line one\nline two"))
-    var consumed = ed.handle_key(_key(UInt32(ord("a")), MOD_META), _VIEW)
+    var editor = Editor(String("line one\nline two"))
+    var consumed = editor.handle_key(_key(UInt32(ord("a")), MOD_META), _VIEW)
     assert_true(consumed)
-    assert_true(ed.has_selection())
-    assert_equal(ed.selections[0].anchor_row, 0)
-    assert_equal(ed.selections[0].anchor_col, 0)
-    assert_equal(ed.selections[0].row, 1)
-    assert_equal(ed.selections[0].col, 8)
+    assert_true(editor.has_selection())
+    assert_equal(editor.selections[0].anchor_row, 0)
+    assert_equal(editor.selections[0].anchor_col, 0)
+    assert_equal(editor.selections[0].row, 1)
+    assert_equal(editor.selections[0].col, 8)
 
 
 def test_editor_empty_paste_is_not_an_edit() raises:
     """Cmd+V with an empty clipboard changes nothing, so it mustn't count
     as an edit (the LSP / git gutter / tests rescans key off it)."""
-    var ed = Editor(String("hello"))
-    var before = ed.change_count
-    assert_true(ed.handle_key(_key(UInt32(ord("v")), MOD_META), _VIEW))
-    assert_equal(ed.change_count, before)
-    assert_false(ed.dirty)
+    var editor = Editor(String("hello"))
+    var before = editor.change_count
+    assert_true(editor.handle_key(_key(UInt32(ord("v")), MOD_META), _VIEW))
+    assert_equal(editor.change_count, before)
+    assert_false(editor.dirty)
 
 
 def test_editor_mouse_click_sets_cursor() raises:
-    var ed = Editor(String("hello"))
-    _ = ed.handle_mouse(
+    var editor = Editor(String("hello"))
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(3, 0), MOUSE_BUTTON_LEFT, True, False),
         _VIEW,
     )
-    assert_equal(ed.selections[0].col, 3)
-    assert_false(ed.has_selection())
+    assert_equal(editor.selections[0].col, 3)
+    assert_false(editor.has_selection())
 
 
 def test_editor_mouse_drag_extends_selection() raises:
-    var ed = Editor(String("hello world"))
-    _ = ed.handle_mouse(
+    var editor = Editor(String("hello world"))
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(1, 0), MOUSE_BUTTON_LEFT, True, False),
         _VIEW,
     )
-    assert_equal(ed.selections[0].col, 1)
-    _ = ed.handle_mouse(
+    assert_equal(editor.selections[0].col, 1)
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(7, 0), MOUSE_BUTTON_LEFT, True, True),
         _VIEW,
     )
-    assert_true(ed.has_selection())
-    assert_equal(ed.selections[0].anchor_col, 1); assert_equal(ed.selections[0].col, 7)
+    assert_true(editor.has_selection())
+    assert_equal(editor.selections[0].anchor_col, 1); assert_equal(editor.selections[0].col, 7)
 
 
 def test_editor_mouse_click_clamps_to_line() raises:
-    var ed = Editor(String("hi"))
-    _ = ed.handle_mouse(
+    var editor = Editor(String("hi"))
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(50, 0), MOUSE_BUTTON_LEFT, True, False),
         _VIEW,
     )
     # Past EOL → clamped to line length.
-    assert_equal(ed.selections[0].col, 2)
+    assert_equal(editor.selections[0].col, 2)
 
 
 def test_editor_double_click_selects_word() raises:
-    var ed = Editor(String("hello world foo"))
-    _ = ed.handle_mouse(
+    var editor = Editor(String("hello world foo"))
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(8, 0), MOUSE_BUTTON_LEFT, True, False),
         _VIEW,
     )
-    _ = ed.handle_mouse(
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(8, 0), MOUSE_BUTTON_LEFT, True, False),
         _VIEW,
     )
-    assert_true(ed.has_selection())
-    assert_equal(ed.selection_text(), String("world"))
+    assert_true(editor.has_selection())
+    assert_equal(editor.selection_text(), String("world"))
 
 
 def test_editor_double_click_selects_unicode_word() raises:
@@ -270,129 +270,129 @@ def test_editor_double_click_selects_unicode_word() raises:
     up to the first non-letter byte)."""
     # "Godkänn foo" — the cell column for the ``ä`` codepoint is index 4
     # (one cell per codepoint, regardless of UTF-8 byte width).
-    var ed = Editor(String("Godkänn foo"))
-    _ = ed.handle_mouse(
+    var editor = Editor(String("Godkänn foo"))
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(4, 0), MOUSE_BUTTON_LEFT, True, False),
         _VIEW,
     )
-    _ = ed.handle_mouse(
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(4, 0), MOUSE_BUTTON_LEFT, True, False),
         _VIEW,
     )
-    assert_true(ed.has_selection())
-    assert_equal(ed.selection_text(), String("Godkänn"))
+    assert_true(editor.has_selection())
+    assert_equal(editor.selection_text(), String("Godkänn"))
 
 
 def test_editor_double_click_drag_extends_by_word_forward() raises:
-    var ed = Editor(String("hello world foo bar"))
-    _ = ed.handle_mouse(
+    var editor = Editor(String("hello world foo bar"))
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(8, 0), MOUSE_BUTTON_LEFT, True, False),
         _VIEW,
     )
-    _ = ed.handle_mouse(
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(8, 0), MOUSE_BUTTON_LEFT, True, False),
         _VIEW,
     )
-    _ = ed.handle_mouse(
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(17, 0), MOUSE_BUTTON_LEFT, True, True),
         _VIEW,
     )
-    assert_equal(ed.selection_text(), String("world foo bar"))
+    assert_equal(editor.selection_text(), String("world foo bar"))
 
 
 def test_editor_double_click_drag_extends_by_word_backward() raises:
-    var ed = Editor(String("hello world foo bar"))
-    _ = ed.handle_mouse(
+    var editor = Editor(String("hello world foo bar"))
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(13, 0), MOUSE_BUTTON_LEFT, True, False),
         _VIEW,
     )
-    _ = ed.handle_mouse(
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(13, 0), MOUSE_BUTTON_LEFT, True, False),
         _VIEW,
     )
-    _ = ed.handle_mouse(
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(2, 0), MOUSE_BUTTON_LEFT, True, True),
         _VIEW,
     )
-    assert_equal(ed.selection_text(), String("hello world foo"))
+    assert_equal(editor.selection_text(), String("hello world foo"))
 
 
 def test_editor_triple_click_selects_line() raises:
-    var ed = Editor(String("first line\nsecond line\nthird line"))
+    var editor = Editor(String("first line\nsecond line\nthird line"))
     # Three quick presses on row 1, col 4.
     for _ in range(3):
-        _ = ed.handle_mouse(
+        _ = editor.handle_mouse(
             Event.mouse_event(Point(4, 1), MOUSE_BUTTON_LEFT, True, False),
             _VIEW,
         )
     # Whole line + trailing newline (since this isn't the last line).
-    assert_equal(ed.selection_text(), String("second line\n"))
+    assert_equal(editor.selection_text(), String("second line\n"))
 
 
 def test_editor_triple_click_last_line_no_newline() raises:
-    var ed = Editor(String("first\nlast"))
+    var editor = Editor(String("first\nlast"))
     for _ in range(3):
-        _ = ed.handle_mouse(
+        _ = editor.handle_mouse(
             Event.mouse_event(Point(2, 1), MOUSE_BUTTON_LEFT, True, False),
             _VIEW,
         )
     # Last line: no trailing newline available.
-    assert_equal(ed.selection_text(), String("last"))
+    assert_equal(editor.selection_text(), String("last"))
 
 
 def test_editor_triple_click_drag_extends_by_line_forward() raises:
-    var ed = Editor(String("alpha\nbeta\ngamma\ndelta"))
+    var editor = Editor(String("alpha\nbeta\ngamma\ndelta"))
     for _ in range(3):
-        _ = ed.handle_mouse(
+        _ = editor.handle_mouse(
             Event.mouse_event(Point(2, 1), MOUSE_BUTTON_LEFT, True, False),
             _VIEW,
         )
-    _ = ed.handle_mouse(
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(2, 2), MOUSE_BUTTON_LEFT, True, True),
         _VIEW,
     )
-    assert_equal(ed.selection_text(), String("beta\ngamma\n"))
+    assert_equal(editor.selection_text(), String("beta\ngamma\n"))
 
 
 def test_editor_triple_click_drag_extends_by_line_backward() raises:
-    var ed = Editor(String("alpha\nbeta\ngamma\ndelta"))
+    var editor = Editor(String("alpha\nbeta\ngamma\ndelta"))
     for _ in range(3):
-        _ = ed.handle_mouse(
+        _ = editor.handle_mouse(
             Event.mouse_event(Point(2, 2), MOUSE_BUTTON_LEFT, True, False),
             _VIEW,
         )
-    _ = ed.handle_mouse(
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(2, 0), MOUSE_BUTTON_LEFT, True, True),
         _VIEW,
     )
-    assert_equal(ed.selection_text(), String("alpha\nbeta\ngamma\n"))
+    assert_equal(editor.selection_text(), String("alpha\nbeta\ngamma\n"))
 
 
 def test_editor_selection_text() raises:
-    var ed = Editor(String("hello world"))
+    var editor = Editor(String("hello world"))
     # Select "hello "
     for _ in range(6):
-        _ = ed.handle_key(_key(KEY_RIGHT, MOD_SHIFT), _VIEW)
-    assert_equal(ed.selection_text(), String("hello "))
+        _ = editor.handle_key(_key(KEY_RIGHT, MOD_SHIFT), _VIEW)
+    assert_equal(editor.selection_text(), String("hello "))
 
 
 def test_editor_selection_text_multiline() raises:
-    var ed = Editor(String("ab\ncd\nef"))
+    var editor = Editor(String("ab\ncd\nef"))
     # Select from (0,1) to (2,1) — i.e., "b\ncd\ne"
-    ed.move_to(0, 1, False)
-    ed.move_to(2, 1, True)
-    assert_equal(ed.selection_text(), String("b\ncd\ne"))
+    editor.move_to(0, 1, False)
+    editor.move_to(2, 1, True)
+    assert_equal(editor.selection_text(), String("b\ncd\ne"))
 
 
 def test_editor_alt_arrow_word_jump() raises:
     """MOD_ALT triggers word movement (macOS convention)."""
-    var ed = Editor(String("hello world foo"))
-    _ = ed.handle_key(_key(KEY_RIGHT, MOD_ALT), _VIEW)
-    assert_equal(ed.selections[0].col, 5)   # end of "hello"
-    _ = ed.handle_key(_key(KEY_RIGHT, MOD_ALT), _VIEW)
-    assert_equal(ed.selections[0].col, 11)  # end of "world"
-    _ = ed.handle_key(_key(KEY_LEFT, MOD_ALT), _VIEW)
-    assert_equal(ed.selections[0].col, 6)   # start of "world"
+    var editor = Editor(String("hello world foo"))
+    _ = editor.handle_key(_key(KEY_RIGHT, MOD_ALT), _VIEW)
+    assert_equal(editor.selections[0].col, 5)   # end of "hello"
+    _ = editor.handle_key(_key(KEY_RIGHT, MOD_ALT), _VIEW)
+    assert_equal(editor.selections[0].col, 11)  # end of "world"
+    _ = editor.handle_key(_key(KEY_LEFT, MOD_ALT), _VIEW)
+    assert_equal(editor.selections[0].col, 6)   # start of "world"
 
 
 def test_editor_word_jump_traverses_unicode_letters() raises:
@@ -402,15 +402,15 @@ def test_editor_word_jump_traverses_unicode_letters() raises:
     inside the ``ä`` codepoint, then again after ``ä``."""
     # "Godkänn foo" — bytes: G(1) o(1) d(1) k(1) ä(2) n(1) n(1) ' '(1) f o o
     # = 8 bytes for Godkänn + space at byte 8 + "foo" at bytes 9-11.
-    var ed = Editor(String("Godkänn foo"))
+    var editor = Editor(String("Godkänn foo"))
     # First Alt+Right lands at the END of "Godkänn" → byte 8 (the space),
     # proving it traversed the whole word in one press rather than
     # stopping inside the ``ä`` codepoint.
-    _ = ed.handle_key(_key(KEY_RIGHT, MOD_ALT), _VIEW)
-    assert_equal(ed.selections[0].col, 8)
+    _ = editor.handle_key(_key(KEY_RIGHT, MOD_ALT), _VIEW)
+    assert_equal(editor.selections[0].col, 8)
     # Alt+Left walks back over the whole word to its start.
-    _ = ed.handle_key(_key(KEY_LEFT, MOD_ALT), _VIEW)
-    assert_equal(ed.selections[0].col, 0)
+    _ = editor.handle_key(_key(KEY_LEFT, MOD_ALT), _VIEW)
+    assert_equal(editor.selections[0].col, 0)
 
 
 def test_selection_history_paint_and_keys() raises:
@@ -466,59 +466,59 @@ def test_editor_shift_tab_dedents_selected_lines() raises:
     """Shift+Tab on a selection removes one indent unit from each row.
     Lines without leading whitespace are left alone. The selection's
     cursor and anchor cols shrink by the bytes removed on their row."""
-    var ed = Editor(String("    alpha\n  beta\ngamma"))
-    ed.move_to(0, 4, False)        # cursor after the 4 leading spaces of row 0
-    ed.move_to(2, 0, True)         # extend through row 2 (excluded by ec==0)
-    _ = ed.handle_key(_key(KEY_TAB, MOD_SHIFT), _VIEW)
-    assert_equal(ed.buffer.line(0), String("alpha"))
-    assert_equal(ed.buffer.line(1), String("beta"))
-    assert_equal(ed.buffer.line(2), String("gamma"))
+    var editor = Editor(String("    alpha\n  beta\ngamma"))
+    editor.move_to(0, 4, False)        # cursor after the 4 leading spaces of row 0
+    editor.move_to(2, 0, True)         # extend through row 2 (excluded by ec==0)
+    _ = editor.handle_key(_key(KEY_TAB, MOD_SHIFT), _VIEW)
+    assert_equal(editor.buffer.line(0), String("alpha"))
+    assert_equal(editor.buffer.line(1), String("beta"))
+    assert_equal(editor.buffer.line(2), String("gamma"))
     # The extend put the cursor on row 2 col 0, where nothing was removed, so
     # it stays put. The anchor is the end that moved: it sat at col 4 of row 0
     # and the 4 spaces in front of it are gone, so it slides to col 0.
-    assert_equal(ed.selections[0].row, 2)
-    assert_equal(ed.selections[0].col, 0)
-    assert_equal(ed.selections[0].anchor_row, 0)
-    assert_equal(ed.selections[0].anchor_col, 0)
+    assert_equal(editor.selections[0].row, 2)
+    assert_equal(editor.selections[0].col, 0)
+    assert_equal(editor.selections[0].anchor_row, 0)
+    assert_equal(editor.selections[0].anchor_col, 0)
 
 
 def test_editor_shift_tab_dedents_cursor_line_without_selection() raises:
     """Shift+Tab with no selection dedents only the cursor's line."""
-    var ed = Editor(String("    alpha\n    beta"))
-    ed.move_to(1, 6, False)         # row 1, somewhere inside "beta"
-    _ = ed.handle_key(_key(KEY_TAB, MOD_SHIFT), _VIEW)
-    assert_equal(ed.buffer.line(0), String("    alpha"))
-    assert_equal(ed.buffer.line(1), String("beta"))
-    assert_equal(ed.selections[0].col, 2)
+    var editor = Editor(String("    alpha\n    beta"))
+    editor.move_to(1, 6, False)         # row 1, somewhere inside "beta"
+    _ = editor.handle_key(_key(KEY_TAB, MOD_SHIFT), _VIEW)
+    assert_equal(editor.buffer.line(0), String("    alpha"))
+    assert_equal(editor.buffer.line(1), String("beta"))
+    assert_equal(editor.selections[0].col, 2)
 
 
 def test_editor_shift_tab_no_indent_is_noop() raises:
     """Shift+Tab on lines with no leading whitespace must not push an
     undo entry — otherwise undo would step through dead-no-op states."""
-    var ed = Editor(String("alpha\nbeta"))
-    ed.move_to(0, 0, False)
-    ed.move_to(1, 4, True)
-    var before = ed.buffer.line(0) + String("|") + ed.buffer.line(1)
-    var undo_depth = len(ed._undo_stack)
-    _ = ed.handle_key(_key(KEY_TAB, MOD_SHIFT), _VIEW)
-    var after = ed.buffer.line(0) + String("|") + ed.buffer.line(1)
+    var editor = Editor(String("alpha\nbeta"))
+    editor.move_to(0, 0, False)
+    editor.move_to(1, 4, True)
+    var before = editor.buffer.line(0) + String("|") + editor.buffer.line(1)
+    var undo_depth = len(editor._undo_stack)
+    _ = editor.handle_key(_key(KEY_TAB, MOD_SHIFT), _VIEW)
+    var after = editor.buffer.line(0) + String("|") + editor.buffer.line(1)
     assert_equal(before, after)
-    assert_equal(len(ed._undo_stack), undo_depth)
+    assert_equal(len(editor._undo_stack), undo_depth)
 
 
 def test_editor_alt_click_adds_extra_caret() raises:
     # Alt+left-click stamps an extra caret at the click point without
     # disturbing the primary or moving the cursor away from where it was.
-    var ed = Editor(String("alpha\nbeta\ngamma\n"))
-    assert_equal(ed.caret_count(), 1)
+    var editor = Editor(String("alpha\nbeta\ngamma\n"))
+    assert_equal(editor.caret_count(), 1)
     var ev = Event.mouse_event(
         Point(2, 1), MOUSE_BUTTON_LEFT,
         pressed=True, motion=False, mods=MOD_ALT,
     )
-    _ = ed.handle_mouse(ev, Rect(0, 0, 40, 5))
-    assert_equal(ed.caret_count(), 2)
+    _ = editor.handle_mouse(ev, Rect(0, 0, 40, 5))
+    assert_equal(editor.caret_count(), 2)
     # No goto-definition was requested.
-    var req = ed.consume_definition_request()
+    var req = editor.consume_definition_request()
     assert_false(Bool(req))
 
 
@@ -527,34 +527,34 @@ def test_editor_multi_caret_col0_backspace_joins_rows() raises:
     # each row into the row above, collapsing the run into one line.
     # The topmost caret (row 0) has nothing above it, so it stays put;
     # the others land at the join columns.
-    var ed = Editor(String("a\nb\nc\nd"))
-    ed.add_caret_below()
-    ed.add_caret_below()
-    ed.add_caret_below()
-    assert_equal(ed.caret_count(), 4)
-    _ = ed.handle_key(_key(KEY_BACKSPACE), _VIEW)
-    assert_equal(ed.buffer.line_count(), 1)
-    assert_equal(ed.buffer.line(0), String("abcd"))
+    var editor = Editor(String("a\nb\nc\nd"))
+    editor.add_caret_below()
+    editor.add_caret_below()
+    editor.add_caret_below()
+    assert_equal(editor.caret_count(), 4)
+    _ = editor.handle_key(_key(KEY_BACKSPACE), _VIEW)
+    assert_equal(editor.buffer.line_count(), 1)
+    assert_equal(editor.buffer.line(0), String("abcd"))
     # One caret per original line break, plus the stranded row-0 caret.
-    var carets = ed._all_carets_asc()
+    var carets = editor._all_carets_asc()
     assert_equal(len(carets), 4)
     assert_equal(carets[0].col, 0)
     assert_equal(carets[1].col, 1)
     assert_equal(carets[2].col, 2)
     assert_equal(carets[3].col, 3)
     # Undo restores the four separate rows and the multi-caret state.
-    _ = ed.undo()
-    assert_equal(ed.buffer.line_count(), 4)
-    assert_equal(ed.caret_count(), 4)
+    _ = editor.undo()
+    assert_equal(editor.buffer.line_count(), 4)
+    assert_equal(editor.caret_count(), 4)
 
 
 def test_editor_alt_drag_inserts_column_of_cursors() raises:
     # Alt+press then drag-motion straight down: one caret per row from
     # the press row to the row under the pointer, all parked at the same
     # cell column, each clamped to its line's length.
-    var ed = Editor(String("hello world\nhi\ngoodbye"))
+    var editor = Editor(String("hello world\nhi\ngoodbye"))
     # Alt+press at row 0, cell column 3 (mods only sampled on press).
-    _ = ed.handle_mouse(
+    _ = editor.handle_mouse(
         Event.mouse_event(
             Point(3, 0), MOUSE_BUTTON_LEFT,
             pressed=True, motion=False, mods=MOD_ALT,
@@ -563,14 +563,14 @@ def test_editor_alt_drag_inserts_column_of_cursors() raises:
     )
     # Drag-motion to row 2 at the same column. Motion events carry no
     # MOD_ALT bit — the box drag must persist via internal state.
-    _ = ed.handle_mouse(
+    _ = editor.handle_mouse(
         Event.mouse_event(
             Point(3, 2), MOUSE_BUTTON_LEFT,
             pressed=True, motion=True, mods=MOD_NONE,
         ),
         _VIEW,
     )
-    var carets = ed._all_carets_asc()
+    var carets = editor._all_carets_asc()
     assert_equal(len(carets), 3)
     # Row 0: cell 3 lands mid-word at byte 3.
     assert_equal(carets[0].row, 0)
@@ -582,16 +582,16 @@ def test_editor_alt_drag_inserts_column_of_cursors() raises:
     assert_equal(carets[2].row, 2)
     assert_equal(carets[2].col, 3)
     # Pure vertical drag → zero-width carets (cursors, no selection).
-    assert_false(ed.has_selection())
+    assert_false(editor.has_selection())
     # Release clears the in-flight box-drag state.
-    _ = ed.handle_mouse(
+    _ = editor.handle_mouse(
         Event.mouse_event(
             Point(3, 2), MOUSE_BUTTON_LEFT,
             pressed=False, motion=False, mods=MOD_NONE,
         ),
         _VIEW,
     )
-    assert_false(ed._box_drag_active)
+    assert_false(editor._box_drag_active)
 
 
 def test_editor_alt_tap_toggles_selection_to_column_and_back() raises:
@@ -600,17 +600,17 @@ def test_editor_alt_tap_toggles_selection_to_column_and_back() raises:
     # column of cursors at the selection's start column, clamped per
     # line. A second Alt-tap toggles the original selection back.
     from turbokod.events import MOD_KEY_ALT
-    var ed = Editor(String("hello\nhi\nworld"))
-    ed.move_to(0, 3, False)        # cursor + anchor at (0, 3)
-    ed.move_to(2, 3, True)         # extend → selection (0,3)..(2,3)
-    assert_true(ed.has_selection())
+    var editor = Editor(String("hello\nhi\nworld"))
+    editor.move_to(0, 3, False)        # cursor + anchor at (0, 3)
+    editor.move_to(2, 3, True)         # extend → selection (0,3)..(2,3)
+    assert_true(editor.has_selection())
     # Alt-tap: press then release, no key in between.
-    _ = ed.handle_mod_key(Event.mod_key_event(MOD_KEY_ALT, True))
-    _ = ed.handle_mod_key(Event.mod_key_event(MOD_KEY_ALT, False))
+    _ = editor.handle_mod_key(Event.mod_key_event(MOD_KEY_ALT, True))
+    _ = editor.handle_mod_key(Event.mod_key_event(MOD_KEY_ALT, False))
     # → three zero-width carets, one per selected row, at cell col 3.
-    assert_equal(ed.caret_count(), 3)
-    assert_false(ed.has_selection())
-    var carets = ed._all_carets_asc()
+    assert_equal(editor.caret_count(), 3)
+    assert_false(editor.has_selection())
+    var carets = editor._all_carets_asc()
     assert_equal(carets[0].row, 0)
     assert_equal(carets[0].col, 3)
     # Row 1 ("hi") is too short — caret clamps to end of line.
@@ -619,14 +619,14 @@ def test_editor_alt_tap_toggles_selection_to_column_and_back() raises:
     assert_equal(carets[2].row, 2)
     assert_equal(carets[2].col, 3)
     # Second Alt-tap toggles the selection back.
-    _ = ed.handle_mod_key(Event.mod_key_event(MOD_KEY_ALT, True))
-    _ = ed.handle_mod_key(Event.mod_key_event(MOD_KEY_ALT, False))
-    assert_equal(ed.caret_count(), 1)
-    assert_true(ed.has_selection())
-    assert_equal(ed.selections[0].anchor_row, 0)
-    assert_equal(ed.selections[0].anchor_col, 3)
-    assert_equal(ed.selections[0].row, 2)
-    assert_equal(ed.selections[0].col, 3)
+    _ = editor.handle_mod_key(Event.mod_key_event(MOD_KEY_ALT, True))
+    _ = editor.handle_mod_key(Event.mod_key_event(MOD_KEY_ALT, False))
+    assert_equal(editor.caret_count(), 1)
+    assert_true(editor.has_selection())
+    assert_equal(editor.selections[0].anchor_row, 0)
+    assert_equal(editor.selections[0].anchor_col, 3)
+    assert_equal(editor.selections[0].row, 2)
+    assert_equal(editor.selections[0].col, 3)
 
 
 def test_editor_alt_tap_hold_arrows_build_cursor_column() raises:
@@ -634,24 +634,24 @@ def test_editor_alt_tap_hold_arrows_build_cursor_column() raises:
     # tap-then-hold window) enters column-draw mode; while Alt stays
     # held, Up/Down stamps a fresh caret on the adjacent row.
     from turbokod.events import MOD_KEY_ALT
-    var ed = Editor(String("alpha\nbeta\ngamma\ndelta"))
-    assert_equal(ed.caret_count(), 1)
+    var editor = Editor(String("alpha\nbeta\ngamma\ndelta"))
+    assert_equal(editor.caret_count(), 1)
     # First tap: press + release (no selection → arms tap-then-hold).
-    _ = ed.handle_mod_key(Event.mod_key_event(MOD_KEY_ALT, True))
-    _ = ed.handle_mod_key(Event.mod_key_event(MOD_KEY_ALT, False))
+    _ = editor.handle_mod_key(Event.mod_key_event(MOD_KEY_ALT, True))
+    _ = editor.handle_mod_key(Event.mod_key_event(MOD_KEY_ALT, False))
     # Hold: second press lands inside the window → column-draw mode.
-    _ = ed.handle_mod_key(Event.mod_key_event(MOD_KEY_ALT, True))
+    _ = editor.handle_mod_key(Event.mod_key_event(MOD_KEY_ALT, True))
     # Alt+Down twice stamps a caret on each row below.
-    _ = ed.handle_key(_key(KEY_DOWN, MOD_ALT), _VIEW)
-    _ = ed.handle_key(_key(KEY_DOWN, MOD_ALT), _VIEW)
-    assert_equal(ed.caret_count(), 3)
-    var carets = ed._all_carets_asc()
+    _ = editor.handle_key(_key(KEY_DOWN, MOD_ALT), _VIEW)
+    _ = editor.handle_key(_key(KEY_DOWN, MOD_ALT), _VIEW)
+    assert_equal(editor.caret_count(), 3)
+    var carets = editor._all_carets_asc()
     assert_equal(carets[0].row, 0)
     assert_equal(carets[1].row, 1)
     assert_equal(carets[2].row, 2)
     # Releasing Alt ends column-draw mode.
-    _ = ed.handle_mod_key(Event.mod_key_event(MOD_KEY_ALT, False))
-    assert_false(ed._column_mode)
+    _ = editor.handle_mod_key(Event.mod_key_event(MOD_KEY_ALT, False))
+    assert_false(editor._column_mode)
 
 
 def test_editor_vertical_movement_uses_cell_column() raises:
@@ -659,39 +659,39 @@ def test_editor_vertical_movement_uses_cell_column() raises:
     column, not the byte offset. ``ééé`` is 6 bytes / 3 cells; landing
     column 2 (cells) on it must be byte 4, not byte 2 (mid-codepoint)."""
     # Line 0: "abcdef" (6 ASCII), line 1: "ééé" (3 codepoints, 6 bytes).
-    var ed = Editor(String("abcdef\néééxyz"))
-    _ = ed.handle_key(_key(KEY_RIGHT), _VIEW)
-    _ = ed.handle_key(_key(KEY_RIGHT), _VIEW)        # cursor on 'c'
-    assert_equal(ed.selections[0].col, 2)
-    assert_equal(ed.selections[0].desired_col, 2)
-    _ = ed.handle_key(_key(KEY_DOWN), _VIEW)
+    var editor = Editor(String("abcdef\néééxyz"))
+    _ = editor.handle_key(_key(KEY_RIGHT), _VIEW)
+    _ = editor.handle_key(_key(KEY_RIGHT), _VIEW)        # cursor on 'c'
+    assert_equal(editor.selections[0].col, 2)
+    assert_equal(editor.selections[0].desired_col, 2)
+    _ = editor.handle_key(_key(KEY_DOWN), _VIEW)
     # Cell 2 on "éééxyz" is the third é → byte 4, a codepoint boundary.
-    assert_equal(ed.selections[0].row, 1)
-    assert_equal(ed.selections[0].col, 4)
-    assert_equal(ed.selections[0].desired_col, 2)
-    _ = ed.handle_key(_key(KEY_UP), _VIEW)
-    assert_equal(ed.selections[0].row, 0)
-    assert_equal(ed.selections[0].col, 2)
+    assert_equal(editor.selections[0].row, 1)
+    assert_equal(editor.selections[0].col, 4)
+    assert_equal(editor.selections[0].desired_col, 2)
+    _ = editor.handle_key(_key(KEY_UP), _VIEW)
+    assert_equal(editor.selections[0].row, 0)
+    assert_equal(editor.selections[0].col, 2)
 
 
 def test_editor_mouse_click_lands_on_codepoint_boundary() raises:
     """A click at cell column N inside a multi-byte run must drop the cursor
     at the *codepoint* at column N, never mid-sequence."""
-    var ed = Editor(String("ééé"))
+    var editor = Editor(String("ééé"))
     var view = Rect(0, 0, 40, 10)
     # Cell column 2 → third é → byte offset 4.
-    _ = ed.handle_mouse(
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(2, 0), MOUSE_BUTTON_LEFT, True, False),
         view,
     )
-    assert_equal(ed.selections[0].row, 0)
-    assert_equal(ed.selections[0].col, 4)
+    assert_equal(editor.selections[0].row, 0)
+    assert_equal(editor.selections[0].col, 4)
     # Far past EOL clamps to line end (a boundary).
-    _ = ed.handle_mouse(
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(20, 0), MOUSE_BUTTON_LEFT, True, False),
         view,
     )
-    assert_equal(ed.selections[0].col, 6)
+    assert_equal(editor.selections[0].col, 6)
 
 
 def test_editor_alt_enter_on_diagnostic_stamps_menu_request() raises:
@@ -704,21 +704,21 @@ def test_editor_alt_enter_on_diagnostic_stamps_menu_request() raises:
     A caret with *no* diagnostic and *no* misspelled word under it
     leaves the diagnostic slot empty and opens the context menu
     instead."""
-    var ed = Editor(String("x = timedelta()"))
-    ed.selections[0].row = 0
-    ed.selections[0].col = 5  # inside "timedelta"
+    var editor = Editor(String("x = timedelta()"))
+    editor.selections[0].row = 0
+    editor.selections[0].col = 5  # inside "timedelta"
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
         0, 4, 0, 13, DIAG_SEVERITY_ERROR,
         String("Name `timedelta` used when not defined"),
         String("ty"),
     ))
-    ed.set_diagnostics(diags^)
+    editor.set_diagnostics(diags^)
     var view = Rect(0, 0, 80, 24)
     var ev = Event.key_event(KEY_ENTER, MOD_ALT)
-    var consumed = ed.handle_key(ev, view)
+    var consumed = editor.handle_key(ev, view)
     assert_true(consumed)
-    var req_opt = ed.consume_diagnostic_menu_request()
+    var req_opt = editor.consume_diagnostic_menu_request()
     assert_true(Bool(req_opt))
     var req = req_opt.value()
     # Source-prefixed label is what the menu copies on the Copy row.
@@ -748,22 +748,22 @@ def test_editor_alt_enter_on_identifier_stamps_context_menu_request() raises:
     opens the symbol-actions context menu — the keyboard counterpart to
     a right-click. It stamps a ``pending_context_menu`` request carrying
     the word + caret coordinates and consumes the key (no newline)."""
-    var ed = Editor(String("value = other"))
-    ed.selections[0].row = 0
-    ed.selections[0].col = 2  # inside "value"
+    var editor = Editor(String("value = other"))
+    editor.selections[0].row = 0
+    editor.selections[0].col = 2  # inside "value"
     var view = Rect(0, 0, 80, 24)
     var ev = Event.key_event(KEY_ENTER, MOD_ALT)
-    var consumed = ed.handle_key(ev, view)
+    var consumed = editor.handle_key(ev, view)
     assert_true(consumed)
-    var req_opt = ed.consume_context_menu_request()
+    var req_opt = editor.consume_context_menu_request()
     assert_true(Bool(req_opt))
     var req = req_opt.value()
     assert_equal(req.word, String("value"))
     assert_equal(req.row, 0)
     assert_equal(req.col, 2)
     # The buffer is untouched — Alt+Enter must not split the line.
-    assert_equal(ed.buffer.line_count(), 1)
-    assert_equal(ed.buffer.line(0), String("value = other"))
+    assert_equal(editor.buffer.line_count(), 1)
+    assert_equal(editor.buffer.line(0), String("value = other"))
 
 
 def test_smart_wrap_lines_breaks_call_one_item_per_line() raises:
@@ -1088,13 +1088,13 @@ def test_smart_wrap_lines_html_attribute_on_its_own_line() raises:
     _assert_rows(_html_rows(img, 24), img_rows)
 
 
-def _assert_spell_matches_full_pass(ed: Editor, speller: Speller) raises:
-    var full = misspelled_spans(ed.buffer.lines, speller)
-    assert_equal(len(ed.spell_highlights), len(full))
+def _assert_spell_matches_full_pass(editor: Editor, speller: Speller) raises:
+    var full = misspelled_spans(editor.buffer.lines, speller)
+    assert_equal(len(editor.spell_highlights), len(full))
     for full_item_index in range(len(full)):
-        assert_equal(ed.spell_highlights[full_item_index].row, full[full_item_index][0])
-        assert_equal(ed.spell_highlights[full_item_index].col_start, full[full_item_index][1])
-        assert_equal(ed.spell_highlights[full_item_index].col_end, full[full_item_index][2])
+        assert_equal(editor.spell_highlights[full_item_index].row, full[full_item_index][0])
+        assert_equal(editor.spell_highlights[full_item_index].col_start, full[full_item_index][1])
+        assert_equal(editor.spell_highlights[full_item_index].col_end, full[full_item_index][2])
 
 
 def test_editor_spell_incremental_matches_full_pass() raises:
@@ -1110,27 +1110,27 @@ def test_editor_spell_incremental_matches_full_pass() raises:
     assert_true(write_file(path, String(
         "helo_value = 1\n# hello world\nwrold = 2\n# helo\nhelo()\n"
     )))
-    var ed = Editor.from_file(path)
+    var editor = Editor.from_file(path)
     var registry = GrammarRegistry()
-    ed.flush_highlights(registry, speller)
-    _assert_spell_matches_full_pass(ed, speller)
-    assert_equal(len(ed.spell_highlights), 4)
+    editor.flush_highlights(registry, speller)
+    _assert_spell_matches_full_pass(editor, speller)
+    assert_equal(len(editor.spell_highlights), 4)
     # Change a line in the middle.
-    ed.buffer.lines[1] = String("# hello wrld")
-    ed.invalidate_spell()
-    ed.flush_highlights(registry, speller)
-    _assert_spell_matches_full_pass(ed, speller)
+    editor.buffer.lines[1] = String("# hello wrld")
+    editor.invalidate_spell()
+    editor.flush_highlights(registry, speller)
+    _assert_spell_matches_full_pass(editor, speller)
     # Insert lines, including a directive that suppresses the next one.
-    ed.buffer.lines.insert(2, String("# noinspection SpellCheckingInspection"))
-    ed.buffer.lines.insert(0, String("# zzzz qqqqq"))
-    ed.invalidate_spell()
-    ed.flush_highlights(registry, speller)
-    _assert_spell_matches_full_pass(ed, speller)
+    editor.buffer.lines.insert(2, String("# noinspection SpellCheckingInspection"))
+    editor.buffer.lines.insert(0, String("# zzzz qqqqq"))
+    editor.invalidate_spell()
+    editor.flush_highlights(registry, speller)
+    _assert_spell_matches_full_pass(editor, speller)
     # Delete a line.
-    _ = ed.buffer.lines.pop(1)
-    ed.invalidate_spell()
-    ed.flush_highlights(registry, speller)
-    _assert_spell_matches_full_pass(ed, speller)
+    _ = editor.buffer.lines.pop(1)
+    editor.invalidate_spell()
+    editor.flush_highlights(registry, speller)
+    _assert_spell_matches_full_pass(editor, speller)
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
@@ -1145,21 +1145,21 @@ def test_editor_alt_enter_on_misspelling_emits_pending_action() raises:
     var speller = _spell_with_dict(words)
     var path = _temp_path(String("_spell_alt_enter.py"))
     assert_true(write_file(path, String("# helo\n")))
-    var ed = Editor.from_file(path)
+    var editor = Editor.from_file(path)
     var registry = GrammarRegistry()
-    ed.flush_highlights(registry, speller)
-    assert_equal(len(ed.spell_highlights), 1)
+    editor.flush_highlights(registry, speller)
+    assert_equal(len(editor.spell_highlights), 1)
     # Park the cursor in the middle of "helo".
-    ed.selections[0].row = 0
-    ed.selections[0].col = 3
-    var line_count_before = ed.buffer.line_count()
+    editor.selections[0].row = 0
+    editor.selections[0].col = 3
+    var line_count_before = editor.buffer.line_count()
     var alt_enter = Event.key_event(KEY_ENTER, MOD_ALT)
-    var consumed = ed.handle_key(alt_enter, Rect(0, 0, 40, 5))
+    var consumed = editor.handle_key(alt_enter, Rect(0, 0, 40, 5))
     assert_true(consumed)
     # Buffer must be unchanged: Alt+Enter on a misspelling is a
     # menu-open gesture, not an Enter.
-    assert_equal(ed.buffer.line_count(), line_count_before)
-    var sa_opt = ed.consume_spell_action_request()
+    assert_equal(editor.buffer.line_count(), line_count_before)
+    var sa_opt = editor.consume_spell_action_request()
     assert_true(Bool(sa_opt))
     var sa = sa_opt.value()
     assert_equal(sa.word, String("helo"))
@@ -1167,7 +1167,7 @@ def test_editor_alt_enter_on_misspelling_emits_pending_action() raises:
     assert_equal(sa.col_start, 2)
     assert_equal(sa.col_end, 6)
     # The slot is one-shot.
-    assert_false(Bool(ed.consume_spell_action_request()))
+    assert_false(Bool(editor.consume_spell_action_request()))
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
@@ -1180,17 +1180,17 @@ def test_editor_alt_enter_outside_misspelling_opens_context_menu() raises:
     var speller = _spell_with_dict(words)
     var path = _temp_path(String("_spell_alt_outside.py"))
     assert_true(write_file(path, String("# hello world\n")))
-    var ed = Editor.from_file(path)
+    var editor = Editor.from_file(path)
     var registry = GrammarRegistry()
-    ed.flush_highlights(registry, speller)
-    assert_equal(len(ed.spell_highlights), 0)
-    var line_count_before = ed.buffer.line_count()
+    editor.flush_highlights(registry, speller)
+    assert_equal(len(editor.spell_highlights), 0)
+    var line_count_before = editor.buffer.line_count()
     var alt_enter = Event.key_event(KEY_ENTER, MOD_ALT)
-    var consumed = ed.handle_key(alt_enter, Rect(0, 0, 40, 5))
+    var consumed = editor.handle_key(alt_enter, Rect(0, 0, 40, 5))
     assert_true(consumed)
-    assert_equal(ed.buffer.line_count(), line_count_before)
-    assert_false(Bool(ed.consume_spell_action_request()))
-    assert_true(Bool(ed.consume_context_menu_request()))
+    assert_equal(editor.buffer.line_count(), line_count_before)
+    assert_false(Bool(editor.consume_spell_action_request()))
+    assert_true(Bool(editor.consume_context_menu_request()))
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
@@ -1233,7 +1233,7 @@ def test_editor_multiline_diagnostic_tooltip_renders_each_line() raises:
     snippet, then a conclusion. Rendering must honor those breaks
     rather than writing the ``\\n`` as a cell glyph and leaving holes
     of editor blue inside the popup."""
-    var ed = Editor(String("alpha beta gamma\nlambda omega\n"))
+    var editor = Editor(String("alpha beta gamma\nlambda omega\n"))
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
         0, 6, 0, 10, DIAG_SEVERITY_ERROR,
@@ -1247,16 +1247,16 @@ def test_editor_multiline_diagnostic_tooltip_renders_each_line() raises:
         ),
         String("pyright"),
     ))
-    ed.set_diagnostics(diags^)
+    editor.set_diagnostics(diags^)
     var view = Rect(0, 0, 80, 20)
-    _ = ed.handle_mouse(
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(7, 0), MOUSE_BUTTON_NONE, True, True),
         view,
     )
-    assert_equal(ed._tooltip_kind, 3)
+    assert_equal(editor._tooltip_kind, 3)
     var canvas = Canvas(80, 20)
     canvas.fill(view, String(" "), default_attr())
-    ed.paint(canvas, view, False)
+    editor.paint(canvas, view, False)
     var inner = _tooltip_interior(canvas)
     # Every cell in the popup interior must (a) carry the popup's
     # gray background (``paint_tooltip_popup``'s LIGHT_GRAY) — the fill

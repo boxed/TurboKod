@@ -56,25 +56,25 @@ def main() raises:
     warm.flush_highlights(registry, speller)
     var text = read_file(path)
     _stop_here(0, stop)
-    var ed = Editor.from_file(path)
+    var editor = Editor.from_file(path)
     _stop_here(1, stop)
     sync_highlights(
-        extension_of(ed.file_path), ed.buffer.lines, 0,
-        registry, ed._hl_cache, ed.highlights, -1,
+        extension_of(editor.file_path), editor.buffer.lines, 0,
+        registry, editor._hl_cache, editor.highlights, -1,
     )
     _stop_here(2, stop)
-    ed._index_highlights()
+    editor._index_highlights()
     _stop_here(3, stop)
-    ed._refresh_spell(speller)
+    editor._refresh_spell(speller)
     _stop_here(4, stop)
-    ed.set_git_head_text(text, True)
+    editor.set_git_head_text(text, True)
     _stop_here(5, stop)
-    _ = ed.lsp_text()
+    _ = editor.lsp_text()
     _stop_here(6, stop)
     # Everything above stays referenced to here, so nothing is destroyed
     # before a stop point: values are otherwise freed at their last use.
     print(
-        len(ed.highlights), len(warm.highlights), text.byte_length(),
+        len(editor.highlights), len(warm.highlights), text.byte_length(),
         speller.is_loaded(), len(registry.overrides),
     )
     registry.release()

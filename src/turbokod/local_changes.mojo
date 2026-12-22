@@ -4707,10 +4707,10 @@ struct LocalChanges(Movable):
         fresh ``Editor``, and with no ``file_path`` there's no autosave,
         no external-change polling, and no grammar, so it stays plain text.
         """
-        var ed = Editor(text)
-        ed.minimap_visible = False
-        ed.wrap_mode = WRAP_SOFT
-        return ed^
+        var editor = Editor(text)
+        editor.minimap_visible = False
+        editor.wrap_mode = WRAP_SOFT
+        return editor^
 
     def _open_reword_prompt(mut self):
         """Pop the multi-line editor for the selected commit's message.

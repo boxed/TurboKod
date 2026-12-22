@@ -720,16 +720,16 @@ def test_document_link_over_template_tag_is_dropped() raises:
         '<link href="{% static ' + "'offer_extra.css'"
         + ' %}" rel="stylesheet">'
     )
-    var ed = Editor(line)
+    var editor = Editor(line)
     var links = List[TextEditEntry]()
     # href value spans bytes 12..42 (covers the template tag) → dropped.
     links.append(TextEditEntry(0, 12, 0, 42, String("file:///bogus")))
     # A plain link with no template tag → kept.
     links.append(TextEditEntry(0, 0, 0, 5, String("https://example.com")))
-    ed.set_document_links(links^)
-    assert_equal(len(ed.document_links), 1)
-    assert_equal(ed.document_link_at(0, 27), String(""))          # tag: gone
-    assert_equal(ed.document_link_at(0, 2), String("https://example.com"))
+    editor.set_document_links(links^)
+    assert_equal(len(editor.document_links), 1)
+    assert_equal(editor.document_link_at(0, 27), String(""))          # tag: gone
+    assert_equal(editor.document_link_at(0, 2), String("https://example.com"))
 
 
 def test_big_buffer_disables_wrap_and_highlight() raises:
@@ -812,17 +812,17 @@ def test_accept_completion_multibyte_prefix_deletes_codepoints() raises:
     multibyte prefix and eats preceding characters. Replacing the
     2-byte ``ä`` in ``xyzä`` must leave ``xyz`` intact (not chew into
     ``z``)."""
-    var ed = Editor(String("xyzä"))
-    ed.move_to(0, 5, False)   # cursor at end (byte 5, past the 2-byte ä)
+    var editor = Editor(String("xyzä"))
+    editor.move_to(0, 5, False)   # cursor at end (byte 5, past the 2-byte ä)
     var items = List[CompletionItem]()
     items.append(CompletionItem(
         String("Ä"), String("Ä"), 1, String(""), String("Ä"),
         True, 0, 3, 0, 5,        # has_range: replace bytes [3,5) == "ä"
         List[TextEditEntry](),
     ))
-    ed.set_completions(items^, 0, 3)
-    assert_true(ed.accept_completion())
-    assert_equal(ed.buffer.line(0), String("xyzÄ"))
+    editor.set_completions(items^, 0, 3)
+    assert_true(editor.accept_completion())
+    assert_equal(editor.buffer.line(0), String("xyzÄ"))
 
 
 def test_resolve_python_interpreter() raises:

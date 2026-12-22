@@ -2322,24 +2322,24 @@ struct Editor(Copyable, Movable):
         # later 3-way merge against an external write.
         var baseline = text
         var detected_eol = _detect_line_ending(text)
-        var ed = Editor(text^)
-        ed.editorconfig = load_editorconfig_for_path(path)
+        var editor = Editor(text^)
+        editor.editorconfig = load_editorconfig_for_path(path)
         # Adopt the file's actual line-ending style only when
         # .editorconfig doesn't pin one explicitly — without this a
         # CRLF file would silently round-trip to LF on save and produce
         # a full-file diff for no reason.
-        if len(ed.editorconfig.end_of_line.as_bytes()) == 0:
-            ed.editorconfig.end_of_line = detected_eol
-        ed.file_path = path^
-        ed._adopt_stat(info)
-        ed.dirty = False
-        ed.disk_baseline = baseline^
+        if len(editor.editorconfig.end_of_line.as_bytes()) == 0:
+            editor.editorconfig.end_of_line = detected_eol
+        editor.file_path = path^
+        editor._adopt_stat(info)
+        editor.dirty = False
+        editor.disk_baseline = baseline^
         # No inline tokenization: ``_highlights_dirty`` is True
         # from ``__init__``, so the next ``flush_highlights`` call
-        # from the render path will populate ``ed.highlights``.
+        # from the render path will populate ``editor.highlights``.
         # Tests that need synchronous highlights call
-        # ``ed.flush_highlights(local_registry)`` directly.
-        return ed^
+        # ``editor.flush_highlights(local_registry)`` directly.
+        return editor^
 
     def release_search_cache(mut self):
         """Give back the compiled regex the Find path is holding.

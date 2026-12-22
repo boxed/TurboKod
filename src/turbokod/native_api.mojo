@@ -1807,12 +1807,12 @@ def tk_desktop_focused_file(h: Int, out_ptr: Int, cap: Int) abi("C") -> Int:
     var f = desktop.windows.focused
     if f < 0 or f >= len(desktop.windows.windows) or not desktop.windows.windows[f].is_editor:
         return 0
-    ref ed = desktop.windows.windows[f].editor
-    if len(ed.file_path.as_bytes()) == 0:
+    ref editor = desktop.windows.windows[f].editor
+    if len(editor.file_path.as_bytes()) == 0:
         return 0
     var o = json_object()
-    o.put(String("path"), json_str(ed.file_path))
-    o.put(String("row"), json_int(ed.selections[0].row))
+    o.put(String("path"), json_str(editor.file_path))
+    o.put(String("row"), json_int(editor.selections[0].row))
     return _write_out(encode_json(o), out_ptr, cap)
 
 

@@ -236,23 +236,23 @@ def test_hscrollbar_reaches_last_column() raises:
 def test_the_widest_line_is_measured_again_after_each_kind_of_edit() raises:
     # measured once per frame and kept until the buffer changes
     var view = Rect(0, 0, 40, 10)
-    var ed = Editor(String("ab\nc"))
-    ed.clamp_scroll(view)
-    assert_equal(ed.longest_line_width(), 2)
-    _ = ed.handle_key(Event.key_event(UInt32(ord("x"))), view)
-    assert_equal(ed.longest_line_width(), 3)
-    ed.clamp_scroll(view)
-    _ = ed.handle_key(Event.key_event(KEY_ENTER), view)
-    ed.clamp_scroll(view)
-    assert_equal(ed.longest_line_width(), 2)
-    ed.paste_text(String("0123456789"))  # in front of "ab"
-    assert_equal(ed.longest_line_width(), 12)
-    ed.clamp_scroll(view)
-    _ = ed.undo()
-    assert_equal(ed.longest_line_width(), 2)
-    ed.clamp_scroll(view)
-    _ = ed.redo()
-    assert_equal(ed.longest_line_width(), 12)
+    var editor = Editor(String("ab\nc"))
+    editor.clamp_scroll(view)
+    assert_equal(editor.longest_line_width(), 2)
+    _ = editor.handle_key(Event.key_event(UInt32(ord("x"))), view)
+    assert_equal(editor.longest_line_width(), 3)
+    editor.clamp_scroll(view)
+    _ = editor.handle_key(Event.key_event(KEY_ENTER), view)
+    editor.clamp_scroll(view)
+    assert_equal(editor.longest_line_width(), 2)
+    editor.paste_text(String("0123456789"))  # in front of "ab"
+    assert_equal(editor.longest_line_width(), 12)
+    editor.clamp_scroll(view)
+    _ = editor.undo()
+    assert_equal(editor.longest_line_width(), 2)
+    editor.clamp_scroll(view)
+    _ = editor.redo()
+    assert_equal(editor.longest_line_width(), 12)
 
 
 def test_hscrollbar_shift_wheel_scrolls_horizontally() raises:
@@ -290,27 +290,27 @@ def test_reveal_cursor_golden_ratio() raises:
     var text = String("line0")
     for number in range(1, 200):
         text += "\n" + String("line") + String(number)
-    var ed = Editor(text)
+    var editor = Editor(text)
     var view = Rect(0, 0, 80, 40)            # height 40
     # h=40 → above = (39*382)//1000 = 14 rows of context above the line.
-    ed.move_to(100, 0, False)
-    ed.reveal_cursor(view, golden=True)
-    assert_equal(ed.scroll_y, 86)            # 100 - 14
-    assert_equal(ed.selections[0].row - ed.scroll_y, 14)
+    editor.move_to(100, 0, False)
+    editor.reveal_cursor(view, golden=True)
+    assert_equal(editor.scroll_y, 86)            # 100 - 14
+    assert_equal(editor.selections[0].row - editor.scroll_y, 14)
     # Near the top: no negative scroll.
-    ed.move_to(3, 0, False)
-    ed.reveal_cursor(view, golden=True)
-    assert_equal(ed.scroll_y, 0)
+    editor.move_to(3, 0, False)
+    editor.reveal_cursor(view, golden=True)
+    assert_equal(editor.scroll_y, 0)
     # Near EOF: clamp so the last line sits at the bottom (no blank rows).
-    ed.move_to(199, 0, False)
-    ed.reveal_cursor(view, golden=True)
-    assert_equal(ed.scroll_y, 160)           # 199 - 40 + 1
+    editor.move_to(199, 0, False)
+    editor.reveal_cursor(view, golden=True)
+    assert_equal(editor.scroll_y, 160)           # 199 - 40 + 1
     # Plain (non-golden) reveal still does minimal edge scroll — a jump
     # already in view doesn't re-anchor.
-    ed.scroll_y = 95
-    ed.move_to(100, 0, False)
-    ed.reveal_cursor(view)
-    assert_equal(ed.scroll_y, 95)
+    editor.scroll_y = 95
+    editor.move_to(100, 0, False)
+    editor.reveal_cursor(view)
+    assert_equal(editor.scroll_y, 95)
 
 
 def test_softwrap_visual_updown() raises:
@@ -323,43 +323,43 @@ def test_softwrap_visual_updown() raises:
     var long = String("")
     for _ in range(80):
         long += "x"
-    var ed = Editor(long + "\n" + "short")
-    ed.wrap_mode = WRAP_SOFT
-    var cw = ed._content_width(view)
-    var segs = ed._wrap_one_logical_line(0, cw)
+    var editor = Editor(long + "\n" + "short")
+    editor.wrap_mode = WRAP_SOFT
+    var cw = editor._content_width(view)
+    var segs = editor._wrap_one_logical_line(0, cw)
     assert_true(len(segs) >= 3)   # the long line genuinely wraps
 
     # From the very start, one DOWN stays on logical row 0 and lands at
     # the head of the 2nd visual row — it does NOT skip to "short".
-    ed.move_to(0, 0, False)
-    _ = ed.handle_key(_key(KEY_DOWN), view)
-    assert_equal(ed.selections[0].row, 0)
-    assert_equal(ed.selections[0].col, segs[1].byte_start)
+    editor.move_to(0, 0, False)
+    _ = editor.handle_key(_key(KEY_DOWN), view)
+    assert_equal(editor.selections[0].row, 0)
+    assert_equal(editor.selections[0].col, segs[1].byte_start)
 
     # Continuing DOWN walks every remaining wrap segment, then crosses to
     # the next logical line exactly once they're exhausted.
     for segment_index in range(2, len(segs)):
-        _ = ed.handle_key(_key(KEY_DOWN), view)
-        assert_equal(ed.selections[0].row, 0)
-        assert_equal(ed.selections[0].col, segs[segment_index].byte_start)
-    _ = ed.handle_key(_key(KEY_DOWN), view)
-    assert_equal(ed.selections[0].row, 1)
+        _ = editor.handle_key(_key(KEY_DOWN), view)
+        assert_equal(editor.selections[0].row, 0)
+        assert_equal(editor.selections[0].col, segs[segment_index].byte_start)
+    _ = editor.handle_key(_key(KEY_DOWN), view)
+    assert_equal(editor.selections[0].row, 1)
 
     # UP from "short" returns into the wrapped line's LAST visual row.
-    _ = ed.handle_key(_key(KEY_UP), view)
-    assert_equal(ed.selections[0].row, 0)
-    assert_equal(ed.selections[0].col, segs[len(segs) - 1].byte_start)
+    _ = editor.handle_key(_key(KEY_UP), view)
+    assert_equal(editor.selections[0].row, 0)
+    assert_equal(editor.selections[0].col, segs[len(segs) - 1].byte_start)
 
     # The desired *screen* column is preserved across a visual step:
     # parking mid-segment-0 and pressing DOWN lands at the same screen
     # column on segment 1 (its hanging indent included in the math).
-    ed.move_to(0, 5, False)        # screen column 5 on the first row
-    _ = ed.handle_key(_key(KEY_DOWN), view)
-    assert_equal(ed.selections[0].row, 0)
+    editor.move_to(0, 5, False)        # screen column 5 on the first row
+    _ = editor.handle_key(_key(KEY_DOWN), view)
+    assert_equal(editor.selections[0].row, 0)
     # segment 1 starts at hanging indent ``indent_cells``; screen col 5
     # there is ``5 - indent_cells`` bytes past its start (all-ASCII line).
     assert_equal(
-        ed.selections[0].col,
+        editor.selections[0].col,
         segs[1].byte_start + (5 - segs[1].indent_cells),
     )
 
@@ -482,31 +482,31 @@ def test_wrap_none_long_line_paints_only_what_fits() raises:
     for _ in range(300):
         long_line += String("0123456789")
     long_line += String("😀tail")
-    var ed = Editor(long_line + String("\nshort"))
-    ed.wrap_mode = WRAP_NONE
-    ed.line_numbers = False
+    var editor = Editor(long_line + String("\nshort"))
+    editor.wrap_mode = WRAP_NONE
+    editor.line_numbers = False
     var notes = List[TextEditEntry]()
     notes.append(TextEditEntry(0, 0, 0, 0, String("NOTE")))
     notes.append(TextEditEntry(1, 0, 1, 0, String("NOTE")))
-    ed.set_inlay_hints(notes^)
+    editor.set_inlay_hints(notes^)
     var view = Rect(0, 0, 40, 5)
     var canvas = Canvas(40, 5)
-    ed.paint(canvas, view, False)
+    editor.paint(canvas, view, False)
     var row0 = _canvas_row(canvas, 0)
     assert_true(row0.startswith("0123456789012345678901234567890"))
     assert_true("NOTE" not in row0)
     assert_true("NOTE" in _canvas_row(canvas, 1))
     # Scrolled: the first visible cell is the byte at ``scroll_x``.
-    ed.scroll_x = 1005
+    editor.scroll_x = 1005
     canvas = Canvas(40, 5)
-    ed.paint(canvas, view, False)
+    editor.paint(canvas, view, False)
     row0 = _canvas_row(canvas, 0)
     assert_true(row0.startswith("5678901234567890"))
     assert_true("NOTE" not in row0)
     # Scrolled to the end: the emoji and the note come into view.
-    ed.scroll_x = 2995
+    editor.scroll_x = 2995
     canvas = Canvas(40, 5)
-    ed.paint(canvas, view, False)
+    editor.paint(canvas, view, False)
     row0 = _canvas_row(canvas, 0)
     assert_true(row0.startswith("56789😀"))
     assert_true("tail" in row0)
@@ -518,21 +518,21 @@ def test_wrapped_max_scroll_follows_edits_and_resizes() raises:
     """``clamp_scroll`` caches the wrapped scroll range; an edit or a
     different view must still see the fresh one."""
     var view = Rect(0, 0, 24, 4)
-    var ed = Editor(String("a\nb\nc\nd\ne\nf"))
-    ed.wrap_mode = WRAP_SOFT
-    ed.clamp_scroll(view)
-    assert_equal(ed.max_scroll_y(view), 2)
-    ed.move_to(5, 1, False)
+    var editor = Editor(String("a\nb\nc\nd\ne\nf"))
+    editor.wrap_mode = WRAP_SOFT
+    editor.clamp_scroll(view)
+    assert_equal(editor.max_scroll_y(view), 2)
+    editor.move_to(5, 1, False)
     var long = String("")
     for _ in range(80):
         long += "x"
-    ed.paste_text(long)
+    editor.paste_text(long)
     # Row 5 now wraps to several rows, so it alone fills the view.
-    var fresh = ed.max_scroll_y(view)
+    var fresh = editor.max_scroll_y(view)
     assert_equal(fresh, 5)
-    ed.clamp_scroll(view)
-    assert_equal(ed.max_scroll_y(view), fresh)
-    assert_equal(ed.max_scroll_y(Rect(0, 0, 24, 20)), 0)
+    editor.clamp_scroll(view)
+    assert_equal(editor.max_scroll_y(view), fresh)
+    assert_equal(editor.max_scroll_y(Rect(0, 0, 24, 20)), 0)
 
 def main() raises:
     setup_test_env()

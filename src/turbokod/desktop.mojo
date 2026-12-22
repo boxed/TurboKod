@@ -7406,10 +7406,10 @@ struct Desktop(Movable):
         for window_index in range(len(self.windows.windows) - 1, -1, -1):
             if not self.windows.windows[window_index].is_editor:
                 continue
-            ref ed = self.windows.windows[window_index].editor
-            if len(ed.file_path.as_bytes()) == 0 or ed.read_only or ed.dirty:
+            ref editor = self.windows.windows[window_index].editor
+            if len(editor.file_path.as_bytes()) == 0 or editor.read_only or editor.dirty:
                 continue
-            if stat_file(ed.file_path).ok:
+            if stat_file(editor.file_path).ok:
                 continue
             self._close_editor_window_at(window_index)
 
@@ -8588,12 +8588,12 @@ struct Desktop(Movable):
             return False
         if not self.windows.windows[index].is_editor:
             return False
-        ref ed = self.windows.windows[index].editor
-        if not ed.dirty or ed.read_only:
+        ref editor = self.windows.windows[index].editor
+        if not editor.dirty or editor.read_only:
             return False
         # An untitled buffer typed into and emptied again has nothing to lose.
-        return len(ed.file_path.as_bytes()) > 0 \
-            or len(ed.text_snapshot().as_bytes()) > 0
+        return len(editor.file_path.as_bytes()) > 0 \
+            or len(editor.text_snapshot().as_bytes()) > 0
 
     def _close_window_keeping_work(mut self, index: Int):
         """Close window ``index`` (Cmd+W, its close button) without losing
@@ -9041,11 +9041,11 @@ struct Desktop(Movable):
         var file_path = self.windows.windows[index].editor.file_path
         if len(file_path.as_bytes()) == 0:
             return
-        ref ed = self.windows.windows[index].editor
-        var row = ed.selections[0].row
-        var col = ed.selections[0].col
-        var sx = ed.scroll_x
-        var sy = ed.scroll_y
+        ref editor = self.windows.windows[index].editor
+        var row = editor.selections[0].row
+        var col = editor.selections[0].col
+        var sx = editor.scroll_x
+        var sy = editor.scroll_y
         var vs_index = self._find_view_state(file_path)
         if vs_index >= 0:
             ref vs = self._view_states[vs_index]
@@ -9213,12 +9213,12 @@ struct Desktop(Movable):
             if len(self.windows.windows[window_index].editor.file_path.as_bytes()) != 0:
                 # With ``with_files`` (quitting, closing the project): a
                 # file's edits still unsaved, kept to put back next time
-                ref ed = self.windows.windows[window_index].editor
-                if with_files and not ed.read_only and not ed.review_mode:
+                ref editor = self.windows.windows[window_index].editor
+                if with_files and not editor.read_only and not editor.review_mode:
                     var fd = StoredDraft()
-                    fd.path = ed.file_path
-                    fd.base = ed.disk_baseline
-                    fd.content = ed.text_snapshot()
+                    fd.path = editor.file_path
+                    fd.base = editor.disk_baseline
+                    fd.content = editor.text_snapshot()
                     # The geometry: where an untitled stand-in goes if the
                     # file is gone.
                     fd.win = self._stored_window(window_index)
@@ -12189,11 +12189,11 @@ struct Desktop(Movable):
                 # binding of the action (Ctrl+J by default, or one added
                 # with ``register_hotkey``) triggers it without us needing
                 # to teach each handler.
-                ref ed = self.windows.windows[editor_index].editor
-                var start_col = ed.completion_prefix_start()
-                ed.pending_completion_request = Optional[CompletionRequest](
+                ref editor = self.windows.windows[editor_index].editor
+                var start_col = editor.completion_prefix_start()
+                editor.pending_completion_request = Optional[CompletionRequest](
                     CompletionRequest(
-                        ed.selections[0].row, ed.selections[0].col,
+                        editor.selections[0].row, editor.selections[0].col,
                         start_col, True,
                     ),
                 )
@@ -13253,32 +13253,32 @@ struct Desktop(Movable):
             _LIBPROBE_EDITOR,
         ) > 0:
             return
-        ref ed = self.windows.windows[window_index].editor
-        var crow = ed.selections[0].row
-        var ccol = ed.selections[0].col
+        ref editor = self.windows.windows[window_index].editor
+        var crow = editor.selections[0].row
+        var ccol = editor.selections[0].col
         # Everything a finished scan's verdict depends on. The caret is
         # part of it only when that scan skipped a word for it: a pass
         # over every flagged word on every cursor move was most of a
         # move's tick in a file with a language server.
         var key = fnv_str(fnv_start(), path)
-        key = fnv_int(key, ed.change_count)
+        key = fnv_int(key, editor.change_count)
         key = fnv_int(key, self.speller.word_version())
-        key = fnv_int(key, len(ed.spell_highlights))
+        key = fnv_int(key, len(editor.spell_highlights))
         var caret_key = fnv_int(fnv_int(key, crow), ccol)
         if self._libprobe_key == key and not self._libprobe_passed_caret:
             return
         if self._libprobe_key == caret_key and self._libprobe_passed_caret:
             return
         var passed_caret = False
-        for spell_highlight_index in range(len(ed.spell_highlights)):
-            var h = ed.spell_highlights[spell_highlight_index]
+        for spell_highlight_index in range(len(editor.spell_highlights)):
+            var h = editor.spell_highlights[spell_highlight_index]
             if h.row == crow and h.col_start <= ccol \
                     and ccol <= h.col_end:
                 passed_caret = True
                 continue
-            if h.row >= ed.buffer.line_count():
+            if h.row >= editor.buffer.line_count():
                 continue
-            var word = byte_slice(ed.buffer.line(h.row), h.col_start, h.col_end)
+            var word = byte_slice(editor.buffer.line(h.row), h.col_start, h.col_end)
             var wk = spell_key(word)
             var tries = self._libprobe_tries.get(wk, 0)
             if tries >= _LIBPROBE_TRIES or self.library_negatives.contains(wk):
@@ -13287,7 +13287,7 @@ struct Desktop(Movable):
                 + String(h.col_start)
             if at in self._libprobe_seen:
                 continue
-            var text = ed.lsp_text()
+            var text = editor.lsp_text()
             if not self.lsp_managers[li].request_library_probe(
                 path, h.row, h.col_start, word^, text^, _LIBPROBE_EDITOR,
                 _LIBPROBE_EDITOR_LIMIT,
@@ -14312,23 +14312,23 @@ struct Desktop(Movable):
             if not self.windows.windows[window_index].is_editor:
                 continue
             var is_exec = self._dap_exec_match[window_index]
-            ref ed = self.windows.windows[window_index].editor
-            if len(ed.file_path.as_bytes()) == 0:
-                ed.debug_gutter_width = 0
-                ed.exec_line = -1
+            ref editor = self.windows.windows[window_index].editor
+            if len(editor.file_path.as_bytes()) == 0:
+                editor.debug_gutter_width = 0
+                editor.exec_line = -1
                 continue
             self.dap.fill_breakpoints_info(
-                ed.file_path, ed.breakpoint_lines, ed.breakpoint_enabled,
-                ed.breakpoint_conditional,
+                editor.file_path, editor.breakpoint_lines, editor.breakpoint_enabled,
+                editor.breakpoint_conditional,
             )
-            if has_session or len(ed.breakpoint_lines) > 0:
-                ed.debug_gutter_width = 2
+            if has_session or len(editor.breakpoint_lines) > 0:
+                editor.debug_gutter_width = 2
             else:
-                ed.debug_gutter_width = 0
+                editor.debug_gutter_width = 0
             if is_exec:
-                ed.exec_line = self._dap_exec_line
+                editor.exec_line = self._dap_exec_line
             else:
-                ed.exec_line = -1
+                editor.exec_line = -1
         # Drive the run-target session forward. Sits inside dap_tick
         # rather than its own host call because there's exactly one
         # per-frame integration point and adding a second one would

@@ -3109,18 +3109,18 @@ def test_undo_history_shares_one_budget_across_editors() raises:
     assert_true(desktop.windows.windows[0].editor.undo())
     assert_equal(desktop.windows.windows[0].editor.buffer.lines[0], other[0])
     # A redo stack is shed too, from the far end.
-    var ed = Editor(String(""))
-    ed.buffer.lines = lines.copy()
+    var editor = Editor(String(""))
+    editor.buffer.lines = lines.copy()
     for round_number in range(20):
-        ed._push_undo()
-        ed.buffer.lines = other.copy() if round_number % 2 == 0 else lines.copy()
+        editor._push_undo()
+        editor.buffer.lines = other.copy() if round_number % 2 == 0 else lines.copy()
     for _ in range(20):
-        assert_true(ed.undo())
-    assert_equal(len(ed._redo_stack), 20)
-    var freed = ed.shed_undo(1 << 40)
+        assert_true(editor.undo())
+    assert_equal(len(editor._redo_stack), 20)
+    var freed = editor.shed_undo(1 << 40)
     assert_true(freed > 0)
-    assert_equal(len(ed._redo_stack), 8)
-    assert_true(ed.redo())
+    assert_equal(len(editor._redo_stack), 8)
+    assert_true(editor.redo())
     desktop.shutdown()
 
 

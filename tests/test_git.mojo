@@ -182,15 +182,15 @@ def _diff_editor(before: List[String], after: List[String]) -> Editor:
     as phantom rows — exactly how ``_review_arm_editor`` sets it up. Phantom
     syntax is left empty (real rows fall through to the SYN_IDENT baseline)."""
     var before_text = _join_lines(before)
-    var ed = Editor(_join_lines(after))
-    ed.review_mode = True
-    ed.read_only = True
-    ed.line_numbers = True
-    ed.wrap_mode = WRAP_NONE
-    ed.git_changes_visible = True
-    ed.minimap_visible = False   # keep the right edge clean for assertions
-    ed.set_git_head_text(before_text, True)
-    ed.set_git_changes(diff_buffer_against_head(before_text, after))
+    var editor = Editor(_join_lines(after))
+    editor.review_mode = True
+    editor.read_only = True
+    editor.line_numbers = True
+    editor.wrap_mode = WRAP_NONE
+    editor.git_changes_visible = True
+    editor.minimap_visible = False   # keep the right edge clean for assertions
+    editor.set_git_head_text(before_text, True)
+    editor.set_git_changes(diff_buffer_against_head(before_text, after))
     var n_after = len(after)
     var drows = build_diff_rows(before, after)
     var buckets = List[List[Int]]()
@@ -231,13 +231,13 @@ def _diff_editor(before: List[String], after: List[String]) -> Editor:
             buckets[a].append(pi)
         elif drows[display_row_index].after_row >= 0 and drows[display_row_index].after_row < n_after:
             emph_by_row[drows[display_row_index].after_row] = emph[display_row_index].copy()
-    ed.diff_active = True
-    ed.diff_phantom_text = ph_text^
-    ed.diff_phantom_hl = ph_hl^
-    ed.diff_phantom_buckets = buckets^
-    ed.diff_phantom_emph = ph_emph^
-    ed.diff_emph_by_row = emph_by_row^
-    return ed^
+    editor.diff_active = True
+    editor.diff_phantom_text = ph_text^
+    editor.diff_phantom_hl = ph_hl^
+    editor.diff_phantom_buckets = buckets^
+    editor.diff_phantom_emph = ph_emph^
+    editor.diff_emph_by_row = emph_by_row^
+    return editor^
 
 
 def _not_a_repo() raises -> String:
@@ -1121,17 +1121,17 @@ def test_git_head_lines_share_the_buffers_strings() raises:
         for expected_index in range(len(want)):
             assert_equal(got[expected_index], want[expected_index])
     # Unmodified: every line is the buffer's.
-    var ed = Editor(head)
-    ed.set_git_head_text(head, True)
-    for git_head_line_index in range(ed.buffer.line_count()):
+    var editor = Editor(head)
+    editor.set_git_head_text(head, True)
+    for git_head_line_index in range(editor.buffer.line_count()):
         assert_true(
-            ed._git_head_lines[git_head_line_index].as_bytes().unsafe_ptr()
-            == ed.buffer.lines[git_head_line_index].as_bytes().unsafe_ptr()
-            or ed.buffer.lines[git_head_line_index].byte_length() < 24
+            editor._git_head_lines[git_head_line_index].as_bytes().unsafe_ptr()
+            == editor.buffer.lines[git_head_line_index].as_bytes().unsafe_ptr()
+            or editor.buffer.lines[git_head_line_index].byte_length() < 24
         )
     assert_true(
-        ed._git_head_lines[0].as_bytes().unsafe_ptr()
-        == ed.buffer.lines[0].as_bytes().unsafe_ptr()
+        editor._git_head_lines[0].as_bytes().unsafe_ptr()
+        == editor.buffer.lines[0].as_bytes().unsafe_ptr()
     )
     # A line inserted at the top: the rest still line up from the bottom.
     var ed2 = Editor(String("new first line\n") + head)
@@ -1141,9 +1141,9 @@ def test_git_head_lines_share_the_buffers_strings() raises:
         == ed2.buffer.lines[4].as_bytes().unsafe_ptr()
     )
     # An edit to the buffer leaves the HEAD copy as it was.
-    ed.buffer.lines[1] = String("changed")
-    assert_equal(ed._git_head_lines[1], long_b)
-    assert_equal(ed.git_head_text().value(), head)
+    editor.buffer.lines[1] = String("changed")
+    assert_equal(editor._git_head_lines[1], long_b)
+    assert_equal(editor.git_head_text().value(), head)
 
 
 def test_git_gutter_no_diff_when_buffer_matches_crlf_head() raises:
@@ -1153,18 +1153,18 @@ def test_git_gutter_no_diff_when_buffer_matches_crlf_head() raises:
     the revert path: a revert of an unchanged row would otherwise
     splice raw ``\\r``-laden lines back into the buffer.
     """
-    var ed = Editor(String(""))
+    var editor = Editor(String(""))
     # Buffer matches HEAD modulo line endings (CRLF vs LF).
-    ed.buffer = TextBuffer(String("alpha\nbeta\ngamma\n"))
-    ed.set_git_head_text(String("alpha\r\nbeta\r\ngamma\r\n"), True)
+    editor.buffer = TextBuffer(String("alpha\nbeta\ngamma\n"))
+    editor.set_git_head_text(String("alpha\r\nbeta\r\ngamma\r\n"), True)
     # The cached text must be normalized — no '\r' bytes left.
-    var head_text = ed.git_head_text().value()
+    var head_text = editor.git_head_text().value()
     var head_bytes = head_text.as_bytes()
     for ref byte in head_bytes:
         assert_true(Int(byte) != 0x0D)
     # Every buffer row should diff as NONE.
     var diff = diff_buffer_against_head(
-        head_text, ed.buffer.lines.copy(),
+        head_text, editor.buffer.lines.copy(),
     )
     for ref diff_line in diff:
         assert_equal(diff_line, GIT_CHANGE_NONE)
@@ -1657,15 +1657,15 @@ def test_diff_view_renders_removed_rows_without_line_numbers() raises:
     """End-to-end through the NORMAL editor paint: a modified line shows the
     old version as a phantom removed row (present, NO line number, red bar)
     and the new version as a numbered added row. Context rows keep numbers."""
-    var ed = _diff_editor(
+    var editor = _diff_editor(
         string_list(String("alpha"), String("old middle"), String("omega")),
         string_list(String("alpha"), String("new middle"), String("omega")),
     )
     var w = 60
     var h = 10
     var c = Canvas(w, h)
-    ed.paint(c, Rect(0, 0, w, h), False)
-    var gx = ed._total_gutter()
+    editor.paint(c, Rect(0, 0, w, h), False)
+    var gx = editor._total_gutter()
     # Rows: 0 alpha(ctx,#), 1 old(phantom,no#), 2 new(added,#), 3 omega(ctx,#).
     assert_equal(_diff_row_text(c, 0, gx, w), String("alpha"))
     assert_true(_diff_gutter_has_digit(c, 0, gx))
@@ -1683,7 +1683,7 @@ def test_diff_view_modified_line_shows_old_removed_and_new_added() raises:
     old version of the changed line is matched to its new version (not the
     comment), so the phantom removed row renders directly above the new line —
     the comment floats above the pair, keeping old/new adjacent."""
-    var ed = _diff_editor(
+    var editor = _diff_editor(
         string_list(
             String("    template = lookup()"),
             String("    chain = create(template, skip=True, **props)"),
@@ -1699,8 +1699,8 @@ def test_diff_view_modified_line_shows_old_removed_and_new_added() raises:
     var w = 80
     var h = 12
     var c = Canvas(w, h)
-    ed.paint(c, Rect(0, 0, w, h), False)
-    var gx = ed._total_gutter()
+    editor.paint(c, Rect(0, 0, w, h), False)
+    var gx = editor._total_gutter()
     # Rows: 0 template(#), 1 comment(#), 2 old-chain(phantom,no#), 3 new-chain(#),
     #       4 return(#). The removed line sits right above its matched new line.
     assert_true(_diff_gutter_has_digit(c, 0, gx))
@@ -1723,20 +1723,20 @@ def test_diff_view_phantom_syntax_overlay() raises:
     """A removed (phantom) row carries its own before-file syntax: setting a
     keyword span on the phantom recolors those cells while keeping the red
     wash background."""
-    var ed = _diff_editor(
+    var editor = _diff_editor(
         string_list(String("keep"), String("keyword gone")),
         string_list(String("keep")),
     )
     # The single phantom is "keyword gone"; color its first 7 bytes as keyword.
     var hl = List[Highlight]()
     hl.append(Highlight(0, 0, 7, Attr(SYN_KEYWORD, EDITOR_BG)))
-    ed.diff_phantom_hl = List[List[Highlight]]()
-    ed.diff_phantom_hl.append(hl^)
+    editor.diff_phantom_hl = List[List[Highlight]]()
+    editor.diff_phantom_hl.append(hl^)
     var w = 60
     var h = 8
     var c = Canvas(w, h)
-    ed.paint(c, Rect(0, 0, w, h), False)
-    var gx = ed._total_gutter()
+    editor.paint(c, Rect(0, 0, w, h), False)
+    var gx = editor._total_gutter()
     # Rows: 0 keep(ctx), 1 "keyword gone"(phantom). Find the phantom row.
     assert_equal(_diff_row_text(c, 1, gx, w), String("keyword gone"))
     assert_equal(c.get(gx, 1).attr.fg, SYN_KEYWORD)        # 'k'
@@ -1748,20 +1748,20 @@ def test_diff_view_phantom_rows_scroll_horizontally() raises:
     """Removed (phantom) rows scroll horizontally with the code, their syntax
     spans shifted along — before, they stayed pinned at column 0, so the end
     of a long removed line could never be reviewed."""
-    var ed = _diff_editor(
+    var editor = _diff_editor(
         string_list(String("keep"), String("0123456789keyword tail")),
         string_list(String("keep")),
     )
     var hl = List[Highlight]()
     hl.append(Highlight(0, 10, 17, Attr(SYN_KEYWORD, EDITOR_BG)))
-    ed.diff_phantom_hl = List[List[Highlight]]()
-    ed.diff_phantom_hl.append(hl^)
-    ed.scroll_x = 10
+    editor.diff_phantom_hl = List[List[Highlight]]()
+    editor.diff_phantom_hl.append(hl^)
+    editor.scroll_x = 10
     var w = 60
     var h = 8
     var c = Canvas(w, h)
-    ed.paint(c, Rect(0, 0, w, h), False)
-    var gx = ed._total_gutter()
+    editor.paint(c, Rect(0, 0, w, h), False)
+    var gx = editor._total_gutter()
     assert_equal(_diff_row_text(c, 1, gx, w), String("keyword tail"))
     assert_equal(c.get(gx, 1).attr.fg, SYN_KEYWORD)        # 'k'
     assert_equal(c.get(gx + 6, 1).attr.fg, SYN_KEYWORD)    # 'd'
@@ -1773,30 +1773,30 @@ def test_diff_view_long_phantom_widens_horizontal_scroll() raises:
     and scrolling to its end sticks even with the caret on a short row
     (the per-frame clamp used to snap ``scroll_x`` back to that row's
     length)."""
-    var ed = _diff_editor(
+    var editor = _diff_editor(
         string_list(String("keep"), String("x") * 100),
         string_list(String("keep")),
     )
     var view = Rect(0, 0, 40, 8)
-    var max_x = ed.max_scroll_x(view)
-    assert_equal(max_x, 100 - ed._content_width(view))
-    ed.scroll_x = max_x
-    ed.clamp_scroll(view)
-    assert_equal(ed.scroll_x, max_x)
+    var max_x = editor.max_scroll_x(view)
+    assert_equal(max_x, 100 - editor._content_width(view))
+    editor.scroll_x = max_x
+    editor.clamp_scroll(view)
+    assert_equal(editor.scroll_x, max_x)
 
 
 def test_diff_view_unhighlighted_text_uses_identifier_color() raises:
     """Real rows with no syntax spans render in the SYN_IDENT baseline (green),
     matching the normal editor — not white. Regression for the white-variable bug."""
-    var ed = _diff_editor(
+    var editor = _diff_editor(
         string_list(String("keep")),
         string_list(String("keep"), String("foo bar baz")),
     )
     var w = 60
     var h = 8
     var c = Canvas(w, h)
-    ed.paint(c, Rect(0, 0, w, h), False)
-    var gx = ed._total_gutter()
+    editor.paint(c, Rect(0, 0, w, h), False)
+    var gx = editor._total_gutter()
     # Row 1 is the added "foo bar baz" (a real buffer row, no highlights).
     assert_equal(_diff_row_text(c, 1, gx, w), String("foo bar baz"))
     assert_equal(c.get(gx, 1).attr.fg, SYN_IDENT)
@@ -1806,16 +1806,16 @@ def test_diff_view_unhighlighted_text_uses_identifier_color() raises:
 def test_diff_view_dims_unchanged_context_lines() raises:
     """Unchanged context rows are faded (fg+bg blended toward black) so the
     changed rows pop — turning their colors truecolor. Regression guard."""
-    var ed = _diff_editor(
+    var editor = _diff_editor(
         string_list(String("ctx"), String("old")),
         string_list(String("ctx"), String("new")),
     )
-    ed.review_palette = built_in_themes()[0].palette.copy()
+    editor.review_palette = built_in_themes()[0].palette.copy()
     var w = 40
     var h = 8
     var c = Canvas(w, h)
-    ed.paint(c, Rect(0, 0, w, h), False)
-    var gx = ed._total_gutter()
+    editor.paint(c, Rect(0, 0, w, h), False)
+    var gx = editor._total_gutter()
     # Row 0 is context "ctx": dimmed → truecolor fg + bg.
     var cx = c.get(gx, 0).attr
     assert_true((cx.color_mode & FG_TRUECOLOR) != 0)
@@ -2025,12 +2025,12 @@ def test_diff_view_intraline_emphasis_render() raises:
     """The rendered diff emphasizes the changed characters: a stronger green
     on the new line's changed bytes and a stronger red on the old (phantom)
     line's, while the unchanged parts keep the faint wash."""
-    var ed = _diff_editor(string_list(String("foo bar")), string_list(String("foo baz")))
+    var editor = _diff_editor(string_list(String("foo bar")), string_list(String("foo baz")))
     var w = 40
     var h = 6
     var c = Canvas(w, h)
-    ed.paint(c, Rect(0, 0, w, h), False)
-    var gx = ed._total_gutter()
+    editor.paint(c, Rect(0, 0, w, h), False)
+    var gx = editor._total_gutter()
     # Row 0 = phantom "foo bar": 'r' (byte 6) gets the strong red, 'f' the wash.
     assert_equal(_diff_row_text(c, 0, gx, w), String("foo bar"))
     assert_equal(c.get(gx, 0).attr.bg, DIFF_REM_BG)
@@ -2046,16 +2046,16 @@ def test_goto_change_chunk_navigates_and_builds_preview() raises:
     at each chunk start and stamping a ``pending_git_revert`` carrying the
     old (HEAD) lines for the inline-diff preview."""
     var head = String("a\nb\nc\nd\ne\nf\n")
-    var ed = Editor(String("a\nB\nc\nd\nE\nf\n"))
-    ed.git_changes_visible = True
-    ed.set_git_head_text(head, True)
-    var marks = diff_buffer_against_head(head, ed.buffer.lines)
-    ed.set_git_changes(marks^)
+    var editor = Editor(String("a\nB\nc\nd\nE\nf\n"))
+    editor.git_changes_visible = True
+    editor.set_git_head_text(head, True)
+    var marks = diff_buffer_against_head(head, editor.buffer.lines)
+    editor.set_git_changes(marks^)
     var view = Rect(0, 0, 80, 24)
     # Two modified chunks: row 1 ("B") and row 4 ("E").
-    assert_true(ed.goto_change_chunk(1, view))
-    assert_equal(ed.selections[0].row, 1)
-    var req1 = ed.consume_git_revert_request()
+    assert_true(editor.goto_change_chunk(1, view))
+    assert_equal(editor.selections[0].row, 1)
+    var req1 = editor.consume_git_revert_request()
     assert_true(Bool(req1))
     var r1 = req1.value().copy()
     assert_equal(r1.row, 1)
@@ -2063,29 +2063,29 @@ def test_goto_change_chunk_navigates_and_builds_preview() raises:
     assert_equal(len(r1.head_lines), 1)
     assert_equal(r1.head_lines[0], String("b"))
     # Next chunk.
-    assert_true(ed.goto_change_chunk(1, view))
-    assert_equal(ed.selections[0].row, 4)
-    var req2 = ed.consume_git_revert_request()
+    assert_true(editor.goto_change_chunk(1, view))
+    assert_equal(editor.selections[0].row, 4)
+    var req2 = editor.consume_git_revert_request()
     assert_true(Bool(req2))
     assert_equal(req2.value().head_lines[0], String("e"))
     # No chunk past the last one.
-    assert_true(not ed.goto_change_chunk(1, view))
+    assert_true(not editor.goto_change_chunk(1, view))
     # Walk back up.
-    assert_true(ed.goto_change_chunk(-1, view))
-    assert_equal(ed.selections[0].row, 1)
+    assert_true(editor.goto_change_chunk(-1, view))
+    assert_equal(editor.selections[0].row, 1)
 
 
 def test_revert_chunk_at_cursor_restores_head() raises:
     """Cmd+Alt+Z reverts the chunk under the caret straight to HEAD."""
     var head = String("a\nb\nc\n")
-    var ed = Editor(String("a\nBETA\nc\n"))
-    ed.git_changes_visible = True
-    ed.set_git_head_text(head, True)
-    var marks = diff_buffer_against_head(head, ed.buffer.lines)
-    ed.set_git_changes(marks^)
-    ed.move_to(1, 0, False)
-    assert_true(ed.revert_chunk_at_cursor())
-    assert_equal(ed.buffer.line(1), String("b"))
+    var editor = Editor(String("a\nBETA\nc\n"))
+    editor.git_changes_visible = True
+    editor.set_git_head_text(head, True)
+    var marks = diff_buffer_against_head(head, editor.buffer.lines)
+    editor.set_git_changes(marks^)
+    editor.move_to(1, 0, False)
+    assert_true(editor.revert_chunk_at_cursor())
+    assert_equal(editor.buffer.line(1), String("b"))
     # A caret on an unchanged line has nothing to revert.
     var ed2 = Editor(String("a\nb\nc\n"))
     ed2.set_git_head_text(String("a\nb\nc\n"), True)

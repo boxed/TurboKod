@@ -62,17 +62,17 @@ def _rust_text() -> String:
 
 
 def _assert_matches_full_pass(
-    ed: Editor, ext: String, mut registry: GrammarRegistry, step: Int,
+    editor: Editor, ext: String, mut registry: GrammarRegistry, step: Int,
 ) raises:
-    """``ed.highlights`` against a tokenize of the same lines from nothing."""
+    """``editor.highlights`` against a tokenize of the same lines from nothing."""
     var cache = HighlightCache()
     var full = HighlightList()
-    sync_highlights(ext, ed.buffer.lines, 0, registry, cache, full, -1)
-    if len(ed.highlights) != len(full):
-        print("step", step, "count", len(ed.highlights), "full", len(full))
-    assert_equal(len(ed.highlights), len(full))
+    sync_highlights(ext, editor.buffer.lines, 0, registry, cache, full, -1)
+    if len(editor.highlights) != len(full):
+        print("step", step, "count", len(editor.highlights), "full", len(full))
+    assert_equal(len(editor.highlights), len(full))
     for full_item_index in range(len(full)):
-        var a = ed.highlights[full_item_index]
+        var a = editor.highlights[full_item_index]
         var b = full[full_item_index]
         if a.row != b.row or a.col_start != b.col_start \
                 or a.col_end != b.col_end or a.attr != b.attr:
@@ -84,24 +84,24 @@ def _assert_matches_full_pass(
 
 
 def _assert_first_rows_match_full_pass(
-    ed: Editor, ext: String, mut registry: GrammarRegistry, through: Int,
+    editor: Editor, ext: String, mut registry: GrammarRegistry, through: Int,
     step: Int,
 ) raises:
     """The highlights on rows ``<= through`` against a full pass's: what a
     pass that stopped early still has to have right."""
     var cache = HighlightCache()
     var full = HighlightList()
-    sync_highlights(ext, ed.buffer.lines, 0, registry, cache, full, -1)
+    sync_highlights(ext, editor.buffer.lines, 0, registry, cache, full, -1)
     var a = 0
     var b = 0
     while True:
-        while a < len(ed.highlights) and ed.highlights.row(a) > through:
+        while a < len(editor.highlights) and editor.highlights.row(a) > through:
             a += 1
         while b < len(full) and full.row(b) > through:
             b += 1
-        if a >= len(ed.highlights) or b >= len(full):
+        if a >= len(editor.highlights) or b >= len(full):
             break
-        var x = ed.highlights[a]
+        var x = editor.highlights[a]
         var y = full[b]
         if x.row != y.row or x.col_start != y.col_start \
                 or x.col_end != y.col_end or not (x.attr == y.attr):
@@ -112,7 +112,7 @@ def _assert_first_rows_match_full_pass(
         assert_true(x.attr == y.attr)
         a += 1
         b += 1
-    assert_equal(a >= len(ed.highlights), b >= len(full))
+    assert_equal(a >= len(editor.highlights), b >= len(full))
 
 
 def _random_edits(
@@ -130,10 +130,10 @@ def _random_edits(
     everything."""
     var registry = GrammarRegistry()
     var speller = Speller()
-    var ed = Editor(text)
-    ed.file_path = String("fuzz.") + ext
-    ed.flush_highlights(registry, speller)
-    _assert_matches_full_pass(ed, ext, registry, -1)
+    var editor = Editor(text)
+    editor.file_path = String("fuzz.") + ext
+    editor.flush_highlights(registry, speller)
+    _assert_matches_full_pass(editor, ext, registry, -1)
     var chars = String("\"#()x '/*{}")
     var pastes = [
         String("a = \"\"\"x\ny\"\"\"\nz\n"), String("/* c\n d */\n"),
@@ -147,53 +147,53 @@ def _random_edits(
         var roll = (state // 65536) % 100
         state = (state * 1103515245 + 12345) % 2147483648
         var pick = state // 65536
-        var rows = ed.buffer.line_count()
+        var rows = editor.buffer.line_count()
         if roll < 22:
             var bytes = chars.as_bytes()
-            _ = ed.handle_key(_key(UInt32(Int(bytes[pick % len(bytes)]))), _VIEW)
+            _ = editor.handle_key(_key(UInt32(Int(bytes[pick % len(bytes)]))), _VIEW)
         elif roll < 38:
-            _ = ed.handle_key(_key(KEY_ENTER), _VIEW)
+            _ = editor.handle_key(_key(KEY_ENTER), _VIEW)
         elif roll < 50:
-            _ = ed.handle_key(_key(KEY_BACKSPACE), _VIEW)
+            _ = editor.handle_key(_key(KEY_BACKSPACE), _VIEW)
         elif roll < 58:
-            _ = ed.handle_key(_key(KEY_DELETE), _VIEW)
+            _ = editor.handle_key(_key(KEY_DELETE), _VIEW)
         elif roll < 66:
-            ed.paste_text(pastes[pick % len(pastes)])
+            editor.paste_text(pastes[pick % len(pastes)])
         elif roll < 74:
-            _ = ed.undo()
+            _ = editor.undo()
         elif roll < 78:
-            _ = ed.redo()
+            _ = editor.redo()
         elif roll < 88:
             # A selection over a few rows, replaced or deleted next.
             var top = pick % rows
             var bottom = min(rows - 1, top + 1 + (pick // 7) % 3)
-            ed.move_to(top, (pick // 3) % (ed.buffer.line_length(top) + 1), False)
-            ed.move_to(bottom, (pick // 5) % (ed.buffer.line_length(bottom) + 1), True)
+            editor.move_to(top, (pick // 3) % (editor.buffer.line_length(top) + 1), False)
+            editor.move_to(bottom, (pick // 5) % (editor.buffer.line_length(bottom) + 1), True)
         else:
             var row = pick % rows
-            ed.move_to(row, (pick // 11) % (ed.buffer.line_length(row) + 1), False)
+            editor.move_to(row, (pick // 11) % (editor.buffer.line_length(row) + 1), False)
         if sliced:
             # The window anywhere in the buffer: far enough below what is
             # tokenized and its rows are only a guess, so what has to be
             # right is everything above ``pending_row``.
-            var top = (pick // 17) % ed.buffer.line_count()
-            var need = min(top + 60, ed.buffer.line_count() - 1)
-            ed.flush_highlights(registry, speller, need, 0, top)
-            if ed.highlights_pending():
+            var top = (pick // 17) % editor.buffer.line_count()
+            var need = min(top + 60, editor.buffer.line_count() - 1)
+            editor.flush_highlights(registry, speller, need, 0, top)
+            if editor.highlights_pending():
                 _assert_first_rows_match_full_pass(
-                    ed, ext, registry, ed._hl_cache.pending_row - 1, step,
+                    editor, ext, registry, editor._hl_cache.pending_row - 1, step,
                 )
             else:
-                _assert_matches_full_pass(ed, ext, registry, step)
+                _assert_matches_full_pass(editor, ext, registry, step)
             if step % drain_every == drain_every - 1:
-                ed.flush_highlights(registry, speller)
-                assert_true(not ed.highlights_pending())
-                _assert_matches_full_pass(ed, ext, registry, step)
+                editor.flush_highlights(registry, speller)
+                assert_true(not editor.highlights_pending())
+                _assert_matches_full_pass(editor, ext, registry, step)
         elif (pick // 13) % 3 != 0:
-            ed.flush_highlights(registry, speller)
-            _assert_matches_full_pass(ed, ext, registry, step)
-    ed.flush_highlights(registry, speller)
-    _assert_matches_full_pass(ed, ext, registry, steps)
+            editor.flush_highlights(registry, speller)
+            _assert_matches_full_pass(editor, ext, registry, step)
+    editor.flush_highlights(registry, speller)
+    _assert_matches_full_pass(editor, ext, registry, steps)
     registry.release()
 
 
@@ -241,20 +241,20 @@ def test_a_window_far_down_a_big_file_is_colored_before_the_rows_above() raises:
         text += String("def f") + String(number) + String("(a):\n    return 'x'\n")
     var registry = GrammarRegistry()
     var speller = Speller()
-    var ed = Editor(text)
-    ed.file_path = String("big.py")
-    ed.flush_highlights(registry, speller, 660, 0, 600)
-    assert_true(ed.highlights_pending())
-    assert_true(ed._hl_cache.pending_row < 600)
+    var editor = Editor(text)
+    editor.file_path = String("big.py")
+    editor.flush_highlights(registry, speller, 660, 0, 600)
+    assert_true(editor.highlights_pending())
+    assert_true(editor._hl_cache.pending_row < 600)
     # The rows on screen have their colors already — here the right ones,
     # the guess having started at a ``def``…
     var cache = HighlightCache()
     var full = HighlightList()
-    sync_highlights(String("py"), ed.buffer.lines, 0, registry, cache, full, -1)
+    sync_highlights(String("py"), editor.buffer.lines, 0, registry, cache, full, -1)
     var shown = 0
     var b = 0
-    for a in range(len(ed.highlights)):
-        var h = ed.highlights[a]
+    for a in range(len(editor.highlights)):
+        var h = editor.highlights[a]
         if h.row < 600 or h.row > 660:
             continue
         while full.row(b) < 600:
@@ -268,10 +268,10 @@ def test_a_window_far_down_a_big_file_is_colored_before_the_rows_above() raises:
         b += 1
     assert_true(shown > 100)
     # …and the pass still gets to all of it.
-    ed.flush_highlights(registry, speller)
-    assert_true(not ed.highlights_pending())
-    assert_equal(ed._hl_cache.full_passes, 1)
-    _assert_matches_full_pass(ed, String("py"), registry, 0)
+    editor.flush_highlights(registry, speller)
+    assert_true(not editor.highlights_pending())
+    assert_equal(editor._hl_cache.full_passes, 1)
+    _assert_matches_full_pass(editor, String("py"), registry, 0)
     registry.release()
 
 
@@ -283,28 +283,28 @@ def test_a_pass_stops_at_the_rows_asked_for_and_resumes() raises:
         text += String("def f") + String(number) + String("(a):\n    return 'x'\n")
     var registry = GrammarRegistry()
     var speller = Speller()
-    var ed = Editor(text)
-    ed.file_path = String("big.py")
-    ed.flush_highlights(registry, speller, 40, 0)
-    assert_true(ed.highlights_pending())
-    assert_equal(ed._hl_cache.pending_row, 41)
-    _assert_first_rows_match_full_pass(ed, String("py"), registry, 40, 0)
+    var editor = Editor(text)
+    editor.file_path = String("big.py")
+    editor.flush_highlights(registry, speller, 40, 0)
+    assert_true(editor.highlights_pending())
+    assert_equal(editor._hl_cache.pending_row, 41)
+    _assert_first_rows_match_full_pass(editor, String("py"), registry, 40, 0)
     # Nothing below has been touched yet.
-    assert_true(ed.highlights.row(len(ed.highlights) - 1) <= 40)
+    assert_true(editor.highlights.row(len(editor.highlights) - 1) <= 40)
     # The next paints carry on from there, a row at a time with no budget…
-    ed.flush_highlights(registry, speller, 40, 0)
-    assert_equal(ed._hl_cache.pending_row, 42)
+    editor.flush_highlights(registry, speller, 40, 0)
+    assert_equal(editor._hl_cache.pending_row, 42)
     # …an edit above the frontier is redone without starting over…
-    ed.move_to(10, 4, False)
-    _ = ed.handle_key(_key(KEY_ENTER), _VIEW)
-    ed.flush_highlights(registry, speller, 40, 0)
-    assert_equal(ed._hl_cache.full_passes, 1)
-    _assert_first_rows_match_full_pass(ed, String("py"), registry, 40, 1)
+    editor.move_to(10, 4, False)
+    _ = editor.handle_key(_key(KEY_ENTER), _VIEW)
+    editor.flush_highlights(registry, speller, 40, 0)
+    assert_equal(editor._hl_cache.full_passes, 1)
+    _assert_first_rows_match_full_pass(editor, String("py"), registry, 40, 1)
     # …and a caller that asks for everything gets it.
-    ed.flush_highlights(registry, speller)
-    assert_true(not ed.highlights_pending())
-    assert_equal(ed._hl_cache.full_passes, 1)
-    _assert_matches_full_pass(ed, String("py"), registry, 2)
+    editor.flush_highlights(registry, speller)
+    assert_true(not editor.highlights_pending())
+    assert_equal(editor._hl_cache.full_passes, 1)
+    _assert_matches_full_pass(editor, String("py"), registry, 2)
     registry.release()
 
 
@@ -314,53 +314,53 @@ def test_a_split_or_joined_line_is_not_a_full_pass() raises:
     # edit was.
     var registry = GrammarRegistry()
     var speller = Speller()
-    var ed = Editor(_python_text())
-    ed.file_path = String("a.py")
-    ed.flush_highlights(registry, speller)
-    assert_equal(ed._hl_cache.full_passes, 1)
-    ed.move_to(9, 4, False)
-    _ = ed.handle_key(_key(KEY_ENTER), _VIEW)
-    ed.flush_highlights(registry, speller)
-    _ = ed.handle_key(_key(KEY_BACKSPACE), _VIEW)
-    ed.flush_highlights(registry, speller)
-    ed.paste_text(String("first = 1\nsecond = 2\nthird = 3\n"))
-    ed.flush_highlights(registry, speller)
-    assert_equal(ed._hl_cache.full_passes, 1)
-    _assert_matches_full_pass(ed, String("py"), registry, 0)
+    var editor = Editor(_python_text())
+    editor.file_path = String("a.py")
+    editor.flush_highlights(registry, speller)
+    assert_equal(editor._hl_cache.full_passes, 1)
+    editor.move_to(9, 4, False)
+    _ = editor.handle_key(_key(KEY_ENTER), _VIEW)
+    editor.flush_highlights(registry, speller)
+    _ = editor.handle_key(_key(KEY_BACKSPACE), _VIEW)
+    editor.flush_highlights(registry, speller)
+    editor.paste_text(String("first = 1\nsecond = 2\nthird = 3\n"))
+    editor.flush_highlights(registry, speller)
+    assert_equal(editor._hl_cache.full_passes, 1)
+    _assert_matches_full_pass(editor, String("py"), registry, 0)
     # …and undoing and redoing it.
-    assert_true(ed.undo())
-    ed.flush_highlights(registry, speller)
-    assert_true(ed.redo())
-    ed.flush_highlights(registry, speller)
-    assert_equal(ed._hl_cache.full_passes, 1)
-    _assert_matches_full_pass(ed, String("py"), registry, 1)
+    assert_true(editor.undo())
+    editor.flush_highlights(registry, speller)
+    assert_true(editor.redo())
+    editor.flush_highlights(registry, speller)
+    assert_equal(editor._hl_cache.full_passes, 1)
+    _assert_matches_full_pass(editor, String("py"), registry, 1)
     registry.release()
 
 
 def test_the_buffer_reports_the_rows_an_edit_left_alone() raises:
-    var ed = Editor(String("a\nb\nc\nd\ne\nf"))
-    _ = ed.buffer.take_edit_span()
+    var editor = Editor(String("a\nb\nc\nd\ne\nf"))
+    _ = editor.buffer.take_edit_span()
     # Nothing since: more rows than there are, top and bottom.
-    var none = ed.buffer.take_edit_span()
+    var none = editor.buffer.take_edit_span()
     assert_true(none[0] > 6 and none[1] > 6)
     # A split: the row and the new one below it are the edit.
-    _ = ed.buffer.split(2, 1)
-    var split = ed.buffer.take_edit_span()
+    _ = editor.buffer.split(2, 1)
+    var split = editor.buffer.take_edit_span()
     assert_equal(split[0], 2)
     assert_equal(split[1], 3)
     # Two edits before the next take: from the upper one to the lower.
-    ed.buffer.delete_rows(5, 1)
-    ed.buffer.insert(1, 0, String("x"))
-    var both = ed.buffer.take_edit_span()
+    editor.buffer.delete_rows(5, 1)
+    editor.buffer.insert(1, 0, String("x"))
+    var both = editor.buffer.take_edit_span()
     assert_equal(both[0], 1)
     assert_equal(both[1], 1)
     # A whole new line list: what the two have in common at each end.
-    var lines = ed.buffer.lines.copy()
+    var lines = editor.buffer.lines.copy()
     lines[3] = String("changed")
-    ed.buffer.replace_lines(lines^, List[Bool]())
-    var swapped = ed.buffer.take_edit_span()
+    editor.buffer.replace_lines(lines^, List[Bool]())
+    var swapped = editor.buffer.take_edit_span()
     assert_equal(swapped[0], 3)
-    assert_equal(swapped[1], ed.buffer.line_count() - 4)
+    assert_equal(swapped[1], editor.buffer.line_count() - 4)
 
 
 def main() raises:

@@ -53,8 +53,8 @@ struct Doc(Movable):
     var row_first: List[Int]
     """The visual row where that line's first segment is."""
 
-    def __init__(out self, var ed: Editor):
-        self.ed = ed^
+    def __init__(out self, var editor: Editor):
+        self.ed = editor^
         self.width = 0
         self.row_line = List[Int]()
         self.row_first = List[Int]()
@@ -101,18 +101,18 @@ def tk_ios_doc_new(
     long as tokenizing the file does: call it off the main thread."""
     if core == 0:
         return 0
-    var ed = Editor(string_from_address(text_ptr, text_len))
-    ed.file_path = string_from_address(path_ptr, path_len)
-    ed.caret_visible = False
-    ed.sticky_scroll = False
-    ed.minimap_visible = False
-    ed.dirty = False
+    var editor = Editor(string_from_address(text_ptr, text_len))
+    editor.file_path = string_from_address(path_ptr, path_len)
+    editor.caret_visible = False
+    editor.sticky_scroll = False
+    editor.minimap_visible = False
+    editor.dirty = False
     ref c = _core(core)[]
-    ed.flush_highlights(c.registry, c.speller)
+    editor.flush_highlights(c.registry, c.speller)
     var addr = external_call["malloc", Int](size_of[Doc]())
     if addr == 0:
         return 0
-    _doc(addr).unsafe_write(Doc(ed^))
+    _doc(addr).unsafe_write(Doc(editor^))
     return addr
 
 

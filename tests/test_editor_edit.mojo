@@ -60,28 +60,28 @@ def test_editor_fold_collapse() raises:
     """Collapsing a fold region hides its inner rows from the layout, makes
     vertical movement step over them, and snaps move_to off them; expanding
     restores. The start line stays visible."""
-    var ed = Editor(String("a\nb\nc\nd\ne\nf"))  # lines 0..5
+    var editor = Editor(String("a\nb\nc\nd\ne\nf"))  # lines 0..5
     var regions = List[TextEditEntry]()
     regions.append(TextEditEntry(1, 0, 3, 0, String("")))  # fold lines 1..3
-    ed.set_fold_regions(regions^)
-    assert_true(not ed._is_row_hidden(2))      # not folded yet
-    ed.toggle_fold_at(1)                        # collapse
-    assert_true(not ed._is_row_hidden(1))      # start stays visible
-    assert_true(ed._is_row_hidden(2))
-    assert_true(ed._is_row_hidden(3))
-    assert_true(not ed._is_row_hidden(4))
+    editor.set_fold_regions(regions^)
+    assert_true(not editor._is_row_hidden(2))      # not folded yet
+    editor.toggle_fold_at(1)                        # collapse
+    assert_true(not editor._is_row_hidden(1))      # start stays visible
+    assert_true(editor._is_row_hidden(2))
+    assert_true(editor._is_row_hidden(3))
+    assert_true(not editor._is_row_hidden(4))
     # move_to onto a hidden row snaps up to the fold start.
-    ed.move_to(2, 0, False)
-    assert_equal(ed.selections[0].row, 1)
+    editor.move_to(2, 0, False)
+    assert_equal(editor.selections[0].row, 1)
     # Down-arrow from the start steps over the collapsed body to line 4.
-    ed.move_to(1, 0, False)
-    ed._move_down(False, 80)
-    assert_equal(ed.selections[0].row, 4)
+    editor.move_to(1, 0, False)
+    editor._move_down(False, 80)
+    assert_equal(editor.selections[0].row, 4)
     # Up-arrow from line 4 steps back over the body to the start (1).
-    ed._move_up(False, 80)
-    assert_equal(ed.selections[0].row, 1)
+    editor._move_up(False, 80)
+    assert_equal(editor.selections[0].row, 1)
     # The layout omits hidden rows 2 and 3.
-    var layout = ed._layout_lines(10, 80)
+    var layout = editor._layout_lines(10, 80)
     var saw2 = False
     var saw3 = False
     for ref segment in layout:
@@ -92,8 +92,8 @@ def test_editor_fold_collapse() raises:
     assert_true(not saw2)
     assert_true(not saw3)
     # Expanding restores visibility.
-    ed.toggle_fold_at(1)
-    assert_true(not ed._is_row_hidden(2))
+    editor.toggle_fold_at(1)
+    assert_true(not editor._is_row_hidden(2))
 
 
 def test_editor_sticky_rows() raises:
@@ -107,34 +107,34 @@ def test_editor_sticky_rows() raises:
     #  4
     #  5     def g():
     #  6         z = 3
-    var ed = Editor(
+    var editor = Editor(
         String("class A:\n    def f():\n        x = 1\n        y = 2\n")
         + String("\n    def g():\n        z = 3")
     )
     # Inside f(): both the class and def headers stick, class first.
-    var s3 = ed._sticky_rows(3, 5)
+    var s3 = editor._sticky_rows(3, 5)
     assert_equal(len(s3), 2)
     assert_equal(s3[0], 0)
     assert_equal(s3[1], 1)
     # On the def line itself only the class encloses it.
-    var s1 = ed._sticky_rows(1, 5)
+    var s1 = editor._sticky_rows(1, 5)
     assert_equal(len(s1), 1)
     assert_equal(s1[0], 0)
     # Top-level line has nothing above it.
-    assert_equal(len(ed._sticky_rows(0, 5)), 0)
+    assert_equal(len(editor._sticky_rows(0, 5)), 0)
     # A blank top line borrows the indent of the first real line below it.
     # Row 4 sits above ``def g`` (indent 4), so only the class encloses
     # that level — ``def f`` has already scrolled out of context.
-    var s4 = ed._sticky_rows(4, 5)
+    var s4 = editor._sticky_rows(4, 5)
     assert_equal(len(s4), 1)
     assert_equal(s4[0], 0)
     # Inside g(): class + g header, not the sibling f.
-    var s6 = ed._sticky_rows(6, 5)
+    var s6 = editor._sticky_rows(6, 5)
     assert_equal(len(s6), 2)
     assert_equal(s6[0], 0)
     assert_equal(s6[1], 5)
     # Budget caps the depth.
-    assert_equal(len(ed._sticky_rows(3, 1)), 1)
+    assert_equal(len(editor._sticky_rows(3, 1)), 1)
 
 
 def test_editor_sticky_rows_multiline() raises:
@@ -151,14 +151,14 @@ def test_editor_sticky_rows_multiline() raises:
     #  6         + b
     #  7     )
     #  8     return x
-    var ed = Editor(
+    var editor = Editor(
         String("def f(\n    a,\n    b,\n):\n    x = (\n        a\n")
         + String("        + b\n    )\n    return x")
     )
     # Top at the body line ``return x`` (row 8): the whole broken
     # signature sticks — its picked dedent ``):`` snaps to ``def f(`` and
     # expands back down through ``):``.
-    var s8 = ed._sticky_rows(8, 8)
+    var s8 = editor._sticky_rows(8, 8)
     assert_equal(len(s8), 4)
     assert_equal(s8[0], 0)  # def f(
     assert_equal(s8[1], 1)  # a,
@@ -166,7 +166,7 @@ def test_editor_sticky_rows_multiline() raises:
     assert_equal(s8[3], 3)  # ):
     # Top inside the ``x = (`` expression (row 6, ``+ b``): the signature
     # plus the full assignment expression stick.
-    var s6 = ed._sticky_rows(6, 8)
+    var s6 = editor._sticky_rows(6, 8)
     assert_equal(len(s6), 8)
     assert_equal(s6[0], 0)  # def f(
     assert_equal(s6[3], 3)  # ):
@@ -181,13 +181,13 @@ def test_editor_sticky_scroll_paints_headers() raises:
     with the enclosing-scope headers and underlines the bottom row as a
     divider. Headless paint pass — guards the overlay against crashes /
     off-by-ones the pure ``_sticky_rows`` test can't reach."""
-    var ed = Editor(
+    var editor = Editor(
         String("class A:\n    def f():\n        x = 1\n        y = 2\n")
         + String("\n    def g():\n        z = 3")
     )
-    ed.scroll_y = 3  # top visible buffer row is "        y = 2"
+    editor.scroll_y = 3  # top visible buffer row is "        y = 2"
     var c = Canvas(40, 10)
-    ed.paint(c, Rect(0, 0, 40, 10), False)
+    editor.paint(c, Rect(0, 0, 40, 10), False)
     # Row 0: "class A:" (outermost), row 1: "    def f():".
     assert_equal(c.get(0, 0).glyph, String("c"))
     assert_equal(c.get(6, 0).glyph, String("A"))  # "class " then A
@@ -198,24 +198,24 @@ def test_editor_sticky_scroll_paints_headers() raises:
     assert_true((c.get(0, 0).attr.style & STYLE_UNDERLINE) == 0)
     # Toggling sticky off leaves the scrolled content unobscured: row 0
     # shows the real top line "        y = 2", not the class header.
-    ed.sticky_scroll = False
+    editor.sticky_scroll = False
     var c2 = Canvas(40, 10)
-    ed.paint(c2, Rect(0, 0, 40, 10), False)
+    editor.paint(c2, Rect(0, 0, 40, 10), False)
     assert_equal(c2.get(8, 0).glyph, String("y"))
 
 
 def test_editor_typing_and_arrows() raises:
-    var ed = Editor(String("hello"))
-    assert_equal(ed.selections[0].col, 0)
-    _ = ed.handle_key(_key(KEY_END), _VIEW)
-    assert_equal(ed.selections[0].col, 5)
-    _ = ed.handle_key(_key(UInt32(ord("!"))), _VIEW)
-    assert_equal(ed.buffer.line(0), String("hello!"))
-    assert_equal(ed.selections[0].col, 6)
-    _ = ed.handle_key(_key(KEY_LEFT), _VIEW)
-    assert_equal(ed.selections[0].col, 5)
-    _ = ed.handle_key(_key(KEY_HOME), _VIEW)
-    assert_equal(ed.selections[0].col, 0)
+    var editor = Editor(String("hello"))
+    assert_equal(editor.selections[0].col, 0)
+    _ = editor.handle_key(_key(KEY_END), _VIEW)
+    assert_equal(editor.selections[0].col, 5)
+    _ = editor.handle_key(_key(UInt32(ord("!"))), _VIEW)
+    assert_equal(editor.buffer.line(0), String("hello!"))
+    assert_equal(editor.selections[0].col, 6)
+    _ = editor.handle_key(_key(KEY_LEFT), _VIEW)
+    assert_equal(editor.selections[0].col, 5)
+    _ = editor.handle_key(_key(KEY_HOME), _VIEW)
+    assert_equal(editor.selections[0].col, 0)
 
 
 def test_editor_typing_non_ascii() raises:
@@ -223,47 +223,47 @@ def test_editor_typing_non_ascii() raises:
     # offsets, so typing one must advance the cursor by 2 — a bare +1 left
     # the caret mid-codepoint and the next keystroke spliced bytes inside the
     # glyph. Regression for the macOS Swedish-keyboard report.
-    var ed = Editor(String(""))
-    _ = ed.handle_key(_key(UInt32(0xF6)), _VIEW)   # ö
-    assert_equal(ed.buffer.line(0), String("ö"))
-    assert_equal(ed.selections[0].col, 2)          # 2 bytes, not 1
-    _ = ed.handle_key(_key(UInt32(ord("x"))), _VIEW)
+    var editor = Editor(String(""))
+    _ = editor.handle_key(_key(UInt32(0xF6)), _VIEW)   # ö
+    assert_equal(editor.buffer.line(0), String("ö"))
+    assert_equal(editor.selections[0].col, 2)          # 2 bytes, not 1
+    _ = editor.handle_key(_key(UInt32(ord("x"))), _VIEW)
     # x lands after the ö, not inside it.
-    assert_equal(ed.buffer.line(0), String("öx"))
-    assert_equal(ed.selections[0].col, 3)
+    assert_equal(editor.buffer.line(0), String("öx"))
+    assert_equal(editor.selections[0].col, 3)
     # Consecutive multi-byte inserts chain correctly.
-    _ = ed.handle_key(_key(UInt32(0xE5)), _VIEW)   # å
-    _ = ed.handle_key(_key(UInt32(0xE4)), _VIEW)   # ä
-    assert_equal(ed.buffer.line(0), String("öxåä"))
-    assert_equal(ed.selections[0].col, 7)
+    _ = editor.handle_key(_key(UInt32(0xE5)), _VIEW)   # å
+    _ = editor.handle_key(_key(UInt32(0xE4)), _VIEW)   # ä
+    assert_equal(editor.buffer.line(0), String("öxåä"))
+    assert_equal(editor.selections[0].col, 7)
     # Emoji (U+1F600) is above the BMP Private Use Area and 4 UTF-8 bytes;
     # it must insert whole and advance the cursor by 4 (emoji-palette path).
-    _ = ed.handle_key(_key(UInt32(0x1F600)), _VIEW)
-    assert_equal(ed.buffer.line(0), String("öxåä😀"))
-    assert_equal(ed.selections[0].col, 11)
+    _ = editor.handle_key(_key(UInt32(0x1F600)), _VIEW)
+    assert_equal(editor.buffer.line(0), String("öxåä😀"))
+    assert_equal(editor.selections[0].col, 11)
 
 
 def test_editor_typing_replaces_selection() raises:
-    var ed = Editor(String("hello"))
+    var editor = Editor(String("hello"))
     # Select first 4 chars
     for _ in range(4):
-        _ = ed.handle_key(_key(KEY_RIGHT, MOD_SHIFT), _VIEW)
-    assert_equal(ed.selections[0].col, 4)
-    _ = ed.handle_key(_key(UInt32(ord("X"))), _VIEW)
-    assert_equal(ed.buffer.line(0), String("Xo"))
-    assert_false(ed.has_selection())
-    assert_equal(ed.selections[0].col, 1)
+        _ = editor.handle_key(_key(KEY_RIGHT, MOD_SHIFT), _VIEW)
+    assert_equal(editor.selections[0].col, 4)
+    _ = editor.handle_key(_key(UInt32(ord("X"))), _VIEW)
+    assert_equal(editor.buffer.line(0), String("Xo"))
+    assert_false(editor.has_selection())
+    assert_equal(editor.selections[0].col, 1)
 
 
 def test_editor_backspace_deletes_selection() raises:
-    var ed = Editor(String("hello"))
-    _ = ed.handle_key(_key(KEY_RIGHT), _VIEW)         # cursor at 1
+    var editor = Editor(String("hello"))
+    _ = editor.handle_key(_key(KEY_RIGHT), _VIEW)         # cursor at 1
     for _ in range(3):
-        _ = ed.handle_key(_key(KEY_RIGHT, MOD_SHIFT), _VIEW)
+        _ = editor.handle_key(_key(KEY_RIGHT, MOD_SHIFT), _VIEW)
     # selection covers "ell"
-    _ = ed.handle_key(_key(KEY_BACKSPACE), _VIEW)
-    assert_equal(ed.buffer.line(0), String("ho"))
-    assert_false(ed.has_selection())
+    _ = editor.handle_key(_key(KEY_BACKSPACE), _VIEW)
+    assert_equal(editor.buffer.line(0), String("ho"))
+    assert_false(editor.has_selection())
 
 
 def test_editor_diff_selection_copies_phantom_rows() raises:
@@ -272,175 +272,175 @@ def test_editor_diff_selection_copies_phantom_rows() raises:
     they're shown — so Cmd+C in review mode grabs the deleted code too."""
     # After-file: two kept rows. Two removed lines render between them as
     # phantoms anchored before row 1 (``diff_phantom_buckets[1]``).
-    var ed = Editor(String("kept line\nkept line"))
-    ed.diff_active = True
-    ed.diff_phantom_text = List[String]()
-    ed.diff_phantom_text.append(String("old deleted line"))
-    ed.diff_phantom_text.append(String("another deleted"))
-    ed.diff_phantom_buckets = List[List[Int]]()
-    ed.diff_phantom_buckets.append(List[Int]())          # before row 0: none
+    var editor = Editor(String("kept line\nkept line"))
+    editor.diff_active = True
+    editor.diff_phantom_text = List[String]()
+    editor.diff_phantom_text.append(String("old deleted line"))
+    editor.diff_phantom_text.append(String("another deleted"))
+    editor.diff_phantom_buckets = List[List[Int]]()
+    editor.diff_phantom_buckets.append(List[Int]())          # before row 0: none
     var bucket1 = List[Int]()
     bucket1.append(0)
     bucket1.append(1)
-    ed.diff_phantom_buckets.append(bucket1^)             # before row 1
-    ed.diff_phantom_buckets.append(List[Int]())          # at EOF: none
+    editor.diff_phantom_buckets.append(bucket1^)             # before row 1
+    editor.diff_phantom_buckets.append(List[Int]())          # at EOF: none
     # Select from the top of row 0 through the end of row 1.
-    ed.move_to(0, 0, False)
-    ed.move_to(1, len(ed.buffer.line(1).as_bytes()), True)
-    assert_true(ed.has_selection())
+    editor.move_to(0, 0, False)
+    editor.move_to(1, len(editor.buffer.line(1).as_bytes()), True)
+    assert_true(editor.has_selection())
     assert_equal(
-        ed.selection_text(),
+        editor.selection_text(),
         String("kept line\nold deleted line\nanother deleted\nkept line"),
     )
     # Same buffer/selection without the diff view: only the real rows.
-    ed.diff_active = False
-    assert_equal(ed.selection_text(), String("kept line\nkept line"))
+    editor.diff_active = False
+    assert_equal(editor.selection_text(), String("kept line\nkept line"))
 
 
 def test_editor_cut_whole_line_when_no_selection() raises:
-    var ed = Editor(String("first\nsecond\nthird"))
-    ed.move_to(1, 3, False)
-    ed.cut_to_clipboard()
-    assert_equal(ed.buffer.line_count(), 2)
-    assert_equal(ed.buffer.line(0), String("first"))
-    assert_equal(ed.buffer.line(1), String("third"))
-    assert_equal(ed.selections[0].row, 1); assert_equal(ed.selections[0].col, 0)
+    var editor = Editor(String("first\nsecond\nthird"))
+    editor.move_to(1, 3, False)
+    editor.cut_to_clipboard()
+    assert_equal(editor.buffer.line_count(), 2)
+    assert_equal(editor.buffer.line(0), String("first"))
+    assert_equal(editor.buffer.line(1), String("third"))
+    assert_equal(editor.selections[0].row, 1); assert_equal(editor.selections[0].col, 0)
 
 
 def test_editor_cut_whole_line_only_line() raises:
-    var ed = Editor(String("only line"))
-    ed.move_to(0, 4, False)
-    ed.cut_to_clipboard()
-    assert_equal(ed.buffer.line_count(), 1)
-    assert_equal(ed.buffer.line(0), String(""))
-    assert_equal(ed.selections[0].row, 0); assert_equal(ed.selections[0].col, 0)
+    var editor = Editor(String("only line"))
+    editor.move_to(0, 4, False)
+    editor.cut_to_clipboard()
+    assert_equal(editor.buffer.line_count(), 1)
+    assert_equal(editor.buffer.line(0), String(""))
+    assert_equal(editor.selections[0].row, 0); assert_equal(editor.selections[0].col, 0)
 
 
 def test_editor_smart_indent_mirrors_previous_line() raises:
-    var ed = Editor(String("    hello"))
-    ed.move_to(0, 9, False)
-    _ = ed.handle_key(_key(KEY_ENTER), _VIEW)
-    assert_equal(ed.buffer.line_count(), 2)
-    assert_equal(ed.buffer.line(1), String("    "))
-    assert_equal(ed.selections[0].row, 1); assert_equal(ed.selections[0].col, 4)
+    var editor = Editor(String("    hello"))
+    editor.move_to(0, 9, False)
+    _ = editor.handle_key(_key(KEY_ENTER), _VIEW)
+    assert_equal(editor.buffer.line_count(), 2)
+    assert_equal(editor.buffer.line(1), String("    "))
+    assert_equal(editor.selections[0].row, 1); assert_equal(editor.selections[0].col, 4)
 
 
 def test_editor_smart_indent_after_open_brace() raises:
-    var ed = Editor(String("if (x) {"))
-    ed.move_to(0, 8, False)
-    _ = ed.handle_key(_key(KEY_ENTER), _VIEW)
-    assert_equal(ed.buffer.line(1), String("    "))
-    assert_equal(ed.selections[0].col, 4)
+    var editor = Editor(String("if (x) {"))
+    editor.move_to(0, 8, False)
+    _ = editor.handle_key(_key(KEY_ENTER), _VIEW)
+    assert_equal(editor.buffer.line(1), String("    "))
+    assert_equal(editor.selections[0].col, 4)
 
 
 def test_editor_smart_indent_after_colon() raises:
-    var ed = Editor(String("    def foo():"))
-    ed.move_to(0, 14, False)
-    _ = ed.handle_key(_key(KEY_ENTER), _VIEW)
-    assert_equal(ed.buffer.line(1), String("        "))
-    assert_equal(ed.selections[0].col, 8)
+    var editor = Editor(String("    def foo():"))
+    editor.move_to(0, 14, False)
+    _ = editor.handle_key(_key(KEY_ENTER), _VIEW)
+    assert_equal(editor.buffer.line(1), String("        "))
+    assert_equal(editor.selections[0].col, 8)
 
 
 def test_editor_cut_selection() raises:
-    var ed = Editor(String("hello world"))
+    var editor = Editor(String("hello world"))
     for _ in range(5):
-        _ = ed.handle_key(_key(KEY_RIGHT, MOD_SHIFT), _VIEW)
-    var cut = ed.cut_selection()
+        _ = editor.handle_key(_key(KEY_RIGHT, MOD_SHIFT), _VIEW)
+    var cut = editor.cut_selection()
     assert_equal(cut, String("hello"))
-    assert_equal(ed.buffer.line(0), String(" world"))
-    assert_false(ed.has_selection())
+    assert_equal(editor.buffer.line(0), String(" world"))
+    assert_false(editor.has_selection())
 
 
 def test_editor_paste_text_single_line() raises:
-    var ed = Editor(String("hello"))
-    ed.move_to(0, 5, False)
-    ed.paste_text(String(" world"))
-    assert_equal(ed.buffer.line(0), String("hello world"))
-    assert_equal(ed.selections[0].col, 11)
+    var editor = Editor(String("hello"))
+    editor.move_to(0, 5, False)
+    editor.paste_text(String(" world"))
+    assert_equal(editor.buffer.line(0), String("hello world"))
+    assert_equal(editor.selections[0].col, 11)
 
 
 def test_editor_paste_text_multiline() raises:
-    var ed = Editor(String("hello"))
-    ed.move_to(0, 5, False)
-    ed.paste_text(String("\nworld\nfoo"))
-    assert_equal(ed.buffer.line_count(), 3)
-    assert_equal(ed.buffer.line(0), String("hello"))
-    assert_equal(ed.buffer.line(1), String("world"))
-    assert_equal(ed.buffer.line(2), String("foo"))
-    assert_equal(ed.selections[0].row, 2)
-    assert_equal(ed.selections[0].col, 3)
+    var editor = Editor(String("hello"))
+    editor.move_to(0, 5, False)
+    editor.paste_text(String("\nworld\nfoo"))
+    assert_equal(editor.buffer.line_count(), 3)
+    assert_equal(editor.buffer.line(0), String("hello"))
+    assert_equal(editor.buffer.line(1), String("world"))
+    assert_equal(editor.buffer.line(2), String("foo"))
+    assert_equal(editor.selections[0].row, 2)
+    assert_equal(editor.selections[0].col, 3)
 
 
 def test_editor_paste_replaces_selection() raises:
-    var ed = Editor(String("hello world"))
+    var editor = Editor(String("hello world"))
     for _ in range(5):
-        _ = ed.handle_key(_key(KEY_RIGHT, MOD_SHIFT), _VIEW)
-    ed.paste_text(String("HEY"))
-    assert_equal(ed.buffer.line(0), String("HEY world"))
-    assert_false(ed.has_selection())
+        _ = editor.handle_key(_key(KEY_RIGHT, MOD_SHIFT), _VIEW)
+    editor.paste_text(String("HEY"))
+    assert_equal(editor.buffer.line(0), String("HEY world"))
+    assert_false(editor.has_selection())
 
 
 def test_editor_goto_line() raises:
-    var ed = Editor(String("a\nb\nc\nd\ne"))
-    ed.goto_line(3)
-    assert_equal(ed.selections[0].row, 2)
-    assert_equal(ed.selections[0].col, 0)
+    var editor = Editor(String("a\nb\nc\nd\ne"))
+    editor.goto_line(3)
+    assert_equal(editor.selections[0].row, 2)
+    assert_equal(editor.selections[0].col, 0)
     # Out-of-range clamps.
-    ed.goto_line(99)
-    assert_equal(ed.selections[0].row, 4)
-    ed.goto_line(0)
-    assert_equal(ed.selections[0].row, 0)
+    editor.goto_line(99)
+    assert_equal(editor.selections[0].row, 4)
+    editor.goto_line(0)
+    assert_equal(editor.selections[0].row, 0)
 
 
 def test_editor_find_next() raises:
-    var ed = Editor(String("foo bar foo baz"))
-    var hit1 = ed.find_next(String("foo"))
+    var editor = Editor(String("foo bar foo baz"))
+    var hit1 = editor.find_next(String("foo"))
     assert_true(hit1)
     # First hit at col 0 — but find_next searches *after* the cursor; with
     # cursor initially at (0,0) the implementation skips one column. So the
     # first hit is the match at col 8 ("foo baz"), selected with the caret
     # at its end, col 11.
-    assert_equal(ed.selections[0].row, 0); assert_equal(ed.selections[0].col, 11)
-    assert_equal(ed.selections[0].anchor_col, 8)
-    assert_true(ed.has_selection())
-    assert_equal(ed.selection_text(), String("foo"))
+    assert_equal(editor.selections[0].row, 0); assert_equal(editor.selections[0].col, 11)
+    assert_equal(editor.selections[0].anchor_col, 8)
+    assert_true(editor.has_selection())
+    assert_equal(editor.selection_text(), String("foo"))
     # Wrap to the earlier match at col 0: caret at its end, col 3.
-    var hit2 = ed.find_next(String("foo"))
+    var hit2 = editor.find_next(String("foo"))
     assert_true(hit2)
-    assert_equal(ed.selections[0].col, 3)
-    assert_equal(ed.selections[0].anchor_col, 0)
+    assert_equal(editor.selections[0].col, 3)
+    assert_equal(editor.selections[0].anchor_col, 0)
 
 
 def test_editor_find_next_case_insensitive() raises:
     """Cc OFF (case_sensitive=False, the default) should match
     across letter case; Cc ON should require an exact byte match."""
-    var ed = Editor(String("Foo bar FOO baz"))
+    var editor = Editor(String("Foo bar FOO baz"))
     # Cc ON: case-sensitive — no lowercase "foo" exists, so miss.
     var sensitive = SearchOptions(True, False, False)
-    var hit_sensitive = ed.find_next(String("foo"), sensitive)
+    var hit_sensitive = editor.find_next(String("foo"), sensitive)
     assert_true(not hit_sensitive)
-    ed.move_to(0, 0, False)
+    editor.move_to(0, 0, False)
     # Cc OFF: case-insensitive — hits "FOO" first, then wraps to "Foo".
     var insensitive = SearchOptions(False, False, False)
-    var hit_first = ed.find_next(String("foo"), insensitive)
+    var hit_first = editor.find_next(String("foo"), insensitive)
     assert_true(hit_first)
-    assert_equal(ed.selection_text(), String("FOO"))
-    var hit_second = ed.find_next(String("foo"), insensitive)
+    assert_equal(editor.selection_text(), String("FOO"))
+    var hit_second = editor.find_next(String("foo"), insensitive)
     assert_true(hit_second)
-    assert_equal(ed.selection_text(), String("Foo"))
+    assert_equal(editor.selection_text(), String("Foo"))
 
 
 def test_editor_find_next_whole_word() raises:
     """Whole-word toggle should reject substring matches."""
-    var ed = Editor(String("foobar foo bar"))
+    var editor = Editor(String("foobar foo bar"))
     var opts = SearchOptions(True, True, False)  # case-sensitive + whole-word
-    var hit = ed.find_next(String("foo"), opts)
+    var hit = editor.find_next(String("foo"), opts)
     assert_true(hit)
     # The substring at col 0 ("foobar") is not a whole word; the
     # whole-word "foo" sits at col 7, selected with the caret at its end,
     # col 10.
-    assert_equal(ed.selections[0].col, 10)
-    assert_equal(ed.selections[0].anchor_col, 7)
+    assert_equal(editor.selections[0].col, 10)
+    assert_equal(editor.selections[0].anchor_col, 7)
 
 
 def test_editor_find_next_regex() raises:
@@ -448,52 +448,52 @@ def test_editor_find_next_regex() raises:
     ``find_next`` skips the byte at the cursor (so a repeated press
     walks forward), so the first hit from cursor=(0,0) is the
     second token, not the first."""
-    var ed = Editor(String("a1 b2 c3"))
+    var editor = Editor(String("a1 b2 c3"))
     var opts = SearchOptions(True, False, True)  # case-sensitive regex
-    var hit = ed.find_next(String("[a-c][0-9]"), opts)
+    var hit = editor.find_next(String("[a-c][0-9]"), opts)
     assert_true(hit)
-    assert_equal(ed.selection_text(), String("b2"))
+    assert_equal(editor.selection_text(), String("b2"))
 
 
 def test_editor_replace_all_case_insensitive() raises:
-    var ed = Editor(String("Foo foo FOO"))
+    var editor = Editor(String("Foo foo FOO"))
     var opts = SearchOptions(False, False, False)  # ci, no-word, no-regex
-    var n = ed.replace_all(String("foo"), String("bar"), opts)
+    var n = editor.replace_all(String("foo"), String("bar"), opts)
     assert_equal(n, 3)
-    assert_equal(ed.buffer.line(0), String("bar bar bar"))
+    assert_equal(editor.buffer.line(0), String("bar bar bar"))
 
 
 def test_editor_toggle_comment_single_line() raises:
-    var ed = Editor(String("hello"))
-    ed.toggle_comment()
-    assert_equal(ed.buffer.line(0), String("// hello"))
-    ed.toggle_comment()
-    assert_equal(ed.buffer.line(0), String("hello"))
+    var editor = Editor(String("hello"))
+    editor.toggle_comment()
+    assert_equal(editor.buffer.line(0), String("// hello"))
+    editor.toggle_comment()
+    assert_equal(editor.buffer.line(0), String("hello"))
 
 
 def test_editor_toggle_comment_selection() raises:
-    var ed = Editor(String("a\nb\nc"))
-    ed.move_to(0, 0, False)
-    ed.move_to(2, 1, True)
-    ed.toggle_comment()
-    assert_equal(ed.buffer.line(0), String("// a"))
-    assert_equal(ed.buffer.line(1), String("// b"))
-    assert_equal(ed.buffer.line(2), String("// c"))
-    ed.toggle_comment()
-    assert_equal(ed.buffer.line(0), String("a"))
-    assert_equal(ed.buffer.line(2), String("c"))
+    var editor = Editor(String("a\nb\nc"))
+    editor.move_to(0, 0, False)
+    editor.move_to(2, 1, True)
+    editor.toggle_comment()
+    assert_equal(editor.buffer.line(0), String("// a"))
+    assert_equal(editor.buffer.line(1), String("// b"))
+    assert_equal(editor.buffer.line(2), String("// c"))
+    editor.toggle_comment()
+    assert_equal(editor.buffer.line(0), String("a"))
+    assert_equal(editor.buffer.line(2), String("c"))
 
 
 def test_editor_toggle_comment_excludes_row_selected_at_column_0() raises:
     # A line selection (Shift+Down, triple click) ends at column 0 of the
     # next row; that row isn't part of it, as for indent / dedent.
-    var ed = Editor(String("a\nb\nc"))
-    ed.move_to(0, 0, False)
-    ed.move_to(2, 0, True)
-    ed.toggle_comment()
-    assert_equal(ed.buffer.line(0), String("// a"))
-    assert_equal(ed.buffer.line(1), String("// b"))
-    assert_equal(ed.buffer.line(2), String("c"))
+    var editor = Editor(String("a\nb\nc"))
+    editor.move_to(0, 0, False)
+    editor.move_to(2, 0, True)
+    editor.toggle_comment()
+    assert_equal(editor.buffer.line(0), String("// a"))
+    assert_equal(editor.buffer.line(1), String("// b"))
+    assert_equal(editor.buffer.line(2), String("c"))
 
 
 def test_editor_toggle_comment_language_aware() raises:
@@ -572,23 +572,23 @@ def test_editor_toggle_comment_skips_blank_lines() raises:
 
 
 def test_editor_toggle_case() raises:
-    var ed = Editor(String("Hello World"))
-    ed.move_to(0, 0, False)
-    ed.move_to(0, 5, True)         # select "Hello"
-    ed.toggle_case()
-    assert_equal(ed.buffer.line(0), String("hELLO World"))
+    var editor = Editor(String("Hello World"))
+    editor.move_to(0, 0, False)
+    editor.move_to(0, 5, True)         # select "Hello"
+    editor.toggle_case()
+    assert_equal(editor.buffer.line(0), String("hELLO World"))
 
 
 def test_editor_sort_lines() raises:
     # No selection: the whole buffer, case-insensitive and stable.
-    var ed = Editor(String("pear\nApple\nbanana\napple\nBanana"))
-    ed.sort_lines()
-    assert_equal(ed.buffer.line(0), String("Apple"))
-    assert_equal(ed.buffer.line(1), String("apple"))
-    assert_equal(ed.buffer.line(2), String("banana"))
-    assert_equal(ed.buffer.line(3), String("Banana"))
-    assert_equal(ed.buffer.line(4), String("pear"))
-    assert_true(ed.dirty)
+    var editor = Editor(String("pear\nApple\nbanana\napple\nBanana"))
+    editor.sort_lines()
+    assert_equal(editor.buffer.line(0), String("Apple"))
+    assert_equal(editor.buffer.line(1), String("apple"))
+    assert_equal(editor.buffer.line(2), String("banana"))
+    assert_equal(editor.buffer.line(3), String("Banana"))
+    assert_equal(editor.buffer.line(4), String("pear"))
+    assert_true(editor.dirty)
     # Selection ending at column 0 excludes that trailing row.
     var ed2 = Editor(String("z\nc\nB\na"))
     ed2.move_to(1, 1, False)
@@ -643,50 +643,50 @@ def test_sort_lines_collated_follows_the_locale() raises:
 
 
 def test_editor_replace_all() raises:
-    var ed = Editor(String("foo bar foo\nfoo\nbaz\n"))
-    var n = ed.replace_all(String("foo"), String("XX"))
+    var editor = Editor(String("foo bar foo\nfoo\nbaz\n"))
+    var n = editor.replace_all(String("foo"), String("XX"))
     assert_equal(n, 3)
-    assert_true(ed.dirty)
-    assert_equal(ed.buffer.line(0), String("XX bar XX"))
-    assert_equal(ed.buffer.line(1), String("XX"))
-    assert_equal(ed.buffer.line(2), String("baz"))
+    assert_true(editor.dirty)
+    assert_equal(editor.buffer.line(0), String("XX bar XX"))
+    assert_equal(editor.buffer.line(1), String("XX"))
+    assert_equal(editor.buffer.line(2), String("baz"))
     # Replacing something absent reports zero.
     var ed2 = Editor(String("nothing to do"))
     assert_equal(ed2.replace_all(String("xxx"), String("yyy")), 0)
     assert_false(ed2.dirty)
     # Empty needle is a no-op (avoids infinite-loop semantics).
-    assert_equal(ed.replace_all(String(""), String("Q")), 0)
+    assert_equal(editor.replace_all(String(""), String("Q")), 0)
 
 
 def test_editor_replace_all_once_still_needs_saving() raises:
-    var ed = Editor(String("a\nfoo\nb"))
-    assert_equal(ed.replace_all(String("foo"), String("bar")), 1)
-    assert_true(ed.dirty)
+    var editor = Editor(String("a\nfoo\nb"))
+    assert_equal(editor.replace_all(String("foo"), String("bar")), 1)
+    assert_true(editor.dirty)
 
 
 def test_editor_replace_all_keeps_the_caret_on_the_last_line() raises:
-    var ed = Editor(String("foo\nfoo\nfoo bar"))
-    ed.move_to(2, 7, False)
-    assert_equal(ed.replace_all(String("foo"), String("X")), 3)
-    assert_equal(ed.selections[0].row, 2)
+    var editor = Editor(String("foo\nfoo\nfoo bar"))
+    editor.move_to(2, 7, False)
+    assert_equal(editor.replace_all(String("foo"), String("X")), 3)
+    assert_equal(editor.selections[0].row, 2)
     # the line got shorter under it
-    assert_equal(ed.selections[0].col, 5)
+    assert_equal(editor.selections[0].col, 5)
 
 
 def test_editor_replace_all_rehighlights_from_the_top() raises:
-    var ed = Editor(String("foo\nbar\nfoo"))
-    ed._hl_dirty_row = ed.buffer.line_count()  # as after highlighting
-    _ = ed.replace_all(String("foo"), String("X"))
-    assert_equal(ed._hl_dirty_row, 0)
+    var editor = Editor(String("foo\nbar\nfoo"))
+    editor._hl_dirty_row = editor.buffer.line_count()  # as after highlighting
+    _ = editor.replace_all(String("foo"), String("X"))
+    assert_equal(editor._hl_dirty_row, 0)
 
 
 def test_editor_replace_all_zero_width_regex() raises:
     var opts = SearchOptions(True, False, True)
-    var ed = Editor(String("ab\n\ncd"))
-    assert_equal(ed.replace_all(String("$"), String(";"), opts), 3)
-    assert_equal(ed.buffer.line(0), String("ab;"))
-    assert_equal(ed.buffer.line(1), String(";"))
-    assert_equal(ed.buffer.line(2), String("cd;"))
+    var editor = Editor(String("ab\n\ncd"))
+    assert_equal(editor.replace_all(String("$"), String(";"), opts), 3)
+    assert_equal(editor.buffer.line(0), String("ab;"))
+    assert_equal(editor.buffer.line(1), String(";"))
+    assert_equal(editor.buffer.line(2), String("cd;"))
     var ed2 = Editor(String("abc"))
     assert_equal(ed2.replace_all(String("x*"), String("-"), opts), 4)
     assert_equal(ed2.buffer.line(0), String("-a-b-c-"))
@@ -697,24 +697,24 @@ def test_editor_replace_all_zero_width_regex() raises:
 
 
 def test_editor_replace_all_without_a_match_keeps_redo() raises:
-    var ed = Editor(String("foo"))
-    _ = ed.replace_all(String("foo"), String("bar"))
-    assert_true(ed.undo())
-    assert_equal(ed.buffer.line(0), String("foo"))
-    assert_equal(ed.replace_all(String("nope"), String("x")), 0)
-    assert_true(ed.redo())
-    assert_equal(ed.buffer.line(0), String("bar"))
+    var editor = Editor(String("foo"))
+    _ = editor.replace_all(String("foo"), String("bar"))
+    assert_true(editor.undo())
+    assert_equal(editor.buffer.line(0), String("foo"))
+    assert_equal(editor.replace_all(String("nope"), String("x")), 0)
+    assert_true(editor.redo())
+    assert_equal(editor.buffer.line(0), String("bar"))
 
 
 def test_editor_replace_all_leaves_read_only_and_bad_patterns_alone() raises:
-    var ed = Editor(String("foo"))
-    ed.read_only = True
-    assert_equal(ed.replace_all(String("foo"), String("bar")), 0)
-    assert_equal(ed.buffer.line(0), String("foo"))
-    ed.read_only = False
-    assert_equal(ed.replace_all(String("(foo"), String("bar"), SearchOptions(True, False, True)), 0)
-    assert_equal(ed.buffer.line(0), String("foo"))
-    assert_false(ed.dirty)
+    var editor = Editor(String("foo"))
+    editor.read_only = True
+    assert_equal(editor.replace_all(String("foo"), String("bar")), 0)
+    assert_equal(editor.buffer.line(0), String("foo"))
+    editor.read_only = False
+    assert_equal(editor.replace_all(String("(foo"), String("bar"), SearchOptions(True, False, True)), 0)
+    assert_equal(editor.buffer.line(0), String("foo"))
+    assert_false(editor.dirty)
 
 
 def test_editor_uses_editorconfig_indent() raises:
@@ -733,10 +733,10 @@ def test_editor_uses_editorconfig_indent() raises:
     ))
     var path = dir + String("/test_indent.c")
     assert_true(write_file(path, String("")))
-    var ed = Editor.from_file(path)
-    assert_equal(ed.editorconfig.indent_style, String("tab"))
-    _ = ed.handle_key(_key(KEY_TAB), _VIEW)
-    assert_equal(ed.buffer.line(0), String("\t"))
+    var editor = Editor.from_file(path)
+    assert_equal(editor.editorconfig.indent_style, String("tab"))
+    _ = editor.handle_key(_key(KEY_TAB), _VIEW)
+    assert_equal(editor.buffer.line(0), String("\t"))
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
     _ = external_call["unlink", Int32]((config + String("\0")).unsafe_ptr())
     _ = external_call["rmdir", Int32]((dir + String("\0")).unsafe_ptr())
@@ -746,14 +746,14 @@ def test_editor_tab_indents_selected_lines() raises:
     """With a selection, Tab prepends one indent unit to every spanned
     line. A selection ending at column 0 of the next line excludes that
     trailing line — only the visibly-selected rows are touched."""
-    var ed = Editor(String("alpha\nbeta\ngamma"))
+    var editor = Editor(String("alpha\nbeta\ngamma"))
     # Select from (0, 0) → (2, 0): rows 0 and 1, but not row 2.
-    ed.move_to(0, 0, False)
-    ed.move_to(2, 0, True)
-    _ = ed.handle_key(_key(KEY_TAB), _VIEW)
-    assert_equal(ed.buffer.line(0), String("    alpha"))
-    assert_equal(ed.buffer.line(1), String("    beta"))
-    assert_equal(ed.buffer.line(2), String("gamma"))
+    editor.move_to(0, 0, False)
+    editor.move_to(2, 0, True)
+    _ = editor.handle_key(_key(KEY_TAB), _VIEW)
+    assert_equal(editor.buffer.line(0), String("    alpha"))
+    assert_equal(editor.buffer.line(1), String("    beta"))
+    assert_equal(editor.buffer.line(2), String("gamma"))
 
 
 def test_editor_preserves_crlf_round_trip() raises:
@@ -767,15 +767,15 @@ def test_editor_preserves_crlf_round_trip() raises:
     var f_path = dir + String("/x.txt")
     var original = String("alpha\r\nbeta\r\ngamma\r\n")
     assert_true(write_file(f_path, original))
-    var ed = Editor.from_file(f_path)
+    var editor = Editor.from_file(f_path)
     # Detection: no editorconfig in this dir, so end_of_line should be
     # filled in from the file's actual bytes.
-    assert_equal(ed.editorconfig.end_of_line, String("crlf"))
+    assert_equal(editor.editorconfig.end_of_line, String("crlf"))
     # Buffer holds clean lines (no trailing '\r').
-    assert_equal(ed.buffer.line(0), String("alpha"))
-    assert_equal(ed.buffer.line(1), String("beta"))
-    assert_equal(ed.buffer.line(2), String("gamma"))
-    assert_true(ed.save())
+    assert_equal(editor.buffer.line(0), String("alpha"))
+    assert_equal(editor.buffer.line(1), String("beta"))
+    assert_equal(editor.buffer.line(2), String("gamma"))
+    assert_true(editor.save())
     var got = read_file(f_path)
     assert_equal(got, original)
     _ = external_call["unlink", Int32]((f_path + String("\0")).unsafe_ptr())
@@ -785,15 +785,15 @@ def test_editor_preserves_crlf_round_trip() raises:
 def test_editor_rejects_modified_letter_typing() raises:
     """Alt+Q and Ctrl+Q (when delivered as printable letter + mod) must
     not be inserted into the buffer — they're commands, not text."""
-    var ed = Editor(String("hello"))
-    _ = ed.handle_key(Event.key_event(KEY_END), _VIEW)
-    _ = ed.handle_key(_key(UInt32(ord("q")), MOD_ALT), _VIEW)
-    assert_equal(ed.buffer.line(0), String("hello"))
-    _ = ed.handle_key(_key(UInt32(ord("q")), MOD_CTRL), _VIEW)
-    assert_equal(ed.buffer.line(0), String("hello"))
+    var editor = Editor(String("hello"))
+    _ = editor.handle_key(Event.key_event(KEY_END), _VIEW)
+    _ = editor.handle_key(_key(UInt32(ord("q")), MOD_ALT), _VIEW)
+    assert_equal(editor.buffer.line(0), String("hello"))
+    _ = editor.handle_key(_key(UInt32(ord("q")), MOD_CTRL), _VIEW)
+    assert_equal(editor.buffer.line(0), String("hello"))
     # Plain shifted letters still work (they arrive pre-folded as 'Q').
-    _ = ed.handle_key(_key(UInt32(ord("Q")), MOD_SHIFT), _VIEW)
-    assert_equal(ed.buffer.line(0), String("helloQ"))
+    _ = editor.handle_key(_key(UInt32(ord("Q")), MOD_SHIFT), _VIEW)
+    assert_equal(editor.buffer.line(0), String("helloQ"))
 
 
 def test_editor_rename_multirow_refreshes_all_highlights() raises:
@@ -818,11 +818,11 @@ def test_editor_rename_multirow_refreshes_all_highlights() raises:
     src = src + String("    let c = foo + 42;\n")  # row 4
     src = src + String("}\n")
     assert_true(write_file(path, src))
-    var ed = Editor.from_file(path)
+    var editor = Editor.from_file(path)
     var registry = GrammarRegistry()
     var speller = Speller()
     # Warm the per-editor incremental cache with a full pass.
-    ed.flush_highlights(registry, speller)
+    editor.flush_highlights(registry, speller)
 
     # Rename ``foo`` -> ``foobar`` (longer, so trailing highlights on the
     # lower row shift) at both occurrences: row 2 cols 8..11 and row 4
@@ -830,11 +830,11 @@ def test_editor_rename_multirow_refreshes_all_highlights() raises:
     var edits = List[TextEditEntry]()
     edits.append(TextEditEntry(2, 8, 2, 11, String("foobar")))
     edits.append(TextEditEntry(4, 12, 4, 15, String("foobar")))
-    assert_true(ed.apply_text_edits(edits^))
-    ed.flush_highlights(registry, speller)
+    assert_true(editor.apply_text_edits(edits^))
+    editor.flush_highlights(registry, speller)
 
-    var s_incr = _sorted_highlights(ed.highlights.to_list())
-    var s_full = _sorted_highlights(highlight_for_extension(String("rs"), ed.buffer.lines))
+    var s_incr = _sorted_highlights(editor.highlights.to_list())
+    var s_full = _sorted_highlights(highlight_for_extension(String("rs"), editor.buffer.lines))
     assert_equal(len(s_incr), len(s_full))
     for highlight_index in range(len(s_incr)):
         assert_equal(s_incr[highlight_index].row, s_full[highlight_index].row)
@@ -857,11 +857,11 @@ def test_editor_unscoped_text_paints_the_identifier_baseline() raises:
     was meant to stand out, which made unrecognized identifiers
     visually pop more than the keywords surrounding them.
     """
-    var ed = Editor(String("hello world"))
+    var editor = Editor(String("hello world"))
     var c = Canvas(20, 3)
     # ``focused=False`` so the cursor block (CARET_FG on CARET_BG at
     # the cursor position) doesn't fight the default-attr probe.
-    ed.paint(c, Rect(0, 0, 20, 3), False)
+    editor.paint(c, Rect(0, 0, 20, 3), False)
     # Column 0 of an unhighlighted, plain-text buffer must carry the
     # editor baseline: the reserved ``SYN_IDENT`` fg on ``EDITOR_BG``.
     # Under the default "Turbo C++ 3.0" theme these slots resolve to the
@@ -886,17 +886,17 @@ def test_editor_refreshes_highlights_after_edits() raises:
     """
     var path = _temp_path(String("_hl.mojo"))
     assert_true(write_file(path, String("\n")))
-    var ed = Editor.from_file(path)
+    var editor = Editor.from_file(path)
     var registry = GrammarRegistry()
     var speller = Speller()
-    ed.flush_highlights(registry, speller)
-    assert_true(len(ed.highlights) == 0)
-    _ = ed.handle_key(_key(UInt32(ord("f"))), _VIEW)
-    _ = ed.handle_key(_key(UInt32(ord("n"))), _VIEW)
-    ed.flush_highlights(registry, speller)
+    editor.flush_highlights(registry, speller)
+    assert_true(len(editor.highlights) == 0)
+    _ = editor.handle_key(_key(UInt32(ord("f"))), _VIEW)
+    _ = editor.handle_key(_key(UInt32(ord("n"))), _VIEW)
+    editor.flush_highlights(registry, speller)
     var saw_fn_keyword = False
-    for highlight_index in range(len(ed.highlights)):
-        var h = ed.highlights[highlight_index]
+    for highlight_index in range(len(editor.highlights)):
+        var h = editor.highlights[highlight_index]
         if h.row == 0 and h.col_start == 0 and h.col_end == 2 \
                 and h.attr == highlight_keyword_attr():
             saw_fn_keyword = True
@@ -909,13 +909,13 @@ def test_editor_paint_overlays_highlight_attr() raises:
     ``editor.paint``."""
     var path = _temp_path(String("_hlpaint.mojo"))
     assert_true(write_file(path, String("fn main():\n")))
-    var ed = Editor.from_file(path)
+    var editor = Editor.from_file(path)
     var registry = GrammarRegistry()
     var speller = Speller()
-    ed.flush_highlights(registry, speller)
+    editor.flush_highlights(registry, speller)
     var canvas = Canvas(40, 5)
     canvas.fill(Rect(0, 0, 40, 5), String(" "), default_attr())
-    ed.paint(canvas, Rect(0, 0, 40, 5), False)
+    editor.paint(canvas, Rect(0, 0, 40, 5), False)
     # ``fn`` lives at columns 0–1 with the keyword attr.
     assert_true(canvas.get(0, 0).attr == highlight_keyword_attr())
     assert_true(canvas.get(1, 0).attr == highlight_keyword_attr())
@@ -933,15 +933,15 @@ def test_editor_paint_compresses_kwargs_off_caret_line() raises:
     assert_true(write_file(
         path, String("foo(a=a, d=4)\nfoo(a=a, d=4)\n"),
     ))
-    var ed = Editor.from_file(path)
-    ed.compress_kwargs = True
+    var editor = Editor.from_file(path)
+    editor.compress_kwargs = True
     var registry = GrammarRegistry()
     var speller = Speller()
-    ed.flush_highlights(registry, speller)
+    editor.flush_highlights(registry, speller)
     var canvas = Canvas(40, 5)
     canvas.fill(Rect(0, 0, 40, 5), String(" "), default_attr())
     # Caret stays at (0, 0) — row 0 is the active line.
-    ed.paint(canvas, Rect(0, 0, 40, 5), True)
+    editor.paint(canvas, Rect(0, 0, 40, 5), True)
     # Row 0 (caret line) is expanded: real ``foo(a=a, ...``.
     assert_equal(canvas.get(4, 0).glyph, String("a"))
     assert_equal(canvas.get(5, 0).glyph, String("="))
@@ -952,9 +952,9 @@ def test_editor_paint_compresses_kwargs_off_caret_line() raises:
     assert_equal(canvas.get(5, 1).glyph, String("a"))
     assert_equal(canvas.get(6, 1).glyph, String(","))
     # And with the option off, row 1 renders its real text again.
-    ed.compress_kwargs = False
+    editor.compress_kwargs = False
     canvas.fill(Rect(0, 0, 40, 5), String(" "), default_attr())
-    ed.paint(canvas, Rect(0, 0, 40, 5), True)
+    editor.paint(canvas, Rect(0, 0, 40, 5), True)
     assert_equal(canvas.get(4, 1).glyph, String("a"))
     assert_equal(canvas.get(5, 1).glyph, String("="))
     assert_equal(canvas.get(6, 1).glyph, String("a"))
@@ -963,15 +963,15 @@ def test_editor_paint_compresses_kwargs_off_caret_line() raises:
 
 def test_editor_text_click_does_not_toggle_breakpoint() raises:
     # Click past the gutter — normal cursor placement, no toggle.
-    var ed = Editor(String("alpha\nbeta\ngamma"))
-    ed.line_numbers = True
+    var editor = Editor(String("alpha\nbeta\ngamma"))
+    editor.line_numbers = True
     var ev = Event.mouse_event(
         Point(5, 1), MOUSE_BUTTON_LEFT,
         pressed=True, motion=False, mods=0,
     )
-    _ = ed.handle_mouse(ev, Rect(0, 0, 40, 5))
-    assert_false(Bool(ed.consume_breakpoint_toggle()))
-    assert_equal(ed.selections[0].row, 1)
+    _ = editor.handle_mouse(ev, Rect(0, 0, 40, 5))
+    assert_false(Bool(editor.consume_breakpoint_toggle()))
+    assert_equal(editor.selections[0].row, 1)
 
 
 def test_save_as_dialog_seeds_from_existing_path() raises:
@@ -1055,211 +1055,211 @@ def test_save_as_dialog_empty_filename_blocks_submit() raises:
 def test_editor_sticky_col_down_through_short_line() raises:
     """Down-arrowing from a wide line through a short one and back to a wider
     one returns the cursor to the original column."""
-    var ed = Editor(String("hello world\nab\nabcdefghij"))
-    _ = ed.handle_key(_key(KEY_END), _VIEW)
-    assert_equal(ed.selections[0].row, 0)
-    assert_equal(ed.selections[0].col, 11)
-    assert_equal(ed.selections[0].desired_col, 11)
-    _ = ed.handle_key(_key(KEY_DOWN), _VIEW)
+    var editor = Editor(String("hello world\nab\nabcdefghij"))
+    _ = editor.handle_key(_key(KEY_END), _VIEW)
+    assert_equal(editor.selections[0].row, 0)
+    assert_equal(editor.selections[0].col, 11)
+    assert_equal(editor.selections[0].desired_col, 11)
+    _ = editor.handle_key(_key(KEY_DOWN), _VIEW)
     # Line 1 ("ab") is 2 chars: cursor clamps but desired_col is preserved.
-    assert_equal(ed.selections[0].row, 1)
-    assert_equal(ed.selections[0].col, 2)
-    assert_equal(ed.selections[0].desired_col, 11)
-    _ = ed.handle_key(_key(KEY_DOWN), _VIEW)
+    assert_equal(editor.selections[0].row, 1)
+    assert_equal(editor.selections[0].col, 2)
+    assert_equal(editor.selections[0].desired_col, 11)
+    _ = editor.handle_key(_key(KEY_DOWN), _VIEW)
     # Line 2 is 10 chars: cursor lands at min(11, 10) = 10. Desired untouched.
-    assert_equal(ed.selections[0].row, 2)
-    assert_equal(ed.selections[0].col, 10)
-    assert_equal(ed.selections[0].desired_col, 11)
+    assert_equal(editor.selections[0].row, 2)
+    assert_equal(editor.selections[0].col, 10)
+    assert_equal(editor.selections[0].desired_col, 11)
 
 
 def test_editor_sticky_col_up_through_short_line() raises:
-    var ed = Editor(String("hello world\nab\nabcdefghij"))
-    _ = ed.handle_key(_key(KEY_DOWN), _VIEW)
-    _ = ed.handle_key(_key(KEY_DOWN), _VIEW)
-    _ = ed.handle_key(_key(KEY_END), _VIEW)
-    assert_equal(ed.selections[0].row, 2)
-    assert_equal(ed.selections[0].col, 10)
-    assert_equal(ed.selections[0].desired_col, 10)
-    _ = ed.handle_key(_key(KEY_UP), _VIEW)
-    assert_equal(ed.selections[0].row, 1)
-    assert_equal(ed.selections[0].col, 2)
-    assert_equal(ed.selections[0].desired_col, 10)
-    _ = ed.handle_key(_key(KEY_UP), _VIEW)
-    assert_equal(ed.selections[0].row, 0)
-    assert_equal(ed.selections[0].col, 10)
-    assert_equal(ed.selections[0].desired_col, 10)
+    var editor = Editor(String("hello world\nab\nabcdefghij"))
+    _ = editor.handle_key(_key(KEY_DOWN), _VIEW)
+    _ = editor.handle_key(_key(KEY_DOWN), _VIEW)
+    _ = editor.handle_key(_key(KEY_END), _VIEW)
+    assert_equal(editor.selections[0].row, 2)
+    assert_equal(editor.selections[0].col, 10)
+    assert_equal(editor.selections[0].desired_col, 10)
+    _ = editor.handle_key(_key(KEY_UP), _VIEW)
+    assert_equal(editor.selections[0].row, 1)
+    assert_equal(editor.selections[0].col, 2)
+    assert_equal(editor.selections[0].desired_col, 10)
+    _ = editor.handle_key(_key(KEY_UP), _VIEW)
+    assert_equal(editor.selections[0].row, 0)
+    assert_equal(editor.selections[0].col, 10)
+    assert_equal(editor.selections[0].desired_col, 10)
 
 
 def test_editor_sticky_col_reset_by_left_arrow() raises:
-    var ed = Editor(String("hello world\nab\nabcdefghij"))
-    _ = ed.handle_key(_key(KEY_END), _VIEW)
-    _ = ed.handle_key(_key(KEY_DOWN), _VIEW)
-    assert_equal(ed.selections[0].desired_col, 11)
-    _ = ed.handle_key(_key(KEY_LEFT), _VIEW)
+    var editor = Editor(String("hello world\nab\nabcdefghij"))
+    _ = editor.handle_key(_key(KEY_END), _VIEW)
+    _ = editor.handle_key(_key(KEY_DOWN), _VIEW)
+    assert_equal(editor.selections[0].desired_col, 11)
+    _ = editor.handle_key(_key(KEY_LEFT), _VIEW)
     # Horizontal move resets the remembered column to wherever we end up.
-    assert_equal(ed.selections[0].col, 1)
-    assert_equal(ed.selections[0].desired_col, 1)
-    _ = ed.handle_key(_key(KEY_DOWN), _VIEW)
-    assert_equal(ed.selections[0].row, 2)
-    assert_equal(ed.selections[0].col, 1)
+    assert_equal(editor.selections[0].col, 1)
+    assert_equal(editor.selections[0].desired_col, 1)
+    _ = editor.handle_key(_key(KEY_DOWN), _VIEW)
+    assert_equal(editor.selections[0].row, 2)
+    assert_equal(editor.selections[0].col, 1)
 
 
 def test_editor_sticky_col_reset_by_right_arrow() raises:
-    var ed = Editor(String("hello world\nab\nabcdefghij"))
-    _ = ed.handle_key(_key(KEY_END), _VIEW)
-    _ = ed.handle_key(_key(KEY_DOWN), _VIEW)
+    var editor = Editor(String("hello world\nab\nabcdefghij"))
+    _ = editor.handle_key(_key(KEY_END), _VIEW)
+    _ = editor.handle_key(_key(KEY_DOWN), _VIEW)
     # cursor (1, 2), desired 11. Right at end of line moves to start of next.
-    _ = ed.handle_key(_key(KEY_RIGHT), _VIEW)
-    assert_equal(ed.selections[0].row, 2)
-    assert_equal(ed.selections[0].col, 0)
-    assert_equal(ed.selections[0].desired_col, 0)
+    _ = editor.handle_key(_key(KEY_RIGHT), _VIEW)
+    assert_equal(editor.selections[0].row, 2)
+    assert_equal(editor.selections[0].col, 0)
+    assert_equal(editor.selections[0].desired_col, 0)
 
 
 def test_editor_sticky_col_reset_by_typing() raises:
-    var ed = Editor(String("hello world\nab"))
-    _ = ed.handle_key(_key(KEY_END), _VIEW)
-    _ = ed.handle_key(_key(KEY_DOWN), _VIEW)
-    assert_equal(ed.selections[0].desired_col, 11)
-    _ = ed.handle_key(_key(UInt32(ord("X"))), _VIEW)
-    assert_equal(ed.selections[0].col, 3)
-    assert_equal(ed.selections[0].desired_col, 3)
+    var editor = Editor(String("hello world\nab"))
+    _ = editor.handle_key(_key(KEY_END), _VIEW)
+    _ = editor.handle_key(_key(KEY_DOWN), _VIEW)
+    assert_equal(editor.selections[0].desired_col, 11)
+    _ = editor.handle_key(_key(UInt32(ord("X"))), _VIEW)
+    assert_equal(editor.selections[0].col, 3)
+    assert_equal(editor.selections[0].desired_col, 3)
 
 
 def test_editor_sticky_col_reset_by_click() raises:
-    var ed = Editor(String("hello world\nabcdefghij"))
-    _ = ed.handle_key(_key(KEY_END), _VIEW)
-    assert_equal(ed.selections[0].desired_col, 11)
+    var editor = Editor(String("hello world\nabcdefghij"))
+    _ = editor.handle_key(_key(KEY_END), _VIEW)
+    assert_equal(editor.selections[0].desired_col, 11)
     var view = Rect(0, 0, 40, 10)
-    _ = ed.handle_mouse(
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(3, 0), MOUSE_BUTTON_LEFT, True, False),
         view,
     )
-    assert_equal(ed.selections[0].col, 3)
-    assert_equal(ed.selections[0].desired_col, 3)
+    assert_equal(editor.selections[0].col, 3)
+    assert_equal(editor.selections[0].desired_col, 3)
 
 
 def test_editor_sticky_col_reset_by_home_end() raises:
-    var ed = Editor(String("hello world\nab\nabcdefghij"))
-    _ = ed.handle_key(_key(KEY_END), _VIEW)        # desired=11
-    _ = ed.handle_key(_key(KEY_DOWN), _VIEW)       # row 1, col 2, desired 11
-    _ = ed.handle_key(_key(KEY_HOME), _VIEW)
-    assert_equal(ed.selections[0].col, 0)
-    assert_equal(ed.selections[0].desired_col, 0)
-    _ = ed.handle_key(_key(KEY_DOWN), _VIEW)
-    assert_equal(ed.selections[0].row, 2)
-    assert_equal(ed.selections[0].col, 0)
+    var editor = Editor(String("hello world\nab\nabcdefghij"))
+    _ = editor.handle_key(_key(KEY_END), _VIEW)        # desired=11
+    _ = editor.handle_key(_key(KEY_DOWN), _VIEW)       # row 1, col 2, desired 11
+    _ = editor.handle_key(_key(KEY_HOME), _VIEW)
+    assert_equal(editor.selections[0].col, 0)
+    assert_equal(editor.selections[0].desired_col, 0)
+    _ = editor.handle_key(_key(KEY_DOWN), _VIEW)
+    assert_equal(editor.selections[0].row, 2)
+    assert_equal(editor.selections[0].col, 0)
 
 
 def test_editor_sticky_col_pageup_pagedown() raises:
-    var ed = Editor(
+    var editor = Editor(
         String("0123456789\n0123456789\nab\n0123456789\n0123456789\n0123456789")
     )
-    _ = ed.handle_key(_key(KEY_END), _VIEW)
-    assert_equal(ed.selections[0].col, 10)
+    _ = editor.handle_key(_key(KEY_END), _VIEW)
+    assert_equal(editor.selections[0].col, 10)
     var small_view = Rect(0, 0, 80, 3)
-    _ = ed.handle_key(_key(KEY_PAGEDOWN), small_view)
+    _ = editor.handle_key(_key(KEY_PAGEDOWN), small_view)
     # PageDown jumps view-height (3) rows; the destination line is 10 chars long.
-    assert_equal(ed.selections[0].row, 3)
-    assert_equal(ed.selections[0].col, 10)
-    assert_equal(ed.selections[0].desired_col, 10)
+    assert_equal(editor.selections[0].row, 3)
+    assert_equal(editor.selections[0].col, 10)
+    assert_equal(editor.selections[0].desired_col, 10)
     # Step back through the short line; sticky column survives.
-    _ = ed.handle_key(_key(KEY_UP), small_view)
-    assert_equal(ed.selections[0].row, 2)
-    assert_equal(ed.selections[0].col, 2)
-    assert_equal(ed.selections[0].desired_col, 10)
-    _ = ed.handle_key(_key(KEY_PAGEUP), small_view)
+    _ = editor.handle_key(_key(KEY_UP), small_view)
+    assert_equal(editor.selections[0].row, 2)
+    assert_equal(editor.selections[0].col, 2)
+    assert_equal(editor.selections[0].desired_col, 10)
+    _ = editor.handle_key(_key(KEY_PAGEUP), small_view)
     # PageUp from row 2 jumps to row 0 (clamped at 0).
-    assert_equal(ed.selections[0].row, 0)
-    assert_equal(ed.selections[0].col, 10)
-    assert_equal(ed.selections[0].desired_col, 10)
+    assert_equal(editor.selections[0].row, 0)
+    assert_equal(editor.selections[0].col, 10)
+    assert_equal(editor.selections[0].desired_col, 10)
 
 
 def test_editor_sticky_col_shift_down_keeps_anchor() raises:
     """Shift+Down should extend selection and use the sticky column too."""
-    var ed = Editor(String("hello world\nab\nabcdefghij"))
-    _ = ed.handle_key(_key(KEY_END), _VIEW)
-    _ = ed.handle_key(_key(KEY_DOWN, MOD_SHIFT), _VIEW)
-    assert_true(ed.has_selection())
-    assert_equal(ed.selections[0].row, 1)
-    assert_equal(ed.selections[0].col, 2)
-    assert_equal(ed.selections[0].anchor_row, 0)
-    assert_equal(ed.selections[0].anchor_col, 11)
-    assert_equal(ed.selections[0].desired_col, 11)
-    _ = ed.handle_key(_key(KEY_DOWN, MOD_SHIFT), _VIEW)
-    assert_equal(ed.selections[0].row, 2)
-    assert_equal(ed.selections[0].col, 10)
-    assert_equal(ed.selections[0].desired_col, 11)
+    var editor = Editor(String("hello world\nab\nabcdefghij"))
+    _ = editor.handle_key(_key(KEY_END), _VIEW)
+    _ = editor.handle_key(_key(KEY_DOWN, MOD_SHIFT), _VIEW)
+    assert_true(editor.has_selection())
+    assert_equal(editor.selections[0].row, 1)
+    assert_equal(editor.selections[0].col, 2)
+    assert_equal(editor.selections[0].anchor_row, 0)
+    assert_equal(editor.selections[0].anchor_col, 11)
+    assert_equal(editor.selections[0].desired_col, 11)
+    _ = editor.handle_key(_key(KEY_DOWN, MOD_SHIFT), _VIEW)
+    assert_equal(editor.selections[0].row, 2)
+    assert_equal(editor.selections[0].col, 10)
+    assert_equal(editor.selections[0].desired_col, 11)
 
 
 def test_editor_left_right_steps_over_multibyte_codepoint() raises:
     """Arrow keys must move by whole UTF-8 codepoints — never park the
     cursor in the middle of a multi-byte sequence."""
     # "café" — bytes: c(0), a(1), f(2), é(3-4). 4 codepoints, 5 bytes.
-    var ed = Editor(String("café"))
-    _ = ed.handle_key(_key(KEY_RIGHT), _VIEW)
-    _ = ed.handle_key(_key(KEY_RIGHT), _VIEW)
-    _ = ed.handle_key(_key(KEY_RIGHT), _VIEW)
-    assert_equal(ed.selections[0].col, 3)        # at start of é
-    _ = ed.handle_key(_key(KEY_RIGHT), _VIEW)
-    assert_equal(ed.selections[0].col, 5)        # past é, end of line (skipped 2 bytes)
-    _ = ed.handle_key(_key(KEY_LEFT), _VIEW)
-    assert_equal(ed.selections[0].col, 3)        # back over the whole codepoint
-    _ = ed.handle_key(_key(KEY_LEFT), _VIEW)
-    assert_equal(ed.selections[0].col, 2)        # ASCII step works as before
+    var editor = Editor(String("café"))
+    _ = editor.handle_key(_key(KEY_RIGHT), _VIEW)
+    _ = editor.handle_key(_key(KEY_RIGHT), _VIEW)
+    _ = editor.handle_key(_key(KEY_RIGHT), _VIEW)
+    assert_equal(editor.selections[0].col, 3)        # at start of é
+    _ = editor.handle_key(_key(KEY_RIGHT), _VIEW)
+    assert_equal(editor.selections[0].col, 5)        # past é, end of line (skipped 2 bytes)
+    _ = editor.handle_key(_key(KEY_LEFT), _VIEW)
+    assert_equal(editor.selections[0].col, 3)        # back over the whole codepoint
+    _ = editor.handle_key(_key(KEY_LEFT), _VIEW)
+    assert_equal(editor.selections[0].col, 2)        # ASCII step works as before
 
 
 def test_editor_backspace_removes_whole_codepoint() raises:
     """Backspace at the end of a line containing é must remove all of é."""
-    var ed = Editor(String("café"))
-    _ = ed.handle_key(_key(KEY_END), _VIEW)
-    assert_equal(ed.selections[0].col, 5)
-    _ = ed.handle_key(_key(KEY_BACKSPACE), _VIEW)
-    assert_equal(ed.buffer.line(0), String("caf"))
-    assert_equal(ed.selections[0].col, 3)
+    var editor = Editor(String("café"))
+    _ = editor.handle_key(_key(KEY_END), _VIEW)
+    assert_equal(editor.selections[0].col, 5)
+    _ = editor.handle_key(_key(KEY_BACKSPACE), _VIEW)
+    assert_equal(editor.buffer.line(0), String("caf"))
+    assert_equal(editor.selections[0].col, 3)
 
 
 def test_editor_delete_key_removes_whole_codepoint() raises:
     """Delete (forward) at the boundary before é must remove all of é and
     leave the buffer as valid UTF-8."""
-    var ed = Editor(String("café"))
-    _ = ed.handle_key(_key(KEY_RIGHT), _VIEW)
-    _ = ed.handle_key(_key(KEY_RIGHT), _VIEW)
-    _ = ed.handle_key(_key(KEY_RIGHT), _VIEW)
-    assert_equal(ed.selections[0].col, 3)
-    _ = ed.handle_key(_key(KEY_DELETE), _VIEW)
-    assert_equal(ed.buffer.line(0), String("caf"))
-    assert_equal(ed.selections[0].col, 3)
+    var editor = Editor(String("café"))
+    _ = editor.handle_key(_key(KEY_RIGHT), _VIEW)
+    _ = editor.handle_key(_key(KEY_RIGHT), _VIEW)
+    _ = editor.handle_key(_key(KEY_RIGHT), _VIEW)
+    assert_equal(editor.selections[0].col, 3)
+    _ = editor.handle_key(_key(KEY_DELETE), _VIEW)
+    assert_equal(editor.buffer.line(0), String("caf"))
+    assert_equal(editor.selections[0].col, 3)
 
 
 def test_editor_set_hover_result_displays_only_for_current_word() raises:
     """A late hover response that doesn't match the word the mouse is
     currently dwelling on is dropped: the popup must not pop up at the
     wrong place after the user has moved to a different identifier."""
-    var ed = Editor(String("foo bar\n"))
+    var editor = Editor(String("foo bar\n"))
     var view = Rect(0, 0, 40, 5)
     var hover = Event.mouse_event(
         Point(1, 0), MOUSE_BUTTON_NONE, True, True,
     )
-    _ = ed.handle_mouse(hover, view)
+    _ = editor.handle_mouse(hover, view)
     # Response matching the current candidate (word "foo" starts at 0)
     # is accepted.
-    ed.set_hover_result(0, 0, String("int"))
-    assert_equal(ed._hover_result_text, String("int"))
+    editor.set_hover_result(0, 0, String("int"))
+    assert_equal(editor._hover_result_text, String("int"))
     # A response for a different position is silently dropped — would
     # otherwise float over the wrong identifier.
-    ed.set_hover_result(0, 4, String("str"))
-    assert_equal(ed._hover_result_text, String("int"))
+    editor.set_hover_result(0, 4, String("str"))
+    assert_equal(editor._hover_result_text, String("int"))
     # Typing clears the popup so it doesn't float over fresh edits.
     var key = Event.key_event(KEY_RIGHT, MOD_NONE)
-    _ = ed.handle_key(key, view)
-    assert_equal(ed._hover_result_text, String(""))
+    _ = editor.handle_key(key, view)
+    assert_equal(editor._hover_result_text, String(""))
 
 
 def test_editor_set_completions_opens_popup() raises:
     """``set_completions`` flips the popup visible and parks items.
     An empty list closes (or stays closed) so a server response with
     zero matches doesn't paint an empty popup."""
-    var ed = Editor(String("foo"))
+    var editor = Editor(String("foo"))
     var items = List[CompletionItem]()
     items.append(CompletionItem(
         String("foo_bar"), String("foo_bar"), 6, String(""),
@@ -1271,31 +1271,31 @@ def test_editor_set_completions_opens_popup() raises:
         String("foo_baz"), False, 0, 0, 0, 0,
         List[TextEditEntry](),
     ))
-    ed.set_completions(items^, 0, 0)
-    assert_true(ed.completion_popup_visible)
-    assert_equal(len(ed.completion_items), 2)
-    assert_equal(ed.completion_selected, 0)
-    ed.close_completion_popup()
-    assert_false(ed.completion_popup_visible)
+    editor.set_completions(items^, 0, 0)
+    assert_true(editor.completion_popup_visible)
+    assert_equal(len(editor.completion_items), 2)
+    assert_equal(editor.completion_selected, 0)
+    editor.close_completion_popup()
+    assert_false(editor.completion_popup_visible)
     # Empty list is treated as "close" — no stale state lingers.
-    ed.set_completions(List[CompletionItem](), 0, 0)
-    assert_false(ed.completion_popup_visible)
+    editor.set_completions(List[CompletionItem](), 0, 0)
+    assert_false(editor.completion_popup_visible)
 
 
 def test_editor_typing_word_char_stamps_autotrigger_request() raises:
     """Typing an identifier char (letter, digit, underscore) auto-stamps
     ``pending_completion_request`` so the desktop dispatches a fresh
     LSP query without the user having to press the completion key."""
-    var ed = Editor(String(""))
+    var editor = Editor(String(""))
     var ev = Event.key_event(UInt32(0x66))  # 'f'
-    _ = ed.handle_key(ev, Rect(0, 0, 40, 5))
-    var req = ed.consume_completion_request()
+    _ = editor.handle_key(ev, Rect(0, 0, 40, 5))
+    var req = editor.consume_completion_request()
     assert_true(Bool(req))
     assert_equal(req.value().col, 1)
     # ``.`` is also a trigger so member-access pops up the popup.
     var ev2 = Event.key_event(UInt32(0x2E))  # '.'
-    _ = ed.handle_key(ev2, Rect(0, 0, 40, 5))
-    var req2 = ed.consume_completion_request()
+    _ = editor.handle_key(ev2, Rect(0, 0, 40, 5))
+    var req2 = editor.consume_completion_request()
     assert_true(Bool(req2))
 
 
@@ -1303,52 +1303,52 @@ def test_editor_typing_non_word_char_skips_autotrigger() raises:
     """Typing punctuation that doesn't extend an identifier (space,
     ``(``, ``=``, …) must NOT auto-stamp a completion request — that
     would fire LSP queries on every keystroke."""
-    var ed = Editor(String(""))
+    var editor = Editor(String(""))
     var ev = Event.key_event(UInt32(0x28))  # '('
-    _ = ed.handle_key(ev, Rect(0, 0, 40, 5))
-    var req = ed.consume_completion_request()
+    _ = editor.handle_key(ev, Rect(0, 0, 40, 5))
+    var req = editor.consume_completion_request()
     assert_false(Bool(req))
 
 
 def test_editor_typing_non_word_char_closes_visible_popup() raises:
     """A visible popup gets dismissed when the user types a char that
     doesn't extend the in-progress identifier (e.g. space)."""
-    var ed = Editor(String(""))
+    var editor = Editor(String(""))
     var items = List[CompletionItem]()
     items.append(CompletionItem(
         String("foo"), String("foo"), 6, String(""),
         String("foo"), False, 0, 0, 0, 0,
         List[TextEditEntry](),
     ))
-    ed.set_completions(items^, 0, 0)
-    assert_true(ed.completion_popup_visible)
+    editor.set_completions(items^, 0, 0)
+    assert_true(editor.completion_popup_visible)
     var ev = Event.key_event(UInt32(0x20))  # space
-    _ = ed.handle_key(ev, Rect(0, 0, 40, 5))
-    assert_false(ed.completion_popup_visible)
+    _ = editor.handle_key(ev, Rect(0, 0, 40, 5))
+    assert_false(editor.completion_popup_visible)
 
 
 def test_editor_show_no_completion_message_opens_unselectable_popup() raises:
     """``show_no_completion_message`` opens a popup with a single
     non-acceptable ``<no completion found>`` entry. Arrow keys must
     not move the highlight and Enter must dismiss without inserting."""
-    var ed = Editor(String("foo"))
-    ed.move_to(0, 3, False)
-    ed.show_no_completion_message(0, 0)
-    assert_true(ed.completion_popup_visible)
-    assert_true(ed.completion_is_message)
-    assert_equal(len(ed.completion_items), 1)
+    var editor = Editor(String("foo"))
+    editor.move_to(0, 3, False)
+    editor.show_no_completion_message(0, 0)
+    assert_true(editor.completion_popup_visible)
+    assert_true(editor.completion_is_message)
+    assert_equal(len(editor.completion_items), 1)
     assert_equal(
-        ed.completion_items[0].label, String("<no completion found>"),
+        editor.completion_items[0].label, String("<no completion found>"),
     )
     # Arrow keys are no-ops on a message popup.
-    ed._completion_step(1)
-    assert_equal(ed.completion_selected, 0)
+    editor._completion_step(1)
+    assert_equal(editor.completion_selected, 0)
     # Enter dismisses, does not insert anything.
-    var ok = ed.accept_completion()
+    var ok = editor.accept_completion()
     assert_true(ok)
-    assert_false(ed.completion_popup_visible)
-    assert_false(ed.completion_is_message)
-    assert_equal(ed.buffer.line(0), String("foo"))
+    assert_false(editor.completion_popup_visible)
+    assert_false(editor.completion_is_message)
+    assert_equal(editor.buffer.line(0), String("foo"))
 
 
 def test_editor_set_diagnostics_builds_per_row_severity_index() raises:
@@ -1356,7 +1356,7 @@ def test_editor_set_diagnostics_builds_per_row_severity_index() raises:
     that each row carries the *winning* (lowest-numbered) severity.
     A row with both an error and a warning surfaces as Error; the
     minimap uses this index without re-walking the diagnostic list."""
-    var ed = Editor(String("first\nsecond\nthird\nfourth"))
+    var editor = Editor(String("first\nsecond\nthird\nfourth"))
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
         0, 0, 0, 5, DIAG_SEVERITY_WARNING, String("warn"), String("test"),
@@ -1372,118 +1372,118 @@ def test_editor_set_diagnostics_builds_per_row_severity_index() raises:
         2, 0, 2, 5, DIAG_SEVERITY_HINT, String("hint"), String("test"),
     ))
     # Row 3 has no diagnostic; must stay clean.
-    ed.set_diagnostics(diags^)
-    assert_equal(len(ed.diagnostic_lines), 4)
-    assert_equal(ed.diagnostic_lines[0], DIAG_SEVERITY_ERROR)
-    assert_equal(ed.diagnostic_lines[1], DIAG_SEVERITY_ERROR)
-    assert_equal(ed.diagnostic_lines[2], DIAG_SEVERITY_HINT)
-    assert_equal(ed.diagnostic_lines[3], 0)
+    editor.set_diagnostics(diags^)
+    assert_equal(len(editor.diagnostic_lines), 4)
+    assert_equal(editor.diagnostic_lines[0], DIAG_SEVERITY_ERROR)
+    assert_equal(editor.diagnostic_lines[1], DIAG_SEVERITY_ERROR)
+    assert_equal(editor.diagnostic_lines[2], DIAG_SEVERITY_HINT)
+    assert_equal(editor.diagnostic_lines[3], 0)
 
 
 def test_editor_minimap_kind_prioritizes_error_over_git_and_spell() raises:
     """An LSP error on a row outranks both an uncommitted-change marker
     and a spell flag on the same row — the user shouldn't have to scroll
     past whitespace edits to see real problems on the minimap."""
-    var ed = Editor(String("alpha\nbeta\ngamma"))
+    var editor = Editor(String("alpha\nbeta\ngamma"))
     # Pretend git change + spell flag on row 0.
     var git = List[Int]()
     git.append(GIT_CHANGE_MODIFIED)
     git.append(GIT_CHANGE_NONE)
     git.append(GIT_CHANGE_NONE)
-    ed.git_change_lines = git^
+    editor.git_change_lines = git^
     var spell = List[Bool]()
     spell.append(True)
     spell.append(False)
     spell.append(False)
-    ed.spell_lines = spell^
+    editor.spell_lines = spell^
     # Error on the same row.
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
         0, 0, 0, 3, DIAG_SEVERITY_ERROR, String("e"), String("test"),
     ))
-    ed.set_diagnostics(diags^)
+    editor.set_diagnostics(diags^)
     # Error wins (kind=3) over git (1) and spell (2).
-    var kind = ed._minimap_kind_in_slice(0, 1)
+    var kind = editor._minimap_kind_in_slice(0, 1)
     assert_equal(kind, 3)
     # Also: an empty slice past the end returns 0 (clean).
-    assert_equal(ed._minimap_kind_in_slice(2, 3), 0)
+    assert_equal(editor._minimap_kind_in_slice(2, 3), 0)
 
 
 def test_editor_minimap_warning_outranks_git_change() raises:
     """Same priority test, one notch lower: warning beats git change."""
-    var ed = Editor(String("a\nb"))
+    var editor = Editor(String("a\nb"))
     var git = List[Int]()
     git.append(GIT_CHANGE_MODIFIED)
     git.append(GIT_CHANGE_NONE)
-    ed.git_change_lines = git^
+    editor.git_change_lines = git^
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
         0, 0, 0, 1, DIAG_SEVERITY_WARNING, String("w"), String("t"),
     ))
-    ed.set_diagnostics(diags^)
-    assert_equal(ed._minimap_kind_in_slice(0, 1), 4)
+    editor.set_diagnostics(diags^)
+    assert_equal(editor._minimap_kind_in_slice(0, 1), 4)
 
 
 def test_editor_minimap_hint_loses_to_spell() raises:
     """Hints sit at the bottom of the priority ladder so a 'consider
     renaming' message can't drown a real misspelling on the minimap."""
-    var ed = Editor(String("a\nb"))
+    var editor = Editor(String("a\nb"))
     var spell = List[Bool]()
     spell.append(True)
     spell.append(False)
-    ed.spell_lines = spell^
+    editor.spell_lines = spell^
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
         0, 0, 0, 1, DIAG_SEVERITY_HINT, String("h"), String("t"),
     ))
-    ed.set_diagnostics(diags^)
+    editor.set_diagnostics(diags^)
     # Spell (kind=2) beats hint (kind=6).
-    assert_equal(ed._minimap_kind_in_slice(0, 1), 2)
+    assert_equal(editor._minimap_kind_in_slice(0, 1), 2)
 
 
 def test_editor_right_click_in_gutter_emits_gutter_menu_request() raises:
     """Right-click anywhere in the gutter surfaces a gutter-menu request
     for the clicked row, breakpoint or not. A right-click in the text
     area doesn't."""
-    var ed = Editor(String("a\nb\nc\nd\n"))
-    ed.debug_gutter_width = 2
+    var editor = Editor(String("a\nb\nc\nd\n"))
+    editor.debug_gutter_width = 2
     var lines = List[Int]()
     lines.append(2)
-    ed.breakpoint_lines = lines^
+    editor.breakpoint_lines = lines^
     var view = Rect(0, 0, 40, 6)
-    _ = ed.handle_mouse(
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(0, 2), MOUSE_BUTTON_RIGHT, True, False), view,
     )
-    var req = ed.consume_gutter_menu()
+    var req = editor.consume_gutter_menu()
     assert_true(Bool(req))
     assert_equal(req.value().row, 2)
-    _ = ed.handle_mouse(
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(1, 1), MOUSE_BUTTON_RIGHT, True, False), view,
     )
-    req = ed.consume_gutter_menu()
+    req = editor.consume_gutter_menu()
     assert_true(Bool(req))
     assert_equal(req.value().row, 1)
-    _ = ed.handle_mouse(
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(20, 1), MOUSE_BUTTON_RIGHT, True, False), view,
     )
-    assert_false(Bool(ed.consume_gutter_menu()))
+    assert_false(Bool(editor.consume_gutter_menu()))
 
 
 def test_editor_right_gutter_paints_gray_square_for_changes() raises:
     """When the file fits in the view, the right-edge column maps 1:1
     onto buffer rows: a gray ``■`` lands on each row whose status is
     ADDED or MODIFIED, and rows with no change leave the column blank."""
-    var ed = Editor(String("alpha\nbeta\ngamma\n"))
-    ed.git_changes_visible = True
+    var editor = Editor(String("alpha\nbeta\ngamma\n"))
+    editor.git_changes_visible = True
     var marks = List[Int]()
     marks.append(GIT_CHANGE_ADDED)
     marks.append(GIT_CHANGE_NONE)
     marks.append(GIT_CHANGE_MODIFIED)
-    ed.set_git_changes(marks^)
-    assert_equal(ed._right_gutter(), 1)
+    editor.set_git_changes(marks^)
+    assert_equal(editor._right_gutter(), 1)
     var canvas = Canvas(40, 5)
     canvas.fill(Rect(0, 0, 40, 5), String(" "), default_attr())
-    ed.paint(canvas, Rect(0, 0, 40, 5), False)
+    editor.paint(canvas, Rect(0, 0, 40, 5), False)
     # Column 39 is the right gutter. Row 0 (ADDED) and row 2 (MODIFIED)
     # should carry the square; row 1 (NONE) is blank.
     assert_equal(canvas.get(39, 0).glyph, String("■"))
@@ -1493,32 +1493,32 @@ def test_editor_right_gutter_paints_gray_square_for_changes() raises:
     assert_equal(canvas.get(39, 1).glyph, String(" "))
     assert_equal(canvas.get(39, 2).glyph, String("■"))
     # When git-changes is off the right gutter is zero-width again.
-    ed.invalidate_git_changes()
-    assert_equal(ed._right_gutter(), 0)
+    editor.invalidate_git_changes()
+    assert_equal(editor._right_gutter(), 0)
 
 
 def test_editor_paints_deletion_underscore_in_gutter() raises:
     """A pure-deletion marker paints a red ``_`` in the git-changes gutter
     column on the row above the removed run; rows with no deletion leave
     that column blank."""
-    var ed = Editor(String("alpha\nbeta\ngamma\n"))
-    ed.git_changes_visible = True
+    var editor = Editor(String("alpha\nbeta\ngamma\n"))
+    editor.git_changes_visible = True
     var marks = List[Int]()
     marks.append(GIT_CHANGE_NONE)
     marks.append(GIT_CHANGE_NONE)
     marks.append(GIT_CHANGE_NONE)
-    ed.set_git_changes(marks^)
+    editor.set_git_changes(marks^)
     var deleted = List[Bool]()
     deleted.append(True)         # lines removed just below row 0
     deleted.append(False)
     deleted.append(False)
-    ed.set_git_deletions(deleted^)
+    editor.set_git_deletions(deleted^)
     var canvas = Canvas(40, 5)
     canvas.fill(Rect(0, 0, 40, 5), String(" "), default_attr())
-    ed.paint(canvas, Rect(0, 0, 40, 5), False)
+    editor.paint(canvas, Rect(0, 0, 40, 5), False)
     # The git-changes column sits just after the line-number gutter (no
     # breakpoints → no dap column).
-    var gx = ed._line_number_gutter()
+    var gx = editor._line_number_gutter()
     assert_equal(canvas.get(gx, 0).glyph, String("_"))
     assert_equal(canvas.get(gx, 0).attr.fg, LIGHT_RED)
     # Row 1 has no deletion below it — gutter column blank there.
@@ -1535,20 +1535,20 @@ def test_editor_right_gutter_projects_full_file_when_scrolled() raises:
     var text = String("")
     for number in range(20):
         text = text + String("line") + String(number) + String("\n")
-    var ed = Editor(text^)
-    ed.git_changes_visible = True
+    var editor = Editor(text^)
+    editor.git_changes_visible = True
     var marks = List[Int]()
     for row in range(20):
         marks.append(
             GIT_CHANGE_MODIFIED if row == 10 else GIT_CHANGE_NONE
         )
-    ed.set_git_changes(marks^)
+    editor.set_git_changes(marks^)
     var canvas = Canvas(40, 5)
     canvas.fill(Rect(0, 0, 40, 5), String(" "), default_attr())
     # Scroll deep into the file — the gutter must still anchor at the
     # whole-file projection, not at the visible window.
-    ed.scroll_y = 15
-    ed.paint(canvas, Rect(0, 0, 40, 5), False)
+    editor.scroll_y = 15
+    editor.paint(canvas, Rect(0, 0, 40, 5), False)
     # Slice owned by screen row 2 covers buffer rows [(2*20)/5 = 8,
     # (3*20)/5 = 12), which contains line 10.
     assert_equal(canvas.get(39, 2).glyph, String("■"))
@@ -1567,18 +1567,18 @@ def test_editor_invalidate_spell_drops_overlay_after_word_added() raises:
     var speller = _spell_with_dict(words)
     var path = _temp_path(String("_spell_invalidate.py"))
     assert_true(write_file(path, String("# helo\n")))
-    var ed = Editor.from_file(path)
+    var editor = Editor.from_file(path)
     var registry = GrammarRegistry()
-    ed.flush_highlights(registry, speller)
-    assert_equal(len(ed.spell_highlights), 1)
+    editor.flush_highlights(registry, speller)
+    assert_equal(len(editor.spell_highlights), 1)
     # Teach the speller about "helo", then ask the editor to redo
     # the spell pass on the next flush.
     var user_dictionary_file = user_dict_path()
     _ = external_call["unlink", Int32]((user_dictionary_file + String("\0")).unsafe_ptr())
     _ = speller.add_user_word(String("helo"))
-    ed.invalidate_spell()
-    ed.flush_highlights(registry, speller)
-    assert_equal(len(ed.spell_highlights), 0)
+    editor.invalidate_spell()
+    editor.flush_highlights(registry, speller)
+    assert_equal(len(editor.spell_highlights), 0)
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
     _ = external_call["unlink", Int32]((user_dictionary_file + String("\0")).unsafe_ptr())
 
@@ -1610,11 +1610,11 @@ def _check_spell_curly_underline() raises:
     var speller = _spell_with_dict(words)
     var path = _temp_path(String("_spell_curly.py"))
     assert_true(write_file(path, String("# helo\n")))
-    var ed = Editor.from_file(path)
+    var editor = Editor.from_file(path)
     var registry = GrammarRegistry()
-    ed.flush_highlights(registry, speller)
-    assert_equal(len(ed.spell_highlights), 1)
-    var sh = ed.spell_highlights[0]
+    editor.flush_highlights(registry, speller)
+    assert_equal(len(editor.spell_highlights), 1)
+    var sh = editor.spell_highlights[0]
     # Curly + underline bits set, separate red underline color, and the
     # fg is not LIGHT_RED (paint keeps the cell's syntax color).
     assert_true((sh.attr.style & STYLE_UNDERLINE) != 0)
@@ -1634,16 +1634,16 @@ def test_editor_minimap_git_change_wins_over_spell_on_same_row() raises:
     var speller = _spell_with_dict(words)
     var path = _temp_path(String("_spell_pri.py"))
     assert_true(write_file(path, String("# helo\n")))
-    var ed = Editor.from_file(path)
+    var editor = Editor.from_file(path)
     var registry = GrammarRegistry()
-    ed.flush_highlights(registry, speller)
+    editor.flush_highlights(registry, speller)
     # Force both signals on row 0.
-    ed.git_change_lines = List[Int]()
-    ed.git_change_lines.append(GIT_CHANGE_MODIFIED)
-    assert_true(ed.spell_lines[0])
+    editor.git_change_lines = List[Int]()
+    editor.git_change_lines.append(GIT_CHANGE_MODIFIED)
+    assert_true(editor.spell_lines[0])
     var canvas = Canvas(40, 5)
     canvas.fill(Rect(0, 0, 40, 5), String(" "), default_attr())
-    ed.paint(canvas, Rect(0, 0, 40, 5), False)
+    editor.paint(canvas, Rect(0, 0, 40, 5), False)
     # The right-edge cell on row 0 paints in the git-change color
     # (EDITOR_FG — the classic light gray under the default theme), not
     # the spell color (YELLOW).
@@ -1663,25 +1663,25 @@ def test_editor_minimap_click_scrolls_to_marked_line() raises:
     var text = String("")
     for number in range(20):
         text = text + String("line") + String(number) + String("\n")
-    var ed = Editor(text^)
-    ed.git_changes_visible = True
+    var editor = Editor(text^)
+    editor.git_changes_visible = True
     var marks = List[Int]()
     for row in range(20):
         marks.append(
             GIT_CHANGE_MODIFIED if row == 10 else GIT_CHANGE_NONE
         )
-    ed.set_git_changes(marks^)
-    ed.scroll_y = 0
+    editor.set_git_changes(marks^)
+    editor.scroll_y = 0
     var view = Rect(0, 0, 40, 5)
     var click = Event.mouse_event(
         Point(39, 2), MOUSE_BUTTON_LEFT, True, False,
     )
-    _ = ed.handle_mouse(click, view)
+    _ = editor.handle_mouse(click, view)
     # Cursor lands on the marked buffer row, scroll_y golden-reveals it.
-    assert_equal(ed.selections[0].row, 10)
-    assert_equal(ed.selections[0].col, 0)
+    assert_equal(editor.selections[0].row, 10)
+    assert_equal(editor.selections[0].col, 0)
     # 5-row view, golden line = int(5 * 0.38) = 1 → target = 10 - 1 = 9
-    assert_equal(ed.scroll_y, 9)
+    assert_equal(editor.scroll_y, 9)
 
 
 def test_editor_minimap_hover_records_spell_word() raises:
@@ -1695,20 +1695,20 @@ def test_editor_minimap_hover_records_spell_word() raises:
     var speller = _spell_with_dict(words)
     var path = _temp_path(String("_spell_hover.py"))
     assert_true(write_file(path, String("# helo world\n")))
-    var ed = Editor.from_file(path)
+    var editor = Editor.from_file(path)
     var registry = GrammarRegistry()
-    ed.flush_highlights(registry, speller)
-    assert_true(ed.spell_lines[0])
+    editor.flush_highlights(registry, speller)
+    assert_true(editor.spell_lines[0])
     var view = Rect(0, 0, 40, 5)
     # Bare hover (button=NONE, motion=True) on the minimap column on
     # row 0 — there's only the spell mark, so kind=2 and word=helo.
     var hover = Event.mouse_event(
         Point(39, 0), MOUSE_BUTTON_NONE, True, True,
     )
-    _ = ed.handle_mouse(hover, view)
-    assert_equal(ed._tooltip_kind, 2)
-    assert_equal(ed._tooltip_buf_row, 0)
-    assert_equal(ed._tooltip_label, String("helo"))
+    _ = editor.handle_mouse(hover, view)
+    assert_equal(editor._tooltip_kind, 2)
+    assert_equal(editor._tooltip_buf_row, 0)
+    assert_equal(editor._tooltip_label, String("helo"))
     # Hover past end-of-line on a clean column — no spell underline
     # there and no minimap mark, so the state must clear. (A column
     # that falls *on* the spell word now keeps the tooltip alive
@@ -1717,9 +1717,9 @@ def test_editor_minimap_hover_records_spell_word() raises:
     var hover_off = Event.mouse_event(
         Point(30, 0), MOUSE_BUTTON_NONE, True, True,
     )
-    _ = ed.handle_mouse(hover_off, view)
-    assert_equal(ed._tooltip_kind, 0)
-    assert_equal(ed._tooltip_buf_row, -1)
+    _ = editor.handle_mouse(hover_off, view)
+    assert_equal(editor._tooltip_kind, 0)
+    assert_equal(editor._tooltip_buf_row, -1)
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
@@ -1733,17 +1733,17 @@ def test_editor_minimap_hover_paints_tooltip() raises:
     var speller = _spell_with_dict(words)
     var path = _temp_path(String("_spell_tip.py"))
     assert_true(write_file(path, String("# helo world\n")))
-    var ed = Editor.from_file(path)
+    var editor = Editor.from_file(path)
     var registry = GrammarRegistry()
-    ed.flush_highlights(registry, speller)
+    editor.flush_highlights(registry, speller)
     var view = Rect(0, 0, 40, 5)
     var hover = Event.mouse_event(
         Point(39, 0), MOUSE_BUTTON_NONE, True, True,
     )
-    _ = ed.handle_mouse(hover, view)
+    _ = editor.handle_mouse(hover, view)
     var canvas = Canvas(40, 5)
     canvas.fill(view, String(" "), default_attr())
-    ed.paint(canvas, view, False)
+    editor.paint(canvas, view, False)
     # Pull the row of cells where the tooltip's label sits and concat
     # the glyphs into a string so we can search for the word.
     var row_text = String("")
@@ -1759,22 +1759,22 @@ def test_editor_text_hover_over_diagnostic_records_kind_and_message() raises:
     hover state the minimap-mark hover does so the tooltip can render.
     A warning at columns [3, 7) on row 0 → cursor at (3, 0) is on it;
     expect kind=4 and the diagnostic's message in ``_tooltip_label``."""
-    var ed = Editor(String("alpha beta gamma"))
+    var editor = Editor(String("alpha beta gamma"))
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
         0, 3, 0, 7, DIAG_SEVERITY_WARNING,
         String("unused identifier"), String("pyright"),
     ))
-    ed.set_diagnostics(diags^)
+    editor.set_diagnostics(diags^)
     var view = Rect(0, 0, 40, 5)
     var hover = Event.mouse_event(
         Point(3, 0), MOUSE_BUTTON_NONE, True, True,
     )
-    _ = ed.handle_mouse(hover, view)
-    assert_equal(ed._tooltip_kind, 4)
-    assert_equal(ed._tooltip_buf_row, 0)
+    _ = editor.handle_mouse(hover, view)
+    assert_equal(editor._tooltip_kind, 4)
+    assert_equal(editor._tooltip_buf_row, 0)
     assert_equal(
-        ed._tooltip_label, String("[pyright] unused identifier"),
+        editor._tooltip_label, String("[pyright] unused identifier"),
     )
 
 
@@ -1782,32 +1782,32 @@ def test_editor_text_hover_off_diagnostic_clears_state() raises:
     """A hover on a cell *outside* a diagnostic range (and not on a
     spell flag) clears the hover state — no stale tooltip lingers
     from a previous frame."""
-    var ed = Editor(String("alpha beta gamma"))
+    var editor = Editor(String("alpha beta gamma"))
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
         0, 3, 0, 7, DIAG_SEVERITY_ERROR, String("oops"), String("t"),
     ))
-    ed.set_diagnostics(diags^)
+    editor.set_diagnostics(diags^)
     var view = Rect(0, 0, 40, 5)
     # First hover on the diagnostic so the state is non-empty.
-    _ = ed.handle_mouse(
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(3, 0), MOUSE_BUTTON_NONE, True, True),
         view,
     )
-    assert_equal(ed._tooltip_kind, 3)
+    assert_equal(editor._tooltip_kind, 3)
     # Now hover one cell past the diagnostic's end (col 7 is exclusive).
-    _ = ed.handle_mouse(
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(8, 0), MOUSE_BUTTON_NONE, True, True),
         view,
     )
-    assert_equal(ed._tooltip_kind, 0)
+    assert_equal(editor._tooltip_kind, 0)
 
 
 def test_editor_text_hover_picks_most_severe_diagnostic_on_overlap() raises:
     """When multiple diagnostics overlap a cell, the most severe one
     wins (lowest numeric severity = highest priority — error beats
     warning beats info beats hint)."""
-    var ed = Editor(String("alpha beta gamma"))
+    var editor = Editor(String("alpha beta gamma"))
     var diags = List[Diagnostic]()
     # Hint covering cols [0, 12).
     diags.append(Diagnostic(
@@ -1821,27 +1821,27 @@ def test_editor_text_hover_picks_most_severe_diagnostic_on_overlap() raises:
     diags.append(Diagnostic(
         0, 5, 0, 6, DIAG_SEVERITY_ERROR, String("err"), String("t"),
     ))
-    ed.set_diagnostics(diags^)
+    editor.set_diagnostics(diags^)
     var view = Rect(0, 0, 40, 5)
     # Cell 5 has all three: error must win.
-    _ = ed.handle_mouse(
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(5, 0), MOUSE_BUTTON_NONE, True, True),
         view,
     )
-    assert_equal(ed._tooltip_kind, 3)
-    assert_equal(ed._tooltip_label, String("[t] err"))
+    assert_equal(editor._tooltip_kind, 3)
+    assert_equal(editor._tooltip_label, String("[t] err"))
     # Cell 4 has hint + warning but not error: warning wins.
-    _ = ed.handle_mouse(
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(4, 0), MOUSE_BUTTON_NONE, True, True),
         view,
     )
-    assert_equal(ed._tooltip_kind, 4)
+    assert_equal(editor._tooltip_kind, 4)
     # Cell 10 has only the hint.
-    _ = ed.handle_mouse(
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(10, 0), MOUSE_BUTTON_NONE, True, True),
         view,
     )
-    assert_equal(ed._tooltip_kind, 6)
+    assert_equal(editor._tooltip_kind, 6)
 
 
 def test_editor_text_hover_over_spell_word_records_word() raises:
@@ -1855,19 +1855,19 @@ def test_editor_text_hover_over_spell_word_records_word() raises:
     var speller = _spell_with_dict(words)
     var path = _temp_path(String("_text_spell_hover.py"))
     assert_true(write_file(path, String("# helo world\n")))
-    var ed = Editor.from_file(path)
+    var editor = Editor.from_file(path)
     var registry = GrammarRegistry()
-    ed.flush_highlights(registry, speller)
-    assert_true(ed.spell_lines[0])
+    editor.flush_highlights(registry, speller)
+    assert_true(editor.spell_lines[0])
     var view = Rect(0, 0, 40, 5)
     # Cell 4 is inside "helo" (line is "# helo world" → bytes 2..6).
-    _ = ed.handle_mouse(
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(4, 0), MOUSE_BUTTON_NONE, True, True),
         view,
     )
-    assert_equal(ed._tooltip_kind, 2)
-    assert_equal(ed._tooltip_buf_row, 0)
-    assert_equal(ed._tooltip_label, String("helo"))
+    assert_equal(editor._tooltip_kind, 2)
+    assert_equal(editor._tooltip_buf_row, 0)
+    assert_equal(editor._tooltip_label, String("helo"))
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
@@ -1875,19 +1875,19 @@ def test_editor_text_hover_past_eol_clears_state() raises:
     """Cells past the end of a buffer line don't carry a real cell
     (the row only has the visible glyphs); hover-tooltip should not
     fire there even when the row carries diagnostics earlier on."""
-    var ed = Editor(String("ab"))
+    var editor = Editor(String("ab"))
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
         0, 0, 0, 2, DIAG_SEVERITY_ERROR, String("e"), String("t"),
     ))
-    ed.set_diagnostics(diags^)
+    editor.set_diagnostics(diags^)
     var view = Rect(0, 0, 40, 5)
     # Past EOL — no glyph to hover on.
-    _ = ed.handle_mouse(
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(20, 0), MOUSE_BUTTON_NONE, True, True),
         view,
     )
-    assert_equal(ed._tooltip_kind, 0)
+    assert_equal(editor._tooltip_kind, 0)
 
 
 def test_editor_text_hover_diagnostic_renders_tooltip() raises:
@@ -1895,22 +1895,22 @@ def test_editor_text_hover_diagnostic_renders_tooltip() raises:
     visible tooltip box on the next paint, with the message in it.
     Mirrors the existing minimap-tooltip render test but exercises the
     text-area hover path."""
-    var ed = Editor(String("alpha beta gamma"))
+    var editor = Editor(String("alpha beta gamma"))
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
         0, 6, 0, 10, DIAG_SEVERITY_ERROR,
         String("unknown name"), String("pyright"),
     ))
-    ed.set_diagnostics(diags^)
+    editor.set_diagnostics(diags^)
     var view = Rect(0, 0, 60, 5)
-    _ = ed.handle_mouse(
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(7, 0), MOUSE_BUTTON_NONE, True, True),
         view,
     )
-    assert_equal(ed._tooltip_kind, 3)
+    assert_equal(editor._tooltip_kind, 3)
     var canvas = Canvas(60, 5)
     canvas.fill(view, String(" "), default_attr())
-    ed.paint(canvas, view, False)
+    editor.paint(canvas, view, False)
     # Sweep the canvas for the message — an in-text hover puts the
     # tooltip on the row below the underline (above it when there is no
     # room). Walking the whole grid avoids guessing exactly which row the
@@ -1934,24 +1934,24 @@ def test_editor_text_hover_anchor_aligns_with_underline_left() raises:
     screen cells 6..10. Hovering anywhere in that span (we pick cell 8)
     should park the anchor at (x=6, y=1) — the cell directly under the
     'b' of 'beta'."""
-    var ed = Editor(String("alpha beta gamma"))
+    var editor = Editor(String("alpha beta gamma"))
     var diags = List[Diagnostic]()
     diags.append(Diagnostic(
         0, 6, 0, 10, DIAG_SEVERITY_ERROR,
         String("oops"), String("t"),
     ))
-    ed.set_diagnostics(diags^)
+    editor.set_diagnostics(diags^)
     var view = Rect(0, 0, 60, 10)
-    _ = ed.handle_mouse(
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(8, 0), MOUSE_BUTTON_NONE, True, True),
         view,
     )
-    assert_equal(ed._tooltip_kind, 3)
-    assert_true(ed._tooltip_below)
+    assert_equal(editor._tooltip_kind, 3)
+    assert_true(editor._tooltip_below)
     # Anchor x = leftmost cell of underline (6); y = row directly below
     # the underline (0 + 1 = 1).
-    assert_equal(ed._tooltip_x, 6)
-    assert_equal(ed._tooltip_y, 1)
+    assert_equal(editor._tooltip_x, 6)
+    assert_equal(editor._tooltip_y, 1)
 
 
 def test_editor_minimap_hover_keeps_above_left_anchor() raises:
@@ -1966,19 +1966,19 @@ def test_editor_minimap_hover_keeps_above_left_anchor() raises:
     var speller = _spell_with_dict(words)
     var path = _temp_path(String("_minimap_anchor.py"))
     assert_true(write_file(path, String("# helo world\n")))
-    var ed = Editor.from_file(path)
+    var editor = Editor.from_file(path)
     var registry = GrammarRegistry()
-    ed.flush_highlights(registry, speller)
+    editor.flush_highlights(registry, speller)
     var view = Rect(0, 0, 40, 5)
-    _ = ed.handle_mouse(
+    _ = editor.handle_mouse(
         Event.mouse_event(Point(39, 0), MOUSE_BUTTON_NONE, True, True),
         view,
     )
-    assert_equal(ed._tooltip_kind, 2)
-    assert_false(ed._tooltip_below)
+    assert_equal(editor._tooltip_kind, 2)
+    assert_false(editor._tooltip_below)
     # Minimap path stores cursor pos verbatim.
-    assert_equal(ed._tooltip_x, 39)
-    assert_equal(ed._tooltip_y, 0)
+    assert_equal(editor._tooltip_x, 39)
+    assert_equal(editor._tooltip_y, 0)
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
@@ -2002,17 +2002,17 @@ def test_editor_spell_noinspection_suppresses_next_line() raises:
         + "# helo world\n"
         + "# helo world\n"
     )))
-    var ed = Editor.from_file(path)
+    var editor = Editor.from_file(path)
     var registry = GrammarRegistry()
-    ed.flush_highlights(registry, speller)
+    editor.flush_highlights(registry, speller)
     # Exactly one underline highlight, on row 2.
-    assert_equal(len(ed.spell_highlights), 1)
-    var sh = ed.spell_highlights[0]
+    assert_equal(len(editor.spell_highlights), 1)
+    var sh = editor.spell_highlights[0]
     assert_equal(sh.row, 2)
     # And spell_lines reflects that — only row 2 is marked.
-    assert_false(ed.spell_lines[0])
-    assert_false(ed.spell_lines[1])
-    assert_true(ed.spell_lines[2])
+    assert_false(editor.spell_lines[0])
+    assert_false(editor.spell_lines[1])
+    assert_true(editor.spell_lines[2])
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
@@ -2028,36 +2028,36 @@ def test_editor_spell_underlines_misspelled_word_in_comment() raises:
     var speller = _spell_with_dict(words)
     var path = _temp_path(String("_spell.py"))
     assert_true(write_file(path, String("# helo world hello\n")))
-    var ed = Editor.from_file(path)
+    var editor = Editor.from_file(path)
     var registry = GrammarRegistry()
-    ed.flush_highlights(registry, speller)
+    editor.flush_highlights(registry, speller)
     # Exactly one underline highlight: for ``helo`` at bytes 2..6.
-    assert_equal(len(ed.spell_highlights), 1)
-    var sh = ed.spell_highlights[0]
+    assert_equal(len(editor.spell_highlights), 1)
+    var sh = editor.spell_highlights[0]
     assert_equal(sh.row, 0)
     assert_equal(sh.col_start, 2)
     assert_equal(sh.col_end, 6)
     assert_true((sh.attr.style & STYLE_UNDERLINE) != 0)
     # Row 0 is marked as having a spell issue; row 1 (the empty
     # trailing line) is not.
-    assert_true(len(ed.spell_lines) >= 1)
-    assert_true(ed.spell_lines[0])
+    assert_true(len(editor.spell_lines) >= 1)
+    assert_true(editor.spell_lines[0])
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
 def test_editor_bracket_match_finds_pair_under_cursor() raises:
     """Cursor sitting on an opener returns the matching closer; same
     for a cursor sitting on a closer (scans backward)."""
-    var ed = Editor(String("foo(bar)"))
-    ed.selections[0].row = 0
-    ed.selections[0].col = 3  # on '('
-    var m = ed._find_bracket_match_at_cursor()
+    var editor = Editor(String("foo(bar)"))
+    editor.selections[0].row = 0
+    editor.selections[0].col = 3  # on '('
+    var m = editor._find_bracket_match_at_cursor()
     assert_true(m)
     var p = m.value()
     assert_equal(p[0], 0); assert_equal(p[1], 3)
     assert_equal(p[2], 0); assert_equal(p[3], 7)
-    ed.selections[0].col = 7  # on ')'
-    var m2 = ed._find_bracket_match_at_cursor()
+    editor.selections[0].col = 7  # on ')'
+    var m2 = editor._find_bracket_match_at_cursor()
     assert_true(m2)
     var p2 = m2.value()
     assert_equal(p2[0], 0); assert_equal(p2[1], 7)
@@ -2067,10 +2067,10 @@ def test_editor_bracket_match_finds_pair_under_cursor() raises:
 def test_editor_bracket_match_uses_char_just_behind_cursor() raises:
     """Cursor sitting *after* a bracket (typical caret-between-glyphs
     position) still matches the bracket immediately to its left."""
-    var ed = Editor(String("foo(bar)"))
-    ed.selections[0].row = 0
-    ed.selections[0].col = 8  # one past the ')'
-    var m = ed._find_bracket_match_at_cursor()
+    var editor = Editor(String("foo(bar)"))
+    editor.selections[0].row = 0
+    editor.selections[0].col = 8  # one past the ')'
+    var m = editor._find_bracket_match_at_cursor()
     assert_true(m)
     var p = m.value()
     assert_equal(p[1], 7)  # source = ')'
@@ -2079,15 +2079,15 @@ def test_editor_bracket_match_uses_char_just_behind_cursor() raises:
 
 def test_editor_bracket_match_respects_nesting() raises:
     """Inner pairs don't fool the outer scan and vice versa."""
-    var ed = Editor(String("a(b(c)d)e"))
-    ed.selections[0].row = 0
-    ed.selections[0].col = 1  # outer '('
-    var m = ed._find_bracket_match_at_cursor()
+    var editor = Editor(String("a(b(c)d)e"))
+    editor.selections[0].row = 0
+    editor.selections[0].col = 1  # outer '('
+    var m = editor._find_bracket_match_at_cursor()
     assert_true(m)
     var p = m.value()
     assert_equal(p[3], 7)  # outer ')'
-    ed.selections[0].col = 3  # inner '('
-    var m2 = ed._find_bracket_match_at_cursor()
+    editor.selections[0].col = 3  # inner '('
+    var m2 = editor._find_bracket_match_at_cursor()
     assert_true(m2)
     var p2 = m2.value()
     assert_equal(p2[3], 5)  # inner ')'
@@ -2095,10 +2095,10 @@ def test_editor_bracket_match_respects_nesting() raises:
 
 def test_editor_bracket_match_across_lines() raises:
     """Forward and backward scans cross row boundaries cleanly."""
-    var ed = Editor(String("if (\n    foo,\n    bar,\n)"))
-    ed.selections[0].row = 0
-    ed.selections[0].col = 3  # '(' on row 0
-    var m = ed._find_bracket_match_at_cursor()
+    var editor = Editor(String("if (\n    foo,\n    bar,\n)"))
+    editor.selections[0].row = 0
+    editor.selections[0].col = 3  # '(' on row 0
+    var m = editor._find_bracket_match_at_cursor()
     assert_true(m)
     var p = m.value()
     assert_equal(p[2], 3)  # ')' on row 3
@@ -2107,19 +2107,19 @@ def test_editor_bracket_match_across_lines() raises:
 
 def test_editor_bracket_match_unbalanced_returns_none() raises:
     """Missing partner gives ``None`` — no false matches."""
-    var ed = Editor(String("foo(bar"))
-    ed.selections[0].row = 0
-    ed.selections[0].col = 3  # unmatched '('
-    var m = ed._find_bracket_match_at_cursor()
+    var editor = Editor(String("foo(bar"))
+    editor.selections[0].row = 0
+    editor.selections[0].col = 3  # unmatched '('
+    var m = editor._find_bracket_match_at_cursor()
     assert_true(not m)
 
 
 def test_editor_bracket_match_no_bracket_at_cursor() raises:
     """Cursor away from any bracket returns ``None``."""
-    var ed = Editor(String("foo(bar)"))
-    ed.selections[0].row = 0
-    ed.selections[0].col = 1  # on 'o'
-    var m = ed._find_bracket_match_at_cursor()
+    var editor = Editor(String("foo(bar)"))
+    editor.selections[0].row = 0
+    editor.selections[0].col = 1  # on 'o'
+    var m = editor._find_bracket_match_at_cursor()
     assert_true(not m)
 
 
@@ -2134,13 +2134,13 @@ def test_editor_bracket_match_skips_brackets_in_strings() raises:
     # The '(' inside the string literal at col 3 sits inside a string
     # span; the outer '(' at col 1 must match ')' at col 10, not the
     # inner one.
-    var ed = Editor(String("f(\"(\", \"z\")"))
+    var editor = Editor(String("f(\"(\", \"z\")"))
     # Mark both string literals as string-attr highlights.
-    ed.highlights.append(Highlight(0, 2, 5, highlight_string_attr()))
-    ed.highlights.append(Highlight(0, 7, 10, highlight_string_attr()))
-    ed.selections[0].row = 0
-    ed.selections[0].col = 1  # outer '('
-    var m = ed._find_bracket_match_at_cursor()
+    editor.highlights.append(Highlight(0, 2, 5, highlight_string_attr()))
+    editor.highlights.append(Highlight(0, 7, 10, highlight_string_attr()))
+    editor.selections[0].row = 0
+    editor.selections[0].col = 1  # outer '('
+    var m = editor._find_bracket_match_at_cursor()
     assert_true(m)
     var p = m.value()
     assert_equal(p[1], 1)
@@ -2151,22 +2151,22 @@ def test_editor_bracket_match_through_the_row_index() raises:
     """With the row index built (as ``flush_highlights`` does), the string
     skip still applies — including when the highlights aren't in row
     order, which the overlay passes can leave them in."""
-    var ed = Editor(String("x\nf(\"(\", \"z\")"))
-    ed.highlights.append(Highlight(1, 7, 10, highlight_string_attr()))
-    ed.highlights.append(Highlight(0, 0, 1, highlight_string_attr()))
-    ed.highlights.append(Highlight(1, 2, 5, highlight_string_attr()))
-    ed._index_highlights()
-    var span = ed._hl_rows(1)
+    var editor = Editor(String("x\nf(\"(\", \"z\")"))
+    editor.highlights.append(Highlight(1, 7, 10, highlight_string_attr()))
+    editor.highlights.append(Highlight(0, 0, 1, highlight_string_attr()))
+    editor.highlights.append(Highlight(1, 2, 5, highlight_string_attr()))
+    editor._index_highlights()
+    var span = editor._hl_rows(1)
     assert_equal(span[1] - span[0], 2)
-    ed.selections[0].row = 1
-    ed.selections[0].col = 1  # outer '('
-    var m = ed._find_bracket_match_at_cursor()
+    editor.selections[0].row = 1
+    editor.selections[0].col = 1  # outer '('
+    var m = editor._find_bracket_match_at_cursor()
     assert_true(m)
     assert_equal(m.value()[2], 1)
     assert_equal(m.value()[3], 10)
     # And from the closer, scanning back.
-    ed.selections[0].col = 10
-    var b = ed._find_bracket_match_at_cursor()
+    editor.selections[0].col = 10
+    var b = editor._find_bracket_match_at_cursor()
     assert_true(b)
     assert_equal(b.value()[3], 1)
 
@@ -2175,49 +2175,49 @@ def test_editor_row_index_skips_the_order_list_when_in_row_order() raises:
     """Highlights already in row order (a tokenizer's output) need no
     order list: a row's range indexes ``highlights`` directly. Out of
     order, or with a row outside the buffer, the list is built."""
-    var ed = Editor(String("a\nb\nc"))
-    ed.highlights.append(Highlight(0, 0, 1, highlight_string_attr()))
-    ed.highlights.append(Highlight(2, 0, 1, highlight_string_attr()))
-    ed.highlights.append(Highlight(2, 1, 2, highlight_string_attr()))
-    ed._index_highlights()
-    assert_equal(len(ed._hl_order), 0)
-    assert_true(ed._hl_indexed())
-    var none = ed._hl_rows(1)
+    var editor = Editor(String("a\nb\nc"))
+    editor.highlights.append(Highlight(0, 0, 1, highlight_string_attr()))
+    editor.highlights.append(Highlight(2, 0, 1, highlight_string_attr()))
+    editor.highlights.append(Highlight(2, 1, 2, highlight_string_attr()))
+    editor._index_highlights()
+    assert_equal(len(editor._hl_order), 0)
+    assert_true(editor._hl_indexed())
+    var none = editor._hl_rows(1)
     assert_equal(none[1] - none[0], 0)
-    var two = ed._hl_rows(2)
+    var two = editor._hl_rows(2)
     assert_equal(two[1] - two[0], 2)
-    assert_equal(ed._hl_at(two[0]), 1)
-    assert_equal(ed._hl_at(two[0] + 1), 2)
+    assert_equal(editor._hl_at(two[0]), 1)
+    assert_equal(editor._hl_at(two[0] + 1), 2)
     # A row past the end isn't indexed, so positions stop matching indices.
-    ed.highlights = HighlightList()
-    ed.highlights.append(Highlight(7, 0, 1, highlight_string_attr()))
-    ed.highlights.append(Highlight(0, 0, 1, highlight_string_attr()))
-    ed.highlights.append(Highlight(2, 0, 1, highlight_string_attr()))
-    ed.highlights.append(Highlight(2, 1, 2, highlight_string_attr()))
-    ed._index_highlights()
-    assert_equal(len(ed._hl_order), 3)
-    var zero = ed._hl_rows(0)
-    assert_equal(ed._hl_at(zero[0]), 1)
+    editor.highlights = HighlightList()
+    editor.highlights.append(Highlight(7, 0, 1, highlight_string_attr()))
+    editor.highlights.append(Highlight(0, 0, 1, highlight_string_attr()))
+    editor.highlights.append(Highlight(2, 0, 1, highlight_string_attr()))
+    editor.highlights.append(Highlight(2, 1, 2, highlight_string_attr()))
+    editor._index_highlights()
+    assert_equal(len(editor._hl_order), 3)
+    var zero = editor._hl_rows(0)
+    assert_equal(editor._hl_at(zero[0]), 1)
     # Out of row order.
-    ed.highlights = HighlightList()
-    ed.highlights.append(Highlight(2, 0, 1, highlight_string_attr()))
-    ed.highlights.append(Highlight(0, 0, 1, highlight_string_attr()))
-    ed._index_highlights()
-    assert_equal(len(ed._hl_order), 2)
-    assert_equal(ed._hl_at(ed._hl_rows(0)[0]), 1)
-    assert_equal(ed._hl_at(ed._hl_rows(2)[0]), 0)
+    editor.highlights = HighlightList()
+    editor.highlights.append(Highlight(2, 0, 1, highlight_string_attr()))
+    editor.highlights.append(Highlight(0, 0, 1, highlight_string_attr()))
+    editor._index_highlights()
+    assert_equal(len(editor._hl_order), 2)
+    assert_equal(editor._hl_at(editor._hl_rows(0)[0]), 1)
+    assert_equal(editor._hl_at(editor._hl_rows(2)[0]), 0)
 
 
 def test_editor_bracket_match_source_inside_string_returns_none() raises:
     """If the source bracket itself sits inside a string scope, the
     matcher returns nothing — we don't want to confuse the user by
     matching across a literal."""
-    var ed = Editor(String("f(\"(\", \"z\")"))
-    ed.highlights.append(Highlight(0, 2, 5, highlight_string_attr()))
-    ed.highlights.append(Highlight(0, 7, 10, highlight_string_attr()))
-    ed.selections[0].row = 0
-    ed.selections[0].col = 3  # '(' inside the string literal
-    var m = ed._find_bracket_match_at_cursor()
+    var editor = Editor(String("f(\"(\", \"z\")"))
+    editor.highlights.append(Highlight(0, 2, 5, highlight_string_attr()))
+    editor.highlights.append(Highlight(0, 7, 10, highlight_string_attr()))
+    editor.selections[0].row = 0
+    editor.selections[0].col = 3  # '(' inside the string literal
+    var m = editor._find_bracket_match_at_cursor()
     assert_true(not m)
 
 
@@ -2237,19 +2237,19 @@ def test_editor_paint_into_collapsed_view_draws_nothing() raises:
         text = text + String(
             "the quick brown fox jumps over the lazy dog\n"
         )
-    var ed = Editor(text^)
+    var editor = Editor(text^)
     var blank = Canvas(80, 24)
     # Negative height (b.y < a.y) is what window.interior() produces
     # when its outer rect collapses to height 0.
     var collapsed = Rect(1, 5, 50, 3)
     var canvas = Canvas(80, 24)
-    ed.paint(canvas, collapsed, False)
+    editor.paint(canvas, collapsed, False)
     for y in range(24):
         for x in range(80):
             assert_true(canvas.get(x, y) == blank.get(x, y))
     # The same editor in a real area does draw, so the check above can
     # tell the difference.
-    ed.paint(canvas, Rect(1, 5, 50, 8), False)
+    editor.paint(canvas, Rect(1, 5, 50, 8), False)
     assert_false(canvas.get(1, 5) == blank.get(1, 5))
 
 
@@ -2468,26 +2468,26 @@ def test_undo_history_is_capped_by_bytes_not_just_entries() raises:
     for _ in range(1024):
         lines.append(chunk)
         other.append(other_chunk)
-    var ed = Editor(String(""))
-    ed.buffer.lines = lines.copy()
+    var editor = Editor(String(""))
+    editor.buffer.lines = lines.copy()
     var per_snapshot = 0
-    for line_index in range(ed.buffer.line_count()):
-        per_snapshot += len(ed.buffer.lines[line_index].as_bytes()) + 1
+    for line_index in range(editor.buffer.line_count()):
+        per_snapshot += len(editor.buffer.lines[line_index].as_bytes()) + 1
     assert_true(per_snapshot > 1000000)
     for round_number in range(200):
-        ed._push_undo()
-        ed.buffer.lines = other.copy() if round_number % 2 == 0 else lines.copy()
+        editor._push_undo()
+        editor.buffer.lines = other.copy() if round_number % 2 == 0 else lines.copy()
     var total = 0
-    for ref snapshot in ed._undo_stack:
+    for ref snapshot in editor._undo_stack:
         total += snapshot.byte_size
     # The byte budget is what bound this, not the entry count: 200 pushes
     # is well under the 500-entry cap, yet entries were dropped and the
     # retained bytes fit the budget (~210 MB unbounded, before the fix).
-    assert_true(len(ed._undo_stack) < 200)
-    assert_true(len(ed._undo_stack) < _UNDO_STACK_LIMIT)
+    assert_true(len(editor._undo_stack) < 200)
+    assert_true(len(editor._undo_stack) < _UNDO_STACK_LIMIT)
     assert_true(total <= _UNDO_STACK_BYTE_BUDGET)
     # …and it keeps as much history as fits
-    assert_equal(len(ed._undo_stack), _UNDO_STACK_BYTE_BUDGET // per_snapshot)
+    assert_equal(len(editor._undo_stack), _UNDO_STACK_BYTE_BUDGET // per_snapshot)
 
 
 def test_undo_history_costs_the_rows_edited_not_the_file() raises:
@@ -2502,51 +2502,51 @@ def test_undo_history_costs_the_rows_edited_not_the_file() raises:
     var lines = List[String]()
     for number in range(1024):
         lines.append(String(number) + chunk)
-    var ed = Editor(String(""))
-    ed.buffer.lines = lines^
+    var editor = Editor(String(""))
+    editor.buffer.lines = lines^
     var per_snapshot = 0
-    for line_index in range(ed.buffer.line_count()):
-        per_snapshot += len(ed.buffer.lines[line_index].as_bytes()) + 1
+    for line_index in range(editor.buffer.line_count()):
+        per_snapshot += len(editor.buffer.lines[line_index].as_bytes()) + 1
     var states = List[String]()
     for number in range(50):
-        states.append(ed.text_snapshot())
-        ed._push_undo()
+        states.append(editor.text_snapshot())
+        editor._push_undo()
         if number % 5 == 3:
             var added = List[String]()
             added.append(String("added ") + String(number))
             added.append(String("and ") + String(number))
-            ed.buffer.insert_rows(number * 7, added^)
+            editor.buffer.insert_rows(number * 7, added^)
         elif number % 5 == 4:
-            ed.buffer.delete_rows(number * 11, 3)
+            editor.buffer.delete_rows(number * 11, 3)
         else:
-            ed.buffer.lines[number * 13] = String("edit ") + String(number)
-    states.append(ed.text_snapshot())
-    assert_equal(len(ed._undo_stack), 50)
+            editor.buffer.lines[number * 13] = String("edit ") + String(number)
+    states.append(editor.text_snapshot())
+    assert_equal(len(editor._undo_stack), 50)
     var total = 0
-    for ref snapshot in ed._undo_stack:
+    for ref snapshot in editor._undo_stack:
         total += snapshot.byte_size
     assert_true(total < 2 * per_snapshot)
-    assert_false(ed._undo_stack[49].is_delta)
-    assert_true(ed._undo_stack[48].is_delta)
+    assert_false(editor._undo_stack[49].is_delta)
+    assert_true(editor._undo_stack[48].is_delta)
     # Back to the start, one state at a time...
     for undone in range(50):
-        assert_true(ed.undo())
-        assert_true(ed.text_snapshot() == states[49 - undone])
-    assert_false(ed.undo())
+        assert_true(editor.undo())
+        assert_true(editor.text_snapshot() == states[49 - undone])
+    assert_false(editor.undo())
     # ...and forward again.
     for state_index in range(50):
-        assert_true(ed.redo())
-        assert_true(ed.text_snapshot() == states[state_index + 1])
-    assert_false(ed.redo())
+        assert_true(editor.redo())
+        assert_true(editor.text_snapshot() == states[state_index + 1])
+    assert_false(editor.redo())
     # Part way back, then a new edit: the remaining history still holds.
     for _ in range(20):
-        assert_true(ed.undo())
-    ed._push_undo()
-    ed.buffer.lines[0] = String("branch")
-    assert_true(ed.undo())
-    assert_true(ed.text_snapshot() == states[30])
-    assert_true(ed.undo())
-    assert_true(ed.text_snapshot() == states[29])
+        assert_true(editor.undo())
+    editor._push_undo()
+    editor.buffer.lines[0] = String("branch")
+    assert_true(editor.undo())
+    assert_true(editor.text_snapshot() == states[30])
+    assert_true(editor.undo())
+    assert_true(editor.text_snapshot() == states[29])
 
 
 def test_undo_history_keeps_a_floor_of_entries_for_huge_files() raises:
@@ -2563,53 +2563,53 @@ def test_undo_history_keeps_a_floor_of_entries_for_huge_files() raises:
     for _ in range(10 * 1024):  # ~10 MB: 6 fit the budget
         lines.append(chunk)
         other.append(other_chunk)
-    var ed = Editor(String(""))
-    ed.buffer.lines = lines.copy()
+    var editor = Editor(String(""))
+    editor.buffer.lines = lines.copy()
     # Every step rewrites the whole buffer, so every entry is its size.
     for round_number in range(_UNDO_STACK_MIN_ENTRIES + 3):
-        ed._push_undo()
-        ed.buffer.lines = other.copy() if round_number % 2 == 0 else lines.copy()
-    assert_equal(len(ed._undo_stack), _UNDO_STACK_MIN_ENTRIES)
+        editor._push_undo()
+        editor.buffer.lines = other.copy() if round_number % 2 == 0 else lines.copy()
+    assert_equal(len(editor._undo_stack), _UNDO_STACK_MIN_ENTRIES)
 
 
 def test_undo_history_drops_the_oldest_entries() raises:
     """A small buffer never reaches the byte budget, so the entry cap is
     what stops the stack, and trimming drops the *oldest* entries."""
-    var ed = Editor(String("0"))
+    var editor = Editor(String("0"))
     for number in range(_UNDO_STACK_LIMIT + 5):
-        ed.buffer.lines[0] = String(number)
-        ed._push_undo()
-    assert_equal(len(ed._undo_stack), _UNDO_STACK_LIMIT)
-    assert_equal(ed._undo_stack[0].lines[0], String("5"))
-    assert_equal(ed._undo_stack[1].lines[0], String("6"))
-    assert_equal(ed._undo_stack[len(ed._undo_stack) - 1].lines[0], String(_UNDO_STACK_LIMIT + 4))
+        editor.buffer.lines[0] = String(number)
+        editor._push_undo()
+    assert_equal(len(editor._undo_stack), _UNDO_STACK_LIMIT)
+    assert_equal(editor._undo_stack[0].lines[0], String("5"))
+    assert_equal(editor._undo_stack[1].lines[0], String("6"))
+    assert_equal(editor._undo_stack[len(editor._undo_stack) - 1].lines[0], String(_UNDO_STACK_LIMIT + 4))
 
 
 def test_typing_after_another_edit_is_its_own_undo_step() raises:
-    var ed = Editor(String("foo"))
-    ed.move_to(0, 3, False)
-    _ = ed.handle_key(Event.key_event(UInt32(ord("x"))), _VIEW)
-    assert_equal(ed.replace_all(String("foo"), String("bar")), 1)
-    _ = ed.handle_key(Event.key_event(UInt32(ord("y"))), _VIEW)
-    assert_equal(ed.buffer.line(0), String("barxy"))
-    assert_true(ed.undo())
-    assert_equal(ed.buffer.line(0), String("barx"))
-    assert_true(ed.undo())
-    assert_equal(ed.buffer.line(0), String("foox"))
+    var editor = Editor(String("foo"))
+    editor.move_to(0, 3, False)
+    _ = editor.handle_key(Event.key_event(UInt32(ord("x"))), _VIEW)
+    assert_equal(editor.replace_all(String("foo"), String("bar")), 1)
+    _ = editor.handle_key(Event.key_event(UInt32(ord("y"))), _VIEW)
+    assert_equal(editor.buffer.line(0), String("barxy"))
+    assert_true(editor.undo())
+    assert_equal(editor.buffer.line(0), String("barx"))
+    assert_true(editor.undo())
+    assert_equal(editor.buffer.line(0), String("foox"))
 
 
 def test_undo_and_redo_leave_a_read_only_buffer_alone() raises:
-    var ed = Editor(String("foo"))
-    assert_equal(ed.replace_all(String("foo"), String("bar")), 1)
-    assert_false(ed.redo())
-    ed.read_only = True
-    assert_false(ed.undo())
-    assert_equal(ed.buffer.line(0), String("bar"))
-    ed.read_only = False
-    assert_true(ed.undo())
-    ed.read_only = True
-    assert_false(ed.redo())
-    assert_equal(ed.buffer.line(0), String("foo"))
+    var editor = Editor(String("foo"))
+    assert_equal(editor.replace_all(String("foo"), String("bar")), 1)
+    assert_false(editor.redo())
+    editor.read_only = True
+    assert_false(editor.undo())
+    assert_equal(editor.buffer.line(0), String("bar"))
+    editor.read_only = False
+    assert_true(editor.undo())
+    editor.read_only = True
+    assert_false(editor.redo())
+    assert_equal(editor.buffer.line(0), String("foo"))
 
 
 def test_undo_back_to_saved_content_clears_dirty() raises:
@@ -2623,92 +2623,92 @@ def test_undo_back_to_saved_content_clears_dirty() raises:
     """
     var path = _temp_path(String("_undo_clean.txt"))
     assert_true(write_file(path, String("alpha\nbeta\n")))
-    var ed = Editor.from_file(path)
-    assert_false(ed.dirty)
+    var editor = Editor.from_file(path)
+    assert_false(editor.dirty)
 
-    ed.move_to(0, 0, False)
-    _ = ed.handle_key(_key(UInt32(ord("X"))), _VIEW)
-    assert_true(ed.dirty)
-    assert_equal(ed.buffer.line(0), String("Xalpha"))
+    editor.move_to(0, 0, False)
+    _ = editor.handle_key(_key(UInt32(ord("X"))), _VIEW)
+    assert_true(editor.dirty)
+    assert_equal(editor.buffer.line(0), String("Xalpha"))
 
-    assert_true(ed.undo())
-    assert_equal(ed.buffer.line(0), String("alpha"))
-    assert_false(ed.dirty)
+    assert_true(editor.undo())
+    assert_equal(editor.buffer.line(0), String("alpha"))
+    assert_false(editor.dirty)
 
     # Redo re-applies the edit, so the buffer is modified again.
-    assert_true(ed.redo())
-    assert_equal(ed.buffer.line(0), String("Xalpha"))
-    assert_true(ed.dirty)
+    assert_true(editor.redo())
+    assert_equal(editor.buffer.line(0), String("Xalpha"))
+    assert_true(editor.dirty)
 
     # The baseline follows the last *save*, not the load: undoing past a
     # saved edit is still a modification.
-    assert_true(ed.save())
-    assert_false(ed.dirty)
-    assert_true(ed.undo())
-    assert_equal(ed.buffer.line(0), String("alpha"))
-    assert_true(ed.dirty)
-    assert_true(ed.redo())
-    assert_false(ed.dirty)
+    assert_true(editor.save())
+    assert_false(editor.dirty)
+    assert_true(editor.undo())
+    assert_equal(editor.buffer.line(0), String("alpha"))
+    assert_true(editor.dirty)
+    assert_true(editor.redo())
+    assert_false(editor.dirty)
 
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())
 
 
 def test_the_caret_never_lands_inside_a_character_or_outside_the_buffer() raises:
-    var ed = Editor(String("aé\nb"))
-    ed.move_to(0, 2)  # inside "é"
-    _ = ed.handle_key(Event.key_event(UInt32(ord("x"))), Rect(0, 0, 40, 10))
-    assert_equal(ed.text_snapshot(), String("axé\nb"))
-    ed.move_to(9, 9)
-    _ = ed.handle_key(Event.key_event(UInt32(ord("y"))), Rect(0, 0, 40, 10))
-    assert_equal(ed.text_snapshot(), String("axé\nby"))
+    var editor = Editor(String("aé\nb"))
+    editor.move_to(0, 2)  # inside "é"
+    _ = editor.handle_key(Event.key_event(UInt32(ord("x"))), Rect(0, 0, 40, 10))
+    assert_equal(editor.text_snapshot(), String("axé\nb"))
+    editor.move_to(9, 9)
+    _ = editor.handle_key(Event.key_event(UInt32(ord("y"))), Rect(0, 0, 40, 10))
+    assert_equal(editor.text_snapshot(), String("axé\nby"))
 
 
 def test_pasting_and_deleting_many_lines_in_the_middle() raises:
     var text = String("")
     for number in range(100):
         text += String(number) + "\n"
-    var ed = Editor(text)
-    ed.move_to(50, 1)  # "5|0"
-    ed.paste_text(String("a\nb\nc"))
-    assert_equal(ed.buffer.line(49), String("49"))
-    assert_equal(ed.buffer.line(50), String("5a"))
-    assert_equal(ed.buffer.line(51), String("b"))
-    assert_equal(ed.buffer.line(52), String("c0"))
-    assert_equal(ed.buffer.line(53), String("51"))
-    assert_equal(ed.selections[0].row, 52)
-    assert_equal(ed.selections[0].col, 1)
-    assert_equal(ed.buffer.line_count(), 103)
+    var editor = Editor(text)
+    editor.move_to(50, 1)  # "5|0"
+    editor.paste_text(String("a\nb\nc"))
+    assert_equal(editor.buffer.line(49), String("49"))
+    assert_equal(editor.buffer.line(50), String("5a"))
+    assert_equal(editor.buffer.line(51), String("b"))
+    assert_equal(editor.buffer.line(52), String("c0"))
+    assert_equal(editor.buffer.line(53), String("51"))
+    assert_equal(editor.selections[0].row, 52)
+    assert_equal(editor.selections[0].col, 1)
+    assert_equal(editor.buffer.line_count(), 103)
     # select from inside row 10 to inside row 90 and type over it
-    ed.move_to(10, 1)
-    ed.move_to(90, 1, True)
-    ed.paste_text(String("X"))
-    assert_equal(ed.buffer.line(9), String("9"))
-    assert_equal(ed.buffer.line(10), String("1X8"))  # "1|0" + "8|8" (rows moved by 2)
-    assert_equal(ed.buffer.line(11), String("89"))
-    assert_equal(ed.buffer.line_count(), 23)
-    _ = ed.undo()
-    assert_equal(ed.buffer.line_count(), 103)
-    assert_equal(ed.buffer.line(52), String("c0"))
+    editor.move_to(10, 1)
+    editor.move_to(90, 1, True)
+    editor.paste_text(String("X"))
+    assert_equal(editor.buffer.line(9), String("9"))
+    assert_equal(editor.buffer.line(10), String("1X8"))  # "1|0" + "8|8" (rows moved by 2)
+    assert_equal(editor.buffer.line(11), String("89"))
+    assert_equal(editor.buffer.line_count(), 23)
+    _ = editor.undo()
+    assert_equal(editor.buffer.line_count(), 103)
+    assert_equal(editor.buffer.line(52), String("c0"))
 
 
-def _spell_rows(ed: Editor) -> String:
+def _spell_rows(editor: Editor) -> String:
     """``spell_lines`` plus every squiggle's span, as one comparable string."""
     var out = String("")
-    for r in range(len(ed.spell_lines)):
-        out += String("1") if ed.spell_lines[r] else String("0")
-    for ref h in ed.spell_highlights:
+    for r in range(len(editor.spell_lines)):
+        out += String("1") if editor.spell_lines[r] else String("0")
+    for ref h in editor.spell_highlights:
         out += String(" ") + String(h.row) + String(":") + String(h.col_start) \
             + String("-") + String(h.col_end)
     return out^
 
 
-def _assert_spell_matches_fresh(mut ed: Editor, mut speller: Speller) raises:
+def _assert_spell_matches_fresh(mut editor: Editor, mut speller: Speller) raises:
     var registry = GrammarRegistry()
-    ed.flush_highlights(registry, speller)
-    var fresh = Editor(ed.text_snapshot())
+    editor.flush_highlights(registry, speller)
+    var fresh = Editor(editor.text_snapshot())
     var fresh_registry = GrammarRegistry()
     fresh.flush_highlights(fresh_registry, speller)
-    assert_equal(_spell_rows(ed), _spell_rows(fresh))
+    assert_equal(_spell_rows(editor), _spell_rows(fresh))
 
 
 def test_spell_refresh_matches_a_fresh_check_after_every_kind_of_edit() raises:
@@ -2719,83 +2719,83 @@ def test_spell_refresh_matches_a_fresh_check_after_every_kind_of_edit() raises:
     words.append(String("hello"))
     words.append(String("world"))
     var speller = _spell_with_dict(words)
-    var ed = Editor(String("hello helo\nworld\nwrld hello\nhello"))
-    _assert_spell_matches_fresh(ed, speller)
-    assert_true(ed.spell_lines[0])
-    assert_false(ed.spell_lines[1])
-    assert_true(ed.spell_lines[2])
+    var editor = Editor(String("hello helo\nworld\nwrld hello\nhello"))
+    _assert_spell_matches_fresh(editor, speller)
+    assert_true(editor.spell_lines[0])
+    assert_false(editor.spell_lines[1])
+    assert_true(editor.spell_lines[2])
     # In place: fix the typo on row 0.
-    ed.move_to(0, 8, False)
-    _ = ed.handle_key(_key(UInt32(ord("l"))), _VIEW)
-    _assert_spell_matches_fresh(ed, speller)
-    assert_false(ed.spell_lines[0])
+    editor.move_to(0, 8, False)
+    _ = editor.handle_key(_key(UInt32(ord("l"))), _VIEW)
+    _assert_spell_matches_fresh(editor, speller)
+    assert_false(editor.spell_lines[0])
     # Split a row: everything below shifts down one.
-    ed.move_to(1, 2, False)
-    _ = ed.handle_key(_key(KEY_ENTER), _VIEW)
-    _assert_spell_matches_fresh(ed, speller)
+    editor.move_to(1, 2, False)
+    _ = editor.handle_key(_key(KEY_ENTER), _VIEW)
+    _assert_spell_matches_fresh(editor, speller)
     # Join it back.
-    _ = ed.handle_key(_key(KEY_BACKSPACE), _VIEW)
-    _assert_spell_matches_fresh(ed, speller)
+    _ = editor.handle_key(_key(KEY_BACKSPACE), _VIEW)
+    _assert_spell_matches_fresh(editor, speller)
     # Several rows at once, then remove them again.
-    ed.move_to(0, 0, False)
-    ed.paste_text(String("wrld\nhello\nhelo\n"))
-    _assert_spell_matches_fresh(ed, speller)
-    assert_true(ed.spell_lines[0])
-    assert_true(ed.spell_lines[2])
-    ed.move_to(0, 0, False)
-    ed.move_to(3, 0, True)
-    _ = ed.cut_selection()
-    _assert_spell_matches_fresh(ed, speller)
+    editor.move_to(0, 0, False)
+    editor.paste_text(String("wrld\nhello\nhelo\n"))
+    _assert_spell_matches_fresh(editor, speller)
+    assert_true(editor.spell_lines[0])
+    assert_true(editor.spell_lines[2])
+    editor.move_to(0, 0, False)
+    editor.move_to(3, 0, True)
+    _ = editor.cut_selection()
+    _assert_spell_matches_fresh(editor, speller)
     # The same text on a different row count: rows swap places.
-    ed.move_to(3, 0, False)
-    ed.move_to(3, 5, True)
-    _ = ed.cut_selection()
-    _assert_spell_matches_fresh(ed, speller)
+    editor.move_to(3, 0, False)
+    editor.move_to(3, 5, True)
+    _ = editor.cut_selection()
+    _assert_spell_matches_fresh(editor, speller)
 
 
 def test_a_run_of_backspaces_is_one_undo_step() raises:
     """Consecutive plain Backspaces group into one undo step, like typing
     — but not with the typing before them, and Delete runs separately."""
-    var ed = Editor(String("abc"))
-    ed.move_to(0, 3, False)
-    _ = ed.handle_key(_key(UInt32(ord("d"))), _VIEW)
-    _ = ed.handle_key(_key(UInt32(ord("e"))), _VIEW)
-    _ = ed.handle_key(_key(KEY_BACKSPACE), _VIEW)
-    _ = ed.handle_key(_key(KEY_BACKSPACE), _VIEW)
-    _ = ed.handle_key(_key(KEY_BACKSPACE), _VIEW)
-    assert_equal(ed.buffer.line(0), String("ab"))
-    assert_true(ed.undo())
-    assert_equal(ed.buffer.line(0), String("abcde"))
-    assert_true(ed.undo())
-    assert_equal(ed.buffer.line(0), String("abc"))
+    var editor = Editor(String("abc"))
+    editor.move_to(0, 3, False)
+    _ = editor.handle_key(_key(UInt32(ord("d"))), _VIEW)
+    _ = editor.handle_key(_key(UInt32(ord("e"))), _VIEW)
+    _ = editor.handle_key(_key(KEY_BACKSPACE), _VIEW)
+    _ = editor.handle_key(_key(KEY_BACKSPACE), _VIEW)
+    _ = editor.handle_key(_key(KEY_BACKSPACE), _VIEW)
+    assert_equal(editor.buffer.line(0), String("ab"))
+    assert_true(editor.undo())
+    assert_equal(editor.buffer.line(0), String("abcde"))
+    assert_true(editor.undo())
+    assert_equal(editor.buffer.line(0), String("abc"))
     # Delete: its own run, and a Backspace after it starts another.
-    ed.move_to(0, 0, False)
-    _ = ed.handle_key(_key(KEY_DELETE), _VIEW)
-    _ = ed.handle_key(_key(KEY_DELETE), _VIEW)
-    assert_equal(ed.buffer.line(0), String("c"))
-    ed.move_to(0, 1, False)
-    _ = ed.handle_key(_key(KEY_BACKSPACE), _VIEW)
-    assert_equal(ed.buffer.line(0), String(""))
-    assert_true(ed.undo())
-    assert_equal(ed.buffer.line(0), String("c"))
-    assert_true(ed.undo())
-    assert_equal(ed.buffer.line(0), String("abc"))
+    editor.move_to(0, 0, False)
+    _ = editor.handle_key(_key(KEY_DELETE), _VIEW)
+    _ = editor.handle_key(_key(KEY_DELETE), _VIEW)
+    assert_equal(editor.buffer.line(0), String("c"))
+    editor.move_to(0, 1, False)
+    _ = editor.handle_key(_key(KEY_BACKSPACE), _VIEW)
+    assert_equal(editor.buffer.line(0), String(""))
+    assert_true(editor.undo())
+    assert_equal(editor.buffer.line(0), String("c"))
+    assert_true(editor.undo())
+    assert_equal(editor.buffer.line(0), String("abc"))
 
 
 def test_backspace_over_a_selection_is_its_own_undo_step() raises:
     """A Backspace that deletes a selection doesn't join the run of plain
     backspaces before it."""
-    var ed = Editor(String("hello world"))
-    ed.move_to(0, 11, False)
-    _ = ed.handle_key(_key(KEY_BACKSPACE), _VIEW)
-    ed.move_to(0, 0, False)
-    ed.move_to(0, 5, True)
-    _ = ed.handle_key(_key(KEY_BACKSPACE), _VIEW)
-    assert_equal(ed.buffer.line(0), String(" worl"))
-    assert_true(ed.undo())
-    assert_equal(ed.buffer.line(0), String("hello worl"))
-    assert_true(ed.undo())
-    assert_equal(ed.buffer.line(0), String("hello world"))
+    var editor = Editor(String("hello world"))
+    editor.move_to(0, 11, False)
+    _ = editor.handle_key(_key(KEY_BACKSPACE), _VIEW)
+    editor.move_to(0, 0, False)
+    editor.move_to(0, 5, True)
+    _ = editor.handle_key(_key(KEY_BACKSPACE), _VIEW)
+    assert_equal(editor.buffer.line(0), String(" worl"))
+    assert_true(editor.undo())
+    assert_equal(editor.buffer.line(0), String("hello worl"))
+    assert_true(editor.undo())
+    assert_equal(editor.buffer.line(0), String("hello world"))
 
 
 def main() raises:
