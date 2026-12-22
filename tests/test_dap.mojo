@@ -98,10 +98,10 @@ def test_debug_pane_console_completions() raises:
     _ = pane.handle_key(Event.key_event(UInt32(ord("s")), MOD_NONE))
     _ = pane.handle_key(Event.key_event(UInt32(ord(".")), MOD_NONE))
     _ = pane.handle_key(Event.key_event(UInt32(ord("p")), MOD_NONE))
-    var req = pane.consume_completion_request()
-    assert_true(Bool(req))
-    assert_equal(req.value()[0], String("os.p"))
-    assert_equal(req.value()[1], 4)
+    var request = pane.consume_completion_request()
+    assert_true(Bool(request))
+    assert_equal(request.value()[0], String("os.p"))
+    assert_equal(request.value()[1], 4)
     assert_false(Bool(pane.consume_completion_request()))   # drained
     var items = List[DapCompletion]()
     items.append(_completion(String("path"), String("module")))
@@ -954,9 +954,9 @@ def test_test_pane_detects_traceback_link() raises:
         ),
         panel,
     )
-    var req = pane.consume_open_request()
-    assert_equal(req[0], String("app/models.py"))
-    assert_equal(req[1], 7)
+    var request = pane.consume_open_request()
+    assert_equal(request[0], String("app/models.py"))
+    assert_equal(request[1], 7)
     # Drained — a second consume is empty.
     var req2 = pane.consume_open_request()
     assert_equal(req2[0], String(""))
@@ -1227,9 +1227,9 @@ def test_debug_pane_click_on_traceback_link_sets_pending_open() raises:
         panel,
     )
     assert_true(hit)
-    var req = pane.consume_open_request()
-    assert_equal(req[0], String("/tmp/foo.py"))
-    assert_equal(req[1], 42)
+    var request = pane.consume_open_request()
+    assert_equal(request[0], String("/tmp/foo.py"))
+    assert_equal(request[1], 42)
     # Second consume returns the cleared sentinel.
     var req2 = pane.consume_open_request()
     assert_equal(req2[0], String(""))

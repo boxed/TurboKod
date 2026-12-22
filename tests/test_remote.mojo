@@ -294,15 +294,15 @@ def test_new_project_makes_a_repository_and_queues_it() raises:
     the host as ``open_project`` does. What's there is never touched."""
     var base = parent_path(_project(String("_remote_new_project")))
     var desks = List[Int]()
-    var req = String("{\"id\": 1, \"op\": \"new_project\", \"dir\": ") + _q(base) + String(", \"name\": \"fresh\"}")
-    var r = _result(desks, req)
+    var request = String("{\"id\": 1, \"op\": \"new_project\", \"dir\": ") + _q(base) + String(", \"name\": \"fresh\"}")
+    var r = _result(desks, request)
     var path = join_path(base, String("fresh"))
     assert_equal(json_get_string(r, String("root")), path)
     assert_true(stat_file(join_path(path, String(".git"))).ok)
     var buf = List[UInt8](length=4096, fill=UInt8(0))
     var n = Int(external_call["tk_rsock_take_open", Int](buf.unsafe_ptr(), 4096))
     assert_equal(String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=buf.unsafe_ptr(), length=n))), path)
-    var again = _ask(desks, req)
+    var again = _ask(desks, request)
     assert_true("already exists" in json_get_string(again, String("error")))
     var plain = _result(desks, String("{\"id\": 2, \"op\": \"new_project\", \"dir\": ") + _q(base) + String(", \"name\": \"plain\", \"git\": false}"))
     assert_false(stat_file(join_path(json_get_string(plain, String("root")), String(".git"))).ok)
@@ -319,14 +319,14 @@ def test_symbols_build_the_index_across_requests() raises:
     _desk(h)[].open_project(root)
     var desks = List[Int]()
     desks.append(h)
-    var req = (
+    var request = (
         String("{\"id\": 1, \"op\": \"symbols\", \"fresh\": true, \"query\": \"gree\", \"project\": ")
         + _q(root) + String("}")
     )
-    var r = _result(desks, req)
+    var r = _result(desks, request)
     var tries = 0
     while not json_get_bool(r, String("ready"), False) and tries < 100:
-        r = _result(desks, req.replace(String("true"), String("false")))
+        r = _result(desks, request.replace(String("true"), String("false")))
         tries += 1
     assert_true(json_get_bool(r, String("ready"), False))
     var hits = r.object_get(String("hits")).value().copy()
@@ -425,12 +425,12 @@ def test_follow_sends_the_focused_editor_and_its_text_when_changed() raises:
     _desk(h)[].open_project(root)
     var desks = List[Int]()
     desks.append(h)
-    var req = String("{\"id\": 1, \"op\": \"follow\", \"project\": ") + _q(root) + String("}")
-    var none = _result(desks, req)
+    var request = String("{\"id\": 1, \"op\": \"follow\", \"project\": ") + _q(root) + String("}")
+    var none = _result(desks, request)
     assert_equal(json_get_string(none, String("path")), String(""))
     var app = join_path(root, String("app.py"))
     _desk(h)[].open_file(app, Rect(0, 0, 120, 40))
-    var first = _result(desks, req)
+    var first = _result(desks, request)
     assert_equal(json_get_string(first, String("path")), app)
     var change = json_get_int(first, String("change"), -1)
     var file = first.object_get(String("file")).value().copy()
@@ -481,14 +481,14 @@ def test_new_task_makes_the_worktree_in_the_repositorys_desktop() raises:
     _desk(h)[].open_project(root)
     var desks = List[Int]()
     desks.append(h)
-    var req = String("{\"id\": 1, \"op\": \"new_task\", \"group\": ") + _q(root) \
+    var request = String("{\"id\": 1, \"op\": \"new_task\", \"group\": ") + _q(root) \
         + String(", \"name\": \"Fix it\", \"prompt\": \"go\"}")
-    var r = _result(desks, req)
+    var r = _result(desks, request)
     var path = join_path(parent_path(root), String("app.tasks/fix-it"))
     assert_equal(json_get_string(r, String("path")), path)
     assert_equal(json_get_string(r, String("name")), String("fix-it"))
     # One at a time, as in the dialog.
-    var busy = _ask(desks, req)
+    var busy = _ask(desks, request)
     assert_false(json_get_bool(busy, String("ok"), True))
     var screen = Rect(0, 0, 120, 40)
     var deadline = monotonic_ms() + 20000
@@ -505,7 +505,7 @@ def test_new_task_makes_the_worktree_in_the_repositorys_desktop() raises:
     assert_equal(json_get_string(t.array_at(1), String("name")), String("fix-it"))
     assert_true(json_get_bool(t.array_at(1), String("live"), False))
     # The task's own Desktop answers for its repository too.
-    var again = _ask(desks, req)
+    var again = _ask(desks, request)
     assert_true("already exists" in json_get_string(again, String("error")))
     var blank = _ask(desks, String("{\"id\": 3, \"op\": \"new_task\", \"group\": ") + _q(root) + String(", \"name\": \"--\"}"))
     assert_true("name" in json_get_string(blank, String("error")))

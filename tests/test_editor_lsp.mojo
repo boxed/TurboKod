@@ -37,9 +37,9 @@ def test_editor_meta_click_emits_definition_request() raises:
         pressed=True, motion=False, mods=MOD_META,
     )
     _ = editor.handle_mouse(event, Rect(0, 0, 40, 5))
-    var req = editor.consume_definition_request()
-    assert_true(Bool(req))
-    var dr = req.value()
+    var request = editor.consume_definition_request()
+    assert_true(Bool(request))
+    var dr = request.value()
     assert_equal(dr.row, 0)
     assert_equal(dr.col, 4)
     assert_equal(dr.word, String("bar"))
@@ -58,8 +58,8 @@ def test_editor_meta_click_outside_identifier_is_silent() raises:
         pressed=True, motion=False, mods=MOD_META,
     )
     _ = editor.handle_mouse(event, Rect(0, 0, 40, 5))
-    var req = editor.consume_definition_request()
-    assert_false(Bool(req))
+    var request = editor.consume_definition_request()
+    assert_false(Bool(request))
 
 
 def test_editor_hover_dwell_emits_request_for_word_under_mouse() raises:
@@ -78,10 +78,10 @@ def test_editor_hover_dwell_emits_request_for_word_under_mouse() raises:
     # ``now_ms == 0`` is the test escape hatch (bypass dwell gate).
     var req_opt = editor.consume_hover_request(0)
     assert_true(req_opt.__bool__())
-    var req = req_opt.value()
-    assert_equal(req.row, 0)
+    var request = req_opt.value()
+    assert_equal(request.row, 0)
     # Word "bar_baz" starts at byte 4.
-    assert_equal(req.col, 4)
+    assert_equal(request.col, 4)
     # Calling consume again after emit: no re-fire while dwelling on
     # the same word.
     assert_true(not editor.consume_hover_request(0).__bool__())
@@ -122,8 +122,8 @@ def test_editor_cursor_move_inside_word_keeps_popup_alive() raises:
     _ = editor.handle_key(event, Rect(0, 0, 40, 5))
     assert_true(editor.completion_popup_visible)
     # A fresh request was stamped (filter refresh).
-    var req = editor.consume_completion_request()
-    assert_true(Bool(req))
+    var request = editor.consume_completion_request()
+    assert_true(Bool(request))
     # Anchored on "foo" in "x.foo": Left onto the anchor keeps it, one
     # more Left (past the anchor, onto the dot) closes it.
     var ed2 = Editor(String("x.foo"))
@@ -167,9 +167,9 @@ def test_editor_ctrl_space_marks_request_manual() raises:
     var editor = Editor(String(""))
     var event = Event.key_event(KEY_SPACE, MOD_CTRL)
     _ = editor.handle_key(event, Rect(0, 0, 40, 5))
-    var req = editor.consume_completion_request()
-    assert_true(Bool(req))
-    assert_true(req.value().manual)
+    var request = editor.consume_completion_request()
+    assert_true(Bool(request))
+    assert_true(request.value().manual)
 
 
 def test_editor_autotrigger_request_is_not_manual() raises:
@@ -179,9 +179,9 @@ def test_editor_autotrigger_request_is_not_manual() raises:
     var editor = Editor(String(""))
     var event = Event.key_event(UInt32(0x66))  # 'f'
     _ = editor.handle_key(event, Rect(0, 0, 40, 5))
-    var req = editor.consume_completion_request()
-    assert_true(Bool(req))
-    assert_false(req.value().manual)
+    var request = editor.consume_completion_request()
+    assert_true(Bool(request))
+    assert_false(request.value().manual)
 
 
 def test_editor_autotrigger_request_debounced_until_settled() raises:
@@ -205,8 +205,8 @@ def test_editor_autotrigger_request_released_after_debounce() raises:
     var event = Event.key_event(UInt32(0x66))  # 'f'
     _ = editor.handle_key(event, Rect(0, 0, 40, 5))
     var stamp_field = editor._completion_request_stamp_ms
-    var req = editor.consume_completion_request(stamp_field + 1000)
-    assert_true(Bool(req))
+    var request = editor.consume_completion_request(stamp_field + 1000)
+    assert_true(Bool(request))
     assert_false(Bool(editor.pending_completion_request))
 
 
@@ -217,9 +217,9 @@ def test_editor_manual_completion_request_bypasses_debounce() raises:
     var editor = Editor(String(""))
     var event = Event.key_event(KEY_SPACE, MOD_CTRL)
     _ = editor.handle_key(event, Rect(0, 0, 40, 5))
-    var req = editor.consume_completion_request(1)
-    assert_true(Bool(req))
-    var unwrapped = req.value()
+    var request = editor.consume_completion_request(1)
+    assert_true(Bool(request))
+    var unwrapped = request.value()
     assert_true(unwrapped.manual)
 
 

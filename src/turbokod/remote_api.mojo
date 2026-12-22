@@ -752,9 +752,9 @@ def remote_respond(desks: List[Int], line: String) -> String:
     var id = -1
     var w = JsonObjectWriter()
     try:
-        var req = parse_json(line)
-        id = json_get_int(req, String("id"), -1)
-        var result = _answer(desks, req)
+        var request = parse_json(line)
+        id = json_get_int(request, String("id"), -1)
+        var result = _answer(desks, request)
         w.put_int("id", id)
         w.put_bool("ok", True)
         w.put_value("result", result)

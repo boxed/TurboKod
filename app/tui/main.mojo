@@ -218,14 +218,14 @@ def _drain_task_requests(mut desks: _Desks, focused: Bool, cols: Int, rows: Int)
     """Act on what the Desktops asked of the host: show a task (its own
     Desktop, made if need be) or close one being removed."""
     while True:
-        var req = _read_text("tk_task_registry_take", desks.registry)
-        if req.byte_length() == 0:
+        var request = _read_text("tk_task_registry_take", desks.registry)
+        if request.byte_length() == 0:
             return
-        var nl = req.find("\n").or_else(-1)
+        var nl = request.find("\n").or_else(-1)
         if nl < 0:
             continue
-        var op = String(StringSpan(unsafe_from_utf8=req.as_bytes()[:nl]))
-        var path = String(StringSpan(unsafe_from_utf8=req.as_bytes()[nl + 1:]))
+        var op = String(StringSpan(unsafe_from_utf8=request.as_bytes()[:nl]))
+        var path = String(StringSpan(unsafe_from_utf8=request.as_bytes()[nl + 1:]))
         var desk_index = desks.find(path)
         if op == String("show"):
             if desk_index < 0:

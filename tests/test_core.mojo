@@ -1926,12 +1926,12 @@ def test_json_round_trip_lsp_envelope() raises:
     params.put(String("processId"), json_int(0))
     params.put(String("rootUri"), json_null())
     params.put(String("capabilities"), json_object())
-    var req = json_object()
-    req.put(String("jsonrpc"), json_str(String("2.0")))
-    req.put(String("id"), json_int(1))
-    req.put(String("method"), json_str(String("initialize")))
-    req.put(String("params"), params)
-    var encoded = encode_json(req)
+    var request = json_object()
+    request.put(String("jsonrpc"), json_str(String("2.0")))
+    request.put(String("id"), json_int(1))
+    request.put(String("method"), json_str(String("initialize")))
+    request.put(String("params"), params)
+    var encoded = encode_json(request)
     assert_equal(
         encoded,
         String("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\","

@@ -493,10 +493,10 @@ def test_project_tabs_row_shows_and_switches_through_the_registry() raises:
     _ = a.handle_event(Event.mouse_event(
         Point(x, 0), MOUSE_BUTTON_LEFT, pressed=True, motion=False,
     ), screen)
-    var req = registry_at(reg)[].take_request()
-    assert_true(Bool(req))
-    assert_true(req.value().op == TaskOp.show)
-    assert_equal(req.value().path, pb)
+    var request = registry_at(reg)[].take_request()
+    assert_true(Bool(request))
+    assert_true(request.value().op == TaskOp.show)
+    assert_equal(request.value().path, pb)
     # A window with no project is a tab of its own, named by its owner.
     b.close_project()
     b.tasks_tick(screen)

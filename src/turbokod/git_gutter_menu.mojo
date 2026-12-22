@@ -83,9 +83,9 @@ struct GitGutterMenu(Movable):
         self.selected = 0
         self.tracking = False
 
-    def open(mut self, req: GitRevertRequest):
+    def open(mut self, request: GitRevertRequest):
         self = GitGutterMenu()
-        self.req = req.copy()
+        self.req = request.copy()
         self.req.new_count = max(self.req.new_count, 1)
         self.active = True
 

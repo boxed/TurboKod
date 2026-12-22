@@ -10782,9 +10782,9 @@ struct Desktop(Movable):
         return self.local_changes.title()
 
     def consume_git_front_request(mut self) -> Bool:
-        var req = self.git_front_request
+        var request = self.git_front_request
         self.git_front_request = False
-        return req
+        return request
 
     def set_git_window_key(mut self, on: Bool):
         """The host reports whether the git window is the key window, so
@@ -13139,12 +13139,12 @@ struct Desktop(Movable):
             self._maybe_lsp_open(window_index)
 
     def _dispatch_completion_request(
-        mut self, window_index: Int, var req: CompletionRequest,
+        mut self, window_index: Int, var request: CompletionRequest,
     ):
         """Forward a Ctrl+Space completion request to the right server.
 
         Quiet on failure: an unstarted / mid-init server just drops
-        the request. The cursor position is captured in ``req`` so a
+        the request. The cursor position is captured in ``request`` so a
         late response can still anchor correctly (the manager echoes
         ``pending_completion_*`` back so the host can decide whether
         the response is still relevant).
@@ -13165,7 +13165,7 @@ struct Desktop(Movable):
         # keystroke and the server full-parses the buffer twice.
         _ = self.windows.windows[window_index].editor.consume_lsp_dirty()
         _ = self.lsp_managers[lsp_index].request_completion(
-            path, req.row, req.col, text^, req.manual,
+            path, request.row, request.col, text^, request.manual,
         )
 
     def _maybe_request_document_features(mut self, window_index: Int):
@@ -13451,7 +13451,7 @@ struct Desktop(Movable):
         var text = self.windows.windows[window_index].editor.lsp_text()
         _ = self.lsp_managers[li].request_folding_ranges(path, text^)
 
-    def _dispatch_signature_help(mut self, window_index: Int, req: HoverRequest):
+    def _dispatch_signature_help(mut self, window_index: Int, request: HoverRequest):
         """Forward a signature-help request (stamped on ``(`` / ``,``) when
         the ``lsp_signature_help`` setting is on and the server supports
         it. The response shows in the status bar."""
@@ -13467,11 +13467,11 @@ struct Desktop(Movable):
             return
         var text = self.windows.windows[window_index].editor.lsp_text()
         _ = self.lsp_managers[li].request_signature_help(
-            path, req.row, req.col, text^,
+            path, request.row, request.col, text^,
         )
 
     def _dispatch_on_type_formatting(
-        mut self, window_index: Int, req: HoverRequest,
+        mut self, window_index: Int, request: HoverRequest,
     ):
         """Fire ``textDocument/onTypeFormatting`` when the just-typed
         character is one the server declared as a trigger. The returned
@@ -13508,7 +13508,7 @@ struct Desktop(Movable):
         var opts = self.windows.windows[window_index].editor.editorconfig \
             .formatting_options()
         _ = self.lsp_managers[li].request_on_type_formatting(
-            path, req.row, req.col, ch, text^, opts[0], opts[1],
+            path, request.row, request.col, ch, text^, opts[0], opts[1],
         )
 
     def _request_inline_values(
@@ -13658,7 +13658,7 @@ struct Desktop(Movable):
         )
 
     def _dispatch_hover_request(
-        mut self, window_index: Int, req: HoverRequest,
+        mut self, window_index: Int, request: HoverRequest,
     ):
         """Forward a mouse-dwell hover request to the right server.
 
@@ -13678,7 +13678,7 @@ struct Desktop(Movable):
         # bulk sync this tick so we don't double-send.
         _ = self.windows.windows[window_index].editor.consume_lsp_dirty()
         _ = self.lsp_managers[lsp_index].request_hover(
-            path, req.row, req.col, text^,
+            path, request.row, request.col, text^,
         )
 
     def _try_open_template_include(
@@ -13758,7 +13758,7 @@ struct Desktop(Movable):
             self._say(String("Link: ") + target)
 
     def _dispatch_definition_request(
-        mut self, window_index: Int, var req: DefinitionRequest,
+        mut self, window_index: Int, var request: DefinitionRequest,
     ):
         """Forward a Cmd+click definition request to the right server,
         with status-bar messaging for the common failure modes."""
@@ -13781,12 +13781,12 @@ struct Desktop(Movable):
             return
         var text = self.windows.windows[window_index].editor.lsp_text()
         # Read primitive fields first; ``word`` is moved last so it's
-        # the only ownership transfer out of ``req``. Reseat afterwards
+        # the only ownership transfer out of ``request``. Reseat afterwards
         # so Mojo's auto-destructor sees a valid String.
-        var row = req.row
-        var col = req.col
-        var word = req.word^
-        req.word = String("")
+        var row = request.row
+        var col = request.col
+        var word = request.word^
+        request.word = String("")
         var ok = self.lsp_managers[lsp_index].request_definition(
             path, row, col, word^, text^,
         )
@@ -14450,11 +14450,11 @@ struct Desktop(Movable):
                     _ = removed
                     continue
                 _ = self.terminal_panes[pane_index].handle_command(cmd)
-            var req = self.terminal_panes[pane_index].consume_open_request()
+            var request = self.terminal_panes[pane_index].consume_open_request()
             var url = self.terminal_panes[pane_index].consume_open_url()
-            if len(req[0].as_bytes()) > 0 or len(url.as_bytes()) > 0:
+            if len(request[0].as_bytes()) > 0 or len(url.as_bytes()) > 0:
                 var screen = self._last_screen
-                self._open_pane_link(req, url, screen)
+                self._open_pane_link(request, url, screen)
             if self.terminal_panes[pane_index].take_run_exit():
                 var name = self.terminal_panes[pane_index].run_target
                 var status = self.terminal_panes[pane_index].run_exit_status
@@ -14550,26 +14550,26 @@ struct Desktop(Movable):
         """Drain the one-shot ``panel_focus_request`` flag. True exactly
         once after an explicit new-terminal action; the macOS host uses
         it to make the floating panel window key. See the field doc."""
-        var req = self.panel_focus_request
+        var request = self.panel_focus_request
         self.panel_focus_request = False
-        return req
+        return request
 
     def consume_panel_front_request(mut self) -> Bool:
         """Drain the one-shot ``panel_front_request`` flag. True exactly
         once after a target run / test / debug (re)start; the macOS host
         uses it to ``orderFront`` the floating panel window without taking
         focus. See the field doc."""
-        var req = self.panel_front_request
+        var request = self.panel_front_request
         self.panel_front_request = False
-        return req
+        return request
 
     def consume_main_focus_request(mut self) -> Bool:
         """Drain the one-shot ``main_focus_request`` flag. True exactly
         once after an open-at-line jump; the macOS host uses it to bring
         the editor's main window to the front + key. See the field doc."""
-        var req = self.main_focus_request
+        var request = self.main_focus_request
         self.main_focus_request = False
-        return req
+        return request
 
     def _key_window_for_pane(mut self, floating: Bool):
         """A pane was just given the keyboard on purpose (a new terminal,
@@ -18799,15 +18799,15 @@ struct Desktop(Movable):
             .editor.consume_git_revert_request()
         if not req_opt:
             return
-        var req = req_opt.value().copy()
-        var at = self._code_anchor(index, Point(req.anchor_x, req.anchor_y))
-        req.anchor_x = at.x
-        req.anchor_y = at.y
-        if req.block_top_y >= 0:
-            var top = self._code_anchor(index, Point(req.text_x, req.block_top_y))
-            req.text_x = top.x
-            req.block_top_y = top.y
-        self.git_gutter_menu.open(req)
+        var request = req_opt.value().copy()
+        var at = self._code_anchor(index, Point(request.anchor_x, request.anchor_y))
+        request.anchor_x = at.x
+        request.anchor_y = at.y
+        if request.block_top_y >= 0:
+            var top = self._code_anchor(index, Point(request.text_x, request.block_top_y))
+            request.text_x = top.x
+            request.block_top_y = top.y
+        self.git_gutter_menu.open(request)
 
     def _maybe_open_test_gutter_menu(mut self):
         """Drain ``Editor.consume_test_run_request`` on the focused window
@@ -19299,8 +19299,8 @@ struct Desktop(Movable):
         """Drain a right-click context-menu request stamped on the file
         tree and open the Rename/Delete popup for the clicked entry. The
         entry may be a file or a directory; the operations handle both."""
-        var req = self.file_tree.consume_menu_request()
-        guard case .some(r) = req else:
+        var request = self.file_tree.consume_menu_request()
+        guard case .some(r) = request else:
             return
         var path = r[0]
         var is_dir = r[1]

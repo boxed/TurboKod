@@ -3617,17 +3617,17 @@ struct Editor(Copyable, Movable):
 
     def consume_definition_request(mut self) -> Optional[DefinitionRequest]:
         """Return any pending ``DefinitionRequest`` and clear the slot."""
-        var req = self.pending_definition
+        var request = self.pending_definition
         self.pending_definition = Optional[DefinitionRequest]()
-        return req
+        return request
 
     def consume_context_menu_request(
         mut self,
     ) -> Optional[EditorContextMenuRequest]:
         """Return any pending ``EditorContextMenuRequest`` and clear it."""
-        var req = self.pending_context_menu
+        var request = self.pending_context_menu
         self.pending_context_menu = Optional[EditorContextMenuRequest]()
-        return req
+        return request
 
     def consume_completion_request(
         mut self, now_ms: Int = 0,
@@ -3648,28 +3648,28 @@ struct Editor(Copyable, Movable):
         """
         if not self.pending_completion_request:
             return Optional[CompletionRequest]()
-        var req = self.pending_completion_request.value()
-        if now_ms != 0 and not req.manual:
+        var request = self.pending_completion_request.value()
+        if now_ms != 0 and not request.manual:
             if now_ms - self._completion_request_stamp_ms \
                     < _COMPLETION_DEBOUNCE_MS:
                 return Optional[CompletionRequest]()
         self.pending_completion_request = Optional[CompletionRequest]()
-        return Optional[CompletionRequest](req)
+        return Optional[CompletionRequest](request)
 
     def consume_signature_help_request(mut self) -> Optional[HoverRequest]:
         """Return any pending signature-help position (stamped on ``(`` /
         ``,``) and clear the slot."""
-        var req = self.pending_signature_help
+        var request = self.pending_signature_help
         self.pending_signature_help = Optional[HoverRequest]()
-        return req
+        return request
 
     def consume_on_type_request(mut self) -> Optional[HoverRequest]:
         """Return any pending on-type-formatting position (stamped on a
         char/newline insert) and clear the slot. Pair with
         ``on_type_char`` to read which character was typed."""
-        var req = self.pending_on_type
+        var request = self.pending_on_type
         self.pending_on_type = Optional[HoverRequest]()
-        return req
+        return request
 
     def on_type_char(self) -> String:
         """The character that produced the most recent pending on-type
@@ -4085,9 +4085,9 @@ struct Editor(Copyable, Movable):
         Set by ``handle_key`` when the user hits Alt+Enter while the
         cursor sits inside a misspelled-word range. The host opens its
         spell-action popup against the returned row/col span."""
-        var req = self.pending_spell_action
+        var request = self.pending_spell_action
         self.pending_spell_action = Optional[SpellActionRequest]()
-        return req
+        return request
 
     def spell_run_at_cursor(self) -> Optional[SpellActionRequest]:
         """Return the misspelled-word range at the current cursor, or
@@ -4375,40 +4375,40 @@ struct Editor(Copyable, Movable):
         menu's Edit Breakpoint row) and clear the slot. The host opens
         the breakpoint-context dialog anchored at the request's screen
         cell."""
-        var req = self.pending_breakpoint_dialog
+        var request = self.pending_breakpoint_dialog
         self.pending_breakpoint_dialog = Optional[GutterMenuRequest]()
-        return req
+        return request
 
     def consume_gutter_menu(mut self) -> Optional[GutterMenuRequest]:
         """Return any pending gutter right-click and clear the slot."""
-        var req = self.pending_gutter_menu
+        var request = self.pending_gutter_menu
         self.pending_gutter_menu = Optional[GutterMenuRequest]()
-        return req
+        return request
 
     def consume_git_revert_request(mut self) -> Optional[GitRevertRequest]:
         """Return any pending git revert request and clear the slot.
         Set by ``handle_mouse`` when the user clicks the per-line bar
         in the git-changes column over a row that's actually changed
         from HEAD."""
-        var req = self.pending_git_revert^
+        var request = self.pending_git_revert^
         self.pending_git_revert = Optional[GitRevertRequest]()
-        return req^
+        return request^
 
     def consume_blame_info_request(mut self) -> Optional[BlameInfoRequest]:
         """Return any pending blame-gutter click and clear the slot. Set by
         ``handle_mouse`` when the user clicks the blame columns over a row
         that has attribution; the host opens the commit-detail popup."""
-        var req = self.pending_blame_info^
+        var request = self.pending_blame_info^
         self.pending_blame_info = Optional[BlameInfoRequest]()
-        return req^
+        return request^
 
     def consume_test_run_request(mut self) -> Optional[TestRunRequest]:
         """Return any pending gutter run-icon click and clear the slot.
         Set by ``handle_mouse`` when the user clicks the ▶ next to a
         detected test; the host opens the Run/Debug popup from it."""
-        var req = self.pending_test_run
+        var request = self.pending_test_run
         self.pending_test_run = Optional[TestRunRequest]()
-        return req
+        return request
 
     def set_test_file_globs(mut self, globs: List[String]):
         """Set the pytest ``python_files`` globs (from the host's project
@@ -4426,9 +4426,9 @@ struct Editor(Copyable, Movable):
         """Return any pending diagnostic-context-menu request and clear
         the slot. Set by ``handle_mouse`` when the user right-clicks a
         diagnostic squiggle in the text area."""
-        var req = self.pending_diagnostic_menu
+        var request = self.pending_diagnostic_menu
         self.pending_diagnostic_menu = Optional[DiagnosticMenuRequest]()
-        return req
+        return request
 
     def apply_revert_block(mut self, var block: GitRevertBlock):
         """Replace ``buffer.lines[buf_start:buf_end_excl]`` with
@@ -4568,11 +4568,11 @@ struct Editor(Copyable, Movable):
         var req_opt = self._build_revert_request(view, target, 0, 0)
         if not req_opt:
             return False
-        var req = req_opt.value().copy()
+        var request = req_opt.value().copy()
         # Anchor fallback at the block's top-left, where it'll actually open.
-        req.anchor_x = req.text_x
-        req.anchor_y = req.block_top_y if req.block_top_y >= 0 else view.a.y
-        self.pending_git_revert = Optional[GitRevertRequest](req^)
+        request.anchor_x = request.text_x
+        request.anchor_y = request.block_top_y if request.block_top_y >= 0 else view.a.y
+        self.pending_git_revert = Optional[GitRevertRequest](request^)
         return True
 
     def goto_change_edge(mut self, direction: Int, view: Rect) -> Bool:

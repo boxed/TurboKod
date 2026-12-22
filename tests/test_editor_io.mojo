@@ -637,9 +637,9 @@ def test_editor_gutter_click_emits_breakpoint_toggle() raises:
         pressed=True, motion=False, mods=0,
     )
     _ = editor.handle_mouse(event, Rect(0, 0, 40, 5))
-    var req = editor.consume_breakpoint_toggle()
-    assert_true(Bool(req))
-    assert_equal(req.value(), 1)
+    var request = editor.consume_breakpoint_toggle()
+    assert_true(Bool(request))
+    assert_equal(request.value(), 1)
     assert_equal(editor.selections[0].row, 0)
     assert_equal(editor.selections[0].col, 0)
     # Slot is one-shot.
@@ -735,12 +735,12 @@ def test_blame_gutter_click_requests_commit_details() raises:
     )
     var req_opt = editor.consume_blame_info_request()
     assert_true(Bool(req_opt))
-    var req = req_opt.value()
-    assert_equal(req.row, 1)
-    assert_equal(req.blame.short_sha, String("bbbbbbbb"))
-    assert_equal(req.blame.author, String("Bob"))
-    assert_equal(req.anchor_x, 2)
-    assert_equal(req.anchor_y, 1)
+    var request = req_opt.value()
+    assert_equal(request.row, 1)
+    assert_equal(request.blame.short_sha, String("bbbbbbbb"))
+    assert_equal(request.blame.author, String("Bob"))
+    assert_equal(request.anchor_x, 2)
+    assert_equal(request.anchor_y, 1)
     # The click is a details request, not a breakpoint toggle.
     assert_false(Bool(editor.consume_breakpoint_toggle()))
     # Drained — a second poll is empty.

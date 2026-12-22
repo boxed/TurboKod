@@ -518,8 +518,8 @@ def test_editor_alt_click_adds_extra_caret() raises:
     _ = editor.handle_mouse(event, Rect(0, 0, 40, 5))
     assert_equal(editor.caret_count(), 2)
     # No goto-definition was requested.
-    var req = editor.consume_definition_request()
-    assert_false(Bool(req))
+    var request = editor.consume_definition_request()
+    assert_false(Bool(request))
 
 
 def test_editor_multi_caret_col0_backspace_joins_rows() raises:
@@ -720,16 +720,16 @@ def test_editor_alt_enter_on_diagnostic_stamps_menu_request() raises:
     assert_true(consumed)
     var req_opt = editor.consume_diagnostic_menu_request()
     assert_true(Bool(req_opt))
-    var req = req_opt.value()
+    var request = req_opt.value()
     # Source-prefixed label is what the menu copies on the Copy row.
-    assert_true(String("[ty]") in req.message)
+    assert_true(String("[ty]") in request.message)
     assert_true(
-        String("timedelta") in req.message,
+        String("timedelta") in request.message,
     )
     # Underlying diagnostic is carried through so the host can echo it
     # in the codeAction request's ``context.diagnostics``.
-    assert_equal(req.diag.severity, DIAG_SEVERITY_ERROR)
-    assert_equal(req.diag.start_col, 4)
+    assert_equal(request.diag.severity, DIAG_SEVERITY_ERROR)
+    assert_equal(request.diag.start_col, 4)
     # No diagnostic, no spell run, caret on blank space (not an
     # identifier) → the context menu, with no word for symbol actions.
     var ed2 = Editor(String("   "))
@@ -757,10 +757,10 @@ def test_editor_alt_enter_on_identifier_stamps_context_menu_request() raises:
     assert_true(consumed)
     var req_opt = editor.consume_context_menu_request()
     assert_true(Bool(req_opt))
-    var req = req_opt.value()
-    assert_equal(req.word, String("value"))
-    assert_equal(req.row, 0)
-    assert_equal(req.col, 2)
+    var request = req_opt.value()
+    assert_equal(request.word, String("value"))
+    assert_equal(request.row, 0)
+    assert_equal(request.col, 2)
     # The buffer is untouched — Alt+Enter must not split the line.
     assert_equal(editor.buffer.line_count(), 1)
     assert_equal(editor.buffer.line(0), String("value = other"))

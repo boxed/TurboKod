@@ -1289,9 +1289,9 @@ def test_editor_typing_word_char_stamps_autotrigger_request() raises:
     var editor = Editor(String(""))
     var event = Event.key_event(UInt32(0x66))  # 'f'
     _ = editor.handle_key(event, Rect(0, 0, 40, 5))
-    var req = editor.consume_completion_request()
-    assert_true(Bool(req))
-    assert_equal(req.value().col, 1)
+    var request = editor.consume_completion_request()
+    assert_true(Bool(request))
+    assert_equal(request.value().col, 1)
     # ``.`` is also a trigger so member-access pops up the popup.
     var ev2 = Event.key_event(UInt32(0x2E))  # '.'
     _ = editor.handle_key(ev2, Rect(0, 0, 40, 5))
@@ -1306,8 +1306,8 @@ def test_editor_typing_non_word_char_skips_autotrigger() raises:
     var editor = Editor(String(""))
     var event = Event.key_event(UInt32(0x28))  # '('
     _ = editor.handle_key(event, Rect(0, 0, 40, 5))
-    var req = editor.consume_completion_request()
-    assert_false(Bool(req))
+    var request = editor.consume_completion_request()
+    assert_false(Bool(request))
 
 
 def test_editor_typing_non_word_char_closes_visible_popup() raises:
@@ -1454,15 +1454,15 @@ def test_editor_right_click_in_gutter_emits_gutter_menu_request() raises:
     _ = editor.handle_mouse(
         Event.mouse_event(Point(0, 2), MOUSE_BUTTON_RIGHT, True, False), view,
     )
-    var req = editor.consume_gutter_menu()
-    assert_true(Bool(req))
-    assert_equal(req.value().row, 2)
+    var request = editor.consume_gutter_menu()
+    assert_true(Bool(request))
+    assert_equal(request.value().row, 2)
     _ = editor.handle_mouse(
         Event.mouse_event(Point(1, 1), MOUSE_BUTTON_RIGHT, True, False), view,
     )
-    req = editor.consume_gutter_menu()
-    assert_true(Bool(req))
-    assert_equal(req.value().row, 1)
+    request = editor.consume_gutter_menu()
+    assert_true(Bool(request))
+    assert_equal(request.value().row, 1)
     _ = editor.handle_mouse(
         Event.mouse_event(Point(20, 1), MOUSE_BUTTON_RIGHT, True, False), view,
     )
