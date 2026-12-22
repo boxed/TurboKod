@@ -913,14 +913,14 @@ struct ReviewMode(Movable):
         self.pk_tab_hi = List[Int]()
         var hx = x0 + 2
         for t in range(len(tab_names)):
-            var w = display_columns(tab_names[t])
+            var width = display_columns(tab_names[t])
             self.pk_tab_lo.append(hx)
-            self.pk_tab_hi.append(hx + w)
+            self.pk_tab_hi.append(hx + width)
             _ = painter.put_text(
                 canvas, Point(hx, self.pk_tab_y), tab_names[t],
                 tab_on if t == self.picker_tab else dialog_bg,
             )
-            hx += w + 1
+            hx += width + 1
         _ = painter.put_text(
             canvas,
             Point(x0 + box_w - 2 - display_columns(hint), self.pk_tab_y),

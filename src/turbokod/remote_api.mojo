@@ -363,11 +363,11 @@ def _browse(dir_arg: String) raises -> JsonValue:
             stat_file(join_path(join_path(dir, name), String(".git"))).ok
         ))
         entries.append_owned(object^)
-    var o = json_object()
-    o.put(String("dir"), json_str(dir))
-    o.put(String("parent"), json_str(parent_path(dir)))
-    o.put_owned(String("entries"), entries^)
-    return o^
+    var listing = json_object()
+    listing.put(String("dir"), json_str(dir))
+    listing.put(String("parent"), json_str(parent_path(dir)))
+    listing.put_owned(String("entries"), entries^)
+    return listing^
 
 
 def _open_project(path_arg: String) raises -> JsonValue:

@@ -175,9 +175,9 @@ struct Dropdown(Copyable, Movable):
         # (1 left pad + label + 1 right pad + 2 borders).
         var width = anchor.width()
         for ref option in self.options:
-            var w = display_columns(option) + 4
-            if w > width:
-                width = w
+            var option_width = display_columns(option) + 4
+            if option_width > width:
+                width = option_width
         var x = anchor.a.x
         if x + width > container_bounds.b.x:
             x = container_bounds.b.x - width

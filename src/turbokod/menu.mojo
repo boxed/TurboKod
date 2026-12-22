@@ -262,9 +262,9 @@ struct MenuBar(Movable):
         for menu_index in range(len(self.menus)):
             if not self.menus[menu_index].visible or not self.menus[menu_index].right_aligned:
                 continue
-            var w = display_columns(self.menus[menu_index].label) + 2
-            rects[menu_index] = Rect(rx - w, 0, rx, 1)
-            rx -= w + 1
+            var width = display_columns(self.menus[menu_index].label) + 2
+            rects[menu_index] = Rect(rx - width, 0, rx, 1)
+            rx -= width + 1
         return rects^
 
     def _menu_has_marks(self, menu_index: Int) -> Bool:

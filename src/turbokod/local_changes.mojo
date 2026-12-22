@@ -2550,9 +2550,9 @@ struct LocalChanges(Movable):
         var total_del = 0
         var width = 0
         for ref changed_file in changed:
-            var w = display_columns(changed_file.path)
-            if w > width:
-                width = w
+            var path_width = display_columns(changed_file.path)
+            if path_width > width:
+                width = path_width
         for ref changed_file in changed:
             var sm = summarize_file_diff(changed_file.diff)
             diff_line_counts.append(sm.lines)

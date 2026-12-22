@@ -2482,12 +2482,12 @@ def _pane_slot_json(ref desktop: Desktop, s: PanelSlot) -> JsonValue:
 
 
 def _write_panes(
-    ref d: Desktop, slots: List[PanelSlot], out_ptr: Int, cap: Int,
+    ref desktop: Desktop, slots: List[PanelSlot], out_ptr: Int, cap: Int,
 ) -> Int:
     var array = json_array()
     for ref s in slots:
         if not s.rect.is_empty():
-            array.append(_pane_slot_json(d, s))
+            array.append(_pane_slot_json(desktop, s))
     if array.array_len() == 0:
         return 0
     return _write_out(encode_json(array), out_ptr, cap)

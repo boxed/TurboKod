@@ -1587,8 +1587,8 @@ struct TextLog(Copyable, Movable):
             var length = len(self.lines[line_index].as_bytes())
             self.selection = Selection(True, True, al, 0, line_index, length)
         else:
-            var n = len(self.lines[al].as_bytes())
-            self.selection = Selection(True, True, al, n, line_index, 0)
+            var anchor_length = len(self.lines[al].as_bytes())
+            self.selection = Selection(True, True, al, anchor_length, line_index, 0)
 
     def handle_key(mut self, event: Event) -> Bool:
         """Scroll keys: PageUp/PageDown move by 8 visual rows,

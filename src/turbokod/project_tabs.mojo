@@ -60,10 +60,10 @@ def _wants_user(s: TaskSummary) -> Bool:
 
 def _parent_name(path: String) -> String:
     var bytes = path.as_bytes()
-    var n = len(bytes)
-    while n > 1 and bytes[n - 1] == 0x2F:
-        n -= 1
-    var offset = n - 1
+    var length = len(bytes)
+    while length > 1 and bytes[length - 1] == 0x2F:
+        length -= 1
+    var offset = length - 1
     while offset >= 0 and bytes[offset] != 0x2F:
         offset -= 1
     if offset <= 0:

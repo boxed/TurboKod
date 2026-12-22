@@ -366,7 +366,7 @@ def html_to_text(html: String) -> String:
     """
     var out = List[UInt8]()
     var bytes = html.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var offset = 0
     var pre_depth = 0      # > 0 inside <pre> — preserve whitespace verbatim
     var pending_space = False
@@ -379,26 +379,26 @@ def html_to_text(html: String) -> String:
     # stored as ``""`` and signals "render as plain text" (no brackets).
     var link_hrefs = List[String]()
 
-    while offset < n:
+    while offset < length:
         var c = bytes[offset]
         if c == 0x3C:    # '<'
             # Tag (or "<!--" comment, or "<![" CDATA-ish). Find the
             # matching '>'.
             var end = offset + 1
             # Comment fast path: strip ``<!-- ... -->``.
-            if end + 2 < n and bytes[end] == 0x21 and bytes[end + 1] == 0x2D \
+            if end + 2 < length and bytes[end] == 0x21 and bytes[end + 1] == 0x2D \
                     and bytes[end + 2] == 0x2D:
                 var byte_offset = end + 3
-                while byte_offset + 2 < n:
+                while byte_offset + 2 < length:
                     if bytes[byte_offset] == 0x2D and bytes[byte_offset + 1] == 0x2D and bytes[byte_offset + 2] == 0x3E:
                         byte_offset += 3
                         break
                     byte_offset += 1
                 offset = byte_offset
                 continue
-            while end < n and bytes[end] != 0x3E:
+            while end < length and bytes[end] != 0x3E:
                 end += 1
-            if end >= n:
+            if end >= length:
                 break
             var tag = String(StringSpan(unsafe_from_utf8=bytes[offset + 1:end]))
             offset = end + 1
@@ -549,7 +549,7 @@ def html_to_text(html: String) -> String:
         if c == 0x26:    # '&'
             # Entity. Find the matching ';' within a small window.
             var end = offset + 1
-            var bound = offset + 32 if offset + 32 < n else n
+            var bound = offset + 32 if offset + 32 < length else length
             while end < bound and bytes[end] != 0x3B:
                 end += 1
             if end >= bound or bytes[end] != 0x3B:
@@ -663,12 +663,12 @@ def _get_attr(tag: String, attr: String) -> String:
     whitespace byte, which never holds inside a quoted value."""
     var tag_bytes = tag.as_bytes()
     var attr_bytes = attr.as_bytes()
-    var n = len(tag_bytes)
+    var length = len(tag_bytes)
     var an = len(attr_bytes)
-    if an == 0 or n == 0:
+    if an == 0 or length == 0:
         return String("")
     var offset = 0
-    while offset + an <= n:
+    while offset + an <= length:
         var boundary = (offset == 0) or tag_bytes[offset - 1] == 0x20 or tag_bytes[offset - 1] == 0x09 \
             or tag_bytes[offset - 1] == 0x0A or tag_bytes[offset - 1] == 0x0D
         if boundary:
@@ -679,21 +679,21 @@ def _get_attr(tag: String, attr: String) -> String:
                     break
             if matches:
                 var p = offset + an
-                while p < n and (tag_bytes[p] == 0x20 or tag_bytes[p] == 0x09):
+                while p < length and (tag_bytes[p] == 0x20 or tag_bytes[p] == 0x09):
                     p += 1
-                if p < n and tag_bytes[p] == 0x3D:    # '='
+                if p < length and tag_bytes[p] == 0x3D:    # '='
                     p += 1
-                    while p < n and (tag_bytes[p] == 0x20 or tag_bytes[p] == 0x09):
+                    while p < length and (tag_bytes[p] == 0x20 or tag_bytes[p] == 0x09):
                         p += 1
-                    if p < n and (tag_bytes[p] == 0x22 or tag_bytes[p] == 0x27):
+                    if p < length and (tag_bytes[p] == 0x22 or tag_bytes[p] == 0x27):
                         var quote = tag_bytes[p]
                         p += 1
                         var vstart = p
-                        while p < n and tag_bytes[p] != quote:
+                        while p < length and tag_bytes[p] != quote:
                             p += 1
                         return String(StringSpan(unsafe_from_utf8=tag_bytes[vstart:p]))
                     var vstart = p
-                    while p < n and tag_bytes[p] != 0x20 and tag_bytes[p] != 0x09 \
+                    while p < length and tag_bytes[p] != 0x20 and tag_bytes[p] != 0x09 \
                             and tag_bytes[p] != 0x2F and tag_bytes[p] != 0x3E:
                         p += 1
                     return String(StringSpan(unsafe_from_utf8=tag_bytes[vstart:p]))
@@ -746,15 +746,15 @@ def _skip_to_close(html: String, start: Int, name: String) -> Int:
     closing tag is found — better to swallow trailing junk than to
     leak script source into the rendered output."""
     var html_bytes = html.as_bytes()
-    var n = len(html_bytes)
+    var length = len(html_bytes)
     var name_bytes = name.as_bytes()
     var offset = start
-    while offset < n:
-        if html_bytes[offset] == 0x3C and offset + 1 < n and html_bytes[offset + 1] == 0x2F:
+    while offset < length:
+        if html_bytes[offset] == 0x3C and offset + 1 < length and html_bytes[offset + 1] == 0x2F:
             var k = offset + 2
             var matches = True
             for byte_offset in range(len(name_bytes)):
-                if k + byte_offset >= n:
+                if k + byte_offset >= length:
                     matches = False
                     break
                 if fold_byte(html_bytes[k + byte_offset]) != name_bytes[byte_offset]:
@@ -762,13 +762,13 @@ def _skip_to_close(html: String, start: Int, name: String) -> Int:
                     break
             if matches:
                 var end = k + len(name_bytes)
-                while end < n and html_bytes[end] != 0x3E:
+                while end < length and html_bytes[end] != 0x3E:
                     end += 1
-                if end < n:
+                if end < length:
                     return end + 1
-                return n
+                return length
         offset += 1
-    return n
+    return length
 
 
 def _decode_entity(name: String) -> String:
@@ -839,15 +839,15 @@ def _table_inner_and_end(html: String, start: Int) -> Tuple[String, Int]:
     Falls back to "everything to EOF" on an unterminated table — better
     to render trailing junk than to drop the rest of the document."""
     var bytes = html.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var offset = start
     var depth = 1
-    while offset < n:
+    while offset < length:
         if bytes[offset] == 0x3C:    # '<'
             var end = offset + 1
-            while end < n and bytes[end] != 0x3E:
+            while end < length and bytes[end] != 0x3E:
                 end += 1
-            if end >= n:
+            if end >= length:
                 break
             var tag = String(StringSpan(unsafe_from_utf8=bytes[offset + 1:end]))
             var info = _classify_tag(tag)
@@ -866,8 +866,8 @@ def _table_inner_and_end(html: String, start: Int) -> Tuple[String, Int]:
             offset = end + 1
             continue
         offset += 1
-    var inner = String(StringSpan(unsafe_from_utf8=bytes[start:n]))
-    return (inner^, n)
+    var inner = String(StringSpan(unsafe_from_utf8=bytes[start:length]))
+    return (inner^, length)
 
 
 def _render_table(mut out: List[UInt8], inner: String):
@@ -889,20 +889,20 @@ def _render_table(mut out: List[UInt8], inner: String):
     with zero rows produce no output."""
     var rows = List[List[String]]()
     var bytes = inner.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var offset = 0
     var row = List[String]()
     var have_row = False
     var cell_start = -1
     var nested = 0    # depth of nested ``<table>`` we're inside
-    while offset < n:
+    while offset < length:
         if bytes[offset] != 0x3C:
             offset += 1
             continue
         var end = offset + 1
-        while end < n and bytes[end] != 0x3E:
+        while end < length and bytes[end] != 0x3E:
             end += 1
-        if end >= n:
+        if end >= length:
             break
         var tag = String(StringSpan(unsafe_from_utf8=bytes[offset + 1:end]))
         var info = _classify_tag(tag)
@@ -970,9 +970,9 @@ def _render_table(mut out: List[UInt8], inner: String):
         widths.append(3)    # ``---`` is the minimum legal separator cell
     for ri in range(len(rows)):
         for ci in range(ncols):
-            var w = display_columns(rows[ri][ci])
-            if w > widths[ci]:
-                widths[ci] = w
+            var width = display_columns(rows[ri][ci])
+            if width > widths[ci]:
+                widths[ci] = width
     for ri in range(len(rows)):
         _emit_table_row(out, rows[ri], widths)
         if ri == 0:
@@ -1017,10 +1017,10 @@ def _flatten_cell(s: String) -> String:
     Markdown tables can't contain newlines, and a bare ``|`` inside a
     cell would split it in two."""
     var bytes = s.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var out = List[UInt8]()
     var prev_space = True    # treat the start as "after a space" so leading WS is dropped
-    for offset in range(n):
+    for offset in range(length):
         var c = bytes[offset]
         if c == 0x0A or c == 0x0D or c == 0x09 or c == 0x20:
             if not prev_space:

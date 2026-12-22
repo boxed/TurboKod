@@ -5869,10 +5869,10 @@ struct Desktop(Movable):
         else:
             var text = String("  (binary file — diff not shown)") if binary \
                 else after
-            var w = Window.editor_window(basename(abs), rws, text^)
-            w.editor.file_path = abs
-            w._transient = True
-            self.windows.add(w^)
+            var window = Window.editor_window(basename(abs), rws, text^)
+            window.editor.file_path = abs
+            window._transient = True
+            self.windows.add(window^)
             index2 = len(self.windows.windows) - 1
         self._review_arm_editor(index2, abs, before, after, binary, editable)
         self.windows.windows[index2]._last_focus_ms = wall_clock_ms()
@@ -12204,18 +12204,18 @@ struct Desktop(Movable):
         if action == EDITOR_TOGGLE_COMMENT:
             var editor_index = self._focused_editor_index()
             if editor_index >= 0:
-                ref ed = self.windows.windows[editor_index].editor
+                ref editor = self.windows.windows[editor_index].editor
                 # Prefer the catalog-derived comment marker (sourced from
                 # Helix's languages.toml — there is no LSP method for
                 # comment syntax) over the editor's hard-coded fallback.
-                var ext = extension_of(ed.file_path)
+                var ext = extension_of(editor.file_path)
                 var spec_index = catalog_by_extension(self.lsp_specs, ext)
                 var prefix = String("")
                 if spec_index >= 0:
                     var tok = self.lsp_specs[spec_index].comment_token
                     if len(tok.as_bytes()) > 0:
                         prefix = tok + String(" ")
-                ed.toggle_comment(prefix)
+                editor.toggle_comment(prefix)
             return Optional[String]()
         if action == EDITOR_TOGGLE_CASE:
             var editor_index = self._focused_editor_index()
@@ -12404,10 +12404,10 @@ struct Desktop(Movable):
         if action == EDITOR_UNDO or action == EDITOR_REDO:
             var editor_index = self._keyboard_editor_index()
             if editor_index >= 0:
-                ref ed = self.windows.windows[editor_index].editor
-                var moved = ed.undo() if action == EDITOR_UNDO else ed.redo()
+                ref editor = self.windows.windows[editor_index].editor
+                var moved = editor.undo() if action == EDITOR_UNDO else editor.redo()
                 if moved:
-                    ed.reveal_cursor(self.windows.windows[editor_index].editor_view())
+                    editor.reveal_cursor(self.windows.windows[editor_index].editor_view())
             return Optional[String]()
         if action == PROJECT_FIND or action == PROJECT_REPLACE:
             if self.project:
@@ -16524,11 +16524,11 @@ struct Desktop(Movable):
             return
         # Clamp: the location may be stale (a server answering for an older
         # buffer, a nav-history point in a file edited since).
-        ref ed = self.windows.windows[existing].editor
-        var row = min(max(target.line, 0), max(ed.buffer.line_count() - 1, 0))
-        var col = min(max(target.character, 0), ed.buffer.line_length(row))
-        ed.move_to(row, col, False, True)
-        ed.reveal_cursor(self.windows.windows[existing].editor_view(), golden=golden)
+        ref editor = self.windows.windows[existing].editor
+        var row = min(max(target.line, 0), max(editor.buffer.line_count() - 1, 0))
+        var col = min(max(target.character, 0), editor.buffer.line_length(row))
+        editor.move_to(row, col, False, True)
+        editor.reveal_cursor(self.windows.windows[existing].editor_view(), golden=golden)
         # A deliberate jump (goto-def, references, Find Symbol, find-results
         # double-click, …) should also bring the editor's OS window to the
         # front + key — the trigger may have come from a floating panel
@@ -17098,11 +17098,11 @@ struct Desktop(Movable):
         """Step editor ``index`` to the next (``forward``) or previous match
         and scroll it into view with a wide symmetric margin, so walking
         through matches doesn't yank the view on every hit."""
-        ref ed = self.windows.windows[index].editor
-        var found = ed.find_next(needle, opts) if forward \
-            else ed.find_prev(needle, opts)
+        ref editor = self.windows.windows[index].editor
+        var found = editor.find_next(needle, opts) if forward \
+            else editor.find_prev(needle, opts)
         if found:
-            ed.reveal_cursor(
+            editor.reveal_cursor(
                 self.windows.windows[index].editor_view(),
                 margin_below=10, margin_above=10,
             )
@@ -17113,32 +17113,32 @@ struct Desktop(Movable):
         var index = self._focused_editor_index()
         if index < 0:
             return
-        ref ed = self.windows.windows[index].editor
+        ref editor = self.windows.windows[index].editor
         var msg = String("")
         if action == EDITOR_BOOKMARK_TOGGLE:
-            ed.toggle_bookmark()
+            editor.toggle_bookmark()
         elif action == EDITOR_BOOKMARK_NEXT or action == EDITOR_BOOKMARK_PREV:
-            if not ed.goto_bookmark(
+            if not editor.goto_bookmark(
                 action == EDITOR_BOOKMARK_NEXT,
                 self.windows.windows[index].editor_view(),
             ):
                 msg = String("No bookmarks")
         elif action == EDITOR_BOOKMARK_CLEAR:
-            ed.clear_bookmarks()
+            editor.clear_bookmarks()
         elif action == EDITOR_BOOKMARK_INVERT:
-            ed.invert_bookmarks()
-            msg = _count_noun(ed.bookmark_count(), String("bookmarked line"))
+            editor.invert_bookmarks()
+            msg = _count_noun(editor.bookmark_count(), String("bookmarked line"))
         elif action == EDITOR_BOOKMARK_COPY:
             msg = String("Copied ") + _count_noun(
-                ed.copy_bookmarked_lines(), String("bookmarked line"),
+                editor.copy_bookmarked_lines(), String("bookmarked line"),
             )
         elif action == EDITOR_BOOKMARK_CUT:
             msg = String("Cut ") + _count_noun(
-                ed.cut_bookmarked_lines(), String("bookmarked line"),
+                editor.cut_bookmarked_lines(), String("bookmarked line"),
             )
         elif action == EDITOR_BOOKMARK_DELETE:
             msg = String("Deleted ") + _count_noun(
-                ed.delete_bookmarked_lines(), String("bookmarked line"),
+                editor.delete_bookmarked_lines(), String("bookmarked line"),
             )
         if len(msg.as_bytes()) > 0:
             self._say(msg^)
@@ -17519,13 +17519,13 @@ struct Desktop(Movable):
             if loc.line == 0:
                 loc = locate_on_save_error(_bytes_to_string(pa.stdout_head), pa.saved_path)
             if loc.line > 0 and index >= 0:
-                ref ed = self.windows.windows[index].editor
+                ref editor = self.windows.windows[index].editor
                 # Tools count past the end for an unexpected EOF.
-                var row = min(loc.line - 1, ed.buffer.line_count() - 1)
+                var row = min(loc.line - 1, editor.buffer.line_count() - 1)
                 # The whole line's text, not from the tool's column: that's
                 # where the parser gave up, often the line's last character,
                 # which is where the caret sits after the edit that broke it.
-                var text = ed.buffer.line(row)
+                var text = editor.buffer.line(row)
                 var end_col = len(text.as_bytes())
                 var col = 0
                 while col < end_col and (text.as_bytes()[col] == 0x20
@@ -17540,7 +17540,7 @@ struct Desktop(Movable):
                     row, col, row, end_col, DIAG_SEVERITY_ERROR,
                     msg, pa.label, String(ON_SAVE_DIAGNOSTIC_CODE),
                 ))
-                ed.show_save_notice(row, pa.label + String(": ") + msg)
+                editor.show_save_notice(row, pa.label + String(": ") + msg)
                 self._say_error(
                     String("on-save: ") + pa.label + String(" failed at line ")
                         + String(row + 1) + String(": ") + msg,
@@ -19677,14 +19677,14 @@ struct Desktop(Movable):
         Breakpoint and Edit Breakpoint… when it has one) and the location
         group (Copy Location, Send Location to Claude), which need a
         saved file."""
-        ref ed = self.windows.windows[index].editor
-        var has_path = len(ed.file_path.as_bytes()) > 0
-        if ed.has_foldable_at(row):
+        ref editor = self.windows.windows[index].editor
+        var has_path = len(editor.file_path.as_bytes()) > 0
+        if editor.has_foldable_at(row):
             items.append(NativeMenuItem(String("Toggle Fold"), CTX_MENU_ACTION_TOGGLE_FOLD, True))
         items.append(NativeMenuItem(String("Toggle Bookmark"), CTX_MENU_ACTION_TOGGLE_BOOKMARK, True))
         if has_path:
             items.append(NativeMenuItem(String("Toggle Breakpoint"), CTX_MENU_ACTION_TOGGLE_BREAKPOINT, True))
-            if self.dap.has_breakpoint(ed.file_path, row):
+            if self.dap.has_breakpoint(editor.file_path, row):
                 items.append(NativeMenuItem(String("Edit Breakpoint…"), CTX_MENU_ACTION_EDIT_BREAKPOINT, True))
             items.append(NativeMenuItem.separator())
             items.append(NativeMenuItem(String("Copy Location"), CTX_MENU_ACTION_COPY_LOCATION, True))
@@ -19701,11 +19701,11 @@ struct Desktop(Movable):
         """``@path#L<n>`` for buffer ``row`` of editor ``index`` — Claude
         Code's file-reference syntax — or ``@path#L<a>-<b>`` when the
         selection spans several lines including ``row``."""
-        ref ed = self.windows.windows[index].editor
+        ref editor = self.windows.windows[index].editor
         var first = row
         var last = row
-        if ed.has_selection():
-            var sel = ed.selection()
+        if editor.has_selection():
+            var sel = editor.selection()
             var sr = sel[0]
             var er = sel[2]
             # A selection ending at column 0 doesn't take in that line.
@@ -19714,7 +19714,7 @@ struct Desktop(Movable):
             if sr <= row and row <= er:
                 first = sr
                 last = er
-        var loc = String("@") + self._location_label(ed.file_path) \
+        var loc = String("@") + self._location_label(editor.file_path) \
             + String("#L") + String(first + 1)
         if last > first:
             loc += String("-") + String(last + 1)
@@ -20931,14 +20931,14 @@ def _expand_save_placeholders(arg: String, saved_path: String) -> String:
     var token_str = String("$FilePath$")
     var token = token_str.as_bytes()
     var bytes = arg.as_bytes()
-    var n = len(bytes)
+    var length = len(bytes)
     var t = len(token)
-    if n < t:
+    if length < t:
         return arg
     var out = String("")
     var offset = 0
     var run_start = 0
-    while offset + t <= n:
+    while offset + t <= length:
         var hit = True
         for byte_offset in range(t):
             if bytes[offset + byte_offset] != token[byte_offset]:
@@ -20952,8 +20952,8 @@ def _expand_save_placeholders(arg: String, saved_path: String) -> String:
             run_start = offset
         else:
             offset += 1
-    if run_start < n:
-        out = out + String(StringSpan(unsafe_from_utf8=bytes[run_start:n]))
+    if run_start < length:
+        out = out + String(StringSpan(unsafe_from_utf8=bytes[run_start:length]))
     return out
 
 
@@ -20962,14 +20962,14 @@ def _path_tail(path: String, count: Int) -> String:
     ``_path_tail("/a/b/c", 2)`` → ``"b/c"``. Trailing slashes are
     ignored; a path with fewer components returns as-is."""
     var bytes = path.as_bytes()
-    var n = len(bytes)
-    if n == 0 or count <= 0:
+    var length = len(bytes)
+    if length == 0 or count <= 0:
         return path
-    while n > 1 and bytes[n - 1] == 0x2F:
-        n -= 1
+    while length > 1 and bytes[length - 1] == 0x2F:
+        length -= 1
     var start = 0
     var found = 0
-    var offset = n
+    var offset = length
     while offset > 0:
         offset -= 1
         if bytes[offset] == 0x2F:
@@ -20977,9 +20977,9 @@ def _path_tail(path: String, count: Int) -> String:
             if found == count:
                 start = offset + 1
                 break
-    if start >= n:
-        return String(StringSpan(unsafe_from_utf8=bytes[:n]))
-    return String(StringSpan(unsafe_from_utf8=bytes[start:n]))
+    if start >= length:
+        return String(StringSpan(unsafe_from_utf8=bytes[:length]))
+    return String(StringSpan(unsafe_from_utf8=bytes[start:length]))
 
 
 def _project_menu_labels(imm paths: List[String]) -> List[String]:

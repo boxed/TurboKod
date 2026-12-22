@@ -153,16 +153,16 @@ def test_width_of_long_lines_matches_a_codepoint_walk() raises:
             for o in range(len(odd)):
                 var line = String(byte_slice(plain, 0, at)) + odd[o] \
                     + String(byte_slice(plain, at, length)) + odd[(o + 1) % 4]
-                var n = len(line.as_bytes())
-                assert_equal(text_cells(line), _cells_one_at_a_time(line, 0, n))
+                var line_length = len(line.as_bytes())
+                assert_equal(text_cells(line), _cells_one_at_a_time(line, 0, line_length))
                 # A window of it, as a wrapped row or a scrolled one asks.
                 assert_equal(
-                    cells_between(line, at // 2, n - 1),
-                    _cells_one_at_a_time(line, at // 2, n - 1),
+                    cells_between(line, at // 2, line_length - 1),
+                    _cells_one_at_a_time(line, at // 2, line_length - 1),
                 )
                 var cols = 0
                 var offset = 0
-                while offset < n:
+                while offset < line_length:
                     var info = codepoint_at(line, offset)
                     cols += char_width(info[0])
                     offset += info[1]

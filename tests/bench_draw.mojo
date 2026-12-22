@@ -108,10 +108,10 @@ def main() raises:
     # the allocation that reuse saves.
     var t2 = monotonic_ms()
     for _ in range(N):
-        var c = Canvas(_COLS, _ROWS)
-        c.clear(default_attr())
+        var fresh = Canvas(_COLS, _ROWS)
+        fresh.clear(default_attr())
         # touch a cell so the alloc can't be optimized away
-        if len(c.cells) == 0:
+        if len(fresh.cells) == 0:
             print("unreachable")
     var t3 = monotonic_ms()
     _bench(String("Canvas(cols,rows)+clear (per-frame alloc)"), N, t3 - t2)

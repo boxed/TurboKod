@@ -745,14 +745,14 @@ def test_spell_scan_files_skips_binaries_by_extension() raises:
     _rm_rf(root)
 
 
-def _drive(mut d: SpellingDialog, mut g: GridForm, ev: Event, screen: Rect):
+def _drive(mut d: SpellingDialog, mut g: GridForm, event: Event, screen: Rect):
     """One event through the grid projector, applied as the host does."""
-    var evs = g.handle_event(d.ui(), ev, screen)
-    for ref event in evs:
-        if event.is_action:
-            d.ui_act(event.key)
+    var ui_events = g.handle_event(d.ui(), event, screen)
+    for ref ui_event in ui_events:
+        if ui_event.is_action:
+            d.ui_act(ui_event.key)
         else:
-            d.ui_set(event.key, event.value)
+            d.ui_set(ui_event.key, ui_event.value)
 
 
 def _row_of(canvas: Canvas, word: String) -> Int:

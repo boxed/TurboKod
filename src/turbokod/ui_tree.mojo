@@ -623,14 +623,14 @@ def ui_to_json(node: UINode) -> JsonValue:
         if len(node.spans) > 0:
             var sp = json_array()
             for ref s in node.spans:
-                var a = json_array()
-                a.append(json_int(s.row))
-                a.append(json_int(s.col))
-                a.append(json_int(s.start))
-                a.append(json_int(s.end))
-                a.append(json_int(s.fg))
-                a.append(json_int(s.bg))
-                sp.append(a)
+                var fields = json_array()
+                fields.append(json_int(s.row))
+                fields.append(json_int(s.col))
+                fields.append(json_int(s.start))
+                fields.append(json_int(s.end))
+                fields.append(json_int(s.fg))
+                fields.append(json_int(s.bg))
+                sp.append(fields)
             object.put(String("spans"), sp)
     if len(node.children) > 0:
         var kids = json_array()
