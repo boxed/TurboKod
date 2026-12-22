@@ -180,14 +180,14 @@ def test_a_grid_at_the_screens_cell_size_is_copied_in() raises:
 def test_an_area_with_a_size_of_its_own_gets_a_sub_grid() raises:
     var canvas = Canvas(10, 4)
     _half_size_terminal(canvas)
-    var r = Rect(1, 1, 6, 3)
-    var dims = canvas.sub_grid_size(FONT_TERMINAL, r)
+    var rect = Rect(1, 1, 6, 3)
+    var dims = canvas.sub_grid_size(FONT_TERMINAL, rect)
     assert_equal(dims[0], 10)    # twice as many, half the size
     assert_equal(dims[1], 4)
-    assert_equal(canvas.sub_grid_size(FONT_CODE, r)[0], 5)
+    assert_equal(canvas.sub_grid_size(FONT_CODE, rect)[0], 5)
     var g = Canvas(dims[0], dims[1])
     _ = g.put_text(Point(9, 3), String("z"), default_attr())
-    canvas.place_sub_grid(FONT_TERMINAL, r, g^)
+    canvas.place_sub_grid(FONT_TERMINAL, rect, g^)
     assert_equal(len(canvas.sub_grids), 1)
     assert_equal(canvas.sub_grids[0].cols, 10)
     assert_equal(canvas.sub_grids[0].cells[3 * 10 + 9].glyph, String("z"))

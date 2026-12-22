@@ -418,11 +418,11 @@ struct TestResultsView(Copyable, Movable):
         if not halves[1].is_empty():
             self._host_region(canvas, HOST_TEST_DETAIL, halves[1])
 
-    def _host_region(self, mut canvas: Canvas, kind: HostKind, r: Rect):
+    def _host_region(self, mut canvas: Canvas, kind: HostKind, rect: Rect):
         canvas.add_host_item(HostItem(
-            kind, (r.a.x - canvas.origin.x) * SCALE_ONE,
-            (r.a.y - canvas.origin.y) * SCALE_ONE,
-            r.width() * SCALE_ONE, r.height() * SCALE_ONE, False, False,
+            kind, (rect.a.x - canvas.origin.x) * SCALE_ONE,
+            (rect.a.y - canvas.origin.y) * SCALE_ONE,
+            rect.width() * SCALE_ONE, rect.height() * SCALE_ONE, False, False,
             0, 0, Attr(WHITE, PANE_BG), self.host_tag, String(""),
         ))
 

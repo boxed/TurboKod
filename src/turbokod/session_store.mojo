@@ -104,8 +104,8 @@ struct StoredWindow(ImplicitlyCopyable, Movable):
         obj.put(String("last_focus_ms"), json_int(self.last_focus_ms))
 
 
-def _encode_rect(r: Rect) -> JsonValue:
-    return json_int_quad(r.a.x, r.a.y, r.b.x, r.b.y)
+def _encode_rect(rect: Rect) -> JsonValue:
+    return json_int_quad(rect.a.x, rect.a.y, rect.b.x, rect.b.y)
 
 
 struct SessionWindow(ImplicitlyCopyable, Movable):

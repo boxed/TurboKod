@@ -220,8 +220,8 @@ struct LineTable(Copyable, Movable):
     def line(self, row: Int) -> String:
         """Text of ``row`` without its line terminator (empty when out of
         range)."""
-        var r = self._bounds(row)
-        return byte_slice(self.text, r[0], r[1])
+        var rect = self._bounds(row)
+        return byte_slice(self.text, rect[0], rect[1])
 
     def col_to_wire(self, row: Int, byte_col: Int, enc: UInt8) -> Int:
         """Byte column on ``row`` → wire ``character``. Identity fast path
@@ -230,12 +230,12 @@ struct LineTable(Copyable, Movable):
         bytes in place: no ``String`` per Position."""
         if enc == POS_UTF8:
             return byte_col
-        var r = self._bounds(row)
-        return byte_to_units_span(self.text.as_bytes()[r[0]:r[1]], byte_col, enc)
+        var rect = self._bounds(row)
+        return byte_to_units_span(self.text.as_bytes()[rect[0]:rect[1]], byte_col, enc)
 
     def wire_to_col(self, row: Int, units: Int, enc: UInt8) -> Int:
         """Wire ``character`` on ``row`` → byte column."""
         if enc == POS_UTF8:
             return units
-        var r = self._bounds(row)
-        return units_to_byte_span(self.text.as_bytes()[r[0]:r[1]], units, enc)
+        var rect = self._bounds(row)
+        return units_to_byte_span(self.text.as_bytes()[rect[0]:rect[1]], units, enc)

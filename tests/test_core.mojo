@@ -261,19 +261,19 @@ def test_point_arithmetic() raises:
 
 
 def test_rect_basics() raises:
-    var r = Rect(0, 0, 10, 5)
-    assert_equal(r.width(), 10)
-    assert_equal(r.height(), 5)
-    assert_false(r.is_empty())
-    assert_true(r.contains(Point(5, 2)))
-    assert_false(r.contains(Point(10, 2)))  # exclusive
-    assert_false(r.contains(Point(5, 5)))   # exclusive
+    var rect = Rect(0, 0, 10, 5)
+    assert_equal(rect.width(), 10)
+    assert_equal(rect.height(), 5)
+    assert_false(rect.is_empty())
+    assert_true(rect.contains(Point(5, 2)))
+    assert_false(rect.contains(Point(10, 2)))  # exclusive
+    assert_false(rect.contains(Point(5, 5)))   # exclusive
 
     var s = Rect(5, 2, 12, 6)
-    var inter = r.intersect(s)
+    var inter = rect.intersect(s)
     assert_true(inter == Rect(5, 2, 10, 5))
 
-    var u = r.union(s)
+    var u = rect.union(s)
     assert_true(u == Rect(0, 0, 12, 6))
 
     assert_true(Rect(0, 0, 0, 0).is_empty())

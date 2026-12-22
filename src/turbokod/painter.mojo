@@ -168,9 +168,9 @@ struct Painter(Copyable, Movable):
 
 
 def paint_tooltip_popup(
-    mut canvas: Canvas, r: Rect, text: String, shadow: Bool = True,
+    mut canvas: Canvas, rect: Rect, text: String, shadow: Bool = True,
 ):
-    """Paint a tooltip popup at ``r``: drop shadow, a filled box with a
+    """Paint a tooltip popup at ``rect``: drop shadow, a filled box with a
     border, and ``text`` wrapped into the interior. The standard chrome
     shared by the status-bar message tooltip and the editor's hover and
     minimap popups; callers own anchor and size computation (via
@@ -178,10 +178,10 @@ def paint_tooltip_popup(
     shadow itself (the macOS app's translucent layer)."""
     var attr = Attr(BLACK, LIGHT_GRAY)
     if shadow:
-        paint_drop_shadow(canvas, r)
-    var painter = Painter(r)
-    painter.fill(canvas, r, String(" "), attr)
-    painter.draw_box(canvas, r, attr, False)
-    var inner = Rect(r.a.x + 2, r.a.y + 1, r.b.x - 2, r.b.y - 1)
+        paint_drop_shadow(canvas, rect)
+    var painter = Painter(rect)
+    painter.fill(canvas, rect, String(" "), attr)
+    painter.draw_box(canvas, rect, attr, False)
+    var inner = Rect(rect.a.x + 2, rect.a.y + 1, rect.b.x - 2, rect.b.y - 1)
     if inner.width() > 0 and inner.height() > 0:
         _ = canvas.put_wrapped_text(inner, text, attr)

@@ -101,18 +101,18 @@ def _scale_coord(c: Int, old_origin: Int, old_size: Int, new_origin: Int, new_si
     return new_origin + scaled
 
 
-def _scale_rect(r: Rect, old_ws: Rect, new_ws: Rect) -> Rect:
-    """Apply ``_scale_coord`` to all four edges of ``r``, then clamp
+def _scale_rect(rect: Rect, old_ws: Rect, new_ws: Rect) -> Rect:
+    """Apply ``_scale_coord`` to all four edges of ``rect``, then clamp
     inside ``new_ws`` and guarantee at least one cell along each axis
     so the result is always a non-empty rect."""
     var old_w = old_ws.width()
     var old_h = old_ws.height()
     var new_w = new_ws.width()
     var new_h = new_ws.height()
-    var ax = _scale_coord(r.a.x, old_ws.a.x, old_w, new_ws.a.x, new_w)
-    var bx = _scale_coord(r.b.x, old_ws.a.x, old_w, new_ws.a.x, new_w)
-    var ay = _scale_coord(r.a.y, old_ws.a.y, old_h, new_ws.a.y, new_h)
-    var by = _scale_coord(r.b.y, old_ws.a.y, old_h, new_ws.a.y, new_h)
+    var ax = _scale_coord(rect.a.x, old_ws.a.x, old_w, new_ws.a.x, new_w)
+    var bx = _scale_coord(rect.b.x, old_ws.a.x, old_w, new_ws.a.x, new_w)
+    var ay = _scale_coord(rect.a.y, old_ws.a.y, old_h, new_ws.a.y, new_h)
+    var by = _scale_coord(rect.b.y, old_ws.a.y, old_h, new_ws.a.y, new_h)
     if ax < new_ws.a.x: ax = new_ws.a.x
     if ay < new_ws.a.y: ay = new_ws.a.y
     if bx > new_ws.b.x: bx = new_ws.b.x

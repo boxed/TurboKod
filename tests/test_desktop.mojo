@@ -174,9 +174,9 @@ def test_attention_outline_retints_the_perimeter_and_fades() raises:
     var palette = Desktop().active_theme.palette.copy()
     var canvas = Canvas(20, 10)
     canvas.clear(default_attr())
-    var r = Rect(2, 2, 12, 8)
+    var rect = Rect(2, 2, 12, 8)
     var before = canvas.get(5, 5).attr
-    paint_attention_outline(canvas, r, 0, palette)
+    paint_attention_outline(canvas, rect, 0, palette)
     assert_true(canvas.get(2, 2).attr != before)      # header row
     assert_true(canvas.get(2, 5).attr != before)      # left edge
     assert_true(canvas.get(11, 5).attr != before)     # right edge

@@ -2322,12 +2322,12 @@ def tk_desktop_host_items(
     return _write_out(encode_json(array), out_ptr, cap)
 
 
-def _put_rect(mut object: JsonValue, r: Rect):
-    """``r`` as cell ``x`` / ``y`` / ``w`` / ``h`` fields of ``object``."""
-    object.put(String("x"), json_int(r.a.x))
-    object.put(String("y"), json_int(r.a.y))
-    object.put(String("w"), json_int(r.width()))
-    object.put(String("h"), json_int(r.height()))
+def _put_rect(mut object: JsonValue, rect: Rect):
+    """``rect`` as cell ``x`` / ``y`` / ``w`` / ``h`` fields of ``object``."""
+    object.put(String("x"), json_int(rect.a.x))
+    object.put(String("y"), json_int(rect.a.y))
+    object.put(String("w"), json_int(rect.width()))
+    object.put(String("h"), json_int(rect.height()))
 
 
 def _attr_rgb(ref desktop: Desktop, attr: Attr, fg: Bool) -> Int:
@@ -2422,16 +2422,16 @@ def tk_desktop_editor_scroller(
 
 
 def _pane_json(
-    kind: Int, index: Int, r: Rect, title: String, focused: Bool,
+    kind: Int, index: Int, rect: Rect, title: String, focused: Bool,
     ref dock: PanelDock, hint: String,
 ) -> JsonValue:
     var object = json_object()
     object.put(String("kind"), json_int(kind))
     object.put(String("index"), json_int(index))
-    object.put(String("x"), json_int(r.a.x))
-    object.put(String("y"), json_int(r.a.y))
-    object.put(String("w"), json_int(r.width()))
-    object.put(String("h"), json_int(min(dock.header_rows(), r.height())))
+    object.put(String("x"), json_int(rect.a.x))
+    object.put(String("y"), json_int(rect.a.y))
+    object.put(String("w"), json_int(rect.width()))
+    object.put(String("h"), json_int(min(dock.header_rows(), rect.height())))
     object.put(String("title"), json_str(title))
     object.put(String("focused"), json_bool(focused))
     object.put(String("state"), json_int(Int(dock.state)))
