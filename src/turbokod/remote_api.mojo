@@ -779,9 +779,9 @@ def remote_poll(desks: List[Int]) -> Int:
         if n < 0:
             return done
         var buffer = List[UInt8](length=n + 1, fill=0)
-        var conn = List[UInt64](length=1, fill=0)
+        var connection = List[UInt64](length=1, fill=0)
         var got = external_call["tk_rsock_take", Int](
-            conn.unsafe_ptr(), buffer.unsafe_ptr(), n,
+            connection.unsafe_ptr(), buffer.unsafe_ptr(), n,
         )
         if got < 0:
             return done
@@ -790,7 +790,7 @@ def remote_poll(desks: List[Int]) -> Int:
         ))
         var answer = remote_respond(desks, line)
         _ = external_call["tk_rsock_reply", Int32](
-            conn[0], answer.unsafe_ptr(), len(answer.as_bytes()),
+            connection[0], answer.unsafe_ptr(), len(answer.as_bytes()),
         )
         done += 1
 

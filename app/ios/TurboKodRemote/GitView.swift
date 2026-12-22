@@ -96,7 +96,7 @@ struct GitChanges {
 struct GitView: View {
     enum Tab: String, CaseIterable { case unstaged = "Unstaged", staged = "Staged", log = "Log" }
 
-    @ObservedObject var conn: Connection
+    @ObservedObject var connection: Connection
     let project: String
     @State private var tab = Tab.unstaged
     @State private var changes: GitChanges?
@@ -129,7 +129,7 @@ struct GitView: View {
             .padding(.horizontal, 16).padding(.vertical, 8)
             .background(.bar)
         }
-        .linkBanner(conn)
+        .linkBanner(connection)
         .navigationTitle("Local changes")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
@@ -141,7 +141,7 @@ struct GitView: View {
             if list.isEmpty { Text(staged ? "Nothing staged." : "No changes.").foregroundStyle(.secondary) }
             ForEach(list, id: \.self) { c in
                 NavigationLink {
-                    DiffScreen(conn: conn, title: (c.path as NSString).lastPathComponent,
+                    DiffScreen(connection: connection, title: (c.path as NSString).lastPathComponent,
                                command: diffCommand(c, staged: staged))
                 } label: {
                     HStack {
@@ -167,7 +167,7 @@ struct GitView: View {
     @ViewBuilder private var logRows: some View {
         ForEach(log, id: \.self) { c in
             NavigationLink {
-                DiffScreen(conn: conn, title: c.hash,
+                DiffScreen(connection: connection, title: c.hash,
                            command: "\(git) show --stat --patch --format=fuller \(shq(c.hash))")
             } label: {
                 VStack(alignment: .leading, spacing: 3) {
@@ -201,7 +201,7 @@ struct GitView: View {
     }
 
     private func load() async {
-        guard let ssh = conn.ssh else { return }
+        guard let ssh = connection.ssh else { return }
         let cmd = "\(git) status --porcelain=v1 > /dev/null && { printf '\\036S\\n'; git status --porcelain=v1;"
             + " printf '\\036U\\n'; git diff --numstat; printf '\\036C\\n'; git diff --cached --numstat; }"
         let logCmd = "\(git) log -n 60 --format='%h%x1f%an%x1f%ar%x1f%s%x1f%D'"
@@ -216,7 +216,7 @@ struct GitView: View {
             log = GitChanges.parseLog(String(decoding: l, as: UTF8.self))
             error = nil
         } catch {
-            if conn.link == .up { self.error = error.localizedDescription }
+            if connection.link == .up { self.error = error.localizedDescription }
         }
     }
 }
@@ -224,7 +224,7 @@ struct GitView: View {
 /// A diff (or `git show`) run on the Mac, shown by the phone's editor in
 /// the diff grammar, as the Mac colors one.
 struct DiffScreen: View {
-    @ObservedObject var conn: Connection
+    @ObservedObject var connection: Connection
     let title: String
     let command: String
     @State private var doc: EditorDoc?
@@ -237,7 +237,7 @@ struct DiffScreen: View {
     var body: some View {
         Group {
             if let doc {
-                CodeGrid(doc: doc, view: Self.view, wrap: false, line: 0, jumpTo: nil, bg: conn.editorBg)
+                CodeGrid(doc: doc, view: Self.view, wrap: false, line: 0, jumpTo: nil, bg: connection.editorBg)
                     .ignoresSafeArea(edges: .bottom)
             } else if empty {
                 Text("No differences.").foregroundStyle(.secondary)
@@ -247,14 +247,14 @@ struct DiffScreen: View {
                 ProgressView()
             }
         }
-        .linkBanner(conn)
+        .linkBanner(connection)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
     }
 
     private func load() async {
-        guard let ssh = conn.ssh else { return }
+        guard let ssh = connection.ssh else { return }
         do {
             let (out, _) = try await ssh.output(command, limit: 8 << 20)
             let text = String(decoding: out, as: UTF8.self)
@@ -265,7 +265,7 @@ struct DiffScreen: View {
                 return d
             }.value
         } catch {
-            if conn.link == .up { self.error = error.localizedDescription }
+            if connection.link == .up { self.error = error.localizedDescription }
         }
     }
 }

@@ -52,12 +52,12 @@ struct RootView: View {
         guard let host = hosts.hosts.first(where: { $0.id == link.host }) else { return }
         handoff = nil
         route.keychain = nil
-        let conn = Connections.shared.connection(for: host)
-        if case .ready = conn.state {
-            conn.reconnect()
+        let connection = Connections.shared.connection(for: host)
+        if case .ready = connection.state {
+            connection.reconnect()
         } else {
             path = NavigationPath([host])
-            if case .failed = conn.state { await conn.connect() }
+            if case .failed = connection.state { await connection.connect() }
             // Only if the user is still waiting there.
             guard case .success = await Handoff.connect(to: host), !Task.isCancelled, path.count == 1 else { return }
         }

@@ -216,10 +216,10 @@ final class RemoteClient {
 
     private init(session: SSHSession) { self.session = session }
 
-    static func open(_ conn: SSHConnection) async throws -> RemoteClient {
+    static func open(_ connection: SSHConnection) async throws -> RemoteClient {
         var client: RemoteClient?
         var early: [[UInt8]] = []
-        let session = try await conn.exec(
+        let session = try await connection.exec(
             "~/.local/bin/tk --remote", pty: nil,
             onData: { bytes in
                 if let client { client.received(bytes) } else { early.append(bytes) }

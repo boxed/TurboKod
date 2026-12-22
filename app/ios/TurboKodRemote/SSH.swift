@@ -122,17 +122,17 @@ final class SSHConnection: @unchecked Sendable {
             .connectTimeout(.seconds(10))
             .channelOption(ChannelOptions.socket(SocketOptionLevel(IPPROTO_TCP), TCP_NODELAY), value: 1)
         let ch = try await bootstrap.connect(host: host.hostname, port: host.port).get()
-        let conn = SSHConnection(host: host, channel: ch)
+        let connection = SSHConnection(host: host, channel: ch)
         // Authentication happens lazily, with the first channel: open a
         // throwaway one so a bad key or host key fails here, by name.
         do {
-            let probe = try await conn.exec("true", pty: nil, onData: { _ in }, onExit: { _ in })
+            let probe = try await connection.exec("true", pty: nil, onData: { _ in }, onExit: { _ in })
             probe.close()
         } catch {
             ch.close(promise: nil)
             throw recorder.error ?? error
         }
-        return conn
+        return connection
     }
 
     var isActive: Bool { channel.isActive }

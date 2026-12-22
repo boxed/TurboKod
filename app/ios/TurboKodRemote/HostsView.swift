@@ -122,42 +122,42 @@ struct KeyView: View {
 
 /// A connected Mac: its open projects.
 struct ConnectionView: View {
-    @ObservedObject private var conn: Connection
+    @ObservedObject private var connection: Connection
 
-    init(host: MacHost) { conn = Connections.shared.connection(for: host) }
+    init(host: MacHost) { connection = Connections.shared.connection(for: host) }
 
     var body: some View {
         Group {
-            switch conn.state {
+            switch connection.state {
             case .connecting:
-                ProgressView("Connecting to \(conn.host.hostname)…")
+                ProgressView("Connecting to \(connection.host.hostname)…")
             case .trust(let key):
                 VStack(spacing: 16) {
-                    Text("First connection to \(conn.host.hostname)").font(.headline)
+                    Text("First connection to \(connection.host.hostname)").font(.headline)
                     Text("Its host key is\n\(KnownHosts.fingerprint(key))")
                         .font(.system(.footnote, design: .monospaced)).multilineTextAlignment(.center)
                     Text("Compare with `ssh-keygen -lf /etc/ssh/ssh_host_ecdsa_key.pub` (or the ed25519 one) on the Mac.")
                         .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    Button("Trust and connect") { Task { await conn.trust(key) } }
+                    Button("Trust and connect") { Task { await connection.trust(key) } }
                         .buttonStyle(.borderedProminent)
                 }
                 .padding()
             case .failed(let message):
                 VStack(spacing: 16) {
                     Text(message).multilineTextAlignment(.center)
-                    Button("Retry") { Task { await conn.connect() } }
+                    Button("Retry") { Task { await connection.connect() } }
                 }
                 .padding()
             case .ready:
-                ProjectsView(conn: conn)
+                ProjectsView(connection: connection)
             }
         }
-        .navigationTitle(conn.host.displayName)
+        .navigationTitle(connection.host.displayName)
         // Here, not on the project list: the list is replaced when the
         // connection fails, and a pushed project must keep its destination.
-        .navigationDestination(for: ProjectInfo.self) { ProjectView(conn: conn, project: $0) }
-        .navigationDestination(for: RepoInfo.self) { RepoView(conn: conn, repo: $0) }
-        .task { await conn.start() }
+        .navigationDestination(for: ProjectInfo.self) { ProjectView(connection: connection, project: $0) }
+        .navigationDestination(for: RepoInfo.self) { RepoView(connection: connection, repo: $0) }
+        .task { await connection.start() }
         // No disconnect on disappear: pushing a project hides this view too.
         // The connection stays: `Connections` keeps it for the app's life.
     }

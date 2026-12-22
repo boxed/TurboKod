@@ -4,18 +4,18 @@ import SwiftUI
 /// the countdown to each reconnect attempt, then, once they're spent, why
 /// and a button to try again (`Connection.Link`).
 struct LinkBanner: View {
-    @ObservedObject var conn: Connection
+    @ObservedObject var connection: Connection
 
     var body: some View {
-        switch conn.link {
+        switch connection.link {
         case .up:
             EmptyView()
         case .retrying(let attempt, let wait, let reason):
             row(color: .orange) {
                 Text("Connection lost: \(reason)")
                 Text(wait > 0
-                     ? "Reconnecting in \(wait) s (attempt \(attempt) of \(conn.backoff.count))"
-                     : "Reconnecting… (attempt \(attempt) of \(conn.backoff.count))")
+                     ? "Reconnecting in \(wait) s (attempt \(attempt) of \(connection.backoff.count))"
+                     : "Reconnecting… (attempt \(attempt) of \(connection.backoff.count))")
                     .monospacedDigit()
             } trailing: {
                 if wait == 0 { ProgressView() }
@@ -25,7 +25,7 @@ struct LinkBanner: View {
                 Text("Disconnected")
                 Text(reason)
             } trailing: {
-                Button("Reconnect") { conn.reconnect() }
+                Button("Reconnect") { connection.reconnect() }
                     .buttonStyle(.borderedProminent)
                     .tint(.white.opacity(0.25))
             }
@@ -49,7 +49,7 @@ struct LinkBanner: View {
 
 extension View {
     /// The link's state on top of this screen (`LinkBanner`).
-    func linkBanner(_ conn: Connection) -> some View {
-        safeAreaInset(edge: .top, spacing: 0) { LinkBanner(conn: conn) }
+    func linkBanner(_ connection: Connection) -> some View {
+        safeAreaInset(edge: .top, spacing: 0) { LinkBanner(connection: connection) }
     }
 }

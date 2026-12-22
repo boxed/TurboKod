@@ -83,14 +83,14 @@ struct HandoffScreen: View {
     let request: HandoffRequest
     @EnvironmentObject private var store: HostStore
     @Environment(\.dismiss) private var dismiss
-    @State private var target: (conn: Connection, project: String)?
+    @State private var target: (connection: Connection, project: String)?
     @State private var error: String?
 
     var body: some View {
         NavigationStack {
             Group {
                 if let target {
-                    CodeScreen(conn: target.conn, project: target.project, path: request.file,
+                    CodeScreen(connection: target.connection, project: target.project, path: request.file,
                                row: max(request.line - 1, 0))
                 } else if let error {
                     ContentUnavailableView("Can't open \((request.file as NSString).lastPathComponent)",
@@ -110,15 +110,15 @@ struct HandoffScreen: View {
         switch await Handoff.connect(to: request.host, hosts: store.hosts) {
         case .failure(let why):
             error = why.message
-        case .success(let conn):
-            guard let remote = conn.remote,
+        case .success(let connection):
+            guard let remote = connection.remote,
                   let roots = try? await remote.projects().map(\.root),
                   let project = Handoff.project(of: request.file, in: roots)
             else {
-                error = "It isn't in a project open on \(conn.host.name)."
+                error = "It isn't in a project open on \(connection.host.name)."
                 return
             }
-            target = (conn, project)
+            target = (connection, project)
         }
     }
 }
@@ -144,12 +144,12 @@ extension Handoff {
 
     @MainActor
     static func connect(to host: MacHost) async -> Result<Connection, MacUnreachable> {
-        let conn = Connections.shared.connection(for: host)
-        await conn.start()
+        let connection = Connections.shared.connection(for: host)
+        await connection.start()
         for _ in 0..<150 {
-            switch conn.state {
+            switch connection.state {
             case .ready:
-                return .success(conn)
+                return .success(connection)
             case .failed(let why):
                 return .failure(MacUnreachable(message: why))
             case .trust:

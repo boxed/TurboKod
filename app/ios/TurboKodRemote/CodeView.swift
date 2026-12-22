@@ -8,7 +8,7 @@ import UIKit
 /// Over it, the files open on the Mac as tabs in its window order: tap
 /// one or swipe sideways to go through them, as on the Mac's tab bar.
 struct CodeScreen: View {
-    @ObservedObject var conn: Connection
+    @ObservedObject var connection: Connection
     let project: String
     /// The file to show first, project-relative or absolute.
     let path: String
@@ -62,7 +62,7 @@ struct CodeScreen: View {
                                 : shown == nil ? (row ?? (file.open ? file.row : 0)) : (file.open ? file.row : 0),
                              jumpTo: following ? macTop.map { (jump, $0) } : jump == 0 ? nil : (jump, macCursor ?? 0),
                              atTop: following, redraw: redraw,
-                             bg: conn.editorBg, swipe: { step($0) }, onLine: { offer.line($0) })
+                             bg: connection.editorBg, swipe: { step($0) }, onLine: { offer.line($0) })
                         .ignoresSafeArea(edges: .bottom)
                 } else if let error {
                     Text(error).foregroundStyle(.red).padding().frame(maxHeight: .infinity)
@@ -89,7 +89,7 @@ struct CodeScreen: View {
                 }
             }
         }
-        .linkBanner(conn)
+        .linkBanner(connection)
         .navigationTitle((current as NSString).lastPathComponent + (file?.dirty == true ? " *" : ""))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -111,7 +111,7 @@ struct CodeScreen: View {
         .task(id: following) { if following { await follow() } }
         .onChange(of: file?.path, initial: true) { _, p in
             guard let p, let file else { return }
-            offer.show(file: p, line: file.open ? file.row : 0, host: conn.hello?.hostname ?? conn.host.hostname)
+            offer.show(file: p, line: file.open ? file.row : 0, host: connection.hello?.hostname ?? connection.host.hostname)
         }
         .onDisappear { offer.stop() }
     }
@@ -171,7 +171,7 @@ struct CodeScreen: View {
     private func follow() async {
         have = ("", -1)
         while following && !Task.isCancelled {
-            if let remote = conn.remote,
+            if let remote = connection.remote,
                let f = try? await remote.follow(project: project, path: have.0, change: have.1),
                following, !f.path.isEmpty {
                 if let text = f.file {
@@ -201,13 +201,13 @@ struct CodeScreen: View {
     }
 
     private func loadEditors() async {
-        guard let remote = conn.remote else { return }
+        guard let remote = connection.remote else { return }
         if let e = try? await remote.editors(project: project) { editors = e }
     }
 
     /// Read the file shown; `fresh`: drop the shown copy while it comes.
     private func load(fresh: Bool) async {
-        guard let remote = conn.remote else { return }
+        guard let remote = connection.remote else { return }
         let want = current
         do {
             let f = try await remote.read(project: project, path: want)
@@ -224,7 +224,7 @@ struct CodeScreen: View {
             doc = d
             error = nil
         } catch {
-            if conn.link == .up { self.error = error.localizedDescription }
+            if connection.link == .up { self.error = error.localizedDescription }
         }
     }
 }

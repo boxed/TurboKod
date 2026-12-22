@@ -77,8 +77,8 @@ struct ClaudeCard: Identifiable, Hashable {
 enum ClaudePanes {
     /// The last `lines` of each session's pane, one SSH command for all.
     @MainActor
-    static func capture(_ conn: Connection, _ sessions: [String], lines: Int = 40) async -> [String: [String]] {
-        guard let ssh = conn.ssh, let hello = conn.hello, !sessions.isEmpty else { return [:] }
+    static func capture(_ connection: Connection, _ sessions: [String], lines: Int = 40) async -> [String: [String]] {
+        guard let ssh = connection.ssh, let hello = connection.hello, !sessions.isEmpty else { return [:] }
         let list = sessions.map(shq).joined(separator: " ")
         let cmd = "for s in \(list); do printf '\\036%s\\n' \"$s\"; \(shq(hello.tmux)) -u -S \(shq(hello.tmuxSocket))"
             + " capture-pane -p -J -t \"=$s:\" -S -\(lines) 2>/dev/null; done"
@@ -101,8 +101,8 @@ enum ClaudePanes {
     /// The targets are `=name:`, the session's current window (its pane):
     /// a pane target of a bare `=name` doesn't resolve.
     @MainActor
-    static func send(_ conn: Connection, _ session: String, text: String = "", keys: [String] = []) async {
-        guard let ssh = conn.ssh, let hello = conn.hello else { return }
+    static func send(_ connection: Connection, _ session: String, text: String = "", keys: [String] = []) async {
+        guard let ssh = connection.ssh, let hello = connection.hello else { return }
         let tmux = "\(shq(hello.tmux)) -u -S \(shq(hello.tmuxSocket))"
         var cmds: [String] = []
         if !text.isEmpty { cmds.append("\(tmux) send-keys -t \(shq("=" + session + ":")) -l -- \(shq(text))") }
@@ -128,8 +128,8 @@ struct InboxSection: View {
             if !cards.isEmpty {
                 Section("Needs you") {
                     ForEach(cards) { card in
-                        if let conn = conn(card) {
-                            ClaudeCardView(conn: conn, card: card, showHost: showHost) { await load() }
+                        if let connection = connection(card) {
+                            ClaudeCardView(connection: connection, card: card, showHost: showHost) { await load() }
                         }
                     }
                 }
@@ -137,8 +137,8 @@ struct InboxSection: View {
             if !working.isEmpty {
                 Section("Claude is working") {
                     ForEach(working) { card in
-                        if let conn = conn(card) {
-                            NavigationLink { terminal(conn, card) } label: {
+                        if let connection = connection(card) {
+                            NavigationLink { terminal(connection, card) } label: {
                                 HStack {
                                     ProgressView().controlSize(.small)
                                     VStack(alignment: .leading, spacing: 2) {
@@ -155,20 +155,20 @@ struct InboxSection: View {
         .task(id: conns.map(\.host.id)) { await poll(every: 3) { await load() } }
     }
 
-    private func conn(_ card: ClaudeCard) -> Connection? {
+    private func connection(_ card: ClaudeCard) -> Connection? {
         conns.first { $0.host.displayName == card.hostDisplayName }
     }
 
     private func load() async {
         var waiting: [ClaudeCard] = []
         var busy: [ClaudeCard] = []
-        for conn in conns {
-            guard let remote = conn.remote,
+        for connection in conns {
+            guard let remote = connection.remote,
                   let sessions = try? await remote.claudeSessions() else { continue }
             let need = sessions.filter { $0.claude != "working" }
-            let panes = await ClaudePanes.capture(conn, need.map(\.session))
+            let panes = await ClaudePanes.capture(connection, need.map(\.session))
             for s in sessions {
-                let card = ClaudeCard(hostDisplayName: conn.host.displayName, session: s, lines: panes[s.session] ?? [])
+                let card = ClaudeCard(hostDisplayName: connection.host.displayName, session: s, lines: panes[s.session] ?? [])
                 if s.claude == "working" { busy.append(card) } else { waiting.append(card) }
             }
         }
@@ -179,12 +179,12 @@ struct InboxSection: View {
         working = busy
     }
 
-    private func terminal(_ conn: Connection, _ card: ClaudeCard) -> some View {
+    private func terminal(_ connection: Connection, _ card: ClaudeCard) -> some View {
         let t = TerminalInfo(session: card.session.session, kind: "claude", command: "", runTarget: "",
                              tests: false, shown: false, claude: card.session.claude)
-        return TerminalScreen(conn: conn, terminal: t)
+        return TerminalScreen(connection: connection, terminal: t)
             .ignoresSafeArea(.keyboard)
-            .linkBanner(conn)
+            .linkBanner(connection)
             .navigationTitle(title(card.session))
             .navigationBarTitleDisplayMode(.inline)
     }
@@ -196,7 +196,7 @@ func title(_ s: ClaudeSession) -> String {
 }
 
 struct ClaudeCardView: View {
-    @ObservedObject var conn: Connection
+    @ObservedObject var connection: Connection
     let card: ClaudeCard
     let showHost: Bool
     /// Refresh the list after answering.
@@ -223,11 +223,11 @@ struct ClaudeCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             NavigationLink {
-                TerminalScreen(conn: conn, terminal: TerminalInfo(
+                TerminalScreen(connection: connection, terminal: TerminalInfo(
                     session: card.session.session, kind: "claude", command: "", runTarget: "",
                     tests: false, shown: false, claude: card.session.claude))
                     .ignoresSafeArea(.keyboard)
-                    .linkBanner(conn)
+                    .linkBanner(connection)
                     .navigationTitle(title(card.session))
                     .navigationBarTitleDisplayMode(.inline)
             } label: {
@@ -294,7 +294,7 @@ struct ClaudeCardView: View {
         guard !text.isEmpty || !keys.isEmpty else { return }
         sending = true
         Task {
-            await ClaudePanes.send(conn, card.session.session, text: text, keys: keys)
+            await ClaudePanes.send(connection, card.session.session, text: text, keys: keys)
             reply = ""
             try? await Task.sleep(for: .milliseconds(700))
             await answered()

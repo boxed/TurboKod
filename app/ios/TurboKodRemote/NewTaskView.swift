@@ -6,7 +6,7 @@ import SwiftUI
 /// in a window of its own with Claude started on the prompt; the sheet
 /// waits for that window and hands the task to `done`.
 struct NewTaskSheet: View {
-    @ObservedObject var conn: Connection
+    @ObservedObject var connection: Connection
     let repo: RepoInfo
     let done: (ProjectInfo) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -62,14 +62,14 @@ struct NewTaskSheet: View {
                         .disabled(making != nil || name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
-            .linkBanner(conn)
+            .linkBanner(connection)
             .onAppear { nameFocused = true }
         }
         .interactiveDismissDisabled(making != nil)
     }
 
     private func create() {
-        guard let remote = conn.remote else { return }
+        guard let remote = connection.remote else { return }
         error = nil
         Task {
             do {
@@ -142,7 +142,7 @@ struct NewClaudeSheet: View {
 /// home folder), a git repository of its own unless turned off, opened in
 /// TurboKod (`new_project`). `done` gets its path.
 struct NewProjectSheet: View {
-    @ObservedObject var conn: Connection
+    @ObservedObject var connection: Connection
     @State var location: String
     let done: (String) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -195,11 +195,11 @@ struct NewProjectSheet: View {
                     }
                 }
             }
-            .linkBanner(conn)
+            .linkBanner(connection)
             .onAppear { nameFocused = true }
         }
         .sheet(isPresented: $picking) {
-            FolderPicker(conn: conn, action: "Choose") { dir in
+            FolderPicker(connection: connection, action: "Choose") { dir in
                 picking = false
                 location = dir
             }
@@ -208,7 +208,7 @@ struct NewProjectSheet: View {
     }
 
     private func create() {
-        guard let remote = conn.remote else { return }
+        guard let remote = connection.remote else { return }
         working = true
         error = nil
         Task {

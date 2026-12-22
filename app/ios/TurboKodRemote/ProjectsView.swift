@@ -107,7 +107,7 @@ func abbreviatedPath(_ path: String) -> String {
 /// however many of its tasks
 /// are open (in the Mac app each open task is a window of its own).
 struct ProjectsView: View {
-    @ObservedObject var conn: Connection
+    @ObservedObject var connection: Connection
     @State private var projects: [ProjectInfo] = []
     @State private var recent: [RecentProject] = []
     @State private var error: String?
@@ -132,8 +132,8 @@ struct ProjectsView: View {
     var body: some View {
         List {
             if let error { Text(error).foregroundStyle(.red) }
-            KeychainSection(conn: conn, state: $keychain)
-            InboxSection(conns: [conn], showHost: false)
+            KeychainSection(connection: connection, state: $keychain)
+            InboxSection(conns: [connection], showHost: false)
             Section("Open") {
                 if projects.isEmpty && error == nil {
                     Text("No project is open in TurboKod.").foregroundStyle(.secondary)
@@ -198,17 +198,17 @@ struct ProjectsView: View {
                 }
             }
         }
-        .linkBanner(conn)
+        .linkBanner(connection)
         .refreshable { await load() }
         .task { await poll(every: 3) { await load() } }
         .sheet(isPresented: $browsing) {
-            FolderPicker(conn: conn) { path in
+            FolderPicker(connection: connection) { path in
                 browsing = false
                 open(path)
             }
         }
         .sheet(isPresented: $creating) {
-            NewProjectSheet(conn: conn, location: defaultLocation) { root in
+            NewProjectSheet(connection: connection, location: defaultLocation) { root in
                 creating = false
                 opening = root
                 Task {
@@ -217,12 +217,12 @@ struct ProjectsView: View {
                 }
             }
         }
-        .navigationDestination(item: $opened) { ProjectView(conn: conn, project: $0) }
+        .navigationDestination(item: $opened) { ProjectView(connection: connection, project: $0) }
     }
 
     /// Open `path` on the Mac, wait for its window, and go to it.
     private func open(_ path: String) {
-        guard let remote = conn.remote else { return }
+        guard let remote = connection.remote else { return }
         opening = path
         Task {
             defer { opening = nil }
@@ -231,14 +231,14 @@ struct ProjectsView: View {
                 opening = root
                 await waitForOpen(root)
             } catch {
-                if conn.link == .up { self.error = error.localizedDescription }
+                if connection.link == .up { self.error = error.localizedDescription }
             }
         }
     }
 
     /// Wait for the Mac's window on `root` and go to it.
     private func waitForOpen(_ root: String) async {
-        guard let remote = conn.remote else { return }
+        guard let remote = connection.remote else { return }
         do {
             for _ in 0..<40 {
                 let list = try await remote.projects()
@@ -251,7 +251,7 @@ struct ProjectsView: View {
             }
             error = "TurboKod didn't open \((root as NSString).lastPathComponent)."
         } catch {
-            if conn.link == .up { self.error = error.localizedDescription }
+            if connection.link == .up { self.error = error.localizedDescription }
         }
     }
 
@@ -262,23 +262,23 @@ struct ProjectsView: View {
     }
 
     private func load() async {
-        guard let remote = conn.remote else { return }
+        guard let remote = connection.remote else { return }
         do {
             async let p = remote.projects()
             async let r = remote.recentProjects()
             (projects, recent) = try await (p, r)
-            conn.showInWidget(projects)
+            connection.showInWidget(projects)
             keychain = try? await remote.keychain()
             error = nil
         } catch {
-            if conn.link == .up { self.error = error.localizedDescription }
+            if connection.link == .up { self.error = error.localizedDescription }
         }
     }
 }
 
 /// Folders on the Mac, from its home folder, to open one as a project.
 struct FolderPicker: View {
-    @ObservedObject var conn: Connection
+    @ObservedObject var connection: Connection
     /// What picking does: opening a project ("Open", and a checkout opens
     /// from its row), or choosing where one goes.
     var action = "Open"
@@ -287,19 +287,19 @@ struct FolderPicker: View {
 
     var body: some View {
         NavigationStack {
-            FolderView(conn: conn, dir: "", action: action, pick: pick)
+            FolderView(connection: connection, dir: "", action: action, pick: pick)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 }
                 .navigationDestination(for: String.self) {
-                    FolderView(conn: conn, dir: $0, action: action, pick: pick)
+                    FolderView(connection: connection, dir: $0, action: action, pick: pick)
                 }
         }
     }
 }
 
 struct FolderView: View {
-    @ObservedObject var conn: Connection
+    @ObservedObject var connection: Connection
     /// Empty: the home folder.
     let dir: String
     var action = "Open"
@@ -333,7 +333,7 @@ struct FolderView: View {
                 ProgressView()
             }
         }
-        .linkBanner(conn)
+        .linkBanner(connection)
         .navigationTitle(folder.map { ($0.dir as NSString).lastPathComponent } ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -344,11 +344,11 @@ struct FolderView: View {
             }
         }
         .task {
-            guard let remote = conn.remote else { return }
+            guard let remote = connection.remote else { return }
             do {
                 folder = try await remote.browse(dir)
             } catch {
-                if conn.link == .up { self.error = error.localizedDescription }
+                if connection.link == .up { self.error = error.localizedDescription }
             }
         }
     }
@@ -356,7 +356,7 @@ struct FolderView: View {
 
 /// A repository's tasks: the main checkout and every worktree.
 struct RepoView: View {
-    @ObservedObject var conn: Connection
+    @ObservedObject var connection: Connection
     let repo: RepoInfo
     @State private var tasks: [TaskInfo] = []
     @State private var error: String?
@@ -375,32 +375,32 @@ struct RepoView: View {
             }
             NewTaskButton(presented: $newTask)
         }
-        .linkBanner(conn)
+        .linkBanner(connection)
         .navigationTitle(repo.name)
         .sheet(isPresented: $newTask) {
-            NewTaskSheet(conn: conn, repo: repo) { p in
+            NewTaskSheet(connection: connection, repo: repo) { p in
                 newTask = false
                 created = p
             }
         }
-        .navigationDestination(item: $created) { ProjectView(conn: conn, project: $0) }
+        .navigationDestination(item: $created) { ProjectView(connection: connection, project: $0) }
         .refreshable { await load() }
         .task { await poll(every: 3) { await load() } }
     }
 
     private func load() async {
-        guard let remote = conn.remote else { return }
+        guard let remote = connection.remote else { return }
         do {
             tasks = try await remote.tasks(group: repo.group)
             error = nil
         } catch {
-            if conn.link == .up { self.error = error.localizedDescription }
+            if connection.link == .up { self.error = error.localizedDescription }
         }
     }
 }
 
 struct ProjectView: View {
-    @ObservedObject var conn: Connection
+    @ObservedObject var connection: Connection
     let project: ProjectInfo
     @State private var terminals: [TerminalInfo] = []
     @State private var editors: [EditorInfo] = []
@@ -417,7 +417,7 @@ struct ProjectView: View {
     var body: some View {
         List {
             if let error { Text(error).foregroundStyle(.red) }
-            KeychainSection(conn: conn, state: $keychain)
+            KeychainSection(connection: connection, state: $keychain)
             Section("Terminals") {
                 if terminals.isEmpty {
                     Text("No terminals. Only tmux-backed panes can be reached (Settings ▸ Terminal ▸ tmux on the Mac).")
@@ -468,7 +468,7 @@ struct ProjectView: View {
             Section("Open files") {
                 ForEach(editors) { e in
                     NavigationLink {
-                        CodeScreen(conn: conn, project: project.root, path: e.path, row: e.row)
+                        CodeScreen(connection: connection, project: project.root, path: e.path, row: e.row)
                     } label: {
                         HStack {
                             Text(relative(e.path))
@@ -479,17 +479,17 @@ struct ProjectView: View {
                     }
                 }
                 NavigationLink {
-                    GoToView(conn: conn, project: project.root)
+                    GoToView(connection: connection, project: project.root)
                 } label: {
                     Label("Go to file, symbol or text…", systemImage: "magnifyingglass")
                 }
                 NavigationLink {
-                    DirectoryView(conn: conn, project: project.root, dir: "")
+                    DirectoryView(connection: connection, project: project.root, dir: "")
                 } label: {
                     Label("Browse…", systemImage: "folder")
                 }
                 NavigationLink {
-                    GitView(conn: conn, project: project.root)
+                    GitView(connection: connection, project: project.root)
                 } label: {
                     Label("Local changes", systemImage: "arrow.triangle.branch")
                 }
@@ -509,15 +509,15 @@ struct ProjectView: View {
                 NewTaskButton(presented: $newTask)
             }
         }
-        .linkBanner(conn)
+        .linkBanner(connection)
         .navigationTitle(project.name)
         .sheet(isPresented: $newTask) {
-            NewTaskSheet(conn: conn, repo: RepoInfo(group: project.group)) { p in
+            NewTaskSheet(connection: connection, repo: RepoInfo(group: project.group)) { p in
                 newTask = false
                 created = p
             }
         }
-        .navigationDestination(item: $created) { ProjectView(conn: conn, project: $0) }
+        .navigationDestination(item: $created) { ProjectView(connection: connection, project: $0) }
         .sheet(isPresented: $claudeSheet) {
             NewClaudeSheet { prompt in
                 claudeSheet = false
@@ -538,9 +538,9 @@ struct ProjectView: View {
     }
 
     private func terminalScreen(_ t: TerminalInfo) -> some View {
-        TerminalScreen(conn: conn, terminal: t)
+        TerminalScreen(connection: connection, terminal: t)
             .ignoresSafeArea(.keyboard)
-            .linkBanner(conn)
+            .linkBanner(connection)
             .navigationTitle(t.kind)
             .navigationBarTitleDisplayMode(.inline)
     }
@@ -548,7 +548,7 @@ struct ProjectView: View {
     /// Open a pane on the Mac (`new_terminal`) and go to it once its tmux
     /// session is up.
     private func startPane(claude: Bool, prompt: String = "") {
-        guard let remote = conn.remote else { return }
+        guard let remote = connection.remote else { return }
         startingPane = true
         error = nil
         Task {
@@ -576,7 +576,7 @@ struct ProjectView: View {
     }
 
     private func load() async {
-        guard let remote = conn.remote else { return }
+        guard let remote = connection.remote else { return }
         do {
             async let t = remote.terminals(project: project.root)
             async let e = remote.editors(project: project.root)
@@ -585,13 +585,13 @@ struct ProjectView: View {
             keychain = try? await remote.keychain()
             error = nil
         } catch {
-            if conn.link == .up { self.error = error.localizedDescription }
+            if connection.link == .up { self.error = error.localizedDescription }
         }
     }
 }
 
 struct DirectoryView: View {
-    @ObservedObject var conn: Connection
+    @ObservedObject var connection: Connection
     let project: String
     let dir: String
     @State private var entries: [Entry] = []
@@ -604,21 +604,21 @@ struct DirectoryView: View {
                 let path = dir.isEmpty ? e.name : dir + "/" + e.name
                 NavigationLink {
                     if e.dir {
-                        DirectoryView(conn: conn, project: project, dir: path)
+                        DirectoryView(connection: connection, project: project, dir: path)
                     } else {
-                        CodeScreen(conn: conn, project: project, path: path)
+                        CodeScreen(connection: connection, project: project, path: path)
                     }
                 } label: {
                     Label(e.name, systemImage: e.dir ? "folder" : "doc.text")
                 }
             }
         }
-        .linkBanner(conn)
+        .linkBanner(connection)
         .navigationTitle(dir.isEmpty ? (project as NSString).lastPathComponent : (dir as NSString).lastPathComponent)
         .task {
-            guard let remote = conn.remote else { return }
+            guard let remote = connection.remote else { return }
             do { entries = try await remote.ls(project: project, dir: dir) } catch {
-                if conn.link == .up { self.error = error.localizedDescription }
+                if connection.link == .up { self.error = error.localizedDescription }
             }
         }
     }

@@ -799,9 +799,9 @@ final class KeyBar: UIInputView {
 }
 
 final class TerminalController: UIViewController {
-    let conn: Connection
+    let connection: Connection
     let terminal: TerminalInfo
-    private var palette: TermPalette { conn.palette }
+    private var palette: TermPalette { connection.palette }
     /// The connection the session is on (`Connection.generation`): a
     /// reconnect makes a new one, and the terminal attaches again on it.
     private var attachedOn = -1
@@ -811,8 +811,8 @@ final class TerminalController: UIViewController {
     private var bar: KeyBar?
     private let status = UILabel()
 
-    init(conn: Connection, terminal: TerminalInfo) {
-        self.conn = conn
+    init(connection: Connection, terminal: TerminalInfo) {
+        self.connection = connection
         self.terminal = terminal
         super.init(nibName: nil, bundle: nil)
     }
@@ -837,7 +837,7 @@ final class TerminalController: UIViewController {
             status.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             status.centerYAnchor.constraint(equalTo: view.centerYAnchor),
         ])
-        bar = KeyBar(canvas: canvas, snippetKey: conn.host.id.uuidString)
+        bar = KeyBar(canvas: canvas, snippetKey: connection.host.id.uuidString)
         bar?.present = { [weak self] vc in self?.present(vc, animated: true) }
         canvas.keyBar = bar
         canvas.send = { [weak self] bytes in self?.session?.write(bytes) }
@@ -853,15 +853,15 @@ final class TerminalController: UIViewController {
 
     /// The link changed: after a reconnect, attach on the new connection.
     func linkChanged() {
-        guard conn.generation != attachedOn else { return }
+        guard connection.generation != attachedOn else { return }
         session?.close()
         session = nil
         attach()
     }
 
     private func attach() {
-        guard visible, session == nil, let ssh = conn.ssh, let hello = conn.hello else { return }
-        attachedOn = conn.generation
+        guard visible, session == nil, let ssh = connection.ssh, let hello = connection.hello else { return }
+        attachedOn = connection.generation
         view.layoutIfNeeded()
         let (cols, rows) = canvas.gridSize
         // tmux owns the session; this is one more client of it, attached
@@ -878,7 +878,7 @@ final class TerminalController: UIViewController {
                         self?.session = nil
                     })
                 // Gone from the screen, or another attach won meanwhile.
-                guard visible, attachedOn == conn.generation, session == nil else { s.close(); return }
+                guard visible, attachedOn == connection.generation, session == nil else { s.close(); return }
                 session = s
                 _ = canvas.becomeFirstResponder()
                 markSeen()
@@ -892,7 +892,7 @@ final class TerminalController: UIViewController {
     /// user is looking at it here. A Mac too old to know the request
     /// refuses it, and the bell stays as it did.
     private func markSeen() {
-        guard let remote = conn.remote else { return }
+        guard let remote = connection.remote else { return }
         let session = terminal.session
         Task { try? await remote.terminalSeen(session: session) }
     }
@@ -914,11 +914,11 @@ func shq(_ s: String) -> String {
 }
 
 struct TerminalScreen: UIViewControllerRepresentable {
-    @ObservedObject var conn: Connection
+    @ObservedObject var connection: Connection
     let terminal: TerminalInfo
 
     func makeUIViewController(context: Context) -> TerminalController {
-        TerminalController(conn: conn, terminal: terminal)
+        TerminalController(connection: connection, terminal: terminal)
     }
 
     func updateUIViewController(_ vc: TerminalController, context: Context) {

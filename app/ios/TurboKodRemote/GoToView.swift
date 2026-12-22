@@ -67,7 +67,7 @@ struct GoToView: View {
         var text: String
     }
 
-    @ObservedObject var conn: Connection
+    @ObservedObject var connection: Connection
     let project: String
     @State private var query: String
     @State private var kind: Kind
@@ -80,8 +80,8 @@ struct GoToView: View {
     @State private var freshIndex = true
     @FocusState private var focused: Bool
 
-    init(conn: Connection, project: String, query: String = "", kind: Kind = .files) {
-        self.conn = conn
+    init(connection: Connection, project: String, query: String = "", kind: Kind = .files) {
+        self.connection = connection
         self.project = project
         _query = State(initialValue: query)
         _kind = State(initialValue: kind)
@@ -123,7 +123,7 @@ struct GoToView: View {
             .padding(.horizontal, 16).padding(.vertical, 8)
             .background(.bar)
         }
-        .linkBanner(conn)
+        .linkBanner(connection)
         .navigationTitle("Go to")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { focused = true }
@@ -151,7 +151,7 @@ struct GoToView: View {
             }
             ForEach(hits.prefix(150), id: \.path) { hit in
                 NavigationLink {
-                    CodeScreen(conn: conn, project: project, path: hit.path)
+                    CodeScreen(connection: connection, project: project, path: hit.path)
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text((hit.path as NSString).lastPathComponent)
@@ -181,14 +181,14 @@ struct GoToView: View {
     }
 
     private func loadFiles() async {
-        guard files == nil, let ssh = conn.ssh else { return }
+        guard files == nil, let ssh = connection.ssh else { return }
         let cmd = "cd \(shq(project)) && { git ls-files -co --exclude-standard 2>/dev/null"
             + " || find . -type f ! -path './.git/*' | sed 's|^\\./||'; } | head -n 50000"
         do {
             let (out, _) = try await ssh.output(cmd, limit: 8 << 20)
             files = String(decoding: out, as: UTF8.self).split(separator: "\n").map(String.init)
         } catch {
-            if conn.link == .up { self.error = error.localizedDescription }
+            if connection.link == .up { self.error = error.localizedDescription }
         }
     }
 
@@ -202,7 +202,7 @@ struct GoToView: View {
         }
         ForEach(symbols, id: \.self) { s in
             NavigationLink {
-                CodeScreen(conn: conn, project: project, path: s.path, row: s.line - 1)
+                CodeScreen(connection: connection, project: project, path: s.path, row: s.line - 1)
             } label: {
                 HStack(alignment: .firstTextBaseline) {
                     Text("ƒ").font(.body.monospaced()).foregroundStyle(.cyan)
@@ -228,7 +228,7 @@ struct GoToView: View {
             Section(path) {
                 ForEach(byFile[path] ?? [], id: \.self) { hit in
                     NavigationLink {
-                        CodeScreen(conn: conn, project: project, path: path, row: hit.line - 1)
+                        CodeScreen(connection: connection, project: project, path: path, row: hit.line - 1)
                     } label: {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text("\(hit.line)").font(.caption.monospaced()).foregroundStyle(.secondary)
@@ -266,7 +266,7 @@ struct GoToView: View {
             symbols = []
             guard !q.isEmpty else { symbolsReady = true; return }
             try? await Task.sleep(for: .milliseconds(150))
-            guard !Task.isCancelled, let remote = conn.remote else { return }
+            guard !Task.isCancelled, let remote = connection.remote else { return }
             searching = true
             defer { searching = false }
             do {
@@ -283,16 +283,16 @@ struct GoToView: View {
                     try await Task.sleep(for: .milliseconds(100))
                 }
             } catch {
-                if !Task.isCancelled, conn.link == .up { self.error = error.localizedDescription }
+                if !Task.isCancelled, connection.link == .up { self.error = error.localizedDescription }
             }
         case .text:
             texts = []
             guard q.count >= 2 else { return }
             try? await Task.sleep(for: .milliseconds(300))
-            guard !Task.isCancelled, let ssh = conn.ssh else { return }
+            guard !Task.isCancelled, let ssh = connection.ssh else { return }
             searching = true
             defer { searching = false }
-            let rg = conn.hello?.rg.flatMap { $0.isEmpty ? nil : $0 } ?? "rg"
+            let rg = connection.hello?.rg.flatMap { $0.isEmpty ? nil : $0 } ?? "rg"
             let cmd = "cd \(shq(project)) && \(shq(rg)) --line-number --no-heading --color never"
                 + " --smart-case --fixed-strings --max-columns 300 --max-count 20 -- \(shq(q)) . | head -n 400"
             do {
@@ -306,7 +306,7 @@ struct GoToView: View {
                     return TextHit(path: path, line: n, text: String(f[2]))
                 }
             } catch {
-                if !Task.isCancelled, conn.link == .up { self.error = error.localizedDescription }
+                if !Task.isCancelled, connection.link == .up { self.error = error.localizedDescription }
             }
         }
     }

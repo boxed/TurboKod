@@ -48,11 +48,11 @@ final class RemoteE2ETests: XCTestCase {
     func connected() async throws -> (Connection, project: String) {
         let s = try scratch()
         KnownHosts.set(s.host.hostPort, s.hostKey)
-        let conn = Connection(host: s.host)
-        conn.softwareKeyPEM = s.pem
-        await conn.connect()
-        guard case .ready = conn.state else { throw XCTSkip("not connected: \(conn.state)") }
-        return (conn, s.project)
+        let connection = Connection(host: s.host)
+        connection.softwareKeyPEM = s.pem
+        await connection.connect()
+        guard case .ready = connection.state else { throw XCTSkip("not connected: \(connection.state)") }
+        return (connection, s.project)
     }
 
     /// Show `view` in a phone-sized window for `seconds`, then save what's
@@ -88,22 +88,22 @@ final class RemoteE2ETests: XCTestCase {
     /// The app's screens against the scratch Mac, saved for a person to
     /// look at (tmp/ios_e2e/shots).
     func testScreens() async throws {
-        let (conn, project) = try await connected()
+        let (connection, project) = try await connected()
         // The code view: the file shown first is one the Mac doesn't have
         // open; its two open files follow as tabs.
-        let editors = try await conn.remote!.editors(project: project)
+        let editors = try await connection.remote!.editors(project: project)
         XCTAssertEqual(editors.map { ($0.path as NSString).lastPathComponent }, ["util.py", "notes.md"])
         try await screen(NavigationStack {
-            CodeScreen(conn: conn, project: project, path: "hello.py", row: 0)
+            CodeScreen(connection: connection, project: project, path: "hello.py", row: 0)
         }, "code-tabs", seconds: 4)
         // A file the Mac has open: the button to its cursor.
         try await screen(NavigationStack {
-            CodeScreen(conn: conn, project: project, path: "util.py", row: 0)
+            CodeScreen(connection: connection, project: project, path: "util.py", row: 0)
         }, "code-open-file", seconds: 4)
         // Push tokens: kept by the Mac (in its scratch home), one entry
         // per phone however often it registers.
         for _ in 0..<2 {
-            let registered = try await conn.remote!.registerPush([
+            let registered = try await connection.remote!.registerPush([
                 "phone": "e2e-phone", "device": "00ff", "start": "", "activity": "", "env": "sandbox",
                 "topic": "net.kodare.turbokod.ios",
             ])
@@ -112,82 +112,82 @@ final class RemoteE2ETests: XCTestCase {
 
         // A Handoff from the Mac: found by the hostname `hello` gave, the
         // file shown at its line in the project holding it.
-        let hostname = try XCTUnwrap(conn.hello?.hostname)
+        let hostname = try XCTUnwrap(connection.hello?.hostname)
         XCTAssertFalse(hostname.isEmpty)
-        Connections.shared.adopt(conn)
+        Connections.shared.adopt(connection)
         let handoff = NSUserActivity(activityType: Handoff.type)
         handoff.addUserInfoEntries(from: ["file": project + "/util.py", "line": 2, "host": hostname])
         try await screen(HandoffScreen(request: try XCTUnwrap(HandoffRequest(handoff)))
-            .environmentObject(HostStore(hosts: [conn.host])), "handoff", seconds: 3)
+            .environmentObject(HostStore(hosts: [connection.host])), "handoff", seconds: 3)
 
         // Following the Mac: its focused editor (notes.md, opened last),
         // with the text since the phone has none.
-        let follow = try await conn.remote!.follow(project: project, path: "", change: -1)
+        let follow = try await connection.remote!.follow(project: project, path: "", change: -1)
         XCTAssertEqual((follow.path as NSString).lastPathComponent, "notes.md")
         XCTAssertEqual(follow.file?.text.hasPrefix("# Notes"), true)
-        let again = try await conn.remote!.follow(project: project, path: follow.path, change: follow.change ?? -1)
+        let again = try await connection.remote!.follow(project: project, path: follow.path, change: follow.change ?? -1)
         XCTAssertNil(again.file, "up to date: no text")
         try await screen(NavigationStack {
-            CodeScreen(conn: conn, project: project, path: "hello.py", startFollowing: true)
+            CodeScreen(connection: connection, project: project, path: "hello.py", startFollowing: true)
         }, "code-follow", seconds: 4)
 
         // The locked keychain's banner, and its sheet.
         try await screen(NavigationStack {
-            List { KeychainSection(conn: conn, state: .constant(KeychainState(locked: true, known: true))) }
+            List { KeychainSection(connection: connection, state: .constant(KeychainState(locked: true, known: true))) }
         }, "keychain-locked", seconds: 1)
-        try await screen(UnlockKeychainSheet(conn: conn) { _ in }, "keychain-unlock", seconds: 1)
+        try await screen(UnlockKeychainSheet(connection: connection) { _ in }, "keychain-unlock", seconds: 1)
         // New Project, from the projects screen.
-        try await screen(NewProjectSheet(conn: conn, location: "") { _ in }, "new-project", seconds: 2)
+        try await screen(NewProjectSheet(connection: connection, location: "") { _ in }, "new-project", seconds: 2)
         // New Task, as the project and repository screens open it.
-        try await screen(NewTaskSheet(conn: conn, repo: RepoInfo(group: project)) { _ in }, "new-task", seconds: 2)
+        try await screen(NewTaskSheet(connection: connection, repo: RepoInfo(group: project)) { _ in }, "new-task", seconds: 2)
 
         // Go to: files by Quick Open's matching, the Mac's symbol index,
         // and text through rg.
         try await screen(NavigationStack {
-            GoToView(conn: conn, project: project, query: "gr/py")
+            GoToView(connection: connection, project: project, query: "gr/py")
         }, "goto-files", seconds: 3)
         try await screen(NavigationStack {
-            GoToView(conn: conn, project: project, query: "greet", kind: .symbols)
+            GoToView(connection: connection, project: project, query: "greet", kind: .symbols)
         }, "goto-symbols", seconds: 4)
         try await screen(NavigationStack {
-            GoToView(conn: conn, project: project, query: "name", kind: .text)
+            GoToView(connection: connection, project: project, query: "name", kind: .text)
         }, "goto-text", seconds: 4)
         // Local changes: a modified file, a staged one, an untracked one.
-        let ssh = conn.ssh!
+        let ssh = connection.ssh!
         _ = try await ssh.output("cd \(shq(project)) && printf 'def triple(x):\\n    return 3 * x\\n' >> util.py"
             + " && printf 'Staged.\\n' >> notes.md && git add notes.md && echo new > scratch.txt")
-        try await screen(NavigationStack { GitView(conn: conn, project: project) }, "git-changes", seconds: 3)
+        try await screen(NavigationStack { GitView(connection: connection, project: project) }, "git-changes", seconds: 3)
         try await screen(NavigationStack {
-            DiffScreen(conn: conn, title: "util.py", command: "cd \(shq(project)) && git diff -- util.py")
+            DiffScreen(connection: connection, title: "util.py", command: "cd \(shq(project)) && git diff -- util.py")
         }, "git-diff", seconds: 3)
         _ = try await ssh.output("cd \(shq(project)) && git reset -q && git checkout -q -- util.py notes.md && rm scratch.txt")
 
         // "Needs you" answers through tmux: type into a pane, read it back.
-        let claude = try await conn.remote!.claudeSessions()
+        let claude = try await connection.remote!.claudeSessions()
         XCTAssertEqual(claude, [])
         let n = Int.random(in: 100...999)
-        await ClaudePanes.send(conn, "proj-shell", text: "echo inbox-$((\(n)+1))", keys: ["Enter"])
+        await ClaudePanes.send(connection, "proj-shell", text: "echo inbox-$((\(n)+1))", keys: ["Enter"])
         var seen = false
         var panes: [String: [String]] = [:]
         for _ in 0..<30 where !seen {
             try await Task.sleep(for: .milliseconds(200))
-            panes = await ClaudePanes.capture(conn, ["proj-shell"])
+            panes = await ClaudePanes.capture(connection, ["proj-shell"])
             seen = panes["proj-shell"]?.contains("inbox-\(n + 1)") == true
         }
         XCTAssertTrue(seen, "the pane ran what was sent: \(panes)")
-        let symbols = try await conn.remote!.symbols(project: project, query: "greeting_f", fresh: false)
+        let symbols = try await connection.remote!.symbols(project: project, query: "greeting_f", fresh: false)
         XCTAssertTrue(symbols.ready)
         XCTAssertEqual(symbols.hits.map(\.name), ["greeting_for"])
 
         // A ping (a program's status report): the bell is on the terminal it
         // came from as well as the project, and looking at it clears both.
-        let remote = conn.remote!
+        let remote = connection.remote!
         func bells() async throws -> (terminal: Int?, project: Int?) {
             (try await remote.terminals(project: project).first { $0.session == "proj-shell" }?.unseen,
              try await remote.projects().first { $0.root == project }?.unseen)
         }
         try await remote.terminalSeen(session: "proj-shell")
-        await ClaudePanes.send(conn, "proj-shell", text: "printf '\\033]7501;state=blocked\\007'", keys: ["Enter"])
+        await ClaudePanes.send(connection, "proj-shell", text: "printf '\\033]7501;state=blocked\\007'", keys: ["Enter"])
         var count = try await bells()
         for _ in 0..<30 where count.terminal != 1 {
             try await Task.sleep(for: .milliseconds(200))
@@ -197,15 +197,15 @@ final class RemoteE2ETests: XCTestCase {
         XCTAssertEqual(count.project, 1)
         let shown = try await remote.projects().first { $0.root == project }
         let info = try XCTUnwrap(shown)
-        try await screen(NavigationStack { ProjectView(conn: conn, project: info) }, "project-bell", seconds: 3)
+        try await screen(NavigationStack { ProjectView(connection: connection, project: info) }, "project-bell", seconds: 3)
         // The widget has the bell.
-        await conn.refreshWidget()
-        let kept = WidgetStore.load().first { $0.host == conn.host.id }
+        await connection.refreshWidget()
+        let kept = WidgetStore.load().first { $0.host == connection.host.id }
         XCTAssertEqual(kept?.projects.first { $0.root == project }?.bell, true)
         // Opening the terminal is looking at it.
         let row = try await remote.terminals(project: project).first { $0.session == "proj-shell" }
         let pinged = try XCTUnwrap(row)
-        try await screen(NavigationStack { TerminalScreen(conn: conn, terminal: pinged) }, "terminal", seconds: 3)
+        try await screen(NavigationStack { TerminalScreen(connection: connection, terminal: pinged) }, "terminal", seconds: 3)
         count = try await bells()
         XCTAssertEqual(count.terminal, 0)
         XCTAssertEqual(count.project, 0)
@@ -225,9 +225,9 @@ final class RemoteE2ETests: XCTestCase {
         }
         let mac = try scratch()
         KnownHosts.set(mac.host.hostPort, mac.hostKey)
-        let conn = Connection(host: mac.host)
-        conn.softwareKeyPEM = mac.pem
-        Connections.shared.adopt(conn)
+        let connection = Connection(host: mac.host)
+        connection.softwareKeyPEM = mac.pem
+        Connections.shared.adopt(connection)
         let name = (mac.project as NSString).lastPathComponent
         let project = ProjectLink(host: mac.host.id, group: mac.project, root: mac.project)
         for shot in ["widget-tap-launch", "widget-tap"] {
@@ -291,7 +291,7 @@ final class RemoteE2ETests: XCTestCase {
     }
 
     func testRenderTheInbox() async throws {
-        let conn = Connection(host: MacHost(name: "Sangha", hostname: "sangha.local", user: "u"))
+        let connection = Connection(host: MacHost(name: "Sangha", hostname: "sangha.local", user: "u"))
         let blocked = ClaudeCard(hostDisplayName: "Sangha", session: ClaudeSession(
             root: "/r/sentry", name: "sentry", group: "/r/dryft", session: "a", claude: "blocked"),
             lines: Self.claudePrompt)
@@ -302,8 +302,8 @@ final class RemoteE2ETests: XCTestCase {
         try await screen(NavigationStack {
             List {
                 Section("Needs you") {
-                    ClaudeCardView(conn: conn, card: blocked, showHost: true) {}
-                    ClaudeCardView(conn: conn, card: idle, showHost: true) {}
+                    ClaudeCardView(connection: connection, card: blocked, showHost: true) {}
+                    ClaudeCardView(connection: connection, card: idle, showHost: true) {}
                 }
             }
             .navigationTitle("TurboKod")
@@ -546,15 +546,15 @@ final class RemoteE2ETests: XCTestCase {
         }
         let host = MacHost(name: "e2e", hostname: "127.0.0.1", port: 2222, user: user)
         KnownHosts.set(host.hostPort, hostKey)
-        let conn = Connection(host: host)
-        conn.softwareKeyPEM = pem
-        conn.backoff = [0, 0, 0, 0]
-        await conn.connect()
-        guard case .ready = conn.state else { return XCTFail("\(conn.state)") }
-        XCTAssertEqual(conn.link, .up)
-        XCTAssertEqual(conn.generation, 1)
+        let connection = Connection(host: host)
+        connection.softwareKeyPEM = pem
+        connection.backoff = [0, 0, 0, 0]
+        await connection.connect()
+        guard case .ready = connection.state else { return XCTFail("\(connection.state)") }
+        XCTAssertEqual(connection.link, .up)
+        XCTAssertEqual(connection.generation, 1)
         var seen: [Connection.Link] = []
-        let watch = conn.$link.sink { seen.append($0) }
+        let watch = connection.$link.sink { seen.append($0) }
         defer { watch.cancel() }
 
         func waitFor(_ what: String, _ done: () -> Bool) async throws {
@@ -563,30 +563,30 @@ final class RemoteE2ETests: XCTestCase {
         }
 
         // The connection drops under it: back on the first attempt.
-        conn.ssh?.close()
-        try await waitFor("reconnected") { conn.generation == 2 && conn.link == .up }
+        connection.ssh?.close()
+        try await waitFor("reconnected") { connection.generation == 2 && connection.link == .up }
         XCTAssertTrue(seen.contains { if case .retrying(1, 0, _) = $0 { return true }; return false }, "\(seen)")
-        _ = try await conn.remote?.projects()
+        _ = try await connection.remote?.projects()
 
         // A key the Mac refuses: every attempt fails, then it gives up.
         seen = []
-        conn.softwareKeyPEM = P256.Signing.PrivateKey().pemRepresentation
-        conn.ssh?.close()
-        try await waitFor("gave up") { if case .down = conn.link { return true }; return false }
+        connection.softwareKeyPEM = P256.Signing.PrivateKey().pemRepresentation
+        connection.ssh?.close()
+        try await waitFor("gave up") { if case .down = connection.link { return true }; return false }
         let attempts = Set(seen.compactMap { if case .retrying(let a, _, _) = $0 { return a }; return nil })
         XCTAssertEqual(attempts, [1, 2, 3, 4])
-        if case .down(let reason) = conn.link { XCTAssertTrue(reason.contains("refused"), reason) }
+        if case .down(let reason) = connection.link { XCTAssertTrue(reason.contains("refused"), reason) }
 
         // Reconnect, with the right key: up again.
-        conn.softwareKeyPEM = pem
-        conn.reconnect()
-        try await waitFor("reconnected by hand") { conn.link == .up && conn.generation == 3 }
+        connection.softwareKeyPEM = pem
+        connection.reconnect()
+        try await waitFor("reconnected by hand") { connection.link == .up && connection.generation == 3 }
 
         // A changed host key isn't retried past.
         seen = []
         KnownHosts.set(host.hostPort, "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEXAMPLE")
-        conn.ssh?.close()
-        try await waitFor("gave up on the host key") { if case .down = conn.link { return true }; return false }
+        connection.ssh?.close()
+        try await waitFor("gave up on the host key") { if case .down = connection.link { return true }; return false }
         let tried = Set(seen.compactMap { if case .retrying(let a, _, _) = $0 { return a }; return nil })
         XCTAssertEqual(tried, [1])
         KnownHosts.set(host.hostPort, hostKey)
