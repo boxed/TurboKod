@@ -3411,23 +3411,23 @@ def test_shutdown_reaps_an_in_flight_on_save_child() raises:
     argv.append(String("/bin/sh"))
     argv.append(String("-c"))
     argv.append(String("sleep 30"))
-    var proc = LspProcess.spawn(argv)
-    if proc.stdin_fd >= 0:
-        _ = close_fd(proc.stdin_fd)
+    var process = LspProcess.spawn(argv)
+    if process.stdin_fd >= 0:
+        _ = close_fd(process.stdin_fd)
     desktop.pending_save_actions.append(
         PendingSaveAction(
-            proc.pid, proc.stdout_fd, proc.stderr_fd,
+            process.pid, process.stdout_fd, process.stderr_fd,
             String("sleep"), String(""), List[UInt8](), List[UInt8](),
         )
     )
     # Still alive going in, so the assertions below can't pass by accident.
-    assert_equal(Int(kill_pid(proc.pid, Int32(0))), 0)
+    assert_equal(Int(kill_pid(process.pid, Int32(0))), 0)
     desktop.shutdown()
     assert_equal(len(desktop.pending_save_actions), 0)
-    assert_true(Int(kill_pid(proc.pid, Int32(0))) != 0)
+    assert_true(Int(kill_pid(process.pid, Int32(0))) != 0)
     # Both pipe ends are ours and were closed — a second close is EBADF.
-    assert_true(Int(close_fd(proc.stdout_fd)) != 0)
-    assert_true(Int(close_fd(proc.stderr_fd)) != 0)
+    assert_true(Int(close_fd(process.stdout_fd)) != 0)
+    assert_true(Int(close_fd(process.stderr_fd)) != 0)
 
 
 def test_find_symbol_answers_from_the_identifier_index() raises:
@@ -3755,10 +3755,10 @@ def test_shutdown_stops_the_search_subprocesses() raises:
         root, String("Interface"), String(""), String(""), SearchOptions(),
     ))
     assert_true(desktop.project_find._runner.is_active())
-    var find_pid = desktop.project_find._runner.stream.proc.pid
+    var find_pid = desktop.project_find._runner.stream.process.pid
     assert_true(desktop.find_symbol.runner.start(String("interface"), root))
     assert_true(desktop.find_symbol.runner.is_active())
-    var sym_pid = desktop.find_symbol.runner.stream.proc.pid
+    var sym_pid = desktop.find_symbol.runner.stream.process.pid
     desktop.shutdown()
     assert_false(desktop.project_find._runner.is_active())
     assert_true(Int(kill_pid(find_pid, Int32(0))) != 0)

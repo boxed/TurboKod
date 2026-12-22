@@ -2518,15 +2518,15 @@ struct DapManager(Copyable, Movable):
                 "debugpyAttach: tcp_connect failed for ",
             ) + host + String(":") + String(port))
             return
-        var proc = LspProcess.from_socket(fd)
+        var process = LspProcess.from_socket(fd)
         # Shared with the parent session, which owns the close.
-        proc.borrow_trace_fd(self.client.process.trace_fd)
+        process.borrow_trace_fd(self.client.process.trace_fd)
         # A fresh slot — the new client's seq restarts at 1, so nothing
         # from a previous subprocess (in-flight inspect requests, attach
         # args) may survive to claim its responses. Moved in, never
         # copied: the inert __copyinit__ would lose the live socket fd.
         self._subprocess = SubprocessAttach()
-        self._subprocess.client = DapClient(proc^)
+        self._subprocess.client = DapClient(process^)
         self._subprocess.sub_process_id = spi
         self._subprocess.name = name
         self._subprocess.state = _STATE_INITIALIZING

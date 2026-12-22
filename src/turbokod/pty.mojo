@@ -128,11 +128,11 @@ struct PtyProcess(Copyable, Movable):
             raise Error("tk_pty_spawn failed")
         var pid_ptr    = pid_buf.unsafe_ptr().unsafe_bitcast[Int32]()
         var master_ptr = fd_buf.unsafe_ptr().unsafe_bitcast[Int32]()
-        var proc = PtyProcess()
-        proc.pid       = pid_ptr[unsafe_offset=0]
-        proc.master_fd = master_ptr[unsafe_offset=0]
-        proc.alive     = True
-        return proc^
+        var process = PtyProcess()
+        process.pid       = pid_ptr[unsafe_offset=0]
+        process.master_fd = master_ptr[unsafe_offset=0]
+        process.alive     = True
+        return process^
 
     def output_pending(self) -> Bool:
         """The master has bytes (or the child's EOF) to read right now.

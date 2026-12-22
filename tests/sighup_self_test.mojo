@@ -19,10 +19,10 @@ def main() raises:
     var argv = List[String]()
     argv.append(String("sleep"))
     argv.append(String("60"))
-    var proc = LspProcess.spawn(argv)
-    if proc.pid <= 0:
+    var process = LspProcess.spawn(argv)
+    if process.pid <= 0:
         raise Error("spawn failed")
-    print(proc.pid)
+    print(process.pid)
     # Flush stdout so the driver sees the PID before SIGHUP arrives.
     # ``print`` already line-buffers via Mojo's File path — the
     # newline above is the flush trigger.

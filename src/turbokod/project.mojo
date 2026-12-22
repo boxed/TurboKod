@@ -360,14 +360,14 @@ struct FileIndexer(Movable):
     synchronous ``walk_project_files`` for non-git projects (which are
     typically small enough that the sync walk is fine).
     """
-    var proc: LspProcess
+    var process: LspProcess
     var alive: Bool
     var truncated: Bool
     var buf: List[UInt8]   # tail bytes from the last partial NUL chunk
     var produced: Int
 
     def __init__(out self, var process: LspProcess):
-        self.proc = process^
+        self.process = process^
         self.alive = True
         self.truncated = False
         self.buf = List[UInt8]()
@@ -388,8 +388,8 @@ struct FileIndexer(Movable):
             return Optional[Self]()
         var argv = _git_ls_files_argv(root, ignored_only)
         try:
-            var proc = LspProcess.spawn(argv, String(""))
-            var index = Self(proc^)
+            var process = LspProcess.spawn(argv, String(""))
+            var index = Self(process^)
             return Optional[Self](index^)
         except:
             return Optional[Self]()
@@ -421,7 +421,7 @@ struct FileIndexer(Movable):
         # e.g. ``pyproject.toml`` / ``settings.py`` near the end).
         # An unrecoverable read error is treated as end-of-stream too.
         var saw_eof = drain_fd(
-            self.proc.stdout_fd, self.buf, 1024 * 1024, 65536,
+            self.process.stdout_fd, self.buf, 1024 * 1024, 65536,
         )[1] != DRAIN_OPEN
         var start = 0
         for offset in range(len(self.buf)):
@@ -455,9 +455,9 @@ struct FileIndexer(Movable):
         # pipe, we'd flip ``alive`` to False, and the next ``poll`` would
         # early-return without ever draining them — silently dropping the
         # tail of the file list.
-        var ws = waitpid_nohang(self.proc.pid)
+        var ws = waitpid_nohang(self.process.pid)
         if Int(ws[0]) != 0:
-            self.proc.alive = False
+            self.process.alive = False
         if saw_eof:
             # Enumeration finished normally — reap and give the pipes back.
             # This path is the common one (the ``_terminate`` cutoff only
@@ -468,9 +468,9 @@ struct FileIndexer(Movable):
 
     def _terminate(mut self):
         """SIGTERM the child, then reap it and hand its pipes back."""
-        if self.proc.alive:
-            _ = kill_pid(self.proc.pid, SIGTERM)
-            self.proc.alive = False
+        if self.process.alive:
+            _ = kill_pid(self.process.pid, SIGTERM)
+            self.process.alive = False
         self._reap_and_close()
 
     def _reap_and_close(mut self):
@@ -490,18 +490,18 @@ struct FileIndexer(Movable):
         are ours either way.
         """
         self.alive = False
-        _ = reap_child(self.proc.pid)
-        untrack_child(self.proc.pid)
-        if self.proc.stdin_fd >= 0:
-            _ = close_fd(self.proc.stdin_fd)
-            self.proc.stdin_fd = -1
-        if self.proc.stdout_fd >= 0:
-            _ = close_fd(self.proc.stdout_fd)
-            self.proc.stdout_fd = -1
-        if self.proc.stderr_fd >= 0:
-            _ = close_fd(self.proc.stderr_fd)
-            self.proc.stderr_fd = -1
-        self.proc.alive = False
+        _ = reap_child(self.process.pid)
+        untrack_child(self.process.pid)
+        if self.process.stdin_fd >= 0:
+            _ = close_fd(self.process.stdin_fd)
+            self.process.stdin_fd = -1
+        if self.process.stdout_fd >= 0:
+            _ = close_fd(self.process.stdout_fd)
+            self.process.stdout_fd = -1
+        if self.process.stderr_fd >= 0:
+            _ = close_fd(self.process.stderr_fd)
+            self.process.stderr_fd = -1
+        self.process.alive = False
 
 
 def walk_project_files(

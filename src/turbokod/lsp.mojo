@@ -430,12 +430,12 @@ struct LspProcess(Copyable, Movable):
         resolution when ``workspaceFolders`` is missing or ambiguous.
         """
         var spawned = _spawn_piped(argv, cwd)
-        var proc = LspProcess()
-        proc.pid = spawned[0]
-        proc.stdin_fd = spawned[1]
-        proc.stdout_fd = spawned[2]
-        proc.stderr_fd = spawned[3]
-        proc.alive = True
+        var process = LspProcess()
+        process.pid = spawned[0]
+        process.stdin_fd = spawned[1]
+        process.stdout_fd = spawned[2]
+        process.stderr_fd = spawned[3]
+        process.alive = True
         # Reading the stdout/stderr pipes non-blocking lets ``poll_message``
         # drain whatever's available in one shot without risking a hang.
         # ``stdin_fd`` is also non-blocking — writes are framed onto
@@ -443,10 +443,10 @@ struct LspProcess(Copyable, Movable):
         # ``pump_writes``. A stuck server can never block the UI thread
         # inside ``write(2)``; bytes pile up in the queue (capped) and
         # drain on subsequent ticks.
-        _ = set_nonblocking(proc.stdin_fd)
-        _ = set_nonblocking(proc.stdout_fd)
-        _ = set_nonblocking(proc.stderr_fd)
-        return proc^
+        _ = set_nonblocking(process.stdin_fd)
+        _ = set_nonblocking(process.stdout_fd)
+        _ = set_nonblocking(process.stderr_fd)
+        return process^
 
     def trace(self, var line: String):
         """Append ``line`` (plus a newline) to the trace fd, if open.

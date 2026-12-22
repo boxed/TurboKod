@@ -17449,16 +17449,16 @@ struct Desktop(Movable):
         argv.append(cmd^)
         var label = basename(act.program)
         try:
-            var proc = LspProcess.spawn(argv)
+            var process = LspProcess.spawn(argv)
             # On-save actions don't read from stdin — close it now so
             # the child sees EOF immediately instead of waiting for
             # input (a formatter that accidentally reads stdin would
             # otherwise sit forever).
-            if proc.stdin_fd >= 0:
-                _ = close_fd(proc.stdin_fd)
+            if process.stdin_fd >= 0:
+                _ = close_fd(process.stdin_fd)
             self.pending_save_actions.append(
                 PendingSaveAction(
-                    proc.pid, proc.stdout_fd, proc.stderr_fd,
+                    process.pid, process.stdout_fd, process.stderr_fd,
                     label, saved_path, List[UInt8](), List[UInt8](),
                 )
             )

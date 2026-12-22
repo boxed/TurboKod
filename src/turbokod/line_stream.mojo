@@ -22,7 +22,7 @@ frame; the rest stays in the kernel pipe buffer for the next tick."""
 
 
 struct LineStream(Movable):
-    var proc: LspProcess
+    var process: LspProcess
     var active: Bool
     var _buf: List[UInt8]
     """Bytes read but not yet split into a complete line."""
@@ -32,7 +32,7 @@ struct LineStream(Movable):
     start every frame (that made line-finding O(N²) over a search)."""
 
     def __init__(out self):
-        self.proc = LspProcess()
+        self.process = LspProcess()
         self.active = False
         self._buf = List[UInt8]()
         self._scan_pos = 0
@@ -45,7 +45,7 @@ struct LineStream(Movable):
         spawn failed (e.g. the program isn't on PATH)."""
         self.cancel()
         try:
-            self.proc = LspProcess.spawn(argv)
+            self.process = LspProcess.spawn(argv)
         except:
             return False
         self.active = True
@@ -55,7 +55,7 @@ struct LineStream(Movable):
         """Stop the child (if any) and drop buffered output. Idempotent.
         ``terminate`` SIGTERMs and reaps; ``rg`` exits on SIGTERM at once."""
         if self.active:
-            self.proc.terminate()
+            self.process.terminate()
         self.active = False
         self._buf = List[UInt8]()
         self._scan_pos = 0
@@ -70,7 +70,7 @@ struct LineStream(Movable):
         if not self.active:
             return (lines^, False)
         var got_eof = drain_fd(
-            self.proc.stdout_fd, self._buf, _READ_CAP_PER_TICK, 8192,
+            self.process.stdout_fd, self._buf, _READ_CAP_PER_TICK, 8192,
         )[1] == DRAIN_EOF
         var consumed = 0
         var offset = self._scan_pos
@@ -98,12 +98,12 @@ struct OutputStream(Movable):
     """A child process whose whole stdout is wanted, read across frames
     without blocking the UI thread: for output that isn't lines, such as
     ``git status -z``."""
-    var proc: LspProcess
+    var process: LspProcess
     var active: Bool
     var _buf: List[UInt8]
 
     def __init__(out self):
-        self.proc = LspProcess()
+        self.process = LspProcess()
         self.active = False
         self._buf = List[UInt8]()
 
@@ -115,7 +115,7 @@ struct OutputStream(Movable):
         spawn failed."""
         self.cancel()
         try:
-            self.proc = LspProcess.spawn(argv)
+            self.process = LspProcess.spawn(argv)
         except:
             return False
         self.active = True
@@ -124,7 +124,7 @@ struct OutputStream(Movable):
     def cancel(mut self):
         """Stop the child (if any) and drop what it wrote. Idempotent."""
         if self.active:
-            self.proc.terminate()
+            self.process.terminate()
         self.active = False
         self._buf = List[UInt8]()
 
@@ -134,7 +134,7 @@ struct OutputStream(Movable):
         if not self.active:
             return None
         var got_eof = drain_fd(
-            self.proc.stdout_fd, self._buf, _READ_CAP_PER_TICK, 8192,
+            self.process.stdout_fd, self._buf, _READ_CAP_PER_TICK, 8192,
         )[1] == DRAIN_EOF
         if not got_eof:
             return None
