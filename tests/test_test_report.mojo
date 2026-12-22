@@ -317,8 +317,8 @@ def test_results_view_click_and_keys_pick_a_test() raises:
     var v = vg[0].copy()
     var grid = vg[1].copy()
     # Click the first list row.
-    var e = Event.mouse_event(Point(3, 2), MOUSE_BUTTON_LEFT, True, False)
-    assert_true(v.handle_mouse(e, True))
+    var event = Event.mouse_event(Point(3, 2), MOUSE_BUTTON_LEFT, True, False)
+    assert_true(v.handle_mouse(event, True))
     assert_equal(v.selected, 0)
     v.paint(grid, grid.bounds(), _BG, FONT_TERMINAL, False, True, True, 1)
     assert_true("✓ t.py::a" in _row(grid, 2))
@@ -336,8 +336,8 @@ def test_results_view_detail_links_open_the_test() raises:
     var grid = vg[1].copy()
     v.paint(grid, grid.bounds(), _BG, FONT_TERMINAL, False, True, True, 1)
     # The detail's header (x 33 = list 32 + rule) opens the test.
-    var e = Event.mouse_event(Point(35, 2), MOUSE_BUTTON_LEFT, True, False)
-    _ = v.handle_mouse(e, True)
+    var event = Event.mouse_event(Point(35, 2), MOUSE_BUTTON_LEFT, True, False)
+    _ = v.handle_mouse(event, True)
     var link = v.take_link()
     assert_true(Bool(link))
     assert_equal(link.value().path, String("/p/t.py"))
@@ -444,11 +444,11 @@ def test_results_view_chrome_is_ui_when_the_terminal_font_is_sized() raises:
     assert_equal(canvas.get(89, 10).font, FONT_UI)
     # The detail's header row opens the test: grid row 0, from its
     # column 1, half a screen cell each — so the top of screen row 8.
-    var e = Event.mouse_event(
+    var event = Event.mouse_event(
         Point(div.b.x + 2, 8), MOUSE_BUTTON_LEFT, True, False,
     )
-    e.fine = Point((div.b.x + 2) * 1000 + 200, 8 * 1000 + 200)
-    _ = v.handle_mouse(e, True)
+    event.fine = Point((div.b.x + 2) * 1000 + 200, 8 * 1000 + 200)
+    _ = v.handle_mouse(event, True)
     var link = v.take_link()
     assert_true(Bool(link))
     assert_equal(link.value().line, 7)

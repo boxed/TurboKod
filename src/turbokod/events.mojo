@@ -217,11 +217,11 @@ struct Event(ImplicitlyCopyable, Movable):
 
     @staticmethod
     def key_event(key: UInt32, mods: UInt8 = MOD_NONE) -> Event:
-        var e = Event()
-        e.kind = EVENT_KEY
-        e.key = key
-        e.mods = mods
-        return e
+        var event = Event()
+        event.kind = EVENT_KEY
+        event.key = key
+        event.mods = mods
+        return event
 
     @staticmethod
     def mouse_event(
@@ -232,16 +232,16 @@ struct Event(ImplicitlyCopyable, Movable):
         mods: UInt8 = MOD_NONE,
         click_count: UInt8 = 0,
     ) -> Event:
-        var e = Event()
-        e.kind = EVENT_MOUSE
-        e.pos = pos
-        e.button = button
-        e.pressed = pressed
-        e.motion = motion
-        e.mods = mods
-        e.click_count = click_count
-        e.fine = Point(pos.x * 1000 + 500, pos.y * 1000 + 500)
-        return e
+        var event = Event()
+        event.kind = EVENT_MOUSE
+        event.pos = pos
+        event.button = button
+        event.pressed = pressed
+        event.motion = motion
+        event.mods = mods
+        event.click_count = click_count
+        event.fine = Point(pos.x * 1000 + 500, pos.y * 1000 + 500)
+        return event
 
     def fine_pos(self) -> Point:
         """``fine``, or the middle of ``pos``'s cell when the two disagree
@@ -252,51 +252,51 @@ struct Event(ImplicitlyCopyable, Movable):
 
     @staticmethod
     def resize_event(width: Int, height: Int) -> Event:
-        var e = Event()
-        e.kind = EVENT_RESIZE
-        e.pos = Point(width, height)
-        return e
+        var event = Event()
+        event.kind = EVENT_RESIZE
+        event.pos = Point(width, height)
+        return event
 
     @staticmethod
     def quit_event() -> Event:
-        var e = Event()
-        e.kind = EVENT_QUIT
-        return e
+        var event = Event()
+        event.kind = EVENT_QUIT
+        return event
 
     @staticmethod
     def paste_event(var text: String) -> Event:
-        var e = Event()
-        e.kind = EVENT_PASTE
-        e.text = text^
-        return e
+        var event = Event()
+        event.kind = EVENT_PASTE
+        event.text = text^
+        return event
 
     @staticmethod
     def focus_event(focused: Bool) -> Event:
-        var e = Event()
-        e.kind = EVENT_FOCUS_IN if focused else EVENT_FOCUS_OUT
-        return e
+        var event = Event()
+        event.kind = EVENT_FOCUS_IN if focused else EVENT_FOCUS_OUT
+        return event
 
     @staticmethod
     def mod_key_event(mod_id: UInt32, pressed: Bool) -> Event:
         """A bare modifier key transition. ``mod_id`` is one of the
         ``MOD_KEY_*`` constants; ``pressed`` is True for press, False
         for release."""
-        var e = Event()
-        e.kind = EVENT_MOD_KEY
-        e.key = mod_id
-        e.pressed = pressed
-        return e
+        var event = Event()
+        event.kind = EVENT_MOD_KEY
+        event.key = mod_id
+        event.pressed = pressed
+        return event
 
     @staticmethod
     def open_path_event(var path: String, line: Int = 0) -> Event:
-        var e = Event()
-        e.kind = EVENT_OPEN_PATH
-        e.text = path^
+        var event = Event()
+        event.kind = EVENT_OPEN_PATH
+        event.text = path^
         # ``line`` is 1-based; 0 means "no jump". Stored in ``pos.y`` so
         # the existing ``pos`` slot does double duty without bloating the
         # struct.
-        e.pos = Point(0, line)
-        return e
+        event.pos = Point(0, line)
+        return event
 
     def is_key(self, key: UInt32) -> Bool:
         return self.kind == EVENT_KEY and self.key == key

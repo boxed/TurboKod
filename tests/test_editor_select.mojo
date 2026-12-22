@@ -511,11 +511,11 @@ def test_editor_alt_click_adds_extra_caret() raises:
     # disturbing the primary or moving the cursor away from where it was.
     var editor = Editor(String("alpha\nbeta\ngamma\n"))
     assert_equal(editor.caret_count(), 1)
-    var ev = Event.mouse_event(
+    var event = Event.mouse_event(
         Point(2, 1), MOUSE_BUTTON_LEFT,
         pressed=True, motion=False, mods=MOD_ALT,
     )
-    _ = editor.handle_mouse(ev, Rect(0, 0, 40, 5))
+    _ = editor.handle_mouse(event, Rect(0, 0, 40, 5))
     assert_equal(editor.caret_count(), 2)
     # No goto-definition was requested.
     var req = editor.consume_definition_request()
@@ -715,8 +715,8 @@ def test_editor_alt_enter_on_diagnostic_stamps_menu_request() raises:
     ))
     editor.set_diagnostics(diags^)
     var view = Rect(0, 0, 80, 24)
-    var ev = Event.key_event(KEY_ENTER, MOD_ALT)
-    var consumed = editor.handle_key(ev, view)
+    var event = Event.key_event(KEY_ENTER, MOD_ALT)
+    var consumed = editor.handle_key(event, view)
     assert_true(consumed)
     var req_opt = editor.consume_diagnostic_menu_request()
     assert_true(Bool(req_opt))
@@ -735,7 +735,7 @@ def test_editor_alt_enter_on_diagnostic_stamps_menu_request() raises:
     var ed2 = Editor(String("   "))
     ed2.selections[0].row = 0
     ed2.selections[0].col = 1
-    var consumed2 = ed2.handle_key(ev, view)
+    var consumed2 = ed2.handle_key(event, view)
     assert_true(consumed2)
     assert_false(Bool(ed2.consume_diagnostic_menu_request()))
     var ctx_opt = ed2.consume_context_menu_request()
@@ -752,8 +752,8 @@ def test_editor_alt_enter_on_identifier_stamps_context_menu_request() raises:
     editor.selections[0].row = 0
     editor.selections[0].col = 2  # inside "value"
     var view = Rect(0, 0, 80, 24)
-    var ev = Event.key_event(KEY_ENTER, MOD_ALT)
-    var consumed = editor.handle_key(ev, view)
+    var event = Event.key_event(KEY_ENTER, MOD_ALT)
+    var consumed = editor.handle_key(event, view)
     assert_true(consumed)
     var req_opt = editor.consume_context_menu_request()
     assert_true(Bool(req_opt))

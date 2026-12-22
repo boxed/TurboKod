@@ -965,11 +965,11 @@ def test_editor_text_click_does_not_toggle_breakpoint() raises:
     # Click past the gutter — normal cursor placement, no toggle.
     var editor = Editor(String("alpha\nbeta\ngamma"))
     editor.line_numbers = True
-    var ev = Event.mouse_event(
+    var event = Event.mouse_event(
         Point(5, 1), MOUSE_BUTTON_LEFT,
         pressed=True, motion=False, mods=0,
     )
-    _ = editor.handle_mouse(ev, Rect(0, 0, 40, 5))
+    _ = editor.handle_mouse(event, Rect(0, 0, 40, 5))
     assert_false(Bool(editor.consume_breakpoint_toggle()))
     assert_equal(editor.selections[0].row, 1)
 
@@ -1287,8 +1287,8 @@ def test_editor_typing_word_char_stamps_autotrigger_request() raises:
     ``pending_completion_request`` so the desktop dispatches a fresh
     LSP query without the user having to press the completion key."""
     var editor = Editor(String(""))
-    var ev = Event.key_event(UInt32(0x66))  # 'f'
-    _ = editor.handle_key(ev, Rect(0, 0, 40, 5))
+    var event = Event.key_event(UInt32(0x66))  # 'f'
+    _ = editor.handle_key(event, Rect(0, 0, 40, 5))
     var req = editor.consume_completion_request()
     assert_true(Bool(req))
     assert_equal(req.value().col, 1)
@@ -1304,8 +1304,8 @@ def test_editor_typing_non_word_char_skips_autotrigger() raises:
     ``(``, ``=``, …) must NOT auto-stamp a completion request — that
     would fire LSP queries on every keystroke."""
     var editor = Editor(String(""))
-    var ev = Event.key_event(UInt32(0x28))  # '('
-    _ = editor.handle_key(ev, Rect(0, 0, 40, 5))
+    var event = Event.key_event(UInt32(0x28))  # '('
+    _ = editor.handle_key(event, Rect(0, 0, 40, 5))
     var req = editor.consume_completion_request()
     assert_false(Bool(req))
 
@@ -1322,8 +1322,8 @@ def test_editor_typing_non_word_char_closes_visible_popup() raises:
     ))
     editor.set_completions(items^, 0, 0)
     assert_true(editor.completion_popup_visible)
-    var ev = Event.key_event(UInt32(0x20))  # space
-    _ = editor.handle_key(ev, Rect(0, 0, 40, 5))
+    var event = Event.key_event(UInt32(0x20))  # space
+    _ = editor.handle_key(event, Rect(0, 0, 40, 5))
     assert_false(editor.completion_popup_visible)
 
 

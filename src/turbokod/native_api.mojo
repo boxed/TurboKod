@@ -1097,25 +1097,25 @@ def tk_desktop_surface_layout(
     return _pack_surface(h, surface, canvas^, cols, rows, out_ptr, cap)
 
 
-def _surface_event(h: Int, surface: Int, var ev: Event, cols: Int, rows: Int) -> Int32:
-    """Route ``ev`` to the window ``surface``; the host action it makes
+def _surface_event(h: Int, surface: Int, var event: Event, cols: Int, rows: Int) -> Int32:
+    """Route ``event`` to the window ``surface``; the host action it makes
     (only the main, panels and dialog windows make one)."""
     var screen = Rect(0, 0, cols, rows)
     var action = Optional[String]()
     try:
         if surface == HOST_SURFACE_MAIN:
-            if ev.kind == EVENT_MOUSE:
-                _desk(h)[].take_mouse_fine(ev)
-            action = _desk(h)[].handle_event(ev, screen)
+            if event.kind == EVENT_MOUSE:
+                _desk(h)[].take_mouse_fine(event)
+            action = _desk(h)[].handle_event(event, screen)
         elif surface == HOST_SURFACE_PANELS:
-            _desk(h)[].take_mouse_fine(ev)
-            action = _desk(h)[].handle_panels_event(ev, screen)
+            _desk(h)[].take_mouse_fine(event)
+            action = _desk(h)[].handle_panels_event(event, screen)
         elif surface == HOST_SURFACE_SETTINGS:
-            _desk(h)[].handle_settings_event(ev, screen)
+            _desk(h)[].handle_settings_event(event, screen)
         elif surface == HOST_SURFACE_DIALOG:
-            action = _desk(h)[].handle_dialog_window_event(ev, screen)
+            action = _desk(h)[].handle_dialog_window_event(event, screen)
         elif surface == HOST_SURFACE_GIT:
-            _desk(h)[].handle_git_window_event(ev, screen)
+            _desk(h)[].handle_git_window_event(event, screen)
     except e:
         print("turbokod: surface", surface, "event:", String(e))
     return _action_code(action)

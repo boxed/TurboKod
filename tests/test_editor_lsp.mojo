@@ -32,11 +32,11 @@ def test_editor_meta_click_emits_definition_request() raises:
     # Cmd+click; the editor treats Cmd+left-click as the goto-definition
     # trigger. (Plain Alt+click adds an extra caret instead.)
     var editor = Editor(String("foo bar baz"))
-    var ev = Event.mouse_event(
+    var event = Event.mouse_event(
         Point(4, 0), MOUSE_BUTTON_LEFT,
         pressed=True, motion=False, mods=MOD_META,
     )
-    _ = editor.handle_mouse(ev, Rect(0, 0, 40, 5))
+    _ = editor.handle_mouse(event, Rect(0, 0, 40, 5))
     var req = editor.consume_definition_request()
     assert_true(Bool(req))
     var dr = req.value()
@@ -53,11 +53,11 @@ def test_editor_meta_click_emits_definition_request() raises:
 def test_editor_meta_click_outside_identifier_is_silent() raises:
     var editor = Editor(String("foo  bar"))
     # Click on the space between words.
-    var ev = Event.mouse_event(
+    var event = Event.mouse_event(
         Point(3, 0), MOUSE_BUTTON_LEFT,
         pressed=True, motion=False, mods=MOD_META,
     )
-    _ = editor.handle_mouse(ev, Rect(0, 0, 40, 5))
+    _ = editor.handle_mouse(event, Rect(0, 0, 40, 5))
     var req = editor.consume_definition_request()
     assert_false(Bool(req))
 
@@ -118,8 +118,8 @@ def test_editor_cursor_move_inside_word_keeps_popup_alive() raises:
     ))
     editor.set_completions(items^, 0, 0)
     # Left arrow from col 3 → col 2 keeps cursor inside "foo".
-    var ev = Event.key_event(KEY_LEFT)
-    _ = editor.handle_key(ev, Rect(0, 0, 40, 5))
+    var event = Event.key_event(KEY_LEFT)
+    _ = editor.handle_key(event, Rect(0, 0, 40, 5))
     assert_true(editor.completion_popup_visible)
     # A fresh request was stamped (filter refresh).
     var req = editor.consume_completion_request()
@@ -165,8 +165,8 @@ def test_editor_ctrl_space_marks_request_manual() raises:
     response should surface ``<no completion found>``) from the
     as-you-type auto-trigger (an empty response stays silent)."""
     var editor = Editor(String(""))
-    var ev = Event.key_event(KEY_SPACE, MOD_CTRL)
-    _ = editor.handle_key(ev, Rect(0, 0, 40, 5))
+    var event = Event.key_event(KEY_SPACE, MOD_CTRL)
+    _ = editor.handle_key(event, Rect(0, 0, 40, 5))
     var req = editor.consume_completion_request()
     assert_true(Bool(req))
     assert_true(req.value().manual)
@@ -177,8 +177,8 @@ def test_editor_autotrigger_request_is_not_manual() raises:
     — an empty response on this path should dismiss the popup
     silently rather than show ``<no completion found>``."""
     var editor = Editor(String(""))
-    var ev = Event.key_event(UInt32(0x66))  # 'f'
-    _ = editor.handle_key(ev, Rect(0, 0, 40, 5))
+    var event = Event.key_event(UInt32(0x66))  # 'f'
+    _ = editor.handle_key(event, Rect(0, 0, 40, 5))
     var req = editor.consume_completion_request()
     assert_true(Bool(req))
     assert_false(req.value().manual)
@@ -189,8 +189,8 @@ def test_editor_autotrigger_request_debounced_until_settled() raises:
     typing is still fresh. Gating ``consume_completion_request`` on a
     ``now_ms`` equal to the stamp leaves the request parked."""
     var editor = Editor(String(""))
-    var ev = Event.key_event(UInt32(0x66))  # 'f'
-    _ = editor.handle_key(ev, Rect(0, 0, 40, 5))
+    var event = Event.key_event(UInt32(0x66))  # 'f'
+    _ = editor.handle_key(event, Rect(0, 0, 40, 5))
     assert_true(Bool(editor.pending_completion_request))
     var stamp_field = editor._completion_request_stamp_ms
     var req_now = editor.consume_completion_request(stamp_field)
@@ -202,8 +202,8 @@ def test_editor_autotrigger_request_released_after_debounce() raises:
     """Once ``_COMPLETION_DEBOUNCE_MS`` has elapsed since the last
     keystroke, the gated consume releases the parked request."""
     var editor = Editor(String(""))
-    var ev = Event.key_event(UInt32(0x66))  # 'f'
-    _ = editor.handle_key(ev, Rect(0, 0, 40, 5))
+    var event = Event.key_event(UInt32(0x66))  # 'f'
+    _ = editor.handle_key(event, Rect(0, 0, 40, 5))
     var stamp_field = editor._completion_request_stamp_ms
     var req = editor.consume_completion_request(stamp_field + 1000)
     assert_true(Bool(req))
@@ -215,8 +215,8 @@ def test_editor_manual_completion_request_bypasses_debounce() raises:
     results and the request must fire immediately regardless of how
     recently anything was typed."""
     var editor = Editor(String(""))
-    var ev = Event.key_event(KEY_SPACE, MOD_CTRL)
-    _ = editor.handle_key(ev, Rect(0, 0, 40, 5))
+    var event = Event.key_event(KEY_SPACE, MOD_CTRL)
+    _ = editor.handle_key(event, Rect(0, 0, 40, 5))
     var req = editor.consume_completion_request(1)
     assert_true(Bool(req))
     var unwrapped = req.value()
@@ -229,8 +229,8 @@ def test_editor_close_completion_popup_clears_pending_request() raises:
     in-flight work. Without this a late response would re-open the
     popup the user just dismissed."""
     var editor = Editor(String(""))
-    var ev = Event.key_event(UInt32(0x66))  # 'f'
-    _ = editor.handle_key(ev, Rect(0, 0, 40, 5))
+    var event = Event.key_event(UInt32(0x66))  # 'f'
+    _ = editor.handle_key(event, Rect(0, 0, 40, 5))
     assert_true(Bool(editor.pending_completion_request))
     editor.close_completion_popup()
     assert_false(Bool(editor.pending_completion_request))

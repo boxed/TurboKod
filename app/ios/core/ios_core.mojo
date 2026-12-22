@@ -271,10 +271,10 @@ def tk_ios_doc_mouse(doc: Int, row: Int, x: Int, phase: Int) abi("C") -> Int:
     # where a drag would scroll.
     var view = Rect(0, 0, d.width, r - base + 4)
     var pos = Point(max(0, min(x, d.width - 1)), r - base)
-    var ev = Event.mouse_event(
+    var event = Event.mouse_event(
         pos, MOUSE_BUTTON_LEFT, phase != 2, phase == 1, MOD_NONE,
     )
-    return 1 if d.ed.handle_mouse(ev, view) else 0
+    return 1 if d.ed.handle_mouse(event, view) else 0
 
 
 @export

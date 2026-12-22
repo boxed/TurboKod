@@ -41,29 +41,29 @@ def main() raises:
 
             var maybe_ev = app.next_event(50)
             if maybe_ev:
-                var ev = maybe_ev.value()
-                if ev.kind == EVENT_KEY:
-                    if ev.key == KEY_ESC or ev.is_char(UInt32(ord("q"))):
+                var event = maybe_ev.value()
+                if event.kind == EVENT_KEY:
+                    if event.key == KEY_ESC or event.is_char(UInt32(ord("q"))):
                         app.quit()
-                    elif ev.key == KEY_LEFT and pos.x > 0:
+                    elif event.key == KEY_LEFT and pos.x > 0:
                         pos = Point(pos.x - 1, pos.y)
-                    elif ev.key == KEY_RIGHT and pos.x + w < screen.b.x:
+                    elif event.key == KEY_RIGHT and pos.x + w < screen.b.x:
                         pos = Point(pos.x + 1, pos.y)
-                    elif ev.key == KEY_UP and pos.y > 0:
+                    elif event.key == KEY_UP and pos.y > 0:
                         pos = Point(pos.x, pos.y - 1)
-                    elif ev.key == KEY_DOWN and pos.y + h < screen.b.y - 1:
+                    elif event.key == KEY_DOWN and pos.y + h < screen.b.y - 1:
                         pos = Point(pos.x, pos.y + 1)
-                elif ev.kind == EVENT_MOUSE and ev.button == MOUSE_BUTTON_LEFT:
-                    if ev.pressed and not ev.motion:
+                elif event.kind == EVENT_MOUSE and event.button == MOUSE_BUTTON_LEFT:
+                    if event.pressed and not event.motion:
                         # Initial press: only start dragging if it lands on the box.
-                        if rect.contains(ev.pos):
+                        if rect.contains(event.pos):
                             dragging = True
-                            drag_dx = ev.pos.x - pos.x
-                            drag_dy = ev.pos.y - pos.y
-                    elif ev.pressed and dragging:
+                            drag_dx = event.pos.x - pos.x
+                            drag_dy = event.pos.y - pos.y
+                    elif event.pressed and dragging:
                         # Drag motion — keep the grabbed point under the cursor.
-                        var nx = ev.pos.x - drag_dx
-                        var ny = ev.pos.y - drag_dy
+                        var nx = event.pos.x - drag_dx
+                        var ny = event.pos.y - drag_dy
                         if nx < 0: nx = 0
                         if ny < 0: ny = 0
                         if nx + w > screen.b.x: nx = screen.b.x - w

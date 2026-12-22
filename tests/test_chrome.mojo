@@ -411,8 +411,8 @@ def test_cmd_w_closes_focused_window() raises:
         String("second"), Rect(0, 1, 40, 12), String("world\n"),
     ))
     assert_equal(len(desktop.windows.windows), 2)
-    var ev = Event.key_event(UInt32(ord("w")), MOD_META)
-    var maybe = desktop.handle_event(ev, _SCREEN)
+    var event = Event.key_event(UInt32(ord("w")), MOD_META)
+    var maybe = desktop.handle_event(event, _SCREEN)
     assert_false(Bool(maybe))
     assert_equal(len(desktop.windows.windows), 1)
     assert_equal(desktop.windows.windows[0].title, String("first"))
@@ -602,8 +602,8 @@ def test_hotkey_overrides_default_when_registered_later() raises:
     # Bind Cmd+Q to a custom app action; the default (APP_QUIT_ACTION)
     # should no longer fire.
     desktop.register_hotkey(UInt32(ord("q")), MOD_META, String("custom:thing"))
-    var ev = Event.key_event(UInt32(ord("q")), MOD_META)
-    var maybe = desktop.handle_event(ev, _SCREEN)
+    var event = Event.key_event(UInt32(ord("q")), MOD_META)
+    var maybe = desktop.handle_event(event, _SCREEN)
     assert_true(Bool(maybe))
     assert_equal(maybe.value(), String("custom:thing"))
 
@@ -613,8 +613,8 @@ def test_hotkey_does_not_fire_while_prompt_active() raises:
     var desktop = Desktop()
     desktop.prompt.open(String("Find: "))
     # Without the modal-prompt guard, Cmd+Q here would return APP_QUIT.
-    var ev = Event.key_event(UInt32(ord("q")), MOD_META)
-    var maybe = desktop.handle_event(ev, _SCREEN)
+    var event = Event.key_event(UInt32(ord("q")), MOD_META)
+    var maybe = desktop.handle_event(event, _SCREEN)
     assert_false(Bool(maybe))
     assert_true(desktop.prompt.active)
 
@@ -644,8 +644,8 @@ def test_cmd_o_bubbles_file_open() raises:
     Open picker is on Cmd+Shift+O."""
     var desktop = Desktop()
     desktop.detect_project_from(String("examples/hello.mojo"))
-    var ev = Event.key_event(UInt32(ord("o")), MOD_META)
-    var maybe = desktop.handle_event(ev, _SCREEN)
+    var event = Event.key_event(UInt32(ord("o")), MOD_META)
+    var maybe = desktop.handle_event(event, _SCREEN)
     assert_true(Bool(maybe))
     assert_equal(maybe.value(), EDITOR_OPEN)
     assert_false(desktop.quick_open.active)
@@ -654,16 +654,16 @@ def test_cmd_o_bubbles_file_open() raises:
 def test_cmd_shift_o_opens_quick_open_when_project_active() raises:
     var desktop = Desktop()
     desktop.detect_project_from(String("examples/hello.mojo"))
-    var ev = Event.key_event(UInt32(ord("o")), MOD_META | MOD_SHIFT)
-    var maybe = desktop.handle_event(ev, _SCREEN)
+    var event = Event.key_event(UInt32(ord("o")), MOD_META | MOD_SHIFT)
+    var maybe = desktop.handle_event(event, _SCREEN)
     assert_false(Bool(maybe))
     assert_true(desktop.quick_open.active)
 
 
 def test_cmd_shift_o_bubbles_when_no_project() raises:
     var desktop = Desktop()
-    var ev = Event.key_event(UInt32(ord("o")), MOD_META | MOD_SHIFT)
-    var maybe = desktop.handle_event(ev, _SCREEN)
+    var event = Event.key_event(UInt32(ord("o")), MOD_META | MOD_SHIFT)
+    var maybe = desktop.handle_event(event, _SCREEN)
     assert_true(Bool(maybe))
     assert_equal(maybe.value(), EDITOR_QUICK_OPEN)
     assert_false(desktop.quick_open.active)

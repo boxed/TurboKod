@@ -535,8 +535,8 @@ def test_spell_menu_open_close_default_selection() raises:
 def test_spell_menu_enter_on_user_resolves_with_add_user() raises:
     var m = AnchoredMenu()
     m.open(Point(0, 0), spell_menu_items(True), String("helo"))
-    var ev = Event.key_event(KEY_ENTER)
-    _ = m.handle_key(ev)
+    var event = Event.key_event(KEY_ENTER)
+    _ = m.handle_key(event)
     assert_true(m.submitted)
     assert_equal(m.action, SPELL_ACTION_ADD_USER)
 

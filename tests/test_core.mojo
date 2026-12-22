@@ -529,11 +529,11 @@ def test_parse_window_size_report() raises:
     # wrapper pushes this on every resize so turbokod sees the new
     # dimensions immediately; we should turn it into an EVENT_RESIZE
     # carrying ``(cols, rows)`` in ``pos``.
-    var ev = parse_input(String("\x1b[8;25;80t"))
-    assert_equal(ev[1], 10)  # consumed all 10 bytes of the sequence
-    assert_true(ev[0].kind == EVENT_RESIZE)
-    assert_equal(ev[0].pos.x, 80)  # cols = width
-    assert_equal(ev[0].pos.y, 25)  # rows = height
+    var event = parse_input(String("\x1b[8;25;80t"))
+    assert_equal(event[1], 10)  # consumed all 10 bytes of the sequence
+    assert_true(event[0].kind == EVENT_RESIZE)
+    assert_equal(event[0].pos.x, 80)  # cols = width
+    assert_equal(event[0].pos.y, 25)  # rows = height
 
     # Larger size, just to make sure we're not constant-folding.
     var ev2 = parse_input(String("\x1b[8;50;200t"))
@@ -1017,21 +1017,21 @@ def test_parse_csi_modify_other_keys_normalizes_ctrl_q() raises:
     parser's bare-byte → ``(letter, MOD_CTRL)`` promotion. Without
     this normalization the parser dropped only ``ESC[27;5;`` and the
     trailing ``113~`` leaked into the editor."""
-    var ev = parse_input(String("\x1b[27;5;113~"))
-    assert_true(ev[0].kind == EVENT_KEY)
-    assert_equal(Int(ev[0].key), Int(ord("q")))
-    assert_equal(Int(ev[0].mods), Int(MOD_CTRL))
-    assert_equal(ev[1], len(String("\x1b[27;5;113~").as_bytes()))
+    var event = parse_input(String("\x1b[27;5;113~"))
+    assert_true(event[0].kind == EVENT_KEY)
+    assert_equal(Int(event[0].key), Int(ord("q")))
+    assert_equal(Int(event[0].mods), Int(MOD_CTRL))
+    assert_equal(event[1], len(String("\x1b[27;5;113~").as_bytes()))
 
 
 def test_parse_csi_modify_other_keys_ctrl_shift_f() raises:
     """``ESC[27;6;102~`` is Ctrl+Shift+F. Shift is preserved, so the
     chord stays distinct from Ctrl+F; only plain Ctrl+letter is normalized."""
-    var ev = parse_input(String("\x1b[27;6;102~"))
-    assert_true(ev[0].kind == EVENT_KEY)
-    assert_equal(Int(ev[0].key), Int(ord("f")))
-    assert_true((ev[0].mods & MOD_CTRL) != 0)
-    assert_true((ev[0].mods & MOD_SHIFT) != 0)
+    var event = parse_input(String("\x1b[27;6;102~"))
+    assert_true(event[0].kind == EVENT_KEY)
+    assert_equal(Int(event[0].key), Int(ord("f")))
+    assert_true((event[0].mods & MOD_CTRL) != 0)
+    assert_true((event[0].mods & MOD_SHIFT) != 0)
 
 
 def test_parse_csi_modify_other_keys_cmd_shift_f_keeps_meta() raises:
@@ -1039,12 +1039,12 @@ def test_parse_csi_modify_other_keys_cmd_shift_f_keeps_meta() raises:
     Cmd+Shift+F. This surfaces as ``(ord('f'), MOD_META|MOD_SHIFT)``
     and binds to PROJECT_FIND (Cmd+Shift+F). Ctrl+Shift+F is *not*
     bound — Ctrl is reserved for navigation."""
-    var ev = parse_input(String("\x1b[27;10;102~"))
-    assert_true(ev[0].kind == EVENT_KEY)
-    assert_equal(Int(ev[0].key), Int(ord("f")))
-    assert_true((ev[0].mods & MOD_META) != 0)
-    assert_true((ev[0].mods & MOD_SHIFT) != 0)
-    assert_true((ev[0].mods & MOD_CTRL) == 0)
+    var event = parse_input(String("\x1b[27;10;102~"))
+    assert_true(event[0].kind == EVENT_KEY)
+    assert_equal(Int(event[0].key), Int(ord("f")))
+    assert_true((event[0].mods & MOD_META) != 0)
+    assert_true((event[0].mods & MOD_SHIFT) != 0)
+    assert_true((event[0].mods & MOD_CTRL) == 0)
 
 
 def test_parse_csi_unknown_sequence_is_consumed_whole() raises:
@@ -1054,9 +1054,9 @@ def test_parse_csi_unknown_sequence_is_consumed_whole() raises:
     # Made-up sequence the parser doesn't recognize. ``end + 1`` must be
     # consumed regardless.
     var s = String("\x1b[99;42q")
-    var ev = parse_input(s)
-    assert_true(ev[0].kind == EVENT_NONE)
-    assert_equal(ev[1], len(s.as_bytes()))
+    var event = parse_input(s)
+    assert_true(event[0].kind == EVENT_NONE)
+    assert_equal(event[1], len(s.as_bytes()))
 
 
 def test_parse_osc_open_path_emits_event_open_path() raises:
@@ -1065,10 +1065,10 @@ def test_parse_osc_open_path_emits_event_open_path() raises:
     EVENT_OPEN_PATH carrying the path, and consume the entire sequence.
     """
     var s = String("\x1b]2;__mvc_open:/Users/me/foo.txt\x07")
-    var ev = parse_input(s)
-    assert_true(ev[0].kind == EVENT_OPEN_PATH)
-    assert_equal(ev[0].text, String("/Users/me/foo.txt"))
-    assert_equal(ev[1], len(s.as_bytes()))
+    var event = parse_input(s)
+    assert_true(event[0].kind == EVENT_OPEN_PATH)
+    assert_equal(event[0].text, String("/Users/me/foo.txt"))
+    assert_equal(event[1], len(s.as_bytes()))
 
 
 def test_parse_osc_open_path_with_line_suffix() raises:
@@ -1077,11 +1077,11 @@ def test_parse_osc_open_path_with_line_suffix() raises:
     ``ev.pos.y`` carries the 1-based line number; without the suffix
     ``ev.pos.y`` defaults to 0 (the base case)."""
     var s = String("\x1b]2;__mvc_open:/Users/me/foo.py\x1f277\x07")
-    var ev = parse_input(s)
-    assert_true(ev[0].kind == EVENT_OPEN_PATH)
-    assert_equal(ev[0].text, String("/Users/me/foo.py"))
-    assert_equal(ev[0].pos.y, 277)
-    assert_equal(ev[1], len(s.as_bytes()))
+    var event = parse_input(s)
+    assert_true(event[0].kind == EVENT_OPEN_PATH)
+    assert_equal(event[0].text, String("/Users/me/foo.py"))
+    assert_equal(event[0].pos.y, 277)
+    assert_equal(event[1], len(s.as_bytes()))
 
 
 def test_parse_osc_open_path_st_terminator() raises:
@@ -1089,10 +1089,10 @@ def test_parse_osc_open_path_st_terminator() raises:
     xterm style guides recommend it for any payload that might contain a
     BEL byte (paths can't, but the parser shouldn't care about that)."""
     var s = String("\x1b]2;__mvc_open:/tmp/x\x1b\\")
-    var ev = parse_input(s)
-    assert_true(ev[0].kind == EVENT_OPEN_PATH)
-    assert_equal(ev[0].text, String("/tmp/x"))
-    assert_equal(ev[1], len(s.as_bytes()))
+    var event = parse_input(s)
+    assert_true(event[0].kind == EVENT_OPEN_PATH)
+    assert_equal(event[0].text, String("/tmp/x"))
+    assert_equal(event[1], len(s.as_bytes()))
 
 
 def test_parse_osc_unknown_is_consumed_silently() raises:
@@ -1100,9 +1100,9 @@ def test_parse_osc_unknown_is_consumed_silently() raises:
     be swallowed — leaking the trailing bytes through the generic ESC
     handler would emit an ``Alt+]`` keypress and corrupt the editor."""
     var s = String("\x1b]0;some title\x07")
-    var ev = parse_input(s)
-    assert_true(ev[0].kind == EVENT_NONE)
-    assert_equal(ev[1], len(s.as_bytes()))
+    var event = parse_input(s)
+    assert_true(event[0].kind == EVENT_NONE)
+    assert_equal(event[1], len(s.as_bytes()))
 
 
 def test_parse_osc_partial_defers() raises:
@@ -1110,9 +1110,9 @@ def test_parse_osc_partial_defers() raises:
     data" via (EVENT_NONE, 0) so Terminal.poll_event saves the bytes for
     the next read instead of misinterpreting them."""
     var s = String("\x1b]2;__mvc_open:/half-")
-    var ev = parse_input(s)
-    assert_true(ev[0].kind == EVENT_NONE)
-    assert_equal(ev[1], 0)
+    var event = parse_input(s)
+    assert_true(event[0].kind == EVENT_NONE)
+    assert_equal(event[1], 0)
 
 
 def test_parse_csi_modify_other_keys_cmd_letter_keeps_meta() raises:
@@ -1120,29 +1120,29 @@ def test_parse_csi_modify_other_keys_cmd_letter_keeps_meta() raises:
     xterm's modifyOtherKeys=2 encoding. The parser surfaces it as
     ``(ord('s'), MOD_META)`` so Cmd+S and Ctrl+S can be bound to
     different actions."""
-    var ev = parse_input(String("\x1b[27;9;115~"))
-    assert_true(ev[0].kind == EVENT_KEY)
-    assert_equal(Int(ev[0].key), Int(ord("s")))
-    assert_equal(Int(ev[0].mods), Int(MOD_META))
+    var event = parse_input(String("\x1b[27;9;115~"))
+    assert_true(event[0].kind == EVENT_KEY)
+    assert_equal(Int(event[0].key), Int(ord("s")))
+    assert_equal(Int(event[0].mods), Int(MOD_META))
 
 
 def test_parse_csi_modify_other_keys_cmd_backtick_keeps_key_intact() raises:
     """Cmd+\\` arrives as ``ESC[27;9;96~`` (mod=9 → meta-only, cp=0x60).
     The event keeps its 0x60 key code with MOD_META intact, so hotkey
     tables can bind Cmd+\\` separately from Ctrl+\\`."""
-    var ev = parse_input(String("\x1b[27;9;96~"))
-    assert_true(ev[0].kind == EVENT_KEY)
-    assert_equal(Int(ev[0].key), 0x60)
-    assert_equal(Int(ev[0].mods), Int(MOD_META))
+    var event = parse_input(String("\x1b[27;9;96~"))
+    assert_true(event[0].kind == EVENT_KEY)
+    assert_equal(Int(event[0].key), 0x60)
+    assert_equal(Int(event[0].mods), Int(MOD_META))
 
 
 def test_parse_csi_kitty_u_ctrl_letter() raises:
     """Kitty kbd protocol: ``CSI <cp> ; <mod> u``. ``ESC[113;5u`` (Ctrl+Q)
     parses to the canonical ``(ord('q'), MOD_CTRL)``."""
-    var ev = parse_input(String("\x1b[113;5u"))
-    assert_true(ev[0].kind == EVENT_KEY)
-    assert_equal(Int(ev[0].key), Int(ord("q")))
-    assert_equal(Int(ev[0].mods), Int(MOD_CTRL))
+    var event = parse_input(String("\x1b[113;5u"))
+    assert_true(event[0].kind == EVENT_KEY)
+    assert_equal(Int(event[0].key), Int(ord("q")))
+    assert_equal(Int(event[0].mods), Int(MOD_CTRL))
 
 
 def test_top_level_esc_does_not_quit() raises:
@@ -1163,8 +1163,8 @@ def test_top_level_esc_does_not_quit() raises:
 
 def test_default_hotkey_cmd_q_returns_quit() raises:
     var desktop = Desktop()
-    var ev = Event.key_event(UInt32(ord("q")), MOD_META)
-    var maybe = desktop.handle_event(ev, _SCREEN)
+    var event = Event.key_event(UInt32(ord("q")), MOD_META)
+    var maybe = desktop.handle_event(event, _SCREEN)
     assert_true(Bool(maybe))
     assert_equal(maybe.value(), APP_QUIT_ACTION)
 
@@ -1175,8 +1175,8 @@ def test_default_hotkey_cmd_f_opens_find_prompt() raises:
         String("buf"), Rect(0, 1, 40, 12), String("hello\n"),
     ))
     assert_false(desktop.prompt.active)
-    var ev = Event.key_event(UInt32(ord("f")), MOD_META)
-    var maybe = desktop.handle_event(ev, _SCREEN)
+    var event = Event.key_event(UInt32(ord("f")), MOD_META)
+    var maybe = desktop.handle_event(event, _SCREEN)
     # Framework intercepted the hotkey; nothing for the caller to dispatch.
     assert_false(Bool(maybe))
     assert_true(desktop.prompt.active)
@@ -1194,8 +1194,8 @@ def test_default_hotkey_cmd_s_saves_focused_editor() raises:
         Event.key_event(UInt32(ord("!"))), Rect(0, 1, 40, 12),
     )
     assert_true(desktop.windows.windows[0].editor.dirty)
-    var ev = Event.key_event(UInt32(ord("s")), MOD_META)
-    _ = desktop.handle_event(ev, _SCREEN)
+    var event = Event.key_event(UInt32(ord("s")), MOD_META)
+    _ = desktop.handle_event(event, _SCREEN)
     assert_false(desktop.windows.windows[0].editor.dirty)
     assert_equal(read_file(path), String("hello!\n"))
     _ = external_call["unlink", Int32]((path + String("\0")).unsafe_ptr())

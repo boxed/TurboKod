@@ -11937,7 +11937,7 @@ struct Desktop(Movable):
         self._find_symbol_hit_path = String("")
         self._find_symbol_qualifier = String("")
 
-    def _replay_through_modal(mut self, ev: Event, screen: Rect):
+    def _replay_through_modal(mut self, event: Event, screen: Rect):
         """Feed a replayed chord into whichever modal currently owns input.
 
         For every in-grid modal this is ``handle_event``, which runs its
@@ -11951,24 +11951,24 @@ struct Desktop(Movable):
         instead — which is also what's focused.
         """
         if self.settings.active and self.settings_detached:
-            self.handle_settings_event(ev, screen)
+            self.handle_settings_event(event, screen)
         elif self._git_window_owns_input():
             # The native looks' git windows take their chords themselves.
             if self.git_window_open():
                 try:
                     var git_screen = self._git_screen
-                    self.handle_git_window_event(ev, git_screen)
+                    self.handle_git_window_event(event, git_screen)
                 except:
                     pass
         elif len(self.dialog_window().as_bytes()) > 0:
             try:
                 var dialog_screen = self._dialog_screen
-                _ = self.handle_dialog_window_event(ev, dialog_screen)
+                _ = self.handle_dialog_window_event(event, dialog_screen)
             except:
                 pass
         else:
             try:
-                _ = self.handle_event(ev, screen)
+                _ = self.handle_event(event, screen)
             except:
                 pass
 

@@ -632,11 +632,11 @@ def test_editor_gutter_click_emits_breakpoint_toggle() raises:
     # the corresponding buffer row, without moving the cursor.
     var editor = Editor(String("alpha\nbeta\ngamma"))
     editor.line_numbers = True
-    var ev = Event.mouse_event(
+    var event = Event.mouse_event(
         Point(0, 1), MOUSE_BUTTON_LEFT,
         pressed=True, motion=False, mods=0,
     )
-    _ = editor.handle_mouse(ev, Rect(0, 0, 40, 5))
+    _ = editor.handle_mouse(event, Rect(0, 0, 40, 5))
     var req = editor.consume_breakpoint_toggle()
     assert_true(Bool(req))
     assert_equal(req.value(), 1)
@@ -653,11 +653,11 @@ def test_editor_gutter_click_below_eof_is_ignored() raises:
     # effect).
     var editor = Editor(String("alpha\nbeta"))
     editor.line_numbers = True
-    var ev = Event.mouse_event(
+    var event = Event.mouse_event(
         Point(0, 4), MOUSE_BUTTON_LEFT,
         pressed=True, motion=False, mods=0,
     )
-    _ = editor.handle_mouse(ev, Rect(0, 0, 40, 6))
+    _ = editor.handle_mouse(event, Rect(0, 0, 40, 6))
     assert_false(Bool(editor.consume_breakpoint_toggle()))
 
 
@@ -665,11 +665,11 @@ def test_editor_gutter_drag_motion_does_not_toggle() raises:
     # Drag motion through the gutter must not flood pending toggles.
     var editor = Editor(String("alpha\nbeta\ngamma"))
     editor.line_numbers = True
-    var ev = Event.mouse_event(
+    var event = Event.mouse_event(
         Point(0, 1), MOUSE_BUTTON_LEFT,
         pressed=True, motion=True, mods=0,
     )
-    _ = editor.handle_mouse(ev, Rect(0, 0, 40, 5))
+    _ = editor.handle_mouse(event, Rect(0, 0, 40, 5))
     assert_false(Bool(editor.consume_breakpoint_toggle()))
 
 

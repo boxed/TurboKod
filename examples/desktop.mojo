@@ -236,22 +236,22 @@ def main() raises:
                         app.terminal.bell()
                 if not maybe_ev:
                     continue
-                var ev = maybe_ev.value()
+                var event = maybe_ev.value()
                 if desktop.dap.is_active():
                     desktop.dap.client.process.trace(
                         String("iter ") + String(iter_n)
                         + String(" before-handle_event kind=")
-                        + String(Int(ev.kind)),
+                        + String(Int(event.kind)),
                     )
 
                 # Hint the pointer shape under the mouse to the host.
                 # ``set_pointer_shape`` emits it only when
                 # ``TURBOKOD_HOST=1`` says a host that reads it is
                 # listening, so a plain terminal never sees it.
-                if ev.kind == EVENT_MOUSE and not file_dialog.active:
+                if event.kind == EVENT_MOUSE and not file_dialog.active:
                     try:
                         app.terminal.set_pointer_shape(
-                            desktop.pointer_shape_at(ev.pos, app.screen()),
+                            desktop.pointer_shape_at(event.pos, app.screen()),
                         )
                     except:
                         pass
@@ -260,18 +260,18 @@ def main() raises:
                 # treatment as a startup argv entry — directory ⇒ project
                 # root, regular file ⇒ editor window, anything that
                 # doesn't stat is silently ignored. The wrapper carries
-                # an optional jump-line in ``ev.pos.y`` (1-based) when
+                # an optional jump-line in ``event.pos.y`` (1-based) when
                 # the original argument was a ``turbokod://open?...&line=N``
                 # URL.
-                if ev.kind == EVENT_OPEN_PATH:
-                    var path = ev.text
+                if event.kind == EVENT_OPEN_PATH:
+                    var path = event.text
                     if path.byte_length() > 0:
                         var info = stat_file(path)
                         if info.ok and info.is_dir():
                             desktop.open_project(path)
                         else:
                             try:
-                                var line = ev.pos.y
+                                var line = event.pos.y
                                 if line > 0:
                                     desktop.open_file_at(
                                         path, line - 1, 0, app.screen(),
@@ -287,10 +287,10 @@ def main() raises:
 
                 # Modal: file dialog eats every event while open.
                 if file_dialog.active:
-                    if ev.kind == EVENT_KEY:
-                        _ = file_dialog.handle_key(ev)
+                    if event.kind == EVENT_KEY:
+                        _ = file_dialog.handle_key(event)
                     else:
-                        _ = file_dialog.handle_mouse(ev, app.screen())
+                        _ = file_dialog.handle_mouse(event, app.screen())
                     if file_dialog.submitted:
                         var path = file_dialog.selected_path
                         var picks_project = file_dialog.dirs_only
@@ -309,7 +309,7 @@ def main() raises:
                                 pass
                     continue
 
-                var maybe_action = desktop.handle_event(ev, app.screen())
+                var maybe_action = desktop.handle_event(event, app.screen())
                 if maybe_action:
                     var action = maybe_action.value()
                     if action == APP_QUIT_ACTION:

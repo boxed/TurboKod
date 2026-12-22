@@ -24,9 +24,9 @@ def _assert_same_rect(a: Rect, b: Rect) raises:
 
 
 def _press(x: Int, y: Int, clicks: Int = 1) -> Event:
-    var e = Event.mouse_event(Point(x, y), MOUSE_BUTTON_LEFT, True, False)
-    e.click_count = UInt8(clicks)
-    return e
+    var event = Event.mouse_event(Point(x, y), MOUSE_BUTTON_LEFT, True, False)
+    event.click_count = UInt8(clicks)
+    return event
 
 
 def _drag(x: Int, y: Int) -> Event:

@@ -495,9 +495,9 @@ def test_terminal_pane_esc_goes_to_the_program() raises:
 
 
 def test_sgr_mouse_wheel_up() raises:
-    var ev = parse_input(String("\x1b[<64;15;5M"))
-    assert_true(ev[0].kind == EVENT_MOUSE)
-    assert_true(ev[0].button == MOUSE_WHEEL_UP)
+    var event = parse_input(String("\x1b[<64;15;5M"))
+    assert_true(event[0].kind == EVENT_MOUSE)
+    assert_true(event[0].button == MOUSE_WHEEL_UP)
 
 
 def test_sgr_mouse_motion_no_button() raises:
@@ -505,12 +505,12 @@ def test_sgr_mouse_motion_no_button() raises:
     ``3 | 32`` (35). The parser must surface that as MOUSE_BUTTON_NONE +
     motion=True; mapping it to RIGHT (the legacy bug) made every hover look
     like a phantom right-click."""
-    var ev = parse_input(String("\x1b[<35;10;1M"))
-    assert_true(ev[0].kind == EVENT_MOUSE)
-    assert_true(ev[0].button == MOUSE_BUTTON_NONE)
-    assert_true(ev[0].motion)
-    assert_equal(ev[0].pos.x, 9)
-    assert_equal(ev[0].pos.y, 0)
+    var event = parse_input(String("\x1b[<35;10;1M"))
+    assert_true(event[0].kind == EVENT_MOUSE)
+    assert_true(event[0].button == MOUSE_BUTTON_NONE)
+    assert_true(event[0].motion)
+    assert_equal(event[0].pos.x, 9)
+    assert_equal(event[0].pos.y, 0)
 
 
 def test_text_log_incremental_layout_matches_full_rewrap() raises:

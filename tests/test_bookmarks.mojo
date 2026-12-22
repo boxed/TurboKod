@@ -412,20 +412,20 @@ def test_hotkeys_and_menu_actions_reach_the_editor() raises:
 
 
 def test_terminal_parses_modified_function_keys() raises:
-    var ev = parse_input(String("\x1b[12;5~"))[0]
-    assert_equal(ev.key, KEY_F2)
-    assert_equal(ev.mods, MOD_CTRL)
-    ev = parse_input(String("\x1b[1;3Q"))[0]
-    assert_equal(ev.key, KEY_F2)
-    assert_equal(ev.mods, MOD_ALT)
-    ev = parse_input(String("\x1b[1;4Q"))[0]
-    assert_equal(ev.mods, MOD_ALT | MOD_SHIFT)
-    ev = parse_input(String("\x1b[12~"))[0]
-    assert_equal(ev.key, KEY_F2)
-    assert_equal(ev.mods, UInt8(0))
-    ev = parse_input(String("\x1b[3;5~"))[0]
-    assert_equal(ev.key, KEY_DELETE)
-    assert_equal(ev.mods, MOD_CTRL)
+    var event = parse_input(String("\x1b[12;5~"))[0]
+    assert_equal(event.key, KEY_F2)
+    assert_equal(event.mods, MOD_CTRL)
+    event = parse_input(String("\x1b[1;3Q"))[0]
+    assert_equal(event.key, KEY_F2)
+    assert_equal(event.mods, MOD_ALT)
+    event = parse_input(String("\x1b[1;4Q"))[0]
+    assert_equal(event.mods, MOD_ALT | MOD_SHIFT)
+    event = parse_input(String("\x1b[12~"))[0]
+    assert_equal(event.key, KEY_F2)
+    assert_equal(event.mods, UInt8(0))
+    event = parse_input(String("\x1b[3;5~"))[0]
+    assert_equal(event.key, KEY_DELETE)
+    assert_equal(event.mods, MOD_CTRL)
 
 
 def main() raises:

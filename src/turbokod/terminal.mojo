@@ -588,7 +588,7 @@ struct Terminal:
             self._queue_head = 0
         return ev
 
-    def _update_click_count(mut self, ev: Event) -> UInt8:
+    def _update_click_count(mut self, event: Event) -> UInt8:
         """Compute the consecutive-press count for a mouse event.
 
         Only initial presses (``pressed=True``, ``motion=False``) of
@@ -598,9 +598,9 @@ struct Terminal:
         ``DOUBLE_CLICK_MS`` of the prior press increments the counter
         (1 → 2 → 3 → reset to 1); any other press resets to 1.
         """
-        if not ev.pressed or ev.motion:
+        if not event.pressed or event.motion:
             return UInt8(0)
-        var button = ev.button
+        var button = event.button
         if button != MOUSE_BUTTON_LEFT \
                 and button != MOUSE_BUTTON_MIDDLE \
                 and button != MOUSE_BUTTON_RIGHT:
@@ -608,8 +608,8 @@ struct Terminal:
         var now = monotonic_ms()
         var same = (
             now - self._last_press_ms <= DOUBLE_CLICK_MS
-            and ev.pos.x == self._last_press_x
-            and ev.pos.y == self._last_press_y
+            and event.pos.x == self._last_press_x
+            and event.pos.y == self._last_press_y
             and button == self._last_press_button
         )
         var count: UInt8
@@ -621,8 +621,8 @@ struct Terminal:
             count = UInt8(1)
         self._consec_press_count = count
         self._last_press_ms = now
-        self._last_press_x = ev.pos.x
-        self._last_press_y = ev.pos.y
+        self._last_press_x = event.pos.x
+        self._last_press_y = event.pos.y
         self._last_press_button = button
         return count
 

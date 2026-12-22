@@ -222,15 +222,15 @@ def test_a_terminal_pane_lays_out_its_grid_in_the_terminal_fonts_cells() raises:
     # A click two-thirds into a screen cell is in that cell's second grid
     # column; the selection starts there.
     var at = Point(g.rect.a.x + 1, g.rect.a.y + 1)
-    var e = Event.mouse_event(at, MOUSE_BUTTON_LEFT, True, False, 0, 1)
-    e.fine = Point(at.x * 1000 + 700, at.y * 1000 + 200)
-    assert_true(pane.handle_mouse(e, panel))
+    var event = Event.mouse_event(at, MOUSE_BUTTON_LEFT, True, False, 0, 1)
+    event.fine = Point(at.x * 1000 + 700, at.y * 1000 + 200)
+    assert_true(pane.handle_mouse(event, panel))
     assert_equal(pane.sel.sel_anchor_c, 3)
-    var ge = pane.sel.grid_event(e)
+    var ge = pane.sel.grid_event(event)
     assert_equal(ge.pos.x, g.rect.a.x + 3)
     assert_equal(ge.pos.y, g.rect.a.y + 2)
     # A pos rewritten without its fine position maps from the cell's middle.
-    var moved = e
+    var moved = event
     moved.pos = Point(at.x + 1, at.y)
     assert_equal(pane.sel.grid_event(moved).pos.x, g.rect.a.x + 5)
 
@@ -244,10 +244,10 @@ def test_a_grid_frame_paints_and_maps_in_its_own_coordinates() raises:
     _ = g.put_text(Point(11, 7), String("q"), default_attr())
     f.end(canvas, g^)
     assert_equal(canvas.sub_grids[0].cells[5 * 8 + 7].glyph, String("q"))
-    var e = Event.mouse_event(Point(5, 3), MOUSE_BUTTON_LEFT)
-    e.fine = Point(5900, 3100)
-    assert_true(f.map(e).pos == Point(4 + 3, 2 + 2))
-    assert_true(f.contains(e))
+    var event = Event.mouse_event(Point(5, 3), MOUSE_BUTTON_LEFT)
+    event.fine = Point(5900, 3100)
+    assert_true(f.map(event).pos == Point(4 + 3, 2 + 2))
+    assert_true(f.contains(event))
 
 
 def test_the_debug_panes_log_wraps_to_the_terminal_fonts_grid() raises:
@@ -391,11 +391,11 @@ def test_a_click_lands_on_the_code_grids_cell_under_the_pointer() raises:
     var pe = Event.mouse_event(target, MOUSE_BUTTON_LEFT, True, False, 0, 1)
     assert_true(plain.handle_mouse_in_body(pe))
     # On screen that grid cell is the right half of screen cell 1 + 12.
-    var e = Event.mouse_event(
+    var event = Event.mouse_event(
         Point(1 + 12, 1), MOUSE_BUTTON_LEFT, True, False, 0, 1,
     )
-    e.fine = Point(13 * 1000 + 750, 1 * 1000 + 250)
-    assert_true(w.handle_mouse_in_body(e))
+    event.fine = Point(13 * 1000 + 750, 1 * 1000 + 250)
+    assert_true(w.handle_mouse_in_body(event))
     assert_equal(w.editor.selections[0].col, plain.editor.selections[0].col)
     assert_equal(w.editor.selections[0].row, 0)
     # A popup anchored there opens over the same screen cell.

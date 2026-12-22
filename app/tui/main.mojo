@@ -429,39 +429,39 @@ def main() raises:
         var maybe_ev = app.next_event(1 if _tk_busy(h) else 50)
         if not maybe_ev:
             continue
-        var ev = maybe_ev.value()
+        var event = maybe_ev.value()
 
         # next_event already resized app.back; relayout next frame.
-        if ev.kind == EVENT_RESIZE:
+        if event.kind == EVENT_RESIZE:
             continue
 
-        if ev.kind == EVENT_FOCUS_IN or ev.kind == EVENT_FOCUS_OUT:
-            focused = ev.kind == EVENT_FOCUS_IN
+        if event.kind == EVENT_FOCUS_IN or event.kind == EVENT_FOCUS_OUT:
+            focused = event.kind == EVENT_FOCUS_IN
             _tk_focus(h, focused, cols, rows)
             continue
 
         # Pointer-shape hint. ``set_pointer_shape`` is a no-op unless
         # ``TURBOKOD_HOST=1`` (which nothing sets now); harmless otherwise.
-        if ev.kind == EVENT_MOUSE and not file_dialog.active:
+        if event.kind == EVENT_MOUSE and not file_dialog.active:
             try:
                 app.terminal.set_pointer_shape(
-                    shape_name(_tk_pointer_shape(h, ev.pos.x, ev.pos.y, cols, rows))
+                    shape_name(_tk_pointer_shape(h, event.pos.x, event.pos.y, cols, rows))
                 )
             except:
                 pass
 
         # A path forwarded from a second invocation (same treatment as argv).
-        if ev.kind == EVENT_OPEN_PATH:
-            if ev.text.byte_length() > 0:
-                _open_path(h, ev.text, ev.pos.y, cols, rows, last_project)
+        if event.kind == EVENT_OPEN_PATH:
+            if event.text.byte_length() > 0:
+                _open_path(h, event.text, event.pos.y, cols, rows, last_project)
             continue
 
         # Modal: the file dialog eats every event while open.
         if file_dialog.active:
-            if ev.kind == EVENT_KEY:
-                _ = file_dialog.handle_key(ev)
+            if event.kind == EVENT_KEY:
+                _ = file_dialog.handle_key(event)
             else:
-                _ = file_dialog.handle_mouse(ev, app.screen())
+                _ = file_dialog.handle_mouse(event, app.screen())
             if file_dialog.submitted:
                 var path = file_dialog.selected_path
                 file_dialog.close()
@@ -470,19 +470,19 @@ def main() raises:
 
         # Feed the event to the core; act on the returned host-action code.
         var action = Int32(0)
-        if ev.kind == EVENT_KEY:
-            action = _tk_key(h, ev.key, ev.mods, cols, rows)
-        elif ev.kind == EVENT_MOUSE:
+        if event.kind == EVENT_KEY:
+            action = _tk_key(h, event.key, event.mods, cols, rows)
+        elif event.kind == EVENT_MOUSE:
             action = _tk_mouse(
-                h, ev.pos.x, ev.pos.y, ev.button,
-                UInt8(1) if ev.pressed else UInt8(0),
-                UInt8(1) if ev.motion else UInt8(0),
-                ev.mods, cols, rows, ev.click_count,
+                h, event.pos.x, event.pos.y, event.button,
+                UInt8(1) if event.pressed else UInt8(0),
+                UInt8(1) if event.motion else UInt8(0),
+                event.mods, cols, rows, event.click_count,
             )
-        elif ev.kind == EVENT_MOD_KEY:
-            action = _tk_mod_key(h, ev.key, UInt8(1) if ev.pressed else UInt8(0))
-        elif ev.kind == EVENT_PASTE:
-            action = _tk_paste(h, Int(ev.text.unsafe_ptr()), len(ev.text.as_bytes()))
+        elif event.kind == EVENT_MOD_KEY:
+            action = _tk_mod_key(h, event.key, UInt8(1) if event.pressed else UInt8(0))
+        elif event.kind == EVENT_PASTE:
+            action = _tk_paste(h, Int(event.text.unsafe_ptr()), len(event.text.as_bytes()))
 
         if action == ACT_QUIT:
             app.quit()
