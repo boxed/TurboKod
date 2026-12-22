@@ -745,9 +745,9 @@ def test_spell_scan_files_skips_binaries_by_extension() raises:
     _rm_rf(root)
 
 
-def _drive(mut dialog: SpellingDialog, mut g: GridForm, event: Event, screen: Rect):
+def _drive(mut dialog: SpellingDialog, mut form: GridForm, event: Event, screen: Rect):
     """One event through the grid projector, applied as the host does."""
-    var ui_events = g.handle_event(dialog.ui(), event, screen)
+    var ui_events = form.handle_event(dialog.ui(), event, screen)
     for ref ui_event in ui_events:
         if ui_event.is_action:
             dialog.ui_act(ui_event.key)
@@ -779,8 +779,8 @@ def test_spelling_dialog_multi_select_and_submit() raises:
     dialog.tick(speller)
     var screen = Rect(0, 0, 100, 40)
     var canvas = Canvas(100, 40)
-    var g = GridForm()
-    g.paint(dialog.ui(), canvas, screen)
+    var form = GridForm()
+    form.paint(dialog.ui(), canvas, screen)
     assert_equal(len(dialog.order), 3)
     assert_equal(dialog.scan.words[dialog.order[0]].key, String("zorbly"))
     assert_equal(dialog.scan.words[dialog.order[1]].key, String("frobnix"))
@@ -795,13 +795,13 @@ def test_spelling_dialog_multi_select_and_submit() raises:
             break
     assert_true(x > 0)
     # Click row 0, Shift-click row 2: all three.
-    _drive(dialog, g, Event.mouse_event(Point(x, top), MOUSE_BUTTON_LEFT), screen)
-    _drive(dialog, g, Event.mouse_event(
+    _drive(dialog, form, Event.mouse_event(Point(x, top), MOUSE_BUTTON_LEFT), screen)
+    _drive(dialog, form, Event.mouse_event(
         Point(x, top + 2), MOUSE_BUTTON_LEFT, mods=MOD_SHIFT,
     ), screen)
     assert_equal(len(dialog.selected_keys()), 3)
     # Cmd-click row 1 drops it: no longer one range.
-    _drive(dialog, g, Event.mouse_event(
+    _drive(dialog, form, Event.mouse_event(
         Point(x, top + 1), MOUSE_BUTTON_LEFT, mods=MOD_META,
     ), screen)
     var keys = dialog.selected_keys()
@@ -810,10 +810,10 @@ def test_spelling_dialog_multi_select_and_submit() raises:
     assert_equal(keys[1], String("quux"))
     # The selection follows its words through a repaint (a re-sort).
     dialog._resort()
-    g.paint(dialog.ui(), canvas, screen)
+    form.paint(dialog.ui(), canvas, screen)
     assert_equal(len(dialog.selected_keys()), 2)
     # Down moves the cursor and selects just that row.
-    _drive(dialog, g, Event.key_event(KEY_DOWN), screen)
+    _drive(dialog, form, Event.key_event(KEY_DOWN), screen)
     keys = dialog.selected_keys()
     assert_equal(len(keys), 1)
     assert_equal(keys[0], String("quux"))
@@ -824,7 +824,7 @@ def test_spelling_dialog_multi_select_and_submit() raises:
     assert_false(dialog.submitted)
     assert_equal(len(dialog.order), 2)
     assert_equal(len(dialog.selected_keys()), 0)
-    _drive(dialog, g, Event.key_event(KEY_ESC), screen)
+    _drive(dialog, form, Event.key_event(KEY_ESC), screen)
     assert_false(dialog.active)
     _rm_rf(root)
 

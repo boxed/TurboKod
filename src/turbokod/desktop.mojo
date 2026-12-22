@@ -11105,9 +11105,9 @@ struct Desktop(Movable):
             _ = self.settings_grids.pop()
         for surface_index in range(len(surfaces)):
             if surface_index >= len(self.settings_grids):
-                var g = GridForm()
-                g.fill = surface_index == 0
-                self.settings_grids.append(g^)
+                var form = GridForm()
+                form.fill = surface_index == 0
+                self.settings_grids.append(form^)
         # The Turbo Vision look's Settings window has no title bar: the
         # frame keeps the title, as in its dialog windows.
         if len(self.settings_grids) > 0:
