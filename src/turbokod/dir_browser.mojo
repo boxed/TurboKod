@@ -102,8 +102,8 @@ def jump_shortcuts(
     return out^
 
 
-def jump_button_x(buttons: List[ShadowButton], i: Int, start_x: Int) -> Int:
-    """Column where button ``i`` starts, laid out left-to-right from
+def jump_button_x(buttons: List[ShadowButton], index: Int, start_x: Int) -> Int:
+    """Column where button ``index`` starts, laid out left-to-right from
     ``start_x``. Pure arithmetic over the persistent button labels so
     paint / click-mapping don't have to rebuild the whole shortcut row
     (with its ``$HOME`` FFI lookup and List allocations) per frame.
@@ -112,7 +112,7 @@ def jump_button_x(buttons: List[ShadowButton], i: Int, start_x: Int) -> Int:
     claims its label width plus one column for the right-edge shadow
     plus one column of separation before the next."""
     var x = start_x
-    for button_index in range(i):
+    for button_index in range(index):
         x += display_columns(buttons[button_index].label) + 2
     return x
 

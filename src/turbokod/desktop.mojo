@@ -6009,13 +6009,13 @@ struct Desktop(Movable):
                 self._review_jump_to_file(file_index)
                 return
 
-    def _review_jump_to_file(mut self, i: Int):
-        """Make changeset file ``i`` the one under review, landing on its
+    def _review_jump_to_file(mut self, index: Int):
+        """Make changeset file ``index`` the one under review, landing on its
         first change — also when it already is (the tree and the native
         file list both land here)."""
         self._review_flush_edits()
         self._review_pending_chunk_edge = 1
-        if not self.review.goto_file(i):
+        if not self.review.goto_file(index):
             # Same file: no re-host to pick up the pending edge.
             self._review_apply_chunk_edge()
 
@@ -9239,10 +9239,10 @@ struct Desktop(Movable):
             out.append(d^)
         return out^
 
-    def _stored_window(self, i: Int) -> StoredWindow:
-        """Window ``i``'s geometry, caret and scroll, as the session and
+    def _stored_window(self, index: Int) -> StoredWindow:
+        """Window ``index``'s geometry, caret and scroll, as the session and
         drafts stores keep them."""
-        ref w = self.windows.windows[i]
+        ref w = self.windows.windows[index]
         var s = StoredWindow()
         s.rect = w.rect
         s.restore_rect = w._restore_rect
@@ -11412,14 +11412,14 @@ struct Desktop(Movable):
         if self.native_review_picker():
             self.review._show_tab(tab)
 
-    def native_review_pick(mut self, i: Int):
-        """Start reviewing picker row ``i`` — the same path as Enter,
+    def native_review_pick(mut self, index: Int):
+        """Start reviewing picker row ``index`` — the same path as Enter,
         including the "check out this branch?" question it may raise."""
         if not self.native_review_picker():
             return
-        if i < 0 or i >= len(self.review.picker_labels):
+        if index < 0 or index >= len(self.review.picker_labels):
             return
-        self.review.picker_list.selected = i
+        self.review.picker_list.selected = index
         self.review._start_review()
         self._review_answer_checkout_request()
 
@@ -11434,10 +11434,10 @@ struct Desktop(Movable):
         if self.native_review_reviewing():
             self._review_goto_change(direction)
 
-    def native_review_file(mut self, i: Int):
-        if self.native_review_reviewing() and i >= 0 \
-                and i < self.review.file_count():
-            self._review_jump_to_file(i)
+    def native_review_file(mut self, index: Int):
+        if self.native_review_reviewing() and index >= 0 \
+                and index < self.review.file_count():
+            self._review_jump_to_file(index)
 
     def native_review_progress(self) -> Tuple[Int, Int]:
         """``(number, den)`` of the toolbar's line-weighted progress: changed
@@ -16469,9 +16469,9 @@ struct Desktop(Movable):
         self.status_bar.git_unpushed = self._project_unpushed
         self.status_bar.git_branch = self._project_branch
 
-    def _target_tab_flags(self, i: Int) -> Tuple[Bool, Bool]:
-        """``(running, debugging)`` for target ``i``'s status-bar tab."""
-        ref t = self.targets.targets[i]
+    def _target_tab_flags(self, index: Int) -> Tuple[Bool, Bool]:
+        """``(running, debugging)`` for target ``index``'s status-bar tab."""
+        ref t = self.targets.targets[index]
         var running = self.run_session.matches(t.name)
         for ref pane in self.terminal_panes:
             if pane.run_target == t.name \
@@ -16482,7 +16482,7 @@ struct Desktop(Movable):
             self.dap.is_active()
             and self.dap.language_id == t.debug_language
             and len(t.debug_language.as_bytes()) > 0
-            and self.targets.active == i
+            and self.targets.active == index
         )
         return (running, debugging)
 

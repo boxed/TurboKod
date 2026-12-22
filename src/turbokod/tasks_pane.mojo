@@ -211,13 +211,13 @@ struct TasksPane(Movable, UIDialog):
         self._new = False
         return n
 
-    def _activate(mut self, i: Int):
-        """Ask for task ``i``. The selection goes back to this Desktop's
+    def _activate(mut self, index: Int):
+        """Ask for task ``index``. The selection goes back to this Desktop's
         own task: the switch shows another Desktop (or, in place, makes
-        task ``i`` the current one), and this pane should highlight its
+        task ``index`` the current one), and this pane should highlight its
         own task when it is on screen again, not the one clicked last."""
-        if 0 <= i and i < len(self.rows) and not self.rows[i].current:
-            self._switch = self.rows[i].path
+        if 0 <= index and index < len(self.rows) and not self.rows[index].current:
+            self._switch = self.rows[index].path
             for row_index in range(len(self.rows)):
                 if self.rows[row_index].current:
                     self._selected = row_index

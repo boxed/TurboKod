@@ -528,18 +528,18 @@ struct CodeAction(Copyable, Movable):
 
 
 def _json_at_path(
-    value: JsonValue, keys: List[String], i: Int,
+    value: JsonValue, keys: List[String], index: Int,
 ) -> Optional[JsonValue]:
     """A copy of the value at ``value.keys[i].keys[i+1]…``, or empty when a
     step is absent or not an object. Only the leaf is copied."""
-    if i == len(keys):
+    if index == len(keys):
         return value.copy()
     if not value.is_object():
         return None
-    var k = value.object_index(keys[i])
+    var k = value.object_index(keys[index])
     if k < 0:
         return None
-    return _json_at_path(value.obj_v[k].value, keys, i + 1)
+    return _json_at_path(value.obj_v[k].value, keys, index + 1)
 
 
 struct _PositionRemapper(Copyable, Movable):

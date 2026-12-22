@@ -1402,25 +1402,25 @@ def test_a_silent_server_is_reported_as_not_responding() raises:
     _rm_rf(dir)
 
 
-def _go_silent(mut desktop: Desktop, i: Int, ms: Int) raises:
-    """Ask server ``i`` for something it never answers, then wind its clock
+def _go_silent(mut desktop: Desktop, index: Int, ms: Int) raises:
+    """Ask server ``index`` for something it never answers, then wind its clock
     back ``ms``: that long since it last said anything, with every request
     sent in that silence."""
-    assert_true(desktop.lsp_managers[i].request_workspace_symbols(String("quiet")))
-    desktop.lsp_managers[i]._last_rx_ms -= ms
-    for ref request in desktop.lsp_managers[i]._awaited:
+    assert_true(desktop.lsp_managers[index].request_workspace_symbols(String("quiet")))
+    desktop.lsp_managers[index]._last_rx_ms -= ms
+    for ref request in desktop.lsp_managers[index]._awaited:
         request.sent_ms -= ms
 
 
-def _until_ready_at(mut desktop: Desktop, i: Int) raises:
+def _until_ready_at(mut desktop: Desktop, index: Int) raises:
     for _ in range(300):
         desktop.lsp_tick(_SCREEN)
-        if desktop.lsp_managers[i].is_ready():
+        if desktop.lsp_managers[index].is_ready():
             return
         sleep_ms(10)
     raise Error(
         String("restarted server never became ready: ")
-        + desktop.lsp_managers[i].failure_reason,
+        + desktop.lsp_managers[index].failure_reason,
     )
 
 

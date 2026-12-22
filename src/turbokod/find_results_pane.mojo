@@ -190,31 +190,31 @@ struct FindResultsPane(Movable, UIDialog):
                 n += 1
         return n
 
-    def _select_only(mut self, i: Int):
-        """Plain click / nav: ``i`` becomes the cursor + anchor and the
+    def _select_only(mut self, index: Int):
+        """Plain click / nav: ``index`` becomes the cursor + anchor and the
         multi-select set is cleared."""
-        self.selected = i
-        self.anchor = i
+        self.selected = index
+        self.anchor = index
         for marked_row in range(len(self.marked)):
             self.marked[marked_row] = False
 
-    def _toggle_mark(mut self, i: Int):
-        if 0 <= i and i < len(self.marked):
-            self.marked[i] = not self.marked[i]
-            self.selected = i
-            self.anchor = i
+    def _toggle_mark(mut self, index: Int):
+        if 0 <= index and index < len(self.marked):
+            self.marked[index] = not self.marked[index]
+            self.selected = index
+            self.anchor = index
 
-    def _range_to(mut self, i: Int):
+    def _range_to(mut self, index: Int):
         """Shift-select: mark the contiguous range between ``anchor`` and
-        ``i`` (replacing any prior marks), leaving the cursor on ``i``."""
+        ``index`` (replacing any prior marks), leaving the cursor on ``index``."""
         var lo = self.anchor
-        var hi = i
+        var hi = index
         if lo > hi:
-            lo = i
+            lo = index
             hi = self.anchor
         for marked_row in range(len(self.marked)):
             self.marked[marked_row] = (marked_row >= lo and marked_row <= hi)
-        self.selected = i
+        self.selected = index
 
     def _queue_opens(mut self):
         """Push the hits to open: every marked row, or the cursor row when

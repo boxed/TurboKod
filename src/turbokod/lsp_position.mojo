@@ -74,11 +74,11 @@ def _units_for_codepoint(cp: Int, enc: UInt8) -> Int:
     return 1
 
 
-def _step(b: Span[UInt8, _], i: Int, enc: UInt8) -> Tuple[Int, Int]:
-    """``(bytes, units)`` of the codepoint at byte ``i`` of ``b`` — decoded
+def _step(b: Span[UInt8, _], index: Int, enc: UInt8) -> Tuple[Int, Int]:
+    """``(bytes, units)`` of the codepoint at byte ``index`` of ``b`` — decoded
     the way ``codepoint_at`` does: a malformed or truncated sequence is
     its lead byte alone (one unit)."""
-    var c = Int(b[i])
+    var c = Int(b[index])
     if c < 0x80:
         return (1, 1)
     var size = 1
@@ -88,14 +88,14 @@ def _step(b: Span[UInt8, _], i: Int, enc: UInt8) -> Tuple[Int, Int]:
         size = 3
     elif (c & 0xF8) == 0xF0:
         size = 4
-    if size == 1 or i + size > len(b):
+    if size == 1 or index + size > len(b):
         return (1, 1)
     for byte_index in range(1, size):
-        if (Int(b[i + byte_index]) & 0xC0) != 0x80:
+        if (Int(b[index + byte_index]) & 0xC0) != 0x80:
             return (1, 1)
     if size < 4:
         return (size, 1)
-    var cp = ((c & 0x07) << 18) | ((Int(b[i + 1]) & 0x3F) << 12)
+    var cp = ((c & 0x07) << 18) | ((Int(b[index + 1]) & 0x3F) << 12)
     return (4, _units_for_codepoint(cp, enc))
 
 

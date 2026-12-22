@@ -420,8 +420,8 @@ struct SpellingDialog(Movable, UIDialog):
         self.action = action
         self.submitted = True
 
-    def _key_at(self, i: Int) -> String:
-        return self.scan.words[self.order[i]].key
+    def _key_at(self, index: Int) -> String:
+        return self.scan.words[self.order[index]].key
 
 
 def _before(a: SpellScanWord, b: SpellScanWord) -> Bool:

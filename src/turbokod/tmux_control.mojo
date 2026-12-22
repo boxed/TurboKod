@@ -268,14 +268,14 @@ struct TmuxControl(Copyable, Movable):
             self._restore(lines, out)
             self.live = True
 
-    def _flag(self, i: Int) -> Bool:
-        return i < len(self._info) and self._info[i] == String("1")
+    def _flag(self, index: Int) -> Bool:
+        return index < len(self._info) and self._info[index] == String("1")
 
-    def _number(self, i: Int) -> Int:
-        if i >= len(self._info):
+    def _number(self, index: Int) -> Int:
+        if index >= len(self._info):
             return 0
         try:
-            return Int(self._info[i])
+            return Int(self._info[index])
         except:
             return 0
 

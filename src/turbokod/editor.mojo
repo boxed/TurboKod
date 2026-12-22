@@ -10947,8 +10947,8 @@ struct Editor(Copyable, Movable):
             scroll_cell = current_cell - w + 1
         self.scroll_x = utf8_byte_of_cell(line, scroll_cell)
 
-    def _line_visual_rows(self, i: Int, content_w: Int) -> Int:
-        """Number of *visual* rows buffer line ``i`` occupies under the
+    def _line_visual_rows(self, index: Int, content_w: Int) -> Int:
+        """Number of *visual* rows buffer line ``index`` occupies under the
         active wrap mode at content width ``content_w`` — i.e. how many
         screen rows it paints to. 1 when not wrapping or the line fits.
         Uses the same wrap routine ``_layout_lines`` paints with so the
@@ -10958,7 +10958,7 @@ struct Editor(Copyable, Movable):
             w = 1
         if not self._is_wrapping():
             return 1
-        var length = len(self._wrap(self.buffer.lines, w, i, end_line=i + 1))
+        var length = len(self._wrap(self.buffer.lines, w, index, end_line=index + 1))
         return 1 if length < 1 else length
 
     def _wrap(

@@ -221,8 +221,8 @@ def _word(line: Span[UInt8, _], s: Int, e: Int) -> String:
     return String(StringSpan(unsafe_from_utf8=line[s:e]))
 
 
-def _skip_space(line: Span[UInt8, _], i: Int) -> Int:
-    var offset = i
+def _skip_space(line: Span[UInt8, _], index: Int) -> Int:
+    var offset = index
     while offset < len(line) and _is_space(line[offset]):
         offset += 1
     return offset

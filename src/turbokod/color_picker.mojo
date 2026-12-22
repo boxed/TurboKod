@@ -66,49 +66,49 @@ def _mode_label(mode: Int) -> String:
     return String("OkLab")
 
 
-def _chan_name(mode: Int, i: Int) -> String:
+def _chan_name(mode: Int, index: Int) -> String:
     if mode == MODE_OKLAB:
-        if i == 0:
+        if index == 0:
             return String("L")
-        if i == 1:
+        if index == 1:
             return String("a")
         return String("b")
     if mode == MODE_RGB:
-        if i == 0:
+        if index == 0:
             return String("R")
-        if i == 1:
+        if index == 1:
             return String("G")
         return String("B")
     # HSL
-    if i == 0:
+    if index == 0:
         return String("H")
-    if i == 1:
+    if index == 1:
         return String("S")
     return String("L")
 
 
-def _chan_min(mode: Int, i: Int) -> Float64:
+def _chan_min(mode: Int, index: Int) -> Float64:
     if mode == MODE_OKLAB:
-        return 0.0 if i == 0 else -0.4
+        return 0.0 if index == 0 else -0.4
     return 0.0
 
 
-def _chan_max(mode: Int, i: Int) -> Float64:
+def _chan_max(mode: Int, index: Int) -> Float64:
     if mode == MODE_OKLAB:
-        return 1.0 if i == 0 else 0.4
+        return 1.0 if index == 0 else 0.4
     if mode == MODE_RGB:
         return 255.0
     # HSL: H 0..360, S/L 0..100
-    return 360.0 if i == 0 else 100.0
+    return 360.0 if index == 0 else 100.0
 
 
-def _chan_step(mode: Int, i: Int) -> Float64:
+def _chan_step(mode: Int, index: Int) -> Float64:
     if mode == MODE_OKLAB:
-        return 0.01 if i == 0 else 0.005
+        return 0.01 if index == 0 else 0.005
     return 1.0
 
 
-def _chan_decimals(mode: Int, i: Int) -> Int:
+def _chan_decimals(mode: Int, index: Int) -> Int:
     if mode == MODE_OKLAB:
         return 3
     return 0
@@ -222,25 +222,25 @@ struct ColorPickerDialog(Movable):
         self.mode = new_mode
         self._set_chan_from_srgb(srgb[0], srgb[1], srgb[2])
 
-    def _clamp_chan(self, i: Int, v: Float64) -> Float64:
-        var lo = _chan_min(self.mode, i)
-        var hi = _chan_max(self.mode, i)
+    def _clamp_chan(self, index: Int, v: Float64) -> Float64:
+        var lo = _chan_min(self.mode, index)
+        var hi = _chan_max(self.mode, index)
         if v < lo:
             return lo
         if v > hi:
             return hi
         return v
 
-    def _nudge_channel(mut self, i: Int, dir: Int):
-        var step = _chan_step(self.mode, i)
-        self.chan[i] = self._clamp_chan(i, self.chan[i] + step * Float64(dir))
+    def _nudge_channel(mut self, index: Int, dir: Int):
+        var step = _chan_step(self.mode, index)
+        self.chan[index] = self._clamp_chan(index, self.chan[index] + step * Float64(dir))
 
     # --- value display ----------------------------------------------------
 
-    def _chan_text(self, i: Int) -> String:
-        if self.editing and self.focus == i + 1:
+    def _chan_text(self, index: Int) -> String:
+        if self.editing and self.focus == index + 1:
             return self.edit_buf
-        return fmt_fixed(self.chan[i], _chan_decimals(self.mode, i))
+        return fmt_fixed(self.chan[index], _chan_decimals(self.mode, index))
 
     # --- layout -----------------------------------------------------------
 
@@ -256,8 +256,8 @@ struct ColorPickerDialog(Movable):
         var right = label_x + 2 + display_columns(label) + 1
         return (left, right)
 
-    def _channel_row_y(self, rect: Rect, i: Int) -> Int:
-        return rect.a.y + 4 + i
+    def _channel_row_y(self, rect: Rect, index: Int) -> Int:
+        return rect.a.y + 4 + index
 
     def _place_buttons(mut self, rect: Rect):
         """Center the Apply / Cancel pair on the button row, two up from

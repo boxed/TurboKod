@@ -238,10 +238,10 @@ struct ListBox(Copyable, Movable):
         while len(self._base) > n:
             _ = self._base.pop()
 
-    def is_selected(self, i: Int) -> Bool:
+    def is_selected(self, index: Int) -> Bool:
         if not self.multi:
-            return i >= 0 and i == self.selected
-        return 0 <= i and i < len(self._mask) and self._mask[i]
+            return index >= 0 and index == self.selected
+        return 0 <= index and index < len(self._mask) and self._mask[index]
 
     def selected_count(self) -> Int:
         if not self.multi:
@@ -311,10 +311,10 @@ struct ListBox(Copyable, Movable):
         if self.selected < 0 and item_count > 0:
             self.selected = 0
 
-    def _collapse_to(mut self, i: Int, n: Int):
-        """Select only row ``i``; it becomes caret and anchor."""
-        self.selected = i
-        self._anchor = i
+    def _collapse_to(mut self, index: Int, n: Int):
+        """Select only row ``index``; it becomes caret and anchor."""
+        self.selected = index
+        self._anchor = index
         self._anchor_on = True
         if not self.multi:
             return
@@ -322,21 +322,21 @@ struct ListBox(Copyable, Movable):
         for flag_index in range(n):
             self._mask[flag_index] = False
             self._base[flag_index] = False
-        if 0 <= i and i < n:
-            self._mask[i] = True
+        if 0 <= index and index < n:
+            self._mask[index] = True
 
-    def _toggle(mut self, i: Int, n: Int):
-        self.selected = i
-        self._anchor = i
+    def _toggle(mut self, index: Int, n: Int):
+        self.selected = index
+        self._anchor = index
         self._fit(n)
-        if 0 <= i and i < n:
-            self._mask[i] = not self._mask[i]
-            self._anchor_on = self._mask[i]
+        if 0 <= index and index < n:
+            self._mask[index] = not self._mask[index]
+            self._anchor_on = self._mask[index]
         for word_index in range(n):
             self._base[word_index] = self._mask[word_index]
 
-    def _extend_to(mut self, i: Int, n: Int, keep_base: Bool):
-        """Select anchor..``i``. With ``keep_base`` the rows selected when
+    def _extend_to(mut self, index: Int, n: Int, keep_base: Bool):
+        """Select anchor..``index``. With ``keep_base`` the rows selected when
         the anchor was set stay as they were, and the range takes the
         anchor's state — selecting, or deselecting if the anchor was
         toggled off."""
@@ -344,11 +344,11 @@ struct ListBox(Copyable, Movable):
             if 0 <= self.selected and self.selected < n:
                 self._anchor = self.selected
             else:
-                self._anchor = i
-        self.selected = i
+                self._anchor = index
+        self.selected = index
         self._fit(n)
-        var lo = min(self._anchor, i)
-        var hi = max(self._anchor, i)
+        var lo = min(self._anchor, index)
+        var hi = max(self._anchor, index)
         var range_on = self._anchor_on or not keep_base
         for flag_index in range(n):
             if lo <= flag_index and flag_index <= hi:

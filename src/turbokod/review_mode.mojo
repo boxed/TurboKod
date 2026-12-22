@@ -549,30 +549,30 @@ struct ReviewMode(Movable):
         return len(self._tab_labels[tab]) if 0 <= tab \
             and tab < len(self._tab_labels) else 0
 
-    def changeset_label(self, tab: Int, i: Int) -> String:
-        return self._tab_labels[tab][i]
+    def changeset_label(self, tab: Int, index: Int) -> String:
+        return self._tab_labels[tab][index]
 
-    def changeset_key(self, tab: Int, i: Int) -> String:
-        return self._key_for(self._tab_kind[tab][i], self._tab_ref[tab][i])
+    def changeset_key(self, tab: Int, index: Int) -> String:
+        return self._key_for(self._tab_kind[tab][index], self._tab_ref[tab][index])
 
-    def load_changeset(mut self, tab: Int, i: Int):
-        """Load entry ``i`` of picker tab ``tab`` read-only (a branch is
+    def load_changeset(mut self, tab: Int, index: Int):
+        """Load entry ``index`` of picker tab ``tab`` read-only (a branch is
         never checked out for it) with every file's text — the names review
         needs them all up front, as a name is only new if no file's before
         side mentions it. ``title`` names it; ``last_key`` remembers it, so
         the next ``open`` pre-selects it."""
         self._show_tab(tab)
-        if i < 0 or i >= len(self.picker_labels):
+        if index < 0 or index >= len(self.picker_labels):
             self._reset_review()
             return
-        self.picker_list.selected = i
-        self.src = self.picker_kind[i]
-        self.source_ref = self.picker_ref[i]
+        self.picker_list.selected = index
+        self.src = self.picker_kind[index]
+        self.source_ref = self.picker_ref[index]
         self.branch_checked_out = self.src == _SRC_BRANCH \
             and self.source_ref == self.current_branch
         self.last_key = self._mem_key()
         self._build_model()
-        self.title = self.picker_labels[i]
+        self.title = self.picker_labels[index]
         if self.src == _SRC_BRANCH:
             self.title = self.source_ref + String(" vs ") + self.main_branch
         self._keep_all_text = True

@@ -957,22 +957,22 @@ def tk_desktop_sub_grid_count(handle: Int, surface: Int) abi("C") -> Int:
 
 
 @export
-def tk_desktop_sub_grid_info(handle: Int, surface: Int, i: Int, out_ptr: Int) abi("C") -> Int:
-    """Sub-grid ``i``'s ``[slot, x, y, w, h, cols, rows]`` (Int32 words):
+def tk_desktop_sub_grid_info(handle: Int, surface: Int, index: Int, out_ptr: Int) abi("C") -> Int:
+    """Sub-grid ``index``'s ``[slot, x, y, w, h, cols, rows]`` (Int32 words):
     its font slot, the rect it shows through in screen cells, and its own
     size in the area's cells, drawn from the rect's top-left. 1 on
     success."""
     if handle == 0 or out_ptr == 0:
         return 0
     if surface == HOST_SURFACE_PANELS:
-        return _sub_grid_info(_desk(handle)[].panel_sub_grids, i, out_ptr)
-    return _sub_grid_info(_desk(handle)[].sub_grids, i, out_ptr)
+        return _sub_grid_info(_desk(handle)[].panel_sub_grids, index, out_ptr)
+    return _sub_grid_info(_desk(handle)[].sub_grids, index, out_ptr)
 
 
-def _sub_grid_info(imm grids: List[SubGrid], i: Int, out_ptr: Int) -> Int:
-    if i < 0 or i >= len(grids):
+def _sub_grid_info(imm grids: List[SubGrid], index: Int, out_ptr: Int) -> Int:
+    if index < 0 or index >= len(grids):
         return 0
-    ref g = grids[i]
+    ref g = grids[index]
     var op = Pointer[Int32, MutUnsafeUntrackedOrigin](unsafe_from_address=out_ptr)
     op[unsafe_offset=0] = Int32(Int(g.slot))
     op[unsafe_offset=1] = Int32(g.rect.a.x)
@@ -986,21 +986,21 @@ def _sub_grid_info(imm grids: List[SubGrid], i: Int, out_ptr: Int) -> Int:
 
 @export
 def tk_desktop_sub_grid_layout(
-    handle: Int, surface: Int, i: Int, out_ptr: Int, cap: Int,
+    handle: Int, surface: Int, index: Int, out_ptr: Int, cap: Int,
 ) abi("C") -> Int:
-    """Pack sub-grid ``i``'s cells like ``tk_desktop_layout`` does a
+    """Pack sub-grid ``index``'s cells like ``tk_desktop_layout`` does a
     frame's. Returns the number of cells written."""
     if handle == 0 or out_ptr == 0:
         return 0
     if surface == HOST_SURFACE_PANELS:
-        return _pack_sub_grid(_desk(handle)[].panel_sub_grids, i, out_ptr, cap)
-    return _pack_sub_grid(_desk(handle)[].sub_grids, i, out_ptr, cap)
+        return _pack_sub_grid(_desk(handle)[].panel_sub_grids, index, out_ptr, cap)
+    return _pack_sub_grid(_desk(handle)[].sub_grids, index, out_ptr, cap)
 
 
-def _pack_sub_grid(imm grids: List[SubGrid], i: Int, out_ptr: Int, cap: Int) -> Int:
-    if i < 0 or i >= len(grids):
+def _pack_sub_grid(imm grids: List[SubGrid], index: Int, out_ptr: Int, cap: Int) -> Int:
+    if index < 0 or index >= len(grids):
         return 0
-    ref g = grids[i]
+    ref g = grids[index]
     return pack_cells(g.cells, g.cols * g.rows, out_ptr, cap)
 
 

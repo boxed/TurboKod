@@ -148,16 +148,16 @@ struct OnigMatch(Copyable, Movable):
     def group_count(self) -> Int:
         return len(self.group_starts)
 
-    def group(self, i: Int) -> OnigMatch:
-        """Bounds of group ``i`` (0 = whole match) packaged as a
+    def group(self, index: Int) -> OnigMatch:
+        """Bounds of group ``index`` (0 = whole match) packaged as a
         plain ``OnigMatch``. Returns a zero-length match at offset
         ``-1`` when the group didn't participate. Convenient for
         callers that just want a span and don't care about nested
         groups."""
-        if i < 0 or i >= len(self.group_starts):
+        if index < 0 or index >= len(self.group_starts):
             return OnigMatch(-1, -1, List[Int](), List[Int]())
-        var gs = self.group_starts[i]
-        var ge = self.group_ends[i]
+        var gs = self.group_starts[index]
+        var ge = self.group_ends[index]
         return OnigMatch(gs, ge, List[Int](), List[Int]())
 
 

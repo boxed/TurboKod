@@ -101,10 +101,10 @@ struct JsonValue(Copyable, Movable, Deinitable):
     def array_len(self) -> Int:
         return len(self.arr_v) if self.is_array() else 0
 
-    def array_at(self, i: Int) -> JsonValue:
-        if not self.is_array() or i < 0 or i >= len(self.arr_v):
+    def array_at(self, index: Int) -> JsonValue:
+        if not self.is_array() or index < 0 or index >= len(self.arr_v):
             return json_null()
-        return self.arr_v[i].copy()
+        return self.arr_v[index].copy()
 
     def object_get(self, key: String) -> Optional[JsonValue]:
         if not self.is_object():
@@ -131,18 +131,18 @@ struct JsonValue(Copyable, Movable, Deinitable):
     def object_len(self) -> Int:
         return len(self.obj_v) if self.is_object() else 0
 
-    def object_key_at(self, i: Int) -> String:
-        """Key of the ``i``-th member, in insertion order. Paired with
+    def object_key_at(self, index: Int) -> String:
+        """Key of the ``index``-th member, in insertion order. Paired with
         ``object_value_at`` this walks an object without knowing its keys
         up front — what a generic merge over two objects needs."""
-        if not self.is_object() or i < 0 or i >= len(self.obj_v):
+        if not self.is_object() or index < 0 or index >= len(self.obj_v):
             return String("")
-        return self.obj_v[i].key
+        return self.obj_v[index].key
 
-    def object_value_at(self, i: Int) -> JsonValue:
-        if not self.is_object() or i < 0 or i >= len(self.obj_v):
+    def object_value_at(self, index: Int) -> JsonValue:
+        if not self.is_object() or index < 0 or index >= len(self.obj_v):
             return json_null()
-        return self.obj_v[i].value.copy()
+        return self.obj_v[index].value.copy()
 
     # --- mutators (for object/array construction) --------------------
 

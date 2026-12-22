@@ -94,17 +94,17 @@ struct HighlightList(Copyable, Movable, Sized):
     def __len__(self) -> Int:
         return len(self.items)
 
-    def __getitem__(self, i: Int) -> Highlight:
-        var p = self.items[i]
+    def __getitem__(self, index: Int) -> Highlight:
+        var p = self.items[index]
         return Highlight(
             Int(p.row), Int(p.col_start), Int(p.col_start) + Int(p.width),
             self.attrs[Int(p.attr)],
         )
 
-    def row(self, i: Int) -> Int:
+    def row(self, index: Int) -> Int:
         """``self[i].row`` without building the ``Highlight``, for the
         passes over a whole file's."""
-        return Int(self.items[i].row)
+        return Int(self.items[index].row)
 
     def _attr_id(mut self, attr: Attr) -> UInt16:
         # Newest first: a run of tokens tends to repeat the last few.
@@ -1835,21 +1835,21 @@ def _md_find_tick_close(line: String, frm: Int, ticks: Int) -> Int:
 
 
 def _md_try_emphasis(
-    line: String, row: Int, i: Int, mut out: HighlightList,
+    line: String, row: Int, index: Int, mut out: HighlightList,
 ) -> Int:
-    """Try to color a ``*``/``_`` emphasis span starting at ``i``. Two
+    """Try to color a ``*``/``_`` emphasis span starting at ``index``. Two
     markers → bold, one → italic. Returns bytes consumed, or 0 if it
     isn't a well-formed span (no closer, or wraps whitespace)."""
     var bytes = line.as_bytes()
     var length = len(bytes)
-    var c = bytes[i]
+    var c = bytes[index]
     var run = 0
-    var offset = i
+    var offset = index
     while offset < length and bytes[offset] == c:
         run += 1
         offset += 1
     var marker = 2 if run >= 2 else 1
-    var open_end = i + marker
+    var open_end = index + marker
     # An opener can't be followed by whitespace (``* not emphasis``).
     if open_end >= length or bytes[open_end] == 0x20 or bytes[open_end] == 0x09:
         return 0
@@ -1867,8 +1867,8 @@ def _md_try_emphasis(
             # A closer can't be preceded by whitespace.
             if crun >= marker and bytes[byte_offset - 1] != 0x20 and bytes[byte_offset - 1] != 0x09:
                 var attr = _md_bold_attr() if marker == 2 else _md_italic_attr()
-                out.append(Highlight(row, i, byte_offset + marker, attr))
-                return (byte_offset + marker) - i
+                out.append(Highlight(row, index, byte_offset + marker, attr))
+                return (byte_offset + marker) - index
             byte_offset = m
             continue
         byte_offset += 1
@@ -1876,14 +1876,14 @@ def _md_try_emphasis(
 
 
 def _md_try_link(
-    line: String, row: Int, i: Int, mut out: HighlightList,
+    line: String, row: Int, index: Int, mut out: HighlightList,
 ) -> Int:
     """Try to color a ``[text](url)`` or ``![alt](url)`` link starting at
-    ``i``: link text gets the link-text attr, the URL the url attr.
+    ``index``: link text gets the link-text attr, the URL the url attr.
     Returns bytes consumed, or 0 if the shape doesn't match."""
     var bytes = line.as_bytes()
     var length = len(bytes)
-    var p = i
+    var p = index
     if bytes[p] == 0x21:  # ! (image)
         p += 1
     if p >= length or bytes[p] != 0x5B:  # [
@@ -1918,7 +1918,7 @@ def _md_try_link(
         out.append(Highlight(row, text_start, text_end, _md_link_text_attr()))
     if r > url_start:
         out.append(Highlight(row, url_start, r, _md_link_url_attr()))
-    return (r + 1) - i
+    return (r + 1) - index
 
 
 def _md_inline(
@@ -2192,16 +2192,16 @@ def _to_bytes_list(text: String) -> List[UInt8]:
     return out^
 
 
-def _bytes_match_at(line: String, i: Int, needle: List[UInt8]) -> Bool:
+def _bytes_match_at(line: String, index: Int, needle: List[UInt8]) -> Bool:
     """Does ``line[i:]`` begin with ``needle``? Cheap byte-wise prefix
     compare. Returns ``False`` on out-of-bounds rather than raising —
-    ``i`` may be at or past the end on the caller's last iteration."""
+    ``index`` may be at or past the end on the caller's last iteration."""
     var bytes = line.as_bytes()
     var length = len(needle)
-    if i + length > len(bytes):
+    if index + length > len(bytes):
         return False
     for offset in range(length):
-        if bytes[i + offset] != needle[offset]:
+        if bytes[index + offset] != needle[offset]:
             return False
     return True
 

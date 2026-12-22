@@ -318,14 +318,14 @@ def _browse_seed(path: String) -> String:
     return String(StringSpan(unsafe_from_utf8=bytes[:offset]))
 
 
-def _form_gap(node: UINode, i: Int) -> Int:
-    """Blank rows above form row ``i``: the form's spacing, except inside a
+def _form_gap(node: UINode, index: Int) -> Int:
+    """Blank rows above form row ``index``: the form's spacing, except inside a
     cluster of checkboxes that label themselves (no form label), which stay
     together like a Turbo Vision check-box group."""
-    if i == 0:
+    if index == 0:
         return 0
-    ref a = node.children[i - 1]
-    ref b = node.children[i]
+    ref a = node.children[index - 1]
+    ref b = node.children[index]
     if len(a.text.as_bytes()) == 0 and len(b.text.as_bytes()) == 0 \
             and a.children[0].kind == UI_CHECK and b.children[0].kind == UI_CHECK:
         return 0
@@ -625,20 +625,20 @@ struct GridForm(Movable):
             self._select(list_index, node)
         return list_index
 
-    def _selection_of(self, node: UINode, i: Int) -> String:
-        """List ``i``'s selection as its value (``ui_list_selection``)."""
-        ref lb = self._lists[i]
+    def _selection_of(self, node: UINode, index: Int) -> String:
+        """List ``index``'s selection as its value (``ui_list_selection``)."""
+        ref lb = self._lists[index]
         if not node.has(UI_MULTI):
             return String(lb.selected)
         return ui_list_selection(lb.anchor(), lb.selected, lb.selected_indices())
 
-    def _select(mut self, i: Int, node: UINode):
+    def _select(mut self, index: Int, node: UINode):
         var row = node.number
         var anchor = ui_list_anchor(node.text)
-        if not self._lists[i].multi:
-            self._lists[i].set_selected(row)
+        if not self._lists[index].multi:
+            self._lists[index].set_selected(row)
             return
-        self._lists[i].set_selection(ui_list_selected(node.text), row, anchor, node.count)
+        self._lists[index].set_selection(ui_list_selected(node.text), row, anchor, node.count)
 
     def _button(mut self, node: UINode, rect: Rect) -> Int:
         for button_key_index in range(len(self._button_keys)):

@@ -259,15 +259,15 @@ struct QuickOpen(Movable):
                 return
         self.entries.append(full)
 
-    def abs_at(self, i: Int) -> String:
-        """The absolute path of entry ``i`` — what a submit opens."""
-        if i < len(self.entries_abs):
-            return self.entries_abs[i]
+    def abs_at(self, index: Int) -> String:
+        """The absolute path of entry ``index`` — what a submit opens."""
+        if index < len(self.entries_abs):
+            return self.entries_abs[index]
         # A label is either the path below ``root`` or, for a path outside
         # it, the absolute path itself (``_append_path``).
-        if len(self.root.as_bytes()) == 0 or self.entries[i].startswith("/"):
-            return self.entries[i]
-        return join_path(self.root, self.entries[i])
+        if len(self.root.as_bytes()) == 0 or self.entries[index].startswith("/"):
+            return self.entries[index]
+        return join_path(self.root, self.entries[index])
 
     def tick(mut self):
         """Drain anything the async indexer has produced since the last
