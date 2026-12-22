@@ -42,10 +42,10 @@ def _long_line_editor_window() raises -> Window:
         long_line += String("x")
     for _ in range(60):
         long_line += String("\nshort")
-    var w = Window.editor_window(String("t"), Rect(2, 2, 80, 24), long_line)
-    w.editor.wrap_mode = WRAP_NONE
-    w.editor.line_numbers = True
-    return w^
+    var window = Window.editor_window(String("t"), Rect(2, 2, 80, 24), long_line)
+    window.editor.wrap_mode = WRAP_NONE
+    window.editor.line_numbers = True
+    return window^
 
 
 def test_caret_blink_phase_math() raises:

@@ -60,13 +60,13 @@ def test_pack_canvas_carries_the_slot_beside_codepoint_and_width() raises:
 
 
 def test_editor_text_paints_in_the_code_slot_inside_a_ui_frame() raises:
-    var w = Window.editor_window(
+    var window = Window.editor_window(
         String("t"), Rect(0, 0, 20, 6), String("hello"),
     )
     var canvas = Canvas(20, 6)
-    w.paint(canvas, String("t"), True, 1)
+    window.paint(canvas, String("t"), True, 1)
     assert_equal(Int(canvas.get(0, 0).font), Int(FONT_UI))   # border
-    var interior = w.interior()
+    var interior = window.interior()
     var found = False
     for x in range(interior.a.x, interior.b.x):
         if canvas.get(x, interior.a.y).glyph == String("h"):
@@ -307,10 +307,10 @@ def test_settings_steps_an_areas_font_size_from_the_fonts() raises:
     assert_equal(s.cfg.area_font_sizes[2], 0)
 
 
-def _half_size_code(mut w: Window):
+def _half_size_code(mut window: Window):
     """A code font whose cells are half the screen's each way."""
-    w.code_scale_x = 500
-    w.code_scale_y = 500
+    window.code_scale_x = 500
+    window.code_scale_y = 500
 
 
 def test_the_code_font_size_round_trips_under_its_own_key() raises:
@@ -352,16 +352,16 @@ def test_the_host_scale_reaches_every_editor_window() raises:
 
 
 def test_an_editor_lays_out_its_grid_in_the_code_fonts_cells() raises:
-    var w = Window.editor_window(
+    var window = Window.editor_window(
         String("t"), Rect(0, 0, 20, 6), String("hello"),
     )
-    _half_size_code(w)
+    _half_size_code(window)
     var canvas = Canvas(20, 6)
     canvas.area_scale[2 * Int(FONT_CODE)] = 500
     canvas.area_scale[2 * Int(FONT_CODE) + 1] = 500
-    w.paint(canvas, String("t"), True, 1)
-    var interior = w.interior()
-    var view = w.editor_view()
+    window.paint(canvas, String("t"), True, 1)
+    var interior = window.interior()
+    var view = window.editor_view()
     assert_true(view.a == interior.a)
     assert_equal(view.width(), 2 * interior.width())
     assert_equal(view.height(), 2 * interior.height())
@@ -384,9 +384,9 @@ def test_a_click_lands_on_the_code_grids_cell_under_the_pointer() raises:
     var text = String("abcdefghijklmnopqrstuvwxyz0123456789abcdefghij")
     # The same 36 x 8 view at the screen's cell size, for reference.
     var plain = Window.editor_window(String("p"), Rect(0, 0, 38, 10), text)
-    var w = Window.editor_window(String("t"), Rect(0, 0, 20, 6), text)
-    _half_size_code(w)
-    assert_true(w.editor_view() == plain.editor_view())
+    var window = Window.editor_window(String("t"), Rect(0, 0, 20, 6), text)
+    _half_size_code(window)
+    assert_true(window.editor_view() == plain.editor_view())
     var target = Point(1 + 25, 1)
     var pe = Event.mouse_event(target, MOUSE_BUTTON_LEFT, True, False, 0, 1)
     assert_true(plain.handle_mouse_in_body(pe))
@@ -395,11 +395,11 @@ def test_a_click_lands_on_the_code_grids_cell_under_the_pointer() raises:
         Point(1 + 12, 1), MOUSE_BUTTON_LEFT, True, False, 0, 1,
     )
     event.fine = Point(13 * 1000 + 750, 1 * 1000 + 250)
-    assert_true(w.handle_mouse_in_body(event))
-    assert_equal(w.editor.selections[0].col, plain.editor.selections[0].col)
-    assert_equal(w.editor.selections[0].row, 0)
+    assert_true(window.handle_mouse_in_body(event))
+    assert_equal(window.editor.selections[0].col, plain.editor.selections[0].col)
+    assert_equal(window.editor.selections[0].row, 0)
     # A popup anchored there opens over the same screen cell.
-    assert_true(w.code_to_screen(target) == Point(13, 1))
+    assert_true(window.code_to_screen(target) == Point(13, 1))
 
 
 def test_settings_offers_the_code_a_size_in_the_turbo_vision_look() raises:

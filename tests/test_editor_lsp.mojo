@@ -664,7 +664,7 @@ def test_editor_long_diagnostic_tooltip_through_window() raises:
     runs first and the editor paints into the window's interior. The
     popup must still cover all interior cells with its own gray
     background — no blue (or window-bg) bleed-through past the text."""
-    var w = Window.editor_window(
+    var window = Window.editor_window(
         String("scratch.py"), Rect(0, 0, 64, 14),
         String("alpha beta gamma\n"),
     )
@@ -677,15 +677,15 @@ def test_editor_long_diagnostic_tooltip_through_window() raises:
         ),
         String("pyright"),
     ))
-    w.editor.set_diagnostics(diags^)
+    window.editor.set_diagnostics(diags^)
     var hover = Event.mouse_event(
         Point(8, 1), MOUSE_BUTTON_NONE, True, True,
     )
-    _ = w.handle_mouse_in_body(hover)
-    assert_equal(w.editor._tooltip_kind, 3)
+    _ = window.handle_mouse_in_body(hover)
+    assert_equal(window.editor._tooltip_kind, 3)
     var canvas = Canvas(64, 14)
     canvas.fill(Rect(0, 0, 64, 14), String(" "), default_attr())
-    w.paint(canvas, String("scratch.py"), True, 1)
+    window.paint(canvas, String("scratch.py"), True, 1)
     _assert_tooltip_background(canvas)
 
 

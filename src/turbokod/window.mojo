@@ -1714,18 +1714,18 @@ struct Window(Copyable, Movable):
     @staticmethod
     def editor_window(var title: String, rect: Rect, var text: String) -> Self:
         """Convenience constructor for an editable text window."""
-        var w = Window(title^, rect, List[String]())
-        w.editor = Editor(text^)
-        w.is_editor = True
-        return w^
+        var window = Window(title^, rect, List[String]())
+        window.editor = Editor(text^)
+        window.is_editor = True
+        return window^
 
     @staticmethod
     def from_file(var title: String, rect: Rect, var path: String) raises -> Self:
         """Open a file as an editor window, with external-change detection."""
-        var w = Window(title^, rect, List[String]())
-        w.editor = Editor.from_file(path^)
-        w.is_editor = True
-        return w^
+        var window = Window(title^, rect, List[String]())
+        window.editor = Editor.from_file(path^)
+        window.is_editor = True
+        return window^
 
     def release(mut self):
         """Hand back what this window owns that Mojo's destructor can't.

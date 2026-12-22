@@ -5860,9 +5860,9 @@ struct Desktop(Movable):
         var index2: Int
         if editable:
             try:
-                var w = Window.from_file(basename(abs), rws, abs)
-                w._transient = True
-                self.windows.add(w^)
+                var window = Window.from_file(basename(abs), rws, abs)
+                window._transient = True
+                self.windows.add(window^)
             except:
                 return
             index2 = len(self.windows.windows) - 1
@@ -9348,16 +9348,16 @@ struct Desktop(Movable):
                 title = title + String(" ") + String(seq)
             if seq > self._untitled_count:
                 self._untitled_count = seq
-            var w = Window.editor_window(
+            var window = Window.editor_window(
                 title^, _clip_rect_to_workspace(d.win.rect, workspace),
                 d.content,
             )
-            w._last_focus_ms = d.win.last_focus_ms
+            window._last_focus_ms = d.win.last_focus_ms
             # Unsaved by definition: keep the UI showing a dirty buffer
             # even though the bytes live in drafts.json.
-            w.editor.dirty = True
-            _apply_session_view(w.editor, d.win)
-            self.windows.add(w^)
+            window.editor.dirty = True
+            _apply_session_view(window.editor, d.win)
+            self.windows.add(window^)
             var index = len(self.windows.windows) - 1
             self._place_session_window(index, d.win, workspace)
             # This draft wins focus if it was more recently focused than
@@ -9497,13 +9497,13 @@ struct Desktop(Movable):
                 session_to_window.append(existing)
                 continue
             try:
-                var w = Window.from_file(
+                var window = Window.from_file(
                     basename(resolved),
                     _clip_rect_to_workspace(sw.win.rect, workspace), resolved,
                 )
-                w._last_focus_ms = sw.win.last_focus_ms
-                _apply_session_view(w.editor, sw.win)
-                self.windows.add(w^)
+                window._last_focus_ms = sw.win.last_focus_ms
+                _apply_session_view(window.editor, sw.win)
+                self.windows.add(window^)
                 var index = len(self.windows.windows) - 1
                 self._place_session_window(index, sw.win, workspace)
                 debug_log(String("[_restore_session] adding window index=")

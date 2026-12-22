@@ -505,9 +505,9 @@ def test_window_min_size_enforced_at_construction() raises:
     """Framework guarantees the rect is wide enough for close + maximize
     chrome and tall enough to hold both borders, even if the caller
     passed a smaller rect."""
-    var w = Window(String("tiny"), Rect(0, 0, 3, 1), List[String]())
-    assert_true(w.rect.width() >= 10)
-    assert_true(w.rect.height() >= 2)
+    var window = Window(String("tiny"), Rect(0, 0, 3, 1), List[String]())
+    assert_true(window.rect.width() >= 10)
+    assert_true(window.rect.height() >= 2)
     var ed = Window.editor_window(String("e"), Rect(5, 5, 8, 6), String(""))
     assert_true(ed.rect.width() >= 10)
     assert_true(ed.rect.height() >= 2)
@@ -1698,9 +1698,9 @@ def test_desktop_routes_alt_tap_to_focused_editor() raises:
 
 def test_window_manager_fit_into_keeps_maximized_pinned() raises:
     var wm = WindowManager()
-    var w = Window(String("M"), Rect(0, 1, 100, 25), List[String]())
-    w.is_maximized = True
-    wm.add(w^)
+    var window = Window(String("M"), Rect(0, 1, 100, 25), List[String]())
+    window.is_maximized = True
+    wm.add(window^)
     var smaller = Rect(0, 1, 60, 20)
     wm.fit_into(smaller)
     assert_true(wm.windows[0].rect == smaller)
@@ -1862,10 +1862,10 @@ def test_window_manager_fit_into_scales_restore_rect_for_maximized() raises:
     proportionally-correct place rather than reverting to the
     pre-resize coordinates."""
     var wm = WindowManager()
-    var w = Window(String("M"), Rect(0, 1, 100, 25), List[String]())
-    w._restore_rect = Rect(10, 5, 50, 15)
-    w.is_maximized = True
-    wm.add(w^)
+    var window = Window(String("M"), Rect(0, 1, 100, 25), List[String]())
+    window._restore_rect = Rect(10, 5, 50, 15)
+    window.is_maximized = True
+    wm.add(window^)
     wm.fit_into(Rect(0, 1, 100, 25))
     # Double both axes: width 100→200, height 24→48.
     wm.fit_into(Rect(0, 1, 200, 49))
@@ -1886,11 +1886,11 @@ def test_window_manager_title_hover_arms_for_editor_with_path() raises:
     left-click anywhere also drops the tracker so the title reverts
     to its short name."""
     var wm = WindowManager()
-    var w = Window.editor_window(
+    var window = Window.editor_window(
         String("hello.mojo"), Rect(2, 2, 30, 12), String("body"),
     )
-    w.editor.file_path = String("/tmp/proj/hello.mojo")
-    wm.add(w^)
+    window.editor.file_path = String("/tmp/proj/hello.mojo")
+    wm.add(window^)
     # Hover on the title row (y == rect.a.y == 2), at a column that
     # isn't the close button or the maximize/number indicator.
     var hover = Event.mouse_event(
@@ -1919,11 +1919,11 @@ def test_window_manager_title_hover_skips_unbacked_buffers() raises:
     a centered ``Untitled`` title with no path has nothing useful to
     show."""
     var wm = WindowManager()
-    var w = Window.editor_window(
+    var window = Window.editor_window(
         String("Untitled"), Rect(2, 2, 30, 12), String(""),
     )
     # editor.file_path is empty by default for editor_window().
-    wm.add(w^)
+    wm.add(window^)
     var hover = Event.mouse_event(
         Point(15, 2), MOUSE_BUTTON_NONE, pressed=True, motion=True,
     )
@@ -1938,11 +1938,11 @@ def test_window_manager_title_hover_reveals_full_path_in_titlebar() raises:
     var wm = WindowManager()
     # Wide enough that the full path fits between the close button and
     # the right-corner indicator once centered.
-    var w = Window.editor_window(
+    var window = Window.editor_window(
         String("hello.mojo"), Rect(2, 2, 52, 12), String("body"),
     )
-    w.editor.file_path = String("/tmp/proj/hello.mojo")
-    wm.add(w^)
+    window.editor.file_path = String("/tmp/proj/hello.mojo")
+    wm.add(window^)
     # No hover: short name on the title row, full path absent.
     var canvas = Canvas(60, 14)
     wm.paint(canvas)
@@ -1965,19 +1965,19 @@ def test_window_v_scrollbar_hit_arrows_and_thumb() raises:
     var lines = String("")
     for number in range(50):
         lines = lines + String("line ") + String(number) + String("\n")
-    var w = Window.editor_window(String("ed"), Rect(0, 0, 30, 10), lines)
+    var window = Window.editor_window(String("ed"), Rect(0, 0, 30, 10), lines)
     # Geometry: width 30, height 10. Scroll bar is at x = 29.
     # Up arrow at y=1 (border row a.y is 0, so a.y+1=1).
-    var hit_up = w.v_scrollbar_hit(Point(29, 1))
+    var hit_up = window.v_scrollbar_hit(Point(29, 1))
     assert_equal(hit_up[0], 1)
-    var hit_down = w.v_scrollbar_hit(Point(29, 8))
+    var hit_down = window.v_scrollbar_hit(Point(29, 8))
     assert_equal(hit_down[0], 5)
     # Scroll to the top — thumb sits at the top of the track.
-    w.editor.scroll_y = 0
-    var hit_thumb_top = w.v_scrollbar_hit(Point(29, 2))
+    window.editor.scroll_y = 0
+    var hit_thumb_top = window.v_scrollbar_hit(Point(29, 2))
     assert_equal(hit_thumb_top[0], 3)
     # Anything off the v-scrollbar column returns 0.
-    var miss = w.v_scrollbar_hit(Point(15, 4))
+    var miss = window.v_scrollbar_hit(Point(15, 4))
     assert_equal(miss[0], 0)
 
 
@@ -1985,17 +1985,17 @@ def test_window_v_scroll_by_clamps() raises:
     var lines = String("")
     for number in range(50):
         lines = lines + String("L") + String(number) + String("\n")
-    var w = Window.editor_window(String("ed"), Rect(0, 0, 30, 10), lines)
-    w.editor.scroll_y = 5
-    w.v_scroll_by(-1)
-    assert_equal(w.editor.scroll_y, 4)
-    w.v_scroll_by(100)
+    var window = Window.editor_window(String("ed"), Rect(0, 0, 30, 10), lines)
+    window.editor.scroll_y = 5
+    window.v_scroll_by(-1)
+    assert_equal(window.editor.scroll_y, 4)
+    window.v_scroll_by(100)
     # Buffer = 50 lines + trailing empty = 51; view height = 8; max = 43.
     var view_h = 10 - 2
-    var max_y = w.editor.buffer.line_count() - view_h
-    assert_equal(w.editor.scroll_y, max_y)
-    w.v_scroll_by(-1000)
-    assert_equal(w.editor.scroll_y, 0)
+    var max_y = window.editor.buffer.line_count() - view_h
+    assert_equal(window.editor.scroll_y, max_y)
+    window.v_scroll_by(-1000)
+    assert_equal(window.editor.scroll_y, 0)
 
 
 def test_window_v_scrollbar_track_click_centers_target() raises:
@@ -2007,41 +2007,41 @@ def test_window_v_scrollbar_track_click_centers_target() raises:
     var lines = String("")
     for number in range(50):
         lines = lines + String("L") + String(number) + String("\n")
-    var w = Window.editor_window(String("ed"), Rect(0, 0, 30, 10), lines)
+    var window = Window.editor_window(String("ed"), Rect(0, 0, 30, 10), lines)
     # Click below the thumb (part 4): track row 3 of 6.
-    var hit = w.v_scrollbar_hit(Point(29, 5))
+    var hit = window.v_scrollbar_hit(Point(29, 5))
     assert_equal(hit[0], 4)
     assert_equal(hit[1], 3)
-    w.v_scroll_to_track_pos(hit[1])
-    assert_equal(w.editor.scroll_y, 21)
+    window.v_scroll_to_track_pos(hit[1])
+    assert_equal(window.editor.scroll_y, 21)
     # Click at the very top of the track jumps to row 0 — already at the
     # file's start, so centering can't go negative; ``scroll_y`` clamps
     # to 0.
-    w.editor.scroll_y = 30
-    w.v_scroll_to_track_pos(0)
-    assert_equal(w.editor.scroll_y, 0)
+    window.editor.scroll_y = 30
+    window.v_scroll_to_track_pos(0)
+    assert_equal(window.editor.scroll_y, 0)
     # Click at the bottom of the track centers a row near the end of the
     # file. Track row 5 of 6 maps to row ``5*51/6 = 42``; centered that
     # leaves ``scroll_y = 42 - 4 = 38``, which is below ``max_scroll``
     # (43) — so the user lands with line 42 in the middle of the view
     # rather than glued to the bottom of the file.
-    w.v_scroll_to_track_pos(5)
-    assert_equal(w.editor.scroll_y, 38)
+    window.v_scroll_to_track_pos(5)
+    assert_equal(window.editor.scroll_y, 38)
 
 
 def test_window_v_scroll_drag_to_end() raises:
     var lines = String("")
     for number in range(50):
         lines = lines + String("L") + String(number) + String("\n")
-    var w = Window.editor_window(String("ed"), Rect(0, 0, 30, 10), lines)
+    var window = Window.editor_window(String("ed"), Rect(0, 0, 30, 10), lines)
     # Drag the thumb to the very bottom of the track.
-    w.v_drag_thumb_to(8, 0)
+    window.v_drag_thumb_to(8, 0)
     var view_h = 10 - 2
-    var max_y = w.editor.buffer.line_count() - view_h
-    assert_equal(w.editor.scroll_y, max_y)
+    var max_y = window.editor.buffer.line_count() - view_h
+    assert_equal(window.editor.scroll_y, max_y)
     # Drag to the top.
-    w.v_drag_thumb_to(2, 0)
-    assert_equal(w.editor.scroll_y, 0)
+    window.v_drag_thumb_to(2, 0)
+    assert_equal(window.editor.scroll_y, 0)
 
 
 # --- Phase-2 LSP plumbing tests --------------------------------------------
