@@ -7331,15 +7331,15 @@ struct Editor(Copyable, Movable):
                             Cell(String(" "), _bookmark_attr(), 1),
                         )
                 if self.line_numbers and is_first_seg and buf_row >= 0:
-                    var num_str = String(buf_row + 1)
-                    var num_w = len(num_str.as_bytes())
+                    var number_str = String(buf_row + 1)
+                    var number_w = len(number_str.as_bytes())
                     # Right-align inside the line-number gutter, leaving
                     # the trailing column as a one-cell separator.
-                    var sx = view.a.x + (line_number_gutter - 1) - num_w
+                    var sx = view.a.x + (line_number_gutter - 1) - number_w
                     if sx < view.a.x:
                         sx = view.a.x
                     _ = painter.put_text(
-                        canvas, Point(sx, sy_g), num_str,
+                        canvas, Point(sx, sy_g), number_str,
                         _bookmark_attr() if marked else ln_attr,
                     )
                 if dap_gutter > 0 and is_first_seg:
@@ -7974,13 +7974,13 @@ struct Editor(Copyable, Movable):
                                 Cell(String(" "), _bookmark_attr(), 1),
                             )
                     if self.line_numbers:
-                        var num_str = String(brow + 1)
-                        var num_w = len(num_str.as_bytes())
-                        var nx = view.a.x + (line_number_gutter - 1) - num_w
+                        var number_str = String(brow + 1)
+                        var number_w = len(number_str.as_bytes())
+                        var nx = view.a.x + (line_number_gutter - 1) - number_w
                         if nx < view.a.x:
                             nx = view.a.x
                         _ = painter.put_text(
-                            canvas, Point(nx, sy), num_str,
+                            canvas, Point(nx, sy), number_str,
                             _bookmark_attr() if marked else ln_attr,
                         )
                     # Line text from column 0 — sticky headers live at the

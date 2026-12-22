@@ -1025,21 +1025,21 @@ struct ReviewMode(Movable):
         var mid_w = mid_hi - mid_lo
         var file_number = self.current_file + 1 if total > 0 else 0
         # Line-weighted fill: each file's / change's share of the bar is
-        # proportional to how many lines it touches. ``num`` = changed lines
+        # proportional to how many lines it touches. ``number`` = changed lines
         # through the current change (all prior files + the current file up
         # to the current chunk); ``den`` = changed lines across the review.
-        var num = self.current_file_cum_lines
+        var number = self.current_file_cum_lines
         for file_index in range(self.current_file):
             if file_index < len(self.files):
-                num += self.files[file_index].changed_lines
+                number += self.files[file_index].changed_lines
         var den = 0
         for ref file in self.files:
             den += file.changed_lines
         var filled = 0
         if den > 0:
-            if num > den:
-                num = den
-            filled = mid_w * num // den
+            if number > den:
+                number = den
+            filled = mid_w * number // den
         var filled_bg = Attr(BLACK, GREEN)
         var empty_bg = Attr(WHITE, DARK_GRAY)
         if filled > 0:

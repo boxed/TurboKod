@@ -726,7 +726,7 @@ def parse_input(data: String) -> Tuple[Event, Int]:
     return (Event.key_event(_decode_first_codepoint(data)), cp_len)
 
 
-def _csi_mods_from(mod_num: Int) -> UInt8:
+def _csi_mods_from(mod_number: Int) -> UInt8:
     """Decode the xterm modifier-parameter (1 + shift|alt<<1|ctrl<<2|meta<<3).
 
     Bit 8 (meta) is the macOS Cmd key. xterm's standard mod values stop at
@@ -734,7 +734,7 @@ def _csi_mods_from(mod_num: Int) -> UInt8:
     to opt in to emitting the meta bit; terminals that don't won't reach
     this branch and behave exactly as before.
     """
-    var raw = mod_num - 1
+    var raw = mod_number - 1
     if raw < 0:
         raw = 0
     var mods: UInt8 = MOD_NONE
@@ -745,26 +745,26 @@ def _csi_mods_from(mod_num: Int) -> UInt8:
     return mods
 
 
-def _tilde_key(num: Int) -> UInt32:
-    """The key a ``CSI <num> ~`` sequence names, or 0 for none we know."""
-    if num == 1:  return KEY_HOME
-    if num == 2:  return KEY_INSERT
-    if num == 3:  return KEY_DELETE
-    if num == 4:  return KEY_END
-    if num == 5:  return KEY_PAGEUP
-    if num == 6:  return KEY_PAGEDOWN
-    if num == 11: return KEY_F1
-    if num == 12: return KEY_F2
-    if num == 13: return KEY_F3
-    if num == 14: return KEY_F4
-    if num == 15: return KEY_F5
-    if num == 17: return KEY_F6
-    if num == 18: return KEY_F7
-    if num == 19: return KEY_F8
-    if num == 20: return KEY_F9
-    if num == 21: return KEY_F10
-    if num == 23: return KEY_F11
-    if num == 24: return KEY_F12
+def _tilde_key(number: Int) -> UInt32:
+    """The key a ``CSI <number> ~`` sequence names, or 0 for none we know."""
+    if number == 1:  return KEY_HOME
+    if number == 2:  return KEY_INSERT
+    if number == 3:  return KEY_DELETE
+    if number == 4:  return KEY_END
+    if number == 5:  return KEY_PAGEUP
+    if number == 6:  return KEY_PAGEDOWN
+    if number == 11: return KEY_F1
+    if number == 12: return KEY_F2
+    if number == 13: return KEY_F3
+    if number == 14: return KEY_F4
+    if number == 15: return KEY_F5
+    if number == 17: return KEY_F6
+    if number == 18: return KEY_F7
+    if number == 19: return KEY_F8
+    if number == 20: return KEY_F9
+    if number == 21: return KEY_F10
+    if number == 23: return KEY_F11
+    if number == 24: return KEY_F12
     return UInt32(0)
 
 
@@ -823,8 +823,8 @@ def _parse_csi(data: String) -> Tuple[Event, Int]:
     Recognized forms:
 
     * ``CSI A/B/C/D/H/F``                   — bare arrow / Home / End
-    * ``CSI <num>~``                        — F-keys, PageUp/Down, Insert/Delete
-    * ``CSI <num> ; <mod> <letter>``        — arrows / nav with modifiers
+    * ``CSI <number>~``                        — F-keys, PageUp/Down, Insert/Delete
+    * ``CSI <number> ; <mod> <letter>``        — arrows / nav with modifiers
     * ``CSI 27 ; <mod> ; <cp> ~``           — xterm modifyOtherKeys=2
     * ``CSI <cp> ; <mod> u``                — kitty kbd protocol
 

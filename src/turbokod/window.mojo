@@ -1859,29 +1859,29 @@ struct Window(Copyable, Movable):
                 canvas, Point(self.rect.a.x, self.rect.a.y), border,
             )
         # Window number plus a maximize/restore button at top-RIGHT, drawn
-        # whether or not the window is focused. Format: ``<num>=[▲]`` while
-        # normal, ``<num>=[▼]`` while maximized. The bare-number fallback is
+        # whether or not the window is focused. Format: ``<number>=[▲]`` while
+        # normal, ``<number>=[▼]`` while maximized. The bare-number fallback is
         # only used on windows too narrow to fit the indicator.
-        var num_str = String(number)
-        var num_len = display_columns(num_str)
-        if self.rect.width() >= num_len + 9:
+        var number_str = String(number)
+        var number_len = display_columns(number_str)
+        if self.rect.width() >= number_len + 9:
             var arrow: String
             if self.is_maximized:
                 arrow = String("▼")
             else:
                 arrow = String("▲")
-            var indicator = num_str + String("=[") + arrow + String("]")
+            var indicator = number_str + String("=[") + arrow + String("]")
             _ = painter.put_text(
                 canvas,
-                Point(self.rect.b.x - num_len - 5, self.rect.a.y),
+                Point(self.rect.b.x - number_len - 5, self.rect.a.y),
                 indicator,
                 border,
             )
-        elif self.rect.width() >= num_len + 6:
+        elif self.rect.width() >= number_len + 6:
             _ = painter.put_text(
                 canvas,
-                Point(self.rect.b.x - num_len - 2, self.rect.a.y),
-                num_str,
+                Point(self.rect.b.x - number_len - 2, self.rect.a.y),
+                number_str,
                 border,
             )
         if self.is_editor:
@@ -2659,7 +2659,7 @@ struct WindowManager(Movable):
             # editors arm). The title is centered, so the binding
             # constraint is the wider of the two chrome zones it must
             # clear: the right-corner number/maximize indicator
-            # (``<num>=[▲]`` → ``num_len + 5`` cells) beats the 3-cell
+            # (``<number>=[▲]`` → ``number_len + 5`` cells) beats the 3-cell
             # close button at the left. Reserving that on *each* side
             # (plus the 2 framing spaces ``paint_window_title`` adds)
             # keeps the centered path from being overpainted by the
@@ -2668,9 +2668,9 @@ struct WindowManager(Movable):
             if window_index == self._title_hover_index and self.windows[window_index].is_editor:
                 var path = self.windows[window_index].editor.file_path
                 if len(path.as_bytes()) > 0:
-                    var num_len = display_columns(String(window_index + 1))
+                    var number_len = display_columns(String(window_index + 1))
                     var maxc = self.windows[window_index].rect.width() \
-                        - 2 * (num_len + 5) - 2
+                        - 2 * (number_len + 5) - 2
                     title = _fit_title_path(path, maxc)
             self.windows[window_index].paint(
                 canvas, title, fwin, window_index + 1, sub,

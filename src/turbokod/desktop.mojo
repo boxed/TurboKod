@@ -11440,17 +11440,17 @@ struct Desktop(Movable):
             self._review_jump_to_file(i)
 
     def native_review_progress(self) -> Tuple[Int, Int]:
-        """``(num, den)`` of the toolbar's line-weighted progress: changed
+        """``(number, den)`` of the toolbar's line-weighted progress: changed
         lines through the current change, over all changed lines (what the
         in-grid bar fills by)."""
-        var num = self.review.current_file_cum_lines
+        var number = self.review.current_file_cum_lines
         for file_index in range(self.review.current_file):
             if file_index < len(self.review.files):
-                num += self.review.files[file_index].changed_lines
+                number += self.review.files[file_index].changed_lines
         var den = 0
         for ref file in self.review.files:
             den += file.changed_lines
-        return (min(num, den), den)
+        return (min(number, den), den)
 
     # --- macOS-style and Mac OS 9 UI: tool-pane headers ------------------
 

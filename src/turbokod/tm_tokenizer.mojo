@@ -931,15 +931,15 @@ def _unpack_groups(packed: String) -> List[String]:
     var bytes = packed.as_bytes()
     var offset = 0
     while offset < len(bytes):
-        var num = 0
+        var number = 0
         while offset < len(bytes) and Int(bytes[offset]) >= 0x30 and Int(bytes[offset]) <= 0x39:
-            num = num * 10 + (Int(bytes[offset]) - 0x30)
+            number = number * 10 + (Int(bytes[offset]) - 0x30)
             offset += 1
         if offset >= len(bytes) or Int(bytes[offset]) != 0x3A:  # ':'
             break
         offset += 1  # skip ':'
-        out.append(byte_slice(packed, offset, offset + num))
-        offset += num
+        out.append(byte_slice(packed, offset, offset + number))
+        offset += number
     return out^
 
 

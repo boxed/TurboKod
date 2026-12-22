@@ -731,24 +731,24 @@ def test_review_progress_spans_whole_changeset() raises:
     # and assert the changeset-wide numerator never goes backward and tops out
     # at the denominator on the final change.
     var prior = 0
-    var last_num = 0
+    var last_number = 0
     var f = 0
     while f < 3:
         rv.current_file = f
         # Stepping through this file's boundaries, then finishing it (-1).
         var b2 = 0
         while b2 <= 6:
-            var num = prior + rv.changed_lines_through(b2)
-            assert_true(num >= last_num)
-            assert_true(num <= den)
-            last_num = num
+            var number = prior + rv.changed_lines_through(b2)
+            assert_true(number >= last_number)
+            assert_true(number <= den)
+            last_number = number
             b2 += 1
         var done = prior + rv.changed_lines_through(-1)
-        assert_true(done >= last_num)
-        last_num = done
+        assert_true(done >= last_number)
+        last_number = done
         prior += rv.files[f].changed_lines
         f += 1
-    assert_equal(last_num, den)  # 100% on the last change of the last file
+    assert_equal(last_number, den)  # 100% on the last change of the last file
 
     # Re-opening (rebuilding) the changeset must not accumulate stale per-file
     # totals — len(files) stays aligned with the file list.

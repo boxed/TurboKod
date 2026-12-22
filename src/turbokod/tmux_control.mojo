@@ -271,7 +271,7 @@ struct TmuxControl(Copyable, Movable):
     def _flag(self, i: Int) -> Bool:
         return i < len(self._info) and self._info[i] == String("1")
 
-    def _num(self, i: Int) -> Int:
+    def _number(self, i: Int) -> Int:
         if i >= len(self._info):
             return 0
         try:
@@ -283,7 +283,7 @@ struct TmuxControl(Copyable, Movable):
         """Put the captured screen (and its history) into the emulator,
         then the cursor and the modes the program had set."""
         var alt = self._flag(3)
-        var height = self._num(4)
+        var height = self._number(4)
         var s = String("\x1b[0m")
         if alt:
             # The capture is the history and then the alternate screen;
@@ -302,8 +302,8 @@ struct TmuxControl(Copyable, Movable):
             s += _rows(screen)
         else:
             s += _rows(self._capture)
-        s += String("\x1b[") + String(self._num(2) + 1) + String(";") \
-            + String(self._num(1) + 1) + String("H")
+        s += String("\x1b[") + String(self._number(2) + 1) + String(";") \
+            + String(self._number(1) + 1) + String("H")
         if self._flag(5):
             s += String("\x1b[?1003h")
         elif self._flag(6):
