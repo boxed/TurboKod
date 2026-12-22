@@ -839,10 +839,10 @@ struct DapManager(Copyable, Movable):
         )
         if Int(tfd) >= 0:
             self.client.process.own_trace_fd(tfd)
-            var hdr = String("session start argv:")
+            var header = String("session start argv:")
             for ref argument in self.spawn_argv:
-                hdr = hdr + String(" ") + argument
-            self.client.process.trace(hdr)
+                header = header + String(" ") + argument
+            self.client.process.trace(header)
         var init_args = dap_initialize_arguments(
             String("turbokod"), spec.name,
         )

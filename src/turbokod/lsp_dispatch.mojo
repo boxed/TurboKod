@@ -1603,10 +1603,10 @@ struct LspManager(Copyable, Movable):
             )
             if Int(tfd) >= 0:
                 client.process.own_trace_fd(tfd)
-                var hdr = String("session start argv:")
+                var header = String("session start argv:")
                 for ref argument in argv:
-                    hdr = hdr + String(" ") + argument
-                client.process.trace(hdr)
+                    header = header + String(" ") + argument
+                client.process.trace(header)
         if self._pool != 0:
             var key = server_key(language_id, argv)
             var addr = new_channel(client^, key)

@@ -349,11 +349,11 @@ def parse_unified_diff_files(diff: String) -> List[ChangedFile]:
             # with spaces in C-string form, so a `` b/`` embedded in such a
             # quoted path remains an ambiguity this simple scan can't fully
             # resolve — acceptable for the rename/mode-only fallback.)
-            var hdr_end = 0
-            while hdr_end < len(chunk_bytes) and chunk_bytes[hdr_end] != 0x0A:
-                hdr_end += 1
-            var hdr = String(StringSpan(unsafe_from_utf8=chunk_bytes[:hdr_end]))
-            var header_bytes = hdr.as_bytes()
+            var header_end = 0
+            while header_end < len(chunk_bytes) and chunk_bytes[header_end] != 0x0A:
+                header_end += 1
+            var header = String(StringSpan(unsafe_from_utf8=chunk_bytes[:header_end]))
+            var header_bytes = header.as_bytes()
             # Locate `` a/``.
             var a = 0
             while a + 2 < len(header_bytes) and not (header_bytes[a] == 0x20 and header_bytes[a + 1] == 0x61

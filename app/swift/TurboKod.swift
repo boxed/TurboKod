@@ -7940,7 +7940,7 @@ private enum GitPane {
     static let unstaged = 3, staged = 4, info = 5
 }
 private enum GitLine {
-    static let fileHdr = 1, info = 2, ctx = 3, add = 4, rem = 5, sep = 7
+    static let fileHeader = 1, info = 2, ctx = 3, add = 4, rem = 5, sep = 7
     static let reindent = 8   // whitespace-only change: one row for the -/+ pair
 }
 
@@ -8904,7 +8904,7 @@ final class GitController: GitViewBase, NSTableViewDataSource, NSTableViewDelega
             case GitLine.rem: attrs[.backgroundColor] = remBg; shown = "- " + text
             case GitLine.ctx: shown = "  " + text
             case GitLine.reindent: attrs[.backgroundColor] = reindentBg; shown = "~ " + text
-            case GitLine.fileHdr:
+            case GitLine.fileHeader:
                 attrs[.font] = NSFont.monospacedSystemFont(ofSize: 12, weight: .bold)
             case GitLine.sep:
                 shown = "  ⋯"
@@ -17350,7 +17350,7 @@ final class PlatinumGitView: GitViewBase, GitSurface {
             case GitLine.rem: line.bg = remBg; line.lead = ("-", fg)
             case GitLine.ctx: line.lead = ("", fg)
             case GitLine.reindent: line.bg = reindentBg; line.lead = ("~", fg)
-            case GitLine.fileHdr: line.runs = [(text, fg)]; line.font = Platinum.system
+            case GitLine.fileHeader: line.runs = [(text, fg)]; line.font = Platinum.system
             case GitLine.sep: line.runs = [("  ⋯", fg.withAlphaComponent(0.4))]
             default: break
             }

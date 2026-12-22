@@ -311,11 +311,11 @@ struct MergeView(Movable):
                         rows.append(RenderRow(_ROW_TEXT, line, -1, -1))
                 case .conflict(ref ours, ref theirs, _):
                     var st_choice = self.states[conflict_index].choice
-                    var hdr = String("── Conflict ") + String(conflict_index + 1) \
+                    var header = String("── Conflict ") + String(conflict_index + 1) \
                         + String("/") + String(self.conflict_count) + String(" ──")
                     if st_choice != CHOICE_NONE:
-                        hdr += String("  ✓")
-                    rows.append(RenderRow(_ROW_HEADER, hdr^, conflict_index, -1))
+                        header += String("  ✓")
+                    rows.append(RenderRow(_ROW_HEADER, header^, conflict_index, -1))
                     if st_choice == CHOICE_EDIT:
                         ref ed = self.states[conflict_index].edited_lines
                         if len(ed) == 0:

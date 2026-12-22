@@ -641,18 +641,18 @@ struct LspProcess(Copyable, Movable):
     def _extract_one_message(mut self) -> Optional[String]:
         """Scan ``_read_buffer`` for a complete framed payload; if one is
         present, slice it out, advance past it, and return it."""
-        var hdr_end = _find_double_crlf(self._read_buffer, self._read_head)
-        if hdr_end < 0:
+        var header_end = _find_double_crlf(self._read_buffer, self._read_head)
+        if header_end < 0:
             return Optional[String]()
         var content_length = _parse_content_length(
-            self._read_buffer, self._read_head, hdr_end,
+            self._read_buffer, self._read_head, header_end,
         )
         if content_length < 0:
             # Malformed header block — drop the framed prefix so we don't
             # spin forever; the next bytes are probably garbage anyway.
-            self._consume_read(hdr_end + 4)
+            self._consume_read(header_end + 4)
             return Optional[String]()
-        var body_start = hdr_end + 4
+        var body_start = header_end + 4
         if len(self._read_buffer) - body_start < content_length:
             return Optional[String]()
         var body = String(StringSpan(unsafe_from_utf8=Span(unsafe_ptr=self._read_buffer.unsafe_ptr().unsafe_offset(body_start), length=content_length)))
@@ -806,14 +806,14 @@ def _find_double_crlf(buffer: List[UInt8], start: Int = 0) -> Int:
     return -1
 
 
-def _parse_content_length(buffer: List[UInt8], start: Int, hdr_end: Int) -> Int:
-    """Find ``Content-Length: N`` in the header block ``buffer[start:hdr_end]``
+def _parse_content_length(buffer: List[UInt8], start: Int, header_end: Int) -> Int:
+    """Find ``Content-Length: N`` in the header block ``buffer[start:header_end]``
     (case-insensitive on the field name) and return ``N``. Returns -1 if
     not found / malformed."""
     var name = String("content-length")
     var bytes = name.as_bytes()
     var offset = start
-    while offset + len(bytes) <= hdr_end:
+    while offset + len(bytes) <= header_end:
         # Match the header name case-insensitively against the prefix
         # starting at position ``offset``.
         var ok = True
@@ -824,13 +824,13 @@ def _parse_content_length(buffer: List[UInt8], start: Int, hdr_end: Int) -> Int:
         if ok:
             var p = offset + len(bytes)
             # Skip optional ``: `` and any whitespace.
-            if p < hdr_end and buffer[p] == 0x3A:
+            if p < header_end and buffer[p] == 0x3A:
                 p += 1
-            while p < hdr_end and (buffer[p] == 0x20 or buffer[p] == 0x09):
+            while p < header_end and (buffer[p] == 0x20 or buffer[p] == 0x09):
                 p += 1
             var n = 0
             var saw_digit = False
-            while p < hdr_end and Int(buffer[p]) >= 0x30 and Int(buffer[p]) <= 0x39:
+            while p < header_end and Int(buffer[p]) >= 0x30 and Int(buffer[p]) <= 0x39:
                 n = n * 10 + Int(buffer[p]) - 0x30
                 saw_digit = True
                 p += 1
@@ -838,7 +838,7 @@ def _parse_content_length(buffer: List[UInt8], start: Int, hdr_end: Int) -> Int:
                 return n
             return -1
         # Skip to the next line (header lines are separated by ``\r\n``).
-        while offset < hdr_end and buffer[offset] != 0x0A:
+        while offset < header_end and buffer[offset] != 0x0A:
             offset += 1
         offset += 1
     return -1

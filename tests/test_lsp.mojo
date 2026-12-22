@@ -259,8 +259,8 @@ def test_lsp_framer_finds_double_crlf() raises:
 
 def test_lsp_framer_parses_content_length() raises:
     var buf = _bytes_of(String("Content-Length: 42\r\n\r\n"))
-    var hdr_end = _find_double_crlf(buf)
-    assert_equal(_parse_content_length(buf, 0, hdr_end), 42)
+    var header_end = _find_double_crlf(buf)
+    assert_equal(_parse_content_length(buf, 0, header_end), 42)
     var buf2 = _bytes_of(String("content-length: 7\r\n\r\n"))
     assert_equal(_parse_content_length(buf2, 0, _find_double_crlf(buf2)), 7)
     var buf3 = _bytes_of(String(

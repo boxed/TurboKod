@@ -179,13 +179,13 @@ struct GitGutterMenu(Movable):
                 canvas, Point(self.req.text_x, ry), self.req.head_lines[head_line_index], rem_attr,
             )
         # Header / Revert bar — a green button so it reads as the action.
-        var hdr_attr = Attr(BLACK, GREEN)
+        var header_attr = Attr(BLACK, GREEN)
         painter.fill(
             canvas, Rect(rect.a.x, lay.header_row, rect.b.x, lay.header_row + 1),
-            String(" "), hdr_attr,
+            String(" "), header_attr,
         )
         _ = painter.put_text(
-            canvas, Point(self.req.text_x, lay.header_row), _LABEL_REVERT, hdr_attr,
+            canvas, Point(self.req.text_x, lay.header_row), _LABEL_REVERT, header_attr,
         )
 
     def handle_key(mut self, event: Event) -> Bool:
