@@ -10813,9 +10813,9 @@ final class MacTestList: NSView, TestListView, NSTableViewDataSource, NSTableVie
     init(act: @escaping (Int, Int, String) -> Void) {
         self.act = act
         super.init(frame: .zero)
-        let c = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("test"))
-        c.resizingMask = .autoresizingMask
-        table.addTableColumn(c)
+        let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("test"))
+        column.resizingMask = .autoresizingMask
+        table.addTableColumn(column)
         table.headerView = nil
         table.style = .fullWidth
         table.rowHeight = 20
@@ -11787,12 +11787,12 @@ final class DebugInspectOverlay: NSView, NSTableViewDataSource, NSTableViewDeleg
                           (varsTable, [("name", "Name", 140.0, false), ("value", "Value", 260.0, true),
                                        ("type", "Type", 90.0, false)])] {
             for (id, title, w, flexible) in cols {
-                let c = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(id))
-                c.title = title
-                c.width = CGFloat(w)
-                c.minWidth = 40
-                c.resizingMask = flexible ? [.autoresizingMask, .userResizingMask] : .userResizingMask
-                t.addTableColumn(c)
+                let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(id))
+                column.title = title
+                column.width = CGFloat(w)
+                column.minWidth = 40
+                column.resizingMask = flexible ? [.autoresizingMask, .userResizingMask] : .userResizingMask
+                t.addTableColumn(column)
             }
             t.style = .fullWidth
             t.rowHeight = 20
@@ -12532,14 +12532,14 @@ final class DeclarativeController: NSObject, NSTextFieldDelegate, NSTableViewDat
         case "table":
             let t = NSTableView()
             for (columnIndex, title) in (n["opts"] as? [String] ?? []).enumerated() {
-                let c = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("\(columnIndex)"))
-                c.title = title
+                let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("\(columnIndex)"))
+                column.title = title
                 if columnIndex == 0 && has(n, UIFlag.CHECKABLE) {
-                    c.width = 24
-                    c.minWidth = 24
-                    c.maxWidth = 24
+                    column.width = 24
+                    column.minWidth = 24
+                    column.maxWidth = 24
                 }
-                t.addTableColumn(c)
+                t.addTableColumn(column)
             }
             t.usesAlternatingRowBackgroundColors = true
             // Leading columns fit their text (``fitColumns``); the last
