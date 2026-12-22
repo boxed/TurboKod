@@ -275,9 +275,9 @@ struct StatusBar(Movable):
         if self.git_dirty:
             _ = painter.put_text(canvas, Point(x, y), String("●"), Attr(GREEN, LIGHT_GRAY))
             x += 2
-            var lbl = String("uncommitted")
-            _ = painter.put_text(canvas, Point(x, y), lbl, description_attr)
-            x += display_columns(lbl) + 2
+            var uncommitted_label = String("uncommitted")
+            _ = painter.put_text(canvas, Point(x, y), uncommitted_label, description_attr)
+            x += display_columns(uncommitted_label) + 2
         # Unpushed-commits indicator, just after the dirty dot: an up-arrow
         # plus "N unpushed" flags commits that are committed locally but not
         # yet on the upstream. Independent of ``git_dirty`` — a clean tree

@@ -252,8 +252,8 @@ struct ColorPickerDialog(Movable):
         for mouse hit-testing."""
         var label_x = rect.a.x + 3 + display_columns(String("Color space:  "))
         var left = label_x
-        var lbl = _mode_label(self.mode)
-        var right = label_x + 2 + display_columns(lbl) + 1
+        var label = _mode_label(self.mode)
+        var right = label_x + 2 + display_columns(label) + 1
         return (left, right)
 
     def _channel_row_y(self, rect: Rect, i: Int) -> Int:
@@ -293,14 +293,14 @@ struct ColorPickerDialog(Movable):
         _ = canvas.put_text(
             Point(content_x, space_y), String("Color space:  "), attr, clip,
         )
-        var lbl = _mode_label(self.mode)
+        var label = _mode_label(self.mode)
         var arrows = self._mode_arrows_x(rect)
         _ = canvas.put_text(Point(arrows[0], space_y), String("‹ "), attr, clip)
         _ = canvas.put_text(
-            Point(arrows[0] + 2, space_y), lbl, selected_attr, clip,
+            Point(arrows[0] + 2, space_y), label, selected_attr, clip,
         )
         _ = canvas.put_text(
-            Point(arrows[0] + 2 + display_columns(lbl) + 1, space_y),
+            Point(arrows[0] + 2 + display_columns(label) + 1, space_y),
             String("›"), attr, clip,
         )
         # Channel rows.
