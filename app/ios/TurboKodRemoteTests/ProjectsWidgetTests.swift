@@ -84,6 +84,7 @@ final class ProjectsWidgetTests: XCTestCase {
         XCTAssertEqual(rows.map(\.working), [false, true, false])
         XCTAssertEqual(rows.map(\.task), ["fix", nil, nil])
         XCTAssertEqual(rows.map(\.link.root), ["/p/beta.tasks/fix", nil, "/p/alpha"])
+        XCTAssertEqual(rows.map(\.link.bell), [true, false, false])
         for row in rows { XCTAssertEqual(ProjectLink(row.link.url), row.link) }
         let odd = ProjectLink(host: studio, group: "/p/å & b=c+d #1", root: "/p/x?y%20z")
         XCTAssertEqual(ProjectLink(odd.url), odd)

@@ -172,9 +172,7 @@ struct InboxSection: View {
                 if s.claude == "working" { busy.append(card) } else { waiting.append(card) }
             }
         }
-        // A question first, then a failure, then a finished turn.
-        let rank = ["blocked": 0, "failed": 1, "idle": 2]
-        waiting.sort { rank[$0.session.claude, default: 3] < rank[$1.session.claude, default: 3] }
+        waiting.sort { waitingRank($0.session.claude) < waitingRank($1.session.claude) }
         cards = waiting
         working = busy
     }

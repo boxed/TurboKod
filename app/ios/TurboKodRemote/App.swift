@@ -72,6 +72,28 @@ struct RootView: View {
             destination.append(RepoInfo(group: link.group))
         }
         path = destination
+        if link.bell { await openBell(link, from: destination, on: connection) }
+    }
+
+    /// On from the project to the terminal that pinged, unless the user has
+    /// gone elsewhere meanwhile. The Mac says which it is now: the widget's
+    /// bell can be old. A link that died in the background fails the
+    /// question once that's noticed, so it's asked again on the next one.
+    private func openBell(_ link: ProjectLink, from start: NavigationPath, on connection: Connection) async {
+        let deadline = Date() + 15
+        while Date() < deadline {
+            let found = try? await connection.remote?.pinged(group: link.group, root: link.root)
+            guard !Task.isCancelled, path == start else { return }
+            if let found {
+                guard let bell = found.first else { return }
+                var destination = NavigationPath([connection.host])
+                destination.append(bell.project)
+                if let terminal = bell.terminal { destination.append(terminal) }
+                path = destination
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(300))
+        }
     }
 }
 

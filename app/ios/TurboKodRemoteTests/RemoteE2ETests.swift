@@ -277,6 +277,47 @@ final class RemoteE2ETests: XCTestCase {
         }
     }
 
+    /// A tap on a bell goes on to the terminal that pinged, from the
+    /// checkout or its repository; one already seen, only to the project.
+    func testATapOnABell() async throws {
+        let mac = try scratch()
+        KnownHosts.set(mac.host.hostPort, mac.hostKey)
+        let connection = Connection(host: mac.host)
+        connection.softwareKeyPEM = mac.pem
+        Connections.shared.adopt(connection)
+        await connection.connect()
+        let remote = try XCTUnwrap(connection.remote)
+        let name = (mac.project as NSString).lastPathComponent
+        for (shot, root) in [("widget-tap-bell", mac.project), ("widget-tap-bell-repo", nil)] {
+            try await remote.terminalSeen(session: "proj-shell")
+            await ClaudePanes.send(connection, "proj-shell", text: "printf '\\033]7501;state=blocked\\007'", keys: ["Enter"])
+            var pinged = try await remote.pinged(group: mac.project, root: root)
+            for _ in 0..<30 where pinged.isEmpty {
+                try await Task.sleep(for: .milliseconds(200))
+                pinged = try await remote.pinged(group: mac.project, root: root)
+            }
+            XCTAssertEqual(pinged.map(\.terminal?.session), ["proj-shell"])
+            let kind = try XCTUnwrap(pinged.first?.terminal?.kind)
+            let tapped = TappedProject()
+            let link = ProjectLink(host: mac.host.id, group: mac.project, root: root, bell: true)
+            tapped.link = link
+            let view = RootView(hosts: [mac.host], tapped: tapped).environmentObject(HostStore(hosts: [mac.host]))
+            try await screen(view, shot, seconds: 3) { window in
+                XCTAssertEqual(self.titles(window), ["TurboKod", "e2e", name, kind], shot)
+                XCTAssertNil(tapped.link)
+                let left = try await remote.pinged(group: mac.project, root: nil)
+                XCTAssertTrue(left.isEmpty, "looking at it is seeing it")
+                guard root != nil else { return }
+                tapped.link = link
+                try await Task.sleep(for: .seconds(2))
+                XCTAssertEqual(self.titles(window), ["TurboKod", "e2e", name], "seen already")
+            }
+            // Only a change to `blocked` pings: clear it for the next one.
+            await ClaudePanes.send(connection, "proj-shell", text: "printf '\\033]7501;state=clear\\007'", keys: ["Enter"])
+            try await Task.sleep(for: .milliseconds(500))
+        }
+    }
+
     static let claudePrompt = [
         "⏺ Update(settings/base.py)",
         "  ⎿  Updated settings/base.py with 1 addition and 1 removal",

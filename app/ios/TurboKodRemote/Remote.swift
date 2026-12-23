@@ -51,6 +51,12 @@ struct TerminalInfo: Decodable, Identifiable, Hashable {
     var id: String { session }
 }
 
+/// How much what a Claude is doing wants the user, the most first: a
+/// question, then a failure, then a finished turn.
+func waitingRank(_ claude: String) -> Int {
+    ["blocked", "failed", "idle"].firstIndex(of: claude) ?? 3
+}
+
 struct EditorInfo: Decodable, Identifiable, Hashable {
     var path: String
     var dirty: Bool
@@ -255,6 +261,23 @@ final class RemoteClient {
     }
     func terminals(project: String) async throws -> [TerminalInfo] {
         try await request("terminals", ["project": project], as: [TerminalInfo].self)
+    }
+    /// The unseen pings in a repository, or its checkout `root`, the one that
+    /// most wants the user first; `terminal` is nil for one that isn't from
+    /// a terminal the phone can open (the debugger).
+    func pinged(group: String, root: String?) async throws -> [(project: ProjectInfo, terminal: TerminalInfo?)] {
+        var found: [(project: ProjectInfo, terminal: TerminalInfo?)] = []
+        for project in try await projects() where project.unseen > 0 && project.group == group {
+            if let root, project.root != root { continue }
+            let terminals = try await terminals(project: project.root).filter { $0.unseen ?? 0 > 0 }
+            found += terminals.map { (project, $0) }
+            if terminals.isEmpty { found.append((project, nil)) }
+        }
+        func rank(_ terminal: TerminalInfo?) -> Int { terminal.map { waitingRank($0.claude) } ?? Int.max }
+        if let first = found.indices.min(by: { rank(found[$0].terminal) < rank(found[$1].terminal) }) {
+            found.insert(found.remove(at: first), at: 0)
+        }
+        return found
     }
     struct TerminalSeen: Decodable {}
     /// The user looked at the terminal on `session` here: its pings are

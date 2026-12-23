@@ -39,17 +39,19 @@ struct WidgetMac: Codable, Hashable {
 }
 
 /// Where a tap on the widget goes: a project, or a repository (its list of
-/// tasks) when `root` is nil. Only the widget opens these, so the scheme
-/// isn't registered.
+/// tasks) when `root` is nil; with `bell`, on to the terminal that pinged.
+/// Only the widget opens these, so the scheme isn't registered.
 struct ProjectLink: Hashable {
     var host: UUID
     var group: String
     var root: String?
+    var bell: Bool
 
-    init(host: UUID, group: String, root: String?) {
+    init(host: UUID, group: String, root: String?, bell: Bool = false) {
         self.host = host
         self.group = group
         self.root = root
+        self.bell = bell
     }
 
     init?(_ url: URL) {
@@ -58,7 +60,7 @@ struct ProjectLink: Hashable {
         else { return nil }
         func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
         guard let host = value("mac").flatMap(UUID.init(uuidString:)), let group = value("group") else { return nil }
-        self.init(host: host, group: group, root: value("root"))
+        self.init(host: host, group: group, root: value("root"), bell: value("bell") != nil)
     }
 
     var url: URL {
@@ -67,6 +69,7 @@ struct ProjectLink: Hashable {
         parts.host = "project"
         parts.queryItems = [URLQueryItem(name: "mac", value: host.uuidString), URLQueryItem(name: "group", value: group)]
         if let root { parts.queryItems?.append(URLQueryItem(name: "root", value: root)) }
+        if bell { parts.queryItems?.append(URLQueryItem(name: "bell", value: "1")) }
         return parts.url!
     }
 }
@@ -82,8 +85,8 @@ struct WidgetRow: Hashable {
     var link: ProjectLink
 
     /// One row per repository, the ones with a bell first, then the ones
-    /// where Claude is working. A tap opens the checkout with the bell, or
-    /// the only one open; else the repository.
+    /// where Claude is working. A tap opens the terminal with the bell; else
+    /// the only checkout open, or the repository.
     static func rows(_ macs: [WidgetMac]) -> [WidgetRow] {
         var rows: [WidgetRow] = []
         for mac in macs {
@@ -97,7 +100,8 @@ struct WidgetRow: Hashable {
                     name: (group as NSString).lastPathComponent,
                     task: target.flatMap { $0.root == group ? nil : ($0.root as NSString).lastPathComponent },
                     mac: mac.name, bell: !pinged.isEmpty, working: open.contains(where: \.working),
-                    link: ProjectLink(host: mac.host, group: group, root: target?.root)))
+                    link: ProjectLink(host: mac.host, group: group, root: target?.root,
+                                      bell: !pinged.isEmpty)))
             }
         }
         return rows.filter(\.bell) + rows.filter { !$0.bell && $0.working } + rows.filter { !$0.bell && !$0.working }

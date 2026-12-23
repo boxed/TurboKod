@@ -157,6 +157,7 @@ struct ConnectionView: View {
         // connection fails, and a pushed project must keep its destination.
         .navigationDestination(for: ProjectInfo.self) { ProjectView(connection: connection, project: $0) }
         .navigationDestination(for: RepoInfo.self) { RepoView(connection: connection, repo: $0) }
+        .navigationDestination(for: TerminalInfo.self) { TerminalPage(connection: connection, terminal: $0) }
         .task { await connection.start() }
         // No disconnect on disappear: pushing a project hides this view too.
         // The connection stays: `Connections` keeps it for the app's life.

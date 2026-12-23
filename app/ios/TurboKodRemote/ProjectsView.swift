@@ -425,7 +425,7 @@ struct ProjectView: View {
                 }
                 ForEach(terminals) { t in
                     NavigationLink {
-                        terminalScreen(t)
+                        TerminalPage(connection: connection, terminal: t)
                     } label: {
                         HStack {
                             Image(systemName: t.kind == "claude" ? "sparkles" : "terminal")
@@ -524,7 +524,7 @@ struct ProjectView: View {
                 startPane(claude: true, prompt: prompt)
             }
         }
-        .navigationDestination(item: $startedPane) { terminalScreen($0) }
+        .navigationDestination(item: $startedPane) { TerminalPage(connection: connection, terminal: $0) }
         .refreshable { await load() }
         .task { await poll(every: 3) { await load() } }
     }
@@ -535,14 +535,6 @@ struct ProjectView: View {
         guard terminals.allSatisfy({ $0.unseen != nil }) else { return 0 }
         let all = tasks.first { $0.path == project.root }?.unseen ?? 0
         return max(0, all - terminals.reduce(0) { $0 + ($1.unseen ?? 0) })
-    }
-
-    private func terminalScreen(_ t: TerminalInfo) -> some View {
-        TerminalScreen(connection: connection, terminal: t)
-            .ignoresSafeArea(.keyboard)
-            .linkBanner(connection)
-            .navigationTitle(t.kind)
-            .navigationBarTitleDisplayMode(.inline)
     }
 
     /// Open a pane on the Mac (`new_terminal`) and go to it once its tmux
@@ -587,6 +579,20 @@ struct ProjectView: View {
         } catch {
             if connection.link == .up { self.error = error.localizedDescription }
         }
+    }
+}
+
+/// A terminal, as a screen of its own.
+struct TerminalPage: View {
+    let connection: Connection
+    let terminal: TerminalInfo
+
+    var body: some View {
+        TerminalScreen(connection: connection, terminal: terminal)
+            .ignoresSafeArea(.keyboard)
+            .linkBanner(connection)
+            .navigationTitle(terminal.kind)
+            .navigationBarTitleDisplayMode(.inline)
     }
 }
 
