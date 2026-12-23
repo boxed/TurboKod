@@ -2355,9 +2355,7 @@ struct Desktop(Movable):
         self.project = Optional[String]()
         self._pytest_file_globs = List[String]()
         self.open_projects = List[String]()
-        self._project_menu_index = -1
         self._project_menu_sig = 0
-        self._window_menu_index = -1
         self._window_menu_titles = List[String]()
         self._window_menu_built = False
         self._shortcut_snapshot = List[String]()

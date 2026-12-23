@@ -137,7 +137,6 @@ struct QuickOpen(Movable):
         self.entries = List[String]()
         self.entries_abs = List[String]()
         self.matched = List[Int]()
-        self.typed_path = String("")
         self.selected = 0
         self.anchor = 0
         self.title = String(" Quick Open ")
@@ -204,10 +203,8 @@ struct QuickOpen(Movable):
         # assignments below don't run a teardown.
         if self._indexer:
             self._indexer.value()._terminate()
-            self._indexer = Optional[FileIndexer]()
         if self._ignored_indexer:
             self._ignored_indexer.value()._terminate()
-            self._ignored_indexer = Optional[FileIndexer]()
         # Async path: ``git ls-files`` runs in a child process and its
         # output is drained from ``tick()`` each frame. The dialog opens
         # *immediately* showing an empty list + an "<indexing…>" status;
