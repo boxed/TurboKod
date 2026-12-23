@@ -279,6 +279,16 @@ final class RemoteClient {
         }
         return found
     }
+    /// The terminals where Claude is working in a repository, or its checkout
+    /// `root`; the pings when none is any more: it finished, or has a
+    /// question.
+    func working(group: String, root: String?) async throws -> [(project: ProjectInfo, terminal: TerminalInfo?)] {
+        var found: [(project: ProjectInfo, terminal: TerminalInfo?)] = []
+        for project in try await projects() where project.group == group && project.root == root ?? project.root {
+            found += try await terminals(project: project.root).filter { $0.claude == "working" }.map { (project, $0) }
+        }
+        return found.isEmpty ? try await pinged(group: group, root: root) : found
+    }
     struct TerminalSeen: Decodable {}
     /// The user looked at the terminal on `session` here: its pings are
     /// seen on the Mac too, which is what the bell counts.

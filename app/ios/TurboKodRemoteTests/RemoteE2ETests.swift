@@ -299,7 +299,7 @@ final class RemoteE2ETests: XCTestCase {
             XCTAssertEqual(pinged.map(\.terminal?.session), ["proj-shell"])
             let kind = try XCTUnwrap(pinged.first?.terminal?.kind)
             let tapped = TappedProject()
-            let link = ProjectLink(host: mac.host.id, group: mac.project, root: root, bell: true)
+            let link = ProjectLink(host: mac.host.id, group: mac.project, root: root, terminal: .bell)
             tapped.link = link
             let view = RootView(hosts: [mac.host], tapped: tapped).environmentObject(HostStore(hosts: [mac.host]))
             try await screen(view, shot, seconds: 3) { window in
@@ -316,6 +316,45 @@ final class RemoteE2ETests: XCTestCase {
             await ClaudePanes.send(connection, "proj-shell", text: "printf '\\033]7501;state=clear\\007'", keys: ["Enter"])
             try await Task.sleep(for: .milliseconds(500))
         }
+    }
+
+    /// A tap where Claude is working goes on to its terminal; once it has
+    /// stopped with a question, to the bell that raised.
+    func testATapWhereClaudeIsWorking() async throws {
+        let mac = try scratch()
+        KnownHosts.set(mac.host.hostPort, mac.hostKey)
+        let connection = Connection(host: mac.host)
+        connection.softwareKeyPEM = mac.pem
+        Connections.shared.adopt(connection)
+        await connection.connect()
+        let remote = try XCTUnwrap(connection.remote)
+        let name = (mac.project as NSString).lastPathComponent
+        func report(_ state: String) async {
+            await ClaudePanes.send(connection, "proj-shell",
+                                   text: "printf '\\033]7501;state=\(state):app=claude-code\\007'", keys: ["Enter"])
+        }
+        try await remote.terminalSeen(session: "proj-shell")
+        for (state, shot) in [("working", "widget-tap-working"), ("blocked", "widget-tap-worked")] {
+            await report(state)
+            var claude: String?
+            for _ in 0..<30 where claude != state {
+                try await Task.sleep(for: .milliseconds(200))
+                claude = try await remote.terminals(project: mac.project).first { $0.session == "proj-shell" }?.claude
+            }
+            XCTAssertEqual(claude, state)
+            let places = try await remote.working(group: mac.project, root: nil)
+            XCTAssertEqual(places.map(\.terminal?.session), ["proj-shell"], state)
+            let kind = try XCTUnwrap(places.first?.terminal?.kind)
+            let tapped = TappedProject()
+            tapped.link = ProjectLink(host: mac.host.id, group: mac.project, root: mac.project, terminal: .working)
+            let view = RootView(hosts: [mac.host], tapped: tapped).environmentObject(HostStore(hosts: [mac.host]))
+            try await screen(view, shot, seconds: 3) { window in
+                XCTAssertEqual(self.titles(window), ["TurboKod", "e2e", name, kind], shot)
+            }
+        }
+        await ClaudePanes.send(connection, "proj-shell", text: "printf '\\033]7501;state=clear\\007'", keys: ["Enter"])
+        try await Task.sleep(for: .milliseconds(500))
+        try await remote.terminalSeen(session: "proj-shell")
     }
 
     static let claudePrompt = [

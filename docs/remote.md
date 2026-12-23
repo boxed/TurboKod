@@ -287,9 +287,10 @@ working (`working`; a row can have both). A tap on a
 bell goes to the terminal that pinged: the app asks the Mac which one when it
 opens (`RemoteClient.pinged`, a question before a failure before a finished
 turn), and stops at the project if it's been seen since or came from the
-debugger. Any other goes to the only checkout open, else to the repository's
+debugger. One where Claude is working goes to its terminal
+(`RemoteClient.working`), or to the bell if it has stopped since. Any other goes to the only checkout open, else to the repository's
 tasks (`ProjectLink`, a URL only the widget opens; `RootView.openProject`). The small size is one
-tap target: the first project with a bell. The wider two get a second
+tap target: the first project, when it has a bell or Claude is working there. The wider two get a second
 column when the projects don't fit in one. The widget doesn't connect to
 anything itself. It draws what `WidgetStore` keeps in the app group
 (`group.net.kodare.turbokod`), and says from when that is. It's written by:
@@ -353,7 +354,8 @@ then runs in the simulator:
 - the widget: the bell reaches `WidgetStore`, and a tap goes to the
   project both on a Mac not connected yet and on one that is
   (`testATapOnTheWidget`), one on a bell to its terminal
-  (`testATapOnABell`). `ProjectsWidgetTests` (no Mac needed) checks
+  (`testATapOnABell`), one where Claude is working to that one
+  (`testATapWhereClaudeIsWorking`). `ProjectsWidgetTests` (no Mac needed) checks
   the store, the rows and the links, and renders every size
   (`widget-*.png`); `claude_push_check.sh` checks the Mac's pushes
 - Handoff: matching a Mac and a project (`testHandoffFindsTheMacAndTheProject`),

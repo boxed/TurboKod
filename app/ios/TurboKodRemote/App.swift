@@ -72,23 +72,28 @@ struct RootView: View {
             destination.append(RepoInfo(group: link.group))
         }
         path = destination
-        if link.bell { await openBell(link, from: destination, on: connection) }
+        if let wanted = link.terminal { await openTerminal(wanted, link, from: destination, on: connection) }
     }
 
-    /// On from the project to the terminal that pinged, unless the user has
-    /// gone elsewhere meanwhile. The Mac says which it is now: the widget's
-    /// bell can be old. A link that died in the background fails the
+    /// On from the project to the terminal that pinged, or where Claude is
+    /// working, unless the user has gone elsewhere meanwhile. The Mac says
+    /// which it is now: what the widget shows can be old. A link that died in the background fails the
     /// question once that's noticed, so it's asked again on the next one.
-    private func openBell(_ link: ProjectLink, from start: NavigationPath, on connection: Connection) async {
+    private func openTerminal(_ wanted: ProjectLink.Terminal, _ link: ProjectLink, from start: NavigationPath,
+                              on connection: Connection) async {
         let deadline = Date() + 15
         while Date() < deadline {
-            let found = try? await connection.remote?.pinged(group: link.group, root: link.root)
+            let remote = connection.remote
+            let found = switch wanted {
+            case .bell: try? await remote?.pinged(group: link.group, root: link.root)
+            case .working: try? await remote?.working(group: link.group, root: link.root)
+            }
             guard !Task.isCancelled, path == start else { return }
             if let found {
-                guard let bell = found.first else { return }
+                guard let place = found.first else { return }
                 var destination = NavigationPath([connection.host])
-                destination.append(bell.project)
-                if let terminal = bell.terminal { destination.append(terminal) }
+                destination.append(place.project)
+                if let terminal = place.terminal { destination.append(terminal) }
                 path = destination
                 return
             }

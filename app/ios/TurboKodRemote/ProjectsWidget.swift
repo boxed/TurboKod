@@ -39,19 +39,26 @@ struct WidgetMac: Codable, Hashable {
 }
 
 /// Where a tap on the widget goes: a project, or a repository (its list of
-/// tasks) when `root` is nil; with `bell`, on to the terminal that pinged.
-/// Only the widget opens these, so the scheme isn't registered.
+/// tasks) when `root` is nil; with `terminal`, on to that one. Only the
+/// widget opens these, so the scheme isn't registered.
 struct ProjectLink: Hashable {
+    enum Terminal: String {
+        /// The one with an unseen ping.
+        case bell
+        /// The one where Claude is working.
+        case working
+    }
+
     var host: UUID
     var group: String
     var root: String?
-    var bell: Bool
+    var terminal: Terminal?
 
-    init(host: UUID, group: String, root: String?, bell: Bool = false) {
+    init(host: UUID, group: String, root: String?, terminal: Terminal? = nil) {
         self.host = host
         self.group = group
         self.root = root
-        self.bell = bell
+        self.terminal = terminal
     }
 
     init?(_ url: URL) {
@@ -60,7 +67,8 @@ struct ProjectLink: Hashable {
         else { return nil }
         func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
         guard let host = value("mac").flatMap(UUID.init(uuidString:)), let group = value("group") else { return nil }
-        self.init(host: host, group: group, root: value("root"), bell: value("bell") != nil)
+        self.init(host: host, group: group, root: value("root"),
+                  terminal: value("terminal").flatMap(Terminal.init(rawValue:)))
     }
 
     var url: URL {
@@ -69,7 +77,7 @@ struct ProjectLink: Hashable {
         parts.host = "project"
         parts.queryItems = [URLQueryItem(name: "mac", value: host.uuidString), URLQueryItem(name: "group", value: group)]
         if let root { parts.queryItems?.append(URLQueryItem(name: "root", value: root)) }
-        if bell { parts.queryItems?.append(URLQueryItem(name: "bell", value: "1")) }
+        if let terminal { parts.queryItems?.append(URLQueryItem(name: "terminal", value: terminal.rawValue)) }
         return parts.url!
     }
 }
@@ -85,8 +93,9 @@ struct WidgetRow: Hashable {
     var link: ProjectLink
 
     /// One row per repository, the ones with a bell first, then the ones
-    /// where Claude is working. A tap opens the terminal with the bell; else
-    /// the only checkout open, or the repository.
+    /// where Claude is working. A tap opens the terminal with the bell, or
+    /// where Claude is working; else the only checkout open, or the
+    /// repository.
     static func rows(_ macs: [WidgetMac]) -> [WidgetRow] {
         var rows: [WidgetRow] = []
         for mac in macs {
@@ -95,13 +104,15 @@ struct WidgetRow: Hashable {
             for group in groups {
                 let open = mac.projects.filter { $0.group == group }
                 let pinged = open.filter(\.bell)
-                let target = pinged.count == 1 ? pinged[0] : open.count == 1 ? open[0] : nil
+                let working = open.filter(\.working)
+                let wanted = pinged.isEmpty ? working : pinged
+                let target = wanted.count == 1 ? wanted[0] : open.count == 1 ? open[0] : nil
                 rows.append(WidgetRow(
                     name: (group as NSString).lastPathComponent,
                     task: target.flatMap { $0.root == group ? nil : ($0.root as NSString).lastPathComponent },
-                    mac: mac.name, bell: !pinged.isEmpty, working: open.contains(where: \.working),
+                    mac: mac.name, bell: !pinged.isEmpty, working: !working.isEmpty,
                     link: ProjectLink(host: mac.host, group: group, root: target?.root,
-                                      bell: !pinged.isEmpty)))
+                                      terminal: !pinged.isEmpty ? .bell : !working.isEmpty ? .working : nil)))
             }
         }
         return rows.filter(\.bell) + rows.filter { !$0.bell && $0.working } + rows.filter { !$0.bell && !$0.working }
@@ -273,8 +284,9 @@ struct ProjectsWidgetView: View {
     }
 
     /// Where a tap outside the rows goes, and any on the small widget: the
-    /// first project with a bell; else just the app.
+    /// first project, when it has a bell or Claude is working there; else
+    /// just the app.
     static func tapURL(_ macs: [WidgetMac]) -> URL? {
-        WidgetRow.rows(macs).first.flatMap { $0.bell ? $0.link.url : nil }
+        WidgetRow.rows(macs).first.flatMap { $0.link.terminal != nil ? $0.link.url : nil }
     }
 }
