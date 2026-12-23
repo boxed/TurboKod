@@ -1,9 +1,9 @@
 import SwiftUI
 import WidgetKit
 
-// The home-screen widget of open projects and their bells: what it shows,
-// kept in the app group by the app (`WidgetStore`), and its views. The
-// widget extension (TurboKodWidget) compiles this file too.
+// The home-screen widget of open projects, their bells and where Claude is
+// working: what it shows, kept in the app group by the app (`WidgetStore`),
+// and its views. The widget extension (TurboKodWidget) compiles this file too.
 
 /// An open project, as the widget keeps it.
 struct WidgetProject: Codable, Hashable {
@@ -12,6 +12,19 @@ struct WidgetProject: Codable, Hashable {
     var group: String
     /// It has a ping the user hasn't seen.
     var bell: Bool
+    /// Claude is in the middle of a turn.
+    var working = false
+}
+
+extension WidgetProject {
+    /// `working` is missing from what an older version of the app kept.
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(root: try values.decode(String.self, forKey: .root),
+                  group: try values.decode(String.self, forKey: .group),
+                  bell: try values.decode(Bool.self, forKey: .bell),
+                  working: try values.decodeIfPresent(Bool.self, forKey: .working) ?? false)
+    }
 }
 
 /// A saved Mac's open projects, as last heard.
@@ -65,10 +78,12 @@ struct WidgetRow: Hashable {
     var task: String?
     var mac: String
     var bell: Bool
+    var working: Bool
     var link: ProjectLink
 
-    /// One row per repository, the ones with a bell first. A tap opens the
-    /// checkout with the bell, or the only one open; else the repository.
+    /// One row per repository, the ones with a bell first, then the ones
+    /// where Claude is working. A tap opens the checkout with the bell, or
+    /// the only one open; else the repository.
     static func rows(_ macs: [WidgetMac]) -> [WidgetRow] {
         var rows: [WidgetRow] = []
         for mac in macs {
@@ -81,11 +96,11 @@ struct WidgetRow: Hashable {
                 rows.append(WidgetRow(
                     name: (group as NSString).lastPathComponent,
                     task: target.flatMap { $0.root == group ? nil : ($0.root as NSString).lastPathComponent },
-                    mac: mac.name, bell: !pinged.isEmpty,
+                    mac: mac.name, bell: !pinged.isEmpty, working: open.contains(where: \.working),
                     link: ProjectLink(host: mac.host, group: group, root: target?.root)))
             }
         }
-        return rows.filter(\.bell) + rows.filter { !$0.bell }
+        return rows.filter(\.bell) + rows.filter { !$0.bell && $0.working } + rows.filter { !$0.bell && !$0.working }
     }
 }
 
@@ -131,7 +146,8 @@ enum WidgetStore {
         macs[index].projects = list.compactMap { project in
             guard let root = project["root"] as? String else { return nil }
             return WidgetProject(root: root, group: project["group"] as? String ?? root,
-                                 bell: project["bell"] as? Bool ?? false)
+                                 bell: project["bell"] as? Bool ?? false,
+                                 working: project["working"] as? Bool ?? false)
         }
         macs[index].updated = now
         save(macs)
@@ -160,13 +176,24 @@ struct ProjectsWidgetView: View {
 
     private var rows: [WidgetRow] { WidgetRow.rows(macs) }
 
+    /// The rows that fit, by column: a second one only when they don't fit
+    /// in one, and never on the small widget. Each is read downwards, so
+    /// the first has the ones that most want the user.
+    static func columns(_ rows: [WidgetRow], family: WidgetFamily) -> [[WidgetRow]] {
+        let height = family == .systemLarge ? 11 : 4
+        let first = Array(rows.prefix(height))
+        let second = family == .systemSmall ? [] : Array(rows.dropFirst(height).prefix(height))
+        return second.isEmpty ? [first] : [first, second]
+    }
+
     var body: some View {
         let rows = rows
-        let shown = rows.prefix(family == .systemLarge ? 11 : 4)
+        let columns = Self.columns(rows, family: family)
+        let hidden = rows.count - columns.joined().count
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 Text(">_").font(.system(.caption, design: .monospaced).bold()).foregroundStyle(.yellow)
-                if rows.count > shown.count { Text("+\(rows.count - shown.count) more") }
+                if hidden > 0 { Text("+\(hidden) more") }
                 Spacer(minLength: 0)
                 // The oldest: how far to trust what's shown.
                 if let updated = macs.map(\.updated).min() {
@@ -182,23 +209,54 @@ struct ProjectsWidgetView: View {
                 Text(macs.isEmpty ? "Connect to a Mac in TurboKod to see its projects." : "No project is open.")
                     .font(.footnote).foregroundStyle(.white.opacity(0.7))
             }
-            ForEach(shown, id: \.self) { row in
-                // The small one is a single tap target (`tapURL`).
-                if family == .systemSmall { line(row) } else { Link(destination: row.link.url) { line(row) } }
+            HStack(alignment: .top, spacing: 16) {
+                ForEach(columns, id: \.self) { column in
+                    VStack(spacing: 0) {
+                        ForEach(column, id: \.self) { row in
+                            let line = line(row, narrow: family == .systemSmall || columns.count > 1)
+                            // The small one is a single tap target (`tapURL`).
+                            if family == .systemSmall { line } else { Link(destination: row.link.url) { line } }
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
             }
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    private func line(_ row: WidgetRow) -> some View {
+    /// `narrow` leaves no room for the word "working", only its dots.
+    private func line(_ row: WidgetRow, narrow: Bool) -> some View {
         HStack(spacing: 6) {
             Text(row.name).fontWeight(row.bell ? .bold : .regular).foregroundStyle(.white).layoutPriority(1)
             if family != .systemSmall {
-                Text([row.task, macs.count > 1 ? row.mac : nil].compactMap { $0 }.joined(separator: " · "))
-                    .font(.caption).foregroundStyle(.white.opacity(0.7))
+                let details = [row.task, macs.count > 1 ? row.mac : nil].compactMap { $0 }
+                Group {
+                    if narrow {
+                        // Whole or not at all: a letter or two of it is noise.
+                        ViewThatFits(in: .horizontal) {
+                            Text(details.joined(separator: " · "))
+                            Text(details.first ?? "")
+                            Color.clear.frame(width: 0, height: 0)
+                        }
+                    } else {
+                        Text(details.joined(separator: " · "))
+                    }
+                }
+                .font(.caption).foregroundStyle(.white.opacity(0.7))
             }
             Spacer(minLength: 0)
+            if row.working {
+                HStack(spacing: 3) {
+                    Image(systemName: "ellipsis")
+                    if !narrow { Text("working") }
+                }
+                .font(.caption).foregroundStyle(.cyan)
+                .fixedSize()
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Claude is working")
+            }
             if row.bell {
                 Image(systemName: "bell.fill").font(.caption).foregroundStyle(.yellow)
                     .accessibilityLabel("Unseen ping")

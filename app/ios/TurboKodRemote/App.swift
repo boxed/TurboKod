@@ -164,7 +164,8 @@ final class Connection: ObservableObject {
         }
     }
 
-    /// Keep the Mac's open projects and bells for the widget.
+    /// Keep the Mac's open projects, their bells and where Claude is
+    /// working for the widget.
     func refreshWidget() async {
         guard let remote, let projects = try? await remote.projects() else { return }
         showInWidget(projects)
@@ -173,7 +174,9 @@ final class Connection: ObservableObject {
     func showInWidget(_ projects: [ProjectInfo]) {
         WidgetStore.update(WidgetMac(
             host: host.id, hostname: hello?.hostname ?? host.hostname, name: host.displayName,
-            projects: projects.map { WidgetProject(root: $0.root, group: $0.group, bell: $0.unseen > 0) },
+            projects: projects.map {
+                WidgetProject(root: $0.root, group: $0.group, bell: $0.unseen > 0, working: $0.claude == "working")
+            },
             updated: Date()))
     }
 

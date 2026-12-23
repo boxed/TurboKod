@@ -36,18 +36,24 @@ final class ProjectsWidgetTests: XCTestCase {
         // As `ClaudePush` sends it.
         let push: [AnyHashable: Any] = [
             "aps": ["content-available": 1], "kind": "projects", "host": "studio.local",
-            "projects": [["root": "/p/alpha"], ["root": "/p/beta.tasks/fix", "group": "/p/beta", "bell": true]],
+            "projects": [["root": "/p/alpha", "working": true], ["root": "/p/beta.tasks/fix", "group": "/p/beta", "bell": true]],
         ]
         XCTAssertFalse(WidgetStore.received(push), "a Mac the app doesn't know")
         XCTAssertEqual(WidgetStore.load(), [])
         WidgetStore.update(mac([]))
         XCTAssertTrue(WidgetStore.received(push, now: start + 60))
         XCTAssertEqual(WidgetStore.load(), [mac([
-            WidgetProject(root: "/p/alpha", group: "/p/alpha", bell: false),
+            WidgetProject(root: "/p/alpha", group: "/p/alpha", bell: false, working: true),
             WidgetProject(root: "/p/beta.tasks/fix", group: "/p/beta", bell: true),
         ], at: start + 60)])
         XCTAssertFalse(WidgetStore.received(["kind": "keychain", "host": "studio.local"]))
         XCTAssertEqual(WidgetStore.load()[0].projects.count, 2)
+    }
+
+    func testReadsWhatAnOlderVersionKept() throws {
+        let old = Data(#"{"root": "/p/alpha", "group": "/p/alpha", "bell": true}"#.utf8)
+        XCTAssertEqual(try JSONDecoder().decode(WidgetProject.self, from: old),
+                       WidgetProject(root: "/p/alpha", group: "/p/alpha", bell: true))
     }
 
     func testUpdatesAndForgetsMacs() {
@@ -71,31 +77,54 @@ final class ProjectsWidgetTests: XCTestCase {
             WidgetProject(root: "/p/beta", group: "/p/beta", bell: false),
             WidgetProject(root: "/p/beta.tasks/fix", group: "/p/beta", bell: true),
             WidgetProject(root: "/p/gamma", group: "/p/gamma", bell: false),
-            WidgetProject(root: "/p/gamma.tasks/one", group: "/p/gamma", bell: false),
+            WidgetProject(root: "/p/gamma.tasks/one", group: "/p/gamma", bell: false, working: true),
         ])])
-        XCTAssertEqual(rows.map(\.name), ["beta", "alpha", "gamma"], "the bell first")
+        XCTAssertEqual(rows.map(\.name), ["beta", "gamma", "alpha"], "the bell first, then Claude working")
         XCTAssertEqual(rows.map(\.bell), [true, false, false])
+        XCTAssertEqual(rows.map(\.working), [false, true, false])
         XCTAssertEqual(rows.map(\.task), ["fix", nil, nil])
-        XCTAssertEqual(rows.map(\.link.root), ["/p/beta.tasks/fix", "/p/alpha", nil])
+        XCTAssertEqual(rows.map(\.link.root), ["/p/beta.tasks/fix", nil, "/p/alpha"])
         for row in rows { XCTAssertEqual(ProjectLink(row.link.url), row.link) }
         let odd = ProjectLink(host: studio, group: "/p/å & b=c+d #1", root: "/p/x?y%20z")
         XCTAssertEqual(ProjectLink(odd.url), odd)
         XCTAssertNil(ProjectLink(URL(string: "turbokod-remote://project?group=/p")!))
     }
 
+    func testASecondColumnOnlyWhenOneIsFull() {
+        func columns(_ count: Int, _ family: WidgetFamily) -> [[String]] {
+            let projects = (0..<count).map { WidgetProject(root: "/p/\($0)", group: "/p/\($0)", bell: false) }
+            return ProjectsWidgetView.columns(WidgetRow.rows([mac(projects)]), family: family).map { $0.map(\.name) }
+        }
+        XCTAssertEqual(columns(4, .systemMedium), [["0", "1", "2", "3"]])
+        XCTAssertEqual(columns(5, .systemMedium), [["0", "1", "2", "3"], ["4"]])
+        XCTAssertEqual(columns(20, .systemMedium).map(\.count), [4, 4])
+        XCTAssertEqual(columns(11, .systemLarge).map(\.count), [11])
+        XCTAssertEqual(columns(30, .systemLarge).map(\.count), [11, 11])
+        XCTAssertEqual(columns(20, .systemSmall).map(\.count), [4])
+    }
+
     /// Every size, for a person to look at (tmp/ios_e2e/shots), at the
     /// iPhone 12 mini's widget sizes.
     func testRenderTheWidget() throws {
         let names = ["turbokod", "dryft", "iommi", "a-project-with-quite-a-long-name", "notes", "website"]
-        var projects = names.map { WidgetProject(root: "/p/" + $0, group: "/p/" + $0, bell: $0 == "iommi") }
+        var projects = names.map { WidgetProject(root: "/p/" + $0, group: "/p/" + $0, bell: $0 == "iommi",
+                                                working: ["dryft", "a-project-with-quite-a-long-name"].contains($0)) }
         projects.append(WidgetProject(root: "/p/dryft.tasks/sentry", group: "/p/dryft", bell: true))
         let laptop = WidgetMac(host: UUID(), hostname: "laptop", name: "Laptop", projects: [
             WidgetProject(root: "/p/scratch", group: "/p/scratch", bell: false)], updated: start)
         let one = [mac(projects)]
+        let more = ["docs", "infrastructure", "blog", "tri.struct", "rex", "okrand", "instar", "mutmut", "hammett"]
+        let many = [mac(projects + more.map {
+            WidgetProject(root: "/p/" + $0, group: "/p/" + $0, bell: false, working: $0 == "infrastructure")
+        })]
+        let few = [mac(Array(projects.prefix(3)))]
         let sizes: [(WidgetFamily, [WidgetMac], CGSize, String)] = [
             (.systemSmall, one, CGSize(width: 155, height: 155), "widget-small"),
             (.systemMedium, one, CGSize(width: 329, height: 155), "widget-medium"),
+            (.systemMedium, few, CGSize(width: 329, height: 155), "widget-medium-few"),
+            (.systemMedium, many, CGSize(width: 329, height: 155), "widget-medium-many"),
             (.systemLarge, one + [laptop], CGSize(width: 329, height: 345), "widget-large"),
+            (.systemLarge, many + [laptop], CGSize(width: 329, height: 345), "widget-large-many"),
             (.systemSmall, [], CGSize(width: 155, height: 155), "widget-empty"),
         ]
         for (family, macs, size, name) in sizes {

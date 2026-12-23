@@ -282,22 +282,27 @@ app registers for the sandbox APNs, a release one for production.
 
 The home-screen widget (`ProjectsWidget.swift`, compiled by the app and the
 widget extension) lists the open projects, one row per repository, the ones
-with an unseen ping first with their bell. A tap goes to the checkout that
+with an unseen ping first with their bell, then the ones where Claude is
+working (`working`; a row can have both). A tap goes to the checkout that
 pinged, or the only one open, else to the repository's tasks (`ProjectLink`,
 a URL only the widget opens; `RootView.openProject`). The small size is one
-tap target: the first project with a bell. The widget doesn't connect to
+tap target: the first project with a bell. The wider two get a second
+column when the projects don't fit in one. The widget doesn't connect to
 anything itself. It draws what `WidgetStore` keeps in the app group
 (`group.net.kodare.turbokod`), and says from when that is. It's written by:
 - the app, while it's open: on connecting, with the heartbeat, on the
   projects screen, and as it's left, so a bell just looked at goes;
 - the Mac, while it isn't: `ClaudePush` asks `projects` every second, and
   when the projects or their bells have changed and stayed so for five
-  looks, sends a silent (`background`) push with them. "Claude needs you"
+  looks, sends a silent (`background`) push with them. A change only in
+  where Claude is working has to stay for thirty, since that changes with
+  every turn and pushes are few. "Claude needs you"
   alerts carry them as well. A push is matched to its Mac by `gethostname`,
   and one from a Mac the app has never connected to is ignored.
 
 iOS wakes an app for only a few silent pushes an hour, and for none after
-the user has swiped it away, so with the app closed a bell can be late.
+the user has swiped it away, so with the app closed a bell or `working`
+can be late.
 (WidgetKit's own pushes need iOS 26.) Without `apns.json` the widget
 only follows the app.
 

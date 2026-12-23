@@ -17894,8 +17894,8 @@ enum Handoff {
 /// `~/.config/turbokod/remote/push.json`), and the phones' Live Activity
 /// started, kept up to date and ended over APNs. The login keychain locking
 /// is pushed too, as an alert the phone opens on its unlock, and the open
-/// projects with their bells, silently, for its widget. Nothing without
-/// an APNs key: `~/.config/turbokod/apns.json`, `{"team_id": …, "key_id": …,
+/// projects with their bells and where Claude is working, silently, for its
+/// widget. Nothing without an APNs key: `~/.config/turbokod/apns.json`, `{"team_id": …, "key_id": …,
 /// "key": "<path to the AuthKey_….p8>"}`.
 final class ClaudePush {
     struct Phone: Decodable {
@@ -17947,9 +17947,15 @@ final class ClaudePush {
     private var projectsSent: [NSDictionary]?
     private var projectsSeen: [NSDictionary] = []
     private var projectsLooks = 0
-    /// How many looks (one a second) the projects have to stay the same
-    /// before they're pushed.
+    /// The same count for the projects and bells alone, so Claude starting
+    /// and stopping doesn't hold up a bell.
+    private var bellsLooks = 0
+    /// How many looks (one a second) the projects and their bells have to
+    /// stay the same before they're pushed.
     static let projectsSettle = 5
+    /// The same when only where Claude is working changed: that's often, and
+    /// iOS allows few pushes, so short turns aren't told.
+    static let workingSettle = 30
 
     /// Look at the Claude sessions and the keychain (`ask` answers a remote
     /// request, as `tk_remote_ask` does) and push what changed.
@@ -18044,7 +18050,8 @@ final class ClaudePush {
     }
 
     /// The open projects now: `root`, `group` when that's another folder
-    /// (a task's repository), and `bell` when it has an unseen ping.
+    /// (a task's repository), `bell` when it has an unseen ping, and
+    /// `working` when Claude is.
     private func lookAtProjects(ask: (String) -> Data?) {
         guard let data = ask(#"{"id": 0, "op": "projects"}"#),
               let answer = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -18055,17 +18062,29 @@ final class ClaudePush {
             var entry: [String: Any] = ["root": root]
             if let group = project["group"] as? String, group != root { entry["group"] = group }
             if project["unseen"] as? Int ?? 0 > 0 { entry["bell"] = true }
+            if project["claude"] as? String == "working" { entry["working"] = true }
             return entry as NSDictionary
         }
         projectsLooks = now == projectsSeen ? projectsLooks + 1 : 1
+        bellsLooks = Self.withoutWorking(now) == Self.withoutWorking(projectsSeen) ? bellsLooks + 1 : 1
         projectsSeen = now
+    }
+
+    private static func withoutWorking(_ projects: [NSDictionary]) -> [NSDictionary] {
+        projects.map { project in
+            let entry = NSMutableDictionary(dictionary: project)
+            entry.removeObject(forKey: "working")
+            return entry
+        }
     }
 
     /// The projects changed: tell the phones' widgets, with a push that
     /// shows nothing. iOS lets only a few of those an hour wake the app, so
     /// not for a bell that's seen at once.
     private func tellProjects() {
-        guard projectsLooks >= Self.projectsSettle, projectsSent != projectsSeen else { return }
+        guard projectsSent != projectsSeen else { return }
+        let bellsChanged = projectsSent.map(Self.withoutWorking) != Self.withoutWorking(projectsSeen)
+        guard bellsChanged ? bellsLooks >= Self.projectsSettle : projectsLooks >= Self.workingSettle else { return }
         projectsSent = projectsSeen
         for p in phones where !p.device.isEmpty {
             send(p, token: p.device, type: "background", topic: p.topic, payload: projectsPayload(aps: [:]))
@@ -18074,7 +18093,8 @@ final class ClaudePush {
 
     /// `aps` with the projects (`WidgetStore.received` on the phone), waking
     /// the phone's app to take them. APNs refuses more than 4096 bytes:
-    /// the last projects without a bell go first.
+    /// the last projects with nothing to show go first, then the ones
+    /// without a bell.
     private func projectsPayload(aps: [String: Any]) -> [String: Any] {
         var aps = aps
         aps["content-available"] = 1
@@ -18083,7 +18103,8 @@ final class ClaudePush {
             let payload: [String: Any] = ["aps": aps, "kind": "projects", "host": Handoff.hostname, "projects": projects]
             let size = (try? JSONSerialization.data(withJSONObject: payload))?.count ?? 0
             if size <= 4096 || projects.isEmpty { return payload }
-            projects.remove(at: projects.lastIndex { $0["bell"] == nil } ?? projects.count - 1)
+            projects.remove(at: projects.lastIndex { $0["bell"] == nil && $0["working"] == nil }
+                ?? projects.lastIndex { $0["bell"] == nil } ?? projects.count - 1)
         }
     }
 
